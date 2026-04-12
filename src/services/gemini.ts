@@ -1,12 +1,22 @@
-import { GoogleGenAI } from '@google/genai';
-import { useUserStore } from '../store';
+import { GoogleGenAI } from "@google/genai";
+import { useUserStore } from "../store";
 
 export interface GeminiDetectedItem {
   box_2d: [number, number, number, number];
   name: string;
   tags: string[];
   color: string;
-  material: 'plastic' | 'metal' | 'glass' | 'wood' | 'leather' | 'denim' | 'cotton' | 'canvas' | 'synthetic' | 'mixed';
+  material:
+    | "plastic"
+    | "metal"
+    | "glass"
+    | "wood"
+    | "leather"
+    | "denim"
+    | "cotton"
+    | "canvas"
+    | "synthetic"
+    | "mixed";
 }
 
 export interface GeminiResponse {
@@ -16,21 +26,23 @@ export interface GeminiResponse {
 /**
  * Service to interact with Google Gemini using the new @google/genai SDK
  */
-export const analyzeImage = async (base64Image: string): Promise<GeminiResponse> => {
+export const analyzeImage = async (
+  base64Image: string,
+): Promise<GeminiResponse> => {
   const { secretKey } = useUserStore.getState();
 
   if (!secretKey) {
-    throw new Error('Gemini API Key is missing. Please set it in Settings.');
+    throw new Error("Gemini API Key is missing. Please set it in Settings.");
   }
 
   // Basic validation for base64 string
-  if (!base64Image.startsWith('data:image/')) {
-    throw new Error('Invalid image format. Expected a base64 data URL.');
+  if (!base64Image.startsWith("data:image/")) {
+    throw new Error("Invalid image format. Expected a base64 data URL.");
   }
 
   // Extract pure base64 and mime type
-  const [header, data] = base64Image.split(',');
-  const mimeType = header.match(/:(.*?);/)?.[1] || 'image/jpeg';
+  const [header, data] = base64Image.split(",");
+  const mimeType = header.match(/:(.*?);/)?.[1] || "image/jpeg";
 
   // Initialize the new GoogleGenAI client
   const ai = new GoogleGenAI({ apiKey: secretKey });
@@ -48,7 +60,7 @@ Return ONLY a valid JSON object with an 'items' array containing these propertie
 
   try {
     const response = await ai.models.generateContent({
-      model: 'gemini-3.1-flash-lite-preview', // Model name exactly as provided in user's working POC
+      model: "gemini-3.1-flash-lite-preview",
       contents: [
         {
           inlineData: {
@@ -59,20 +71,22 @@ Return ONLY a valid JSON object with an 'items' array containing these propertie
         { text: prompt },
       ],
       config: {
-        responseMimeType: 'application/json',
+        responseMimeType: "application/json",
         temperature: 0.1,
         thinkingConfig: {
-          includeThoughts: false
-        }
+          includeThoughts: false,
+        },
       },
     });
 
     // The response object in @google/genai has a .text property
-    const responseText = response.text || '';
-    const cleanJson = responseText.replace(/```json|```/g, '').trim();
+    const responseText = response.text || "";
+    const cleanJson = responseText.replace(/```json|```/g, "").trim();
     return JSON.parse(cleanJson) as GeminiResponse;
   } catch (error) {
-    console.error('Gemini API Error:', error);
-    throw new Error('Failed to analyze image with Gemini. Check your API key and connection.');
+    console.error("Gemini API Error:", error);
+    throw new Error(
+      "Failed to analyze image with Gemini. Check your API key and connection.",
+    );
   }
 };
