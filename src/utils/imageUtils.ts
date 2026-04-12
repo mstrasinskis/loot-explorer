@@ -49,47 +49,65 @@ export const resizeImage = (file: File | Blob): Promise<string> => {
 
 /**
  * Crops an image based on normalized 0-1000 coordinates [ymin, xmin, ymax, xmax].
+ * Ensures the output is always a square by expanding the smaller dimension.
+ * @param base64 - Original image base64
+ * @param box_2d - Normalized coordinates from Gemini
+ * @param extraPaddingPercent - Percentage of the max dimension to add as padding to all sides (default: 5)
  */
-export const cropImage = (base64: string, box_2d: [number, number, number, number]): Promise<string> => {
+export const cropImage = (
+  base64: string, 
+  box_2d: [number, number, number, number],
+  extraPaddingPercent: number = 5
+): Promise<string> => {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.src = base64;
     img.onload = () => {
       const [ymin, xmin, ymax, xmax] = box_2d;
       
-      let left = (xmin / 1000) * img.width;
-      let top = (ymin / 1000) * img.height;
-      let width = ((xmax - xmin) / 1000) * img.width;
-      let height = ((ymax - ymin) / 1000) * img.height;
+      const origLeft = (xmin / 1000) * img.width;
+      const origTop = (ymin / 1000) * img.height;
+      const origWidth = ((xmax - xmin) / 1000) * img.width;
+      const origHeight = ((ymax - ymin) / 1000) * img.height;
 
-      // Make it square: expand the smaller side and center the object
-      const size = Math.max(width, height);
+      // Make it square: identify the base size
+      const maxSide = Math.max(origWidth, origHeight);
       
-      // Adjust left/top to center the original crop within the new square
-      left = left - (size - width) / 2;
-      top = top - (size - height) / 2;
+      // Calculate padding based on the maximum dimension
+      const padding = maxSide * (extraPaddingPercent / 100);
+      
+      // Target square size with padding on both sides
+      const targetSize = maxSide + (padding * 2);
 
-      // Ensure the square crop stays within image boundaries
-      // 1. Clamp to 0
-      if (left < 0) left = 0;
-      if (top < 0) top = 0;
-      
-      // 2. Clamp to image dimensions
-      let finalSize = size;
-      if (left + finalSize > img.width) {
-        finalSize = img.width - left;
+      // Centering logic:
+      // Start at original position, subtract half of the total expansion (padding + centering correction)
+      let left = origLeft - padding - (targetSize - (maxSide === origWidth ? origWidth : maxSide)) / 2;
+      let top = origTop - padding - (targetSize - (maxSide === origHeight ? origHeight : maxSide)) / 2;
+
+      // Handle simple centering for square expansion:
+      left = origLeft - (targetSize - origWidth) / 2;
+      top = origTop - (targetSize - origHeight) / 2;
+
+      // Boundary clamping: ensure we stay within image dimensions
+      // If we hit a boundary, we might lose the perfect square unless we shrink the other side
+      let finalLeft = Math.max(0, left);
+      let finalTop = Math.max(0, top);
+
+      // Adjust size if it exceeds right or bottom boundary
+      let squareSize = targetSize;
+      if (finalLeft + squareSize > img.width) {
+        squareSize = img.width - finalLeft;
       }
-      if (top + finalSize > img.height) {
-        finalSize = img.height - top;
+      if (finalTop + squareSize > img.height) {
+        squareSize = Math.min(squareSize, img.height - finalTop);
       }
       
-      // 3. Re-adjust size to maintain squareness if clamped by boundaries
-      // (Simplified: we'll use the smallest available dimension to keep it square)
-      const squareSize = Math.min(finalSize, img.width - left, img.height - top);
+      // Final pass to ensure squareness if we were clamped
+      const finalSquareSize = Math.min(squareSize, img.width - finalLeft, img.height - finalTop);
 
       const canvas = document.createElement('canvas');
-      canvas.width = squareSize;
-      canvas.height = squareSize;
+      canvas.width = finalSquareSize;
+      canvas.height = finalSquareSize;
       const ctx = canvas.getContext('2d');
       
       if (!ctx) {
@@ -97,7 +115,7 @@ export const cropImage = (base64: string, box_2d: [number, number, number, numbe
         return;
       }
 
-      ctx.drawImage(img, left, top, squareSize, squareSize, 0, 0, squareSize, squareSize);
+      ctx.drawImage(img, finalLeft, finalTop, finalSquareSize, finalSquareSize, 0, 0, finalSquareSize, finalSquareSize);
       resolve(canvas.toDataURL('image/jpeg', 0.8));
     };
     img.onerror = (err) => reject(err);
