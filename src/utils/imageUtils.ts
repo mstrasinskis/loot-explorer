@@ -57,14 +57,39 @@ export const cropImage = (base64: string, box_2d: [number, number, number, numbe
     img.onload = () => {
       const [ymin, xmin, ymax, xmax] = box_2d;
       
-      const left = (xmin / 1000) * img.width;
-      const top = (ymin / 1000) * img.height;
-      const width = ((xmax - xmin) / 1000) * img.width;
-      const height = ((ymax - ymin) / 1000) * img.height;
+      let left = (xmin / 1000) * img.width;
+      let top = (ymin / 1000) * img.height;
+      let width = ((xmax - xmin) / 1000) * img.width;
+      let height = ((ymax - ymin) / 1000) * img.height;
+
+      // Make it square: expand the smaller side and center the object
+      const size = Math.max(width, height);
+      
+      // Adjust left/top to center the original crop within the new square
+      left = left - (size - width) / 2;
+      top = top - (size - height) / 2;
+
+      // Ensure the square crop stays within image boundaries
+      // 1. Clamp to 0
+      if (left < 0) left = 0;
+      if (top < 0) top = 0;
+      
+      // 2. Clamp to image dimensions
+      let finalSize = size;
+      if (left + finalSize > img.width) {
+        finalSize = img.width - left;
+      }
+      if (top + finalSize > img.height) {
+        finalSize = img.height - top;
+      }
+      
+      // 3. Re-adjust size to maintain squareness if clamped by boundaries
+      // (Simplified: we'll use the smallest available dimension to keep it square)
+      const squareSize = Math.min(finalSize, img.width - left, img.height - top);
 
       const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
+      canvas.width = squareSize;
+      canvas.height = squareSize;
       const ctx = canvas.getContext('2d');
       
       if (!ctx) {
@@ -72,7 +97,7 @@ export const cropImage = (base64: string, box_2d: [number, number, number, numbe
         return;
       }
 
-      ctx.drawImage(img, left, top, width, height, 0, 0, width, height);
+      ctx.drawImage(img, left, top, squareSize, squareSize, 0, 0, squareSize, squareSize);
       resolve(canvas.toDataURL('image/jpeg', 0.8));
     };
     img.onerror = (err) => reject(err);
