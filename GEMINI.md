@@ -11,3 +11,5 @@ The core rule of the first verions of this project is that there is absolutely n
 *   **External APIs:** The only external service is the OpenAI API [1]. The OpenAI Secret Key must be stored strictly locally in the browser and read from the local state [1].
 *   **Testing:** Generate end-to-end (E2E) tests for all user flows using Playwright [1].
 * **External APIs:** The only external service is the Gemini API (gemini-3.1-flash-lite-preview for recognition). In the first verison the Gemini API Key must be stored strictly locally in the browser and read from the local state. Do not build backend proxies.
+
+Do not push authomatically.
