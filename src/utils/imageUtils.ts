@@ -46,3 +46,35 @@ export const resizeImage = (file: File | Blob): Promise<string> => {
     reader.onerror = (err) => reject(err);
   });
 };
+
+/**
+ * Crops an image based on normalized 0-1000 coordinates [ymin, xmin, ymax, xmax].
+ */
+export const cropImage = (base64: string, box_2d: [number, number, number, number]): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.src = base64;
+    img.onload = () => {
+      const [ymin, xmin, ymax, xmax] = box_2d;
+      
+      const left = (xmin / 1000) * img.width;
+      const top = (ymin / 1000) * img.height;
+      const width = ((xmax - xmin) / 1000) * img.width;
+      const height = ((ymax - ymin) / 1000) * img.height;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      
+      if (!ctx) {
+        reject(new Error('Failed to get canvas context'));
+        return;
+      }
+
+      ctx.drawImage(img, left, top, width, height, 0, 0, width, height);
+      resolve(canvas.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = (err) => reject(err);
+  });
+};

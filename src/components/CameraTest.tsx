@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useCamera } from '../hooks/useCamera';
-import { resizeImage } from '../utils/imageUtils';
+import { resizeImage, cropImage } from '../utils/imageUtils';
 import { db } from '../db';
 import { v4 as uuidv4 } from 'uuid';
 import { analyzeImage } from '../services/gemini';
@@ -30,13 +30,15 @@ const CameraTest: React.FC = () => {
       const result = await analyzeImage(resizedPhotoBase64);
       setAnalysisResult(result);
 
-      // Add to IndexedDB
+      // Add each item with its CROPPED photo to IndexedDB
       for (const item of result.items) {
+        const croppedPhoto = await cropImage(resizedPhotoBase64, item.box_2d);
+
         await db.items.add({
           id: uuidv4(),
           creationTime: Date.now(),
           name: item.name,
-          photo: resizedPhotoBase64,
+          photo: croppedPhoto,
           tags: item.tags,
           color: item.color,
           material: item.material,
@@ -45,7 +47,7 @@ const CameraTest: React.FC = () => {
         });
       }
 
-      console.log('Successfully analyzed and saved items from photo');
+      console.log('Successfully analyzed, cropped, and saved items from photo');
     } catch (error) {
       console.error('Error during photo analysis:', error);
       alert(error instanceof Error ? error.message : 'An error occurred during photo capture.');
