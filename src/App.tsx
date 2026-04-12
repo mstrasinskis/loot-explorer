@@ -15,6 +15,10 @@ const Home = () => {
   
   const items = useLiveQuery(() => db.items.toArray())
 
+  const deleteItem = async (id: string) => {
+    await db.items.delete(id)
+  }
+
   const addItem = async () => {
     await db.items.add({
       id: uuidv4(),
@@ -30,54 +34,93 @@ const Home = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 p-8">
-      <div className="max-w-4xl mx-auto space-y-8">
-        <header className="flex justify-between items-center bg-white p-6 rounded-xl shadow-sm">
+    <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+      <div className="max-w-6xl mx-auto space-y-8">
+        <header className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
           <div>
-            <h1 className="text-3xl font-bold text-slate-900">Saccus App</h1>
-            <p className="text-slate-500">Language: {language}</p>
+            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Saccus</h1>
+            <p className="text-slate-500 font-medium">Language: {language}</p>
           </div>
-          <nav className="flex gap-4">
-            <Link to="/" className="text-blue-600 font-medium hover:underline">Home</Link>
-            <Link to="/settings" className="text-blue-600 font-medium hover:underline">Settings</Link>
+          <nav className="flex gap-6">
+            <Link to="/" className="text-slate-600 font-semibold hover:text-blue-600 transition-colors">Home</Link>
+            <Link to="/settings" className="text-slate-600 font-semibold hover:text-blue-600 transition-colors">Settings</Link>
           </nav>
         </header>
 
-        <main className="grid md:grid-cols-2 gap-8">
-          <section className="bg-white p-6 rounded-xl shadow-sm space-y-4">
-            <h2 className="text-xl font-semibold">Zustand & Persisted State</h2>
-            <div className="bg-slate-50 p-4 rounded-lg">
-              <p className="text-2xl font-mono text-blue-600">Count: {count}</p>
-            </div>
-            <button 
-              onClick={inc}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors"
-            >
-              Increment Counter
-            </button>
-          </section>
+        <main className="space-y-8">
+          {/* Top Actions Grid */}
+          <div className="grid md:grid-cols-2 gap-8">
+            <section className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
+              <h2 className="text-xl font-bold text-slate-800">Quick Actions</h2>
+              <div className="grid grid-cols-2 gap-4">
+                <button 
+                  onClick={inc}
+                  className="bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold py-3 px-4 rounded-xl transition-all active:scale-95"
+                >
+                  Count: {count}
+                </button>
+                <button 
+                  onClick={addItem}
+                  className="bg-green-50 hover:bg-green-100 text-green-700 font-bold py-3 px-4 rounded-xl transition-all active:scale-95"
+                >
+                  + Add Sample
+                </button>
+              </div>
+            </section>
 
-          <section className="bg-white p-6 rounded-xl shadow-sm space-y-4">
-            <h2 className="text-xl font-semibold">IndexedDB (Dexie)</h2>
-            <button 
-              onClick={addItem}
-              className="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg transition-colors"
-            >
-              Add Sample Item
-            </button>
-            <div className="max-h-60 overflow-y-auto space-y-2">
+            <CameraTest />
+          </div>
+
+          {/* Items Gallery */}
+          <section className="space-y-6">
+            <div className="flex justify-between items-end">
+              <h2 className="text-2xl font-bold text-slate-800">Your Belongings</h2>
+              <span className="text-slate-400 font-medium">{items?.length || 0} items total</span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
               {items?.map(item => (
-                <div key={item.id} className="p-2 border-b text-sm flex justify-between">
-                  <span>{item.name}</span>
-                  <span className="text-slate-400 font-mono text-xs">{item.id.slice(0,8)}</span>
+                <div key={item.id} className="group bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-md transition-all duration-300">
+                  <div className="aspect-square bg-slate-100 relative overflow-hidden">
+                    {item.photo ? (
+                      <img 
+                        src={item.photo} 
+                        alt={item.name} 
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-slate-300">
+                        <span className="text-4xl">📦</span>
+                      </div>
+                    )}
+                    <button 
+                      onClick={() => deleteItem(item.id)}
+                      className="absolute top-2 right-2 p-2 bg-white/90 hover:bg-red-500 hover:text-white rounded-full shadow-sm opacity-0 group-hover:opacity-100 transition-all duration-200"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
+                  <div className="p-3 space-y-1">
+                    <h3 className="font-bold text-slate-800 truncate text-sm">{item.name}</h3>
+                    <div className="flex flex-wrap gap-1">
+                      {item.tags.slice(0, 2).map(tag => (
+                        <span key={tag} className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-md uppercase font-bold tracking-wider">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               ))}
-              {items?.length === 0 && <p className="text-slate-400 italic">No items yet</p>}
             </div>
-          </section>
-
-          <section className="bg-white p-6 rounded-xl shadow-sm space-y-4">
-            <CameraTest />
+            
+            {items?.length === 0 && (
+              <div className="text-center py-20 bg-white rounded-3xl border-2 border-dashed border-slate-200">
+                <p className="text-slate-400 font-medium text-lg">No items found. Start by taking a photo!</p>
+              </div>
+            )}
           </section>
         </main>
       </div>
