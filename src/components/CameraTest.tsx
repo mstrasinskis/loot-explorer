@@ -3,15 +3,19 @@ import { useCamera } from '../hooks/useCamera';
 import { resizeImage } from '../utils/imageUtils';
 import { db } from '../db';
 import { v4 as uuidv4 } from 'uuid';
+import { analyzeImage } from '../services/gemini';
+import type { GeminiResponse } from '../services/gemini';
 
 const CameraTest: React.FC = () => {
   const { capturePhoto } = useCamera();
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [analysisResult, setAnalysisResult] = useState<GeminiResponse | null>(null);
 
   const handleAddPhoto = async () => {
     try {
       setIsProcessing(true);
+      setAnalysisResult(null);
       const photoFile = await capturePhoto();
       
       if (!photoFile) {
@@ -22,23 +26,29 @@ const CameraTest: React.FC = () => {
       const resizedPhotoBase64 = await resizeImage(photoFile);
       setPhotoPreview(resizedPhotoBase64);
 
-      // Add to IndexedDB as an example
-      await db.items.add({
-        id: uuidv4(),
-        creationTime: Date.now(),
-        name: `Photo Capture ${new Date().toLocaleTimeString()}`,
-        photo: resizedPhotoBase64,
-        tags: ['camera', 'capture'],
-        color: 'N/A',
-        material: 'N/A',
-        purchaseDate: Date.now(),
-        purchasePrice: 0,
-      });
+      // Call Gemini API
+      const result = await analyzeImage(resizedPhotoBase64);
+      setAnalysisResult(result);
 
-      console.log('Successfully captured and saved photo');
+      // Add to IndexedDB
+      for (const item of result.items) {
+        await db.items.add({
+          id: uuidv4(),
+          creationTime: Date.now(),
+          name: item.name,
+          photo: resizedPhotoBase64,
+          tags: item.tags,
+          color: item.color,
+          material: item.material,
+          purchaseDate: Date.now(),
+          purchasePrice: 0,
+        });
+      }
+
+      console.log('Successfully analyzed and saved items from photo');
     } catch (error) {
-      console.error('Error capturing or resizing photo:', error);
-      alert('An error occurred during photo capture.');
+      console.error('Error during photo analysis:', error);
+      alert(error instanceof Error ? error.message : 'An error occurred during photo capture.');
     } finally {
       setIsProcessing(false);
     }
@@ -59,7 +69,7 @@ const CameraTest: React.FC = () => {
       </button>
 
       {photoPreview && (
-        <div className="mt-4 space-y-2">
+        <div className="mt-4 space-y-4">
           <p className="text-sm font-medium text-slate-500 uppercase">Latest Capture Preview:</p>
           <div className="relative aspect-square w-full max-w-sm mx-auto overflow-hidden rounded-lg border">
             <img 
@@ -68,6 +78,24 @@ const CameraTest: React.FC = () => {
               className="w-full h-full object-cover" 
             />
           </div>
+          
+          {analysisResult && (
+            <div className="bg-slate-50 p-4 rounded-lg space-y-2">
+              <h3 className="font-bold text-slate-800">Gemini Detected {analysisResult.items.length} items:</h3>
+              <div className="divide-y divide-slate-200">
+                {analysisResult.items.map((item, idx) => (
+                  <div key={idx} className="py-2 text-sm">
+                    <p className="font-semibold text-blue-600">{item.name}</p>
+                    <p className="text-slate-500 text-xs italic">{item.tags.join(', ')}</p>
+                    <p className="text-slate-400 text-[10px] uppercase">
+                      {item.color} • {item.material}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <p className="text-xs text-slate-400 text-center">
             Optimized Base64 size: {(photoPreview.length / 1024).toFixed(1)} KB
           </p>
