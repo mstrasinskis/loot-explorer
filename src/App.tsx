@@ -4,6 +4,7 @@ import { useCounterStore, useUserStore } from './store'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
 import Settings from './components/Settings'
+import CameraTest from './components/CameraTest'
 import { v4 as uuidv4 } from 'uuid'
 
 const queryClient = new QueryClient()
@@ -73,6 +74,10 @@ const Home = () => {
               ))}
               {items?.length === 0 && <p className="text-slate-400 italic">No items yet</p>}
             </div>
+          </section>
+
+          <section className="bg-white p-6 rounded-xl shadow-sm space-y-4">
+            <CameraTest />
           </section>
         </main>
       </div>
