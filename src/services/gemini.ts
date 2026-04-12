@@ -1,4 +1,4 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenAI } from '@google/genai';
 import { useUserStore } from '../store';
 
 export interface GeminiDetectedItem {
@@ -14,7 +14,7 @@ export interface GeminiResponse {
 }
 
 /**
- * Service to interact with Google Gemini 1.5 Flash Lite
+ * Service to interact with Google Gemini using the new @google/genai SDK
  */
 export const analyzeImage = async (base64Image: string): Promise<GeminiResponse> => {
   const { secretKey } = useUserStore.getState();
@@ -23,8 +23,7 @@ export const analyzeImage = async (base64Image: string): Promise<GeminiResponse>
     throw new Error('Gemini API Key is missing. Please set it in Settings.');
   }
 
-  // Basic validation for base64 string and size
-  // Note: Detailed dimension check happens in imageUtils, but we ensure it's a data URL
+  // Basic validation for base64 string
   if (!base64Image.startsWith('data:image/')) {
     throw new Error('Invalid image format. Expected a base64 data URL.');
   }
@@ -33,16 +32,8 @@ export const analyzeImage = async (base64Image: string): Promise<GeminiResponse>
   const [header, data] = base64Image.split(',');
   const mimeType = header.match(/:(.*?);/)?.[1] || 'image/jpeg';
 
-  const genAI = new GoogleGenerativeAI(secretKey);
-  
-  // Using the requested lite preview model
-  const model = genAI.getGenerativeModel({
-    model: 'gemini-1.5-flash-lite-preview-0924', // Most common ID for the flash-lite preview
-    generationConfig: {
-      responseMimeType: 'application/json',
-      temperature: 0.1,
-    },
-  });
+  // Initialize the new GoogleGenAI client
+  const ai = new GoogleGenAI({ apiKey: secretKey });
 
   const prompt = `You are a precise object detection assistant for collecting user belongings.
 Detect all prominent personal items in the photo.
@@ -56,18 +47,28 @@ For each item, provide exactly:
 Return ONLY a valid JSON object with an 'items' array containing these properties. Do not include markdown formatting or explanations.`;
 
   try {
-    const result = await model.generateContent([
-      { text: prompt },
-      {
-        inlineData: {
-          data: data,
-          mimeType: mimeType,
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.1-flash-lite-preview', // Model name exactly as provided in user's working POC
+      contents: [
+        {
+          inlineData: {
+            data: data,
+            mimeType: mimeType,
+          },
         },
+        { text: prompt },
+      ],
+      config: {
+        responseMimeType: 'application/json',
+        temperature: 0.1,
+        thinkingConfig: {
+          includeThoughts: false
+        }
       },
-    ]);
+    });
 
-    const responseText = result.response.text();
-    // Some models might still wrap in markdown blocks despite the config
+    // The response object in @google/genai has a .text property
+    const responseText = response.text || '';
     const cleanJson = responseText.replace(/```json|```/g, '').trim();
     return JSON.parse(cleanJson) as GeminiResponse;
   } catch (error) {
