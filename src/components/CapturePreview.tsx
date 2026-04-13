@@ -90,10 +90,9 @@ const CapturePreview: React.FC = () => {
           color: item.color,
           material: item.material,
           weight: item.weight,
-          description: item.description,
           purchaseDate: Date.now(),
-          purchasePrice: item.purchasePrice || 0,
-        });
+          purchasePrice: item.purchasePrice || 0
+          });
       }
       navigate('/');
     } catch (error) {

@@ -60,13 +60,6 @@ const ItemDetail: React.FC = () => {
               </div>
             </div>
 
-            {item.description && (
-              <div className="space-y-2">
-                <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest">Description</h3>
-                <p className="text-slate-600 leading-relaxed font-medium">{item.description}</p>
-              </div>
-            )}
-
             <div className="grid grid-cols-2 gap-6 pt-4 border-t border-slate-50">
               <DetailField label="Color" value={item.color} />
               <DetailField label="Material" value={item.material} />

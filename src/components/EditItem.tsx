@@ -12,7 +12,6 @@ const EditItem: React.FC = () => {
 
   const [formData, setFormData] = useState({
     name: '',
-    description: '',
     tags: '',
     color: '',
     material: 'mixed' as typeof MATERIALS[number],
@@ -25,7 +24,6 @@ const EditItem: React.FC = () => {
     if (item) {
       setFormData({
         name: item.name,
-        description: item.description || '',
         tags: item.tags.join(', '),
         color: item.color,
         material: item.material as any,
@@ -43,7 +41,6 @@ const EditItem: React.FC = () => {
     try {
       await db.items.update(id, {
         name: formData.name,
-        description: formData.description,
         tags: formData.tags.split(',').map(t => t.trim()).filter(t => t !== ''),
         color: formData.color,
         material: formData.material,
@@ -78,17 +75,6 @@ const EditItem: React.FC = () => {
             value={formData.name}
             onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
             className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
-          />
-        </div>
-
-        <div>
-          <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Description</label>
-          <textarea
-            rows={3}
-            value={formData.description}
-            onChange={e => setFormData(prev => ({ ...prev, description: e.target.value }))}
-            className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-medium transition-all"
-            placeholder="Add some details about this item..."
           />
         </div>
 
