@@ -1,0 +1,32 @@
+import { expect, Page } from '@playwright/test';
+
+export type ItemInput = {
+  name: string;
+  tags: string;
+  color: string;
+  material: string;
+  purchaseDate: string;
+  purchasePrice: string;
+  weight: string;
+};
+
+export const createItemManually = async (page: Page, item: ItemInput) => {
+  await page.goto('/');
+  await page.getByTestId('add-manually-link').click();
+
+  await expect(page).toHaveURL(/\/add-item$/);
+  await page.getByTestId('item-name-input').fill(item.name);
+  await page.getByTestId('item-tags-input').fill(item.tags);
+  await page.getByTestId('item-color-input').fill(item.color);
+  await page.getByTestId('item-material-select').selectOption(item.material);
+  await page.getByTestId('item-purchase-date-input').fill(item.purchaseDate);
+  await page.getByTestId('item-price-input').fill(item.purchasePrice);
+  await page.getByTestId('item-weight-input').fill(item.weight);
+  await page.getByTestId('save-item-button').click();
+
+  await expect(page).toHaveURL('/');
+  await expect(page.getByTestId(/item-name-/).filter({ hasText: item.name })).toHaveCount(1);
+  await expect(page.getByTestId(/item-color-/).filter({ hasText: item.color })).toHaveCount(1);
+  await expect(page.getByTestId(/item-price-/).filter({ hasText: `€${Number(item.purchasePrice).toFixed(2)}` })).toHaveCount(1);
+  await expect(page.getByTestId(/item-weight-/).filter({ hasText: `${Number(item.weight)} kg` })).toHaveCount(1);
+};

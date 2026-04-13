@@ -1,0 +1,142 @@
+import { expect, test } from '@playwright/test';
+import { createItemManually } from './utils/item-utils';
+
+test.describe('item management flows', () => {
+  test('edits a created item and persists changed fields', async ({ page }) => {
+    const initial = {
+      name: `Travel Jacket Initial ${Date.now()}`,
+      tags: 'outerwear, travel, rain',
+      color: 'black',
+      material: 'canvas',
+      purchaseDate: '2026-01-10',
+      purchasePrice: '115.40',
+      weight: '1.10',
+    };
+
+    const edited = {
+      name: `Travel Jacket Edited ${Date.now()}`,
+      tags: 'urban, spring, daily',
+      color: 'olive',
+      material: 'cotton',
+      purchaseDate: '2026-03-05',
+      purchasePrice: '149.90',
+      weight: '1.35',
+    };
+
+    await createItemManually(page, initial);
+
+    await page.getByTestId(/item-name-/).filter({ hasText: initial.name }).click();
+    await expect(page.getByTestId('item-detail-page')).toBeVisible();
+    await page.getByTestId('edit-item-link').click();
+
+    await expect(page.getByTestId('edit-item-form')).toBeVisible();
+    await page.getByTestId('edit-item-name-input').fill(edited.name);
+    await page.getByTestId('edit-item-tags-input').fill(edited.tags);
+    await page.getByTestId('edit-item-color-input').fill(edited.color);
+    await page.getByTestId('edit-item-material-select').selectOption(edited.material);
+    await page.getByTestId('edit-item-purchase-date-input').fill(edited.purchaseDate);
+    await page.getByTestId('edit-item-price-input').fill(edited.purchasePrice);
+    await page.getByTestId('edit-item-weight-input').fill(edited.weight);
+    await page.getByTestId('edit-item-save-button').click();
+
+    await expect(page).toHaveURL(/\/item\//);
+    await expect(page.getByTestId('item-detail-name')).toHaveText(edited.name);
+    await expect(page.getByTestId('item-detail-tags')).toContainText('urban');
+    await expect(page.getByTestId('item-detail-color')).toHaveText(edited.color);
+    await expect(page.getByTestId('item-detail-material')).toHaveText(edited.material);
+    await expect(page.getByTestId('item-detail-weight')).toHaveText(`${Number(edited.weight)} kg`);
+    await expect(page.getByTestId('item-detail-price')).toHaveText(`€${Number(edited.purchasePrice).toFixed(2)}`);
+
+    await page.goto('/');
+    await expect(page.getByTestId(/item-name-/).filter({ hasText: edited.name })).toHaveCount(1);
+    await expect(page.getByTestId(/item-name-/).filter({ hasText: initial.name })).toHaveCount(0);
+  });
+
+  test('does not persist changes when edit is cancelled', async ({ page }) => {
+    const initial = {
+      name: `Laptop Sleeve ${Date.now()}`,
+      tags: 'electronics, protection',
+      color: 'gray',
+      material: 'synthetic',
+      purchaseDate: '2025-12-21',
+      purchasePrice: '29.99',
+      weight: '0.42',
+    };
+
+    const edited = {
+      name: `Laptop Sleeve Edited ${Date.now()}`,
+      tags: 'office, commute',
+      color: 'orange',
+      material: 'leather',
+      purchaseDate: '2026-02-02',
+      purchasePrice: '64.50',
+      weight: '0.65',
+    };
+
+    await createItemManually(page, initial);
+
+    await page.getByTestId(/item-name-/).filter({ hasText: initial.name }).click();
+    await expect(page.getByTestId('item-detail-page')).toBeVisible();
+    await page.getByTestId('edit-item-link').click();
+
+    await expect(page.getByTestId('edit-item-form')).toBeVisible();
+    await page.getByTestId('edit-item-name-input').fill(edited.name);
+    await page.getByTestId('edit-item-tags-input').fill(edited.tags);
+    await page.getByTestId('edit-item-color-input').fill(edited.color);
+    await page.getByTestId('edit-item-material-select').selectOption(edited.material);
+    await page.getByTestId('edit-item-purchase-date-input').fill(edited.purchaseDate);
+    await page.getByTestId('edit-item-price-input').fill(edited.purchasePrice);
+    await page.getByTestId('edit-item-weight-input').fill(edited.weight);
+    await page.getByTestId('edit-item-cancel-link').click();
+
+    await expect(page).toHaveURL(/\/item\//);
+    await expect(page.getByTestId('item-detail-name')).toHaveText(initial.name);
+    await expect(page.getByTestId('item-detail-tags')).toContainText('electronics');
+    await expect(page.getByTestId('item-detail-color')).toHaveText(initial.color);
+    await expect(page.getByTestId('item-detail-material')).toHaveText(initial.material);
+    await expect(page.getByTestId('item-detail-weight')).toHaveText(`${Number(initial.weight)} kg`);
+    await expect(page.getByTestId('item-detail-price')).toHaveText(`€${Number(initial.purchasePrice).toFixed(2)}`);
+
+    await page.goto('/');
+    await expect(page.getByTestId(/item-name-/).filter({ hasText: initial.name })).toHaveCount(1);
+    await expect(page.getByTestId(/item-name-/).filter({ hasText: edited.name })).toHaveCount(0);
+  });
+
+  test('deletes one created item while keeping other items', async ({ page }) => {
+    const itemToDelete = {
+      name: `Delete Target ${Date.now()}`,
+      tags: 'winter, coat',
+      color: 'blue',
+      material: 'denim',
+      purchaseDate: '2026-01-01',
+      purchasePrice: '88.00',
+      weight: '0.95',
+    };
+
+    const itemToKeep = {
+      name: `Keep Target ${Date.now()}`,
+      tags: 'summer, shirt',
+      color: 'white',
+      material: 'cotton',
+      purchaseDate: '2026-01-02',
+      purchasePrice: '19.50',
+      weight: '0.25',
+    };
+
+    await createItemManually(page, itemToDelete);
+    await createItemManually(page, itemToKeep);
+
+    await expect(page.getByTestId(/item-name-/).filter({ hasText: itemToDelete.name })).toHaveCount(1);
+    await expect(page.getByTestId(/item-name-/).filter({ hasText: itemToKeep.name })).toHaveCount(1);
+
+    await page.getByTestId(/item-name-/).filter({ hasText: itemToDelete.name }).click();
+    await expect(page.getByTestId('item-detail-page')).toBeVisible();
+
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByTestId('delete-item-button').click();
+
+    await expect(page).toHaveURL('/');
+    await expect(page.getByTestId(/item-name-/).filter({ hasText: itemToDelete.name })).toHaveCount(0);
+    await expect(page.getByTestId(/item-name-/).filter({ hasText: itemToKeep.name })).toHaveCount(1);
+  });
+});

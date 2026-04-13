@@ -82,15 +82,15 @@ const EditItem: React.FC = () => {
   if (item === undefined) return <div className="p-8 text-center text-slate-500 font-bold animate-pulse">Loading...</div>;
 
   return (
-    <div className="max-w-2xl mx-auto p-4 md:p-8 space-y-8">
+    <div data-test-id="edit-item-page" className="max-w-2xl mx-auto p-4 md:p-8 space-y-8">
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-black text-slate-900 tracking-tight">Edit Item</h2>
-        <Link to={`/item/${id}`} className="text-slate-400 hover:text-slate-600 font-bold text-sm uppercase tracking-widest">
+        <Link data-test-id="edit-item-cancel-link" to={`/item/${id}`} className="text-slate-400 hover:text-slate-600 font-bold text-sm uppercase tracking-widest">
           Cancel
         </Link>
       </div>
 
-      <form onSubmit={handleSubmit} className="bg-white p-8 rounded-3xl shadow-xl border border-slate-100 space-y-6">
+      <form data-test-id="edit-item-form" onSubmit={handleSubmit} className="bg-white p-8 rounded-3xl shadow-xl border border-slate-100 space-y-6">
         {/* Photo Section */}
         <div className="space-y-3">
           <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">Item Photo</label>
@@ -111,6 +111,7 @@ const EditItem: React.FC = () => {
               type="button"
               onClick={handleCapture}
               disabled={isProcessing}
+              data-test-id="edit-item-photo-button"
               className="bg-slate-900 hover:bg-slate-800 text-white px-6 py-3 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50"
             >
               {formData.photo ? 'Change Photo' : 'Add Photo'}
@@ -125,6 +126,7 @@ const EditItem: React.FC = () => {
             required
             value={formData.name}
             onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
+            data-test-id="edit-item-name-input"
             className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
           />
         </div>
@@ -135,6 +137,7 @@ const EditItem: React.FC = () => {
             type="text"
             value={formData.tags}
             onChange={e => setFormData(prev => ({ ...prev, tags: e.target.value }))}
+            data-test-id="edit-item-tags-input"
             className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
           />
         </div>
@@ -146,6 +149,7 @@ const EditItem: React.FC = () => {
               type="text"
               value={formData.color}
               onChange={e => setFormData(prev => ({ ...prev, color: e.target.value }))}
+              data-test-id="edit-item-color-input"
               className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
             />
           </div>
@@ -154,6 +158,7 @@ const EditItem: React.FC = () => {
             <select
               value={formData.material}
               onChange={e => setFormData(prev => ({ ...prev, material: e.target.value as any }))}
+              data-test-id="edit-item-material-select"
               className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
             >
               {MATERIALS.map(m => <option key={m} value={m}>{m}</option>)}
@@ -169,6 +174,7 @@ const EditItem: React.FC = () => {
               step="0.01"
               value={formData.weight}
               onChange={e => setFormData(prev => ({ ...prev, weight: e.target.value }))}
+              data-test-id="edit-item-weight-input"
               className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
             />
           </div>
@@ -179,6 +185,7 @@ const EditItem: React.FC = () => {
               step="0.01"
               value={formData.purchasePrice}
               onChange={e => setFormData(prev => ({ ...prev, purchasePrice: e.target.value }))}
+              data-test-id="edit-item-price-input"
               className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
             />
           </div>
@@ -188,6 +195,7 @@ const EditItem: React.FC = () => {
               type="date"
               value={formData.purchaseDate}
               onChange={e => setFormData(prev => ({ ...prev, purchaseDate: e.target.value }))}
+              data-test-id="edit-item-purchase-date-input"
               className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all text-xs"
             />
           </div>
@@ -195,6 +203,7 @@ const EditItem: React.FC = () => {
 
         <button
           type="submit"
+          data-test-id="edit-item-save-button"
           className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-5 rounded-3xl shadow-xl shadow-blue-100 transition-all active:scale-[0.98] uppercase tracking-widest"
         >
           Save Changes

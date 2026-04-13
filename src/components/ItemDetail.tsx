@@ -19,20 +19,22 @@ const ItemDetail: React.FC = () => {
   if (item === null) return <div className="p-8 text-center text-red-500 font-bold">Item not found</div>;
 
   return (
-    <div className="max-w-4xl mx-auto p-4 md:p-8 space-y-8">
+    <div data-test-id="item-detail-page" className="max-w-4xl mx-auto p-4 md:p-8 space-y-8">
       <div className="flex justify-between items-center">
-        <Link to="/" className="text-blue-600 font-bold flex items-center gap-2 hover:underline">
+        <Link to="/" data-test-id="back-to-collection-link" className="text-blue-600 font-bold flex items-center gap-2 hover:underline">
           <span>←</span> Back to Collection
         </Link>
         <div className="flex gap-3">
           <Link 
             to={`/edit/${item.id}`}
+            data-test-id="edit-item-link"
             className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 px-6 rounded-xl transition-all"
           >
             Edit
           </Link>
           <button 
             onClick={handleDelete}
+            data-test-id="delete-item-button"
             className="bg-red-50 hover:bg-red-100 text-red-600 font-bold py-2 px-6 rounded-xl transition-all"
           >
             Delete
@@ -50,8 +52,8 @@ const ItemDetail: React.FC = () => {
           {/* Details */}
           <div className="p-8 space-y-6">
             <div>
-              <h1 className="text-3xl font-black text-slate-900 tracking-tight leading-tight">{item.name}</h1>
-              <div className="flex flex-wrap gap-2 mt-3">
+              <h1 data-test-id="item-detail-name" className="text-3xl font-black text-slate-900 tracking-tight leading-tight">{item.name}</h1>
+              <div data-test-id="item-detail-tags" className="flex flex-wrap gap-2 mt-3">
                 {item.tags.map(tag => (
                   <span key={tag} className="text-[10px] bg-blue-50 text-blue-600 px-3 py-1 rounded-full uppercase font-black tracking-widest">
                     {tag}
@@ -61,12 +63,12 @@ const ItemDetail: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-2 gap-6 pt-4 border-t border-slate-50">
-              <DetailField label="Color" value={item.color} />
-              <DetailField label="Material" value={item.material} />
-              <DetailField label="Weight" value={item.weight ? `${item.weight} kg` : 'N/A'} />
-              <DetailField label="Estimated Price" value={`€${item.purchasePrice?.toFixed(2)}`} />
-              <DetailField label="Created" value={new Date(item.creationTime).toLocaleDateString()} />
-              <DetailField label="Purchase Date" value={new Date(item.purchaseDate).toLocaleDateString()} />
+              <DetailField label="Color" value={item.color} testId="item-detail-color" />
+              <DetailField label="Material" value={item.material} testId="item-detail-material" />
+              <DetailField label="Weight" value={item.weight ? `${item.weight} kg` : 'N/A'} testId="item-detail-weight" />
+              <DetailField label="Estimated Price" value={`€${item.purchasePrice?.toFixed(2)}`} testId="item-detail-price" />
+              <DetailField label="Created" value={new Date(item.creationTime).toLocaleDateString()} testId="item-detail-created" />
+              <DetailField label="Purchase Date" value={new Date(item.purchaseDate).toLocaleDateString()} testId="item-detail-purchase-date" />
             </div>
           </div>
         </div>
@@ -75,10 +77,10 @@ const ItemDetail: React.FC = () => {
   );
 };
 
-const DetailField = ({ label, value }: { label: string, value: string }) => (
+const DetailField = ({ label, value, testId }: { label: string, value: string, testId: string }) => (
   <div className="space-y-1">
     <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{label}</span>
-    <p className="text-slate-800 font-bold truncate capitalize">{value || 'N/A'}</p>
+    <p data-test-id={testId} className="text-slate-800 font-bold truncate capitalize">{value || 'N/A'}</p>
   </div>
 );
 
