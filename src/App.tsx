@@ -5,6 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
 import Settings from './components/Settings'
 import CameraTest from './components/CameraTest'
+import AddItemForm from './components/AddItemForm'
 import { v4 as uuidv4 } from 'uuid'
 
 const queryClient = new QueryClient()
@@ -65,6 +66,12 @@ const Home = () => {
                 >
                   + Add Sample
                 </button>
+                <Link 
+                  to="/add-item"
+                  className="col-span-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 px-4 rounded-xl transition-all active:scale-95 text-center flex items-center justify-center gap-2"
+                >
+                  <span>✍️</span> Add Manually
+                </Link>
               </div>
             </section>
 
@@ -135,6 +142,7 @@ function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/settings" element={<SettingsWrapper />} />
+          <Route path="/add-item" element={<AddItemWrapper />} />
         </Routes>
       </Router>
     </QueryClientProvider>
@@ -146,6 +154,17 @@ const SettingsWrapper = () => (
     <div className="max-w-4xl mx-auto">
       <Link to="/" className="text-blue-600 mb-4 inline-block hover:underline">← Back Home</Link>
       <Settings />
+    </div>
+  </div>
+)
+
+const AddItemWrapper = () => (
+  <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+    <div className="max-w-4xl mx-auto">
+      <Link to="/" className="text-blue-600 mb-6 inline-block hover:underline font-semibold flex items-center gap-2">
+        <span>←</span> Back Home
+      </Link>
+      <AddItemForm />
     </div>
   </div>
 )

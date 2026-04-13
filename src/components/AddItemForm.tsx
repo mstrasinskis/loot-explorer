@@ -1,0 +1,192 @@
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { v4 as uuidv4 } from 'uuid';
+import { db } from '../db';
+import { useCamera } from '../hooks/useCamera';
+import { resizeImage } from '../utils/imageUtils';
+
+const MATERIALS = ["plastic", "metal", "glass", "wood", "leather", "denim", "cotton", "canvas", "synthetic", "mixed"] as const;
+
+const AddItemForm: React.FC = () => {
+  const navigate = useNavigate();
+  const { capturePhoto } = useCamera();
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  const [formData, setFormData] = useState({
+    name: '',
+    tags: '',
+    color: '',
+    material: 'mixed' as typeof MATERIALS[number],
+    purchaseDate: new Date().toISOString().split('T')[0],
+    purchasePrice: '0',
+    photo: ''
+  });
+
+  const handleCapture = async () => {
+    try {
+      setIsProcessing(true);
+      const file = await capturePhoto();
+      if (file) {
+        const base64 = await resizeImage(file);
+        setFormData(prev => ({ ...prev, photo: base64 }));
+      }
+    } catch (error) {
+      console.error('Photo error:', error);
+      alert('Failed to capture photo');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.name) {
+      alert('Name is required');
+      return;
+    }
+
+    try {
+      await db.items.add({
+        id: uuidv4(),
+        creationTime: Date.now(),
+        name: formData.name,
+        photo: formData.photo,
+        tags: formData.tags.split(',').map(t => t.trim()).filter(t => t !== ''),
+        color: formData.color,
+        material: formData.material,
+        purchaseDate: new Date(formData.purchaseDate).getTime(),
+        purchasePrice: parseFloat(formData.purchasePrice) || 0
+      });
+      navigate('/');
+    } catch (error) {
+      console.error('Save error:', error);
+      alert('Failed to save item');
+    }
+  };
+
+  return (
+    <div className="max-w-2xl mx-auto bg-white p-6 rounded-2xl shadow-md space-y-6">
+      <h2 className="text-2xl font-bold text-slate-800">Add New Item</h2>
+      
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {/* Photo Section */}
+        <div className="space-y-2">
+          <label className="block text-sm font-semibold text-slate-700">Photo</label>
+          <div className="flex items-center gap-4">
+            <div className="w-24 h-24 bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center border-2 border-dashed border-slate-200">
+              {formData.photo ? (
+                <img src={formData.photo} alt="Preview" className="w-full h-full object-cover" />
+              ) : (
+                <span className="text-2xl">📷</span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={handleCapture}
+              disabled={isProcessing}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-50"
+            >
+              {isProcessing ? 'Processing...' : formData.photo ? 'Retake Photo' : 'Capture Photo'}
+            </button>
+          </div>
+        </div>
+
+        {/* Name */}
+        <div>
+          <label className="block text-sm font-semibold text-slate-700">Name</label>
+          <input
+            type="text"
+            required
+            value={formData.name}
+            onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
+            className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+            placeholder="e.g., Blue Cotton T-shirt"
+          />
+        </div>
+
+        {/* Tags */}
+        <div>
+          <label className="block text-sm font-semibold text-slate-700">Tags (comma separated)</label>
+          <input
+            type="text"
+            value={formData.tags}
+            onChange={e => setFormData(prev => ({ ...prev, tags: e.target.value }))}
+            className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+            placeholder="e.g., apparel, summer, casual"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          {/* Color */}
+          <div>
+            <label className="block text-sm font-semibold text-slate-700">Color</label>
+            <input
+              type="text"
+              value={formData.color}
+              onChange={e => setFormData(prev => ({ ...prev, color: e.target.value }))}
+              className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+              placeholder="e.g., blue"
+            />
+          </div>
+
+          {/* Material */}
+          <div>
+            <label className="block text-sm font-semibold text-slate-700">Material</label>
+            <select
+              value={formData.material}
+              onChange={e => setFormData(prev => ({ ...prev, material: e.target.value as any }))}
+              className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+            >
+              {MATERIALS.map(m => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          {/* Purchase Date */}
+          <div>
+            <label className="block text-sm font-semibold text-slate-700">Purchase Date</label>
+            <input
+              type="date"
+              value={formData.purchaseDate}
+              onChange={e => setFormData(prev => ({ ...prev, purchaseDate: e.target.value }))}
+              className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+            />
+          </div>
+
+          {/* Price */}
+          <div>
+            <label className="block text-sm font-semibold text-slate-700">Price</label>
+            <input
+              type="number"
+              step="0.01"
+              value={formData.purchasePrice}
+              onChange={e => setFormData(prev => ({ ...prev, purchasePrice: e.target.value }))}
+              className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+            />
+          </div>
+        </div>
+
+        <div className="pt-4 flex gap-3">
+          <button
+            type="submit"
+            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all active:scale-95"
+          >
+            Save Item
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl transition-all active:scale-95"
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+export default AddItemForm;
