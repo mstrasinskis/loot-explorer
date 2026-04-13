@@ -85,52 +85,84 @@ export const cropImage = (
       const origWidth = ((xmax - xmin) / 1000) * img.width;
       const origHeight = ((ymax - ymin) / 1000) * img.height;
 
-      // Make it square: identify the base size
+      // Keep the detected item centered in a square crop.
       const maxSide = Math.max(origWidth, origHeight);
-      
-      // Calculate padding based on the maximum dimension
       const padding = maxSide * (extraPaddingPercent / 100);
-      
-      // Target square size with padding on both sides
       const targetSize = maxSide + (padding * 2);
 
-      // Centering logic:
-      // Start at original position, subtract half of the total expansion (padding + centering correction)
-      let left = origLeft - padding - (targetSize - (maxSide === origWidth ? origWidth : maxSide)) / 2;
-      let top = origTop - padding - (targetSize - (maxSide === origHeight ? origHeight : maxSide)) / 2;
+      const centerX = origLeft + (origWidth / 2);
+      const centerY = origTop + (origHeight / 2);
+      const rawCropLeft = centerX - (targetSize / 2);
+      const rawCropTop = centerY - (targetSize / 2);
+      const rawCropRight = rawCropLeft + targetSize;
+      const rawCropBottom = rawCropTop + targetSize;
 
-      // Handle simple centering for square expansion:
-      left = origLeft - (targetSize - origWidth) / 2;
-      top = origTop - (targetSize - origHeight) / 2;
+      const extendLeft = Math.max(0, Math.ceil(-rawCropLeft));
+      const extendTop = Math.max(0, Math.ceil(-rawCropTop));
+      const extendRight = Math.max(0, Math.ceil(rawCropRight - img.width));
+      const extendBottom = Math.max(0, Math.ceil(rawCropBottom - img.height));
 
-      // Boundary clamping: ensure we stay within image dimensions
-      // If we hit a boundary, we might lose the perfect square unless we shrink the other side
-      const finalLeft = Math.max(0, left);
-      const finalTop = Math.max(0, top);
+      const expandedWidth = img.width + extendLeft + extendRight;
+      const expandedHeight = img.height + extendTop + extendBottom;
+      const expandedCanvas = document.createElement('canvas');
+      expandedCanvas.width = Math.max(1, Math.ceil(expandedWidth));
+      expandedCanvas.height = Math.max(1, Math.ceil(expandedHeight));
+      const expandedCtx = expandedCanvas.getContext('2d');
 
-      // Adjust size if it exceeds right or bottom boundary
-      let squareSize = targetSize;
-      if (finalLeft + squareSize > img.width) {
-        squareSize = img.width - finalLeft;
+      if (!expandedCtx) {
+        reject(new Error('Failed to get canvas context'));
+        return;
       }
-      if (finalTop + squareSize > img.height) {
-        squareSize = Math.min(squareSize, img.height - finalTop);
+
+      // Fill the expanded canvas with mirrored duplicates of the original image.
+      // This compensates missing space when the object is close to the image edges.
+      const minTileX = Math.floor((-extendLeft) / img.width);
+      const maxTileX = Math.ceil((expandedCanvas.width - extendLeft) / img.width) - 1;
+      const minTileY = Math.floor((-extendTop) / img.height);
+      const maxTileY = Math.ceil((expandedCanvas.height - extendTop) / img.height) - 1;
+
+      for (let tileY = minTileY; tileY <= maxTileY; tileY++) {
+        for (let tileX = minTileX; tileX <= maxTileX; tileX++) {
+          const drawX = extendLeft + (tileX * img.width);
+          const drawY = extendTop + (tileY * img.height);
+          const flipX = Math.abs(tileX) % 2 === 1;
+          const flipY = Math.abs(tileY) % 2 === 1;
+
+          expandedCtx.save();
+          expandedCtx.translate(drawX + (flipX ? img.width : 0), drawY + (flipY ? img.height : 0));
+          expandedCtx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+          expandedCtx.drawImage(img, 0, 0);
+          expandedCtx.restore();
+        }
       }
-      
-      // Final pass to ensure squareness if we were clamped
-      const finalSquareSize = Math.min(squareSize, img.width - finalLeft, img.height - finalTop);
+
+      const sourceX = rawCropLeft + extendLeft;
+      const sourceY = rawCropTop + extendTop;
+      const outputSize = Math.max(1, Math.round(targetSize));
+      const finalSourceX = Math.max(0, Math.min(sourceX, expandedCanvas.width - targetSize));
+      const finalSourceY = Math.max(0, Math.min(sourceY, expandedCanvas.height - targetSize));
 
       const canvas = document.createElement('canvas');
-      canvas.width = finalSquareSize;
-      canvas.height = finalSquareSize;
+      canvas.width = outputSize;
+      canvas.height = outputSize;
       const ctx = canvas.getContext('2d');
-      
+
       if (!ctx) {
         reject(new Error('Failed to get canvas context'));
         return;
       }
 
-      ctx.drawImage(img, finalLeft, finalTop, finalSquareSize, finalSquareSize, 0, 0, finalSquareSize, finalSquareSize);
+      ctx.drawImage(
+        expandedCanvas,
+        finalSourceX,
+        finalSourceY,
+        targetSize,
+        targetSize,
+        0,
+        0,
+        outputSize,
+        outputSize
+      );
       resolve(canvas.toDataURL('image/jpeg', 0.8));
     };
     img.onerror = (err) => reject(err);
