@@ -72,6 +72,7 @@ const Home = () => {
                 </button>
                 <Link 
                   to="/add-item"
+                  data-test-id="add-manually-link"
                   className="col-span-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 px-4 rounded-xl transition-all active:scale-95 text-center flex items-center justify-center gap-2"
                 >
                   <span>✍️</span> Add Manually
@@ -94,6 +95,7 @@ const Home = () => {
                 <div 
                   key={item.id} 
                   onClick={() => navigate(`/item/${item.id}`)}
+                  data-test-id={`item-card-${item.id}`}
                   className="group bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-md transition-all duration-300 cursor-pointer active:scale-95"
                 >
                   <div className="aspect-square bg-slate-100 relative overflow-hidden">
@@ -121,7 +123,7 @@ const Home = () => {
                     </button>
                   </div>
                   <div className="p-3 space-y-2">
-                    <h3 className="font-bold text-slate-800 truncate text-sm">{item.name}</h3>
+                    <h3 data-test-id={`item-name-${item.id}`} className="font-bold text-slate-800 truncate text-sm">{item.name}</h3>
                     
                     <div className="flex flex-wrap gap-1">
                       {item.tags.map(tag => (
@@ -134,7 +136,7 @@ const Home = () => {
                     <div className="grid grid-cols-2 gap-y-1 gap-x-2 text-[10px] border-t border-slate-50 pt-2">
                       <div className="flex flex-col">
                         <span className="text-slate-400 font-medium uppercase tracking-tighter">Color</span>
-                        <span className="text-slate-700 font-semibold truncate capitalize">{item.color || 'N/A'}</span>
+                        <span data-test-id={`item-color-${item.id}`} className="text-slate-700 font-semibold truncate capitalize">{item.color || 'N/A'}</span>
                       </div>
                       <div className="flex flex-col">
                         <span className="text-slate-400 font-medium uppercase tracking-tighter">Material</span>
@@ -142,11 +144,11 @@ const Home = () => {
                       </div>
                       <div className="flex flex-col">
                         <span className="text-slate-400 font-medium uppercase tracking-tighter">Weight</span>
-                        <span className="text-slate-700 font-semibold">{item.weight ? `${item.weight} kg` : 'N/A'}</span>
+                        <span data-test-id={`item-weight-${item.id}`} className="text-slate-700 font-semibold">{item.weight ? `${item.weight} kg` : 'N/A'}</span>
                       </div>
                       <div className="flex flex-col">
                         <span className="text-slate-400 font-medium uppercase tracking-tighter">Price</span>
-                        <span className="text-slate-700 font-semibold">€{item.purchasePrice?.toFixed(2) || '0.00'}</span>
+                        <span data-test-id={`item-price-${item.id}`} className="text-slate-700 font-semibold">€{item.purchasePrice?.toFixed(2) || '0.00'}</span>
                       </div>
                     </div>
                     
@@ -159,7 +161,7 @@ const Home = () => {
             </div>
             
             {items?.length === 0 && (
-              <div className="text-center py-20 bg-white rounded-3xl border-2 border-dashed border-slate-200">
+              <div data-test-id="empty-state" className="text-center py-20 bg-white rounded-3xl border-2 border-dashed border-slate-200">
                 <p className="text-slate-400 font-medium text-lg">No items found. Start by taking a photo!</p>
               </div>
             )}

@@ -68,17 +68,17 @@ const AddItemForm: React.FC = () => {
   };
 
   return (
-    <div className="max-w-2xl mx-auto bg-white p-6 rounded-2xl shadow-md space-y-6">
+    <div data-test-id="add-item-form-container" className="max-w-2xl mx-auto bg-white p-6 rounded-2xl shadow-md space-y-6">
       <h2 className="text-2xl font-bold text-slate-800">Add New Item</h2>
       
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form data-test-id="add-item-form" onSubmit={handleSubmit} className="space-y-4">
         {/* Photo Section */}
         <div className="space-y-2">
           <label className="block text-sm font-semibold text-slate-700">Photo</label>
           <div className="flex items-center gap-4">
             <div className="w-24 h-24 bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center border-2 border-dashed border-slate-200">
               {formData.photo ? (
-                <img src={formData.photo} alt="Preview" className="w-full h-full object-cover" />
+                <img data-test-id="item-photo-preview" src={formData.photo} alt="Preview" className="w-full h-full object-cover" />
               ) : (
                 <span className="text-2xl">📷</span>
               )}
@@ -87,6 +87,7 @@ const AddItemForm: React.FC = () => {
               type="button"
               onClick={handleCapture}
               disabled={isProcessing}
+              data-test-id="capture-photo-button"
               className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-50"
             >
               {isProcessing ? 'Processing...' : formData.photo ? 'Retake Photo' : 'Capture Photo'}
@@ -102,6 +103,7 @@ const AddItemForm: React.FC = () => {
             required
             value={formData.name}
             onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
+            data-test-id="item-name-input"
             className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
             placeholder="e.g., Blue Cotton T-shirt"
           />
@@ -114,6 +116,7 @@ const AddItemForm: React.FC = () => {
             type="text"
             value={formData.tags}
             onChange={e => setFormData(prev => ({ ...prev, tags: e.target.value }))}
+            data-test-id="item-tags-input"
             className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
             placeholder="e.g., apparel, summer, casual"
           />
@@ -127,6 +130,7 @@ const AddItemForm: React.FC = () => {
               type="text"
               value={formData.color}
               onChange={e => setFormData(prev => ({ ...prev, color: e.target.value }))}
+              data-test-id="item-color-input"
               className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
               placeholder="e.g., blue"
             />
@@ -138,6 +142,7 @@ const AddItemForm: React.FC = () => {
             <select
               value={formData.material}
               onChange={e => setFormData(prev => ({ ...prev, material: e.target.value as any }))}
+              data-test-id="item-material-select"
               className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
             >
               {MATERIALS.map(m => (
@@ -155,6 +160,7 @@ const AddItemForm: React.FC = () => {
               type="date"
               value={formData.purchaseDate}
               onChange={e => setFormData(prev => ({ ...prev, purchaseDate: e.target.value }))}
+              data-test-id="item-purchase-date-input"
               className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
             />
           </div>
@@ -167,6 +173,7 @@ const AddItemForm: React.FC = () => {
               step="0.01"
               value={formData.purchasePrice}
               onChange={e => setFormData(prev => ({ ...prev, purchasePrice: e.target.value }))}
+              data-test-id="item-price-input"
               className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
             />
           </div>
@@ -180,6 +187,7 @@ const AddItemForm: React.FC = () => {
             step="0.01"
             value={formData.weight}
             onChange={e => setFormData(prev => ({ ...prev, weight: e.target.value }))}
+            data-test-id="item-weight-input"
             className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
             placeholder="e.g., 0.25"
           />
@@ -188,6 +196,7 @@ const AddItemForm: React.FC = () => {
         <div className="pt-4 flex gap-3">
           <button
             type="submit"
+            data-test-id="save-item-button"
             className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all active:scale-95"
           >
             Save Item
@@ -195,6 +204,7 @@ const AddItemForm: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/')}
+            data-test-id="cancel-add-item-button"
             className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl transition-all active:scale-95"
           >
             Cancel
