@@ -42,6 +42,7 @@ const CameraTest: React.FC = () => {
           tags: item.tags,
           color: item.color,
           material: item.material,
+          weight: item.weight,
           purchaseDate: Date.now(),
           purchasePrice: 0,
         });

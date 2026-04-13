@@ -19,6 +19,7 @@ const AddItemForm: React.FC = () => {
     material: 'mixed' as typeof MATERIALS[number],
     purchaseDate: new Date().toISOString().split('T')[0],
     purchasePrice: '0',
+    weight: '',
     photo: ''
   });
 
@@ -55,7 +56,8 @@ const AddItemForm: React.FC = () => {
         color: formData.color,
         material: formData.material,
         purchaseDate: new Date(formData.purchaseDate).getTime(),
-        purchasePrice: parseFloat(formData.purchasePrice) || 0
+        purchasePrice: parseFloat(formData.purchasePrice) || 0,
+        weight: parseFloat(formData.weight) || undefined
       });
       navigate('/');
     } catch (error) {
@@ -167,6 +169,18 @@ const AddItemForm: React.FC = () => {
               className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
             />
           </div>
+        </div>
+
+        {/* Weight */}
+        <div>
+          <label className="block text-sm font-semibold text-slate-700">Weight (grams)</label>
+          <input
+            type="number"
+            value={formData.weight}
+            onChange={e => setFormData(prev => ({ ...prev, weight: e.target.value }))}
+            className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+            placeholder="e.g., 250"
+          />
         </div>
 
         <div className="pt-4 flex gap-3">
