@@ -4,6 +4,7 @@ import { useUserStore } from "../store";
 export interface GeminiDetectedItem {
   box_2d: [number, number, number, number];
   name: string;
+  description?: string;
   tags: string[];
   color: string;
   material:
@@ -55,6 +56,7 @@ Detect all prominent personal items in the photo.
 For each item, provide exactly:
 - box_2d: The bounding box as [ymin, xmin, ymax, xmax]. Use exactly the 0 to 1000 normalized scale.
 - name: A name for the object. Identify the brand or model only if it is clearly visible.
+- description: A brief, one-sentence description of the item.
 - tags: An array of 2-5 lowercase keywords. Focus on category or utility. The first must be the broad category (e.g., "electronics", "apparel"). Do not add color. Avoid synonyms.
 - color: The single lowercase most dominant color of the item. Use "transparent" for clear items, and "silver" or "gold" for metals. If the item is strictly black and white, output "black and white". If it has three or more distinct colors or a complex pattern, output "multicolor".
 - material: The primary material of the item. You must choose exactly one from this list: ["plastic", "metal", "glass", "wood", "leather", "denim", "cotton", "canvas", "synthetic", "mixed"]. If it does not clearly fit any, output "mixed".

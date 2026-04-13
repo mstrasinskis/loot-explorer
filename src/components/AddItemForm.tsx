@@ -14,6 +14,7 @@ const AddItemForm: React.FC = () => {
 
   const [formData, setFormData] = useState({
     name: '',
+    description: '',
     tags: '',
     color: '',
     material: 'mixed' as typeof MATERIALS[number],
@@ -51,6 +52,7 @@ const AddItemForm: React.FC = () => {
         id: uuidv4(),
         creationTime: Date.now(),
         name: formData.name,
+        description: formData.description,
         photo: formData.photo,
         tags: formData.tags.split(',').map(t => t.trim()).filter(t => t !== ''),
         color: formData.color,
@@ -103,6 +105,18 @@ const AddItemForm: React.FC = () => {
             onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
             className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
             placeholder="e.g., Blue Cotton T-shirt"
+          />
+        </div>
+
+        {/* Description */}
+        <div>
+          <label className="block text-sm font-semibold text-slate-700">Description</label>
+          <textarea
+            value={formData.description}
+            onChange={e => setFormData(prev => ({ ...prev, description: e.target.value }))}
+            className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+            placeholder="e.g., A lightweight cotton t-shirt for summer"
+            rows={2}
           />
         </div>
 

@@ -4,6 +4,7 @@ export interface Item {
   id: string // UUID
   creationTime: number
   name: string
+  description?: string
   photo: string // base64 string
   tags: string[]
   color: string

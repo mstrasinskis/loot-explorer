@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter as Router, Routes, Route, Link } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom'
 import { useCounterStore, useUserStore } from './store'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
@@ -7,11 +7,14 @@ import Settings from './components/Settings'
 import CameraTest from './components/CameraTest'
 import AddItemForm from './components/AddItemForm'
 import CapturePreview from './components/CapturePreview'
+import ItemDetail from './components/ItemDetail'
+import EditItem from './components/EditItem'
 import { v4 as uuidv4 } from 'uuid'
 
 const queryClient = new QueryClient()
 
 const Home = () => {
+  const navigate = useNavigate()
   const { count, inc } = useCounterStore()
   const { language } = useUserStore()
   
@@ -88,7 +91,11 @@ const Home = () => {
 
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
               {items?.map(item => (
-                <div key={item.id} className="group bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-md transition-all duration-300">
+                <div 
+                  key={item.id} 
+                  onClick={() => navigate(`/item/${item.id}`)}
+                  className="group bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-md transition-all duration-300 cursor-pointer active:scale-95"
+                >
                   <div className="aspect-square bg-slate-100 relative overflow-hidden">
                     {item.photo ? (
                       <img 
@@ -102,7 +109,10 @@ const Home = () => {
                       </div>
                     )}
                     <button 
-                      onClick={() => deleteItem(item.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (confirm('Delete this item?')) deleteItem(item.id);
+                      }}
                       className="absolute top-2 right-2 p-2 bg-white/90 hover:bg-red-500 hover:text-white rounded-full shadow-sm opacity-0 group-hover:opacity-100 transition-all duration-200"
                     >
                       <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -169,6 +179,8 @@ function App() {
           <Route path="/settings" element={<SettingsWrapper />} />
           <Route path="/add-item" element={<AddItemWrapper />} />
           <Route path="/capture" element={<CapturePreview />} />
+          <Route path="/item/:id" element={<ItemDetailWrapper />} />
+          <Route path="/edit/:id" element={<EditItemWrapper />} />
         </Routes>
       </Router>
     </QueryClientProvider>
@@ -192,6 +204,18 @@ const AddItemWrapper = () => (
       </Link>
       <AddItemForm />
     </div>
+  </div>
+)
+
+const ItemDetailWrapper = () => (
+  <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+    <ItemDetail />
+  </div>
+)
+
+const EditItemWrapper = () => (
+  <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+    <EditItem />
   </div>
 )
 
