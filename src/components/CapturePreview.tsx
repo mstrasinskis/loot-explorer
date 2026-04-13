@@ -10,6 +10,7 @@ import { v4 as uuidv4 } from 'uuid';
 interface PendingItem extends GeminiDetectedItem {
   id: string;
   croppedPhoto: string;
+  ignored: boolean;
 }
 
 const CapturePreview: React.FC = () => {
@@ -51,7 +52,8 @@ const CapturePreview: React.FC = () => {
         items.push({
           ...item,
           id: uuidv4(),
-          croppedPhoto: cropped
+          croppedPhoto: cropped,
+          ignored: false
         });
       }
       setPendingItems(items);
@@ -64,13 +66,16 @@ const CapturePreview: React.FC = () => {
     }
   };
 
-  const ignoreItem = (id: string) => {
-    setPendingItems(prev => prev.filter(item => item.id !== id));
+  const toggleIgnore = (id: string) => {
+    setPendingItems(prev => prev.map(item => 
+      item.id === id ? { ...item, ignored: !item.ignored } : item
+    ));
   };
 
   const saveAll = async () => {
     try {
-      for (const item of pendingItems) {
+      const itemsToSave = pendingItems.filter(item => !item.ignored);
+      for (const item of itemsToSave) {
         await db.items.add({
           id: item.id,
           creationTime: Date.now(),
@@ -123,25 +128,38 @@ const CapturePreview: React.FC = () => {
 
       <div className="space-y-4">
         {pendingItems.map((item) => (
-          <div key={item.id} className="bg-white p-4 rounded-3xl shadow-sm border border-slate-100 flex gap-4 group">
+          <div 
+            key={item.id} 
+            className={`bg-white p-4 rounded-3xl shadow-sm border flex gap-4 transition-all duration-300 ${
+              item.ignored ? 'opacity-40 grayscale border-slate-100' : 'opacity-100 border-slate-100'
+            }`}
+          >
             <div className="w-24 h-24 rounded-2xl overflow-hidden flex-shrink-0 bg-slate-50 border border-slate-100">
               <img src={item.croppedPhoto} alt={item.name} className="w-full h-full object-cover" />
             </div>
             <div className="flex-1 min-w-0 py-1">
-              <h3 className="font-bold text-slate-900 truncate">{item.name}</h3>
+              <h3 className={`font-bold text-slate-900 truncate ${item.ignored ? 'line-through' : ''}`}>
+                {item.name}
+              </h3>
               <p className="text-slate-500 text-xs italic truncate mb-2">{item.tags.join(', ')}</p>
-              <div className="flex flex-wrap gap-2 text-[10px] uppercase font-bold text-slate-400">
-                <span className="bg-slate-50 px-2 py-1 rounded-md">{item.color}</span>
-                <span className="bg-slate-50 px-2 py-1 rounded-md">{item.material}</span>
-                <span className="bg-slate-50 px-2 py-1 rounded-md">{item.weight} kg</span>
-                <span className="bg-blue-50 text-blue-600 px-2 py-1 rounded-md">€{item.purchasePrice}</span>
-              </div>
+              {!item.ignored && (
+                <div className="flex flex-wrap gap-2 text-[10px] uppercase font-bold text-slate-400 animate-in fade-in slide-in-from-left-2">
+                  <span className="bg-slate-50 px-2 py-1 rounded-md">{item.color}</span>
+                  <span className="bg-slate-50 px-2 py-1 rounded-md">{item.material}</span>
+                  <span className="bg-slate-50 px-2 py-1 rounded-md">{item.weight} kg</span>
+                  <span className="bg-blue-50 text-blue-600 px-2 py-1 rounded-md">€{item.purchasePrice}</span>
+                </div>
+              )}
             </div>
             <button 
-              onClick={() => ignoreItem(item.id)}
-              className="self-center p-3 bg-slate-50 text-slate-400 hover:bg-red-50 hover:text-red-500 rounded-2xl transition-all active:scale-90 font-bold text-xs"
+              onClick={() => toggleIgnore(item.id)}
+              className={`self-center px-4 py-2 rounded-2xl transition-all active:scale-90 font-bold text-xs ${
+                item.ignored 
+                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-100' 
+                  : 'bg-slate-50 text-slate-400 hover:bg-red-50 hover:text-red-500'
+              }`}
             >
-              IGNORE
+              {item.ignored ? 'KEEP' : 'IGNORE'}
             </button>
           </div>
         ))}
@@ -158,10 +176,10 @@ const CapturePreview: React.FC = () => {
         <div className="max-w-2xl mx-auto flex gap-4">
           <button
             onClick={saveAll}
-            disabled={pendingItems.length === 0}
+            disabled={pendingItems.filter(i => !i.ignored).length === 0}
             className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-blue-200 transition-all active:scale-95 disabled:opacity-50 disabled:grayscale"
           >
-            Save {pendingItems.length} Items to Saccus
+            Save {pendingItems.filter(i => !i.ignored).length} Items to Saccus
           </button>
         </div>
       </div>
