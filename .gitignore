@@ -26,3 +26,4 @@ dist-ssr
 # Tests
 playwright-report
 test-results
+demo
