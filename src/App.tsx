@@ -109,14 +109,38 @@ const Home = () => {
                       </svg>
                     </button>
                   </div>
-                  <div className="p-3 space-y-1">
+                  <div className="p-3 space-y-2">
                     <h3 className="font-bold text-slate-800 truncate text-sm">{item.name}</h3>
+                    
                     <div className="flex flex-wrap gap-1">
-                      {item.tags.slice(0, 2).map(tag => (
-                        <span key={tag} className="text-[10px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-md uppercase font-bold tracking-wider">
+                      {item.tags.map(tag => (
+                        <span key={tag} className="text-[9px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-md uppercase font-bold tracking-wider">
                           {tag}
                         </span>
                       ))}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-y-1 gap-x-2 text-[10px] border-t border-slate-50 pt-2">
+                      <div className="flex flex-col">
+                        <span className="text-slate-400 font-medium uppercase tracking-tighter">Color</span>
+                        <span className="text-slate-700 font-semibold truncate capitalize">{item.color || 'N/A'}</span>
+                      </div>
+                      <div className="flex flex-col">
+                        <span className="text-slate-400 font-medium uppercase tracking-tighter">Material</span>
+                        <span className="text-slate-700 font-semibold truncate capitalize">{item.material || 'N/A'}</span>
+                      </div>
+                      <div className="flex flex-col">
+                        <span className="text-slate-400 font-medium uppercase tracking-tighter">Weight</span>
+                        <span className="text-slate-700 font-semibold">{item.weight ? `${item.weight} kg` : 'N/A'}</span>
+                      </div>
+                      <div className="flex flex-col">
+                        <span className="text-slate-400 font-medium uppercase tracking-tighter">Price</span>
+                        <span className="text-slate-700 font-semibold">€{item.purchasePrice?.toFixed(2) || '0.00'}</span>
+                      </div>
+                    </div>
+                    
+                    <div className="text-[9px] text-slate-300 font-medium pt-1">
+                      {new Date(item.purchaseDate).toLocaleDateString()}
                     </div>
                   </div>
                 </div>
