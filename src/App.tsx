@@ -6,6 +6,7 @@ import { db } from './db'
 import Settings from './components/Settings'
 import CameraTest from './components/CameraTest'
 import AddItemForm from './components/AddItemForm'
+import CapturePreview from './components/CapturePreview'
 import { v4 as uuidv4 } from 'uuid'
 
 const queryClient = new QueryClient()
@@ -167,6 +168,7 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/settings" element={<SettingsWrapper />} />
           <Route path="/add-item" element={<AddItemWrapper />} />
+          <Route path="/capture" element={<CapturePreview />} />
         </Routes>
       </Router>
     </QueryClientProvider>
