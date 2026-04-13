@@ -19,10 +19,14 @@ const CapturePreview: React.FC = () => {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
   const [totalTokens, setTotalTokens] = useState(0);
+  const hasCaptured = React.useRef(false);
 
   // Auto-trigger camera on mount
   useEffect(() => {
-    handleCapture();
+    if (!hasCaptured.current) {
+      hasCaptured.current = true;
+      handleCapture();
+    }
   }, []);
 
   const handleCapture = async () => {
