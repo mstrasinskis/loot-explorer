@@ -179,7 +179,7 @@ const CapturePreview: React.FC = () => {
                   <span className="bg-slate-50 px-2 py-1 rounded-md">{item.color}</span>
                   <span className="bg-slate-50 px-2 py-1 rounded-md">{item.material}</span>
                   <span className="bg-slate-50 px-2 py-1 rounded-md">{item.weight} kg</span>
-                  <span className="bg-blue-50 text-blue-600 px-2 py-1 rounded-md">€{item.purchasePrice}</span>
+                  <span className="bg-blue-50 text-blue-600 px-2 py-1 rounded-md">${item.purchasePrice}</span>
                 </div>
               )}
             </div>

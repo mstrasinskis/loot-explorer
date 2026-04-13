@@ -179,7 +179,7 @@ const EditItem: React.FC = () => {
             />
           </div>
           <div className="col-span-1">
-            <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Price (€)</label>
+            <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Price (USD)</label>
             <input
               type="number"
               step="0.01"

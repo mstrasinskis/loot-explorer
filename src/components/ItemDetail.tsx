@@ -66,7 +66,7 @@ const ItemDetail: React.FC = () => {
               <DetailField label="Color" value={item.color} testId="item-detail-color" />
               <DetailField label="Material" value={item.material} testId="item-detail-material" />
               <DetailField label="Weight" value={item.weight ? `${item.weight} kg` : 'N/A'} testId="item-detail-weight" />
-              <DetailField label="Estimated Price" value={`€${item.purchasePrice?.toFixed(2)}`} testId="item-detail-price" />
+              <DetailField label="Estimated Price (USD)" value={`$${item.purchasePrice?.toFixed(2)}`} testId="item-detail-price" />
               <DetailField label="Created" value={new Date(item.creationTime).toLocaleDateString()} testId="item-detail-created" />
               <DetailField label="Purchase Date" value={new Date(item.purchaseDate).toLocaleDateString()} testId="item-detail-purchase-date" />
             </div>

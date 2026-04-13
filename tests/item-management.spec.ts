@@ -45,7 +45,7 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('item-detail-color')).toHaveText(edited.color);
     await expect(page.getByTestId('item-detail-material')).toHaveText(edited.material);
     await expect(page.getByTestId('item-detail-weight')).toHaveText(`${Number(edited.weight)} kg`);
-    await expect(page.getByTestId('item-detail-price')).toHaveText(`€${Number(edited.purchasePrice).toFixed(2)}`);
+    await expect(page.getByTestId('item-detail-price')).toHaveText(`$${Number(edited.purchasePrice).toFixed(2)}`);
 
     await page.goto('/');
     await expect(page.getByTestId(/item-name-/).filter({ hasText: edited.name })).toHaveCount(1);
@@ -95,7 +95,7 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('item-detail-color')).toHaveText(initial.color);
     await expect(page.getByTestId('item-detail-material')).toHaveText(initial.material);
     await expect(page.getByTestId('item-detail-weight')).toHaveText(`${Number(initial.weight)} kg`);
-    await expect(page.getByTestId('item-detail-price')).toHaveText(`€${Number(initial.purchasePrice).toFixed(2)}`);
+    await expect(page.getByTestId('item-detail-price')).toHaveText(`$${Number(initial.purchasePrice).toFixed(2)}`);
 
     await page.goto('/');
     await expect(page.getByTestId(/item-name-/).filter({ hasText: initial.name })).toHaveCount(1);

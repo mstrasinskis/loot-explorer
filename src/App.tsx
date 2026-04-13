@@ -148,7 +148,7 @@ const Home = () => {
                       </div>
                       <div className="flex flex-col">
                         <span className="text-slate-400 font-medium uppercase tracking-tighter">Price</span>
-                        <span data-test-id={`item-price-${item.id}`} className="text-slate-700 font-semibold">€{item.purchasePrice?.toFixed(2) || '0.00'}</span>
+                        <span data-test-id={`item-price-${item.id}`} className="text-slate-700 font-semibold">${item.purchasePrice?.toFixed(2) || '0.00'}</span>
                       </div>
                     </div>
                     
