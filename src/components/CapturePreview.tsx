@@ -108,8 +108,12 @@ const CapturePreview: React.FC = () => {
   if (isAnalyzing && photoPreview) {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-        <div className="max-w-2xl w-full relative aspect-video rounded-3xl overflow-hidden shadow-2xl border-4 border-white/10">
-          <img src={photoPreview} alt="Analyzing" className="w-full h-full object-cover blur-sm brightness-50" />
+        <div className="max-w-4xl w-full relative aspect-video rounded-3xl overflow-hidden shadow-2xl border-4 border-white/10 bg-black/20">
+          <img
+            src={photoPreview}
+            alt="Analyzing"
+            className="w-full h-full object-contain blur-sm brightness-50"
+          />
           <div className="absolute inset-0 flex flex-col items-center justify-center space-y-6 bg-black/20 backdrop-blur-[2px]">
             <div className="w-20 h-20 border-4 border-blue-500 border-t-transparent rounded-full animate-spin shadow-lg"></div>
             <div className="text-center space-y-2">
@@ -180,11 +184,11 @@ const CapturePreview: React.FC = () => {
       </div>
 
       {photoPreview && (
-        <div className="relative aspect-video rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-slate-200">
+        <div className="relative aspect-video rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-slate-900">
           <img
             src={photoPreview}
             alt="Original"
-            className="w-full h-full object-cover"
+            className="w-full h-full object-contain"
           />
           <div className="absolute bottom-4 left-4 bg-black/60 backdrop-blur-md px-4 py-2 rounded-full text-white text-[10px] font-bold uppercase tracking-widest">
             Tokens used: {totalTokens}
