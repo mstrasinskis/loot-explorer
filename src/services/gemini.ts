@@ -52,6 +52,11 @@ export const analyzeImage = async (
 
   const prompt = `You are a precise object detection assistant for collecting user belongings.
 Detect all prominent personal items in the photo.
+Use grouping rules for multi-part belongings:
+- If parts belong to one logical belonging and are located together (e.g., left/right sock, pair of shoes, pair of gloves, earbuds together), return ONE item only.
+- Do not output duplicate entries for left/right or repeated parts of the same nearby set.
+- Use a single grouped name (for example "socks" instead of two "sock" items) and one box_2d covering the full grouped area.
+
 For each item, provide exactly:
 - box_2d: The bounding box as [ymin, xmin, ymax, xmax]. Use exactly the 0 to 1000 normalized scale.
 - name: A name for the object. Identify the brand or model only if it is clearly visible.
