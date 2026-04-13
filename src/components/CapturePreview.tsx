@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useCamera } from '../hooks/useCamera';
-import { resizeImage, cropImage } from '../utils/imageUtils';
+import { resizeImage, cropImage, fileToDataUrl } from '../utils/imageUtils';
 import { analyzeImage } from '../services/gemini';
 import type { GeminiDetectedItem } from '../services/gemini';
 import { db } from '../db';
 import { v4 as uuidv4 } from 'uuid';
+import { THUMBNAIL_IMAGE_SIZE } from '../constants';
 
 interface PendingItem extends GeminiDetectedItem {
   id: string;
@@ -13,32 +14,41 @@ interface PendingItem extends GeminiDetectedItem {
   ignored: boolean;
 }
 
+interface CaptureLocationState {
+  photoPreview?: string;
+  sourcePhoto?: string;
+}
+
 const CapturePreview: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const locationState = (location.state as CaptureLocationState | null) || null;
   const { capturePhoto } = useCamera();
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   // photoPreview comes from location.state because it was captured on the home page 
   // to ensure a "trusted user interaction" for mobile browsers.
-  const [photoPreview, setPhotoPreview] = useState<string | null>(location.state?.photoPreview || null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(locationState?.photoPreview || null);
+  const [sourcePhoto, setSourcePhoto] = useState<string | null>(locationState?.sourcePhoto || locationState?.photoPreview || null);
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
   const [totalTokens, setTotalTokens] = useState(0);
   const hasStartedAnalysis = React.useRef(false);
 
   // If we arrived with a photo, analyze it immediately
   useEffect(() => {
-    if (photoPreview && !hasStartedAnalysis.current) {
+    if (photoPreview && sourcePhoto && !hasStartedAnalysis.current) {
       hasStartedAnalysis.current = true;
-      performAnalysis(photoPreview);
+      performAnalysis(photoPreview, sourcePhoto);
     }
-  }, [photoPreview]);
+  }, [photoPreview, sourcePhoto]);
 
   const handleManualCapture = async () => {
     try {
       const file = await capturePhoto();
       if (file) {
-        const base64 = await resizeImage(file);
-        setPhotoPreview(base64);
+        const originalPhoto = await fileToDataUrl(file);
+        const resizedForRecognition = await resizeImage(originalPhoto);
+        setPhotoPreview(resizedForRecognition);
+        setSourcePhoto(originalPhoto);
         // performAnalysis will be triggered by useEffect
       }
     } catch (err) {
@@ -46,19 +56,20 @@ const CapturePreview: React.FC = () => {
     }
   };
 
-  const performAnalysis = async (base64: string) => {
+  const performAnalysis = async (analysisPhoto: string, originalPhoto: string) => {
     try {
       setIsAnalyzing(true);
-      const result = await analyzeImage(base64);
+      const result = await analyzeImage(analysisPhoto);
       setTotalTokens(result.totalTokenCount);
 
       const items: PendingItem[] = [];
       for (const item of result.items) {
-        const cropped = await cropImage(base64, item.box_2d);
+        const cropped = await cropImage(originalPhoto, item.box_2d);
+        const thumbnail = await resizeImage(cropped, THUMBNAIL_IMAGE_SIZE);
         items.push({
           ...item,
           id: uuidv4(),
-          croppedPhoto: cropped,
+          croppedPhoto: thumbnail,
           ignored: false
         });
       }

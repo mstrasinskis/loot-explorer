@@ -1,50 +1,65 @@
 import { MAX_IMAGE_SIZE } from '../constants';
 
+const fileToDataUrlInternal = (file: File | Blob): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = (event) => resolve(event.target?.result as string);
+    reader.onerror = (err) => reject(err);
+  });
+};
+
+const loadImageFromDataUrl = (dataUrl: string): Promise<HTMLImageElement> => {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.src = dataUrl;
+    img.onload = () => resolve(img);
+    img.onerror = (err) => reject(err);
+  });
+};
+
+/**
+ * Converts a file/blob to a base64 data URL.
+ */
+export const fileToDataUrl = (file: File | Blob): Promise<string> => fileToDataUrlInternal(file);
+
 /**
  * Resizes a base64 image or Blob to a maximum dimension.
  * Returns an optimized base64 string.
  */
-export const resizeImage = (file: File | Blob, maxSize: number = MAX_IMAGE_SIZE): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = (event) => {
-      const img = new Image();
-      img.src = event.target?.result as string;
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
+export const resizeImage = async (
+  source: File | Blob | string,
+  maxSize: number = MAX_IMAGE_SIZE
+): Promise<string> => {
+  const dataUrl = typeof source === 'string' ? source : await fileToDataUrlInternal(source);
+  const img = await loadImageFromDataUrl(dataUrl);
 
-        if (width > height) {
-          if (width > maxSize) {
-            height *= maxSize / width;
-            width = maxSize;
-          }
-        } else {
-          if (height > maxSize) {
-            width *= maxSize / height;
-            height = maxSize;
-          }
-        }
+  const canvas = document.createElement('canvas');
+  let width = img.width;
+  let height = img.height;
 
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Failed to get canvas context'));
-          return;
-        }
+  if (width > height) {
+    if (width > maxSize) {
+      height *= maxSize / width;
+      width = maxSize;
+    }
+  } else {
+    if (height > maxSize) {
+      width *= maxSize / height;
+      height = maxSize;
+    }
+  }
 
-        ctx.drawImage(img, 0, 0, width, height);
-        // Optimize by using jpeg and 0.8 quality
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-        resolve(dataUrl);
-      };
-      img.onerror = (err) => reject(err);
-    };
-    reader.onerror = (err) => reject(err);
-  });
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Failed to get canvas context');
+  }
+
+  ctx.drawImage(img, 0, 0, width, height);
+  // Optimize by using jpeg and 0.8 quality
+  return canvas.toDataURL('image/jpeg', 0.8);
 };
 
 /**
@@ -90,8 +105,8 @@ export const cropImage = (
 
       // Boundary clamping: ensure we stay within image dimensions
       // If we hit a boundary, we might lose the perfect square unless we shrink the other side
-      let finalLeft = Math.max(0, left);
-      let finalTop = Math.max(0, top);
+      const finalLeft = Math.max(0, left);
+      const finalTop = Math.max(0, top);
 
       // Adjust size if it exceeds right or bottom boundary
       let squareSize = targetSize;

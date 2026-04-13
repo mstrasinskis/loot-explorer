@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCamera } from '../hooks/useCamera';
-import { resizeImage } from '../utils/imageUtils';
+import { fileToDataUrl, resizeImage } from '../utils/imageUtils';
 
 const CameraTest: React.FC = () => {
   const navigate = useNavigate();
@@ -16,8 +16,9 @@ const CameraTest: React.FC = () => {
       // If we navigate first and then try to trigger auto-capture, it will be blocked.
       const file = await capturePhoto();
       if (file) {
-        const base64 = await resizeImage(file);
-        navigate('/capture', { state: { photoPreview: base64 } });
+        const sourcePhoto = await fileToDataUrl(file);
+        const photoPreview = await resizeImage(sourcePhoto);
+        navigate('/capture', { state: { photoPreview, sourcePhoto } });
       }
     } catch (err) {
       console.error('Capture start error:', err);
