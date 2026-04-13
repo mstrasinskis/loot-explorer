@@ -20,14 +20,9 @@ const CapturePreview: React.FC = () => {
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
   const [totalTokens, setTotalTokens] = useState(0);
-  const hasCaptured = React.useRef(false);
-
   // Auto-trigger camera on mount
   useEffect(() => {
-    if (!hasCaptured.current) {
-      hasCaptured.current = true;
-      handleCapture();
-    }
+    handleCapture();
   }, []);
 
   const handleCapture = async () => {
@@ -36,7 +31,7 @@ const CapturePreview: React.FC = () => {
       const file = await capturePhoto();
       
       if (!file) {
-        navigate('/');
+        setIsAnalyzing(false);
         return;
       }
 
@@ -101,6 +96,31 @@ const CapturePreview: React.FC = () => {
       <div className="min-h-screen flex flex-col items-center justify-center p-8 space-y-4">
         <div className="w-16 h-16 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
         <p className="text-slate-600 font-bold animate-pulse text-lg tracking-tight">AI is identifying your items...</p>
+      </div>
+    );
+  }
+
+  // If no photo and not analyzing (e.g. after reload or cancellation)
+  if (!photoPreview && !isAnalyzing) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center p-8 space-y-6">
+        <div className="text-center space-y-2">
+          <h2 className="text-2xl font-bold text-slate-800">Ready to Capture?</h2>
+          <p className="text-slate-500">Take a photo to let AI identify your items.</p>
+        </div>
+        <button
+          onClick={handleCapture}
+          className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-8 rounded-2xl shadow-lg shadow-blue-100 transition-all active:scale-95 flex items-center gap-3"
+        >
+          <span className="text-2xl">📸</span>
+          Open Camera
+        </button>
+        <button 
+          onClick={() => navigate('/')}
+          className="text-slate-400 hover:text-slate-600 font-medium"
+        >
+          Back to Home
+        </button>
       </div>
     );
   }
