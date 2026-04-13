@@ -44,11 +44,11 @@ const Home = () => {
         <header className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
           <div>
             <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Saccus</h1>
-            <p className="text-slate-500 font-medium">Language: {language}</p>
+            <p data-test-id="home-language-display" className="text-slate-500 font-medium">Language: {language}</p>
           </div>
           <nav className="flex gap-6">
             <Link to="/" className="text-slate-600 font-semibold hover:text-blue-600 transition-colors">Home</Link>
-            <Link to="/settings" className="text-slate-600 font-semibold hover:text-blue-600 transition-colors">Settings</Link>
+            <Link data-test-id="settings-link" to="/settings" className="text-slate-600 font-semibold hover:text-blue-600 transition-colors">Settings</Link>
           </nav>
         </header>
 
@@ -192,7 +192,7 @@ function App() {
 const SettingsWrapper = () => (
   <div className="min-h-screen bg-slate-100 p-8">
     <div className="max-w-4xl mx-auto">
-      <Link to="/" className="text-blue-600 mb-4 inline-block hover:underline">← Back Home</Link>
+      <Link data-test-id="settings-back-home-link" to="/" className="text-blue-600 mb-4 inline-block hover:underline">← Back Home</Link>
       <Settings />
     </div>
   </div>
