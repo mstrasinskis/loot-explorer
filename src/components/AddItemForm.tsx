@@ -173,13 +173,14 @@ const AddItemForm: React.FC = () => {
 
         {/* Weight */}
         <div>
-          <label className="block text-sm font-semibold text-slate-700">Weight (grams)</label>
+          <label className="block text-sm font-semibold text-slate-700">Weight (kg)</label>
           <input
             type="number"
+            step="0.01"
             value={formData.weight}
             onChange={e => setFormData(prev => ({ ...prev, weight: e.target.value }))}
             className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
-            placeholder="e.g., 250"
+            placeholder="e.g., 0.25"
           />
         </div>
 

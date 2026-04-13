@@ -10,7 +10,7 @@ export interface Item {
   material: string
   purchaseDate: number
   purchasePrice: number
-  weight?: number // Weight in grams
+  weight?: number // Weight in kg
 }
 
 const db = new Dexie('SaccusDB') as Dexie & {
