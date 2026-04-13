@@ -7,10 +7,13 @@ import type { GeminiDetectedItem } from '../services/gemini';
 import { db } from '../db';
 import { v4 as uuidv4 } from 'uuid';
 import { THUMBNAIL_IMAGE_SIZE } from '../constants';
+import ItemEditorForm from './ItemEditorForm';
+import { ITEM_MATERIALS, type ItemFormData, type ItemMaterial } from './itemFormSchema';
 
 interface PendingItem extends GeminiDetectedItem {
   id: string;
   croppedPhoto: string;
+  purchaseDate: number;
   ignored: boolean;
 }
 
@@ -18,6 +21,14 @@ interface CaptureLocationState {
   photoPreview?: string;
   sourcePhoto?: string;
 }
+
+const isItemMaterial = (value: string): value is ItemMaterial => {
+  return (ITEM_MATERIALS as readonly string[]).includes(value);
+};
+
+const toDateInputValue = (timestamp: number): string => {
+  return new Date(timestamp).toISOString().split('T')[0];
+};
 
 const CapturePreview: React.FC = () => {
   const navigate = useNavigate();
@@ -31,6 +42,9 @@ const CapturePreview: React.FC = () => {
   const [sourcePhoto, setSourcePhoto] = useState<string | null>(locationState?.sourcePhoto || locationState?.photoPreview || null);
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
   const [totalTokens, setTotalTokens] = useState(0);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editingFormData, setEditingFormData] = useState<ItemFormData | null>(null);
+  const [isEditingPhoto, setIsEditingPhoto] = useState(false);
   const hasStartedAnalysis = React.useRef(false);
 
   // If we arrived with a photo, analyze it immediately
@@ -47,6 +61,8 @@ const CapturePreview: React.FC = () => {
       if (file) {
         const originalPhoto = await fileToDataUrl(file);
         const resizedForRecognition = await resizeImage(originalPhoto);
+        hasStartedAnalysis.current = false;
+        setPendingItems([]);
         setPhotoPreview(resizedForRecognition);
         setSourcePhoto(originalPhoto);
         // performAnalysis will be triggered by useEffect
@@ -70,6 +86,7 @@ const CapturePreview: React.FC = () => {
           ...item,
           id: uuidv4(),
           croppedPhoto: thumbnail,
+          purchaseDate: Date.now(),
           ignored: false
         });
       }
@@ -88,6 +105,66 @@ const CapturePreview: React.FC = () => {
     ));
   };
 
+  const openEditor = (item: PendingItem) => {
+    setEditingItemId(item.id);
+    setEditingFormData({
+      name: item.name,
+      tags: item.tags.join(', '),
+      color: item.color,
+      material: isItemMaterial(item.material) ? item.material : 'mixed',
+      purchaseDate: toDateInputValue(item.purchaseDate),
+      purchasePrice: (item.purchasePrice || 0).toString(),
+      weight: item.weight?.toString() || '',
+      photo: item.croppedPhoto
+    });
+  };
+
+  const closeEditor = () => {
+    setEditingItemId(null);
+    setEditingFormData(null);
+    setIsEditingPhoto(false);
+  };
+
+  const handleEditorCapture = async () => {
+    try {
+      setIsEditingPhoto(true);
+      const file = await capturePhoto();
+      if (file) {
+        const photo = await resizeImage(file, THUMBNAIL_IMAGE_SIZE);
+        setEditingFormData(prev => (prev ? { ...prev, photo } : prev));
+      }
+    } catch (error) {
+      console.error('Photo error:', error);
+      alert('Failed to capture photo');
+    } finally {
+      setIsEditingPhoto(false);
+    }
+  };
+
+  const applyEditorChanges = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingItemId || !editingFormData) return;
+
+    setPendingItems(prev =>
+      prev.map(item => {
+        if (item.id !== editingItemId) return item;
+        return {
+          ...item,
+          name: editingFormData.name,
+          tags: editingFormData.tags.split(',').map(tag => tag.trim()).filter(tag => tag !== ''),
+          color: editingFormData.color,
+          material: editingFormData.material,
+          purchaseDate: editingFormData.purchaseDate ? new Date(editingFormData.purchaseDate).getTime() : item.purchaseDate,
+          purchasePrice: parseFloat(editingFormData.purchasePrice) || 0,
+          weight: parseFloat(editingFormData.weight) || undefined,
+          croppedPhoto: editingFormData.photo
+        };
+      })
+    );
+
+    closeEditor();
+  };
+
   const saveAll = async () => {
     try {
       const itemsToSave = pendingItems.filter(item => !item.ignored);
@@ -101,7 +178,7 @@ const CapturePreview: React.FC = () => {
           color: item.color,
           material: item.material,
           weight: item.weight,
-          purchaseDate: Date.now(),
+          purchaseDate: item.purchaseDate,
           purchasePrice: item.purchasePrice || 0
           });
       }
@@ -172,12 +249,14 @@ const CapturePreview: React.FC = () => {
       </div>
 
       <div className="space-y-4">
+        <p className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Tap an item card to edit details before saving.</p>
         {pendingItems.map((item) => (
           <div 
             key={item.id} 
+            onClick={() => openEditor(item)}
             className={`bg-white p-4 rounded-3xl shadow-sm border flex gap-4 transition-all duration-300 ${
               item.ignored ? 'opacity-40 grayscale border-slate-100' : 'opacity-100 border-slate-100'
-            }`}
+            } cursor-pointer`}
           >
             <div className="w-24 h-24 rounded-2xl overflow-hidden flex-shrink-0 bg-slate-50 border border-slate-100">
               <img src={item.croppedPhoto} alt={item.name} className="w-full h-full object-cover" />
@@ -189,13 +268,16 @@ const CapturePreview: React.FC = () => {
                 <div className="flex flex-wrap gap-2 text-[10px] uppercase font-bold text-slate-400">
                   <span className="bg-slate-50 px-2 py-1 rounded-md">{item.color}</span>
                   <span className="bg-slate-50 px-2 py-1 rounded-md">{item.material}</span>
-                  <span className="bg-slate-50 px-2 py-1 rounded-md">{item.weight} kg</span>
-                  <span className="bg-blue-50 text-blue-600 px-2 py-1 rounded-md">${item.purchasePrice}</span>
+                  <span className="bg-slate-50 px-2 py-1 rounded-md">{item.weight ? `${item.weight} kg` : 'N/A'}</span>
+                  <span className="bg-blue-50 text-blue-600 px-2 py-1 rounded-md">${(item.purchasePrice || 0).toFixed(2)}</span>
                 </div>
               )}
             </div>
             <button 
-              onClick={() => toggleIgnore(item.id)}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleIgnore(item.id);
+              }}
               className={`self-center px-4 py-2 rounded-2xl transition-all active:scale-90 font-bold text-xs ${
                 item.ignored ? 'bg-blue-600 text-white shadow-lg shadow-blue-100' : 'bg-slate-50 text-slate-400 hover:bg-red-50 hover:text-red-500'
               }`}
@@ -214,6 +296,28 @@ const CapturePreview: React.FC = () => {
           </div>
         )}
       </div>
+
+      {editingItemId && editingFormData && (
+        <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm p-4 md:p-8 overflow-y-auto" onClick={closeEditor}>
+          <div className="max-w-2xl mx-auto space-y-6" onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-center">
+              <h3 className="text-2xl font-black text-white tracking-tight">Edit Captured Item</h3>
+              <button onClick={closeEditor} className="text-white/80 hover:text-white font-bold text-xs uppercase tracking-wider">
+                Cancel
+              </button>
+            </div>
+            <ItemEditorForm
+              formData={editingFormData}
+              isProcessingPhoto={isEditingPhoto}
+              onChange={updates => setEditingFormData(prev => (prev ? { ...prev, ...updates } : prev))}
+              onCapturePhoto={handleEditorCapture}
+              onSubmit={applyEditorChanges}
+              submitLabel="Apply Changes"
+              testIdPrefix="capture-item-edit"
+            />
+          </div>
+        </div>
+      )}
 
       <div className="fixed bottom-0 left-0 right-0 p-6 bg-white/80 backdrop-blur-xl border-t border-slate-100 z-50">
         <div className="max-w-2xl mx-auto">
