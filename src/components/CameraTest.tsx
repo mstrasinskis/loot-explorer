@@ -44,7 +44,7 @@ const CameraTest: React.FC = () => {
           material: item.material,
           weight: item.weight,
           purchaseDate: Date.now(),
-          purchasePrice: 0,
+          purchasePrice: item.purchasePrice || 0,
         });
       }
 
@@ -91,7 +91,7 @@ const CameraTest: React.FC = () => {
                     <p className="font-semibold text-blue-600">{item.name}</p>
                     <p className="text-slate-500 text-xs italic">{item.tags.join(', ')}</p>
                     <p className="text-slate-400 text-[10px] uppercase">
-                      {item.color} • {item.material} • {item.weight ? `${item.weight}kg` : 'No weight'}
+                      {item.color} • {item.material} • {item.weight ? `${item.weight}kg` : 'No weight'} • {item.purchasePrice ? `€${item.purchasePrice}` : 'No price'}
                     </p>
                   </div>
                 ))}
