@@ -1,10 +1,10 @@
 import { MAX_IMAGE_SIZE } from '../constants';
 
 /**
- * Resizes a base64 image or Blob to a maximum dimension of MAX_IMAGE_SIZE.
+ * Resizes a base64 image or Blob to a maximum dimension.
  * Returns an optimized base64 string.
  */
-export const resizeImage = (file: File | Blob): Promise<string> => {
+export const resizeImage = (file: File | Blob, maxSize: number = MAX_IMAGE_SIZE): Promise<string> => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.readAsDataURL(file);
@@ -17,14 +17,14 @@ export const resizeImage = (file: File | Blob): Promise<string> => {
         let height = img.height;
 
         if (width > height) {
-          if (width > MAX_IMAGE_SIZE) {
-            height *= MAX_IMAGE_SIZE / width;
-            width = MAX_IMAGE_SIZE;
+          if (width > maxSize) {
+            height *= maxSize / width;
+            width = maxSize;
           }
         } else {
-          if (height > MAX_IMAGE_SIZE) {
-            width *= MAX_IMAGE_SIZE / height;
-            height = MAX_IMAGE_SIZE;
+          if (height > maxSize) {
+            width *= maxSize / height;
+            height = maxSize;
           }
         }
 

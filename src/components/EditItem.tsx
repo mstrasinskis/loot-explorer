@@ -2,6 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
+import { useCamera } from '../hooks/useCamera';
+import { resizeImage } from '../utils/imageUtils';
+import { THUMBNAIL_IMAGE_SIZE } from '../constants';
 
 const MATERIALS = ["plastic", "metal", "glass", "wood", "leather", "denim", "cotton", "canvas", "synthetic", "mixed"] as const;
 
@@ -9,6 +12,8 @@ const EditItem: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const item = useLiveQuery(() => db.items.get(id || ''));
+  const { capturePhoto } = useCamera();
+  const [isProcessing, setIsProcessing] = useState(false);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -17,7 +22,8 @@ const EditItem: React.FC = () => {
     material: 'mixed' as typeof MATERIALS[number],
     purchaseDate: '',
     purchasePrice: '0',
-    weight: ''
+    weight: '',
+    photo: ''
   });
 
   useEffect(() => {
@@ -29,10 +35,27 @@ const EditItem: React.FC = () => {
         material: item.material as any,
         purchaseDate: new Date(item.purchaseDate).toISOString().split('T')[0],
         purchasePrice: item.purchasePrice.toString(),
-        weight: item.weight?.toString() || ''
+        weight: item.weight?.toString() || '',
+        photo: item.photo
       });
     }
   }, [item]);
+
+  const handleCapture = async () => {
+    try {
+      setIsProcessing(true);
+      const file = await capturePhoto();
+      if (file) {
+        const base64 = await resizeImage(file, THUMBNAIL_IMAGE_SIZE);
+        setFormData(prev => ({ ...prev, photo: base64 }));
+      }
+    } catch (error) {
+      console.error('Photo error:', error);
+      alert('Failed to capture photo');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,7 +69,8 @@ const EditItem: React.FC = () => {
         material: formData.material,
         purchaseDate: new Date(formData.purchaseDate).getTime(),
         purchasePrice: parseFloat(formData.purchasePrice) || 0,
-        weight: parseFloat(formData.weight) || undefined
+        weight: parseFloat(formData.weight) || undefined,
+        photo: formData.photo
       });
       navigate(`/item/${id}`);
     } catch (error) {
@@ -67,6 +91,33 @@ const EditItem: React.FC = () => {
       </div>
 
       <form onSubmit={handleSubmit} className="bg-white p-8 rounded-3xl shadow-xl border border-slate-100 space-y-6">
+        {/* Photo Section */}
+        <div className="space-y-3">
+          <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">Item Photo</label>
+          <div className="flex items-end gap-6">
+            <div className="w-32 h-32 bg-slate-50 rounded-3xl overflow-hidden border-2 border-slate-100 shadow-inner flex items-center justify-center relative group">
+              {formData.photo ? (
+                <img src={formData.photo} alt="Preview" className="w-full h-full object-cover transition-transform group-hover:scale-110" />
+              ) : (
+                <span className="text-4xl">📷</span>
+              )}
+              {isProcessing && (
+                <div className="absolute inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center">
+                  <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={handleCapture}
+              disabled={isProcessing}
+              className="bg-slate-900 hover:bg-slate-800 text-white px-6 py-3 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50"
+            >
+              {formData.photo ? 'Change Photo' : 'Add Photo'}
+            </button>
+          </div>
+        </div>
+
         <div>
           <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Item Name</label>
           <input

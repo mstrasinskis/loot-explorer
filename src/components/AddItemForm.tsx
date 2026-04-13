@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { db } from '../db';
 import { useCamera } from '../hooks/useCamera';
 import { resizeImage } from '../utils/imageUtils';
+import { THUMBNAIL_IMAGE_SIZE } from '../constants';
 
 const MATERIALS = ["plastic", "metal", "glass", "wood", "leather", "denim", "cotton", "canvas", "synthetic", "mixed"] as const;
 
@@ -28,7 +29,7 @@ const AddItemForm: React.FC = () => {
       setIsProcessing(true);
       const file = await capturePhoto();
       if (file) {
-        const base64 = await resizeImage(file);
+        const base64 = await resizeImage(file, THUMBNAIL_IMAGE_SIZE);
         setFormData(prev => ({ ...prev, photo: base64 }));
       }
     } catch (error) {
