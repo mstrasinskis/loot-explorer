@@ -101,6 +101,11 @@ const CameraTest: React.FC = () => {
 
           <p className="text-xs text-slate-400 text-center">
             Optimized Base64 size: {(photoPreview.length / 1024).toFixed(1)} KB
+            {analysisResult && (
+              <span className="block mt-1 font-semibold text-blue-500 uppercase tracking-widest text-[10px]">
+                Tokens Used: {analysisResult.totalTokenCount}
+              </span>
+            )}
           </p>
         </div>
       )}

@@ -23,6 +23,7 @@ export interface GeminiDetectedItem {
 
 export interface GeminiResponse {
   items: GeminiDetectedItem[];
+  totalTokenCount: number;
 }
 
 /**
@@ -86,7 +87,12 @@ Return ONLY a valid JSON object with an 'items' array containing these propertie
     // The response object in @google/genai has a .text property
     const responseText = response.text || "";
     const cleanJson = responseText.replace(/```json|```/g, "").trim();
-    return JSON.parse(cleanJson) as GeminiResponse;
+    const result = JSON.parse(cleanJson);
+
+    return {
+      items: result.items as GeminiDetectedItem[],
+      totalTokenCount: response.usageMetadata?.totalTokenCount || 0,
+    };
   } catch (error) {
     console.error("Gemini API Error:", error);
     throw new Error(
