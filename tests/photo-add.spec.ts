@@ -1,67 +1,88 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { createItemManually } from './utils/item-utils';
+
+const PHOTO_BUFFER = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+9asAAAAASUVORK5CYII=',
+  'base64',
+);
+
+type MockDetectedItem = {
+  box_2d: [number, number, number, number];
+  name: string;
+  tags: string[];
+  color: string;
+  material: string;
+  weight: number;
+  purchasePrice: number;
+};
+
+const mockGeminiResponse = async (page: Page, items: MockDetectedItem[]) => {
+  const mockGeminiText = JSON.stringify({ items });
+
+  await page.route('**/generativelanguage.googleapis.com/**', async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        candidates: [
+          {
+            content: {
+              role: 'model',
+              parts: [{ text: mockGeminiText }],
+            },
+            finishReason: 'STOP',
+            index: 0,
+          },
+        ],
+        usageMetadata: {
+          totalTokenCount: 123,
+        },
+      }),
+    });
+  });
+};
+
+const saveGeminiKey = async (page: Page) => {
+  await page.getByTestId('settings-link').click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.getByTestId('settings-secret-key-input').fill(`mock-gemini-key-${Date.now()}`);
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByTestId('settings-save-button').click();
+  await page.getByTestId('settings-back-home-link').click();
+  await expect(page).toHaveURL('/');
+};
+
+const uploadPhotoViaCameraButton = async (page: Page) => {
+  const [fileChooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: /Add by new photo/i }).click(),
+  ]);
+
+  await fileChooser.setFiles({
+    name: 'photo-test.png',
+    mimeType: 'image/png',
+    buffer: PHOTO_BUFFER,
+  });
+};
 
 test.describe('photo add flow', () => {
   test('adds an item by photo using AI recognition result', async ({ page }) => {
     const recognizedItemName = `Photo Flow Backpack ${Date.now()}`;
-    const mockGeminiText = JSON.stringify({
-      items: [
-        {
-          box_2d: [150, 200, 850, 800],
-          name: recognizedItemName,
-          tags: ['apparel', 'travel'],
-          color: 'black',
-          material: 'synthetic',
-          weight: 0.95,
-          purchasePrice: 79.5,
-        },
-      ],
-    });
-
-    await page.route('**/generativelanguage.googleapis.com/**', async route => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          candidates: [
-            {
-              content: {
-                role: 'model',
-                parts: [{ text: mockGeminiText }],
-              },
-              finishReason: 'STOP',
-              index: 0,
-            },
-          ],
-          usageMetadata: {
-            totalTokenCount: 123,
-          },
-        }),
-      });
-    });
-
-    await page.goto('/');
-
-    await page.getByTestId('settings-link').click();
-    await expect(page).toHaveURL(/\/settings$/);
-    await page.getByTestId('settings-secret-key-input').fill(`mock-gemini-key-${Date.now()}`);
-    page.once('dialog', dialog => dialog.accept());
-    await page.getByTestId('settings-save-button').click();
-    await page.getByTestId('settings-back-home-link').click();
-    await expect(page).toHaveURL('/');
-
-    const [fileChooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      page.getByRole('button', { name: /Add by new photo/i }).click(),
+    await mockGeminiResponse(page, [
+      {
+        box_2d: [150, 200, 850, 800],
+        name: recognizedItemName,
+        tags: ['apparel', 'travel'],
+        color: 'black',
+        material: 'synthetic',
+        weight: 0.95,
+        purchasePrice: 79.5,
+      },
     ]);
 
-    await fileChooser.setFiles({
-      name: 'photo-test.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+9asAAAAASUVORK5CYII=',
-        'base64',
-      ),
-    });
+    await page.goto('/');
+    await saveGeminiKey(page);
+    await uploadPhotoViaCameraButton(page);
 
     await expect(page.getByRole('heading', { name: 'Review Items' })).toBeVisible();
     await expect(page.getByText(recognizedItemName)).toBeVisible();
@@ -73,5 +94,54 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId(/item-color-/).filter({ hasText: 'black' })).toHaveCount(1);
     await expect(page.getByTestId(/item-price-/).filter({ hasText: '$79.50' })).toHaveCount(1);
     await expect(page.getByTestId(/item-weight-/).filter({ hasText: '0.95 kg' })).toHaveCount(1);
+  });
+
+  test('numbers duplicate recognized names and continues from existing indexedDB names case-insensitively', async ({ page }) => {
+    await createItemManually(page, {
+      name: 'LAPTOP',
+      tags: 'electronics, computer',
+      color: 'gray',
+      material: 'metal',
+      purchaseDate: '2026-01-10',
+      purchasePrice: '1200',
+      weight: '1.4',
+    });
+
+    await mockGeminiResponse(page, [
+      {
+        box_2d: [100, 100, 450, 450],
+        name: 'Laptop',
+        tags: ['electronics', 'computer'],
+        color: 'black',
+        material: 'metal',
+        weight: 1.3,
+        purchasePrice: 999,
+      },
+      {
+        box_2d: [500, 500, 900, 900],
+        name: 'laptop',
+        tags: ['electronics', 'computer'],
+        color: 'silver',
+        material: 'metal',
+        weight: 1.2,
+        purchasePrice: 899,
+      },
+    ]);
+
+    await page.goto('/');
+    await saveGeminiKey(page);
+    await uploadPhotoViaCameraButton(page);
+
+    await expect(page.getByRole('heading', { name: 'Review Items' })).toBeVisible();
+    await expect(page.getByText('Laptop 2')).toBeVisible();
+    await expect(page.getByText('Laptop 3')).toBeVisible();
+
+    await page.getByRole('button', { name: /Save 2 Items/i }).click();
+    await expect(page).toHaveURL('/');
+
+    const savedNames = (await page.getByTestId(/item-name-/).allTextContents()).map(name => name.trim());
+    expect(savedNames.filter(name => name === 'LAPTOP')).toHaveLength(1);
+    expect(savedNames.filter(name => name === 'Laptop 2')).toHaveLength(1);
+    expect(savedNames.filter(name => name === 'Laptop 3')).toHaveLength(1);
   });
 });

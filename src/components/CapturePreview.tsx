@@ -30,6 +30,11 @@ const toDateInputValue = (timestamp: number): string => {
   return new Date(timestamp).toISOString().split('T')[0];
 };
 
+const normalizeBaseName = (name: string): string => {
+  const normalized = name.trim().replace(/\s+/g, ' ');
+  return normalized || 'item';
+};
+
 const CapturePreview: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -78,12 +83,53 @@ const CapturePreview: React.FC = () => {
       const result = await analyzeImage(analysisPhoto);
       setTotalTokens(result.totalTokenCount);
 
+      const existingItems = await db.items.toArray();
+      const existingNames = new Set(existingItems.map(existingItem => normalizeBaseName(existingItem.name).toLowerCase()));
+      const takenNames = new Set(existingNames);
+
+      const groupedIndexes = new Map<string, number[]>();
+      const canonicalNames = new Map<string, string>();
+      for (let index = 0; index < result.items.length; index++) {
+        const baseName = normalizeBaseName(result.items[index].name);
+        const key = baseName.toLowerCase();
+        if (!groupedIndexes.has(key)) groupedIndexes.set(key, []);
+        groupedIndexes.get(key)?.push(index);
+        if (!canonicalNames.has(key)) canonicalNames.set(key, baseName);
+      }
+
+      const resolvedNames = Array.from({ length: result.items.length }, () => 'item');
+      for (const [key, indexes] of groupedIndexes.entries()) {
+        const baseName = canonicalNames.get(key) || 'item';
+        const hasExistingBaseName = existingNames.has(key);
+        const needsSuffixes = indexes.length > 1 || hasExistingBaseName;
+
+        if (!needsSuffixes) {
+          resolvedNames[indexes[0]] = baseName;
+          takenNames.add(baseName.toLowerCase());
+          continue;
+        }
+
+        let suffix = hasExistingBaseName ? 2 : 1;
+        for (const itemIndex of indexes) {
+          let candidate = `${baseName} ${suffix}`;
+          while (takenNames.has(candidate.toLowerCase())) {
+            suffix += 1;
+            candidate = `${baseName} ${suffix}`;
+          }
+          resolvedNames[itemIndex] = candidate;
+          takenNames.add(candidate.toLowerCase());
+          suffix += 1;
+        }
+      }
+
       const items: PendingItem[] = [];
-      for (const item of result.items) {
+      for (let index = 0; index < result.items.length; index++) {
+        const item = result.items[index];
         const cropped = await cropImage(originalPhoto, item.box_2d);
         const thumbnail = await resizeImage(cropped, THUMBNAIL_IMAGE_SIZE);
         items.push({
           ...item,
+          name: resolvedNames[index],
           id: uuidv4(),
           croppedPhoto: thumbnail,
           purchaseDate: Date.now(),
