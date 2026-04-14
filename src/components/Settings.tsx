@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useUserStore } from '../store'
 import { db, type Item } from '../db'
 
@@ -6,6 +6,11 @@ type ExportPayload = {
   schemaVersion: number
   exportedAt: string
   data: Record<string, unknown[]>
+}
+
+type DbStats = {
+  usedBytes: number
+  quotaBytes: number | null
 }
 
 type SaveFilePickerOptions = {
@@ -29,6 +34,12 @@ type SaveFilePickerCapableWindow = Window & {
   showSaveFilePicker?: (options?: SaveFilePickerOptions) => Promise<SaveFileHandleLike>
 }
 
+type StorageEstimateWithDetails = StorageEstimate & {
+  usageDetails?: Record<string, unknown>
+}
+
+const utf8Encoder = new TextEncoder()
+
 const pad2 = (value: number): string => value.toString().padStart(2, '0')
 
 const buildExportFileName = (): string => {
@@ -36,6 +47,24 @@ const buildExportFileName = (): string => {
   const datePart = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`
   const timePart = `${pad2(now.getHours())}-${pad2(now.getMinutes())}`
   return `Saccus app ${datePart} ${timePart}.gz`
+}
+
+const formatBytes = (bytes: number): string => {
+  if (bytes >= 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+  return `${Math.round(bytes / 1024)} KB`
+}
+
+const collectTableData = async (): Promise<Record<string, unknown[]>> => {
+  const tableData: Record<string, unknown[]> = {}
+  for (const table of db.tables) {
+    tableData[table.name] = await table.toArray()
+  }
+  return tableData
+}
+
+const computeFallbackUsedBytes = (tableData: Record<string, unknown[]>): number => {
+  return utf8Encoder.encode(JSON.stringify(tableData)).length
 }
 
 const compressJsonToGzipBlob = async (payload: ExportPayload): Promise<Blob> => {
@@ -87,7 +116,51 @@ const Settings: React.FC = () => {
   const [isImporting, setIsImporting] = useState(false)
   const [transferStatus, setTransferStatus] = useState('')
   const [transferError, setTransferError] = useState('')
+  const [dbStats, setDbStats] = useState<DbStats>({ usedBytes: 0, quotaBytes: null })
+  const [isStatsLoading, setIsStatsLoading] = useState(true)
+  const [statsError, setStatsError] = useState('')
   const importInputRef = useRef<HTMLInputElement>(null)
+
+  const refreshDbStats = useCallback(async () => {
+    try {
+      setStatsError('')
+      setIsStatsLoading(true)
+      const tableData = await collectTableData()
+      const fallbackUsedBytes = computeFallbackUsedBytes(tableData)
+
+      let usedBytes = fallbackUsedBytes
+      let quotaBytes: number | null = null
+      if (typeof navigator.storage?.estimate === 'function') {
+        const estimate = await navigator.storage.estimate() as StorageEstimateWithDetails
+        const usageDetails = estimate.usageDetails
+        const indexedDbUsageEntry = usageDetails
+          ? Object.entries(usageDetails).find(([key]) => key.toLowerCase() === 'indexeddb')
+          : undefined
+        const indexedDbUsage = typeof indexedDbUsageEntry?.[1] === 'number'
+          ? indexedDbUsageEntry[1]
+          : undefined
+
+        if (typeof indexedDbUsage === 'number') {
+          usedBytes = indexedDbUsage
+        } else if (typeof estimate.usage === 'number') {
+          usedBytes = estimate.usage
+        }
+
+        quotaBytes = typeof estimate.quota === 'number' ? estimate.quota : null
+      }
+
+      setDbStats({ usedBytes, quotaBytes })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to read indexedDB stats'
+      setStatsError(message)
+    } finally {
+      setIsStatsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshDbStats()
+  }, [refreshDbStats])
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault()
@@ -102,10 +175,7 @@ const Settings: React.FC = () => {
       setTransferStatus('Collecting indexedDB data...')
       setIsExporting(true)
 
-      const tableData: Record<string, unknown[]> = {}
-      for (const table of db.tables) {
-        tableData[table.name] = await table.toArray()
-      }
+      const tableData = await collectTableData()
 
       setTransferStatus('Compressing JSON (GZIP)...')
       const exportPayload: ExportPayload = {
@@ -195,6 +265,7 @@ const Settings: React.FC = () => {
       })
 
       setTransferStatus(`Import complete. Processed ${importedItems.length} items.`)
+      await refreshDbStats()
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Import failed'
       setTransferError(message)
@@ -203,6 +274,10 @@ const Settings: React.FC = () => {
       setIsImporting(false)
     }
   }
+
+  const usagePercent = (dbStats.quotaBytes !== null && dbStats.quotaBytes > 0)
+    ? `${((dbStats.usedBytes / dbStats.quotaBytes) * 100).toFixed(1)}%`
+    : '—'
 
   return (
     <div data-test-id="settings-form-container" className="max-w-md mx-auto bg-white p-6 rounded-xl shadow-md">
@@ -243,7 +318,20 @@ const Settings: React.FC = () => {
       </form>
 
       <div className="mt-6 pt-6 border-t border-slate-200 space-y-3">
-        <h3 className="text-sm font-semibold text-slate-700">Data Transfer</h3>
+        <div className="space-y-0.5">
+          <h3 data-test-id="settings-db-used-title" className="text-sm font-semibold text-slate-700">
+            Used {isStatsLoading ? '...' : usagePercent}
+          </h3>
+          <p data-test-id="settings-db-used-size" className="text-[11px] font-light text-slate-500">
+            {isStatsLoading ? 'Loading...' : `${formatBytes(dbStats.usedBytes)} / ${dbStats.quotaBytes !== null ? formatBytes(dbStats.quotaBytes) : 'Unknown quota'}`}
+          </p>
+        </div>
+
+        {statsError && (
+          <div data-test-id="settings-db-stats-error" className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+            {statsError}
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-3">
           <button

@@ -1,6 +1,17 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('settings editing flow', () => {
+  test('shows indexedDB statistics section', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('settings-link').click();
+    await expect(page).toHaveURL(/\/settings$/);
+
+    await expect(page.getByTestId('settings-db-used-title')).toBeVisible();
+    await expect(page.getByTestId('settings-db-used-title')).toContainText('Used');
+    await expect(page.getByTestId('settings-db-used-size')).toBeVisible();
+    await expect(page.getByTestId('settings-db-used-size')).toContainText('/');
+  });
+
   test('updates settings and persists edited values', async ({ page }) => {
     const updatedLanguage = 'lv';
     const updatedSecretKey = `gemini-test-key-${Date.now()}`;
