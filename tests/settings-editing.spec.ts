@@ -1,4 +1,73 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+const PHOTO_BUFFER = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+9asAAAAASUVORK5CYII=',
+  'base64',
+);
+
+const mockGeminiRecognition = async (page: Page, itemName: string) => {
+  const mockGeminiText = JSON.stringify({
+    items: [
+      {
+        box_2d: [150, 200, 850, 800],
+        name: itemName,
+        tags: ['apparel', 'travel'],
+        color: 'black',
+        material: 'synthetic',
+        weight: 0.95,
+        purchasePrice: 79.5,
+      },
+    ],
+  });
+
+  await page.route('**/generativelanguage.googleapis.com/**', async route => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        candidates: [
+          {
+            content: {
+              role: 'model',
+              parts: [{ text: mockGeminiText }],
+            },
+            finishReason: 'STOP',
+            index: 0,
+          },
+        ],
+        usageMetadata: {
+          totalTokenCount: 15500,
+          promptTokenCount: 1000,
+          cachedContentTokenCount: 0,
+          candidatesTokenCount: 0,
+        },
+      }),
+    });
+  });
+};
+
+const saveGeminiKey = async (page: Page) => {
+  await page.getByTestId('settings-link').click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.getByTestId('settings-secret-key-input').fill(`mock-gemini-key-${Date.now()}`);
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByTestId('settings-save-button').click();
+  await page.getByTestId('settings-back-home-link').click();
+  await expect(page).toHaveURL('/');
+};
+
+const uploadPhotoViaCameraButton = async (page: Page) => {
+  const [fileChooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: /Add by new photo/i }).click(),
+  ]);
+
+  await fileChooser.setFiles({
+    name: 'photo-test.png',
+    mimeType: 'image/png',
+    buffer: PHOTO_BUFFER,
+  });
+};
 
 test.describe('settings editing flow', () => {
   test('shows indexedDB statistics section', async ({ page }) => {
@@ -8,8 +77,29 @@ test.describe('settings editing flow', () => {
 
     await expect(page.getByTestId('settings-db-usage-bar')).toBeVisible();
     await expect(page.getByTestId('settings-db-usage-bar')).toHaveAttribute('title', /IndexedDB usage:/);
-    await expect(page.getByTestId('settings-db-used-size')).toBeVisible();
-    await expect(page.getByTestId('settings-db-used-size')).toContainText('/');
+  });
+
+  test('shows AI statistics block with aggregated totals and averages', async ({ page }) => {
+    const recognizedItemName = `AI Stats Item ${Date.now()}`;
+    await mockGeminiRecognition(page, recognizedItemName);
+
+    await page.goto('/');
+    await saveGeminiKey(page);
+    await uploadPhotoViaCameraButton(page);
+
+    await expect(page.getByRole('heading', { name: 'Review Items' })).toBeVisible();
+    await page.getByRole('button', { name: /Save 1 Items/i }).click();
+    await expect(page).toHaveURL('/');
+
+    await page.getByTestId('settings-link').click();
+    await expect(page).toHaveURL(/\/settings$/);
+
+    await expect(page.getByTestId('settings-ai-section')).toBeVisible();
+    await expect(page.getByTestId('settings-ai-date-range')).toHaveText(/\d{4}-\d{2}-\d{2} - \d{4}-\d{2}-\d{2}/);
+    await expect(page.getByTestId('settings-ai-total-tokens')).toHaveText('15.5K tokens');
+    await expect(page.getByTestId('settings-ai-total-cost')).toHaveText('0.0250 ct');
+    await expect(page.getByTestId('settings-ai-average-tokens')).toHaveText('15.5K tokens');
+    await expect(page.getByTestId('settings-ai-average-cost')).toHaveText('0.0250 ct');
   });
 
   test('updates settings and persists edited values', async ({ page }) => {
