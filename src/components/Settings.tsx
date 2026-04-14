@@ -55,6 +55,15 @@ const formatBytes = (bytes: number): string => {
   return `${Math.round(bytes / 1024)} KB`
 }
 
+const clampPercent = (value: number): number => Math.max(0, Math.min(100, value))
+
+const buildUsageBarText = (usagePercent: number | null): string => {
+  if (usagePercent === null) return ``
+
+  const normalizedPercent = clampPercent(usagePercent)
+  return `${normalizedPercent.toFixed(1)}%`
+}
+
 const collectTableData = async (): Promise<Record<string, unknown[]>> => {
   const tableData: Record<string, unknown[]> = {}
   for (const table of db.tables) {
@@ -122,6 +131,7 @@ const Settings: React.FC = () => {
   const importInputRef = useRef<HTMLInputElement>(null)
 
   const refreshDbStats = useCallback(async () => {
+    console.log('refreshDbStats')
     try {
       setStatsError('')
       setIsStatsLoading(true)
@@ -275,9 +285,14 @@ const Settings: React.FC = () => {
     }
   }
 
-  const usagePercent = (dbStats.quotaBytes !== null && dbStats.quotaBytes > 0)
-    ? `${((dbStats.usedBytes / dbStats.quotaBytes) * 100).toFixed(1)}%`
-    : '—'
+  const usagePercentValue = (dbStats.quotaBytes !== null && dbStats.quotaBytes > 0)
+    ? (dbStats.usedBytes / dbStats.quotaBytes) * 100
+    : null
+  const barFillPercent = usagePercentValue === null ? 0 : clampPercent(usagePercentValue)
+  const usageBarText = isStatsLoading ? 'Loading...' : buildUsageBarText(usagePercentValue)
+  const usageTooltip = isStatsLoading
+    ? 'Loading IndexedDB usage details...'
+    : `IndexedDB usage: ${formatBytes(dbStats.usedBytes)} of ${dbStats.quotaBytes !== null ? formatBytes(dbStats.quotaBytes) : 'unknown quota'}`
 
   return (
     <div data-test-id="settings-form-container" className="max-w-md mx-auto bg-white p-6 rounded-xl shadow-md">
@@ -318,10 +333,20 @@ const Settings: React.FC = () => {
       </form>
 
       <div className="mt-6 pt-6 border-t border-slate-200 space-y-3">
-        <div className="space-y-0.5">
-          <h3 data-test-id="settings-db-used-title" className="text-sm font-semibold text-slate-700">
-            Used {isStatsLoading ? '...' : usagePercent}
-          </h3>
+        <div className="space-y-1">
+          <div
+            data-test-id="settings-db-usage-bar"
+            title={usageTooltip}
+            className="relative h-8 rounded-md border border-slate-200 bg-slate-50 overflow-hidden"
+          >
+            <div
+              className="absolute inset-y-0 left-0 bg-blue-200"
+              style={{ width: `${barFillPercent}%` }}
+            />
+            <div className="absolute inset-0 flex items-center justify-center px-2">
+              <span className="text-[11px] font-semibold text-slate-700 font-mono tracking-tight">{usageBarText}</span>
+            </div>
+          </div>
           <p data-test-id="settings-db-used-size" className="text-[11px] font-light text-slate-500">
             {isStatsLoading ? 'Loading...' : `${formatBytes(dbStats.usedBytes)} / ${dbStats.quotaBytes !== null ? formatBytes(dbStats.quotaBytes) : 'Unknown quota'}`}
           </p>
@@ -341,7 +366,7 @@ const Settings: React.FC = () => {
             data-test-id="settings-export-button"
             className="bg-slate-800 text-white py-2 px-4 rounded-md hover:bg-slate-900 transition-colors font-medium disabled:opacity-50"
           >
-            {isExporting ? 'Exporting...' : 'Export .gz'}
+            {isExporting ? 'Exporting...' : 'Export'}
           </button>
           <button
             type="button"
@@ -350,7 +375,7 @@ const Settings: React.FC = () => {
             data-test-id="settings-import-button"
             className="bg-emerald-600 text-white py-2 px-4 rounded-md hover:bg-emerald-700 transition-colors font-medium disabled:opacity-50"
           >
-            {isImporting ? 'Importing...' : 'Import .gz'}
+            {isImporting ? 'Importing...' : 'Import'}
           </button>
         </div>
 

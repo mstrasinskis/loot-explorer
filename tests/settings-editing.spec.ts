@@ -6,8 +6,8 @@ test.describe('settings editing flow', () => {
     await page.getByTestId('settings-link').click();
     await expect(page).toHaveURL(/\/settings$/);
 
-    await expect(page.getByTestId('settings-db-used-title')).toBeVisible();
-    await expect(page.getByTestId('settings-db-used-title')).toContainText('Used');
+    await expect(page.getByTestId('settings-db-usage-bar')).toBeVisible();
+    await expect(page.getByTestId('settings-db-usage-bar')).toHaveAttribute('title', /IndexedDB usage:/);
     await expect(page.getByTestId('settings-db-used-size')).toBeVisible();
     await expect(page.getByTestId('settings-db-used-size')).toContainText('/');
   });
