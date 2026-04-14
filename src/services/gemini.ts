@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { useUserStore } from "../store";
+import { db } from "../db";
 
 export interface GeminiDetectedItem {
   box_2d: [number, number, number, number];
@@ -25,6 +26,30 @@ export interface GeminiResponse {
   items: GeminiDetectedItem[];
   totalTokenCount: number;
 }
+
+const RECOGNITION_MODEL = "gemini-3.1-flash-lite-preview" as const;
+
+// Currently it calculates only one model price — https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite-preview
+const calculateRequestCostInCents = (tokens: Record<string, any>): number => {
+  const prompt = Number(tokens.promptTokenCount || 0);
+  const cached = Number(tokens.cachedContentTokenCount || 0);
+  const output = Number(tokens.candidatesTokenCount || 0);
+
+  // Standard input is the total prompt minus what was served from cache
+  const standardInput = Math.max(0, prompt - cached);
+
+  // multipliers for 1 token in cents
+  const RATE_INPUT = 0.000025;
+  const RATE_CACHE = 0.0000025;
+  const RATE_OUTPUT = 0.00015;
+
+  const total = (standardInput * RATE_INPUT) + 
+                (cached * RATE_CACHE) + 
+                (output * RATE_OUTPUT);
+
+  // Round to 6 decimal places to avoid floating point noise
+  return Math.round(total * 1000000) / 1000000;
+};
 
 /**
  * Service to interact with Google Gemini using the new @google/genai SDK
@@ -68,30 +93,51 @@ For each item, provide exactly:
 
 Return ONLY a valid JSON object with an 'items' array containing these properties. Do not include markdown formatting or explanations.`;
 
-  try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3.1-flash-lite-preview",
-      contents: [
-        {
-          inlineData: {
-            data: data,
-            mimeType: mimeType,
-          },
-        },
-        { text: prompt },
-      ],
-      config: {
-        responseMimeType: "application/json",
-        temperature: 0.1,
-        thinkingConfig: {
-          includeThoughts: false,
+  const requestPayload = {
+    model: RECOGNITION_MODEL,
+    contents: [
+      {
+        inlineData: {
+          data: data,
+          mimeType: mimeType,
         },
       },
-    });
+      { text: prompt },
+    ],
+    config: {
+      responseMimeType: "application/json",
+      temperature: 0.1,
+      thinkingConfig: {
+        includeThoughts: false,
+      },
+    },
+  };
+
+  try {
+    const response = await ai.models.generateContent(requestPayload);
 
     // The response object in @google/genai has a .text property
     const responseText = response.text || "";
     const cleanJson = responseText.replace(/```json|```/g, "").trim();
+    const usageMetadata = (response.usageMetadata ?? null) as Record<string, unknown> | null;
+    const requestSize = JSON.stringify(requestPayload).length;
+    const responseRecord = JSON.stringify({ text: responseText });
+    const cents = calculateRequestCostInCents(usageMetadata ?? {});
+
+    try {
+      await db["ai-requests"].add({
+        timestamp: Date.now(),
+        type: "recognition",
+        model: RECOGNITION_MODEL,
+        requestSize,
+        response: responseRecord,
+        tokens: usageMetadata,
+        cents,
+      });
+    } catch (dbError) {
+      console.warn("Failed to store AI request metadata:", dbError);
+    }
+
     const result = JSON.parse(cleanJson);
 
     return {
