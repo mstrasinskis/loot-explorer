@@ -22,11 +22,12 @@ const buildSelectedSet = (allValues: readonly string[], deselectedValues: readon
 type FilterButtonProps = {
   selected: boolean
   label: string
+  count: number
   testId: string
   onClick: () => void
 }
 
-const FilterButton: React.FC<FilterButtonProps> = ({ selected, label, testId, onClick }) => (
+const FilterButton: React.FC<FilterButtonProps> = ({ selected, label, count, testId, onClick }) => (
   <button
     type="button"
     onClick={onClick}
@@ -37,7 +38,8 @@ const FilterButton: React.FC<FilterButtonProps> = ({ selected, label, testId, on
         : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
     }`}
   >
-    {label}
+    <span>{label}</span>
+    <span className={`ml-1 text-[10px] ${selected ? 'text-blue-200' : 'text-slate-400'}`}>{count}</span>
   </button>
 )
 
@@ -105,9 +107,31 @@ const HomeItemList: React.FC = () => {
     return Array.from(new Set(values)).filter((value) => value !== '').sort()
   }, [items])
 
+  const tagCounts = React.useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const item of items ?? []) {
+      const uniqueTags = new Set(item.tags.map(normalizeFilterValue).filter((value) => value !== ''))
+      for (const tag of uniqueTags) {
+        counts.set(tag, (counts.get(tag) ?? 0) + 1)
+      }
+    }
+    return counts
+  }, [items])
+
   const materialOptions = React.useMemo(() => {
     const values = items?.map((item) => normalizeFilterValue(item.material || '')) ?? []
     return Array.from(new Set(values)).filter((value) => value !== '').sort()
+  }, [items])
+
+  const materialCounts = React.useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const item of items ?? []) {
+      const material = normalizeFilterValue(item.material || '')
+      if (material !== '') {
+        counts.set(material, (counts.get(material) ?? 0) + 1)
+      }
+    }
+    return counts
   }, [items])
 
   const colorOptions = React.useMemo(() => {
@@ -115,11 +139,33 @@ const HomeItemList: React.FC = () => {
     return Array.from(new Set(values)).filter((value) => value !== '').sort()
   }, [items])
 
+  const colorCounts = React.useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const item of items ?? []) {
+      const color = normalizeFilterValue(item.color || '')
+      if (color !== '') {
+        counts.set(color, (counts.get(color) ?? 0) + 1)
+      }
+    }
+    return counts
+  }, [items])
+
   const sizeOptions = React.useMemo(() => {
     const values = (items ?? [])
       .map((item) => (typeof item.size === 'string' ? item.size.toUpperCase() : ''))
       .filter((value): value is ItemSize => isItemSize(value))
     return Array.from(new Set(values))
+  }, [items])
+
+  const sizeCounts = React.useMemo(() => {
+    const counts = new Map<ItemSize, number>()
+    for (const item of items ?? []) {
+      const size = (item.size || '').toUpperCase()
+      if (isItemSize(size)) {
+        counts.set(size, (counts.get(size) ?? 0) + 1)
+      }
+    }
+    return counts
   }, [items])
 
   const selectedTags = React.useMemo(
@@ -175,6 +221,7 @@ const HomeItemList: React.FC = () => {
                   key={tag}
                   selected={selectedTags.has(tag)}
                   label={tag}
+                  count={tagCounts.get(tag) ?? 0}
                   testId={`filter-tag-${toFilterTestIdPart(tag)}`}
                   onClick={() => toggleTagSelection(tag)}
                 />
@@ -197,6 +244,7 @@ const HomeItemList: React.FC = () => {
                   key={material}
                   selected={selectedMaterials.has(material)}
                   label={material}
+                  count={materialCounts.get(material) ?? 0}
                   testId={`filter-material-${toFilterTestIdPart(material)}`}
                   onClick={() => toggleMaterialSelection(material)}
                 />
@@ -219,6 +267,7 @@ const HomeItemList: React.FC = () => {
                   key={color}
                   selected={selectedColors.has(color)}
                   label={color}
+                  count={colorCounts.get(color) ?? 0}
                   testId={`filter-color-${toFilterTestIdPart(color)}`}
                   onClick={() => toggleColorSelection(color)}
                 />
@@ -241,6 +290,7 @@ const HomeItemList: React.FC = () => {
                   key={size}
                   selected={selectedSizes.has(size)}
                   label={size}
+                  count={sizeCounts.get(size) ?? 0}
                   testId={`filter-size-${toFilterTestIdPart(size)}`}
                   onClick={() => toggleSizeSelection(size)}
                 />
