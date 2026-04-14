@@ -86,6 +86,7 @@ type HomeFiltersBoxProps = {
 }
 
 const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
+  const [isCollapsed, setIsCollapsed] = React.useState(false)
   const {
     deselectedTags,
     deselectedMaterials,
@@ -189,99 +190,130 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
 
   return (
     <div data-test-id="home-filters-section" className="bg-white rounded-2xl border border-slate-100 p-4 space-y-3">
-      <h3 className="text-sm font-bold text-slate-700">Filters</h3>
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-bold text-slate-700">Filters</h3>
+        <button
+          type="button"
+          data-test-id="home-filters-toggle"
+          aria-expanded={!isCollapsed}
+          aria-label={isCollapsed ? 'Expand filters' : 'Collapse filters'}
+          onClick={() => setIsCollapsed((currentState) => !currentState)}
+          className="p-1 rounded-md text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-4 w-4"
+          >
+            {isCollapsed ? (
+              <path d="m6 9 6 6 6-6" />
+            ) : (
+              <path d="m18 15-6-6-6 6" />
+            )}
+          </svg>
+        </button>
+      </div>
 
-      {tagOptions.length > 0 && (
-        <div className="space-y-1">
-          <FilterGroupHeader
-            title="Tags"
-            testIdPrefix="filter-tags"
-            onSelectAll={() => setDeselectedTags([])}
-            onSelectNone={() => setDeselectedTags(tagOptions)}
-          />
-          <div className="flex flex-wrap gap-2">
-            {tagOptions.map((tag) => (
-              <FilterButton
-                key={tag}
-                selected={selectedTags.has(tag)}
-                label={tag}
-                count={tagCounts.get(tag) ?? 0}
-                testId={`filter-tag-${toFilterTestIdPart(tag)}`}
-                onClick={() => toggleTagSelection(tag)}
+      {!isCollapsed && (
+        <>
+          {tagOptions.length > 0 && (
+            <div className="space-y-1">
+              <FilterGroupHeader
+                title="Tags"
+                testIdPrefix="filter-tags"
+                onSelectAll={() => setDeselectedTags([])}
+                onSelectNone={() => setDeselectedTags(tagOptions)}
               />
-            ))}
-          </div>
-        </div>
-      )}
+              <div className="flex flex-wrap gap-2">
+                {tagOptions.map((tag) => (
+                  <FilterButton
+                    key={tag}
+                    selected={selectedTags.has(tag)}
+                    label={tag}
+                    count={tagCounts.get(tag) ?? 0}
+                    testId={`filter-tag-${toFilterTestIdPart(tag)}`}
+                    onClick={() => toggleTagSelection(tag)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
 
-      {materialOptions.length > 0 && (
-        <div className="space-y-1">
-          <FilterGroupHeader
-            title="Materials"
-            testIdPrefix="filter-materials"
-            onSelectAll={() => setDeselectedMaterials([])}
-            onSelectNone={() => setDeselectedMaterials(materialOptions)}
-          />
-          <div className="flex flex-wrap gap-2">
-            {materialOptions.map((material) => (
-              <FilterButton
-                key={material}
-                selected={selectedMaterials.has(material)}
-                label={material}
-                count={materialCounts.get(material) ?? 0}
-                testId={`filter-material-${toFilterTestIdPart(material)}`}
-                onClick={() => toggleMaterialSelection(material)}
+          {materialOptions.length > 0 && (
+            <div className="space-y-1">
+              <FilterGroupHeader
+                title="Materials"
+                testIdPrefix="filter-materials"
+                onSelectAll={() => setDeselectedMaterials([])}
+                onSelectNone={() => setDeselectedMaterials(materialOptions)}
               />
-            ))}
-          </div>
-        </div>
-      )}
+              <div className="flex flex-wrap gap-2">
+                {materialOptions.map((material) => (
+                  <FilterButton
+                    key={material}
+                    selected={selectedMaterials.has(material)}
+                    label={material}
+                    count={materialCounts.get(material) ?? 0}
+                    testId={`filter-material-${toFilterTestIdPart(material)}`}
+                    onClick={() => toggleMaterialSelection(material)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
 
-      {colorOptions.length > 0 && (
-        <div className="space-y-1">
-          <FilterGroupHeader
-            title="Colors"
-            testIdPrefix="filter-colors"
-            onSelectAll={() => setDeselectedColors([])}
-            onSelectNone={() => setDeselectedColors(colorOptions)}
-          />
-          <div className="flex flex-wrap gap-2">
-            {colorOptions.map((color) => (
-              <FilterButton
-                key={color}
-                selected={selectedColors.has(color)}
-                label={color}
-                count={colorCounts.get(color) ?? 0}
-                testId={`filter-color-${toFilterTestIdPart(color)}`}
-                onClick={() => toggleColorSelection(color)}
+          {colorOptions.length > 0 && (
+            <div className="space-y-1">
+              <FilterGroupHeader
+                title="Colors"
+                testIdPrefix="filter-colors"
+                onSelectAll={() => setDeselectedColors([])}
+                onSelectNone={() => setDeselectedColors(colorOptions)}
               />
-            ))}
-          </div>
-        </div>
-      )}
+              <div className="flex flex-wrap gap-2">
+                {colorOptions.map((color) => (
+                  <FilterButton
+                    key={color}
+                    selected={selectedColors.has(color)}
+                    label={color}
+                    count={colorCounts.get(color) ?? 0}
+                    testId={`filter-color-${toFilterTestIdPart(color)}`}
+                    onClick={() => toggleColorSelection(color)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
 
-      {sizeOptions.length > 0 && (
-        <div className="space-y-1">
-          <FilterGroupHeader
-            title="Sizes"
-            testIdPrefix="filter-sizes"
-            onSelectAll={() => setDeselectedSizes([])}
-            onSelectNone={() => setDeselectedSizes(sizeOptions)}
-          />
-          <div className="flex flex-wrap gap-2">
-            {sizeOptions.map((size) => (
-              <FilterButton
-                key={size}
-                selected={selectedSizes.has(size)}
-                label={size}
-                count={sizeCounts.get(size) ?? 0}
-                title={sizeTitleByValue.get(size)}
-                testId={`filter-size-${toFilterTestIdPart(size)}`}
-                onClick={() => toggleSizeSelection(size)}
+          {sizeOptions.length > 0 && (
+            <div className="space-y-1">
+              <FilterGroupHeader
+                title="Sizes"
+                testIdPrefix="filter-sizes"
+                onSelectAll={() => setDeselectedSizes([])}
+                onSelectNone={() => setDeselectedSizes(sizeOptions)}
               />
-            ))}
-          </div>
-        </div>
+              <div className="flex flex-wrap gap-2">
+                {sizeOptions.map((size) => (
+                  <FilterButton
+                    key={size}
+                    selected={selectedSizes.has(size)}
+                    label={size}
+                    count={sizeCounts.get(size) ?? 0}
+                    title={sizeTitleByValue.get(size)}
+                    testId={`filter-size-${toFilterTestIdPart(size)}`}
+                    onClick={() => toggleSizeSelection(size)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   )
