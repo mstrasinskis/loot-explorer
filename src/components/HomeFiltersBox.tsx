@@ -86,8 +86,9 @@ type HomeFiltersBoxProps = {
 }
 
 const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
-  const [isCollapsed, setIsCollapsed] = React.useState(false)
   const {
+    isFiltersCollapsed,
+    setFiltersCollapsed,
     deselectedTags,
     deselectedMaterials,
     deselectedColors,
@@ -195,9 +196,9 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
         <button
           type="button"
           data-test-id="home-filters-toggle"
-          aria-expanded={!isCollapsed}
-          aria-label={isCollapsed ? 'Expand filters' : 'Collapse filters'}
-          onClick={() => setIsCollapsed((currentState) => !currentState)}
+          aria-expanded={!isFiltersCollapsed}
+          aria-label={isFiltersCollapsed ? 'Expand filters' : 'Collapse filters'}
+          onClick={() => setFiltersCollapsed(!isFiltersCollapsed)}
           className="p-1 rounded-md text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors"
         >
           <svg
@@ -210,7 +211,7 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
             strokeLinejoin="round"
             className="h-4 w-4"
           >
-            {isCollapsed ? (
+            {isFiltersCollapsed ? (
               <path d="m6 9 6 6 6-6" />
             ) : (
               <path d="m18 15-6-6-6 6" />
@@ -219,7 +220,7 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
         </button>
       </div>
 
-      {!isCollapsed && (
+      {!isFiltersCollapsed && (
         <>
           {tagOptions.length > 0 && (
             <div className="space-y-1">

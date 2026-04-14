@@ -42,6 +42,9 @@ test.describe('home item filters', () => {
     })
 
     await expect(page.getByTestId('home-filters-section')).toBeVisible()
+    await expect(page.getByTestId('home-filters-toggle')).toHaveAttribute('aria-expanded', 'false')
+    await page.getByTestId('home-filters-toggle').click()
+    await expect(page.getByTestId('home-filters-toggle')).toHaveAttribute('aria-expanded', 'true')
     await expect(page.getByTestId(/item-name-/).filter({ hasText: alphaName })).toHaveCount(1)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: betaName })).toHaveCount(1)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: gammaName })).toHaveCount(1)

@@ -40,10 +40,12 @@ export const useCounterStore = create<CounterState>((set) => ({
 }))
 
 interface HomeFiltersState {
+  isFiltersCollapsed: boolean
   deselectedTags: string[]
   deselectedMaterials: string[]
   deselectedColors: string[]
   deselectedSizes: ItemSize[]
+  setFiltersCollapsed: (collapsed: boolean) => void
   setDeselectedTags: (tags: string[]) => void
   setDeselectedMaterials: (materials: string[]) => void
   setDeselectedColors: (colors: string[]) => void
@@ -65,10 +67,12 @@ const toggleArrayValue = <T extends string>(values: readonly T[], value: T): T[]
 export const useHomeFiltersStore = create<HomeFiltersState>()(
   persist(
     (set) => ({
+      isFiltersCollapsed: true,
       deselectedTags: [],
       deselectedMaterials: [],
       deselectedColors: [],
       deselectedSizes: [],
+      setFiltersCollapsed: (collapsed) => set({ isFiltersCollapsed: collapsed }),
       setDeselectedTags: (tags) => set({ deselectedTags: tags }),
       setDeselectedMaterials: (materials) => set({ deselectedMaterials: materials }),
       setDeselectedColors: (colors) => set({ deselectedColors: colors }),
