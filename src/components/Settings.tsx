@@ -39,6 +39,11 @@ type StorageEstimateWithDetails = StorageEstimate & {
 }
 
 const utf8Encoder = new TextEncoder()
+const generateItemId = (): string => (
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`
+)
 
 const pad2 = (value: number): string => value.toString().padStart(2, '0')
 
@@ -58,7 +63,7 @@ const formatBytes = (bytes: number): string => {
 const clampPercent = (value: number): number => Math.max(0, Math.min(100, value))
 
 const buildUsageBarText = (usagePercent: number | null): string => {
-  if (usagePercent === null) return ``
+  if (usagePercent === null) return '—'
 
   const normalizedPercent = clampPercent(usagePercent)
   return `${normalizedPercent.toFixed(1)}%`
@@ -128,10 +133,13 @@ const Settings: React.FC = () => {
   const [dbStats, setDbStats] = useState<DbStats>({ usedBytes: 0, quotaBytes: null })
   const [isStatsLoading, setIsStatsLoading] = useState(true)
   const [statsError, setStatsError] = useState('')
+  const [duplicateCount, setDuplicateCount] = useState('1')
+  const [isDevProcessing, setIsDevProcessing] = useState(false)
+  const [devStatus, setDevStatus] = useState('')
+  const [devError, setDevError] = useState('')
   const importInputRef = useRef<HTMLInputElement>(null)
 
   const refreshDbStats = useCallback(async () => {
-    console.log('refreshDbStats')
     try {
       setStatsError('')
       setIsStatsLoading(true)
@@ -285,6 +293,67 @@ const Settings: React.FC = () => {
     }
   }
 
+  const handleDuplicateItems = async () => {
+    try {
+      const times = Number.parseInt(duplicateCount, 10)
+      if (!Number.isFinite(times) || times < 1) {
+        throw new Error('Duplicate count must be at least 1.')
+      }
+
+      setDevError('')
+      setDevStatus('Duplicating items...')
+      setIsDevProcessing(true)
+
+      const sourceItems = await db.items.toArray()
+      if (sourceItems.length === 0) {
+        setDevStatus('No items to duplicate.')
+        return
+      }
+
+      const duplicates: Item[] = []
+      let offset = 0
+      const baseTime = Date.now()
+      for (const sourceItem of sourceItems) {
+        for (let i = 0; i < times; i += 1) {
+          offset += 1
+          duplicates.push({
+            ...sourceItem,
+            id: generateItemId(),
+            creationTime: baseTime + offset,
+          })
+        }
+      }
+
+      await db.items.bulkAdd(duplicates)
+      setDevStatus(`Duplicated ${sourceItems.length} item(s) ${times}x. Added ${duplicates.length} item(s).`)
+      await refreshDbStats()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to duplicate items.'
+      setDevError(message)
+      setDevStatus('')
+    } finally {
+      setIsDevProcessing(false)
+    }
+  }
+
+  const handleClearItems = async () => {
+    try {
+      setDevError('')
+      setDevStatus('Clearing items...')
+      setIsDevProcessing(true)
+
+      await db.items.clear()
+      setDevStatus('Cleared all items.')
+      await refreshDbStats()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to clear items.'
+      setDevError(message)
+      setDevStatus('')
+    } finally {
+      setIsDevProcessing(false)
+    }
+  }
+
   const usagePercentValue = (dbStats.quotaBytes !== null && dbStats.quotaBytes > 0)
     ? (dbStats.usedBytes / dbStats.quotaBytes) * 100
     : null
@@ -398,6 +467,57 @@ const Settings: React.FC = () => {
         {transferError && (
           <div data-test-id="settings-transfer-error" className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
             {transferError}
+          </div>
+        )}
+      </div>
+
+      <div data-test-id="settings-dev-tools-section" className="mt-6 pt-6 border-t border-slate-200 space-y-3">
+        <h3 className="text-sm font-semibold text-slate-700">Dev Tools</h3>
+
+        <div className="space-y-2">
+          <label className="block text-xs font-medium text-slate-600">Duplicate items</label>
+          <div className="flex gap-2">
+            <input
+              type="number"
+              min={1}
+              step={1}
+              value={duplicateCount}
+              onChange={(e) => setDuplicateCount(e.target.value)}
+              data-test-id="settings-duplicate-count-input"
+              className="w-28 rounded-md border-slate-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2 text-sm"
+            />
+            <button
+              type="button"
+              onClick={handleDuplicateItems}
+              disabled={isDevProcessing || isImporting || isExporting}
+              data-test-id="settings-duplicate-items-button"
+              className="flex-1 bg-amber-600 text-white py-2 px-3 rounded-md hover:bg-amber-700 transition-colors font-medium disabled:opacity-50"
+            >
+              {isDevProcessing ? 'Processing...' : 'Duplicate Items'}
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleClearItems}
+          disabled={isDevProcessing || isImporting || isExporting}
+          data-test-id="settings-clear-items-button"
+          className="w-full bg-red-600 text-white py-2 px-4 rounded-md hover:bg-red-700 transition-colors font-medium disabled:opacity-50"
+        >
+          {isDevProcessing ? 'Processing...' : 'Clear Items'}
+        </button>
+
+        {(isDevProcessing || devStatus) && (
+          <div className="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-md px-3 py-2 flex items-center gap-2">
+            {isDevProcessing && <span className="w-3 h-3 border-2 border-slate-400 border-t-transparent rounded-full animate-spin"></span>}
+            <span data-test-id="settings-dev-status">{devStatus || 'Working...'}</span>
+          </div>
+        )}
+
+        {devError && (
+          <div data-test-id="settings-dev-error" className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+            {devError}
           </div>
         )}
       </div>

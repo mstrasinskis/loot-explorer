@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { createItemManually } from './utils/item-utils';
 
 test.describe('settings editing flow', () => {
   test('shows indexedDB statistics section', async ({ page }) => {
@@ -63,5 +64,43 @@ test.describe('settings editing flow', () => {
     await page.getByTestId('settings-link').click();
     await expect(page.getByTestId('settings-language-select')).toHaveValue('en');
     await expect(page.getByTestId('settings-secret-key-input')).toHaveValue('');
+  });
+
+  test('duplicates and clears items via dev tools', async ({ page }) => {
+    const itemName = `DevTools Item ${Date.now()}`;
+
+    await createItemManually(page, {
+      name: itemName,
+      tags: 'dev,tools',
+      color: 'black',
+      material: 'synthetic',
+      purchaseDate: '2026-01-01',
+      purchasePrice: '10',
+      weight: '1',
+    });
+
+    await expect(page.getByTestId(/item-name-/).filter({ hasText: itemName })).toHaveCount(1);
+
+    await page.getByTestId('settings-link').click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(page.getByTestId('settings-dev-tools-section')).toBeVisible();
+
+    await page.getByTestId('settings-duplicate-count-input').fill('2');
+    await page.getByTestId('settings-duplicate-items-button').click();
+    await expect(page.getByTestId('settings-dev-status')).toContainText('Added 2 item(s)');
+
+    await page.getByTestId('settings-back-home-link').click();
+    await expect(page).toHaveURL('/');
+    await expect(page.getByTestId(/item-name-/).filter({ hasText: itemName })).toHaveCount(3);
+
+    await page.getByTestId('settings-link').click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await page.getByTestId('settings-clear-items-button').click();
+    await expect(page.getByTestId('settings-dev-status')).toContainText('Cleared all items.');
+
+    await page.getByTestId('settings-back-home-link').click();
+    await expect(page).toHaveURL('/');
+    await expect(page.getByTestId('empty-state')).toBeVisible();
+    await expect(page.getByTestId(/item-name-/).filter({ hasText: itemName })).toHaveCount(0);
   });
 });
