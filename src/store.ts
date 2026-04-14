@@ -44,6 +44,10 @@ interface HomeFiltersState {
   deselectedMaterials: string[]
   deselectedColors: string[]
   deselectedSizes: ItemSize[]
+  setDeselectedTags: (tags: string[]) => void
+  setDeselectedMaterials: (materials: string[]) => void
+  setDeselectedColors: (colors: string[]) => void
+  setDeselectedSizes: (sizes: ItemSize[]) => void
   toggleTagSelection: (tag: string) => void
   toggleMaterialSelection: (material: string) => void
   toggleColorSelection: (color: string) => void
@@ -65,6 +69,10 @@ export const useHomeFiltersStore = create<HomeFiltersState>()(
       deselectedMaterials: [],
       deselectedColors: [],
       deselectedSizes: [],
+      setDeselectedTags: (tags) => set({ deselectedTags: tags }),
+      setDeselectedMaterials: (materials) => set({ deselectedMaterials: materials }),
+      setDeselectedColors: (colors) => set({ deselectedColors: colors }),
+      setDeselectedSizes: (sizes) => set({ deselectedSizes: sizes }),
       toggleTagSelection: (tag) => set((state) => ({
         deselectedTags: toggleArrayValue(state.deselectedTags, tag),
       })),

@@ -19,6 +19,65 @@ const buildSelectedSet = (allValues: readonly string[], deselectedValues: readon
   return new Set(allValues.filter((value) => !deselectedValues.includes(value)))
 }
 
+type FilterButtonProps = {
+  selected: boolean
+  label: string
+  testId: string
+  onClick: () => void
+}
+
+const FilterButton: React.FC<FilterButtonProps> = ({ selected, label, testId, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    data-test-id={testId}
+    className={`px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide transition-colors ${
+      selected
+        ? 'bg-blue-600 text-white'
+        : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+    }`}
+  >
+    {label}
+  </button>
+)
+
+type FilterGroupHeaderProps = {
+  title: string
+  onSelectAll: () => void
+  onSelectNone: () => void
+  testIdPrefix: string
+}
+
+const FilterGroupHeader: React.FC<FilterGroupHeaderProps> = ({
+  title,
+  onSelectAll,
+  onSelectNone,
+  testIdPrefix,
+}) => (
+  <div className="flex items-center justify-between gap-2">
+    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{title}</p>
+    <div className="flex items-center gap-1">
+      <button
+        type="button"
+        onClick={onSelectAll}
+        data-test-id={`${testIdPrefix}-select-all`}
+        className="text-[10px] font-bold uppercase tracking-wider text-blue-600 hover:text-blue-700"
+      >
+        All
+      </button>
+      <span className="text-slate-300 text-[10px]">/</span>
+      <button
+        type="button"
+        onClick={onSelectNone}
+        data-test-id={`${testIdPrefix}-select-none`}
+        className="text-[10px] font-bold uppercase tracking-wider text-slate-500 hover:text-slate-700"
+      >
+        None
+      </button>
+    </div>
+  </div>
+)
+
 const HomeItemList: React.FC = () => {
   const navigate = useNavigate()
   const items = useLiveQuery(() => db.items.toArray())
@@ -27,6 +86,10 @@ const HomeItemList: React.FC = () => {
     deselectedMaterials,
     deselectedColors,
     deselectedSizes,
+    setDeselectedTags,
+    setDeselectedMaterials,
+    setDeselectedColors,
+    setDeselectedSizes,
     toggleTagSelection,
     toggleMaterialSelection,
     toggleColorSelection,
@@ -93,31 +156,6 @@ const HomeItemList: React.FC = () => {
     })
   }, [items, selectedTags, selectedMaterials, selectedColors, selectedSizes])
 
-  const FilterButton = ({
-    selected,
-    label,
-    testId,
-    onClick,
-  }: {
-    selected: boolean
-    label: string
-    testId: string
-    onClick: () => void
-  }) => (
-    <button
-      type="button"
-      onClick={onClick}
-      data-test-id={testId}
-      className={`px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide transition-colors ${
-        selected
-          ? 'bg-blue-600 text-white'
-          : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
-      }`}
-    >
-      {label}
-    </button>
-  )
-
   return (
     <section className="space-y-6">
       <div data-test-id="home-filters-section" className="bg-white rounded-2xl border border-slate-100 p-4 space-y-3">
@@ -125,7 +163,12 @@ const HomeItemList: React.FC = () => {
 
         {tagOptions.length > 0 && (
           <div className="space-y-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Tags</p>
+            <FilterGroupHeader
+              title="Tags"
+              testIdPrefix="filter-tags"
+              onSelectAll={() => setDeselectedTags([])}
+              onSelectNone={() => setDeselectedTags(tagOptions)}
+            />
             <div className="flex flex-wrap gap-2">
               {tagOptions.map((tag) => (
                 <FilterButton
@@ -142,7 +185,12 @@ const HomeItemList: React.FC = () => {
 
         {materialOptions.length > 0 && (
           <div className="space-y-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Materials</p>
+            <FilterGroupHeader
+              title="Materials"
+              testIdPrefix="filter-materials"
+              onSelectAll={() => setDeselectedMaterials([])}
+              onSelectNone={() => setDeselectedMaterials(materialOptions)}
+            />
             <div className="flex flex-wrap gap-2">
               {materialOptions.map((material) => (
                 <FilterButton
@@ -159,7 +207,12 @@ const HomeItemList: React.FC = () => {
 
         {colorOptions.length > 0 && (
           <div className="space-y-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Colors</p>
+            <FilterGroupHeader
+              title="Colors"
+              testIdPrefix="filter-colors"
+              onSelectAll={() => setDeselectedColors([])}
+              onSelectNone={() => setDeselectedColors(colorOptions)}
+            />
             <div className="flex flex-wrap gap-2">
               {colorOptions.map((color) => (
                 <FilterButton
@@ -176,7 +229,12 @@ const HomeItemList: React.FC = () => {
 
         {sizeOptions.length > 0 && (
           <div className="space-y-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Sizes</p>
+            <FilterGroupHeader
+              title="Sizes"
+              testIdPrefix="filter-sizes"
+              onSelectAll={() => setDeselectedSizes([])}
+              onSelectNone={() => setDeselectedSizes(sizeOptions)}
+            />
             <div className="flex flex-wrap gap-2">
               {sizeOptions.map((size) => (
                 <FilterButton
