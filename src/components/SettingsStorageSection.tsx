@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { db, type Item } from '../db'
+import { DEFAULT_ITEM_SIZE, ITEM_SIZES } from '../itemSize'
+
+const ITEM_SIZE_SET: ReadonlySet<string> = new Set(ITEM_SIZES)
 
 type DbStats = {
   usedBytes: number
@@ -260,6 +263,7 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
           ...item,
           owner: (typeof item.owner === 'string' && item.owner.trim() !== '') ? item.owner : 'me',
           description: typeof item.description === 'string' ? item.description : '',
+          size: (typeof item.size === 'string' && ITEM_SIZE_SET.has(item.size)) ? item.size : DEFAULT_ITEM_SIZE,
         }))
         : []
 

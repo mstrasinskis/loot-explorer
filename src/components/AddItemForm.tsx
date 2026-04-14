@@ -5,8 +5,7 @@ import { db } from '../db';
 import { useCamera } from '../hooks/useCamera';
 import { resizeImage } from '../utils/imageUtils';
 import { THUMBNAIL_IMAGE_SIZE } from '../constants';
-
-const MATERIALS = ["plastic", "metal", "glass", "wood", "leather", "denim", "cotton", "canvas", "synthetic", "mixed"] as const;
+import { DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZE_OPTIONS, type ItemMaterial, type ItemSize } from './itemFormSchema';
 
 const AddItemForm: React.FC = () => {
   const navigate = useNavigate();
@@ -17,9 +16,10 @@ const AddItemForm: React.FC = () => {
     name: '',
     owner: 'me',
     description: '',
+    size: DEFAULT_ITEM_SIZE,
     tags: '',
     color: '',
-    material: 'mixed' as typeof MATERIALS[number],
+    material: 'mixed' as ItemMaterial,
     purchaseDate: new Date().toISOString().split('T')[0],
     purchasePrice: '0',
     weight: '',
@@ -56,6 +56,7 @@ const AddItemForm: React.FC = () => {
         name: formData.name,
         owner: formData.owner.trim() || 'me',
         description: formData.description.trim(),
+        size: formData.size,
         photo: formData.photo,
         tags: formData.tags.split(',').map(t => t.trim()).filter(t => t !== ''),
         color: formData.color,
@@ -170,15 +171,30 @@ const AddItemForm: React.FC = () => {
             <label className="block text-sm font-semibold text-slate-700">Material</label>
             <select
               value={formData.material}
-              onChange={e => setFormData(prev => ({ ...prev, material: e.target.value as typeof MATERIALS[number] }))}
+              onChange={e => setFormData(prev => ({ ...prev, material: e.target.value as ItemMaterial }))}
               data-test-id="item-material-select"
               className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
             >
-              {MATERIALS.map(m => (
+              {ITEM_MATERIALS.map(m => (
                 <option key={m} value={m}>{m}</option>
               ))}
             </select>
           </div>
+        </div>
+
+        <div>
+          <label className="block text-sm font-semibold text-slate-700">Size</label>
+          <select
+            value={formData.size}
+            onChange={e => setFormData(prev => ({ ...prev, size: e.target.value as ItemSize }))}
+            data-test-id="item-size-select"
+            className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+          >
+            <option value="" disabled>Select an approximate size...</option>
+            {ITEM_SIZE_OPTIONS.map(size => (
+              <option key={size.value} value={size.value}>{size.label}</option>
+            ))}
+          </select>
         </div>
 
         <div className="grid grid-cols-2 gap-4">

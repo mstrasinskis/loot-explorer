@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { createItemManually, ItemInput } from './utils/item-utils';
+import { DEFAULT_ITEM_SIZE } from '../src/itemSize';
 
 const manualItem: ItemInput = {
   name: 'Manual Flow Jacket',
+  size: DEFAULT_ITEM_SIZE,
   tags: 'outerwear, winter, travel',
   color: 'navy',
   material: 'cotton',

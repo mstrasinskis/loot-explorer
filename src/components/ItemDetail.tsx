@@ -68,6 +68,7 @@ const ItemDetail: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-2 gap-6 pt-4 border-t border-slate-50">
+              <DetailField label="Size" value={item.size} testId="item-detail-size" />
               <DetailField label="Color" value={item.color} testId="item-detail-color" />
               <DetailField label="Material" value={item.material} testId="item-detail-material" />
               <DetailField label="Weight" value={item.weight ? `${item.weight} kg` : 'N/A'} testId="item-detail-weight" />

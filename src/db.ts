@@ -1,5 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { RecognitionModel } from './aiModels'
+import { DEFAULT_ITEM_SIZE, ITEM_SIZES, type ItemSize } from './itemSize'
+const ITEM_SIZE_SET: ReadonlySet<string> = new Set(ITEM_SIZES)
 
 export interface Item {
   id: string // UUID
@@ -7,6 +9,7 @@ export interface Item {
   name: string
   owner: string
   description: string
+  size: ItemSize
   photo: string // base64 string
   tags: string[]
   color: string
@@ -62,6 +65,23 @@ db.version(4).stores({
     }
     if (typeof item.description !== 'string') {
       item.description = ''
+    }
+  })
+})
+
+db.version(5).stores({
+  items: 'id, name, creationTime, owner',
+  'ai-requests': '++id, timestamp, type',
+}).upgrade(async (transaction) => {
+  await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
+    if (typeof item.owner !== 'string' || item.owner.trim() === '') {
+      item.owner = 'me'
+    }
+    if (typeof item.description !== 'string') {
+      item.description = ''
+    }
+    if (typeof item.size !== 'string' || !ITEM_SIZE_SET.has(item.size)) {
+      item.size = DEFAULT_ITEM_SIZE
     }
   })
 })

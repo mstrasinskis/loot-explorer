@@ -6,10 +6,14 @@ import { useCamera } from '../hooks/useCamera';
 import { resizeImage } from '../utils/imageUtils';
 import { THUMBNAIL_IMAGE_SIZE } from '../constants';
 import ItemEditorForm from './ItemEditorForm';
-import { ITEM_MATERIALS, type ItemFormData, type ItemMaterial } from './itemFormSchema';
+import { DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZES, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
 
 const isItemMaterial = (value: string): value is ItemMaterial => {
   return (ITEM_MATERIALS as readonly string[]).includes(value);
+};
+
+const isItemSize = (value: string): value is ItemSize => {
+  return (ITEM_SIZES as readonly string[]).includes(value);
 };
 
 const EditItem: React.FC = () => {
@@ -23,6 +27,7 @@ const EditItem: React.FC = () => {
     name: '',
     owner: 'me',
     description: '',
+    size: DEFAULT_ITEM_SIZE,
     tags: '',
     color: '',
     material: 'mixed',
@@ -38,6 +43,7 @@ const EditItem: React.FC = () => {
         name: item.name,
         owner: item.owner || 'me',
         description: item.description || '',
+        size: isItemSize(item.size) ? item.size : DEFAULT_ITEM_SIZE,
         tags: item.tags.join(', '),
         color: item.color,
         material: isItemMaterial(item.material) ? item.material : 'mixed',
@@ -74,6 +80,7 @@ const EditItem: React.FC = () => {
         name: formData.name,
         owner: formData.owner.trim() || 'me',
         description: formData.description.trim(),
+        size: formData.size,
         tags: formData.tags.split(',').map(t => t.trim()).filter(t => t !== ''),
         color: formData.color,
         material: formData.material,

@@ -1,9 +1,11 @@
 import { expect, Page } from '@playwright/test';
+import { DEFAULT_ITEM_SIZE } from '../../src/itemSize';
 
 export type ItemInput = {
   name: string;
   owner?: string;
   description?: string;
+  size?: string;
   tags: string;
   color: string;
   material: string;
@@ -20,6 +22,7 @@ export const createItemManually = async (page: Page, item: ItemInput) => {
   await page.getByTestId('item-name-input').fill(item.name);
   await page.getByTestId('item-owner-input').fill(item.owner ?? 'me');
   await page.getByTestId('item-description-input').fill(item.description ?? '');
+  await page.getByTestId('item-size-select').selectOption(item.size ?? DEFAULT_ITEM_SIZE);
   await page.getByTestId('item-tags-input').fill(item.tags);
   await page.getByTestId('item-color-input').fill(item.color);
   await page.getByTestId('item-material-select').selectOption(item.material);
@@ -31,6 +34,7 @@ export const createItemManually = async (page: Page, item: ItemInput) => {
   await expect(page).toHaveURL('/');
   await expect(page.getByTestId(/item-name-/).filter({ hasText: item.name })).toHaveCount(1);
   await expect(page.getByTestId(/item-color-/).filter({ hasText: item.color })).toHaveCount(1);
+  await expect(page.getByTestId(/item-size-/).filter({ hasText: item.size ?? DEFAULT_ITEM_SIZE })).toHaveCount(1);
   await expect(page.getByTestId(/item-price-/).filter({ hasText: `$${Number(item.purchasePrice).toFixed(2)}` })).toHaveCount(1);
   await expect(page.getByTestId(/item-weight-/).filter({ hasText: `${Number(item.weight)} kg` })).toHaveCount(1);
 };

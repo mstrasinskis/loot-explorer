@@ -10,6 +10,7 @@ import CapturePreview from './components/CapturePreview'
 import ItemDetail from './components/ItemDetail'
 import EditItem from './components/EditItem'
 import { v4 as uuidv4 } from 'uuid'
+import { DEFAULT_ITEM_SIZE } from './itemSize'
 
 const queryClient = new QueryClient()
 
@@ -31,6 +32,7 @@ const Home = () => {
       name: `Sample Item ${items?.length || 0}`,
       owner: 'me',
       description: 'Sample item',
+      size: DEFAULT_ITEM_SIZE,
       photo: '', // Base64 placeholder
       tags: ['sample', 'new'],
       color: 'blue',
@@ -141,6 +143,10 @@ const Home = () => {
                     </div>
 
                     <div className="grid grid-cols-2 gap-y-1 gap-x-2 text-[10px] border-t border-slate-50 pt-2">
+                      <div className="flex flex-col">
+                        <span className="text-slate-400 font-medium uppercase tracking-tighter">Size</span>
+                        <span data-test-id={`item-size-${item.id}`} className="text-slate-700 font-semibold truncate">{item.size || 'N/A'}</span>
+                      </div>
                       <div className="flex flex-col">
                         <span className="text-slate-400 font-medium uppercase tracking-tighter">Color</span>
                         <span data-test-id={`item-color-${item.id}`} className="text-slate-700 font-semibold truncate capitalize">{item.color || 'N/A'}</span>

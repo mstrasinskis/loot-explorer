@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createItemManually } from './utils/item-utils';
+import { DEFAULT_ITEM_SIZE } from '../src/itemSize';
 
 const PHOTO_BUFFER = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+9asAAAAASUVORK5CYII=',
@@ -12,6 +13,7 @@ type MockDetectedItem = {
   tags: string[];
   color: string;
   material: string;
+  size?: string;
   weight: number;
   purchasePrice: number;
 };
@@ -78,6 +80,7 @@ test.describe('photo add flow', () => {
         tags: ['apparel', 'travel'],
         color: 'black',
         material: 'synthetic',
+        size: 'L',
         weight: 0.95,
         purchasePrice: 79.5,
       },
@@ -96,6 +99,7 @@ test.describe('photo add flow', () => {
     await expect(page).toHaveURL('/');
     await expect(page.getByTestId(/item-name-/).filter({ hasText: recognizedItemName })).toHaveCount(1);
     await expect(page.getByTestId(/item-color-/).filter({ hasText: 'black' })).toHaveCount(1);
+    await expect(page.getByTestId(/item-size-/).filter({ hasText: 'L' })).toHaveCount(1);
     await expect(page.getByTestId(/item-price-/).filter({ hasText: '$79.50' })).toHaveCount(1);
     await expect(page.getByTestId(/item-weight-/).filter({ hasText: '0.95 kg' })).toHaveCount(1);
   });
@@ -103,6 +107,7 @@ test.describe('photo add flow', () => {
   test('numbers duplicate recognized names and continues from existing indexedDB names case-insensitively', async ({ page }) => {
     await createItemManually(page, {
       name: 'LAPTOP',
+      size: DEFAULT_ITEM_SIZE,
       tags: 'electronics, computer',
       color: 'gray',
       material: 'metal',
@@ -118,6 +123,7 @@ test.describe('photo add flow', () => {
         tags: ['electronics', 'computer'],
         color: 'black',
         material: 'metal',
+        size: DEFAULT_ITEM_SIZE,
         weight: 1.3,
         purchasePrice: 999,
       },
@@ -127,6 +133,7 @@ test.describe('photo add flow', () => {
         tags: ['electronics', 'computer'],
         color: 'silver',
         material: 'metal',
+        size: DEFAULT_ITEM_SIZE,
         weight: 1.2,
         purchasePrice: 899,
       },

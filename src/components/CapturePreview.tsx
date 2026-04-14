@@ -8,13 +8,14 @@ import { db } from '../db';
 import { v4 as uuidv4 } from 'uuid';
 import { THUMBNAIL_IMAGE_SIZE } from '../constants';
 import ItemEditorForm from './ItemEditorForm';
-import { ITEM_MATERIALS, type ItemFormData, type ItemMaterial } from './itemFormSchema';
+import { DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZES, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
 import { formatCurrencty } from '../utils/aiUtils';
 
 interface PendingItem extends GeminiDetectedItem {
   id: string;
   owner: string;
   description: string;
+  size: ItemSize;
   croppedPhoto: string;
   purchaseDate: number;
   ignored: boolean;
@@ -27,6 +28,19 @@ interface CaptureLocationState {
 
 const isItemMaterial = (value: string): value is ItemMaterial => {
   return (ITEM_MATERIALS as readonly string[]).includes(value);
+};
+
+const isItemSize = (value: string): value is ItemSize => {
+  return (ITEM_SIZES as readonly string[]).includes(value);
+};
+
+const normalizeItemSize = (value: unknown): ItemSize => {
+  if (typeof value !== 'string') return DEFAULT_ITEM_SIZE
+  
+  const upperCaseValue = value.toUpperCase()
+  if (!isItemSize(upperCaseValue)) return DEFAULT_ITEM_SIZE
+
+  return upperCaseValue
 };
 
 const toDateInputValue = (timestamp: number): string => {
@@ -137,6 +151,7 @@ const CapturePreview: React.FC = () => {
           name: resolvedNames[index],
           owner: 'me',
           description: item.description || '',
+          size: normalizeItemSize(item.size),
           id: uuidv4(),
           croppedPhoto: thumbnail,
           purchaseDate: Date.now(),
@@ -164,6 +179,7 @@ const CapturePreview: React.FC = () => {
       name: item.name,
       owner: item.owner || 'me',
       description: item.description || '',
+      size: normalizeItemSize(item.size),
       tags: item.tags.join(', '),
       color: item.color,
       material: isItemMaterial(item.material) ? item.material : 'mixed',
@@ -208,6 +224,7 @@ const CapturePreview: React.FC = () => {
           name: editingFormData.name,
           owner: editingFormData.owner.trim() || 'me',
           description: editingFormData.description.trim(),
+          size: editingFormData.size,
           tags: editingFormData.tags.split(',').map(tag => tag.trim()).filter(tag => tag !== ''),
           color: editingFormData.color,
           material: editingFormData.material,
@@ -232,6 +249,7 @@ const CapturePreview: React.FC = () => {
           name: item.name,
           owner: item.owner || 'me',
           description: item.description || '',
+          size: normalizeItemSize(item.size),
           photo: item.croppedPhoto,
           tags: item.tags,
           color: item.color,
@@ -304,7 +322,7 @@ const CapturePreview: React.FC = () => {
         <img src={photoPreview || ''} alt="Original" className="w-full h-auto" />
         <div className="absolute bottom-4 left-4 bg-black/60 backdrop-blur-md px-4 py-2 rounded-full text-white text-[10px] font-bold uppercase tracking-widest">
           <div>Tokens used: {totalTokens}</div>
-          <div data-test-id="capture-total-cost">Spent: {formatCurrencty(totalCostCents)}</div>
+          <div data-test-id="capture-total-cost">Price: {formatCurrencty(totalCostCents)}</div>
         </div>
       </div>
 
@@ -331,6 +349,7 @@ const CapturePreview: React.FC = () => {
               <p className="text-slate-500 text-xs italic truncate mb-2">{item.tags.join(', ')}</p>
               {!item.ignored && (
                 <div className="flex flex-wrap gap-2 text-[10px] uppercase font-bold text-slate-400">
+                  <span className="bg-slate-50 px-2 py-1 rounded-md">size {item.size}</span>
                   <span className="bg-slate-50 px-2 py-1 rounded-md">{item.color}</span>
                   <span className="bg-slate-50 px-2 py-1 rounded-md">{item.material}</span>
                   <span className="bg-slate-50 px-2 py-1 rounded-md">{item.weight ? `${item.weight} kg` : 'N/A'}</span>

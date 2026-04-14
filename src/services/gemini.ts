@@ -1,15 +1,14 @@
 import { GoogleGenAI } from "@google/genai";
 import { useUserStore } from "../store";
 import { db } from "../db";
-import {
-  DEFAULT_RECOGNITION_MODEL,
-} from "../aiModels";
+import { DEFAULT_RECOGNITION_MODEL } from "../aiModels";
 import { calculateRequestCostInCents } from "../utils/aiUtils";
 
 export interface GeminiDetectedItem {
   box_2d: [number, number, number, number];
   name: string;
   description?: string;
+  size?: "XS" | "S" | "M" | "L" | "XL";
   tags: string[];
   color: string;
   material:
@@ -68,11 +67,22 @@ Use grouping rules for multi-part belongings:
 For each item, provide exactly:
 - box_2d: The bounding box as [ymin, xmin, ymax, xmax]. Use exactly the 0 to 1000 normalized scale.
 - name: A title for the object. Identify the brand or model only if it is clearly visible.
-- description: One short sentence describing this object instance for a user inventory.
+- description: One sentence describing this object instance for a user inventory.
+  Follow the style of these examples:
+  Item: Socks
+  Description: A pair of white cotton crew-length socks featuring two distinct horizontal black stripes at the ankle and reinforced black fabric at the toe and heel.
+  Item: Wallet
+  Description: A classic bifold wallet crafted from smooth, cognac-colored leather with visible perimeter stitching and a slim profile for pocket storage."
 - tags: An array of 2-5 lowercase keywords. Focus on category or utility. The first must be the broad category (e.g., "electronics", "apparel"). Do not add color. Avoid synonyms.
 - color: The single lowercase most dominant color of the item. Use "transparent" for clear items, and "silver" or "gold" for metals. If the item is strictly black and white, output "black and white". If it has three or more distinct colors or a complex pattern, output "multicolor".
 - material: The primary material of the item. You must choose exactly one from this list: ["plastic", "metal", "glass", "wood", "leather", "denim", "cotton", "canvas", "synthetic", "mixed"]. If it does not clearly fit any, output "mixed".
 - weight: Estimate the weight of the item in kg (number).
+- size: Classify item size by approximate real-world dimensions. You must output exactly one enum from this list: ["XS", "S", "M", "L", "XL"].
+    - XS = palm-sized (keys, jewelry, watch, SD card, USB drive, ring). 
+    - S = handheld (phone, wallet, mug, t-shirt, sunglasses). Minimum weight 0.1kg.
+    - M = backpack-sized (laptop, shoes, hoodie, toaster, shoebox). Minimum weight 0.3kg.
+    - L = two-handed lift (microwave, chair, guitar, suitcase, bike). Minimum weight 1.5kg.
+    - XL = furniture/oversized (sofa, fridge, motorbike). Minimum weight 5kg.
 - purchasePrice: Estimate the approximate purchase price of the item in USD (number).
 
 Return ONLY a valid JSON object with an 'items' array containing these properties. Do not include markdown formatting or explanations.`;
@@ -109,7 +119,10 @@ Return ONLY a valid JSON object with an 'items' array containing these propertie
     > | null;
     const requestSize = JSON.stringify(requestPayload).length;
     const responseRecord = JSON.stringify({ text: responseText });
-    const cents = calculateRequestCostInCents(usageMetadata ?? {}, selectedModel);
+    const cents = calculateRequestCostInCents(
+      usageMetadata ?? {},
+      selectedModel,
+    );
 
     try {
       await db["ai-requests"].add({

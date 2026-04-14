@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createItemManually } from './utils/item-utils';
+import { DEFAULT_ITEM_SIZE } from '../src/itemSize';
 
 test.describe('item management flows', () => {
   test('edits a created item and persists changed fields', async ({ page }) => {
@@ -7,6 +8,7 @@ test.describe('item management flows', () => {
       name: `Travel Jacket Initial ${Date.now()}`,
       owner: 'me',
       description: 'Initial shell jacket for rainy trips',
+      size: DEFAULT_ITEM_SIZE,
       tags: 'outerwear, travel, rain',
       color: 'black',
       material: 'canvas',
@@ -19,6 +21,7 @@ test.describe('item management flows', () => {
       name: `Travel Jacket Edited ${Date.now()}`,
       owner: 'alex',
       description: 'Edited lightweight jacket for spring commuting',
+      size: 'L',
       tags: 'urban, spring, daily',
       color: 'olive',
       material: 'cotton',
@@ -37,6 +40,7 @@ test.describe('item management flows', () => {
     await page.getByTestId('edit-item-name-input').fill(edited.name);
     await page.getByTestId('edit-item-owner-input').fill(edited.owner);
     await page.getByTestId('edit-item-description-input').fill(edited.description);
+    await page.getByTestId('edit-item-size-select').selectOption(edited.size);
     await page.getByTestId('edit-item-tags-input').fill(edited.tags);
     await page.getByTestId('edit-item-color-input').fill(edited.color);
     await page.getByTestId('edit-item-material-select').selectOption(edited.material);
@@ -49,6 +53,7 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('item-detail-name')).toHaveText(edited.name);
     await expect(page.getByTestId('item-detail-tags')).toContainText('urban');
     await expect(page.getByTestId('item-detail-color')).toHaveText(edited.color);
+    await expect(page.getByTestId('item-detail-size')).toHaveText(edited.size);
     await expect(page.getByTestId('item-detail-material')).toHaveText(edited.material);
     await expect(page.getByTestId('item-detail-weight')).toHaveText(`${Number(edited.weight)} kg`);
     await expect(page.getByTestId('item-detail-price')).toHaveText(`$${Number(edited.purchasePrice).toFixed(2)}`);
@@ -56,6 +61,7 @@ test.describe('item management flows', () => {
     await page.getByTestId('edit-item-link').click();
     await expect(page.getByTestId('edit-item-owner-input')).toHaveValue(edited.owner);
     await expect(page.getByTestId('edit-item-description-input')).toHaveValue(edited.description);
+    await expect(page.getByTestId('edit-item-size-select')).toHaveValue(edited.size);
     await page.getByTestId('edit-item-cancel-link').click();
 
     await page.goto('/');
@@ -68,6 +74,7 @@ test.describe('item management flows', () => {
       name: `Laptop Sleeve ${Date.now()}`,
       owner: 'me',
       description: 'Protective sleeve used for travel',
+      size: 'S',
       tags: 'electronics, protection',
       color: 'gray',
       material: 'synthetic',
@@ -80,6 +87,7 @@ test.describe('item management flows', () => {
       name: `Laptop Sleeve Edited ${Date.now()}`,
       owner: 'sam',
       description: 'Should not persist when edit is cancelled',
+      size: 'XL',
       tags: 'office, commute',
       color: 'orange',
       material: 'leather',
@@ -98,6 +106,7 @@ test.describe('item management flows', () => {
     await page.getByTestId('edit-item-name-input').fill(edited.name);
     await page.getByTestId('edit-item-owner-input').fill(edited.owner);
     await page.getByTestId('edit-item-description-input').fill(edited.description);
+    await page.getByTestId('edit-item-size-select').selectOption(edited.size);
     await page.getByTestId('edit-item-tags-input').fill(edited.tags);
     await page.getByTestId('edit-item-color-input').fill(edited.color);
     await page.getByTestId('edit-item-material-select').selectOption(edited.material);
@@ -110,6 +119,7 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('item-detail-name')).toHaveText(initial.name);
     await expect(page.getByTestId('item-detail-tags')).toContainText('electronics');
     await expect(page.getByTestId('item-detail-color')).toHaveText(initial.color);
+    await expect(page.getByTestId('item-detail-size')).toHaveText(initial.size);
     await expect(page.getByTestId('item-detail-material')).toHaveText(initial.material);
     await expect(page.getByTestId('item-detail-weight')).toHaveText(`${Number(initial.weight)} kg`);
     await expect(page.getByTestId('item-detail-price')).toHaveText(`$${Number(initial.purchasePrice).toFixed(2)}`);
@@ -124,6 +134,7 @@ test.describe('item management flows', () => {
       name: `Delete Target ${Date.now()}`,
       owner: 'me',
       description: 'Temporary item to delete',
+      size: 'L',
       tags: 'winter, coat',
       color: 'blue',
       material: 'denim',
@@ -136,6 +147,7 @@ test.describe('item management flows', () => {
       name: `Keep Target ${Date.now()}`,
       owner: 'me',
       description: 'Control item that should remain',
+      size: 'S',
       tags: 'summer, shirt',
       color: 'white',
       material: 'cotton',

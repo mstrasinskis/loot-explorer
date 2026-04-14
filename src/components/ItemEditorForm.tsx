@@ -1,5 +1,5 @@
 import React from 'react';
-import { ITEM_MATERIALS, type ItemFormData, type ItemMaterial } from './itemFormSchema';
+import { ITEM_MATERIALS, ITEM_SIZE_OPTIONS, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
 
 interface ItemEditorFormProps {
   formData: ItemFormData;
@@ -121,6 +121,19 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
             {ITEM_MATERIALS.map(m => <option key={m} value={m}>{m}</option>)}
           </select>
         </div>
+      </div>
+
+      <div>
+        <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Size</label>
+        <select
+          value={formData.size}
+          onChange={e => onChange({ size: e.target.value as ItemSize })}
+          data-test-id={`${testIdPrefix}-size-select`}
+          className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
+        >
+          <option value="" disabled>Select an approximate size...</option>
+          {ITEM_SIZE_OPTIONS.map(size => <option key={size.value} value={size.value}>{size.label}</option>)}
+        </select>
       </div>
 
       <div className="grid grid-cols-3 gap-6">
