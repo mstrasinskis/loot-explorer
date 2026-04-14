@@ -2,6 +2,7 @@ import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
+import { ITEM_SIZE_OPTIONS } from './itemFormSchema'
 import { ITEM_SIZES, type ItemSize } from '../itemSize'
 import { useHomeFiltersStore } from '../store'
 
@@ -24,14 +25,16 @@ type FilterButtonProps = {
   label: string
   count: number
   testId: string
+  title?: string
   onClick: () => void
 }
 
-const FilterButton: React.FC<FilterButtonProps> = ({ selected, label, count, testId, onClick }) => (
+const FilterButton: React.FC<FilterButtonProps> = ({ selected, label, count, testId, title, onClick }) => (
   <button
     type="button"
     onClick={onClick}
     data-test-id={testId}
+    title={title}
     className={`px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide transition-colors ${
       selected
         ? 'bg-blue-600 text-white'
@@ -150,13 +153,6 @@ const HomeItemList: React.FC = () => {
     return counts
   }, [items])
 
-  const sizeOptions = React.useMemo(() => {
-    const values = (items ?? [])
-      .map((item) => (typeof item.size === 'string' ? item.size.toUpperCase() : ''))
-      .filter((value): value is ItemSize => isItemSize(value))
-    return Array.from(new Set(values))
-  }, [items])
-
   const sizeCounts = React.useMemo(() => {
     const counts = new Map<ItemSize, number>()
     for (const item of items ?? []) {
@@ -167,6 +163,16 @@ const HomeItemList: React.FC = () => {
     }
     return counts
   }, [items])
+
+  const sizeOptions = React.useMemo(
+    () => ITEM_SIZE_OPTIONS.filter((option) => sizeCounts.has(option.value)).map((option) => option.value),
+    [sizeCounts]
+  )
+
+  const sizeTitleByValue = React.useMemo(
+    () => new Map<ItemSize, string>(ITEM_SIZE_OPTIONS.map((option) => [option.value, option.label])),
+    []
+  )
 
   const selectedTags = React.useMemo(
     () => buildSelectedSet(tagOptions, deselectedTags),
@@ -294,6 +300,7 @@ const HomeItemList: React.FC = () => {
                   selected={selectedSizes.has(size)}
                   label={size}
                   count={sizeCounts.get(size) ?? 0}
+                  title={sizeTitleByValue.get(size)}
                   testId={`filter-size-${toFilterTestIdPart(size)}`}
                   onClick={() => toggleSizeSelection(size)}
                 />
