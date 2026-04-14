@@ -2,24 +2,203 @@ import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db'
+import { ITEM_SIZES, type ItemSize } from '../itemSize'
+import { useHomeFiltersStore } from '../store'
+
+const normalizeFilterValue = (value: string): string => value.trim().toLowerCase()
+
+const toFilterTestIdPart = (value: string): string => (
+  value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+)
+
+const isItemSize = (value: string): value is ItemSize => {
+  return (ITEM_SIZES as readonly string[]).includes(value)
+}
+
+const buildSelectedSet = (allValues: readonly string[], deselectedValues: readonly string[]): Set<string> => {
+  return new Set(allValues.filter((value) => !deselectedValues.includes(value)))
+}
 
 const HomeItemList: React.FC = () => {
   const navigate = useNavigate()
   const items = useLiveQuery(() => db.items.toArray())
+  const {
+    deselectedTags,
+    deselectedMaterials,
+    deselectedColors,
+    deselectedSizes,
+    toggleTagSelection,
+    toggleMaterialSelection,
+    toggleColorSelection,
+    toggleSizeSelection,
+  } = useHomeFiltersStore()
 
   const deleteItem = async (id: string) => {
     await db.items.delete(id)
   }
 
+  const tagOptions = React.useMemo(() => {
+    const values = items?.flatMap((item) => item.tags.map(normalizeFilterValue)) ?? []
+    return Array.from(new Set(values)).filter((value) => value !== '').sort()
+  }, [items])
+
+  const materialOptions = React.useMemo(() => {
+    const values = items?.map((item) => normalizeFilterValue(item.material || '')) ?? []
+    return Array.from(new Set(values)).filter((value) => value !== '').sort()
+  }, [items])
+
+  const colorOptions = React.useMemo(() => {
+    const values = items?.map((item) => normalizeFilterValue(item.color || '')) ?? []
+    return Array.from(new Set(values)).filter((value) => value !== '').sort()
+  }, [items])
+
+  const sizeOptions = React.useMemo(() => {
+    const values = (items ?? [])
+      .map((item) => (typeof item.size === 'string' ? item.size.toUpperCase() : ''))
+      .filter((value): value is ItemSize => isItemSize(value))
+    return Array.from(new Set(values))
+  }, [items])
+
+  const selectedTags = React.useMemo(
+    () => buildSelectedSet(tagOptions, deselectedTags),
+    [tagOptions, deselectedTags]
+  )
+  const selectedMaterials = React.useMemo(
+    () => buildSelectedSet(materialOptions, deselectedMaterials),
+    [materialOptions, deselectedMaterials]
+  )
+  const selectedColors = React.useMemo(
+    () => buildSelectedSet(colorOptions, deselectedColors),
+    [colorOptions, deselectedColors]
+  )
+  const selectedSizes = React.useMemo(
+    () => new Set(sizeOptions.filter((value) => !deselectedSizes.includes(value))),
+    [sizeOptions, deselectedSizes]
+  )
+
+  const filteredItems = React.useMemo(() => {
+    const sourceItems = items ?? []
+    return sourceItems.filter((item) => {
+      const normalizedTags = item.tags.map(normalizeFilterValue)
+      const normalizedMaterial = normalizeFilterValue(item.material || '')
+      const normalizedColor = normalizeFilterValue(item.color || '')
+      const normalizedSize = (item.size || '').toUpperCase()
+
+      const matchesTag = normalizedTags.some((tag) => selectedTags.has(tag))
+      const matchesMaterial = selectedMaterials.has(normalizedMaterial)
+      const matchesColor = selectedColors.has(normalizedColor)
+      const matchesSize = selectedSizes.has(normalizedSize as ItemSize)
+
+      return matchesTag && matchesMaterial && matchesColor && matchesSize
+    })
+  }, [items, selectedTags, selectedMaterials, selectedColors, selectedSizes])
+
+  const FilterButton = ({
+    selected,
+    label,
+    testId,
+    onClick,
+  }: {
+    selected: boolean
+    label: string
+    testId: string
+    onClick: () => void
+  }) => (
+    <button
+      type="button"
+      onClick={onClick}
+      data-test-id={testId}
+      className={`px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide transition-colors ${
+        selected
+          ? 'bg-blue-600 text-white'
+          : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+      }`}
+    >
+      {label}
+    </button>
+  )
+
   return (
     <section className="space-y-6">
+      <div data-test-id="home-filters-section" className="bg-white rounded-2xl border border-slate-100 p-4 space-y-3">
+        <h3 className="text-sm font-bold text-slate-700">Filters</h3>
+
+        {tagOptions.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Tags</p>
+            <div className="flex flex-wrap gap-2">
+              {tagOptions.map((tag) => (
+                <FilterButton
+                  key={tag}
+                  selected={selectedTags.has(tag)}
+                  label={tag}
+                  testId={`filter-tag-${toFilterTestIdPart(tag)}`}
+                  onClick={() => toggleTagSelection(tag)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {materialOptions.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Materials</p>
+            <div className="flex flex-wrap gap-2">
+              {materialOptions.map((material) => (
+                <FilterButton
+                  key={material}
+                  selected={selectedMaterials.has(material)}
+                  label={material}
+                  testId={`filter-material-${toFilterTestIdPart(material)}`}
+                  onClick={() => toggleMaterialSelection(material)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {colorOptions.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Colors</p>
+            <div className="flex flex-wrap gap-2">
+              {colorOptions.map((color) => (
+                <FilterButton
+                  key={color}
+                  selected={selectedColors.has(color)}
+                  label={color}
+                  testId={`filter-color-${toFilterTestIdPart(color)}`}
+                  onClick={() => toggleColorSelection(color)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {sizeOptions.length > 0 && (
+          <div className="space-y-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Sizes</p>
+            <div className="flex flex-wrap gap-2">
+              {sizeOptions.map((size) => (
+                <FilterButton
+                  key={size}
+                  selected={selectedSizes.has(size)}
+                  label={size}
+                  testId={`filter-size-${toFilterTestIdPart(size)}`}
+                  onClick={() => toggleSizeSelection(size)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
       <div className="flex justify-between items-end">
         <h2 className="text-2xl font-bold text-slate-800">Your Belongings</h2>
-        <span className="text-slate-400 font-medium">{items?.length || 0} items total</span>
+        <span className="text-slate-400 font-medium">{filteredItems.length} items total</span>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-        {items?.map(item => (
+        {filteredItems.map(item => (
           <div
             key={item.id}
             onClick={() => navigate(`/item/${item.id}`)}
@@ -97,7 +276,7 @@ const HomeItemList: React.FC = () => {
         ))}
       </div>
 
-      {items?.length === 0 && (
+      {filteredItems.length === 0 && (
         <div data-test-id="empty-state" className="text-center py-20 bg-white rounded-3xl border-2 border-dashed border-slate-200">
           <p className="text-slate-400 font-medium text-lg">No items found. Start by taking a photo!</p>
         </div>

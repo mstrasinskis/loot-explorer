@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { DEFAULT_RECOGNITION_MODEL, type RecognitionModel } from './aiModels'
+import type { ItemSize } from './itemSize'
 
 interface UserState {
   language: string
@@ -37,3 +38,49 @@ export const useCounterStore = create<CounterState>((set) => ({
   count: 0,
   inc: () => set((state) => ({ count: state.count + 1 })),
 }))
+
+interface HomeFiltersState {
+  deselectedTags: string[]
+  deselectedMaterials: string[]
+  deselectedColors: string[]
+  deselectedSizes: ItemSize[]
+  toggleTagSelection: (tag: string) => void
+  toggleMaterialSelection: (material: string) => void
+  toggleColorSelection: (color: string) => void
+  toggleSizeSelection: (size: ItemSize) => void
+}
+
+const toggleArrayValue = <T extends string>(values: readonly T[], value: T): T[] => {
+  if (values.includes(value)) {
+    return values.filter((currentValue) => currentValue !== value)
+  }
+
+  return [...values, value]
+}
+
+export const useHomeFiltersStore = create<HomeFiltersState>()(
+  persist(
+    (set) => ({
+      deselectedTags: [],
+      deselectedMaterials: [],
+      deselectedColors: [],
+      deselectedSizes: [],
+      toggleTagSelection: (tag) => set((state) => ({
+        deselectedTags: toggleArrayValue(state.deselectedTags, tag),
+      })),
+      toggleMaterialSelection: (material) => set((state) => ({
+        deselectedMaterials: toggleArrayValue(state.deselectedMaterials, material),
+      })),
+      toggleColorSelection: (color) => set((state) => ({
+        deselectedColors: toggleArrayValue(state.deselectedColors, color),
+      })),
+      toggleSizeSelection: (size) => set((state) => ({
+        deselectedSizes: toggleArrayValue(state.deselectedSizes, size),
+      })),
+    }),
+    {
+      name: 'home-filters-storage',
+      storage: createJSONStorage(() => localStorage),
+    }
+  )
+)
