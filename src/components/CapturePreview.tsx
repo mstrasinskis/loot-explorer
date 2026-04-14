@@ -13,6 +13,7 @@ import { ITEM_MATERIALS, type ItemFormData, type ItemMaterial } from './itemForm
 interface PendingItem extends GeminiDetectedItem {
   id: string;
   owner: string;
+  description: string;
   croppedPhoto: string;
   purchaseDate: number;
   ignored: boolean;
@@ -132,6 +133,7 @@ const CapturePreview: React.FC = () => {
           ...item,
           name: resolvedNames[index],
           owner: 'me',
+          description: item.description || '',
           id: uuidv4(),
           croppedPhoto: thumbnail,
           purchaseDate: Date.now(),
@@ -158,6 +160,7 @@ const CapturePreview: React.FC = () => {
     setEditingFormData({
       name: item.name,
       owner: item.owner || 'me',
+      description: item.description || '',
       tags: item.tags.join(', '),
       color: item.color,
       material: isItemMaterial(item.material) ? item.material : 'mixed',
@@ -201,6 +204,7 @@ const CapturePreview: React.FC = () => {
           ...item,
           name: editingFormData.name,
           owner: editingFormData.owner.trim() || 'me',
+          description: editingFormData.description.trim(),
           tags: editingFormData.tags.split(',').map(tag => tag.trim()).filter(tag => tag !== ''),
           color: editingFormData.color,
           material: editingFormData.material,
@@ -224,6 +228,7 @@ const CapturePreview: React.FC = () => {
           creationTime: Date.now(),
           name: item.name,
           owner: item.owner || 'me',
+          description: item.description || '',
           photo: item.croppedPhoto,
           tags: item.tags,
           color: item.color,
@@ -314,6 +319,11 @@ const CapturePreview: React.FC = () => {
             </div>
             <div className="flex-1 min-w-0 py-1">
               <h3 className={`font-bold text-slate-900 truncate ${item.ignored ? 'line-through' : ''}`}>{item.name}</h3>
+              {item.description && (
+                <p className={`text-[11px] text-slate-600 leading-snug line-clamp-2 ${item.ignored ? 'line-through' : ''}`}>
+                  {item.description}
+                </p>
+              )}
               <p className="text-slate-500 text-xs italic truncate mb-2">{item.tags.join(', ')}</p>
               {!item.ignored && (
                 <div className="flex flex-wrap gap-2 text-[10px] uppercase font-bold text-slate-400">

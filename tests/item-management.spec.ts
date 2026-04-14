@@ -6,6 +6,7 @@ test.describe('item management flows', () => {
     const initial = {
       name: `Travel Jacket Initial ${Date.now()}`,
       owner: 'me',
+      description: 'Initial shell jacket for rainy trips',
       tags: 'outerwear, travel, rain',
       color: 'black',
       material: 'canvas',
@@ -17,6 +18,7 @@ test.describe('item management flows', () => {
     const edited = {
       name: `Travel Jacket Edited ${Date.now()}`,
       owner: 'alex',
+      description: 'Edited lightweight jacket for spring commuting',
       tags: 'urban, spring, daily',
       color: 'olive',
       material: 'cotton',
@@ -34,6 +36,7 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('edit-item-form')).toBeVisible();
     await page.getByTestId('edit-item-name-input').fill(edited.name);
     await page.getByTestId('edit-item-owner-input').fill(edited.owner);
+    await page.getByTestId('edit-item-description-input').fill(edited.description);
     await page.getByTestId('edit-item-tags-input').fill(edited.tags);
     await page.getByTestId('edit-item-color-input').fill(edited.color);
     await page.getByTestId('edit-item-material-select').selectOption(edited.material);
@@ -52,6 +55,7 @@ test.describe('item management flows', () => {
 
     await page.getByTestId('edit-item-link').click();
     await expect(page.getByTestId('edit-item-owner-input')).toHaveValue(edited.owner);
+    await expect(page.getByTestId('edit-item-description-input')).toHaveValue(edited.description);
     await page.getByTestId('edit-item-cancel-link').click();
 
     await page.goto('/');
@@ -63,6 +67,7 @@ test.describe('item management flows', () => {
     const initial = {
       name: `Laptop Sleeve ${Date.now()}`,
       owner: 'me',
+      description: 'Protective sleeve used for travel',
       tags: 'electronics, protection',
       color: 'gray',
       material: 'synthetic',
@@ -74,6 +79,7 @@ test.describe('item management flows', () => {
     const edited = {
       name: `Laptop Sleeve Edited ${Date.now()}`,
       owner: 'sam',
+      description: 'Should not persist when edit is cancelled',
       tags: 'office, commute',
       color: 'orange',
       material: 'leather',
@@ -91,6 +97,7 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('edit-item-form')).toBeVisible();
     await page.getByTestId('edit-item-name-input').fill(edited.name);
     await page.getByTestId('edit-item-owner-input').fill(edited.owner);
+    await page.getByTestId('edit-item-description-input').fill(edited.description);
     await page.getByTestId('edit-item-tags-input').fill(edited.tags);
     await page.getByTestId('edit-item-color-input').fill(edited.color);
     await page.getByTestId('edit-item-material-select').selectOption(edited.material);
@@ -116,6 +123,7 @@ test.describe('item management flows', () => {
     const itemToDelete = {
       name: `Delete Target ${Date.now()}`,
       owner: 'me',
+      description: 'Temporary item to delete',
       tags: 'winter, coat',
       color: 'blue',
       material: 'denim',
@@ -127,6 +135,7 @@ test.describe('item management flows', () => {
     const itemToKeep = {
       name: `Keep Target ${Date.now()}`,
       owner: 'me',
+      description: 'Control item that should remain',
       tags: 'summer, shirt',
       color: 'white',
       material: 'cotton',

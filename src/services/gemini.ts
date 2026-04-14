@@ -5,6 +5,7 @@ import { db } from "../db";
 export interface GeminiDetectedItem {
   box_2d: [number, number, number, number];
   name: string;
+  description?: string;
   tags: string[];
   color: string;
   material:
@@ -30,7 +31,7 @@ export interface GeminiResponse {
 const RECOGNITION_MODEL = "gemini-3.1-flash-lite-preview" as const;
 
 // Currently it calculates only one model price — https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite-preview
-const calculateRequestCostInCents = (tokens: Record<string, any>): number => {
+const calculateRequestCostInCents = (tokens: Record<string, unknown>): number => {
   const prompt = Number(tokens.promptTokenCount || 0);
   const cached = Number(tokens.cachedContentTokenCount || 0);
   const output = Number(tokens.candidatesTokenCount || 0);
@@ -43,9 +44,8 @@ const calculateRequestCostInCents = (tokens: Record<string, any>): number => {
   const RATE_CACHE = 0.0000025;
   const RATE_OUTPUT = 0.00015;
 
-  const total = (standardInput * RATE_INPUT) + 
-                (cached * RATE_CACHE) + 
-                (output * RATE_OUTPUT);
+  const total =
+    standardInput * RATE_INPUT + cached * RATE_CACHE + output * RATE_OUTPUT;
 
   // Round to 6 decimal places to avoid floating point noise
   return Math.round(total * 1000000) / 1000000;
@@ -84,7 +84,8 @@ Use grouping rules for multi-part belongings:
 
 For each item, provide exactly:
 - box_2d: The bounding box as [ymin, xmin, ymax, xmax]. Use exactly the 0 to 1000 normalized scale.
-- name: A name for the object. Identify the brand or model only if it is clearly visible.
+- name: A title for the object. Identify the brand or model only if it is clearly visible.
+- description: One short sentence describing this object instance for a user inventory.
 - tags: An array of 2-5 lowercase keywords. Focus on category or utility. The first must be the broad category (e.g., "electronics", "apparel"). Do not add color. Avoid synonyms.
 - color: The single lowercase most dominant color of the item. Use "transparent" for clear items, and "silver" or "gold" for metals. If the item is strictly black and white, output "black and white". If it has three or more distinct colors or a complex pattern, output "multicolor".
 - material: The primary material of the item. You must choose exactly one from this list: ["plastic", "metal", "glass", "wood", "leather", "denim", "cotton", "canvas", "synthetic", "mixed"]. If it does not clearly fit any, output "mixed".
@@ -119,7 +120,10 @@ Return ONLY a valid JSON object with an 'items' array containing these propertie
     // The response object in @google/genai has a .text property
     const responseText = response.text || "";
     const cleanJson = responseText.replace(/```json|```/g, "").trim();
-    const usageMetadata = (response.usageMetadata ?? null) as Record<string, unknown> | null;
+    const usageMetadata = (response.usageMetadata ?? null) as Record<
+      string,
+      unknown
+    > | null;
     const requestSize = JSON.stringify(requestPayload).length;
     const responseRecord = JSON.stringify({ text: responseText });
     const cents = calculateRequestCostInCents(usageMetadata ?? {});

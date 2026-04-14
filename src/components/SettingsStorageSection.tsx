@@ -259,6 +259,7 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
         ? (importedTables.items as Item[]).map((item) => ({
           ...item,
           owner: (typeof item.owner === 'string' && item.owner.trim() !== '') ? item.owner : 'me',
+          description: typeof item.description === 'string' ? item.description : '',
         }))
         : []
 

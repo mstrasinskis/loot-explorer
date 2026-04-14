@@ -5,6 +5,7 @@ export interface Item {
   creationTime: number
   name: string
   owner: string
+  description: string
   photo: string // base64 string
   tags: string[]
   color: string
@@ -46,6 +47,20 @@ db.version(3).stores({
   await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
     if (typeof item.owner !== 'string' || item.owner.trim() === '') {
       item.owner = 'me'
+    }
+  })
+})
+
+db.version(4).stores({
+  items: 'id, name, creationTime, owner',
+  'ai-requests': '++id, timestamp, type',
+}).upgrade(async (transaction) => {
+  await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
+    if (typeof item.owner !== 'string' || item.owner.trim() === '') {
+      item.owner = 'me'
+    }
+    if (typeof item.description !== 'string') {
+      item.description = ''
     }
   })
 })

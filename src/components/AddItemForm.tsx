@@ -16,6 +16,7 @@ const AddItemForm: React.FC = () => {
   const [formData, setFormData] = useState({
     name: '',
     owner: 'me',
+    description: '',
     tags: '',
     color: '',
     material: 'mixed' as typeof MATERIALS[number],
@@ -54,6 +55,7 @@ const AddItemForm: React.FC = () => {
         creationTime: Date.now(),
         name: formData.name,
         owner: formData.owner.trim() || 'me',
+        description: formData.description.trim(),
         photo: formData.photo,
         tags: formData.tags.split(',').map(t => t.trim()).filter(t => t !== ''),
         color: formData.color,
@@ -121,6 +123,18 @@ const AddItemForm: React.FC = () => {
             data-test-id="item-owner-input"
             className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
             placeholder="e.g., me"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-semibold text-slate-700">Description</label>
+          <input
+            type="text"
+            value={formData.description}
+            onChange={e => setFormData(prev => ({ ...prev, description: e.target.value }))}
+            data-test-id="item-description-input"
+            className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+            placeholder="e.g., Lightweight jacket for daily commute"
           />
         </div>
 

@@ -3,6 +3,7 @@ import { expect, Page } from '@playwright/test';
 export type ItemInput = {
   name: string;
   owner?: string;
+  description?: string;
   tags: string;
   color: string;
   material: string;
@@ -18,6 +19,7 @@ export const createItemManually = async (page: Page, item: ItemInput) => {
   await expect(page).toHaveURL(/\/add-item$/);
   await page.getByTestId('item-name-input').fill(item.name);
   await page.getByTestId('item-owner-input').fill(item.owner ?? 'me');
+  await page.getByTestId('item-description-input').fill(item.description ?? '');
   await page.getByTestId('item-tags-input').fill(item.tags);
   await page.getByTestId('item-color-input').fill(item.color);
   await page.getByTestId('item-material-select').selectOption(item.material);

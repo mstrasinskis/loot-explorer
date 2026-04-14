@@ -30,6 +30,7 @@ const Home = () => {
       creationTime: Date.now(),
       name: `Sample Item ${items?.length || 0}`,
       owner: 'me',
+      description: 'Sample item',
       photo: '', // Base64 placeholder
       tags: ['sample', 'new'],
       color: 'blue',
@@ -125,6 +126,11 @@ const Home = () => {
                   </div>
                   <div className="p-3 space-y-2">
                     <h3 data-test-id={`item-name-${item.id}`} className="font-bold text-slate-800 truncate text-sm">{item.name}</h3>
+                    {item.description && (
+                      <p data-test-id={`item-description-${item.id}`} className="text-[11px] text-slate-500 line-clamp-2 leading-snug">
+                        {item.description}
+                      </p>
+                    )}
                     
                     <div className="flex flex-wrap gap-1">
                       {item.tags.map(tag => (

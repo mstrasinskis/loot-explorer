@@ -16,6 +16,7 @@ export type ItemMaterial = (typeof ITEM_MATERIALS)[number];
 export interface ItemFormData {
   name: string;
   owner: string;
+  description: string;
   tags: string;
   color: string;
   material: ItemMaterial;

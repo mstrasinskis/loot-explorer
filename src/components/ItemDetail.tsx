@@ -53,6 +53,11 @@ const ItemDetail: React.FC = () => {
           <div className="p-8 space-y-6">
             <div>
               <h1 data-test-id="item-detail-name" className="text-3xl font-black text-slate-900 tracking-tight leading-tight">{item.name}</h1>
+              {item.description && (
+                <p data-test-id="item-detail-description" className="mt-2 text-slate-600 font-medium leading-relaxed">
+                  {item.description}
+                </p>
+              )}
               <div data-test-id="item-detail-tags" className="flex flex-wrap gap-2 mt-3">
                 {item.tags.map(tag => (
                   <span key={tag} className="text-[10px] bg-blue-50 text-blue-600 px-3 py-1 rounded-full uppercase font-black tracking-widest">
