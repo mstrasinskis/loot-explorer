@@ -1,6 +1,11 @@
 import { GoogleGenAI } from "@google/genai";
 import { useUserStore } from "../store";
 import { db } from "../db";
+import {
+  DEFAULT_RECOGNITION_MODEL,
+  getRecognitionModelRates,
+  type RecognitionModel,
+} from "../aiModels";
 
 export interface GeminiDetectedItem {
   box_2d: [number, number, number, number];
@@ -28,10 +33,10 @@ export interface GeminiResponse {
   totalTokenCount: number;
 }
 
-const RECOGNITION_MODEL = "gemini-3.1-flash-lite-preview" as const;
-
-// Currently it calculates only one model price — https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite-preview
-const calculateRequestCostInCents = (tokens: Record<string, unknown>): number => {
+const calculateRequestCostInCents = (
+  tokens: Record<string, unknown>,
+  model: RecognitionModel,
+): number => {
   const prompt = Number(tokens.promptTokenCount || 0);
   const cached = Number(tokens.cachedContentTokenCount || 0);
   const output = Number(tokens.candidatesTokenCount || 0);
@@ -39,13 +44,12 @@ const calculateRequestCostInCents = (tokens: Record<string, unknown>): number =>
   // Standard input is the total prompt minus what was served from cache
   const standardInput = Math.max(0, prompt - cached);
 
-  // multipliers for 1 token in cents
-  const RATE_INPUT = 0.000025;
-  const RATE_CACHE = 0.0000025;
-  const RATE_OUTPUT = 0.00015;
+  const rates = getRecognitionModelRates(model, prompt);
 
   const total =
-    standardInput * RATE_INPUT + cached * RATE_CACHE + output * RATE_OUTPUT;
+    standardInput * rates.inputCentsPerToken +
+    cached * rates.cacheCentsPerToken +
+    output * rates.outputCentsPerToken;
 
   // Round to 6 decimal places to avoid floating point noise
   return Math.round(total * 1000000) / 1000000;
@@ -57,7 +61,8 @@ const calculateRequestCostInCents = (tokens: Record<string, unknown>): number =>
 export const analyzeImage = async (
   base64Image: string,
 ): Promise<GeminiResponse> => {
-  const { secretKey } = useUserStore.getState();
+  const { secretKey, recognitionModel } = useUserStore.getState();
+  const selectedModel = recognitionModel || DEFAULT_RECOGNITION_MODEL;
 
   if (!secretKey) {
     throw new Error("Gemini API Key is missing. Please set it in Settings.");
@@ -95,7 +100,7 @@ For each item, provide exactly:
 Return ONLY a valid JSON object with an 'items' array containing these properties. Do not include markdown formatting or explanations.`;
 
   const requestPayload = {
-    model: RECOGNITION_MODEL,
+    model: selectedModel,
     contents: [
       {
         inlineData: {
@@ -126,13 +131,13 @@ Return ONLY a valid JSON object with an 'items' array containing these propertie
     > | null;
     const requestSize = JSON.stringify(requestPayload).length;
     const responseRecord = JSON.stringify({ text: responseText });
-    const cents = calculateRequestCostInCents(usageMetadata ?? {});
+    const cents = calculateRequestCostInCents(usageMetadata ?? {}, selectedModel);
 
     try {
       await db["ai-requests"].add({
         timestamp: Date.now(),
         type: "recognition",
-        model: RECOGNITION_MODEL,
+        model: selectedModel,
         requestSize,
         response: responseRecord,
         tokens: usageMetadata,

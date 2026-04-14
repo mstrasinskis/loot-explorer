@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import type { RecognitionModel } from './aiModels'
 
 export interface Item {
   id: string // UUID
@@ -19,7 +20,7 @@ export interface AiRequestMeta {
   id?: number
   timestamp: number
   type: 'recognition'
-  model: 'gemini-3.1-flash-lite-preview'
+  model: RecognitionModel
   requestSize: number
   response: string
   tokens: Record<string, unknown> | null

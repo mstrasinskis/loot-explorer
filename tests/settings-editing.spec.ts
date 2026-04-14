@@ -46,9 +46,12 @@ const mockGeminiRecognition = async (page: Page, itemName: string) => {
   });
 };
 
-const saveGeminiKey = async (page: Page) => {
+const saveGeminiKey = async (page: Page, model?: string) => {
   await page.getByTestId('settings-link').click();
   await expect(page).toHaveURL(/\/settings$/);
+  if (model) {
+    await page.getByTestId('settings-model-select').selectOption(model);
+  }
   await page.getByTestId('settings-secret-key-input').fill(`mock-gemini-key-${Date.now()}`);
   page.once('dialog', dialog => dialog.accept());
   await page.getByTestId('settings-save-button').click();
@@ -102,8 +105,28 @@ test.describe('settings editing flow', () => {
     await expect(page.getByTestId('settings-ai-average-cost')).toHaveText('0.0250 ct');
   });
 
+  test('uses selected recognition model rates for AI request cost', async ({ page }) => {
+    const recognizedItemName = `AI Model Rate Item ${Date.now()}`;
+    await mockGeminiRecognition(page, recognizedItemName);
+
+    await page.goto('/');
+    await saveGeminiKey(page, 'gemini-2.5-flash');
+    await uploadPhotoViaCameraButton(page);
+
+    await expect(page.getByRole('heading', { name: 'Review Items' })).toBeVisible();
+    await page.getByRole('button', { name: /Save 1 Items/i }).click();
+    await expect(page).toHaveURL('/');
+
+    await page.getByTestId('settings-link').click();
+    await expect(page).toHaveURL(/\/settings$/);
+
+    await expect(page.getByTestId('settings-ai-total-cost')).toHaveText('0.0300 ct');
+    await expect(page.getByTestId('settings-ai-average-cost')).toHaveText('0.0300 ct');
+  });
+
   test('updates settings and persists edited values', async ({ page }) => {
     const updatedLanguage = 'lv';
+    const updatedModel = 'gemini-3-flash-preview';
     const updatedSecretKey = `gemini-test-key-${Date.now()}`;
 
     await page.goto('/');
@@ -114,6 +137,7 @@ test.describe('settings editing flow', () => {
     await expect(page.getByTestId('settings-form')).toBeVisible();
 
     await page.getByTestId('settings-language-select').selectOption(updatedLanguage);
+    await page.getByTestId('settings-model-select').selectOption(updatedModel);
     await page.getByTestId('settings-secret-key-input').fill(updatedSecretKey);
 
     page.once('dialog', dialog => {
@@ -129,6 +153,7 @@ test.describe('settings editing flow', () => {
 
     await page.getByTestId('settings-link').click();
     await expect(page.getByTestId('settings-language-select')).toHaveValue(updatedLanguage);
+    await expect(page.getByTestId('settings-model-select')).toHaveValue(updatedModel);
     await expect(page.getByTestId('settings-secret-key-input')).toHaveValue(updatedSecretKey);
   });
 
@@ -144,6 +169,7 @@ test.describe('settings editing flow', () => {
     await expect(page.getByTestId('settings-form')).toBeVisible();
 
     await page.getByTestId('settings-language-select').selectOption(unsavedLanguage);
+    await page.getByTestId('settings-model-select').selectOption('gemini-2.5-flash');
     await page.getByTestId('settings-secret-key-input').fill(unsavedSecretKey);
 
     await page.getByTestId('settings-back-home-link').click();
@@ -152,6 +178,7 @@ test.describe('settings editing flow', () => {
 
     await page.getByTestId('settings-link').click();
     await expect(page.getByTestId('settings-language-select')).toHaveValue('en');
+    await expect(page.getByTestId('settings-model-select')).toHaveValue('gemini-3.1-flash-lite-preview');
     await expect(page.getByTestId('settings-secret-key-input')).toHaveValue('');
   });
 });
