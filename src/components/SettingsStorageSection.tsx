@@ -256,7 +256,10 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
       const importedTables = parseImportedTables(parsed)
 
       const importedItems = Array.isArray(importedTables.items)
-        ? importedTables.items as Item[]
+        ? (importedTables.items as Item[]).map((item) => ({
+          ...item,
+          owner: (typeof item.owner === 'string' && item.owner.trim() !== '') ? item.owner : 'me',
+        }))
         : []
 
       setTransferStatus('Importing data into indexedDB...')

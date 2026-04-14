@@ -21,6 +21,7 @@ const EditItem: React.FC = () => {
 
   const [formData, setFormData] = useState<ItemFormData>({
     name: '',
+    owner: 'me',
     tags: '',
     color: '',
     material: 'mixed',
@@ -34,6 +35,7 @@ const EditItem: React.FC = () => {
     if (item) {
       setFormData({
         name: item.name,
+        owner: item.owner || 'me',
         tags: item.tags.join(', '),
         color: item.color,
         material: isItemMaterial(item.material) ? item.material : 'mixed',
@@ -68,6 +70,7 @@ const EditItem: React.FC = () => {
     try {
       await db.items.update(id, {
         name: formData.name,
+        owner: formData.owner.trim() || 'me',
         tags: formData.tags.split(',').map(t => t.trim()).filter(t => t !== ''),
         color: formData.color,
         material: formData.material,

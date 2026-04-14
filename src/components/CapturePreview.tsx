@@ -12,6 +12,7 @@ import { ITEM_MATERIALS, type ItemFormData, type ItemMaterial } from './itemForm
 
 interface PendingItem extends GeminiDetectedItem {
   id: string;
+  owner: string;
   croppedPhoto: string;
   purchaseDate: number;
   ignored: boolean;
@@ -130,6 +131,7 @@ const CapturePreview: React.FC = () => {
         items.push({
           ...item,
           name: resolvedNames[index],
+          owner: 'me',
           id: uuidv4(),
           croppedPhoto: thumbnail,
           purchaseDate: Date.now(),
@@ -155,6 +157,7 @@ const CapturePreview: React.FC = () => {
     setEditingItemId(item.id);
     setEditingFormData({
       name: item.name,
+      owner: item.owner || 'me',
       tags: item.tags.join(', '),
       color: item.color,
       material: isItemMaterial(item.material) ? item.material : 'mixed',
@@ -197,6 +200,7 @@ const CapturePreview: React.FC = () => {
         return {
           ...item,
           name: editingFormData.name,
+          owner: editingFormData.owner.trim() || 'me',
           tags: editingFormData.tags.split(',').map(tag => tag.trim()).filter(tag => tag !== ''),
           color: editingFormData.color,
           material: editingFormData.material,
@@ -219,6 +223,7 @@ const CapturePreview: React.FC = () => {
           id: item.id,
           creationTime: Date.now(),
           name: item.name,
+          owner: item.owner || 'me',
           photo: item.croppedPhoto,
           tags: item.tags,
           color: item.color,

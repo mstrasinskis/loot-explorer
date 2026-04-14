@@ -66,6 +66,18 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
       </div>
 
       <div>
+        <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Owner</label>
+        <input
+          type="text"
+          required
+          value={formData.owner}
+          onChange={e => onChange({ owner: e.target.value })}
+          data-test-id={`${testIdPrefix}-owner-input`}
+          className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
+        />
+      </div>
+
+      <div>
         <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Tags (comma separated)</label>
         <input
           type="text"

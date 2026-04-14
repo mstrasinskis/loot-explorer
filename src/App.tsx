@@ -29,6 +29,7 @@ const Home = () => {
       id: uuidv4(),
       creationTime: Date.now(),
       name: `Sample Item ${items?.length || 0}`,
+      owner: 'me',
       photo: '', // Base64 placeholder
       tags: ['sample', 'new'],
       color: 'blue',
