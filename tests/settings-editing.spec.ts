@@ -62,7 +62,7 @@ const saveGeminiKey = async (page: Page, model?: string) => {
 const uploadPhotoViaCameraButton = async (page: Page) => {
   const [fileChooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.getByRole('button', { name: /Add by new photo/i }).click(),
+    page.getByRole('button', { name: /Add by Photo/i }).click(),
   ]);
 
   await fileChooser.setFiles({
@@ -130,7 +130,7 @@ test.describe('settings editing flow', () => {
     const updatedSecretKey = `gemini-test-key-${Date.now()}`;
 
     await page.goto('/');
-    await expect(page.getByTestId('home-language-display')).toContainText('Language: en');
+    await expect(page.getByTestId('home-main-block')).toBeVisible();
 
     await page.getByTestId('settings-link').click();
     await expect(page).toHaveURL(/\/settings$/);
@@ -149,7 +149,7 @@ test.describe('settings editing flow', () => {
 
     await page.getByTestId('settings-back-home-link').click();
     await expect(page).toHaveURL('/');
-    await expect(page.getByTestId('home-language-display')).toContainText(`Language: ${updatedLanguage}`);
+    await expect(page.getByTestId('home-main-block')).toBeVisible();
 
     await page.getByTestId('settings-link').click();
     await expect(page.getByTestId('settings-language-select')).toHaveValue(updatedLanguage);
@@ -162,7 +162,7 @@ test.describe('settings editing flow', () => {
     const unsavedSecretKey = `unsaved-test-key-${Date.now()}`;
 
     await page.goto('/');
-    await expect(page.getByTestId('home-language-display')).toContainText('Language: en');
+    await expect(page.getByTestId('home-main-block')).toBeVisible();
 
     await page.getByTestId('settings-link').click();
     await expect(page).toHaveURL(/\/settings$/);
@@ -174,7 +174,7 @@ test.describe('settings editing flow', () => {
 
     await page.getByTestId('settings-back-home-link').click();
     await expect(page).toHaveURL('/');
-    await expect(page.getByTestId('home-language-display')).toContainText('Language: en');
+    await expect(page.getByTestId('home-main-block')).toBeVisible();
 
     await page.getByTestId('settings-link').click();
     await expect(page.getByTestId('settings-language-select')).toHaveValue('en');

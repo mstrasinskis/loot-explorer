@@ -1,23 +1,20 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom'
-import { useCounterStore, useUserStore } from './store'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
 import Settings from './components/Settings'
-import CameraTest from './components/CameraTest'
 import AddItemForm from './components/AddItemForm'
 import CapturePreview from './components/CapturePreview'
 import ItemDetail from './components/ItemDetail'
 import EditItem from './components/EditItem'
-import { v4 as uuidv4 } from 'uuid'
-import { DEFAULT_ITEM_SIZE } from './itemSize'
+import { useCamera } from './hooks/useCamera'
+import { fileToDataUrl, resizeImage } from './utils/imageUtils'
 
 const queryClient = new QueryClient()
 
 const Home = () => {
   const navigate = useNavigate()
-  const { count, inc } = useCounterStore()
-  const { language } = useUserStore()
+  const { capturePhoto } = useCamera()
   
   const items = useLiveQuery(() => db.items.toArray())
 
@@ -25,67 +22,50 @@ const Home = () => {
     await db.items.delete(id)
   }
 
-  const addItem = async () => {
-    await db.items.add({
-      id: uuidv4(),
-      creationTime: Date.now(),
-      name: `Sample Item ${items?.length || 0}`,
-      owner: 'me',
-      description: 'Sample item',
-      size: DEFAULT_ITEM_SIZE,
-      photo: '', // Base64 placeholder
-      tags: ['sample', 'new'],
-      color: 'blue',
-      material: 'cotton',
-      purchaseDate: Date.now(),
-      purchasePrice: 19.99
-    })
+  const handleStartCapture = async () => {
+    try {
+      // Keep capture in direct click path for mobile browser camera permissions.
+      const file = await capturePhoto()
+      if (!file) return
+
+      const sourcePhoto = await fileToDataUrl(file)
+      const photoPreview = await resizeImage(sourcePhoto)
+      navigate('/capture', { state: { photoPreview, sourcePhoto } })
+    } catch (err) {
+      console.error('Capture start error:', err)
+    }
   }
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 md:p-8">
       <div className="max-w-6xl mx-auto space-y-8">
-        <header className="flex justify-between items-center bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-          <div>
-            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Saccus</h1>
-            <p data-test-id="home-language-display" className="text-slate-500 font-medium">Language: {language}</p>
-          </div>
-          <nav className="flex gap-6">
-            <Link to="/" className="text-slate-600 font-semibold hover:text-blue-600 transition-colors">Home</Link>
-            <Link data-test-id="settings-link" to="/settings" className="text-slate-600 font-semibold hover:text-blue-600 transition-colors">Settings</Link>
-          </nav>
-        </header>
-
         <main className="space-y-8">
-          {/* Top Actions Grid */}
-          <div className="grid md:grid-cols-2 gap-8">
-            <section className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
-              <h2 className="text-xl font-bold text-slate-800">Quick Actions</h2>
-              <div className="grid grid-cols-2 gap-4">
-                <button 
-                  onClick={inc}
-                  className="bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold py-3 px-4 rounded-xl transition-all active:scale-95"
-                >
-                  Count: {count}
-                </button>
-                <button 
-                  onClick={addItem}
-                  className="bg-green-50 hover:bg-green-100 text-green-700 font-bold py-3 px-4 rounded-xl transition-all active:scale-95"
-                >
-                  + Add Sample
-                </button>
-                <Link 
-                  to="/add-item"
-                  data-test-id="add-manually-link"
-                  className="col-span-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 px-4 rounded-xl transition-all active:scale-95 text-center flex items-center justify-center gap-2"
-                >
-                  <span>✍️</span> Add Manually
-                </Link>
-              </div>
-            </section>
+          <section data-test-id="home-main-block" className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100 space-y-6">
+            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Saccus</h1>
 
-            <CameraTest />
-          </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <button
+                onClick={handleStartCapture}
+                className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl transition-all active:scale-95 text-center flex items-center justify-center gap-2 shadow-lg shadow-blue-100"
+              >
+                <span>📸</span> Add by Photo
+              </button>
+              <Link
+                to="/add-item"
+                data-test-id="add-manually-link"
+                className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 px-4 rounded-xl transition-all active:scale-95 text-center flex items-center justify-center gap-2"
+              >
+                <span>✍️</span> Add Manually
+              </Link>
+              <Link
+                data-test-id="settings-link"
+                to="/settings"
+                className="bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-4 rounded-xl transition-all active:scale-95 text-center"
+              >
+                Settings
+              </Link>
+            </div>
+          </section>
 
           {/* Items Gallery */}
           <section className="space-y-6">
