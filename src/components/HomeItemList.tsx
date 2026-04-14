@@ -5,6 +5,7 @@ import { db } from '../db'
 import { ITEM_SIZES, type ItemSize } from '../itemSize'
 import { useHomeFiltersStore } from '../store'
 import HomeFiltersBox from './HomeFiltersBox'
+import { calculateRealMonthlyCost } from '../utils/itemCostUtils'
 
 const normalizeFilterValue = (value: string): string => value.trim().toLowerCase()
 
@@ -55,13 +56,16 @@ const HomeItemList: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-        {filteredItems.map(item => (
-          <div
-            key={item.id}
-            onClick={() => navigate(`/item/${item.id}`)}
-            data-test-id={`item-card-${item.id}`}
-            className="group bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-md transition-all duration-300 cursor-pointer active:scale-95"
-          >
+        {filteredItems.map(item => {
+          const realMonthlyCost = calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate)
+
+          return (
+            <div
+              key={item.id}
+              onClick={() => navigate(`/item/${item.id}`)}
+              data-test-id={`item-card-${item.id}`}
+              className="group bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-md transition-all duration-300 cursor-pointer active:scale-95"
+            >
             <div className="aspect-square bg-slate-100 relative overflow-hidden">
               {item.photo ? (
                 <img
@@ -123,14 +127,21 @@ const HomeItemList: React.FC = () => {
                   <span className="text-slate-400 font-medium uppercase tracking-tighter">Price</span>
                   <span data-test-id={`item-price-${item.id}`} className="text-slate-700 font-semibold">${item.purchasePrice?.toFixed(2) || '0.00'}</span>
                 </div>
+                <div className="flex flex-col">
+                  <span className="text-slate-400 font-medium uppercase tracking-tighter">Monthly</span>
+                  <span data-test-id={`item-monthly-cost-${item.id}`} className="text-slate-700 font-semibold">
+                    ${realMonthlyCost.toFixed(2)}/mo
+                  </span>
+                </div>
               </div>
 
               <div className="text-[9px] text-slate-300 font-medium pt-1">
                 {new Date(item.purchaseDate).toLocaleDateString()}
               </div>
             </div>
-          </div>
-        ))}
+            </div>
+          )
+        })}
       </div>
 
       {filteredItems.length === 0 && (

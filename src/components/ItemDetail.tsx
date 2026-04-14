@@ -2,6 +2,7 @@ import React from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
+import { calculateRealMonthlyCost } from '../utils/itemCostUtils';
 
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -17,6 +18,8 @@ const ItemDetail: React.FC = () => {
 
   if (item === undefined) return <div className="p-8 text-center text-slate-500 font-bold animate-pulse">Loading...</div>;
   if (item === null) return <div className="p-8 text-center text-red-500 font-bold">Item not found</div>;
+
+  const realMonthlyCost = calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate);
 
   return (
     <div data-test-id="item-detail-page" className="max-w-4xl mx-auto p-4 md:p-8 space-y-8">
@@ -73,6 +76,7 @@ const ItemDetail: React.FC = () => {
               <DetailField label="Material" value={item.material} testId="item-detail-material" />
               <DetailField label="Weight" value={item.weight ? `${item.weight} kg` : 'N/A'} testId="item-detail-weight" />
               <DetailField label="Estimated Price (USD)" value={`$${item.purchasePrice?.toFixed(2)}`} testId="item-detail-price" />
+              <DetailField label="Real Monthly Cost" value={`$${realMonthlyCost.toFixed(2)}/mo`} testId="item-detail-monthly-cost" />
               <DetailField label="Created" value={new Date(item.creationTime).toLocaleDateString()} testId="item-detail-created" />
               <DetailField label="Purchase Date" value={new Date(item.purchaseDate).toLocaleDateString()} testId="item-detail-purchase-date" />
             </div>
