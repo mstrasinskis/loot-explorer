@@ -94,13 +94,29 @@ test.describe('photo add flow', () => {
     await expect(page.getByText(recognizedItemName)).toBeVisible();
     await expect(page.getByTestId('capture-total-cost')).toHaveText('Price: 0.0250 ct');
 
+    const inlinePriceInput = page.locator('[data-test-id^="capture-item-price-input-"]');
+    const inlineDateInput = page.locator('[data-test-id^="capture-item-purchase-date-input-"]');
+    await expect(inlinePriceInput).toHaveCount(1);
+    await expect(inlineDateInput).toHaveCount(1);
+    await inlinePriceInput.first().fill('88.88');
+    await inlineDateInput.first().fill('2026-04-10');
+
+    await page.getByRole('button', { name: 'IGNORE' }).first().click();
+    await expect(inlinePriceInput).toHaveCount(0);
+    await expect(inlineDateInput).toHaveCount(0);
+    await page.getByRole('button', { name: 'KEEP' }).first().click();
+    await expect(inlinePriceInput).toHaveCount(1);
+    await expect(inlineDateInput).toHaveCount(1);
+    await expect(inlinePriceInput.first()).toHaveValue('88.88');
+    await expect(inlineDateInput.first()).toHaveValue('2026-04-10');
+
     await page.getByRole('button', { name: /Save 1 Items/i }).click();
 
     await expect(page).toHaveURL('/');
     await expect(page.getByTestId(/item-name-/).filter({ hasText: recognizedItemName })).toHaveCount(1);
     await expect(page.getByTestId(/item-color-/).filter({ hasText: 'black' })).toHaveCount(1);
     await expect(page.getByTestId(/item-size-/).filter({ hasText: 'L' })).toHaveCount(1);
-    await expect(page.getByTestId(/item-price-/).filter({ hasText: '$79.50' })).toHaveCount(1);
+    await expect(page.getByTestId(/item-price-/).filter({ hasText: '$88.88' })).toHaveCount(1);
     await expect(page.getByTestId(/item-weight-/).filter({ hasText: '0.95 kg' })).toHaveCount(1);
   });
 

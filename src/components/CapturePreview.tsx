@@ -52,6 +52,12 @@ const normalizeBaseName = (name: string): string => {
   return normalized || 'item';
 };
 
+const parsePriceInput = (value: string): number => {
+  if (value.trim() === '') return 0;
+  const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
 const CapturePreview: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -171,6 +177,22 @@ const CapturePreview: React.FC = () => {
     setPendingItems(prev => prev.map(item => 
       item.id === id ? { ...item, ignored: !item.ignored } : item
     ));
+  };
+
+  const updateInlinePrice = (id: string, value: string) => {
+    setPendingItems(prev => prev.map(item => (
+      item.id === id ? { ...item, purchasePrice: parsePriceInput(value) } : item
+    )));
+  };
+
+  const updateInlinePurchaseDate = (id: string, value: string) => {
+    if (!value) return;
+    const timestamp = Date.parse(`${value}T00:00:00Z`);
+    if (!Number.isFinite(timestamp)) return;
+
+    setPendingItems(prev => prev.map(item => (
+      item.id === id ? { ...item, purchaseDate: timestamp } : item
+    )));
   };
 
   const openEditor = (item: PendingItem) => {
@@ -348,13 +370,44 @@ const CapturePreview: React.FC = () => {
               )}
               <p className="text-slate-500 text-xs italic truncate mb-2">{item.tags.join(', ')}</p>
               {!item.ignored && (
-                <div className="flex flex-wrap gap-2 text-[10px] uppercase font-bold text-slate-400">
-                  <span className="bg-slate-50 px-2 py-1 rounded-md">size {item.size}</span>
-                  <span className="bg-slate-50 px-2 py-1 rounded-md">{item.color}</span>
-                  <span className="bg-slate-50 px-2 py-1 rounded-md">{item.material}</span>
-                  <span className="bg-slate-50 px-2 py-1 rounded-md">{item.weight ? `${item.weight} kg` : 'N/A'}</span>
-                  <span className="bg-blue-50 text-blue-600 px-2 py-1 rounded-md">${(item.purchasePrice || 0).toFixed(2)}</span>
-                </div>
+                <>
+                  <div className="flex flex-wrap gap-2 text-[10px] uppercase font-bold text-slate-400">
+                    <span className="bg-slate-50 px-2 py-1 rounded-md">size {item.size}</span>
+                    <span className="bg-slate-50 px-2 py-1 rounded-md">{item.color}</span>
+                    <span className="bg-slate-50 px-2 py-1 rounded-md">{item.material}</span>
+                    <span className="bg-slate-50 px-2 py-1 rounded-md">{item.weight ? `${item.weight} kg` : 'N/A'}</span>
+                  </div>
+
+                  <div
+                    className="mt-2 grid grid-cols-2 gap-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Price (USD)</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={(item.purchasePrice || 0).toString()}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => updateInlinePrice(item.id, e.target.value)}
+                        data-test-id={`capture-item-price-input-${item.id}`}
+                        className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                      />
+                    </label>
+
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Purchase Date</span>
+                      <input
+                        type="date"
+                        value={toDateInputValue(item.purchaseDate)}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => updateInlinePurchaseDate(item.id, e.target.value)}
+                        data-test-id={`capture-item-purchase-date-input-${item.id}`}
+                        className="rounded-lg border border-slate-200 px-2 py-1 text-xs font-semibold text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
+                      />
+                    </label>
+                  </div>
+                </>
               )}
             </div>
             <button 
