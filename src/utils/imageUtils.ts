@@ -71,14 +71,16 @@ export const resizeImage = async (
  */
 export const cropImage = (
   base64: string, 
-  box_2d: [number, number, number, number],
+  box_2d: [number, number, number, number] | [[number, number, number, number]],
   extraPaddingPercent: number = 10
 ): Promise<string> => {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.src = base64;
     img.onload = () => {
-      const [ymin, xmin, ymax, xmax] = box_2d;
+      // Solves  the issue when the model returns a wrapped array.
+      // TODO: normalize the response sooner
+      const [ymin, xmin, ymax, xmax] = Array.isArray(box_2d[0]) ? (box_2d[0] as [number, number, number, number]) : box_2d as [number, number, number, number];
       
       const origLeft = (xmin / 1000) * img.width;
       const origTop = (ymin / 1000) * img.height;
