@@ -36,6 +36,9 @@ const mockGeminiResponse = async (page: Page, items: MockDetectedItem[]) => {
         ],
         usageMetadata: {
           totalTokenCount: 123,
+          promptTokenCount: 1000,
+          cachedContentTokenCount: 0,
+          candidatesTokenCount: 0,
         },
       }),
     });
@@ -86,6 +89,7 @@ test.describe('photo add flow', () => {
 
     await expect(page.getByRole('heading', { name: 'Review Items' })).toBeVisible();
     await expect(page.getByText(recognizedItemName)).toBeVisible();
+    await expect(page.getByTestId('capture-total-cost')).toHaveText('Price: 0.0250 ct');
 
     await page.getByRole('button', { name: /Save 1 Items/i }).click();
 

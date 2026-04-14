@@ -9,6 +9,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { THUMBNAIL_IMAGE_SIZE } from '../constants';
 import ItemEditorForm from './ItemEditorForm';
 import { ITEM_MATERIALS, type ItemFormData, type ItemMaterial } from './itemFormSchema';
+import { formatCurrencty } from '../utils/aiUtils';
 
 interface PendingItem extends GeminiDetectedItem {
   id: string;
@@ -49,6 +50,7 @@ const CapturePreview: React.FC = () => {
   const [sourcePhoto, setSourcePhoto] = useState<string | null>(locationState?.sourcePhoto || locationState?.photoPreview || null);
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
   const [totalTokens, setTotalTokens] = useState(0);
+  const [totalCostCents, setTotalCostCents] = useState(0);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editingFormData, setEditingFormData] = useState<ItemFormData | null>(null);
   const [isEditingPhoto, setIsEditingPhoto] = useState(false);
@@ -84,6 +86,7 @@ const CapturePreview: React.FC = () => {
       setIsAnalyzing(true);
       const result = await analyzeImage(analysisPhoto);
       setTotalTokens(result.totalTokenCount);
+      setTotalCostCents(result.totalCents);
 
       const existingItems = await db.items.toArray();
       const existingNames = new Set(existingItems.map(existingItem => normalizeBaseName(existingItem.name).toLowerCase()));
@@ -300,7 +303,8 @@ const CapturePreview: React.FC = () => {
       <div className="relative rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-slate-900">
         <img src={photoPreview || ''} alt="Original" className="w-full h-auto" />
         <div className="absolute bottom-4 left-4 bg-black/60 backdrop-blur-md px-4 py-2 rounded-full text-white text-[10px] font-bold uppercase tracking-widest">
-          Tokens used: {totalTokens}
+          <div>Tokens used: {totalTokens}</div>
+          <div data-test-id="capture-total-cost">Spent: {formatCurrencty(totalCostCents)}</div>
         </div>
       </div>
 

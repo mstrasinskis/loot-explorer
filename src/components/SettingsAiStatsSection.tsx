@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { db, type AiRequestMeta } from '../db'
 import { formatTokenCount } from '../utils/formatUtils'
+import { formatCurrencty } from '../utils/aiUtils'
 
 type AiStats = {
   fromTimestamp: number | null
@@ -19,14 +20,6 @@ const pad2 = (value: number): string => value.toString().padStart(2, '0')
 const formatDate = (timestamp: number): string => {
   const date = new Date(timestamp)
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
-}
-
-const formatCurrencty = (cents: number): string => {
-  if (Math.abs(cents) >= 100) {
-    return `${(cents / 100).toFixed(2)} EUR`
-  }
-
-  return `${cents.toFixed(4)} ct`
 }
 
 const getFiniteNumber = (value: unknown): number => {

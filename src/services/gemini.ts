@@ -3,9 +3,8 @@ import { useUserStore } from "../store";
 import { db } from "../db";
 import {
   DEFAULT_RECOGNITION_MODEL,
-  getRecognitionModelRates,
-  type RecognitionModel,
 } from "../aiModels";
+import { calculateRequestCostInCents } from "../utils/aiUtils";
 
 export interface GeminiDetectedItem {
   box_2d: [number, number, number, number];
@@ -31,29 +30,8 @@ export interface GeminiDetectedItem {
 export interface GeminiResponse {
   items: GeminiDetectedItem[];
   totalTokenCount: number;
+  totalCents: number;
 }
-
-const calculateRequestCostInCents = (
-  tokens: Record<string, unknown>,
-  model: RecognitionModel,
-): number => {
-  const prompt = Number(tokens.promptTokenCount || 0);
-  const cached = Number(tokens.cachedContentTokenCount || 0);
-  const output = Number(tokens.candidatesTokenCount || 0);
-
-  // Standard input is the total prompt minus what was served from cache
-  const standardInput = Math.max(0, prompt - cached);
-
-  const rates = getRecognitionModelRates(model, prompt);
-
-  const total =
-    standardInput * rates.inputCentsPerToken +
-    cached * rates.cacheCentsPerToken +
-    output * rates.outputCentsPerToken;
-
-  // Round to 6 decimal places to avoid floating point noise
-  return Math.round(total * 1000000) / 1000000;
-};
 
 /**
  * Service to interact with Google Gemini using the new @google/genai SDK
@@ -152,6 +130,7 @@ Return ONLY a valid JSON object with an 'items' array containing these propertie
     return {
       items: result.items as GeminiDetectedItem[],
       totalTokenCount: response.usageMetadata?.totalTokenCount || 0,
+      totalCents: cents,
     };
   } catch (error) {
     console.error("Gemini API Error:", error);
