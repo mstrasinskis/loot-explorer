@@ -8,15 +8,29 @@ import HomeFiltersBox from './HomeFiltersBox'
 import { calculateRealMonthlyCost } from '../utils/itemCostUtils'
 
 const normalizeFilterValue = (value: string): string => value.trim().toLowerCase()
+const NAME_SORT_LOCALE_OPTIONS: Intl.CollatorOptions = { sensitivity: 'base' }
 
 const isItemSize = (value: string): value is ItemSize => {
   return (ITEM_SIZES as readonly string[]).includes(value)
+}
+
+type SortCriterion = 'purchaseDate' | 'price' | 'realMonthlyPrice' | 'weight'
+type SortDirection = 'asc' | 'desc'
+
+const compareNumbers = (left: number, right: number): number => {
+  if (left === right) {
+    return 0
+  }
+
+  return left < right ? -1 : 1
 }
 
 const HomeItemList: React.FC = () => {
   const navigate = useNavigate()
   const items = useLiveQuery(() => db.items.toArray())
   const { deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes } = useHomeFiltersStore()
+  const [sortCriterion, setSortCriterion] = React.useState<SortCriterion>('purchaseDate')
+  const [sortDirection, setSortDirection] = React.useState<SortDirection>('desc')
 
   const deleteItem = async (id: string) => {
     await db.items.delete(id)
@@ -43,21 +57,136 @@ const HomeItemList: React.FC = () => {
   const sourceItems = items ?? []
   const totalItemsCount = sourceItems.length
   const visibleItemsCount = filteredItems.length
+  const monthlyCostById = React.useMemo(() => {
+    return new Map(
+      filteredItems.map((item) => [
+        item.id,
+        calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate),
+      ])
+    )
+  }, [filteredItems])
+
+  const sortedItems = React.useMemo(() => {
+    const sorted = [...filteredItems]
+
+    sorted.sort((left, right) => {
+      const leftMonthlyCost = monthlyCostById.get(left.id) ?? 0
+      const rightMonthlyCost = monthlyCostById.get(right.id) ?? 0
+
+      const leftWeight = typeof left.weight === 'number' && Number.isFinite(left.weight)
+        ? left.weight
+        : (sortDirection === 'asc' ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY)
+      const rightWeight = typeof right.weight === 'number' && Number.isFinite(right.weight)
+        ? right.weight
+        : (sortDirection === 'asc' ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY)
+
+      let primaryComparison = 0
+      switch (sortCriterion) {
+        case 'purchaseDate':
+          primaryComparison = compareNumbers(left.purchaseDate, right.purchaseDate)
+          break
+        case 'price':
+          primaryComparison = compareNumbers(left.purchasePrice || 0, right.purchasePrice || 0)
+          break
+        case 'realMonthlyPrice':
+          primaryComparison = compareNumbers(leftMonthlyCost, rightMonthlyCost)
+          break
+        case 'weight':
+          primaryComparison = compareNumbers(leftWeight, rightWeight)
+          break
+        default:
+          primaryComparison = 0
+      }
+
+      if (primaryComparison !== 0) {
+        return sortDirection === 'asc' ? primaryComparison : -primaryComparison
+      }
+
+      let tieBreakerComparison = 0
+      switch (sortCriterion) {
+        case 'price':
+        case 'realMonthlyPrice':
+          tieBreakerComparison = compareNumbers(right.purchaseDate, left.purchaseDate)
+          break
+        case 'weight':
+          tieBreakerComparison = compareNumbers(left.purchasePrice || 0, right.purchasePrice || 0)
+          break
+        case 'purchaseDate':
+          tieBreakerComparison = compareNumbers(right.purchasePrice || 0, left.purchasePrice || 0)
+          break
+        default:
+          tieBreakerComparison = 0
+      }
+
+      if (tieBreakerComparison !== 0) {
+        return tieBreakerComparison
+      }
+
+      const nameComparison = left.name.localeCompare(right.name, undefined, NAME_SORT_LOCALE_OPTIONS)
+      if (nameComparison !== 0) {
+        return nameComparison
+      }
+
+      return left.id.localeCompare(right.id)
+    })
+
+    return sorted
+  }, [filteredItems, monthlyCostById, sortCriterion, sortDirection])
 
   return (
     <section className="space-y-6">
       <HomeFiltersBox items={sourceItems} />
 
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold text-slate-800">Your Belongings</h2>
-        <span data-test-id="filters-summary" className="text-xs font-medium text-slate-400">
-          {visibleItemsCount}/{totalItemsCount}
-        </span>
+      <div className="flex justify-between items-center gap-3">
+        <div className="flex items-baseline gap-2">
+          <h2 className="text-2xl font-bold text-slate-800">Your Belongings</h2>
+          <span data-test-id="filters-summary" className="text-sm font-medium text-slate-400">
+            {visibleItemsCount}/{totalItemsCount}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <label htmlFor="home-sort-select" className="sr-only">Sort items</label>
+          <select
+            id="home-sort-select"
+            data-test-id="home-sort-select"
+            value={sortCriterion}
+            onChange={(event) => setSortCriterion(event.target.value as SortCriterion)}
+            className="h-9 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+          >
+            <option value="purchaseDate">Purchase Date</option>
+            <option value="price">Price</option>
+            <option value="realMonthlyPrice">Real Monthly Price</option>
+            <option value="weight">Weight</option>
+          </select>
+
+          <button
+            type="button"
+            data-test-id="home-sort-direction-toggle"
+            data-sort-direction={sortDirection}
+            aria-label={`Sort direction: ${sortDirection === 'asc' ? 'ascending' : 'descending'}`}
+            onClick={() => setSortDirection((currentDirection) => currentDirection === 'asc' ? 'desc' : 'asc')}
+            className="h-9 w-9 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors flex items-center justify-center"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-4 w-4"
+            >
+              {sortDirection === 'asc' ? <path d="m12 5-5 5m5-5 5 5M12 5v14" /> : <path d="m12 19-5-5m5 5 5-5M12 19V5" />}
+            </svg>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-        {filteredItems.map(item => {
-          const realMonthlyCost = calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate)
+        {sortedItems.map(item => {
+          const realMonthlyCost = monthlyCostById.get(item.id) ?? calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate)
 
           return (
             <div
