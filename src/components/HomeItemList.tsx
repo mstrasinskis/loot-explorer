@@ -202,6 +202,9 @@ const HomeItemList: React.FC = () => {
     })
   }, [items, selectedTags, selectedMaterials, selectedColors, selectedSizes])
 
+  const totalItemsCount = items?.length ?? 0
+  const visibleItemsCount = filteredItems.length
+
   return (
     <section className="space-y-6">
       <div data-test-id="home-filters-section" className="bg-white rounded-2xl border border-slate-100 p-4 space-y-3">
@@ -300,9 +303,11 @@ const HomeItemList: React.FC = () => {
         )}
       </div>
 
-      <div className="flex justify-between items-end">
+      <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold text-slate-800">Your Belongings</h2>
-        <span className="text-slate-400 font-medium">{filteredItems.length} items total</span>
+        <span data-test-id="filters-summary" className="text-xs font-medium text-slate-400">
+          {visibleItemsCount}/{totalItemsCount}
+        </span>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
