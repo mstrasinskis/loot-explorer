@@ -90,7 +90,6 @@ const SettingsDevTools: React.FC<SettingsDevToolsProps> = ({ disabled = false, o
       <h3 className="text-sm font-semibold text-slate-700">Dev Tools</h3>
 
       <div className="space-y-2">
-        <label className="block text-xs font-medium text-slate-600">Duplicate items</label>
         <div className="flex gap-2">
           <input
             type="number"
@@ -108,7 +107,7 @@ const SettingsDevTools: React.FC<SettingsDevToolsProps> = ({ disabled = false, o
             data-test-id="settings-duplicate-items-button"
             className="flex-1 bg-amber-600 text-white py-2 px-3 rounded-md hover:bg-amber-700 transition-colors font-medium disabled:opacity-50"
           >
-            {isDevProcessing ? 'Processing...' : 'Duplicate Items'}
+            {isDevProcessing ? 'Processing...' : 'Duplicate Items x Times'}
           </button>
         </div>
       </div>
