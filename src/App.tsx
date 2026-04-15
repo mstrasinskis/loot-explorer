@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom'
+import { CameraIcon, PencilSquareIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
 import Settings from './components/Settings'
 import AddItemForm from './components/AddItemForm'
 import CapturePreview from './components/CapturePreview'
@@ -41,21 +42,25 @@ const Home = () => {
                 onClick={handleStartCapture}
                 className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl transition-all active:scale-95 text-center flex items-center justify-center gap-2 shadow-lg shadow-blue-100"
               >
-                <span>📸</span> Add by Photo
+                <CameraIcon className="h-5 w-5" aria-hidden="true" />
+                Add by Photo
               </button>
               <Link
                 to="/add-item"
                 data-test-id="add-manually-link"
                 className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 px-4 rounded-xl transition-all active:scale-95 text-center flex items-center justify-center gap-2"
               >
-                <span>✍️</span> Add Manually
+                <PencilSquareIcon className="h-5 w-5" aria-hidden="true" />
+                Add Manually
               </Link>
               <Link
                 data-test-id="settings-link"
                 to="/settings"
-                className="bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-4 rounded-xl transition-all active:scale-95 text-center"
+                title="Settings"
+                aria-label="Settings"
+                className="bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-4 rounded-xl transition-all active:scale-95 text-center flex items-center justify-center"
               >
-                Settings
+                <WrenchScrewdriverIcon className="h-5 w-5" aria-hidden="true" />
               </Link>
             </div>
           </section>
