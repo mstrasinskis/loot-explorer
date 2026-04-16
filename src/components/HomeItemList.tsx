@@ -51,6 +51,13 @@ const compareNumbers = (left: number, right: number): number => {
 }
 
 const buildItemSearchText = (item: Item): string => {
+  const localizedPurchasePrice = Number.isFinite(item.purchasePrice)
+    ? item.purchasePrice.toLocaleString()
+    : ''
+  const localizedWeight = typeof item.weight === 'number' && Number.isFinite(item.weight)
+    ? item.weight.toLocaleString()
+    : ''
+
   return [
     item.name,
     item.owner,
@@ -59,6 +66,8 @@ const buildItemSearchText = (item: Item): string => {
     item.tags.join(' '),
     normalizeItemColor(item.color),
     item.material,
+    localizedPurchasePrice,
+    localizedWeight,
   ]
     .map((value) => normalizeFilterValue(value || ''))
     .join(' ')
