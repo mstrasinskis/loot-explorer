@@ -18,9 +18,9 @@ type SortCriterion = 'purchaseDate' | 'price' | 'realMonthlyPrice' | 'weight'
 type SortDirection = 'asc' | 'desc'
 
 const HOME_THUMBNAIL_SCALE_BY_SIZE: Record<ItemSize, number> = {
-  XS: 0.6,
-  S: 0.7,
-  M: 0.8,
+  XS: 0.4,
+  S: 0.6,
+  M: 0.9,
   L: 1,
   XL: 1,
 }
