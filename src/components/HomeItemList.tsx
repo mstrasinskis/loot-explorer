@@ -17,6 +17,29 @@ const isItemSize = (value: string): value is ItemSize => {
 type SortCriterion = 'purchaseDate' | 'price' | 'realMonthlyPrice' | 'weight'
 type SortDirection = 'asc' | 'desc'
 
+const HOME_THUMBNAIL_SCALE_BY_SIZE: Record<ItemSize, number> = {
+  XS: 0.6,
+  S: 0.7,
+  M: 0.8,
+  L: 1,
+  XL: 1,
+}
+
+const DEFAULT_HOME_THUMBNAIL_SCALE = HOME_THUMBNAIL_SCALE_BY_SIZE.M
+
+const getHomeThumbnailScale = (size: unknown): number => {
+  if (typeof size !== 'string') {
+    return DEFAULT_HOME_THUMBNAIL_SCALE
+  }
+
+  const normalizedSize = size.toUpperCase()
+  if (!isItemSize(normalizedSize)) {
+    return DEFAULT_HOME_THUMBNAIL_SCALE
+  }
+
+  return HOME_THUMBNAIL_SCALE_BY_SIZE[normalizedSize]
+}
+
 const compareNumbers = (left: number, right: number): number => {
   if (left === right) {
     return 0
@@ -186,6 +209,8 @@ const HomeItemList: React.FC = () => {
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
         {sortedItems.map(item => {
           const realMonthlyCost = monthlyCostById.get(item.id) ?? calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate)
+          const thumbnailScale = getHomeThumbnailScale(item.size)
+          const thumbnailDimension = `${thumbnailScale * 100}%`
 
           return (
             <div
@@ -195,17 +220,24 @@ const HomeItemList: React.FC = () => {
               className="group bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-md transition-all duration-300 cursor-pointer active:scale-95"
             >
             <div className="aspect-square relative overflow-hidden p-2">
-              {item.photo ? (
-                <img
-                  src={item.photo}
-                  alt={item.name}
-                  className="w-full h-full object-cover rounded-full group-hover:scale-105 transition-transform duration-500"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-slate-300 rounded-full bg-slate-200">
-                  <span className="text-4xl">📦</span>
+              <div className="w-full h-full flex items-center justify-center">
+                <div
+                  className="relative rounded-full overflow-hidden"
+                  style={{ width: thumbnailDimension, height: thumbnailDimension }}
+                >
+                  {item.photo ? (
+                    <img
+                      src={item.photo}
+                      alt={item.name}
+                      className="w-full h-full object-cover rounded-full group-hover:scale-105 transition-transform duration-500"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-slate-300 rounded-full bg-slate-200">
+                      <span className="text-4xl">📦</span>
+                    </div>
+                  )}
                 </div>
-              )}
+              </div>
               <button
                 onClick={(e) => {
                   e.stopPropagation()
