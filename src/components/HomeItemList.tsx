@@ -1,7 +1,7 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '../db'
+import { db, type Item } from '../db'
 import { ITEM_SIZES, type ItemSize } from '../itemSize'
 import { useHomeFiltersStore } from '../store'
 import HomeFiltersBox from './HomeFiltersBox'
@@ -50,10 +50,31 @@ const compareNumbers = (left: number, right: number): number => {
   return left < right ? -1 : 1
 }
 
+const buildItemSearchText = (item: Item): string => {
+  return [
+    item.name,
+    item.owner,
+    item.description,
+    item.size,
+    item.tags.join(' '),
+    normalizeItemColor(item.color),
+    item.material,
+  ]
+    .map((value) => normalizeFilterValue(value || ''))
+    .join(' ')
+}
+
 const HomeItemList: React.FC = () => {
   const navigate = useNavigate()
   const items = useLiveQuery(() => db.items.toArray())
-  const { deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes } = useHomeFiltersStore()
+  const {
+    searchQuery,
+    setSearchQuery,
+    deselectedTags,
+    deselectedMaterials,
+    deselectedColors,
+    deselectedSizes,
+  } = useHomeFiltersStore()
   const [sortCriterion, setSortCriterion] = React.useState<SortCriterion>('purchaseDate')
   const [sortDirection, setSortDirection] = React.useState<SortDirection>('desc')
 
@@ -79,20 +100,33 @@ const HomeItemList: React.FC = () => {
     })
   }, [items, deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes])
 
+  const normalizedSearchQuery = React.useMemo(
+    () => normalizeFilterValue(searchQuery),
+    [searchQuery]
+  )
+
+  const searchFilteredItems = React.useMemo(() => {
+    if (normalizedSearchQuery === '') {
+      return filteredItems
+    }
+
+    return filteredItems.filter((item) => buildItemSearchText(item).includes(normalizedSearchQuery))
+  }, [filteredItems, normalizedSearchQuery])
+
   const sourceItems = items ?? []
   const totalItemsCount = sourceItems.length
-  const visibleItemsCount = filteredItems.length
+  const visibleItemsCount = searchFilteredItems.length
   const monthlyCostById = React.useMemo(() => {
     return new Map(
-      filteredItems.map((item) => [
+      searchFilteredItems.map((item) => [
         item.id,
         calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate),
       ])
     )
-  }, [filteredItems])
+  }, [searchFilteredItems])
 
   const sortedItems = React.useMemo(() => {
-    const sorted = [...filteredItems]
+    const sorted = [...searchFilteredItems]
 
     sorted.sort((left, right) => {
       const leftMonthlyCost = monthlyCostById.get(left.id) ?? 0
@@ -156,11 +190,62 @@ const HomeItemList: React.FC = () => {
     })
 
     return sorted
-  }, [filteredItems, monthlyCostById, sortCriterion, sortDirection])
+  }, [searchFilteredItems, monthlyCostById, sortCriterion, sortDirection])
 
   return (
     <section className="space-y-6">
       <HomeFiltersBox items={sourceItems} />
+
+      <div className="relative">
+        <label htmlFor="home-search-input" className="sr-only">
+          Search items
+        </label>
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+        <input
+          id="home-search-input"
+          type="search"
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          data-test-id="home-search-input"
+          placeholder="Search by name, owner, description, tags, color, material, size..."
+          className="w-full rounded-2xl border border-slate-200 bg-white py-3 pl-10 pr-10 text-sm font-medium text-slate-700 shadow-sm transition-all placeholder:text-slate-400 focus:border-slate-300 focus:outline-none focus:ring-4 focus:ring-slate-100"
+        />
+        {searchQuery !== '' && (
+          <button
+            type="button"
+            data-test-id="home-search-clear"
+            onClick={() => setSearchQuery('')}
+            aria-label="Clear search"
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-4 w-4"
+            >
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+        )}
+      </div>
 
       <div className="flex justify-between items-center gap-3">
         <div className="flex items-baseline gap-2">
@@ -312,9 +397,13 @@ const HomeItemList: React.FC = () => {
         })}
       </div>
 
-      {filteredItems.length === 0 && (
+      {searchFilteredItems.length === 0 && (
         <div data-test-id="empty-state" className="text-center py-20 bg-white rounded-3xl border-2 border-dashed border-slate-200">
-          <p className="text-slate-400 font-medium text-lg">No items found. Start by taking a photo!</p>
+          <p className="text-slate-400 font-medium text-lg">
+            {normalizedSearchQuery === ''
+              ? 'No items found. Start by taking a photo!'
+              : 'No items match your current filters and search.'}
+          </p>
         </div>
       )}
     </section>

@@ -41,11 +41,13 @@ export const useCounterStore = create<CounterState>((set) => ({
 
 interface HomeFiltersState {
   isFiltersCollapsed: boolean
+  searchQuery: string
   deselectedTags: string[]
   deselectedMaterials: string[]
   deselectedColors: string[]
   deselectedSizes: ItemSize[]
   setFiltersCollapsed: (collapsed: boolean) => void
+  setSearchQuery: (query: string) => void
   setDeselectedTags: (tags: string[]) => void
   setDeselectedMaterials: (materials: string[]) => void
   setDeselectedColors: (colors: string[]) => void
@@ -68,11 +70,13 @@ export const useHomeFiltersStore = create<HomeFiltersState>()(
   persist(
     (set) => ({
       isFiltersCollapsed: true,
+      searchQuery: '',
       deselectedTags: [],
       deselectedMaterials: [],
       deselectedColors: [],
       deselectedSizes: [],
       setFiltersCollapsed: (collapsed) => set({ isFiltersCollapsed: collapsed }),
+      setSearchQuery: (searchQuery) => set({ searchQuery }),
       setDeselectedTags: (tags) => set({ deselectedTags: tags }),
       setDeselectedMaterials: (materials) => set({ deselectedMaterials: materials }),
       setDeselectedColors: (colors) => set({ deselectedColors: colors }),
