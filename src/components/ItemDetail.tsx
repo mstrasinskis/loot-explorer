@@ -3,6 +3,8 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { calculateRealMonthlyCost } from '../utils/itemCostUtils';
+import ColorSwatch from './ColorSwatch';
+import { normalizeItemColor } from '../itemColor';
 
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -74,7 +76,7 @@ const ItemDetail: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-6 pt-4 border-t border-slate-50">
               <DetailField label="Size" value={item.size} testId="item-detail-size" />
-              <DetailField label="Color" value={item.color} testId="item-detail-color" />
+              <ColorDetailField label="Color" color={item.color} testId="item-detail-color" />
               <DetailField label="Material" value={item.material} testId="item-detail-material" />
               <DetailField label="Weight" value={item.weight ? `${item.weight} kg` : 'N/A'} testId="item-detail-weight" />
               <DetailField label="Estimated Price (USD)" value={`$${item.purchasePrice?.toFixed(2)}`} testId="item-detail-price" />
@@ -95,5 +97,14 @@ const DetailField = ({ label, value, testId }: { label: string, value: string, t
     <p data-test-id={testId} className="text-slate-800 font-bold truncate capitalize">{value || 'N/A'}</p>
   </div>
 );
+
+const ColorDetailField = ({ label, color, testId }: { label: string, color: unknown, testId: string }) => (
+  <div className="space-y-1">
+    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{label}</span>
+    <span data-test-id={testId} aria-label={normalizeItemColor(color)} className="inline-flex">
+      <ColorSwatch color={color} />
+    </span>
+  </div>
+)
 
 export default ItemDetail;

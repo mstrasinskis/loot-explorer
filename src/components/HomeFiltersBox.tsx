@@ -3,6 +3,8 @@ import type { Item } from '../db'
 import { ITEM_SIZE_OPTIONS } from './itemFormSchema'
 import { ITEM_SIZES, type ItemSize } from '../itemSize'
 import { useHomeFiltersStore } from '../store'
+import ColorSwatch from './ColorSwatch'
+import { ITEM_COLORS, isItemColor, toColorTestIdPart, type ItemColor } from '../itemColor'
 
 const normalizeFilterValue = (value: string): string => value.trim().toLowerCase()
 
@@ -41,6 +43,37 @@ const FilterButton: React.FC<FilterButtonProps> = ({ selected, label, count, tes
   >
     <span>{label}</span>
     <span className={`ml-1 text-[10px] ${selected ? 'text-blue-200' : 'text-slate-400'}`}>{count}</span>
+  </button>
+)
+
+type ColorFilterButtonProps = {
+  selected: boolean
+  color: ItemColor
+  count: number
+  testId: string
+  onClick: () => void
+}
+
+const ColorFilterButton: React.FC<ColorFilterButtonProps> = ({
+  selected,
+  color,
+  count,
+  testId,
+  onClick,
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    data-test-id={testId}
+    title={color}
+    className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-bold tracking-wide transition-colors ${
+      selected
+        ? 'bg-blue-600 text-white'
+        : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+    }`}
+  >
+    <ColorSwatch color={color} className="h-3.5 w-3.5" />
+    <span className={`${selected ? 'text-blue-200' : 'text-slate-400'}`}>{count}</span>
   </button>
 )
 
@@ -135,21 +168,21 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
     return counts
   }, [items])
 
-  const colorOptions = React.useMemo(() => {
-    const values = items.map((item) => normalizeFilterValue(item.color || ''))
-    return Array.from(new Set(values)).filter((value) => value !== '').sort()
-  }, [items])
-
   const colorCounts = React.useMemo(() => {
-    const counts = new Map<string, number>()
+    const counts = new Map<ItemColor, number>()
     for (const item of items) {
       const color = normalizeFilterValue(item.color || '')
-      if (color !== '') {
+      if (isItemColor(color)) {
         counts.set(color, (counts.get(color) ?? 0) + 1)
       }
     }
     return counts
   }, [items])
+
+  const colorOptions = React.useMemo(
+    () => ITEM_COLORS.filter((color) => colorCounts.has(color)),
+    [colorCounts]
+  )
 
   const sizeCounts = React.useMemo(() => {
     const counts = new Map<ItemSize, number>()
@@ -278,12 +311,12 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
               />
               <div className="flex flex-wrap gap-2">
                 {colorOptions.map((color) => (
-                  <FilterButton
+                  <ColorFilterButton
                     key={color}
                     selected={selectedColors.has(color)}
-                    label={color}
+                    color={color}
                     count={colorCounts.get(color) ?? 0}
-                    testId={`filter-color-${toFilterTestIdPart(color)}`}
+                    testId={`filter-color-${toColorTestIdPart(color)}`}
                     onClick={() => toggleColorSelection(color)}
                   />
                 ))}

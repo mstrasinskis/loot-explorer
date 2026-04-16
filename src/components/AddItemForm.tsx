@@ -5,20 +5,21 @@ import { db } from '../db';
 import { useCamera } from '../hooks/useCamera';
 import { resizeImage } from '../utils/imageUtils';
 import { THUMBNAIL_IMAGE_SIZE } from '../constants';
-import { DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZE_OPTIONS, type ItemMaterial, type ItemSize } from './itemFormSchema';
+import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZE_OPTIONS, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
+import ColorDotSelector from './ColorDotSelector';
 
 const AddItemForm: React.FC = () => {
   const navigate = useNavigate();
   const { capturePhoto } = useCamera();
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<ItemFormData>({
     name: '',
     owner: 'me',
     description: '',
     size: DEFAULT_ITEM_SIZE,
     tags: '',
-    color: '',
+    color: DEFAULT_ITEM_COLOR,
     material: 'mixed' as ItemMaterial,
     purchaseDate: new Date().toISOString().split('T')[0],
     purchasePrice: '0',
@@ -155,14 +156,12 @@ const AddItemForm: React.FC = () => {
         <div className="grid grid-cols-2 gap-4">
           {/* Color */}
           <div>
-            <label className="block text-sm font-semibold text-slate-700">Color</label>
-            <input
-              type="text"
+            <ColorDotSelector
+              label="Color"
+              name="item-color"
               value={formData.color}
-              onChange={e => setFormData(prev => ({ ...prev, color: e.target.value }))}
-              data-test-id="item-color-input"
-              className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
-              placeholder="e.g., blue"
+              onChange={color => setFormData(prev => ({ ...prev, color }))}
+              testIdPrefix="item"
             />
           </div>
 

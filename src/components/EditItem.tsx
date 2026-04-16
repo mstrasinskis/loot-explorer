@@ -6,7 +6,8 @@ import { useCamera } from '../hooks/useCamera';
 import { resizeImage } from '../utils/imageUtils';
 import { THUMBNAIL_IMAGE_SIZE } from '../constants';
 import ItemEditorForm from './ItemEditorForm';
-import { DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZES, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
+import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZES, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
+import { isItemColor } from '../itemColor';
 
 const isItemMaterial = (value: string): value is ItemMaterial => {
   return (ITEM_MATERIALS as readonly string[]).includes(value);
@@ -29,7 +30,7 @@ const EditItem: React.FC = () => {
     description: '',
     size: DEFAULT_ITEM_SIZE,
     tags: '',
-    color: '',
+    color: DEFAULT_ITEM_COLOR,
     material: 'mixed',
     purchaseDate: '',
     purchasePrice: '0',
@@ -45,7 +46,7 @@ const EditItem: React.FC = () => {
         description: item.description || '',
         size: isItemSize(item.size) ? item.size : DEFAULT_ITEM_SIZE,
         tags: item.tags.join(', '),
-        color: item.color,
+        color: isItemColor(item.color) ? item.color : DEFAULT_ITEM_COLOR,
         material: isItemMaterial(item.material) ? item.material : 'mixed',
         purchaseDate: new Date(item.purchaseDate).toISOString().split('T')[0],
         purchasePrice: item.purchasePrice.toString(),

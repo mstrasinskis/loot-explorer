@@ -8,8 +8,10 @@ import { db } from '../db';
 import { v4 as uuidv4 } from 'uuid';
 import { THUMBNAIL_IMAGE_SIZE } from '../constants';
 import ItemEditorForm from './ItemEditorForm';
-import { DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZES, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
+import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZES, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
 import { formatCurrencty } from '../utils/aiUtils';
+import ColorSwatch from './ColorSwatch';
+import { isItemColor } from '../itemColor';
 
 interface PendingItem extends GeminiDetectedItem {
   id: string;
@@ -203,7 +205,7 @@ const CapturePreview: React.FC = () => {
       description: item.description || '',
       size: normalizeItemSize(item.size),
       tags: item.tags.join(', '),
-      color: item.color,
+      color: isItemColor(item.color) ? item.color : DEFAULT_ITEM_COLOR,
       material: isItemMaterial(item.material) ? item.material : 'mixed',
       purchaseDate: toDateInputValue(item.purchaseDate),
       purchasePrice: (item.purchasePrice || 0).toString(),
@@ -241,6 +243,8 @@ const CapturePreview: React.FC = () => {
     setPendingItems(prev =>
       prev.map(item => {
         if (item.id !== editingItemId) return item;
+        const parsedWeight = Number.parseFloat(editingFormData.weight);
+
         return {
           ...item,
           name: editingFormData.name,
@@ -252,7 +256,7 @@ const CapturePreview: React.FC = () => {
           material: editingFormData.material,
           purchaseDate: editingFormData.purchaseDate ? new Date(editingFormData.purchaseDate).getTime() : item.purchaseDate,
           purchasePrice: parseFloat(editingFormData.purchasePrice) || 0,
-          weight: parseFloat(editingFormData.weight) || undefined,
+          weight: Number.isFinite(parsedWeight) ? parsedWeight : item.weight,
           croppedPhoto: editingFormData.photo
         };
       })
@@ -373,7 +377,9 @@ const CapturePreview: React.FC = () => {
                 <>
                   <div className="flex flex-wrap gap-2 text-[10px] uppercase font-bold text-slate-400">
                     <span className="bg-slate-50 px-2 py-1 rounded-md">size {item.size}</span>
-                    <span className="bg-slate-50 px-2 py-1 rounded-md">{item.color}</span>
+                    <span className="bg-slate-50 px-2 py-1 rounded-md inline-flex items-center justify-center min-w-8">
+                      <ColorSwatch color={item.color} className="h-3.5 w-3.5" />
+                    </span>
                     <span className="bg-slate-50 px-2 py-1 rounded-md">{item.material}</span>
                     <span className="bg-slate-50 px-2 py-1 rounded-md">{item.weight ? `${item.weight} kg` : 'N/A'}</span>
                   </div>

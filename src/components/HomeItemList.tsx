@@ -6,6 +6,8 @@ import { ITEM_SIZES, type ItemSize } from '../itemSize'
 import { useHomeFiltersStore } from '../store'
 import HomeFiltersBox from './HomeFiltersBox'
 import { calculateRealMonthlyCost } from '../utils/itemCostUtils'
+import ColorSwatch from './ColorSwatch'
+import { normalizeItemColor } from '../itemColor'
 
 const normalizeFilterValue = (value: string): string => value.trim().toLowerCase()
 const NAME_SORT_LOCALE_OPTIONS: Intl.CollatorOptions = { sensitivity: 'base' }
@@ -65,12 +67,12 @@ const HomeItemList: React.FC = () => {
     return sourceItems.filter((item) => {
       const normalizedTags = item.tags.map(normalizeFilterValue).filter((tag) => tag !== '')
       const normalizedMaterial = normalizeFilterValue(item.material || '')
-      const normalizedColor = normalizeFilterValue(item.color || '')
+      const normalizedColor = normalizeItemColor(item.color)
       const normalizedSize = (item.size || '').toUpperCase()
 
       const matchesTag = normalizedTags.some((tag) => !deselectedTags.includes(tag))
       const matchesMaterial = normalizedMaterial !== '' && !deselectedMaterials.includes(normalizedMaterial)
-      const matchesColor = normalizedColor !== '' && !deselectedColors.includes(normalizedColor)
+      const matchesColor = !deselectedColors.includes(normalizedColor)
       const matchesSize = isItemSize(normalizedSize) && !deselectedSizes.includes(normalizedSize)
 
       return matchesTag && matchesMaterial && matchesColor && matchesSize
@@ -273,7 +275,13 @@ const HomeItemList: React.FC = () => {
                 </div>
                 <div className="flex flex-col">
                   <span className="text-slate-400 font-medium uppercase tracking-tighter">Color</span>
-                  <span data-test-id={`item-color-${item.id}`} className="text-slate-700 font-semibold truncate capitalize">{item.color || 'N/A'}</span>
+                  <span
+                    data-test-id={`item-color-${item.id}`}
+                    aria-label={normalizeItemColor(item.color)}
+                    className="inline-flex pt-0.5"
+                  >
+                    <ColorSwatch color={item.color} />
+                  </span>
                 </div>
                 <div className="flex flex-col">
                   <span className="text-slate-400 font-medium uppercase tracking-tighter">Material</span>

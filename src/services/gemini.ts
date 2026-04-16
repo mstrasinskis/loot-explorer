@@ -3,6 +3,7 @@ import { useUserStore } from "../store";
 import { db } from "../db";
 import { DEFAULT_RECOGNITION_MODEL } from "../aiModels";
 import { calculateRequestCostInCents } from "../utils/aiUtils";
+import { ITEM_COLORS, type ItemColor } from "../itemColor";
 
 export interface GeminiDetectedItem {
   box_2d: [number, number, number, number];
@@ -10,7 +11,7 @@ export interface GeminiDetectedItem {
   description: string;
   size: "XS" | "S" | "M" | "L" | "XL";
   tags: string[];
-  color: string;
+  color: ItemColor;
   material:
     | "plastic"
     | "metal"
@@ -37,6 +38,7 @@ export interface GeminiResponse {
 }
 
 const GEMINI_SIZE_VALUES = ["XS", "S", "M", "L", "XL"] as const;
+const GEMINI_COLOR_VALUES = ITEM_COLORS;
 const GEMINI_MATERIAL_VALUES = [
   "plastic",
   "metal",
@@ -81,7 +83,7 @@ const GEMINI_RESPONSE_JSON_SCHEMA = {
             minItems: 2,
             maxItems: 5,
           },
-          color: { type: "string" },
+          color: { type: "string", enum: GEMINI_COLOR_VALUES },
           material: { type: "string", enum: GEMINI_MATERIAL_VALUES },
           weight: { type: "number" },
           purchasePrice: { type: "number" },
@@ -133,7 +135,7 @@ For each item, provide exactly:
   Item: Wallet
   Description: A classic bifold wallet crafted from smooth, cognac-colored leather with visible perimeter stitching and a slim profile for pocket storage."
 - tags: An array of 2-5 lowercase keywords. Focus on category or utility. The first must be the broad category (e.g., "electronics", "apparel"). Do not add color. Avoid synonyms.
-- color: The single lowercase most dominant color of the item. Use "transparent" for clear items, and "silver" or "gold" for metals. If the item is strictly black and white, output "black and white". If it has three or more distinct colors or a complex pattern, output "multicolor".
+- color: The single lowercase most dominant color of the item. You must choose exactly one from this list: ${JSON.stringify(GEMINI_COLOR_VALUES)}.
 - material: The primary material of the item. You must choose exactly one from this list: ["plastic", "metal", "glass", "wood", "ceramic", "paper", "rubber", "leather", "denim", "cotton", "wool", "canvas", "synthetic", "mixed"]. If it does not clearly fit any, output "mixed".
 - weight: Estimate the weight of the item in kg (number).
 - size: Classify item size by approximate real-world dimensions. You must output exactly one enum from this list: ["XS", "S", "M", "L", "XL"].

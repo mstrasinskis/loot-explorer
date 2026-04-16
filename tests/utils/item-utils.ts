@@ -14,6 +14,10 @@ export type ItemInput = {
   weight: string;
 };
 
+const toTestIdPart = (value: string): string => (
+  value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+);
+
 export const createItemManually = async (page: Page, item: ItemInput) => {
   await page.goto('/');
   await page.getByTestId('add-manually-link').click();
@@ -24,7 +28,7 @@ export const createItemManually = async (page: Page, item: ItemInput) => {
   await page.getByTestId('item-description-input').fill(item.description ?? '');
   await page.getByTestId('item-size-select').selectOption(item.size ?? DEFAULT_ITEM_SIZE);
   await page.getByTestId('item-tags-input').fill(item.tags);
-  await page.getByTestId('item-color-input').fill(item.color);
+  await page.getByTestId(`item-color-option-${toTestIdPart(item.color)}`).click();
   await page.getByTestId('item-material-select').selectOption(item.material);
   await page.getByTestId('item-purchase-date-input').fill(item.purchaseDate);
   await page.getByTestId('item-price-input').fill(item.purchasePrice);
@@ -32,8 +36,16 @@ export const createItemManually = async (page: Page, item: ItemInput) => {
   await page.getByTestId('save-item-button').click();
 
   await expect(page).toHaveURL('/');
-  await expect(page.getByTestId(/item-name-/).filter({ hasText: item.name })).toHaveCount(1);
-  await expect(page.getByTestId(/item-color-/).filter({ hasText: item.color })).toHaveCount(1);
+  const createdItemName = page.getByTestId(/item-name-/).filter({ hasText: item.name });
+  await expect(createdItemName).toHaveCount(1);
+
+  const itemNameTestId = await createdItemName.first().getAttribute('data-test-id');
+  const itemId = itemNameTestId?.replace('item-name-', '');
+  if (!itemId) {
+    throw new Error('Could not resolve created item id from home card.');
+  }
+
+  await expect(page.getByTestId(`item-color-${itemId}`)).toHaveAttribute('aria-label', item.color);
   await expect(page.getByTestId(/item-size-/).filter({ hasText: item.size ?? DEFAULT_ITEM_SIZE })).toHaveCount(1);
   await expect(page.getByTestId(/item-price-/).filter({ hasText: `$${Number(item.purchasePrice).toFixed(2)}` })).toHaveCount(1);
   await expect(page.getByTestId(/item-weight-/).filter({ hasText: `${Number(item.weight)} kg` })).toHaveCount(1);

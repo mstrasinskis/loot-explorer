@@ -2,6 +2,10 @@ import { expect, test } from '@playwright/test';
 import { createItemManually } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE } from '../src/itemSize';
 
+const toTestIdPart = (value: string): string => (
+  value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+);
+
 test.describe('item management flows', () => {
   test('edits a created item and persists changed fields', async ({ page }) => {
     const initial = {
@@ -42,7 +46,7 @@ test.describe('item management flows', () => {
     await page.getByTestId('edit-item-description-input').fill(edited.description);
     await page.getByTestId('edit-item-size-select').selectOption(edited.size);
     await page.getByTestId('edit-item-tags-input').fill(edited.tags);
-    await page.getByTestId('edit-item-color-input').fill(edited.color);
+    await page.getByTestId(`edit-item-color-option-${toTestIdPart(edited.color)}`).click();
     await page.getByTestId('edit-item-material-select').selectOption(edited.material);
     await page.getByTestId('edit-item-purchase-date-input').fill(edited.purchaseDate);
     await page.getByTestId('edit-item-price-input').fill(edited.purchasePrice);
@@ -52,7 +56,7 @@ test.describe('item management flows', () => {
     await expect(page).toHaveURL(/\/item\//);
     await expect(page.getByTestId('item-detail-name')).toHaveText(edited.name);
     await expect(page.getByTestId('item-detail-tags')).toContainText('urban');
-    await expect(page.getByTestId('item-detail-color')).toHaveText(edited.color);
+    await expect(page.getByTestId('item-detail-color')).toHaveAttribute('aria-label', edited.color);
     await expect(page.getByTestId('item-detail-size')).toHaveText(edited.size);
     await expect(page.getByTestId('item-detail-material')).toHaveText(edited.material);
     await expect(page.getByTestId('item-detail-weight')).toHaveText(`${Number(edited.weight)} kg`);
@@ -108,7 +112,7 @@ test.describe('item management flows', () => {
     await page.getByTestId('edit-item-description-input').fill(edited.description);
     await page.getByTestId('edit-item-size-select').selectOption(edited.size);
     await page.getByTestId('edit-item-tags-input').fill(edited.tags);
-    await page.getByTestId('edit-item-color-input').fill(edited.color);
+    await page.getByTestId(`edit-item-color-option-${toTestIdPart(edited.color)}`).click();
     await page.getByTestId('edit-item-material-select').selectOption(edited.material);
     await page.getByTestId('edit-item-purchase-date-input').fill(edited.purchaseDate);
     await page.getByTestId('edit-item-price-input').fill(edited.purchasePrice);
@@ -118,7 +122,7 @@ test.describe('item management flows', () => {
     await expect(page).toHaveURL(/\/item\//);
     await expect(page.getByTestId('item-detail-name')).toHaveText(initial.name);
     await expect(page.getByTestId('item-detail-tags')).toContainText('electronics');
-    await expect(page.getByTestId('item-detail-color')).toHaveText(initial.color);
+    await expect(page.getByTestId('item-detail-color')).toHaveAttribute('aria-label', initial.color);
     await expect(page.getByTestId('item-detail-size')).toHaveText(initial.size);
     await expect(page.getByTestId('item-detail-material')).toHaveText(initial.material);
     await expect(page.getByTestId('item-detail-weight')).toHaveText(`${Number(initial.weight)} kg`);

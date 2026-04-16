@@ -1,5 +1,6 @@
 import React from 'react';
 import { ITEM_MATERIALS, ITEM_SIZE_OPTIONS, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
+import ColorDotSelector from './ColorDotSelector';
 
 interface ItemEditorFormProps {
   formData: ItemFormData;
@@ -101,13 +102,12 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
 
       <div className="grid grid-cols-2 gap-6">
         <div>
-          <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Color</label>
-          <input
-            type="text"
+          <ColorDotSelector
+            label="Color"
+            name={`${testIdPrefix}-color`}
             value={formData.color}
-            onChange={e => onChange({ color: e.target.value })}
-            data-test-id={`${testIdPrefix}-color-input`}
-            className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
+            onChange={color => onChange({ color })}
+            testIdPrefix={testIdPrefix}
           />
         </div>
         <div>
