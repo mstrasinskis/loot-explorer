@@ -72,7 +72,7 @@ export const resizeImage = async (
 export const cropImage = (
   base64: string, 
   box_2d: [number, number, number, number] | [[number, number, number, number]],
-  extraPaddingPercent: number = 10
+  extraPaddingPercent: number = 20
 ): Promise<string> => {
   return new Promise((resolve, reject) => {
     const img = new Image();
