@@ -16,9 +16,13 @@ export interface GeminiDetectedItem {
     | "metal"
     | "glass"
     | "wood"
+    | "ceramic"
+    | "paper"
+    | "rubber"
     | "leather"
     | "denim"
     | "cotton"
+    | "wool"
     | "canvas"
     | "synthetic"
     | "mixed";
@@ -38,9 +42,13 @@ const GEMINI_MATERIAL_VALUES = [
   "metal",
   "glass",
   "wood",
+  "ceramic",
+  "paper",
+  "rubber",
   "leather",
   "denim",
   "cotton",
+  "wool",
   "canvas",
   "synthetic",
   "mixed",
@@ -126,7 +134,7 @@ For each item, provide exactly:
   Description: A classic bifold wallet crafted from smooth, cognac-colored leather with visible perimeter stitching and a slim profile for pocket storage."
 - tags: An array of 2-5 lowercase keywords. Focus on category or utility. The first must be the broad category (e.g., "electronics", "apparel"). Do not add color. Avoid synonyms.
 - color: The single lowercase most dominant color of the item. Use "transparent" for clear items, and "silver" or "gold" for metals. If the item is strictly black and white, output "black and white". If it has three or more distinct colors or a complex pattern, output "multicolor".
-- material: The primary material of the item. You must choose exactly one from this list: ["plastic", "metal", "glass", "wood", "leather", "denim", "cotton", "canvas", "synthetic", "mixed"]. If it does not clearly fit any, output "mixed".
+- material: The primary material of the item. You must choose exactly one from this list: ["plastic", "metal", "glass", "wood", "ceramic", "paper", "rubber", "leather", "denim", "cotton", "wool", "canvas", "synthetic", "mixed"]. If it does not clearly fit any, output "mixed".
 - weight: Estimate the weight of the item in kg (number).
 - size: Classify item size by approximate real-world dimensions. You must output exactly one enum from this list: ["XS", "S", "M", "L", "XL"].
     - XS = palm-sized (keys, jewelry, watch, SD card, USB drive, ring). 
