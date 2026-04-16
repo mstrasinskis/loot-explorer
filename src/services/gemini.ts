@@ -7,8 +7,8 @@ import { calculateRequestCostInCents } from "../utils/aiUtils";
 export interface GeminiDetectedItem {
   box_2d: [number, number, number, number];
   name: string;
-  description?: string;
-  size?: "XS" | "S" | "M" | "L" | "XL";
+  description: string;
+  size: "XS" | "S" | "M" | "L" | "XL";
   tags: string[];
   color: string;
   material:
@@ -22,8 +22,8 @@ export interface GeminiDetectedItem {
     | "canvas"
     | "synthetic"
     | "mixed";
-  weight?: number;
-  purchasePrice?: number;
+  weight: number;
+  purchasePrice: number;
 }
 
 export interface GeminiResponse {
@@ -56,7 +56,7 @@ const GEMINI_RESPONSE_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["box_2d", "name", "tags", "color", "material"],
+        required: ["box_2d", "name", "description", "tags", "color", "material", "weight", "size", "purchasePrice"],
         properties: {
           box_2d: {
             type: "array",
@@ -134,9 +134,7 @@ For each item, provide exactly:
     - M = backpack-sized (laptop, shoes, hoodie, toaster, shoebox). Minimum weight 0.3kg.
     - L = two-handed lift (microwave, chair, guitar, suitcase, bike). Minimum weight 1.5kg.
     - XL = furniture/oversized (sofa, fridge, motorbike). Minimum weight 5kg.
-- purchasePrice: Estimate the approximate purchase price of the item in USD (number).
-
-Return ONLY a valid JSON object with an 'items' array containing these properties. Do not include markdown formatting or explanations.`;
+- purchasePrice: Estimate the approximate purchase price of the item in USD (number).`;
 
   const requestPayload = {
     model: selectedModel,
