@@ -76,8 +76,11 @@ const buildItemSearchText = (item: Item): string => {
 const HomeItemList: React.FC = () => {
   const navigate = useNavigate()
   const items = useLiveQuery(() => db.items.toArray())
+  const sourceItems = items ?? []
   const {
+    isFiltersCollapsed,
     searchQuery,
+    setFiltersCollapsed,
     setSearchQuery,
     deselectedTags,
     deselectedMaterials,
@@ -91,9 +94,42 @@ const HomeItemList: React.FC = () => {
     await db.items.delete(id)
   }
 
-  const filteredItems = React.useMemo(() => {
-    const sourceItems = items ?? []
+  const filterSelectionSummary = React.useMemo(() => {
+    const tagOptions = Array.from(
+      new Set(
+        sourceItems.flatMap((item) => item.tags.map(normalizeFilterValue).filter((tag) => tag !== ''))
+      )
+    )
+    const materialOptions = Array.from(
+      new Set(
+        sourceItems
+          .map((item) => normalizeFilterValue(item.material || ''))
+          .filter((material) => material !== '')
+      )
+    )
+    const colorOptions = Array.from(
+      new Set(sourceItems.map((item) => normalizeItemColor(item.color)))
+    )
+    const sizeOptions = Array.from(
+      new Set(
+        sourceItems
+          .map((item) => (item.size || '').toUpperCase())
+          .filter((size): size is ItemSize => isItemSize(size))
+      )
+    )
 
+    const selectedTagsCount = tagOptions.filter((tag) => !deselectedTags.includes(tag)).length
+    const selectedMaterialsCount = materialOptions.filter((material) => !deselectedMaterials.includes(material)).length
+    const selectedColorsCount = colorOptions.filter((color) => !deselectedColors.includes(color)).length
+    const selectedSizesCount = sizeOptions.filter((size) => !deselectedSizes.includes(size)).length
+
+    const selectedCount = selectedTagsCount + selectedMaterialsCount + selectedColorsCount + selectedSizesCount
+    const totalCount = tagOptions.length + materialOptions.length + colorOptions.length + sizeOptions.length
+
+    return { selectedCount, totalCount }
+  }, [sourceItems, deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes])
+
+  const filteredItems = React.useMemo(() => {
     return sourceItems.filter((item) => {
       const normalizedTags = item.tags.map(normalizeFilterValue).filter((tag) => tag !== '')
       const normalizedMaterial = normalizeFilterValue(item.material || '')
@@ -107,7 +143,7 @@ const HomeItemList: React.FC = () => {
 
       return matchesTag && matchesMaterial && matchesColor && matchesSize
     })
-  }, [items, deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes])
+  }, [sourceItems, deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes])
 
   const normalizedSearchQuery = React.useMemo(
     () => normalizeFilterValue(searchQuery),
@@ -122,7 +158,6 @@ const HomeItemList: React.FC = () => {
     return filteredItems.filter((item) => buildItemSearchText(item).includes(normalizedSearchQuery))
   }, [filteredItems, normalizedSearchQuery])
 
-  const sourceItems = items ?? []
   const totalItemsCount = sourceItems.length
   const visibleItemsCount = searchFilteredItems.length
   const monthlyCostById = React.useMemo(() => {
@@ -203,58 +238,135 @@ const HomeItemList: React.FC = () => {
 
   return (
     <section className="space-y-6">
-      <HomeFiltersBox items={sourceItems} />
+      <div className="flex items-stretch gap-3">
+        <div className="relative flex-1">
+          <label htmlFor="home-search-input" className="sr-only">
+            Search items
+          </label>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            id="home-search-input"
+            type="search"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            data-test-id="home-search-input"
+            placeholder="Search by name, owner, description, tags, color, material, size..."
+            className="w-full rounded-2xl border border-slate-200 bg-white py-3 pl-10 pr-10 text-sm font-medium text-slate-700 shadow-sm transition-all placeholder:text-slate-400 focus:border-slate-300 focus:outline-none focus:ring-4 focus:ring-slate-100"
+          />
+          {searchQuery !== '' && (
+            <button
+              type="button"
+              data-test-id="home-search-clear"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-4 w-4"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          )}
+        </div>
 
-      <div className="relative">
-        <label htmlFor="home-search-input" className="sr-only">
-          Search items
-        </label>
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+        <button
+          type="button"
+          data-test-id="home-filters-toggle"
+          aria-expanded={!isFiltersCollapsed}
+          onClick={() => setFiltersCollapsed(!isFiltersCollapsed)}
+          className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-all hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-100"
         >
-          <circle cx="11" cy="11" r="8" />
-          <path d="m21 21-4.3-4.3" />
-        </svg>
-        <input
-          id="home-search-input"
-          type="search"
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          data-test-id="home-search-input"
-          placeholder="Search by name, owner, description, tags, color, material, size..."
-          className="w-full rounded-2xl border border-slate-200 bg-white py-3 pl-10 pr-10 text-sm font-medium text-slate-700 shadow-sm transition-all placeholder:text-slate-400 focus:border-slate-300 focus:outline-none focus:ring-4 focus:ring-slate-100"
-        />
-        {searchQuery !== '' && (
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-4 w-4"
+          >
+            <path d="M3 6h18" />
+            <path d="M6 12h12" />
+            <path d="M10 18h4" />
+          </svg>
+          <span className="hidden sm:inline">Filters</span>
+          <span data-test-id="home-filters-selected-count" className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">
+            {filterSelectionSummary.selectedCount}/{filterSelectionSummary.totalCount}
+          </span>
+        </button>
+      </div>
+
+      {!isFiltersCollapsed && (
+        <div className="fixed inset-0 z-50 flex justify-end">
           <button
             type="button"
-            data-test-id="home-search-clear"
-            onClick={() => setSearchQuery('')}
-            aria-label="Clear search"
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+            aria-label="Close filters"
+            data-test-id="home-filters-backdrop"
+            onClick={() => setFiltersCollapsed(true)}
+            className="absolute inset-0 bg-slate-900/35 backdrop-blur-[1px]"
+          />
+          <aside
+            data-test-id="home-filters-drawer"
+            className="relative z-10 h-full w-full max-w-md border-l border-slate-200 bg-white shadow-2xl"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-4 w-4"
-            >
-              <path d="M18 6 6 18" />
-              <path d="m6 6 12 12" />
-            </svg>
-          </button>
-        )}
-      </div>
+            <div className="flex items-center justify-between border-b border-slate-100 p-4">
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-slate-800">Filters</h3>
+                <p className="text-xs font-medium text-slate-500">
+                  Selected {filterSelectionSummary.selectedCount} of {filterSelectionSummary.totalCount}
+                </p>
+              </div>
+              <button
+                type="button"
+                data-test-id="home-filters-close"
+                onClick={() => setFiltersCollapsed(true)}
+                aria-label="Close filters"
+                className="rounded-full p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-4 w-4"
+                >
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="h-[calc(100%-73px)] overflow-y-auto p-4">
+              <HomeFiltersBox items={sourceItems} />
+            </div>
+          </aside>
+        </div>
+      )}
 
       <div className="flex justify-between items-center gap-3">
         <div className="flex items-baseline gap-2">

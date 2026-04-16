@@ -41,10 +41,11 @@ test.describe('home item filters', () => {
       weight: '0.7',
     })
 
-    await expect(page.getByTestId('home-filters-section')).toBeVisible()
+    await expect(page.getByTestId('home-filters-toggle')).toBeVisible()
     await expect(page.getByTestId('home-filters-toggle')).toHaveAttribute('aria-expanded', 'false')
     await page.getByTestId('home-filters-toggle').click()
     await expect(page.getByTestId('home-filters-toggle')).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByTestId('home-filters-section')).toBeVisible()
     await expect(page.getByTestId(/item-name-/).filter({ hasText: alphaName })).toHaveCount(1)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: betaName })).toHaveCount(1)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: gammaName })).toHaveCount(1)
@@ -74,7 +75,11 @@ test.describe('home item filters', () => {
     await page.getByTestId('filter-size-l').click()
     await expect(page.getByTestId(/item-name-/).filter({ hasText: gammaName })).toHaveCount(1)
 
+    await page.getByTestId('home-filters-close').click()
+    await expect(page.getByTestId('home-filters-toggle')).toHaveAttribute('aria-expanded', 'false')
+
     await page.reload()
+    await page.getByTestId('home-filters-toggle').click()
     await expect(page.getByTestId('home-filters-section')).toBeVisible()
     await expect(page.getByTestId(/item-name-/).filter({ hasText: alphaName })).toHaveCount(0)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: betaName })).toHaveCount(0)
