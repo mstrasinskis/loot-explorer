@@ -29,7 +29,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
       <div className="space-y-3">
         <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">Item Photo</label>
         <div className="flex items-end gap-6">
-          <div className="w-32 h-32 bg-slate-50 rounded-3xl overflow-hidden border-2 border-slate-100 shadow-inner flex items-center justify-center relative group">
+          <div className="w-32 h-32 bg-slate-50 rounded-full overflow-hidden border-2 border-slate-100 shadow-inner flex items-center justify-center relative group">
             {formData.photo ? (
               <img src={formData.photo} alt="Preview" className="w-full h-full object-cover transition-transform group-hover:scale-110" />
             ) : (

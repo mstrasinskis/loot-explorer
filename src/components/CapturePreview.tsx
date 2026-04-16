@@ -358,7 +358,7 @@ const CapturePreview: React.FC = () => {
               item.ignored ? 'opacity-40 grayscale border-slate-100' : 'opacity-100 border-slate-100'
             } cursor-pointer`}
           >
-            <div className="w-24 h-24 rounded-2xl overflow-hidden flex-shrink-0 bg-slate-50 border border-slate-100">
+            <div className="w-24 h-24 rounded-full overflow-hidden flex-shrink-0 bg-slate-50 border border-slate-100">
               <img src={item.croppedPhoto} alt={item.name} className="w-full h-full object-cover" />
             </div>
             <div className="flex-1 min-w-0 py-1">

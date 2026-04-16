@@ -139,7 +139,6 @@ const HomeItemList: React.FC = () => {
 
       <div className="flex justify-between items-center gap-3">
         <div className="flex items-baseline gap-2">
-          <h2 className="text-2xl font-bold text-slate-800">Your Belongings</h2>
           <span data-test-id="filters-summary" className="text-sm font-medium text-slate-400">
             {visibleItemsCount}/{totalItemsCount}
           </span>
@@ -195,15 +194,15 @@ const HomeItemList: React.FC = () => {
               data-test-id={`item-card-${item.id}`}
               className="group bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-md transition-all duration-300 cursor-pointer active:scale-95"
             >
-            <div className="aspect-square bg-slate-100 relative overflow-hidden">
+            <div className="aspect-square relative overflow-hidden p-2">
               {item.photo ? (
                 <img
                   src={item.photo}
                   alt={item.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  className="w-full h-full object-cover rounded-full group-hover:scale-105 transition-transform duration-500"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-slate-300">
+                <div className="w-full h-full flex items-center justify-center text-slate-300 rounded-full bg-slate-200">
                   <span className="text-4xl">📦</span>
                 </div>
               )}

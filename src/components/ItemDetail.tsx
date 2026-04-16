@@ -48,8 +48,10 @@ const ItemDetail: React.FC = () => {
       <div className="bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden">
         <div className="grid md:grid-cols-2 gap-0">
           {/* Photo */}
-          <div className="bg-slate-900 flex items-center justify-center p-2 min-h-[300px]">
-            <img src={item.photo} alt={item.name} className="w-full h-auto max-h-[600px] object-contain shadow-2xl rounded-2xl" />
+          <div className="flex items-center justify-center p-6 min-h-[300px]">
+            <div className="w-full max-w-[520px] aspect-square rounded-full overflow-hidden shadow-2xl">
+              <img src={item.photo} alt={item.name} className="w-full h-full object-cover" />
+            </div>
           </div>
 
           {/* Details */}
