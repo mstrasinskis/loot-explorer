@@ -97,6 +97,13 @@ export const useHomeFiltersStore = create<HomeFiltersState>()(
     {
       name: 'home-filters-storage',
       storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({
+        searchQuery: state.searchQuery,
+        deselectedTags: state.deselectedTags,
+        deselectedMaterials: state.deselectedMaterials,
+        deselectedColors: state.deselectedColors,
+        deselectedSizes: state.deselectedSizes,
+      }),
     }
   )
 )

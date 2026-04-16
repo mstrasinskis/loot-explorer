@@ -41,11 +41,23 @@ test.describe('home item filters', () => {
       weight: '0.7',
     })
 
-    await expect(page.getByTestId('home-filters-toggle')).toBeVisible()
-    await expect(page.getByTestId('home-filters-toggle')).toHaveAttribute('aria-expanded', 'false')
-    await page.getByTestId('home-filters-toggle').click()
-    await expect(page.getByTestId('home-filters-toggle')).toHaveAttribute('aria-expanded', 'true')
+    const filterToggle = page.getByTestId('home-filters-toggle')
+    const searchInput = page.getByTestId('home-search-input')
+
     await expect(page.getByTestId('home-filters-section')).toBeVisible()
+    await expect(filterToggle).toContainText('Filters')
+    await expect(filterToggle).toHaveText(/Filters\s*\d+\/\d+/)
+    await expect(filterToggle).toHaveAttribute('aria-expanded', 'false')
+
+    const searchBounds = await searchInput.boundingBox()
+    const filterBounds = await filterToggle.boundingBox()
+    expect(searchBounds).not.toBeNull()
+    expect(filterBounds).not.toBeNull()
+    expect(Math.abs((searchBounds?.y ?? 0) - (filterBounds?.y ?? 0))).toBeLessThan(8)
+
+    await filterToggle.click()
+    await expect(filterToggle).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByTestId('home-filters-drawer')).toBeVisible()
     await expect(page.getByTestId(/item-name-/).filter({ hasText: alphaName })).toHaveCount(1)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: betaName })).toHaveCount(1)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: gammaName })).toHaveCount(1)
@@ -75,12 +87,9 @@ test.describe('home item filters', () => {
     await page.getByTestId('filter-size-l').click()
     await expect(page.getByTestId(/item-name-/).filter({ hasText: gammaName })).toHaveCount(1)
 
-    await page.getByTestId('home-filters-close').click()
-    await expect(page.getByTestId('home-filters-toggle')).toHaveAttribute('aria-expanded', 'false')
-
     await page.reload()
-    await page.getByTestId('home-filters-toggle').click()
     await expect(page.getByTestId('home-filters-section')).toBeVisible()
+    await expect(filterToggle).toHaveAttribute('aria-expanded', 'false')
     await expect(page.getByTestId(/item-name-/).filter({ hasText: alphaName })).toHaveCount(0)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: betaName })).toHaveCount(0)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: gammaName })).toHaveCount(1)
