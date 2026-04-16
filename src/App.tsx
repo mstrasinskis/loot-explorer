@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom'
 import { CameraIcon, PencilSquareIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
@@ -11,10 +12,34 @@ import { useCamera } from './hooks/useCamera'
 import { fileToDataUrl, resizeImage } from './utils/imageUtils'
 
 const queryClient = new QueryClient()
+const TOP_OFFSET_TO_SHOW_CONTROLS = 24
 
 const Home = () => {
   const navigate = useNavigate()
   const { capturePhoto } = useCamera()
+  const [isBottomBarVisible, setIsBottomBarVisible] = useState(true)
+  const lastScrollYRef = useRef(0)
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY || 0
+      const previousScrollY = lastScrollYRef.current
+
+      if (currentScrollY <= TOP_OFFSET_TO_SHOW_CONTROLS) {
+        setIsBottomBarVisible(true)
+      } else if (currentScrollY < previousScrollY) {
+        setIsBottomBarVisible(true)
+      } else if (currentScrollY > previousScrollY) {
+        setIsBottomBarVisible(false)
+      }
+
+      lastScrollYRef.current = currentScrollY
+    }
+
+    lastScrollYRef.current = window.scrollY || 0
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
 
   const handleStartCapture = async () => {
     try {
@@ -31,41 +56,48 @@ const Home = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+    <div className="min-h-screen bg-slate-50 p-4 pb-24 md:p-8 md:pb-24">
       <div className="max-w-6xl mx-auto space-y-8">
         <main className="space-y-8">
-          <section data-test-id="home-main-block" className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-100 space-y-6">
-            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Saccus</h1>
-
-            <div className="grid gap-3 sm:grid-cols-3">
-              <button
-                onClick={handleStartCapture}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl transition-all active:scale-95 text-center flex items-center justify-center gap-2 shadow-lg shadow-blue-100"
-              >
-                <CameraIcon className="h-5 w-5" aria-hidden="true" />
-                Add by Photo
-              </button>
-              <Link
-                to="/add-item"
-                data-test-id="add-manually-link"
-                className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 px-4 rounded-xl transition-all active:scale-95 text-center flex items-center justify-center gap-2"
-              >
-                <PencilSquareIcon className="h-5 w-5" aria-hidden="true" />
-                Add Manually
-              </Link>
-              <Link
-                data-test-id="settings-link"
-                to="/settings"
-                title="Settings"
-                aria-label="Settings"
-                className="bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-4 rounded-xl transition-all active:scale-95 text-center flex items-center justify-center"
-              >
-                <WrenchScrewdriverIcon className="h-5 w-5" aria-hidden="true" />
-              </Link>
-            </div>
-          </section>
           <HomeItemList />
         </main>
+      </div>
+
+      <div
+        className={`fixed bottom-4 left-1/2 z-40 -translate-x-1/2 transition-opacity duration-200 ${
+          isBottomBarVisible
+            ? 'translate-y-0 opacity-100 pointer-events-auto'
+            : 'translate-y-[220%] opacity-0 pointer-events-none'
+        }`}
+      >
+        <div className="rounded-full border border-slate-200 bg-white/95 backdrop-blur-sm shadow-lg p-1.5 flex items-center gap-1.5">
+          <button
+            onClick={handleStartCapture}
+            title="Add by Photo"
+            aria-label="Add by Photo"
+            className="h-10 w-10 bg-blue-600 hover:bg-blue-700 text-white rounded-full transition-all active:scale-95 flex items-center justify-center"
+          >
+            <CameraIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <Link
+            to="/add-item"
+            data-test-id="add-manually-link"
+            title="Add Manually"
+            aria-label="Add Manually"
+            className="h-10 w-10 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full transition-all active:scale-95 flex items-center justify-center"
+          >
+            <PencilSquareIcon className="h-5 w-5" aria-hidden="true" />
+          </Link>
+          <Link
+            data-test-id="settings-link"
+            to="/settings"
+            title="Settings"
+            aria-label="Settings"
+            className="h-10 w-10 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full transition-all active:scale-95 flex items-center justify-center"
+          >
+            <WrenchScrewdriverIcon className="h-5 w-5" aria-hidden="true" />
+          </Link>
+        </div>
       </div>
     </div>
   )
