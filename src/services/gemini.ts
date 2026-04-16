@@ -32,6 +32,57 @@ export interface GeminiResponse {
   totalCents: number;
 }
 
+const GEMINI_SIZE_VALUES = ["XS", "S", "M", "L", "XL"] as const;
+const GEMINI_MATERIAL_VALUES = [
+  "plastic",
+  "metal",
+  "glass",
+  "wood",
+  "leather",
+  "denim",
+  "cotton",
+  "canvas",
+  "synthetic",
+  "mixed",
+] as const;
+
+const GEMINI_RESPONSE_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["items"],
+  properties: {
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["box_2d", "name", "tags", "color", "material"],
+        properties: {
+          box_2d: {
+            type: "array",
+            items: { type: "number" },
+            minItems: 4,
+            maxItems: 4,
+          },
+          name: { type: "string" },
+          description: { type: "string" },
+          size: { type: "string", enum: GEMINI_SIZE_VALUES },
+          tags: {
+            type: "array",
+            items: { type: "string" },
+            minItems: 2,
+            maxItems: 5,
+          },
+          color: { type: "string" },
+          material: { type: "string", enum: GEMINI_MATERIAL_VALUES },
+          weight: { type: "number" },
+          purchasePrice: { type: "number" },
+        },
+      },
+    },
+  },
+} as const;
+
 /**
  * Service to interact with Google Gemini using the new @google/genai SDK
  */
@@ -100,6 +151,7 @@ Return ONLY a valid JSON object with an 'items' array containing these propertie
     ],
     config: {
       responseMimeType: "application/json",
+      responseJsonSchema: GEMINI_RESPONSE_JSON_SCHEMA,
       temperature: 0.1,
       thinkingConfig: {
         includeThoughts: false,
