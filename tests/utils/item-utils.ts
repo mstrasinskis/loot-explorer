@@ -12,6 +12,7 @@ export type ItemInput = {
   purchaseDate: string;
   purchasePrice: string;
   weight: string;
+  expectedHomeViewMode?: 'standard' | 'compact';
 };
 
 const toTestIdPart = (value: string): string => (
@@ -19,6 +20,8 @@ const toTestIdPart = (value: string): string => (
 );
 
 export const createItemManually = async (page: Page, item: ItemInput) => {
+  const expectedHomeViewMode = item.expectedHomeViewMode ?? 'standard';
+
   await page.goto('/');
   await page.getByTestId('add-manually-link').click();
 
@@ -46,6 +49,16 @@ export const createItemManually = async (page: Page, item: ItemInput) => {
   }
 
   await expect(page.getByTestId(`item-color-${itemId}`)).toHaveAttribute('aria-label', item.color);
+  await expect(page.getByTestId(`item-card-${itemId}`)).toBeVisible();
+
+  if (expectedHomeViewMode === 'compact') {
+    await expect(page.getByTestId('home-item-list')).toHaveAttribute('data-home-view-mode', 'compact');
+    await expect(page.getByTestId(/item-size-/)).toHaveCount(0);
+    await expect(page.getByTestId(/item-price-/)).toHaveCount(0);
+    await expect(page.getByTestId(/item-weight-/)).toHaveCount(0);
+    return;
+  }
+
   await expect(page.getByTestId(/item-size-/).filter({
     hasText: getItemSizeDisplayName(item.size ?? DEFAULT_ITEM_SIZE),
   })).toHaveCount(1);

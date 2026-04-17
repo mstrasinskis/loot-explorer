@@ -1,15 +1,18 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { DEFAULT_RECOGNITION_MODEL, type RecognitionModel } from './aiModels'
+import { DEFAULT_HOME_ITEM_VIEW_MODE, type HomeItemViewMode } from './homeItemViewMode'
 import type { ItemSize } from './itemSize'
 
 interface UserState {
   language: string
   secretKey: string
   recognitionModel: RecognitionModel
+  homeItemViewMode: HomeItemViewMode
   setLanguage: (language: string) => void
   setSecretKey: (secretKey: string) => void
   setRecognitionModel: (recognitionModel: RecognitionModel) => void
+  setHomeItemViewMode: (viewMode: HomeItemViewMode) => void
 }
 
 export const useUserStore = create<UserState>()(
@@ -18,9 +21,11 @@ export const useUserStore = create<UserState>()(
       language: 'en',
       secretKey: '',
       recognitionModel: DEFAULT_RECOGNITION_MODEL,
+      homeItemViewMode: DEFAULT_HOME_ITEM_VIEW_MODE,
       setLanguage: (language) => set({ language }),
       setSecretKey: (secretKey) => set({ secretKey }),
       setRecognitionModel: (recognitionModel) => set({ recognitionModel }),
+      setHomeItemViewMode: (homeItemViewMode) => set({ homeItemViewMode }),
     }),
     {
       name: 'user-storage',

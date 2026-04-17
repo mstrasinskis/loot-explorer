@@ -8,13 +8,14 @@ import {
   getItemSizeSearchTerms,
   type ItemSize,
 } from '../itemSize'
-import { useHomeFiltersStore } from '../store'
+import { useHomeFiltersStore, useUserStore } from '../store'
 import HomeFiltersBox from './HomeFiltersBox'
 import { calculateRealMonthlyCost } from '../utils/itemCostUtils'
 import ColorSwatch from './ColorSwatch'
 import ItemTagChip from './ItemTagChip'
 import { normalizeItemColor } from '../itemColor'
 import { deleteItemWithPhoto } from '../itemStore'
+import { resolveHomeItemViewMode } from '../homeItemViewMode'
 
 const normalizeFilterValue = (value: string): string => value.trim().toLowerCase()
 const NAME_SORT_LOCALE_OPTIONS: Intl.CollatorOptions = { sensitivity: 'base' }
@@ -35,6 +36,7 @@ const HOME_THUMBNAIL_SCALE_BY_SIZE: Record<ItemSize, number> = {
 }
 
 const DEFAULT_HOME_THUMBNAIL_SCALE = HOME_THUMBNAIL_SCALE_BY_SIZE.M
+const HOME_ITEM_COMPACT_MEDIA_QUERY = '(max-width: 767px)'
 // Keep thresholds declarative; selection logic below picks the highest matching ratio,
 // so this list does not depend on declaration order.
 const VISIBLE_ITEMS_RATIO_LABELS = [
@@ -56,6 +58,41 @@ const getHomeThumbnailScale = (size: unknown): number => {
   }
 
   return HOME_THUMBNAIL_SCALE_BY_SIZE[normalizedSize]
+}
+
+const useIsCompactViewport = (): boolean => {
+  const getMatches = () => {
+    if (typeof window === 'undefined') {
+      return false
+    }
+
+    return window.matchMedia(HOME_ITEM_COMPACT_MEDIA_QUERY).matches
+  }
+
+  const [isCompactViewport, setIsCompactViewport] = React.useState(getMatches)
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined
+    }
+
+    const mediaQuery = window.matchMedia(HOME_ITEM_COMPACT_MEDIA_QUERY)
+    const handleChange = (event: MediaQueryListEvent) => {
+      setIsCompactViewport(event.matches)
+    }
+
+    setIsCompactViewport(mediaQuery.matches)
+
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', handleChange)
+      return () => mediaQuery.removeEventListener('change', handleChange)
+    }
+
+    mediaQuery.addListener(handleChange)
+    return () => mediaQuery.removeListener(handleChange)
+  }, [])
+
+  return isCompactViewport
 }
 
 const compareNumbers = (left: number, right: number): number => {
@@ -142,6 +179,13 @@ const HomeItemList: React.FC = () => {
     deselectedColors,
     deselectedSizes,
   } = useHomeFiltersStore()
+  const homeItemViewMode = useUserStore((state) => state.homeItemViewMode)
+  const isCompactViewport = useIsCompactViewport()
+  const resolvedHomeItemViewMode = React.useMemo(
+    () => resolveHomeItemViewMode(homeItemViewMode, isCompactViewport),
+    [homeItemViewMode, isCompactViewport]
+  )
+  const isCompactHomeView = resolvedHomeItemViewMode === 'compact'
   const [sortCriterion, setSortCriterion] = React.useState<SortCriterion>('purchaseDate')
   const [sortDirection, setSortDirection] = React.useState<SortDirection>('desc')
   const photoByItemId = React.useMemo(
@@ -268,7 +312,7 @@ const HomeItemList: React.FC = () => {
   }, [searchFilteredItems, monthlyCostById, sortCriterion, sortDirection])
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-6" data-test-id="home-item-list" data-home-view-mode={resolvedHomeItemViewMode}>
       <div className="flex items-stretch gap-3">
         <div className="relative min-w-0 flex-1">
           <label htmlFor="home-search-input" className="sr-only">
@@ -371,7 +415,10 @@ const HomeItemList: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+      <div className={isCompactHomeView
+        ? 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3'
+        : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4'
+      }>
         {sortedItems.map(item => {
           const realMonthlyCost = monthlyCostById.get(item.id) ?? calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate)
           const thumbnailScale = getHomeThumbnailScale(item.size)
@@ -388,9 +435,9 @@ const HomeItemList: React.FC = () => {
               key={item.id}
               onClick={() => navigate(`/item/${item.id}`)}
               data-test-id={`item-card-${item.id}`}
-              className="group bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-md transition-all duration-300 cursor-pointer active:scale-95"
+              className={`group bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-md transition-all duration-300 cursor-pointer active:scale-95 ${isCompactHomeView ? 'p-2' : ''}`}
             >
-            <div className="aspect-square relative overflow-hidden p-2">
+            <div className={isCompactHomeView ? 'aspect-square relative overflow-hidden p-1' : 'aspect-square relative overflow-hidden p-2'}>
               <div className="w-full h-full flex items-center justify-center">
                 <div
                   className="relative rounded-full overflow-hidden"
@@ -421,50 +468,54 @@ const HomeItemList: React.FC = () => {
                 </svg>
               </button>
             </div>
-            <div className="p-3 space-y-2">
+            <div className={isCompactHomeView ? 'px-1.5 pb-1.5 pt-2 space-y-1.5' : 'p-3 space-y-2'}>
               <div className="flex items-center gap-2">
                 <ColorSwatch
                   color={item.color}
                   testId={`item-color-${item.id}`}
-                  className="h-3.5 w-3.5 shrink-0"
+                  className={isCompactHomeView ? 'h-3 w-3 shrink-0' : 'h-3.5 w-3.5 shrink-0'}
                 />
                 <h3 data-test-id={`item-name-${item.id}`} className="min-w-0 truncate font-bold text-sm text-slate-800">
                   {item.name}
                 </h3>
               </div>
-              {item.description && (
-                <p data-test-id={`item-description-${item.id}`} className="text-[11px] text-slate-500 line-clamp-2 leading-snug">
-                  {item.description}
-                </p>
+              {!isCompactHomeView && (
+                <>
+                  {item.description && (
+                    <p data-test-id={`item-description-${item.id}`} className="text-[11px] text-slate-500 line-clamp-2 leading-snug">
+                      {item.description}
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap gap-1">
+                    {item.tags.map(tag => (
+                      <ItemTagChip key={tag} tag={tag} />
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {detailChips.map((chip) => (
+                      <span
+                        key={chip.key}
+                        data-test-id={chip.testId}
+                        className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100"
+                      >
+                        {chip.label}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-50 pt-2 text-[10px] font-medium text-slate-400">
+                    <span>{formatHomePurchaseDate(item.purchaseDate)}</span>
+                    <span data-test-id={`item-price-${item.id}`} className="text-slate-600">
+                      ${item.purchasePrice?.toFixed(2) || '0.00'}
+                    </span>
+                    <span data-test-id={`item-monthly-cost-${item.id}`} className="text-slate-600">
+                      ${realMonthlyCost.toFixed(2)}/mo
+                    </span>
+                  </div>
+                </>
               )}
-
-              <div className="flex flex-wrap gap-1">
-                {item.tags.map(tag => (
-                  <ItemTagChip key={tag} tag={tag} />
-                ))}
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {detailChips.map((chip) => (
-                  <span
-                    key={chip.key}
-                    data-test-id={chip.testId}
-                    className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100"
-                  >
-                    {chip.label}
-                  </span>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-50 pt-2 text-[10px] font-medium text-slate-400">
-                <span>{formatHomePurchaseDate(item.purchaseDate)}</span>
-                <span data-test-id={`item-price-${item.id}`} className="text-slate-600">
-                  ${item.purchasePrice?.toFixed(2) || '0.00'}
-                </span>
-                <span data-test-id={`item-monthly-cost-${item.id}`} className="text-slate-600">
-                  ${realMonthlyCost.toFixed(2)}/mo
-                </span>
-              </div>
             </div>
             </div>
           )

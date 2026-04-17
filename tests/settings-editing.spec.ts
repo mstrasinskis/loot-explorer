@@ -117,7 +117,7 @@ test.describe('settings editing flow', () => {
     await uploadPhotoViaCameraButton(page);
 
     await expect(page.getByRole('heading', { name: 'Review Items' })).toBeVisible();
-    await page.getByRole('button', { name: /Save 1 Items/i }).click();
+    await page.getByRole('button', { name: /Add 1 Items/i }).click();
     await expect(page).toHaveURL('/');
 
     await page.getByTestId('settings-link').click();
@@ -140,7 +140,7 @@ test.describe('settings editing flow', () => {
     await uploadPhotoViaCameraButton(page);
 
     await expect(page.getByRole('heading', { name: 'Review Items' })).toBeVisible();
-    await page.getByRole('button', { name: /Save 1 Items/i }).click();
+    await page.getByRole('button', { name: /Add 1 Items/i }).click();
     await expect(page).toHaveURL('/');
 
     await page.getByTestId('settings-link').click();
@@ -153,6 +153,7 @@ test.describe('settings editing flow', () => {
   test('updates settings and persists edited values', async ({ page }) => {
     const updatedLanguage = 'lv';
     const updatedModel = 'gemini-3-flash-preview';
+    const updatedHomeViewMode = 'compact';
     const updatedSecretKey = `gemini-test-key-${Date.now()}`;
 
     await page.goto('/');
@@ -164,6 +165,7 @@ test.describe('settings editing flow', () => {
 
     await page.getByTestId('settings-language-select').selectOption(updatedLanguage);
     await page.getByTestId('settings-model-select').selectOption(updatedModel);
+    await page.getByTestId('settings-home-view-select').selectOption(updatedHomeViewMode);
     await page.getByTestId('settings-secret-key-input').fill(updatedSecretKey);
 
     page.once('dialog', dialog => {
@@ -180,6 +182,7 @@ test.describe('settings editing flow', () => {
     await page.getByTestId('settings-link').click();
     await expect(page.getByTestId('settings-language-select')).toHaveValue(updatedLanguage);
     await expect(page.getByTestId('settings-model-select')).toHaveValue(updatedModel);
+    await expect(page.getByTestId('settings-home-view-select')).toHaveValue(updatedHomeViewMode);
     await expect(page.getByTestId('settings-secret-key-input')).toHaveValue(updatedSecretKey);
   });
 
@@ -196,6 +199,7 @@ test.describe('settings editing flow', () => {
 
     await page.getByTestId('settings-language-select').selectOption(unsavedLanguage);
     await page.getByTestId('settings-model-select').selectOption('gemini-2.5-flash');
+    await page.getByTestId('settings-home-view-select').selectOption('compact');
     await page.getByTestId('settings-secret-key-input').fill(unsavedSecretKey);
 
     await page.getByTestId('settings-back-home-link').click();
@@ -205,6 +209,7 @@ test.describe('settings editing flow', () => {
     await page.getByTestId('settings-link').click();
     await expect(page.getByTestId('settings-language-select')).toHaveValue('en');
     await expect(page.getByTestId('settings-model-select')).toHaveValue('gemini-3.1-flash-lite-preview');
+    await expect(page.getByTestId('settings-home-view-select')).toHaveValue('standard');
     await expect(page.getByTestId('settings-secret-key-input')).toHaveValue('');
   });
 
@@ -217,7 +222,7 @@ test.describe('settings editing flow', () => {
     await uploadPhotoViaCameraButton(page);
 
     await expect(page.getByRole('heading', { name: 'Review Items' })).toBeVisible();
-    await page.getByRole('button', { name: /Save 1 Items/i }).click();
+    await page.getByRole('button', { name: /Add 1 Items/i }).click();
     await expect(page).toHaveURL('/');
 
     await expect(getItemStoreCounts(page)).resolves.toEqual({

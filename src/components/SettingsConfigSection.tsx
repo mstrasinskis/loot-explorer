@@ -1,18 +1,30 @@
 import React, { useState } from 'react'
 import { useUserStore } from '../store'
 import { GEMINI_RECOGNITION_MODELS, type RecognitionModel } from '../aiModels'
+import { HOME_ITEM_VIEW_MODES, type HomeItemViewMode } from '../homeItemViewMode'
 
 const SettingsConfigSection: React.FC = () => {
-  const { secretKey, language, recognitionModel, setSecretKey, setLanguage, setRecognitionModel } = useUserStore()
+  const {
+    secretKey,
+    language,
+    recognitionModel,
+    homeItemViewMode,
+    setSecretKey,
+    setLanguage,
+    setRecognitionModel,
+    setHomeItemViewMode,
+  } = useUserStore()
   const [localLanguage, setLocalLanguage] = useState(language)
   const [localKey, setLocalKey] = useState(secretKey)
   const [localRecognitionModel, setLocalRecognitionModel] = useState<RecognitionModel>(recognitionModel)
+  const [localHomeItemViewMode, setLocalHomeItemViewMode] = useState<HomeItemViewMode>(homeItemViewMode)
 
   const handleSave = (event: React.FormEvent) => {
     event.preventDefault()
     setLanguage(localLanguage)
     setSecretKey(localKey)
     setRecognitionModel(localRecognitionModel)
+    setHomeItemViewMode(localHomeItemViewMode)
     alert('Settings saved!')
   }
 
@@ -46,6 +58,25 @@ const SettingsConfigSection: React.FC = () => {
             </option>
           ))}
         </select>
+      </div>
+
+      <div>
+        <label className='block text-sm font-medium text-gray-700'>Home Item View</label>
+        <select
+          value={localHomeItemViewMode}
+          onChange={(event) => setLocalHomeItemViewMode(event.target.value as HomeItemViewMode)}
+          data-test-id='settings-home-view-select'
+          className='mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm border p-2'
+        >
+          {HOME_ITEM_VIEW_MODES.map((mode) => (
+            <option key={mode.value} value={mode.value}>
+              {mode.label}
+            </option>
+          ))}
+        </select>
+        <p className='mt-1 text-xs text-gray-500'>
+          Compact shows only photo, color, and name. Auto uses compact on small screens and standard on larger screens.
+        </p>
       </div>
 
       <div>
