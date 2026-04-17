@@ -25,6 +25,16 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
 }) => {
   const isSplitLayout = layout === 'split';
 
+  const colorField = (
+    <ColorDotSelector
+      label="Color"
+      name={`${testIdPrefix}-color`}
+      value={formData.color}
+      onChange={color => onChange({ color })}
+      testIdPrefix={testIdPrefix}
+    />
+  );
+
   const photoPreview = (
     <div
       className={
@@ -37,6 +47,18 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
         <img src={formData.photo} alt="Preview" className="w-full h-full object-cover transition-transform group-hover:scale-110" />
       ) : (
         <span className={isSplitLayout ? 'text-6xl' : 'text-4xl'}>📷</span>
+      )}
+      {isSplitLayout && !isProcessingPhoto && (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <button
+            type="button"
+            onClick={onCapturePhoto}
+            data-test-id={`${testIdPrefix}-photo-button`}
+            className="bg-white/90 hover:bg-white text-slate-900 px-6 py-3 rounded-2xl font-bold text-xs uppercase tracking-widest shadow-xl backdrop-blur-sm transition-all active:scale-95"
+          >
+            {formData.photo ? 'Change Photo' : 'Add Photo'}
+          </button>
+        </div>
       )}
       {isProcessingPhoto && (
         <div className="absolute inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center">
@@ -52,15 +74,9 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
         <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">Photo</label>
         {photoPreview}
       </div>
-      <button
-        type="button"
-        onClick={onCapturePhoto}
-        disabled={isProcessingPhoto}
-        data-test-id={`${testIdPrefix}-photo-button`}
-        className="bg-slate-900 hover:bg-slate-800 text-white px-6 py-3 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50 min-w-[12rem]"
-      >
-        {formData.photo ? 'Change Photo' : 'Add Photo'}
-      </button>
+      <div className="w-full max-w-[420px] rounded-2xl border border-slate-200 bg-white/90 p-4 shadow-sm">
+        {colorField}
+      </div>
     </div>
   ) : (
     <div className="space-y-3">
@@ -82,15 +98,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
 
   const formFields = (
     <>
-      <div>
-        <ColorDotSelector
-          label="Color"
-          name={`${testIdPrefix}-color`}
-          value={formData.color}
-          onChange={color => onChange({ color })}
-          testIdPrefix={testIdPrefix}
-        />
-      </div>
+      {!isSplitLayout && <div>{colorField}</div>}
 
       <div>
         <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Item Name</label>
