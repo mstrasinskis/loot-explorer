@@ -120,7 +120,7 @@ test.describe('photo add flow', () => {
     await page.getByTestId('capture-item-edit-back-link').click();
     await expect(page.getByTestId('capture-item-edit-form')).toHaveCount(0);
 
-    await page.getByRole('button', { name: /Save 1 Items/i }).click();
+    await page.getByRole('button', { name: /Add 1 Items/i }).click();
 
     await expect(page).toHaveURL('/');
     await expect(page.getByTestId(/item-name-/).filter({ hasText: recognizedItemName })).toHaveCount(1);
@@ -173,7 +173,7 @@ test.describe('photo add flow', () => {
     await expect(page.getByText('Laptop 2')).toBeVisible();
     await expect(page.getByText('Laptop 3')).toBeVisible();
 
-    await page.getByRole('button', { name: /Save 2 Items/i }).click();
+    await page.getByRole('button', { name: /Add 2 Items/i }).click();
     await expect(page).toHaveURL('/');
 
     const savedNames = (await page.getByTestId(/item-name-/).allTextContents()).map(name => name.trim());

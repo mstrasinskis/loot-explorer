@@ -338,7 +338,7 @@ const CapturePreview: React.FC = () => {
     : false;
 
   return (
-    <div className="max-w-2xl mx-auto p-4 md:p-8 space-y-8 pb-32 min-h-screen">
+    <div className="max-w-2xl mx-auto p-4 md:p-8 space-y-8 pb-12 min-h-screen">
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold text-slate-800 tracking-tight">Review Items</h2>
         <button onClick={() => navigate('/')} className="text-slate-400 hover:text-slate-600 font-bold text-sm tracking-wide uppercase">
@@ -414,6 +414,16 @@ const CapturePreview: React.FC = () => {
         )}
       </div>
 
+      <div className="pt-2">
+        <button
+          onClick={saveAll}
+          disabled={pendingItems.filter(i => !i.ignored).length === 0}
+          className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-blue-200 transition-all active:scale-95 disabled:opacity-50 disabled:grayscale flex justify-center px-8 items-center"
+        >
+          <span>Add {pendingItems.filter(i => !i.ignored).length} Items</span>
+        </button>
+      </div>
+
       {editingItemId && editingFormData && (
         <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm p-4 md:p-8 overflow-y-auto" onClick={closeEditor}>
           <div className="max-w-4xl mx-auto space-y-6" onClick={e => e.stopPropagation()}>
@@ -444,19 +454,6 @@ const CapturePreview: React.FC = () => {
         </div>
       )}
 
-      <div className="fixed bottom-0 left-0 right-0 p-6 bg-white/80 backdrop-blur-xl border-t border-slate-100 z-50">
-        <div className="max-w-2xl mx-auto">
-          <button
-            onClick={saveAll}
-            disabled={pendingItems.filter(i => !i.ignored).length === 0}
-            className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-blue-200 transition-all active:scale-95 disabled:opacity-50 disabled:grayscale flex justify-between px-8 items-center"
-          >
-            <span className="uppercase tracking-widest text-xs opacity-80">Final Step</span>
-            <span>Save {pendingItems.filter(i => !i.ignored).length} Items</span>
-            <span className="text-xl">✨</span>
-          </button>
-        </div>
-      </div>
     </div>
   );
 };
