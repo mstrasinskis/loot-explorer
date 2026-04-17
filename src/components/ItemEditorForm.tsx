@@ -55,6 +55,16 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
       </div>
 
       <div>
+        <ColorDotSelector
+          label="Color"
+          name={`${testIdPrefix}-color`}
+          value={formData.color}
+          onChange={color => onChange({ color })}
+          testIdPrefix={testIdPrefix}
+        />
+      </div>
+
+      <div>
         <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Item Name</label>
         <input
           type="text"
@@ -100,27 +110,16 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-6">
-        <div>
-          <ColorDotSelector
-            label="Color"
-            name={`${testIdPrefix}-color`}
-            value={formData.color}
-            onChange={color => onChange({ color })}
-            testIdPrefix={testIdPrefix}
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Material</label>
-          <select
-            value={formData.material}
-            onChange={e => onChange({ material: e.target.value as ItemMaterial })}
-            data-test-id={`${testIdPrefix}-material-select`}
-            className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
-          >
-            {ITEM_MATERIALS.map(m => <option key={m} value={m}>{m}</option>)}
-          </select>
-        </div>
+      <div>
+        <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Material</label>
+        <select
+          value={formData.material}
+          onChange={e => onChange({ material: e.target.value as ItemMaterial })}
+          data-test-id={`${testIdPrefix}-material-select`}
+          className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
+        >
+          {ITEM_MATERIALS.map(m => <option key={m} value={m}>{m}</option>)}
+        </select>
       </div>
 
       <div>
