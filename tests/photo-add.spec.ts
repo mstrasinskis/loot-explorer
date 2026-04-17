@@ -93,6 +93,11 @@ test.describe('photo add flow', () => {
     await expect(page.getByRole('heading', { name: 'Review Items' })).toBeVisible();
     await expect(page.getByText(recognizedItemName)).toBeVisible();
     await expect(page.getByTestId('capture-total-cost')).toHaveText('Price: 0.0250 ct');
+    await expect(page.getByTestId('capture-photo-overlay')).toBeVisible();
+    await expect(page.getByTestId('capture-photo-overlay-item-1')).toBeVisible();
+    await expect(page.getByTestId('capture-item-index-1')).toBeVisible();
+    await expect(page.getByTestId('capture-photo-overlay-number-1')).toHaveCSS('background-color', 'rgb(15, 23, 42)');
+    await expect(page.getByTestId('capture-item-index-1')).toHaveCSS('background-color', 'rgb(15, 23, 42)');
 
     await expect(page.locator('[data-test-id^="capture-item-price-input-"]')).toHaveCount(0);
     await expect(page.locator('[data-test-id^="capture-item-purchase-date-input-"]')).toHaveCount(0);
@@ -172,6 +177,14 @@ test.describe('photo add flow', () => {
     await expect(page.getByRole('heading', { name: 'Review Items' })).toBeVisible();
     await expect(page.getByText('Laptop 2')).toBeVisible();
     await expect(page.getByText('Laptop 3')).toBeVisible();
+    await expect(page.getByTestId('capture-photo-overlay-item-1')).toBeVisible();
+    await expect(page.getByTestId('capture-photo-overlay-item-2')).toBeVisible();
+    await expect(page.getByTestId('capture-item-index-1')).toBeVisible();
+    await expect(page.getByTestId('capture-item-index-2')).toBeVisible();
+    await expect(page.getByTestId('capture-photo-overlay-number-1')).toHaveCSS('background-color', 'rgb(15, 23, 42)');
+    await expect(page.getByTestId('capture-photo-overlay-number-2')).toHaveCSS('background-color', 'rgb(203, 213, 225)');
+    await expect(page.getByTestId('capture-item-index-1')).toHaveCSS('background-color', 'rgb(15, 23, 42)');
+    await expect(page.getByTestId('capture-item-index-2')).toHaveCSS('background-color', 'rgb(203, 213, 225)');
 
     await page.getByRole('button', { name: /Add 2 Items/i }).click();
     await expect(page).toHaveURL('/');

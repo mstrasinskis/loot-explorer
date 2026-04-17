@@ -13,7 +13,7 @@ import { formatCurrencty } from '../utils/aiUtils';
 import ColorSwatch from './ColorSwatch';
 import ItemTagChip from './ItemTagChip';
 import BackLinkButton from './BackLinkButton';
-import { isItemColor } from '../itemColor';
+import { getItemColorSwatchStyle, isItemColor, normalizeItemColor } from '../itemColor';
 import { getItemSizeDisplayName } from '../itemSize';
 import { saveItemWithPhoto } from '../itemStore';
 
@@ -76,6 +76,43 @@ const getComparableFormValues = (formData: ItemFormData) => ({
   ...getNormalizedFormValues(formData),
   photo: formData.photo.trim(),
 });
+
+const LIGHT_ITEM_COLORS = new Set([
+  'white',
+  'yellow',
+  'beige',
+  'silver',
+  'gold',
+  'transparent',
+  'black and white',
+  'multicolor',
+]);
+
+const ITEM_BADGE_CORNER_TRANSLATE = 'translate(-23%, -23%)';
+
+const clampPercent = (value: number): number => Math.max(0, Math.min(100, value));
+
+const getDetectionBoxStyle = (box_2d: [number, number, number, number]): React.CSSProperties => {
+  const [ymin, xmin, ymax, xmax] = box_2d;
+
+  return {
+    top: `${clampPercent(ymin / 10)}%`,
+    left: `${clampPercent(xmin / 10)}%`,
+    width: `${clampPercent((xmax - xmin) / 10)}%`,
+    height: `${clampPercent((ymax - ymin) / 10)}%`,
+  };
+};
+
+const getItemIndexBadgeStyle = (color: unknown): React.CSSProperties => {
+  const normalizedColor = normalizeItemColor(color);
+  const isLightColor = LIGHT_ITEM_COLORS.has(normalizedColor);
+
+  return {
+    ...getItemColorSwatchStyle(normalizedColor),
+    color: isLightColor ? '#0f172a' : '#ffffff',
+    textShadow: isLightColor ? '0 1px 1px rgba(255,255,255,0.9)' : '0 1px 1px rgba(0,0,0,0.35)',
+  };
+};
 
 const CapturePreview: React.FC = () => {
   const navigate = useNavigate();
@@ -348,6 +385,27 @@ const CapturePreview: React.FC = () => {
 
       <div className="relative rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-slate-900">
         <img src={photoPreview || ''} alt="Original" className="w-full h-auto" />
+        <div className="absolute inset-0 pointer-events-none" data-test-id="capture-photo-overlay">
+          {pendingItems.map((item, index) => (
+            <div
+              key={item.id}
+              data-test-id={`capture-photo-overlay-item-${index + 1}`}
+              className={`absolute rounded-2xl border-2 border-dashed ${item.ignored ? 'border-slate-300/70 opacity-40' : 'border-white/90'} bg-black/10`}
+              style={getDetectionBoxStyle(item.box_2d)}
+            >
+              <div
+                data-test-id={`capture-photo-overlay-number-${index + 1}`}
+                className="absolute left-0 top-0 z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 text-[11px] font-black shadow-lg shadow-black/10"
+                style={{
+                  ...getItemIndexBadgeStyle(item.color),
+                  transform: ITEM_BADGE_CORNER_TRANSLATE,
+                }}
+              >
+                {index + 1}
+              </div>
+            </div>
+          ))}
+        </div>
         <div className="absolute bottom-4 left-4 bg-black/60 backdrop-blur-md px-4 py-2 rounded-full text-white text-[10px] font-bold uppercase tracking-widest">
           <div>Tokens used: {totalTokens}</div>
           <div data-test-id="capture-total-cost">Price: {formatCurrencty(totalCostCents)}</div>
@@ -356,14 +414,26 @@ const CapturePreview: React.FC = () => {
 
       <div className="space-y-4">
         <p className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Tap an item card to edit details before saving.</p>
-        {pendingItems.map((item) => (
-          <div 
-            key={item.id} 
-            onClick={() => openEditor(item)}
-            className={`bg-white p-4 rounded-3xl shadow-sm border flex gap-4 transition-all duration-300 ${
+        {pendingItems.map((item, index) => (
+            <div 
+              key={item.id} 
+              onClick={() => openEditor(item)}
+              className={`relative bg-white p-4 rounded-3xl shadow-sm border flex gap-4 transition-all duration-300 ${
               item.ignored ? 'opacity-40 grayscale border-slate-100' : 'opacity-100 border-slate-100'
             } cursor-pointer`}
           >
+            <div className="absolute left-0 top-0 z-10">
+              <div
+                data-test-id={`capture-item-index-${index + 1}`}
+                className="flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-black shadow-sm"
+                style={{
+                  ...getItemIndexBadgeStyle(item.color),
+                  transform: ITEM_BADGE_CORNER_TRANSLATE,
+                }}
+              >
+                {index + 1}
+              </div>
+            </div>
             <div className="w-24 h-24 rounded-full overflow-hidden flex-shrink-0 bg-slate-50 border border-slate-100">
               <img src={item.croppedPhoto} alt={item.name} className="w-full h-full object-cover" />
             </div>
