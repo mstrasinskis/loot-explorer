@@ -9,6 +9,7 @@ import ItemEditorForm from './ItemEditorForm';
 import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZES, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
 import { isItemColor } from '../itemColor';
 import BackLinkButton from './BackLinkButton';
+import { saveItemWithPhoto } from '../itemStore';
 
 const isItemMaterial = (value: string): value is ItemMaterial => {
   return (ITEM_MATERIALS as readonly string[]).includes(value);
@@ -29,13 +30,18 @@ const getNormalizedFormValues = (formData: ItemFormData) => ({
   purchaseDate: new Date(formData.purchaseDate).getTime(),
   purchasePrice: parseFloat(formData.purchasePrice) || 0,
   weight: parseFloat(formData.weight) || undefined,
-  photo: formData.photo,
+});
+
+const getComparableFormValues = (formData: ItemFormData) => ({
+  ...getNormalizedFormValues(formData),
+  photo: formData.photo.trim(),
 });
 
 const EditItem: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const item = useLiveQuery(() => db.items.get(id || ''));
+  const item = useLiveQuery(async () => (await db.items.get(id || '')) ?? null, [id]);
+  const itemPhoto = useLiveQuery(async () => (await db.itemPhotos.get(id || ''))?.photo ?? null, [id]);
   const { capturePhoto } = useCamera();
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -57,7 +63,7 @@ const EditItem: React.FC = () => {
   const [initialFormData, setInitialFormData] = useState<ItemFormData | null>(null);
 
   useEffect(() => {
-    if (item) {
+    if (item && itemPhoto !== undefined) {
       const nextFormData: ItemFormData = {
         name: item.name,
         owner: item.owner || 'me',
@@ -69,12 +75,12 @@ const EditItem: React.FC = () => {
         purchaseDate: new Date(item.purchaseDate).toISOString().split('T')[0],
         purchasePrice: item.purchasePrice.toString(),
         weight: item.weight?.toString() || '',
-        photo: item.photo
+        photo: itemPhoto ?? ''
       };
       setFormData(nextFormData);
       setInitialFormData(nextFormData);
     }
-  }, [item]);
+  }, [item, itemPhoto]);
 
   const handleCapture = async () => {
     try {
@@ -97,7 +103,10 @@ const EditItem: React.FC = () => {
     if (!id || !item) return;
 
     try {
-      await db.items.update(id, getNormalizedFormValues(formData));
+      await saveItemWithPhoto({
+        ...item,
+        ...getNormalizedFormValues(formData),
+      }, formData.photo);
       navigate(`/item/${id}`);
     } catch (error) {
       console.error('Update error:', error);
@@ -105,11 +114,11 @@ const EditItem: React.FC = () => {
     }
   };
 
-  if (item === undefined) return <div className="p-8 text-center text-slate-500 font-bold animate-pulse">Loading...</div>;
+  if (item === undefined || itemPhoto === undefined) return <div className="p-8 text-center text-slate-500 font-bold animate-pulse">Loading...</div>;
   if (item === null) return <div className="p-8 text-center text-red-500 font-bold">Item not found</div>;
 
   const isHydrated = initialFormData !== null;
-  const hasChanges = isHydrated && JSON.stringify(getNormalizedFormValues(formData)) !== JSON.stringify(getNormalizedFormValues(initialFormData));
+  const hasChanges = isHydrated && JSON.stringify(getComparableFormValues(formData)) !== JSON.stringify(getComparableFormValues(initialFormData));
 
   return (
     <div data-test-id="edit-item-page" className="max-w-4xl mx-auto p-4 md:p-8 space-y-8">

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { db, type Item } from '../db'
+import { db, type Item, type ItemPhoto } from '../db'
 import { DEFAULT_ITEM_SIZE, ITEM_SIZES } from '../itemSize'
 
 const ITEM_SIZE_SET: ReadonlySet<string> = new Set(ITEM_SIZES)
@@ -13,6 +13,12 @@ type ExportPayload = {
   schemaVersion: number
   exportedAt: string
   data: Record<string, unknown[]>
+}
+
+type ImportedItemCandidate = Partial<Item> & {
+  id?: string
+  creationTime?: number
+  photo?: unknown
 }
 
 type SaveFilePickerOptions = {
@@ -194,7 +200,7 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
 
       setTransferStatus('Compressing JSON (GZIP)...')
       const exportPayload: ExportPayload = {
-        schemaVersion: 1,
+        schemaVersion: 2,
         exportedAt: new Date().toISOString(),
         data: tableData,
       }
@@ -259,13 +265,50 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
       const importedTables = parseImportedTables(parsed)
 
       const importedItems = Array.isArray(importedTables.items)
-        ? (importedTables.items as Item[]).map((item) => ({
-          ...item,
-          owner: (typeof item.owner === 'string' && item.owner.trim() !== '') ? item.owner : 'me',
-          description: typeof item.description === 'string' ? item.description : '',
-          size: (typeof item.size === 'string' && ITEM_SIZE_SET.has(item.size)) ? item.size : DEFAULT_ITEM_SIZE,
-        }))
+        ? (importedTables.items as ImportedItemCandidate[]).flatMap((item) => {
+          if (typeof item.id !== 'string' || item.id.trim() === '' || typeof item.creationTime !== 'number') {
+            return []
+          }
+
+          return [{
+            id: item.id,
+            creationTime: item.creationTime,
+            name: typeof item.name === 'string' ? item.name : '',
+            owner: (typeof item.owner === 'string' && item.owner.trim() !== '') ? item.owner : 'me',
+            description: typeof item.description === 'string' ? item.description : '',
+            size: (typeof item.size === 'string' && ITEM_SIZE_SET.has(item.size)) ? item.size : DEFAULT_ITEM_SIZE,
+            tags: Array.isArray(item.tags) ? item.tags.filter((tag): tag is string => typeof tag === 'string') : [],
+            color: typeof item.color === 'string' ? item.color : '',
+            material: typeof item.material === 'string' ? item.material : '',
+            purchaseDate: typeof item.purchaseDate === 'number' ? item.purchaseDate : Date.now(),
+            purchasePrice: typeof item.purchasePrice === 'number' ? item.purchasePrice : 0,
+            weight: typeof item.weight === 'number' ? item.weight : undefined,
+          }]
+        })
         : []
+      const importedItemPhotos = Array.isArray(importedTables.itemPhotos)
+        ? (importedTables.itemPhotos as ItemPhoto[]).flatMap((itemPhoto) => {
+          if (typeof itemPhoto?.itemId !== 'string' || typeof itemPhoto.photo !== 'string') {
+            return []
+          }
+
+          return [{
+            itemId: itemPhoto.itemId,
+            photo: itemPhoto.photo,
+            updatedAt: typeof itemPhoto.updatedAt === 'number' ? itemPhoto.updatedAt : Date.now(),
+          }]
+        })
+        : (importedTables.items as ImportedItemCandidate[] | undefined)?.flatMap((item) => {
+          if (typeof item?.id !== 'string' || typeof item.photo !== 'string' || item.photo.trim() === '') {
+            return []
+          }
+
+          return [{
+            itemId: item.id,
+            photo: item.photo,
+            updatedAt: Date.now(),
+          }]
+        }) ?? []
 
       setTransferStatus('Importing data into indexedDB...')
       await db.transaction('rw', db.tables, async () => {
@@ -273,7 +316,16 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
           const importedRows = importedTables[table.name]
 
           if (table.name === 'items') {
+            await db.items.clear()
             await db.items.bulkPut(importedItems)
+            continue
+          }
+
+          if (table.name === 'itemPhotos') {
+            await db.itemPhotos.clear()
+            if (importedItemPhotos.length > 0) {
+              await db.itemPhotos.bulkPut(importedItemPhotos)
+            }
             continue
           }
 

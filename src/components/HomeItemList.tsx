@@ -1,7 +1,7 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type Item } from '../db'
+import { db, type Item, type ItemPhoto } from '../db'
 import {
   ITEM_SIZES,
   getItemSizeDisplayName,
@@ -14,6 +14,7 @@ import { calculateRealMonthlyCost } from '../utils/itemCostUtils'
 import ColorSwatch from './ColorSwatch'
 import ItemTagChip from './ItemTagChip'
 import { normalizeItemColor } from '../itemColor'
+import { deleteItemWithPhoto } from '../itemStore'
 
 const normalizeFilterValue = (value: string): string => value.trim().toLowerCase()
 const NAME_SORT_LOCALE_OPTIONS: Intl.CollatorOptions = { sensitivity: 'base' }
@@ -115,6 +116,24 @@ const buildItemSearchText = (item: Item): string => {
 const HomeItemList: React.FC = () => {
   const navigate = useNavigate()
   const items = useLiveQuery(() => db.items.toArray())
+  const itemIds = React.useMemo(
+    () => (items ?? []).map((item) => item.id),
+    [items]
+  )
+  const itemIdsKey = React.useMemo(
+    () => itemIds.join('|'),
+    [itemIds]
+  )
+  const itemPhotos = useLiveQuery(
+    async (): Promise<ItemPhoto[]> => {
+      if (itemIds.length === 0) {
+        return []
+      }
+
+      return db.itemPhotos.where('itemId').anyOf(itemIds).toArray()
+    },
+    [itemIdsKey]
+  )
   const {
     searchQuery,
     setSearchQuery,
@@ -125,9 +144,13 @@ const HomeItemList: React.FC = () => {
   } = useHomeFiltersStore()
   const [sortCriterion, setSortCriterion] = React.useState<SortCriterion>('purchaseDate')
   const [sortDirection, setSortDirection] = React.useState<SortDirection>('desc')
+  const photoByItemId = React.useMemo(
+    () => new Map((itemPhotos ?? []).map((photoRecord) => [photoRecord.itemId, photoRecord.photo])),
+    [itemPhotos]
+  )
 
   const deleteItem = async (id: string) => {
-    await db.items.delete(id)
+    await deleteItemWithPhoto(id)
   }
 
   const filteredItems = React.useMemo(() => {
@@ -353,6 +376,7 @@ const HomeItemList: React.FC = () => {
           const realMonthlyCost = monthlyCostById.get(item.id) ?? calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate)
           const thumbnailScale = getHomeThumbnailScale(item.size)
           const thumbnailDimension = `${thumbnailScale * 100}%`
+          const itemPhoto = photoByItemId.get(item.id)
           const detailChips = [
             { key: `size-${item.id}`, label: item.size ? getItemSizeDisplayName(item.size) : 'N/A', testId: `item-size-${item.id}` },
             { key: `material-${item.id}`, label: item.material || 'N/A' },
@@ -372,9 +396,9 @@ const HomeItemList: React.FC = () => {
                   className="relative rounded-full overflow-hidden"
                   style={{ width: thumbnailDimension, height: thumbnailDimension }}
                 >
-                  {item.photo ? (
+                  {itemPhoto ? (
                     <img
-                      src={item.photo}
+                      src={itemPhoto}
                       alt={item.name}
                       className="w-full h-full object-cover rounded-full group-hover:scale-105 transition-transform duration-500"
                     />

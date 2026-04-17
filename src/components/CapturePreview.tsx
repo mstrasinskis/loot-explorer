@@ -14,6 +14,7 @@ import ColorSwatch from './ColorSwatch';
 import ItemTagChip from './ItemTagChip';
 import { isItemColor } from '../itemColor';
 import { getItemSizeDisplayName } from '../itemSize';
+import { saveItemWithPhoto } from '../itemStore';
 
 interface PendingItem extends GeminiDetectedItem {
   id: string;
@@ -271,21 +272,20 @@ const CapturePreview: React.FC = () => {
     try {
       const itemsToSave = pendingItems.filter(item => !item.ignored);
       for (const item of itemsToSave) {
-        await db.items.add({
+        await saveItemWithPhoto({
           id: item.id,
           creationTime: Date.now(),
           name: item.name,
           owner: item.owner || 'me',
           description: item.description || '',
           size: normalizeItemSize(item.size),
-          photo: item.croppedPhoto,
           tags: item.tags,
           color: item.color,
           material: item.material,
           weight: item.weight,
           purchaseDate: item.purchaseDate,
           purchasePrice: item.purchasePrice || 0
-          });
+        }, item.croppedPhoto);
       }
       navigate('/');
     } catch (error) {

@@ -65,7 +65,7 @@ const Home = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 pb-24 md:p-8 md:pb-24">
+    <div data-test-id="home-main-block" className="min-h-screen bg-slate-50 p-4 pb-24 md:p-8 md:pb-24">
       <div className="max-w-6xl mx-auto space-y-8">
         <main className="space-y-8">
           <HomeItemList />

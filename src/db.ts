@@ -1,22 +1,26 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { RecognitionModel } from './aiModels'
-import { DEFAULT_ITEM_SIZE, ITEM_SIZES, type ItemSize } from './itemSize'
-const ITEM_SIZE_SET: ReadonlySet<string> = new Set(ITEM_SIZES)
+import type { ItemSize } from './itemSize'
 
 export interface Item {
-  id: string // UUID
+  id: string
   creationTime: number
   name: string
   owner: string
   description: string
   size: ItemSize
-  photo: string // base64 string
   tags: string[]
   color: string
   material: string
   purchaseDate: number
   purchasePrice: number
-  weight?: number // Weight in kg
+  weight?: number
+}
+
+export interface ItemPhoto {
+  itemId: string
+  photo: string
+  updatedAt: number
 }
 
 export interface AiRequestMeta {
@@ -32,58 +36,20 @@ export interface AiRequestMeta {
 
 const db = new Dexie('SaccusDB') as Dexie & {
   items: EntityTable<Item, 'id'>
+  itemPhotos: EntityTable<ItemPhoto, 'itemId'>
   'ai-requests': EntityTable<AiRequestMeta, 'id'>
 }
 
-db.version(1).stores({
-  items: 'id, name, creationTime' // Primary key and indexed fields
-})
-
-db.version(2).stores({
-  items: 'id, name, creationTime',
-  'ai-requests': '++id, timestamp, type',
-})
-
-db.version(3).stores({
+db.version(6).stores({
   items: 'id, name, creationTime, owner',
+  itemPhotos: 'itemId, updatedAt',
   'ai-requests': '++id, timestamp, type',
 }).upgrade(async (transaction) => {
-  await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
-    if (typeof item.owner !== 'string' || item.owner.trim() === '') {
-      item.owner = 'me'
-    }
-  })
-})
-
-db.version(4).stores({
-  items: 'id, name, creationTime, owner',
-  'ai-requests': '++id, timestamp, type',
-}).upgrade(async (transaction) => {
-  await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
-    if (typeof item.owner !== 'string' || item.owner.trim() === '') {
-      item.owner = 'me'
-    }
-    if (typeof item.description !== 'string') {
-      item.description = ''
-    }
-  })
-})
-
-db.version(5).stores({
-  items: 'id, name, creationTime, owner',
-  'ai-requests': '++id, timestamp, type',
-}).upgrade(async (transaction) => {
-  await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
-    if (typeof item.owner !== 'string' || item.owner.trim() === '') {
-      item.owner = 'me'
-    }
-    if (typeof item.description !== 'string') {
-      item.description = ''
-    }
-    if (typeof item.size !== 'string' || !ITEM_SIZE_SET.has(item.size)) {
-      item.size = DEFAULT_ITEM_SIZE
-    }
-  })
+  // This schema intentionally breaks compatibility with the old inline-photo item records.
+  // If an older local DB exists, wipe it so the app starts from a clean state.
+  await transaction.table('items').clear()
+  await transaction.table('itemPhotos').clear()
+  await transaction.table('ai-requests').clear()
 })
 
 export { db }

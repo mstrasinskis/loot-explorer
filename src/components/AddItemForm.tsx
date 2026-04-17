@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
-import { db } from '../db';
 import { useCamera } from '../hooks/useCamera';
 import { resizeImage } from '../utils/imageUtils';
 import { THUMBNAIL_IMAGE_SIZE } from '../constants';
 import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZE_OPTIONS, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
 import ColorDotSelector from './ColorDotSelector';
+import { saveItemWithPhoto } from '../itemStore';
 
 const AddItemForm: React.FC = () => {
   const navigate = useNavigate();
@@ -51,21 +51,21 @@ const AddItemForm: React.FC = () => {
     }
 
     try {
-      await db.items.add({
-        id: uuidv4(),
+      const itemId = uuidv4()
+      await saveItemWithPhoto({
+        id: itemId,
         creationTime: Date.now(),
         name: formData.name,
         owner: formData.owner.trim() || 'me',
         description: formData.description.trim(),
         size: formData.size,
-        photo: formData.photo,
         tags: formData.tags.split(',').map(t => t.trim()).filter(t => t !== ''),
         color: formData.color,
         material: formData.material,
         purchaseDate: new Date(formData.purchaseDate).getTime(),
         purchasePrice: parseFloat(formData.purchasePrice) || 0,
         weight: parseFloat(formData.weight) || undefined
-      });
+      }, formData.photo);
       navigate('/');
     } catch (error) {
       console.error('Save error:', error);

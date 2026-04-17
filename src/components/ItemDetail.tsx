@@ -7,20 +7,22 @@ import ColorSwatch from './ColorSwatch';
 import { getItemSizeDisplayName } from '../itemSize';
 import ItemTagChip from './ItemTagChip';
 import BackLinkButton from './BackLinkButton';
+import { deleteItemWithPhoto } from '../itemStore';
 
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const item = useLiveQuery(() => db.items.get(id || ''));
+  const item = useLiveQuery(async () => (await db.items.get(id || '')) ?? null, [id]);
+  const itemPhoto = useLiveQuery(async () => (await db.itemPhotos.get(id || ''))?.photo ?? null, [id]);
 
   const handleDelete = async () => {
     if (confirm('Are you sure you want to delete this item?')) {
-      await db.items.delete(id || '');
+      await deleteItemWithPhoto(id || '');
       navigate('/');
     }
   };
 
-  if (item === undefined) return <div className="p-8 text-center text-slate-500 font-bold animate-pulse">Loading...</div>;
+  if (item === undefined || itemPhoto === undefined) return <div className="p-8 text-center text-slate-500 font-bold animate-pulse">Loading...</div>;
   if (item === null) return <div className="p-8 text-center text-red-500 font-bold">Item not found</div>;
 
   const realMonthlyCost = calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate);
@@ -52,7 +54,13 @@ const ItemDetail: React.FC = () => {
           {/* Photo */}
           <div className="flex items-center justify-center p-6 min-h-[300px]">
             <div className="w-full max-w-[520px] aspect-square rounded-full overflow-hidden shadow-2xl">
-              <img src={item.photo} alt={item.name} className="w-full h-full object-cover" />
+              {itemPhoto ? (
+                <img src={itemPhoto} alt={item.name} className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center bg-slate-100 text-slate-300">
+                  <span className="text-7xl">📦</span>
+                </div>
+              )}
             </div>
           </div>
 

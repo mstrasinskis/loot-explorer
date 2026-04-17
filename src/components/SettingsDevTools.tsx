@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import { db, type Item } from '../db'
+import { db, type Item, type ItemPhoto } from '../db'
+import { clearAllItemData } from '../itemStore'
 
 type SettingsDevToolsProps = {
   disabled?: boolean
@@ -34,22 +35,43 @@ const SettingsDevTools: React.FC<SettingsDevToolsProps> = ({ disabled = false, o
         setDevStatus('No items to duplicate.')
         return
       }
+      const sourcePhotos = await db.itemPhotos.bulkGet(sourceItems.map((item) => item.id))
+      const photoByItemId = new Map(
+        sourcePhotos
+          .filter((photoRecord): photoRecord is ItemPhoto => photoRecord !== undefined)
+          .map((photoRecord) => [photoRecord.itemId, photoRecord.photo])
+      )
 
       const duplicates: Item[] = []
+      const duplicatePhotos: ItemPhoto[] = []
       let offset = 0
       const baseTime = Date.now()
       for (const sourceItem of sourceItems) {
         for (let i = 0; i < times; i += 1) {
           offset += 1
+          const duplicatedId = generateItemId()
           duplicates.push({
             ...sourceItem,
-            id: generateItemId(),
+            id: duplicatedId,
             creationTime: baseTime + offset,
           })
+          const photo = photoByItemId.get(sourceItem.id)
+          if (photo) {
+            duplicatePhotos.push({
+              itemId: duplicatedId,
+              photo,
+              updatedAt: baseTime + offset,
+            })
+          }
         }
       }
 
-      await db.items.bulkAdd(duplicates)
+      await db.transaction('rw', db.items, db.itemPhotos, async () => {
+        await db.items.bulkAdd(duplicates)
+        if (duplicatePhotos.length > 0) {
+          await db.itemPhotos.bulkAdd(duplicatePhotos)
+        }
+      })
       setDevStatus(`Duplicated ${sourceItems.length} item(s) ${times}x. Added ${duplicates.length} item(s).`)
       if (onDataChanged) {
         await onDataChanged()
@@ -69,7 +91,7 @@ const SettingsDevTools: React.FC<SettingsDevToolsProps> = ({ disabled = false, o
       setDevStatus('Clearing items...')
       setIsDevProcessing(true)
 
-      await db.items.clear()
+      await clearAllItemData()
       setDevStatus('Cleared all items.')
       if (onDataChanged) {
         await onDataChanged()
