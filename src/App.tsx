@@ -8,6 +8,7 @@ import CapturePreview from './components/CapturePreview'
 import ItemDetail from './components/ItemDetail'
 import EditItem from './components/EditItem'
 import HomeItemList from './components/HomeItemList'
+import BackLinkButton from './components/BackLinkButton'
 import { useCamera } from './hooks/useCamera'
 import { fileToDataUrl, resizeImage } from './utils/imageUtils'
 
@@ -149,9 +150,9 @@ function App() {
 }
 
 const SettingsWrapper = () => (
-  <div className="min-h-screen bg-slate-100 p-8">
-    <div className="max-w-4xl mx-auto">
-      <Link data-test-id="settings-back-home-link" to="/" className="text-blue-600 mb-4 inline-block hover:underline">← Back Home</Link>
+  <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+    <div className="max-w-4xl mx-auto space-y-8">
+      <BackLinkButton to="/" testId="settings-back-home-link" />
       <Settings />
     </div>
   </div>

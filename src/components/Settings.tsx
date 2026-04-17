@@ -18,8 +18,8 @@ const Settings: React.FC = () => {
   }, [])
 
   return (
-    <div data-test-id='settings-form-container' className='max-w-md mx-auto bg-white p-6 rounded-xl shadow-md'>
-      <h2 className='text-xl font-bold mb-4'>Settings</h2>
+    <div data-test-id='settings-form-container' className='w-full bg-white p-6 md:p-8 rounded-3xl shadow-xl border border-slate-100'>
+      <h2 className='text-2xl font-black text-slate-900 tracking-tight mb-6'>Settings</h2>
 
       <SettingsConfigSection />
 
