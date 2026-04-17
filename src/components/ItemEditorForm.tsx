@@ -58,7 +58,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
             data-test-id={`${testIdPrefix}-photo-button`}
             className="bg-white/90 hover:bg-white text-slate-900 px-6 py-3 rounded-2xl font-bold text-xs uppercase tracking-widest shadow-xl backdrop-blur-sm transition-all active:scale-95"
           >
-            {formData.photo ? 'Change Photo' : 'Add Photo'}
+            {formData.photo ? 'Replace' : 'Add Photo'}
           </button>
         </div>
       )}
@@ -76,7 +76,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
         <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">Photo</label>
         {photoPreview}
       </div>
-      <div className="w-full max-w-[420px] rounded-2xl border border-slate-200 bg-white/90 p-4 shadow-sm">
+      <div className="w-full max-w-[420px] p-4">
         {colorField}
       </div>
     </div>
@@ -92,7 +92,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
           data-test-id={`${testIdPrefix}-photo-button`}
           className="bg-slate-900 hover:bg-slate-800 text-white px-6 py-3 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50"
         >
-          {formData.photo ? 'Change Photo' : 'Add Photo'}
+          {formData.photo ? 'Replace' : 'Add Photo'}
         </button>
       </div>
     </div>
