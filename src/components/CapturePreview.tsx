@@ -367,10 +367,23 @@ const CapturePreview: React.FC = () => {
             <div className="w-24 h-24 rounded-full overflow-hidden flex-shrink-0 bg-slate-50 border border-slate-100">
               <img src={item.croppedPhoto} alt={item.name} className="w-full h-full object-cover" />
             </div>
-            <div className="flex-1 min-w-0 py-1">
-              <div className="flex items-center gap-2">
-                <ColorSwatch color={item.color} className="h-3.5 w-3.5 shrink-0" />
-                <h3 className={`min-w-0 truncate font-bold text-slate-900 ${item.ignored ? 'line-through' : ''}`}>{item.name}</h3>
+            <div className="flex-1 min-w-0 py-1 space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <ColorSwatch color={item.color} className="h-3.5 w-3.5 shrink-0" />
+                  <h3 className={`min-w-0 truncate font-bold text-slate-900 ${item.ignored ? 'line-through' : ''}`}>{item.name}</h3>
+                </div>
+                <button 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleIgnore(item.id);
+                  }}
+                  className={`shrink-0 rounded-2xl px-4 py-2 transition-all active:scale-90 font-bold text-xs ${
+                    item.ignored ? 'bg-blue-600 text-white shadow-lg shadow-blue-100' : 'bg-slate-50 text-slate-400 hover:bg-red-50 hover:text-red-500'
+                  }`}
+                >
+                  {item.ignored ? 'KEEP' : 'IGNORE'}
+                </button>
               </div>
               {item.description && (
                 <p className={`text-[11px] text-slate-600 leading-snug line-clamp-2 ${item.ignored ? 'line-through' : ''}`}>
@@ -390,17 +403,6 @@ const CapturePreview: React.FC = () => {
                 </div>
               )}
             </div>
-            <button 
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleIgnore(item.id);
-              }}
-              className={`self-center px-4 py-2 rounded-2xl transition-all active:scale-90 font-bold text-xs ${
-                item.ignored ? 'bg-blue-600 text-white shadow-lg shadow-blue-100' : 'bg-slate-50 text-slate-400 hover:bg-red-50 hover:text-red-500'
-              }`}
-            >
-              {item.ignored ? 'KEEP' : 'IGNORE'}
-            </button>
           </div>
         ))}
 
