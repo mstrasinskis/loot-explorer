@@ -236,6 +236,12 @@ const CapturePreview: React.FC = () => {
     ));
   };
 
+  const updatePendingItem = (id: string, updates: Partial<PendingItem>) => {
+    setPendingItems(prev => prev.map(item =>
+      item.id === id ? { ...item, ...updates } : item
+    ));
+  };
+
   const openEditor = (item: PendingItem) => {
     const nextFormData: ItemFormData = {
       name: item.name,
@@ -413,7 +419,7 @@ const CapturePreview: React.FC = () => {
             </div>
           ))}
         </div>
-        <div className="absolute bottom-4 left-4 bg-black/60 backdrop-blur-md px-4 py-2 rounded-full text-white text-[10px] font-bold uppercase tracking-widest">
+        <div className="absolute bottom-4 left-4 bg-black/40 backdrop-blur-md px-4 py-2 rounded-full text-white text-[8px] uppercase tracking-widest">
           <div>Tokens used: {totalTokens}</div>
           <div data-test-id="capture-total-cost">Price: {formatCurrencty(totalCostCents)}</div>
         </div>
@@ -466,6 +472,41 @@ const CapturePreview: React.FC = () => {
                 <p className={`text-[11px] text-slate-600 leading-snug line-clamp-2 ${item.ignored ? 'line-through' : ''}`}>
                   {item.description}
                 </p>
+              )}
+              {!item.ignored && (
+                <div className="grid gap-2 sm:grid-cols-2" onClick={(e) => e.stopPropagation()}>
+                  <label className="space-y-1">
+                    <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-400">Price</span>
+                    <input
+                      type="number"
+                      step="0.01"
+                      inputMode="decimal"
+                      data-test-id={`capture-item-price-input-${index + 1}`}
+                      value={Number.isFinite(item.purchasePrice) ? item.purchasePrice.toString() : ''}
+                      onChange={(e) => {
+                        updatePendingItem(item.id, {
+                          purchasePrice: parseFloat(e.target.value) || 0,
+                        });
+                      }}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-400">Purchase date</span>
+                    <input
+                      type="date"
+                      data-test-id={`capture-item-purchase-date-input-${index + 1}`}
+                      value={toDateInputValue(item.purchaseDate)}
+                      onChange={(e) => {
+                        const nextPurchaseDate = new Date(e.target.value).getTime();
+                        if (!Number.isNaN(nextPurchaseDate)) {
+                          updatePendingItem(item.id, { purchaseDate: nextPurchaseDate });
+                        }
+                      }}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white"
+                    />
+                  </label>
+                </div>
               )}
               <div className="mb-2 flex flex-wrap gap-1">
                 {item.tags.map((tag) => (

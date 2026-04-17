@@ -99,24 +99,30 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId('capture-photo-overlay-number-1')).toHaveCSS('background-color', 'rgb(15, 23, 42)');
     await expect(page.getByTestId('capture-item-index-1')).toHaveCSS('background-color', 'rgb(15, 23, 42)');
 
-    await expect(page.locator('[data-test-id^="capture-item-price-input-"]')).toHaveCount(0);
-    await expect(page.locator('[data-test-id^="capture-item-purchase-date-input-"]')).toHaveCount(0);
+    await expect(page.getByTestId('capture-item-price-input-1')).toHaveValue('79.5');
+    await expect(page.getByTestId('capture-item-purchase-date-input-1')).toHaveValue(/\d{4}-\d{2}-\d{2}/);
+    await page.getByTestId('capture-item-price-input-1').fill('88.88');
+    await page.getByTestId('capture-item-purchase-date-input-1').fill('2026-04-10');
+    await expect(page.getByTestId('capture-item-price-input-1')).toHaveValue('88.88');
+    await expect(page.getByTestId('capture-item-purchase-date-input-1')).toHaveValue('2026-04-10');
+
+    await page.getByTestId('capture-photo-overlay-number-1').click();
+    await expect(page.getByTestId('capture-item-price-input-1')).toHaveCount(0);
+    await expect(page.getByTestId('capture-item-purchase-date-input-1')).toHaveCount(0);
+    await page.getByTestId('capture-photo-overlay-number-1').click();
+    await expect(page.getByTestId('capture-item-price-input-1')).toHaveValue('88.88');
+    await expect(page.getByTestId('capture-item-purchase-date-input-1')).toHaveValue('2026-04-10');
 
     await page.getByRole('heading', { name: recognizedItemName }).first().click();
     await expect(page.getByTestId('capture-item-edit-form')).toBeVisible();
     await expect(page.getByTestId('capture-item-edit-save-button')).toBeDisabled();
-    await expect(page.getByTestId('capture-item-edit-price-input')).toHaveValue('79.5');
-    await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveValue(/\d{4}-\d{2}-\d{2}/);
-    await page.getByTestId('capture-item-edit-price-input').fill('88.88');
-    await page.getByTestId('capture-item-edit-purchase-date-input').fill('2026-04-10');
+    await expect(page.getByTestId('capture-item-edit-price-input')).toHaveValue('88.88');
+    await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveValue('2026-04-10');
+    await page.getByTestId('capture-item-edit-price-input').fill('91.11');
+    await page.getByTestId('capture-item-edit-purchase-date-input').fill('2026-04-11');
     await expect(page.getByTestId('capture-item-edit-save-button')).toBeEnabled();
     await page.getByTestId('capture-item-edit-save-button').click();
     await expect(page.getByTestId('capture-item-edit-form')).toHaveCount(0);
-
-    await page.getByTestId('capture-photo-overlay-number-1').click();
-    await expect(page.getByRole('button', { name: 'KEEP' }).first()).toBeVisible();
-    await page.getByTestId('capture-photo-overlay-number-1').click();
-    await expect(page.getByRole('button', { name: 'IGNORE' }).first()).toBeVisible();
 
     await page.getByRole('button', { name: 'IGNORE' }).first().click();
     await expect(page.getByRole('button', { name: 'KEEP' }).first()).toBeVisible();
@@ -125,8 +131,8 @@ test.describe('photo add flow', () => {
 
     await page.getByRole('heading', { name: recognizedItemName }).first().click();
     await expect(page.getByTestId('capture-item-edit-form')).toBeVisible();
-    await expect(page.getByTestId('capture-item-edit-price-input')).toHaveValue('88.88');
-    await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveValue('2026-04-10');
+    await expect(page.getByTestId('capture-item-edit-price-input')).toHaveValue('91.11');
+    await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveValue('2026-04-11');
     await page.getByTestId('capture-item-edit-back-link').click();
     await expect(page.getByTestId('capture-item-edit-form')).toHaveCount(0);
 
@@ -136,7 +142,7 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId(/item-name-/).filter({ hasText: recognizedItemName })).toHaveCount(1);
     await expect(page.getByTestId(/item-color-/).filter({ hasText: 'black' })).toHaveCount(1);
     await expect(page.getByTestId(/item-size-/).filter({ hasText: getItemSizeDisplayName('L') })).toHaveCount(1);
-    await expect(page.getByTestId(/item-price-/).filter({ hasText: '$88.88' })).toHaveCount(1);
+    await expect(page.getByTestId(/item-price-/).filter({ hasText: '$91.11' })).toHaveCount(1);
     await expect(page.getByTestId(/item-weight-/).filter({ hasText: '0.95 kg' })).toHaveCount(1);
   });
 
