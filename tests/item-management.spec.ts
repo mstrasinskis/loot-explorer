@@ -41,7 +41,9 @@ test.describe('item management flows', () => {
     await page.getByTestId('edit-item-link').click();
 
     await expect(page.getByTestId('edit-item-form')).toBeVisible();
+    await expect(page.getByTestId('edit-item-save-button')).toBeDisabled();
     await page.getByTestId('edit-item-name-input').fill(edited.name);
+    await expect(page.getByTestId('edit-item-save-button')).toBeEnabled();
     await page.getByTestId('edit-item-owner-input').fill(edited.owner);
     await page.getByTestId('edit-item-description-input').fill(edited.description);
     await page.getByTestId('edit-item-size-select').selectOption(edited.size);

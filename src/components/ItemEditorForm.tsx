@@ -11,6 +11,7 @@ interface ItemEditorFormProps {
   submitLabel: string;
   testIdPrefix?: string;
   layout?: 'stacked' | 'split';
+  showSubmitButton?: boolean;
 }
 
 const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
@@ -22,6 +23,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   submitLabel,
   testIdPrefix = 'edit-item',
   layout = 'stacked',
+  showSubmitButton = true,
 }) => {
   const isSplitLayout = layout === 'split';
 
@@ -206,18 +208,21 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
         </div>
       </div>
 
-      <button
-        type="submit"
-        data-test-id={`${testIdPrefix}-save-button`}
-        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-5 rounded-3xl shadow-xl shadow-blue-100 transition-all active:scale-[0.98] uppercase tracking-widest"
-      >
-        {submitLabel}
-      </button>
+      {showSubmitButton && (
+        <button
+          type="submit"
+          data-test-id={`${testIdPrefix}-save-button`}
+          className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-5 rounded-3xl shadow-xl shadow-blue-100 transition-all active:scale-[0.98] uppercase tracking-widest"
+        >
+          {submitLabel}
+        </button>
+      )}
     </>
   );
 
   return (
     <form
+      id={`${testIdPrefix}-form`}
       data-test-id={`${testIdPrefix}-form`}
       onSubmit={onSubmit}
       className={
