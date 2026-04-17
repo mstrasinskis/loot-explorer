@@ -6,6 +6,7 @@ import { calculateRealMonthlyCost } from '../utils/itemCostUtils';
 import ColorSwatch from './ColorSwatch';
 import { getItemSizeDisplayName } from '../itemSize';
 import ItemTagChip from './ItemTagChip';
+import BackLinkButton from './BackLinkButton';
 
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -27,9 +28,7 @@ const ItemDetail: React.FC = () => {
   return (
     <div data-test-id="item-detail-page" className="max-w-4xl mx-auto p-4 md:p-8 space-y-8">
       <div className="flex justify-between items-center">
-        <Link to="/" data-test-id="back-to-collection-link" className="text-blue-600 font-bold flex items-center gap-2 hover:underline">
-          <span>←</span> Back to Collection
-        </Link>
+        <BackLinkButton to="/" testId="back-to-collection-link" />
         <div className="flex gap-3">
           <Link 
             to={`/edit/${item.id}`}

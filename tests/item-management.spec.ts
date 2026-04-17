@@ -68,7 +68,7 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('edit-item-owner-input')).toHaveValue(edited.owner);
     await expect(page.getByTestId('edit-item-description-input')).toHaveValue(edited.description);
     await expect(page.getByTestId('edit-item-size-select')).toHaveValue(edited.size);
-    await page.getByTestId('edit-item-cancel-link').click();
+    await page.getByTestId('edit-item-back-link').click();
 
     await page.goto('/');
     await expect(page.getByTestId(/item-name-/).filter({ hasText: edited.name })).toHaveCount(1);
@@ -119,7 +119,7 @@ test.describe('item management flows', () => {
     await page.getByTestId('edit-item-purchase-date-input').fill(edited.purchaseDate);
     await page.getByTestId('edit-item-price-input').fill(edited.purchasePrice);
     await page.getByTestId('edit-item-weight-input').fill(edited.weight);
-    await page.getByTestId('edit-item-cancel-link').click();
+    await page.getByTestId('edit-item-back-link').click();
 
     await expect(page).toHaveURL(/\/item\//);
     await expect(page.getByTestId('item-detail-name')).toHaveText(initial.name);

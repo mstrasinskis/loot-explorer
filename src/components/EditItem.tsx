@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { useCamera } from '../hooks/useCamera';
@@ -8,6 +8,7 @@ import { THUMBNAIL_IMAGE_SIZE } from '../constants';
 import ItemEditorForm from './ItemEditorForm';
 import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZES, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
 import { isItemColor } from '../itemColor';
+import BackLinkButton from './BackLinkButton';
 
 const isItemMaterial = (value: string): value is ItemMaterial => {
   return (ITEM_MATERIALS as readonly string[]).includes(value);
@@ -112,16 +113,9 @@ const EditItem: React.FC = () => {
 
   return (
     <div data-test-id="edit-item-page" className="max-w-4xl mx-auto p-4 md:p-8 space-y-8">
-      <div className="flex justify-between items-start gap-4">
-        <div className="space-y-2">
-          <Link
-            to={`/item/${id}`}
-            className="text-blue-600 font-bold flex items-center gap-2 hover:underline"
-          >
-            <span>←</span> Back to Item
-          </Link>
-        </div>
-        <div className="flex gap-3">
+      <div className="flex justify-between items-center gap-4">
+        <BackLinkButton to={`/item/${id}`} testId="edit-item-back-link" />
+        <div>
           <button
             type="submit"
             form="edit-item-form"
@@ -131,13 +125,6 @@ const EditItem: React.FC = () => {
           >
             Save Changes
           </button>
-          <Link
-            data-test-id="edit-item-cancel-link"
-            to={`/item/${id}`}
-            className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 px-6 rounded-xl transition-all"
-          >
-            Cancel
-          </Link>
         </div>
       </div>
 
