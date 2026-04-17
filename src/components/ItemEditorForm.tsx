@@ -10,6 +10,7 @@ interface ItemEditorFormProps {
   onSubmit: (e: React.FormEvent) => void;
   submitLabel: string;
   testIdPrefix?: string;
+  layout?: 'stacked' | 'split';
 }
 
 const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
@@ -20,40 +21,67 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   onSubmit,
   submitLabel,
   testIdPrefix = 'edit-item',
+  layout = 'stacked',
 }) => {
-  return (
-    <form
-      data-test-id={`${testIdPrefix}-form`}
-      onSubmit={onSubmit}
-      className="bg-white p-8 rounded-3xl shadow-xl border border-slate-100 space-y-6"
-    >
-      <div className="space-y-3">
-        <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">Item Photo</label>
-        <div className="flex items-end gap-6">
-          <div className="w-32 h-32 bg-slate-50 rounded-full overflow-hidden border-2 border-slate-100 shadow-inner flex items-center justify-center relative group">
-            {formData.photo ? (
-              <img src={formData.photo} alt="Preview" className="w-full h-full object-cover transition-transform group-hover:scale-110" />
-            ) : (
-              <span className="text-4xl">📷</span>
-            )}
-            {isProcessingPhoto && (
-              <div className="absolute inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center">
-                <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-              </div>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={onCapturePhoto}
-            disabled={isProcessingPhoto}
-            data-test-id={`${testIdPrefix}-photo-button`}
-            className="bg-slate-900 hover:bg-slate-800 text-white px-6 py-3 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50"
-          >
-            {formData.photo ? 'Change Photo' : 'Add Photo'}
-          </button>
-        </div>
-      </div>
+  const isSplitLayout = layout === 'split';
 
+  const photoPreview = (
+    <div
+      className={
+        isSplitLayout
+          ? 'w-full max-w-[420px] aspect-square bg-slate-100 rounded-full overflow-hidden border border-slate-100 shadow-2xl flex items-center justify-center relative group'
+          : 'w-32 h-32 bg-slate-50 rounded-full overflow-hidden border-2 border-slate-100 shadow-inner flex items-center justify-center relative group'
+      }
+    >
+      {formData.photo ? (
+        <img src={formData.photo} alt="Preview" className="w-full h-full object-cover transition-transform group-hover:scale-110" />
+      ) : (
+        <span className={isSplitLayout ? 'text-6xl' : 'text-4xl'}>📷</span>
+      )}
+      {isProcessingPhoto && (
+        <div className="absolute inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center">
+          <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+        </div>
+      )}
+    </div>
+  );
+
+  const photoSection = isSplitLayout ? (
+    <div className="flex h-full min-h-[320px] flex-col items-center justify-center gap-6 bg-slate-50/40 p-6 md:p-8">
+      <div className="space-y-4 text-center">
+        <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">Item Photo</label>
+        {photoPreview}
+      </div>
+      <button
+        type="button"
+        onClick={onCapturePhoto}
+        disabled={isProcessingPhoto}
+        data-test-id={`${testIdPrefix}-photo-button`}
+        className="bg-slate-900 hover:bg-slate-800 text-white px-6 py-3 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50 min-w-[12rem]"
+      >
+        {formData.photo ? 'Change Photo' : 'Add Photo'}
+      </button>
+    </div>
+  ) : (
+    <div className="space-y-3">
+      <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">Item Photo</label>
+      <div className="flex items-end gap-6">
+        {photoPreview}
+        <button
+          type="button"
+          onClick={onCapturePhoto}
+          disabled={isProcessingPhoto}
+          data-test-id={`${testIdPrefix}-photo-button`}
+          className="bg-slate-900 hover:bg-slate-800 text-white px-6 py-3 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50"
+        >
+          {formData.photo ? 'Change Photo' : 'Add Photo'}
+        </button>
+      </div>
+    </div>
+  );
+
+  const formFields = (
+    <>
       <div>
         <ColorDotSelector
           label="Color"
@@ -135,7 +163,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
         </select>
       </div>
 
-      <div className="grid grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
         <div className="col-span-1">
           <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Weight (kg)</label>
           <input
@@ -177,6 +205,34 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
       >
         {submitLabel}
       </button>
+    </>
+  );
+
+  return (
+    <form
+      data-test-id={`${testIdPrefix}-form`}
+      onSubmit={onSubmit}
+      className={
+        isSplitLayout
+          ? 'bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden'
+          : 'bg-white p-8 rounded-3xl shadow-xl border border-slate-100 space-y-6'
+      }
+    >
+      {isSplitLayout ? (
+        <div className="grid md:grid-cols-2 gap-0">
+          <div className="border-b md:border-b-0 md:border-r border-slate-100">
+            {photoSection}
+          </div>
+          <div className="p-8 space-y-6">
+            {formFields}
+          </div>
+        </div>
+      ) : (
+        <>
+          {photoSection}
+          {formFields}
+        </>
+      )}
     </form>
   );
 };
