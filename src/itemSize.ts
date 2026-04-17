@@ -5,11 +5,11 @@ export type ItemSize = (typeof ITEM_SIZES)[number]
 export const DEFAULT_ITEM_SIZE: ItemSize = 'M'
 
 export const ITEM_SIZE_DISPLAY_NAMES: Readonly<Record<ItemSize, string>> = {
-  XS: 'Extra Small',
+  XS: 'Tiny',
   S: 'Small',
   M: 'Medium',
   L: 'Large',
-  XL: 'Extra Large',
+  XL: 'Massive',
 }
 
 const ITEM_SIZE_SET: ReadonlySet<string> = new Set(ITEM_SIZES)
