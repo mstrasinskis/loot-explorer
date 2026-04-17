@@ -9,8 +9,8 @@ import ItemDetail from './components/ItemDetail'
 import EditItem from './components/EditItem'
 import HomeItemList from './components/HomeItemList'
 import BackLinkButton from './components/BackLinkButton'
-import OfflineStatusBanner from './components/OfflineStatusBanner'
 import { useCamera } from './hooks/useCamera'
+import { useNetworkStatus } from './hooks/useNetworkStatus'
 import { fileToDataUrl, resizeImage } from './utils/imageUtils'
 
 const queryClient = new QueryClient()
@@ -20,6 +20,7 @@ const SCROLL_TOP_BUTTON_THRESHOLD = 320
 const Home = () => {
   const navigate = useNavigate()
   const { capturePhoto } = useCamera()
+  const isOnline = useNetworkStatus()
   const [isBottomBarVisible, setIsBottomBarVisible] = useState(true)
   const [isScrollTopButtonVisible, setIsScrollTopButtonVisible] = useState(false)
   const lastScrollYRef = useRef(0)
@@ -84,9 +85,10 @@ const Home = () => {
         <div className="rounded-full border border-slate-200 bg-white/95 backdrop-blur-sm shadow-lg p-1.5 flex items-center gap-1.5">
           <button
             onClick={handleStartCapture}
+            disabled={!isOnline}
             title="Add by Photo"
             aria-label="Add by Photo"
-            className="h-10 w-10 bg-blue-600 hover:bg-blue-700 text-white rounded-full transition-all active:scale-95 flex items-center justify-center"
+            className="h-10 w-10 bg-blue-600 hover:bg-blue-700 text-white rounded-full transition-all active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed disabled:hover:bg-slate-200 disabled:active:scale-100 flex items-center justify-center"
           >
             <CameraIcon className="h-5 w-5" aria-hidden="true" />
           </button>
@@ -137,7 +139,6 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <Router>
-        <OfflineStatusBanner />
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/settings" element={<SettingsWrapper />} />

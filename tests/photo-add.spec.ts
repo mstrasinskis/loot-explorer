@@ -71,19 +71,12 @@ const uploadPhotoViaCameraButton = async (page: Page) => {
 };
 
 test.describe('photo add flow', () => {
-  test('shows an offline recovery message when photo analysis cannot run', async ({ page }) => {
+  test('disables photo capture on the home page when offline', async ({ page }) => {
     await page.goto('/');
     await page.context().setOffline(true);
 
-    await uploadPhotoViaCameraButton(page);
-
-    await expect(page.getByTestId('offline-banner')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Review Items' })).toBeVisible();
-    await expect(page.getByTestId('capture-analysis-error')).toContainText(
-      'You are offline. Saved items remain available, but photo analysis needs an internet connection.',
-    );
-    await expect(page.getByTestId('capture-retry-analysis-button')).toBeVisible();
-    await expect(page.getByRole('button', { name: /Add 0 Items/i })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /Add by Photo/i })).toBeDisabled();
+    await expect(page).toHaveURL('/');
   });
 
   test('adds an item by photo using AI recognition result', async ({ page }) => {

@@ -33,8 +33,6 @@ interface CaptureLocationState {
   sourcePhoto?: string;
 }
 
-const OFFLINE_ANALYSIS_MESSAGE = 'You are offline. Saved items remain available, but photo analysis needs an internet connection.'
-
 const isItemMaterial = (value: string): value is ItemMaterial => {
   return (ITEM_MATERIALS as readonly string[]).includes(value);
 };
@@ -167,10 +165,6 @@ const CapturePreview: React.FC = () => {
       setIsAnalyzing(true);
       setAnalysisError(null);
 
-      if (!navigator.onLine) {
-        throw new Error(OFFLINE_ANALYSIS_MESSAGE);
-      }
-
       const result = await analyzeImage(analysisPhoto);
       setTotalTokens(result.totalTokenCount);
       setTotalCostCents(result.totalCents);
@@ -234,9 +228,7 @@ const CapturePreview: React.FC = () => {
       setPendingItems(items);
     } catch (error) {
       console.error('Analysis error:', error);
-      const message = error instanceof Error ? error.message : 'Failed to analyze photo.'
-      const normalizedMessage = navigator.onLine ? message : OFFLINE_ANALYSIS_MESSAGE
-      setAnalysisError(normalizedMessage);
+      setAnalysisError('Failed to analyze photo.');
     } finally {
       setIsAnalyzing(false);
     }
