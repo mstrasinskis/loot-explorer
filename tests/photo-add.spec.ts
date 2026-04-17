@@ -113,6 +113,11 @@ test.describe('photo add flow', () => {
     await page.getByTestId('capture-item-edit-save-button').click();
     await expect(page.getByTestId('capture-item-edit-form')).toHaveCount(0);
 
+    await page.getByTestId('capture-photo-overlay-number-1').click();
+    await expect(page.getByRole('button', { name: 'KEEP' }).first()).toBeVisible();
+    await page.getByTestId('capture-photo-overlay-number-1').click();
+    await expect(page.getByRole('button', { name: 'IGNORE' }).first()).toBeVisible();
+
     await page.getByRole('button', { name: 'IGNORE' }).first().click();
     await expect(page.getByRole('button', { name: 'KEEP' }).first()).toBeVisible();
     await page.getByRole('button', { name: 'KEEP' }).first().click();

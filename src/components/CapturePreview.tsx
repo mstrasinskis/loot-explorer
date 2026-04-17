@@ -393,16 +393,23 @@ const CapturePreview: React.FC = () => {
               className={`absolute rounded-2xl border-2 border-dashed ${item.ignored ? 'border-slate-300/70 opacity-40' : 'border-white/90'} bg-black/10`}
               style={getDetectionBoxStyle(item.box_2d)}
             >
-              <div
+              <button
+                type="button"
                 data-test-id={`capture-photo-overlay-number-${index + 1}`}
-                className="absolute left-0 top-0 z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 text-[11px] font-black shadow-lg shadow-black/10"
+                aria-label={`${item.ignored ? 'Keep' : 'Ignore'} item ${index + 1}`}
+                title={`${item.ignored ? 'Keep' : 'Ignore'} item ${index + 1}`}
+                onClick={e => {
+                  e.stopPropagation();
+                  toggleIgnore(item.id);
+                }}
+                className="pointer-events-auto absolute left-0 top-0 z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 text-[11px] font-black shadow-lg shadow-black/10 transition-transform active:scale-95"
                 style={{
                   ...getItemIndexBadgeStyle(item.color),
                   transform: ITEM_BADGE_CORNER_TRANSLATE,
                 }}
               >
                 {index + 1}
-              </div>
+              </button>
             </div>
           ))}
         </div>
