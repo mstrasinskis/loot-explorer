@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { createItemManually } from './utils/item-utils'
-import { DEFAULT_ITEM_SIZE } from '../src/itemSize'
+import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../src/itemSize'
 
 const expectVisibleByName = async (page: Page, name: string, visible: boolean) => {
   const locator = page.getByTestId(/item-name-/).filter({ hasText: name })
@@ -53,6 +53,7 @@ test.describe('home search', () => {
       'rose gold',
       'ceramic',
       'xl',
+      getItemSizeDisplayName('XL'),
     ]
 
     for (const query of alphaQueries) {

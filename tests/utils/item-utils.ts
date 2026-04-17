@@ -1,5 +1,5 @@
 import { expect, Page } from '@playwright/test';
-import { DEFAULT_ITEM_SIZE } from '../../src/itemSize';
+import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../../src/itemSize';
 
 export type ItemInput = {
   name: string;
@@ -46,7 +46,9 @@ export const createItemManually = async (page: Page, item: ItemInput) => {
   }
 
   await expect(page.getByTestId(`item-color-${itemId}`)).toHaveAttribute('aria-label', item.color);
-  await expect(page.getByTestId(/item-size-/).filter({ hasText: item.size ?? DEFAULT_ITEM_SIZE })).toHaveCount(1);
+  await expect(page.getByTestId(/item-size-/).filter({
+    hasText: getItemSizeDisplayName(item.size ?? DEFAULT_ITEM_SIZE),
+  })).toHaveCount(1);
   await expect(page.getByTestId(/item-price-/).filter({ hasText: `$${Number(item.purchasePrice).toFixed(2)}` })).toHaveCount(1);
   await expect(page.getByTestId(/item-weight-/).filter({ hasText: `${Number(item.weight)} kg` })).toHaveCount(1);
 };

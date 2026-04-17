@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createItemManually } from './utils/item-utils';
-import { DEFAULT_ITEM_SIZE } from '../src/itemSize';
+import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../src/itemSize';
 
 const toTestIdPart = (value: string): string => (
   value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
@@ -57,7 +57,7 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('item-detail-name')).toHaveText(edited.name);
     await expect(page.getByTestId('item-detail-tags')).toContainText('urban');
     await expect(page.getByTestId('item-detail-color')).toHaveAttribute('aria-label', edited.color);
-    await expect(page.getByTestId('item-detail-size')).toHaveText(edited.size);
+    await expect(page.getByTestId('item-detail-size')).toHaveText(getItemSizeDisplayName(edited.size));
     await expect(page.getByTestId('item-detail-material')).toHaveText(edited.material);
     await expect(page.getByTestId('item-detail-weight')).toHaveText(`${Number(edited.weight)} kg`);
     await expect(page.getByTestId('item-detail-price')).toHaveText(`$${Number(edited.purchasePrice).toFixed(2)}`);
@@ -123,7 +123,7 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('item-detail-name')).toHaveText(initial.name);
     await expect(page.getByTestId('item-detail-tags')).toContainText('electronics');
     await expect(page.getByTestId('item-detail-color')).toHaveAttribute('aria-label', initial.color);
-    await expect(page.getByTestId('item-detail-size')).toHaveText(initial.size);
+    await expect(page.getByTestId('item-detail-size')).toHaveText(getItemSizeDisplayName(initial.size));
     await expect(page.getByTestId('item-detail-material')).toHaveText(initial.material);
     await expect(page.getByTestId('item-detail-weight')).toHaveText(`${Number(initial.weight)} kg`);
     await expect(page.getByTestId('item-detail-price')).toHaveText(`$${Number(initial.purchasePrice).toFixed(2)}`);

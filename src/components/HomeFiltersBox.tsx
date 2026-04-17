@@ -2,7 +2,7 @@ import React from 'react'
 import { FunnelIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { Item } from '../db'
 import { ITEM_SIZE_OPTIONS } from './itemFormSchema'
-import { ITEM_SIZES, type ItemSize } from '../itemSize'
+import { getItemSizeDisplayName, ITEM_SIZES, type ItemSize } from '../itemSize'
 import { useHomeFiltersStore } from '../store'
 import ColorSwatch from './ColorSwatch'
 import { ITEM_COLORS, isItemColor, toColorTestIdPart, type ItemColor } from '../itemColor'
@@ -406,7 +406,7 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
                         <FilterButton
                           key={size}
                           selected={selectedSizes.has(size)}
-                          label={size}
+                          label={getItemSizeDisplayName(size)}
                           count={sizeCounts.get(size) ?? 0}
                           title={sizeTitleByValue.get(size)}
                           testId={`filter-size-${toFilterTestIdPart(size)}`}

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createItemManually } from './utils/item-utils';
-import { DEFAULT_ITEM_SIZE } from '../src/itemSize';
+import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../src/itemSize';
 
 const PHOTO_BUFFER = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+9asAAAAASUVORK5CYII=',
@@ -115,7 +115,7 @@ test.describe('photo add flow', () => {
     await expect(page).toHaveURL('/');
     await expect(page.getByTestId(/item-name-/).filter({ hasText: recognizedItemName })).toHaveCount(1);
     await expect(page.getByTestId(/item-color-/).filter({ hasText: 'black' })).toHaveCount(1);
-    await expect(page.getByTestId(/item-size-/).filter({ hasText: 'L' })).toHaveCount(1);
+    await expect(page.getByTestId(/item-size-/).filter({ hasText: getItemSizeDisplayName('L') })).toHaveCount(1);
     await expect(page.getByTestId(/item-price-/).filter({ hasText: '$88.88' })).toHaveCount(1);
     await expect(page.getByTestId(/item-weight-/).filter({ hasText: '0.95 kg' })).toHaveCount(1);
   });

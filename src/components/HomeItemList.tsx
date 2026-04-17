@@ -2,7 +2,12 @@ import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type Item } from '../db'
-import { ITEM_SIZES, type ItemSize } from '../itemSize'
+import {
+  ITEM_SIZES,
+  getItemSizeDisplayName,
+  getItemSizeSearchTerms,
+  type ItemSize,
+} from '../itemSize'
 import { useHomeFiltersStore } from '../store'
 import HomeFiltersBox from './HomeFiltersBox'
 import { calculateRealMonthlyCost } from '../utils/itemCostUtils'
@@ -62,7 +67,7 @@ const buildItemSearchText = (item: Item): string => {
     item.name,
     item.owner,
     item.description,
-    item.size,
+    ...getItemSizeSearchTerms(item.size),
     item.tags.join(' '),
     normalizeItemColor(item.color),
     item.material,
@@ -376,7 +381,9 @@ const HomeItemList: React.FC = () => {
               <div className="grid grid-cols-2 gap-y-1 gap-x-2 text-[10px] border-t border-slate-50 pt-2">
                 <div className="flex flex-col">
                   <span className="text-slate-400 font-medium uppercase tracking-tighter">Size</span>
-                  <span data-test-id={`item-size-${item.id}`} className="text-slate-700 font-semibold truncate">{item.size || 'N/A'}</span>
+                  <span data-test-id={`item-size-${item.id}`} className="text-slate-700 font-semibold truncate">
+                    {item.size ? getItemSizeDisplayName(item.size) : 'N/A'}
+                  </span>
                 </div>
                 <div className="flex flex-col">
                   <span className="text-slate-400 font-medium uppercase tracking-tighter">Material</span>
