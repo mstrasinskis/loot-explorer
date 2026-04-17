@@ -33,6 +33,15 @@ const HOME_THUMBNAIL_SCALE_BY_SIZE: Record<ItemSize, number> = {
 }
 
 const DEFAULT_HOME_THUMBNAIL_SCALE = HOME_THUMBNAIL_SCALE_BY_SIZE.M
+// Keep thresholds declarative; selection logic below picks the highest matching ratio,
+// so this list does not depend on declaration order.
+const VISIBLE_ITEMS_RATIO_LABELS = [
+  { minRatio: 1, label: 'All stuff' },
+  { minRatio: 0.75, label: 'Most stuff' },
+  { minRatio: 0.4, label: 'Some stuff' },
+  { minRatio: 0.000001, label: 'A little' },
+  { minRatio: 0, label: 'Nothing' },
+] as const
 
 const getHomeThumbnailScale = (size: unknown): number => {
   if (typeof size !== 'string') {
@@ -53,6 +62,26 @@ const compareNumbers = (left: number, right: number): number => {
   }
 
   return left < right ? -1 : 1
+}
+
+const getVisibleItemsLabel = (visibleCount: number, totalCount: number): string => {
+  const visibleRatio = totalCount === 0 ? 0 : visibleCount / totalCount
+  const matchingLabel = VISIBLE_ITEMS_RATIO_LABELS.reduce<(typeof VISIBLE_ITEMS_RATIO_LABELS)[number] | null>(
+    (bestMatch, currentMatch) => {
+      if (visibleRatio < currentMatch.minRatio) {
+        return bestMatch
+      }
+
+      if (!bestMatch || currentMatch.minRatio > bestMatch.minRatio) {
+        return currentMatch
+      }
+
+      return bestMatch
+    },
+    null
+  )
+
+  return matchingLabel?.label ?? 'Nothing'
 }
 
 const buildItemSearchText = (item: Item): string => {
@@ -130,6 +159,10 @@ const HomeItemList: React.FC = () => {
   const sourceItems = items ?? []
   const totalItemsCount = sourceItems.length
   const visibleItemsCount = searchFilteredItems.length
+  const visibleItemsLabel = React.useMemo(
+    () => getVisibleItemsLabel(visibleItemsCount, totalItemsCount),
+    [visibleItemsCount, totalItemsCount]
+  )
   const monthlyCostById = React.useMemo(() => {
     return new Map(
       searchFilteredItems.map((item) => [
@@ -266,6 +299,7 @@ const HomeItemList: React.FC = () => {
       <div className="flex justify-between items-center gap-3">
         <div className="flex items-baseline gap-2">
           <span data-test-id="filters-summary" className="text-sm font-medium text-slate-400">
+            <span className="text-slate-500">{visibleItemsLabel}</span>{' '}
             {visibleItemsCount}/{totalItemsCount}
           </span>
         </div>

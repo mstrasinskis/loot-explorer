@@ -48,6 +48,7 @@ test.describe('home item filters', () => {
     await expect(filterToggle).toContainText('Filters')
     await expect(filterToggle).toHaveText(/Filters\s*\d+\/\d+/)
     await expect(filterToggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByTestId('filters-summary')).toHaveText('All stuff 3/3')
 
     const searchBounds = await searchInput.boundingBox()
     const filterBounds = await filterToggle.boundingBox()
@@ -77,6 +78,7 @@ test.describe('home item filters', () => {
     await page.getByTestId('filter-color-blue').click()
     await expect(page.getByTestId(/item-name-/).filter({ hasText: gammaName })).toHaveCount(0)
     await expect(page.getByTestId('empty-state')).toBeVisible()
+    await expect(page.getByTestId('filters-summary')).toHaveText('Nothing 0/3')
     await page.getByTestId('filter-color-blue').click()
     await expect(page.getByTestId(/item-name-/).filter({ hasText: gammaName })).toHaveCount(1)
 
