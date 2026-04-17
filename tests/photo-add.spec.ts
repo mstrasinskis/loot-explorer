@@ -94,21 +94,29 @@ test.describe('photo add flow', () => {
     await expect(page.getByText(recognizedItemName)).toBeVisible();
     await expect(page.getByTestId('capture-total-cost')).toHaveText('Price: 0.0250 ct');
 
-    const inlinePriceInput = page.locator('[data-test-id^="capture-item-price-input-"]');
-    const inlineDateInput = page.locator('[data-test-id^="capture-item-purchase-date-input-"]');
-    await expect(inlinePriceInput).toHaveCount(1);
-    await expect(inlineDateInput).toHaveCount(1);
-    await inlinePriceInput.first().fill('88.88');
-    await inlineDateInput.first().fill('2026-04-10');
+    await expect(page.locator('[data-test-id^="capture-item-price-input-"]')).toHaveCount(0);
+    await expect(page.locator('[data-test-id^="capture-item-purchase-date-input-"]')).toHaveCount(0);
+
+    await page.getByRole('heading', { name: recognizedItemName }).first().click();
+    await expect(page.getByTestId('capture-item-edit-form')).toBeVisible();
+    await expect(page.getByTestId('capture-item-edit-price-input')).toHaveValue('79.5');
+    await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveValue(/\d{4}-\d{2}-\d{2}/);
+    await page.getByTestId('capture-item-edit-price-input').fill('88.88');
+    await page.getByTestId('capture-item-edit-purchase-date-input').fill('2026-04-10');
+    await page.getByTestId('capture-item-edit-save-button').click();
+    await expect(page.getByTestId('capture-item-edit-form')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'IGNORE' }).first().click();
-    await expect(inlinePriceInput).toHaveCount(0);
-    await expect(inlineDateInput).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'KEEP' }).first()).toBeVisible();
     await page.getByRole('button', { name: 'KEEP' }).first().click();
-    await expect(inlinePriceInput).toHaveCount(1);
-    await expect(inlineDateInput).toHaveCount(1);
-    await expect(inlinePriceInput.first()).toHaveValue('88.88');
-    await expect(inlineDateInput.first()).toHaveValue('2026-04-10');
+    await expect(page.getByRole('button', { name: 'IGNORE' }).first()).toBeVisible();
+
+    await page.getByRole('heading', { name: recognizedItemName }).first().click();
+    await expect(page.getByTestId('capture-item-edit-form')).toBeVisible();
+    await expect(page.getByTestId('capture-item-edit-price-input')).toHaveValue('88.88');
+    await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveValue('2026-04-10');
+    await page.getByTestId('capture-item-edit-cancel-button').click();
+    await expect(page.getByTestId('capture-item-edit-form')).toHaveCount(0);
 
     await page.getByRole('button', { name: /Save 1 Items/i }).click();
 
