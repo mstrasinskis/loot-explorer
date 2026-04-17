@@ -99,10 +99,12 @@ test.describe('photo add flow', () => {
 
     await page.getByRole('heading', { name: recognizedItemName }).first().click();
     await expect(page.getByTestId('capture-item-edit-form')).toBeVisible();
+    await expect(page.getByTestId('capture-item-edit-save-button')).toBeDisabled();
     await expect(page.getByTestId('capture-item-edit-price-input')).toHaveValue('79.5');
     await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveValue(/\d{4}-\d{2}-\d{2}/);
     await page.getByTestId('capture-item-edit-price-input').fill('88.88');
     await page.getByTestId('capture-item-edit-purchase-date-input').fill('2026-04-10');
+    await expect(page.getByTestId('capture-item-edit-save-button')).toBeEnabled();
     await page.getByTestId('capture-item-edit-save-button').click();
     await expect(page.getByTestId('capture-item-edit-form')).toHaveCount(0);
 
@@ -115,7 +117,7 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId('capture-item-edit-form')).toBeVisible();
     await expect(page.getByTestId('capture-item-edit-price-input')).toHaveValue('88.88');
     await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveValue('2026-04-10');
-    await page.getByTestId('capture-item-edit-cancel-button').click();
+    await page.getByTestId('capture-item-edit-back-link').click();
     await expect(page.getByTestId('capture-item-edit-form')).toHaveCount(0);
 
     await page.getByRole('button', { name: /Save 1 Items/i }).click();

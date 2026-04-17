@@ -12,11 +12,12 @@ import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZES, type
 import { formatCurrencty } from '../utils/aiUtils';
 import ColorSwatch from './ColorSwatch';
 import ItemTagChip from './ItemTagChip';
+import BackLinkButton from './BackLinkButton';
 import { isItemColor } from '../itemColor';
 import { getItemSizeDisplayName } from '../itemSize';
 import { saveItemWithPhoto } from '../itemStore';
 
-interface PendingItem extends GeminiDetectedItem {
+interface PendingItem extends Omit<GeminiDetectedItem, 'weight'> {
   id: string;
   owner: string;
   description: string;
@@ -24,6 +25,7 @@ interface PendingItem extends GeminiDetectedItem {
   croppedPhoto: string;
   purchaseDate: number;
   ignored: boolean;
+  weight?: number;
 }
 
 interface CaptureLocationState {
@@ -57,6 +59,24 @@ const normalizeBaseName = (name: string): string => {
   return normalized || 'item';
 };
 
+const getNormalizedFormValues = (formData: ItemFormData) => ({
+  name: formData.name,
+  owner: formData.owner.trim() || 'me',
+  description: formData.description.trim(),
+  size: formData.size,
+  tags: formData.tags.split(',').map(t => t.trim()).filter(t => t !== ''),
+  color: formData.color,
+  material: formData.material,
+  purchaseDate: new Date(formData.purchaseDate).getTime(),
+  purchasePrice: parseFloat(formData.purchasePrice) || 0,
+  weight: parseFloat(formData.weight) || undefined,
+});
+
+const getComparableFormValues = (formData: ItemFormData) => ({
+  ...getNormalizedFormValues(formData),
+  photo: formData.photo.trim(),
+});
+
 const CapturePreview: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -72,6 +92,7 @@ const CapturePreview: React.FC = () => {
   const [totalCostCents, setTotalCostCents] = useState(0);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editingFormData, setEditingFormData] = useState<ItemFormData | null>(null);
+  const [editingInitialFormData, setEditingInitialFormData] = useState<ItemFormData | null>(null);
   const [isEditingPhoto, setIsEditingPhoto] = useState(false);
   const hasStartedAnalysis = React.useRef(false);
 
@@ -179,8 +200,7 @@ const CapturePreview: React.FC = () => {
   };
 
   const openEditor = (item: PendingItem) => {
-    setEditingItemId(item.id);
-    setEditingFormData({
+    const nextFormData: ItemFormData = {
       name: item.name,
       owner: item.owner || 'me',
       description: item.description || '',
@@ -192,12 +212,17 @@ const CapturePreview: React.FC = () => {
       purchasePrice: (item.purchasePrice || 0).toString(),
       weight: item.weight?.toString() || '',
       photo: item.croppedPhoto
-    });
+    };
+
+    setEditingItemId(item.id);
+    setEditingFormData(nextFormData);
+    setEditingInitialFormData(nextFormData);
   };
 
   const closeEditor = () => {
     setEditingItemId(null);
     setEditingFormData(null);
+    setEditingInitialFormData(null);
     setIsEditingPhoto(false);
   };
 
@@ -221,23 +246,15 @@ const CapturePreview: React.FC = () => {
     e.preventDefault();
     if (!editingItemId || !editingFormData) return;
 
+    const normalizedFormValues = getNormalizedFormValues(editingFormData);
+
     setPendingItems(prev =>
       prev.map(item => {
         if (item.id !== editingItemId) return item;
-        const parsedWeight = Number.parseFloat(editingFormData.weight);
 
         return {
           ...item,
-          name: editingFormData.name,
-          owner: editingFormData.owner.trim() || 'me',
-          description: editingFormData.description.trim(),
-          size: editingFormData.size,
-          tags: editingFormData.tags.split(',').map(tag => tag.trim()).filter(tag => tag !== ''),
-          color: editingFormData.color,
-          material: editingFormData.material,
-          purchaseDate: editingFormData.purchaseDate ? new Date(editingFormData.purchaseDate).getTime() : item.purchaseDate,
-          purchasePrice: parseFloat(editingFormData.purchasePrice) || 0,
-          weight: Number.isFinite(parsedWeight) ? parsedWeight : item.weight,
+          ...normalizedFormValues,
           croppedPhoto: editingFormData.photo
         };
       })
@@ -314,6 +331,11 @@ const CapturePreview: React.FC = () => {
       </div>
     );
   }
+
+  const isEditorHydrated = editingInitialFormData !== null;
+  const hasEditorChanges = isEditorHydrated && editingFormData !== null
+    ? JSON.stringify(getComparableFormValues(editingFormData)) !== JSON.stringify(getComparableFormValues(editingInitialFormData))
+    : false;
 
   return (
     <div className="max-w-2xl mx-auto p-4 md:p-8 space-y-8 pb-32 min-h-screen">
@@ -395,14 +417,16 @@ const CapturePreview: React.FC = () => {
       {editingItemId && editingFormData && (
         <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm p-4 md:p-8 overflow-y-auto" onClick={closeEditor}>
           <div className="max-w-4xl mx-auto space-y-6" onClick={e => e.stopPropagation()}>
-            <div className="flex justify-between items-center">
-              <h3 className="text-2xl font-black text-white tracking-tight">Edit Captured Item</h3>
+            <div className="flex items-center justify-between gap-4">
+              <BackLinkButton onClick={closeEditor} testId="capture-item-edit-back-link" />
               <button
-                onClick={closeEditor}
-                data-test-id="capture-item-edit-cancel-button"
-                className="text-white/80 hover:text-white font-bold text-xs uppercase tracking-wider"
+                type="submit"
+                form="capture-item-edit-form"
+                data-test-id="capture-item-edit-save-button"
+                disabled={!isEditorHydrated || !hasEditorChanges || isEditingPhoto}
+                className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-200 disabled:text-white/80 disabled:shadow-none text-white font-bold py-2 px-6 rounded-xl transition-all disabled:cursor-not-allowed"
               >
-                Cancel
+                Apply Changes
               </button>
             </div>
             <ItemEditorForm
@@ -414,6 +438,7 @@ const CapturePreview: React.FC = () => {
               submitLabel="Apply Changes"
               testIdPrefix="capture-item-edit"
               layout="split"
+              showSubmitButton={false}
             />
           </div>
         </div>
