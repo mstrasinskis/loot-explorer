@@ -1,29 +1,25 @@
-/// <reference lib="webworker" />
-
-declare const self: ServiceWorkerGlobalScope
-declare const __APP_VERSION__: string
-
+const CACHE_VERSION = '2026-04-17-2'
 const APP_CACHE_PREFIX = 'saccus-app'
-const APP_SHELL_CACHE = `${APP_CACHE_PREFIX}-shell-${__APP_VERSION__}`
-const APP_ASSET_CACHE = `${APP_CACHE_PREFIX}-assets-${__APP_VERSION__}`
-const RUNTIME_CACHE = `${APP_CACHE_PREFIX}-runtime-${__APP_VERSION__}`
+const APP_SHELL_CACHE = `${APP_CACHE_PREFIX}-shell-${CACHE_VERSION}`
+const APP_ASSET_CACHE = `${APP_CACHE_PREFIX}-assets-${CACHE_VERSION}`
+const RUNTIME_CACHE = `${APP_CACHE_PREFIX}-runtime-${CACHE_VERSION}`
 const CACHEABLE_DESTINATIONS = new Set(['document', 'script', 'style', 'font', 'image', 'manifest'])
 const CACHEABLE_FILE_PATTERN = /\.(?:css|gif|ico|jpe?g|js|json|mjs|png|svg|ttf|webmanifest|webp|woff2?)$/i
 const PUBLIC_ASSET_PATHS = ['favicon.svg', 'icons.svg', 'manifest.webmanifest']
+const currentCacheNames = new Set([APP_SHELL_CACHE, APP_ASSET_CACHE, RUNTIME_CACHE])
 
 const scopeUrl = new URL(self.registration.scope)
 const appShellPath = scopeUrl.pathname.endsWith('/') ? scopeUrl.pathname : `${scopeUrl.pathname}/`
 const publicAssetUrls = PUBLIC_ASSET_PATHS.map((assetPath) => new URL(assetPath, scopeUrl).toString())
-const currentCacheNames = new Set([APP_SHELL_CACHE, APP_ASSET_CACHE, RUNTIME_CACHE])
 
-const isSameOriginRequest = (request: Request): boolean => new URL(request.url).origin === self.location.origin
+const isSameOriginRequest = (request) => new URL(request.url).origin === self.location.origin
 
-const isCacheableStaticRequest = (request: Request): boolean => {
+const isCacheableStaticRequest = (request) => {
   const url = new URL(request.url)
   return CACHEABLE_DESTINATIONS.has(request.destination) || CACHEABLE_FILE_PATTERN.test(url.pathname)
 }
 
-const cacheResponse = async (cacheName: string, request: Request, response: Response): Promise<void> => {
+const cacheResponse = async (cacheName, request, response) => {
   if (!response.ok) {
     return
   }
@@ -32,7 +28,7 @@ const cacheResponse = async (cacheName: string, request: Request, response: Resp
   await cache.put(request, response.clone())
 }
 
-const precacheAppShell = async (): Promise<void> => {
+const precacheAppShell = async () => {
   const cache = await caches.open(APP_SHELL_CACHE)
   const requests = [
     new Request(appShellPath, { cache: 'reload' }),
@@ -49,7 +45,7 @@ const precacheAppShell = async (): Promise<void> => {
   )
 }
 
-const cleanupOldCaches = async (): Promise<void> => {
+const cleanupOldCaches = async () => {
   const cacheNames = await caches.keys()
 
   await Promise.all(
@@ -61,7 +57,7 @@ const cleanupOldCaches = async (): Promise<void> => {
   )
 }
 
-const cacheUrls = async (urls: string[]): Promise<void> => {
+const cacheUrls = async (urls) => {
   const cache = await caches.open(APP_ASSET_CACHE)
   const uniqueUrls = Array.from(new Set(urls))
 
@@ -81,7 +77,7 @@ const cacheUrls = async (urls: string[]): Promise<void> => {
   )
 }
 
-const handleNavigationRequest = async (request: Request): Promise<Response> => {
+const handleNavigationRequest = async (request) => {
   const appShellCache = await caches.open(APP_SHELL_CACHE)
 
   try {
@@ -108,7 +104,7 @@ const handleNavigationRequest = async (request: Request): Promise<Response> => {
   }
 }
 
-const handleStaticRequest = async (request: Request): Promise<Response> => {
+const handleStaticRequest = async (request) => {
   const cachedResponse = await caches.match(request)
   if (cachedResponse) {
     return cachedResponse
@@ -134,8 +130,8 @@ self.addEventListener('activate', (event) => {
   )
 })
 
-self.addEventListener('message', (event: ExtendableMessageEvent) => {
-  const message = event.data as { type?: string; urls?: string[] } | null
+self.addEventListener('message', (event) => {
+  const message = event.data
   if (!message?.type) {
     return
   }
@@ -165,5 +161,3 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(handleStaticRequest(request))
   }
 })
-
-export {}

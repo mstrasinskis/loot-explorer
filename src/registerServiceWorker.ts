@@ -1,9 +1,8 @@
-import serviceWorkerUrl from './service-worker.ts?worker&url'
-
 const CACHE_URLS_MESSAGE = 'CACHE_URLS'
 const SKIP_WAITING_MESSAGE = 'SKIP_WAITING'
 
 const getBaseUrl = (): URL => new URL(import.meta.env.BASE_URL, window.location.origin)
+const getServiceWorkerUrl = (): string => new URL('service-worker.js', getBaseUrl()).toString()
 
 const getCacheableResourceUrls = (): string[] => {
   const baseUrl = getBaseUrl()
@@ -53,7 +52,7 @@ export const registerServiceWorker = async (): Promise<void> => {
 
   try {
     const registration = await navigator.serviceWorker.register(
-      serviceWorkerUrl,
+      getServiceWorkerUrl(),
       {
         scope: import.meta.env.BASE_URL,
         type: 'module',
