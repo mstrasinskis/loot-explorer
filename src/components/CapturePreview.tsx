@@ -11,6 +11,7 @@ import ItemEditorForm from './ItemEditorForm';
 import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZES, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
 import { formatCurrencty } from '../utils/aiUtils';
 import ColorSwatch from './ColorSwatch';
+import ItemTagChip from './ItemTagChip';
 import { isItemColor } from '../itemColor';
 import { getItemSizeDisplayName } from '../itemSize';
 
@@ -376,7 +377,11 @@ const CapturePreview: React.FC = () => {
                   {item.description}
                 </p>
               )}
-              <p className="text-slate-500 text-xs italic truncate mb-2">{item.tags.join(', ')}</p>
+              <div className="mb-2 flex flex-wrap gap-1">
+                {item.tags.map((tag) => (
+                  <ItemTagChip key={tag} tag={tag} />
+                ))}
+              </div>
               {!item.ignored && (
                 <>
                   <div className="flex flex-wrap gap-2 text-[10px] uppercase font-bold text-slate-400">

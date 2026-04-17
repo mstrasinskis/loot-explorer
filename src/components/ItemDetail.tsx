@@ -5,6 +5,7 @@ import { db } from '../db';
 import { calculateRealMonthlyCost } from '../utils/itemCostUtils';
 import ColorSwatch from './ColorSwatch';
 import { getItemSizeDisplayName } from '../itemSize';
+import ItemTagChip from './ItemTagChip';
 
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -72,9 +73,7 @@ const ItemDetail: React.FC = () => {
               )}
               <div data-test-id="item-detail-tags" className="flex flex-wrap gap-2 mt-3">
                 {item.tags.map(tag => (
-                  <span key={tag} className="text-[10px] bg-blue-50 text-blue-600 px-3 py-1 rounded-full uppercase font-black tracking-widest">
-                    {tag}
-                  </span>
+                  <ItemTagChip key={tag} tag={tag} />
                 ))}
               </div>
             </div>

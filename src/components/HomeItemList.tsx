@@ -12,6 +12,7 @@ import { useHomeFiltersStore } from '../store'
 import HomeFiltersBox from './HomeFiltersBox'
 import { calculateRealMonthlyCost } from '../utils/itemCostUtils'
 import ColorSwatch from './ColorSwatch'
+import ItemTagChip from './ItemTagChip'
 import { normalizeItemColor } from '../itemColor'
 
 const normalizeFilterValue = (value: string): string => value.trim().toLowerCase()
@@ -413,23 +414,21 @@ const HomeItemList: React.FC = () => {
                 </p>
               )}
 
-              <div className="flex flex-wrap gap-1">
-                {item.tags.map(tag => (
-                  <span key={tag} className="text-[9px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded-md uppercase font-bold tracking-wider">
-                    {tag}
-                  </span>
-                ))}
-              </div>
-
               <div className="flex flex-wrap gap-1.5">
                 {detailChips.map((chip) => (
                   <span
                     key={chip.key}
                     data-test-id={chip.testId}
-                    className="max-w-full rounded-md bg-slate-800 px-2 py-1 text-[10px] font-semibold text-slate-100"
+                    className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100"
                   >
                     {chip.label}
                   </span>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap gap-1">
+                {item.tags.map(tag => (
+                  <ItemTagChip key={tag} tag={tag} />
                 ))}
               </div>
 
