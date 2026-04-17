@@ -49,7 +49,7 @@ const ItemDetail: React.FC = () => {
         </div>
       </div>
 
-      <div className="bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden">
+      <div className="relative bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden">
         <div className="grid md:grid-cols-2 gap-0">
           {/* Photo */}
           <div className="flex items-center justify-center p-6 min-h-[300px]">
@@ -65,7 +65,7 @@ const ItemDetail: React.FC = () => {
           </div>
 
           {/* Details */}
-          <div className="p-8 space-y-6">
+          <div className="p-8 flex h-full flex-col gap-6">
             <div>
               <div className="flex items-center gap-3">
                 <ColorSwatch color={item.color} testId="item-detail-color" className="h-5 w-5 shrink-0" />
@@ -85,16 +85,43 @@ const ItemDetail: React.FC = () => {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-6 pt-4 border-t border-slate-50">
-              <DetailField label="Size" value={getItemSizeDisplayName(item.size)} testId="item-detail-size" />
-              <DetailField label="Material" value={item.material} testId="item-detail-material" />
-              <DetailField label="Weight" value={item.weight ? `${item.weight} kg` : 'N/A'} testId="item-detail-weight" />
+            <div className="flex flex-wrap gap-1.5">
+              <span
+                data-test-id="item-detail-size"
+                className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100"
+              >
+                {getItemSizeDisplayName(item.size)}
+              </span>
+              <span
+                data-test-id="item-detail-material"
+                className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100"
+              >
+                {item.material}
+              </span>
+              <span
+                data-test-id="item-detail-weight"
+                className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100"
+              >
+                {item.weight ? `${item.weight} kg` : 'N/A'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 border-t border-slate-50">
               <DetailField label="Estimated Price (USD)" value={`$${item.purchasePrice?.toFixed(2)}`} testId="item-detail-price" />
-              <DetailField label="Real Monthly Cost" value={`$${realMonthlyCost.toFixed(2)}/mo`} testId="item-detail-monthly-cost" />
-              <DetailField label="Created" value={new Date(item.creationTime).toLocaleDateString()} testId="item-detail-created" />
               <DetailField label="Purchase Date" value={new Date(item.purchaseDate).toLocaleDateString()} testId="item-detail-purchase-date" />
             </div>
+
+            <div className="mt-auto pt-6 border-t border-slate-50 space-y-4">
+              <DetailField label="Real Monthly Cost" value={`$${realMonthlyCost.toFixed(2)}/mo`} testId="item-detail-monthly-cost" />
+            </div>
           </div>
+        </div>
+
+        <div className="pointer-events-none absolute right-4 top-4 z-10 text-right text-[9px] font-black uppercase tracking-[0.18em] text-slate-300/80 md:bottom-4 md:left-4 md:right-auto md:top-auto md:text-left">
+          <span className="block leading-none">Created</span>
+          <span data-test-id="item-detail-created" className="block normal-case tracking-normal text-slate-400/80">
+            {new Date(item.creationTime).toLocaleDateString()}
+          </span>
         </div>
       </div>
     </div>

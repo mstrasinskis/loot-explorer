@@ -438,6 +438,12 @@ const HomeItemList: React.FC = () => {
                 </p>
               )}
 
+              <div className="flex flex-wrap gap-1">
+                {item.tags.map(tag => (
+                  <ItemTagChip key={tag} tag={tag} />
+                ))}
+              </div>
+
               <div className="flex flex-wrap gap-1.5">
                 {detailChips.map((chip) => (
                   <span
@@ -447,12 +453,6 @@ const HomeItemList: React.FC = () => {
                   >
                     {chip.label}
                   </span>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap gap-1">
-                {item.tags.map(tag => (
-                  <ItemTagChip key={tag} tag={tag} />
                 ))}
               </div>
 
