@@ -47,9 +47,9 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   );
 
   const photoSection = isSplitLayout ? (
-    <div className="flex h-full min-h-[320px] flex-col items-center justify-center gap-6 bg-slate-50/40 p-6 md:p-8">
+    <div className="flex h-full min-h-[320px] flex-col items-center justify-start gap-6 bg-slate-50/40 p-6 md:p-8">
       <div className="space-y-4 text-center">
-        <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">Item Photo</label>
+        <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">Photo</label>
         {photoPreview}
       </div>
       <button
@@ -64,7 +64,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
     </div>
   ) : (
     <div className="space-y-3">
-      <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">Item Photo</label>
+      <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">Photo</label>
       <div className="flex items-end gap-6">
         {photoPreview}
         <button

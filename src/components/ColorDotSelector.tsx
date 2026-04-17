@@ -24,7 +24,7 @@ const ColorDotSelector: React.FC<ColorDotSelectorProps> = ({
       <legend className="block text-xs font-black text-slate-400 uppercase tracking-widest">
         {label}
       </legend>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap">
         {ITEM_COLORS.map((color) => (
           <label
             key={color}
