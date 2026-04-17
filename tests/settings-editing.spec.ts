@@ -72,6 +72,32 @@ const uploadPhotoViaCameraButton = async (page: Page) => {
   });
 };
 
+const getItemStoreCounts = async (page: Page) => (
+  page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('SaccusDB');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error('Failed to open IndexedDB.'));
+    });
+
+    try {
+      return await new Promise<{ items: number; itemPhotos: number }>((resolve, reject) => {
+        const transaction = db.transaction(['items', 'itemPhotos'], 'readonly');
+        const itemsRequest = transaction.objectStore('items').count();
+        const itemPhotosRequest = transaction.objectStore('itemPhotos').count();
+
+        transaction.oncomplete = () => resolve({
+          items: itemsRequest.result,
+          itemPhotos: itemPhotosRequest.result,
+        });
+        transaction.onerror = () => reject(transaction.error ?? new Error('Failed to count item stores.'));
+      });
+    } finally {
+      db.close();
+    }
+  })
+);
+
 test.describe('settings editing flow', () => {
   test('shows indexedDB statistics section', async ({ page }) => {
     await page.goto('/');
@@ -180,5 +206,33 @@ test.describe('settings editing flow', () => {
     await expect(page.getByTestId('settings-language-select')).toHaveValue('en');
     await expect(page.getByTestId('settings-model-select')).toHaveValue('gemini-3.1-flash-lite-preview');
     await expect(page.getByTestId('settings-secret-key-input')).toHaveValue('');
+  });
+
+  test('clears item photos together with items from dev tools', async ({ page }) => {
+    const recognizedItemName = `Clear Items Photo ${Date.now()}`;
+    await mockGeminiRecognition(page, recognizedItemName);
+
+    await page.goto('/');
+    await saveGeminiKey(page);
+    await uploadPhotoViaCameraButton(page);
+
+    await expect(page.getByRole('heading', { name: 'Review Items' })).toBeVisible();
+    await page.getByRole('button', { name: /Save 1 Items/i }).click();
+    await expect(page).toHaveURL('/');
+
+    await expect(getItemStoreCounts(page)).resolves.toEqual({
+      items: 1,
+      itemPhotos: 1,
+    });
+
+    await page.getByTestId('settings-link').click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await page.getByTestId('settings-clear-items-button').click();
+    await expect(page.getByTestId('settings-dev-status')).toHaveText('Cleared all items.');
+
+    await expect(getItemStoreCounts(page)).resolves.toEqual({
+      items: 0,
+      itemPhotos: 0,
+    });
   });
 });
