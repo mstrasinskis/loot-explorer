@@ -160,20 +160,19 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
         </select>
       </div>
 
-      <div>
-        <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Size</label>
-        <select
-          value={formData.size}
-          onChange={e => onChange({ size: e.target.value as ItemSize })}
-          data-test-id={`${testIdPrefix}-size-select`}
-          className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
-        >
-          <option value="" disabled>Select an approximate size...</option>
-          {ITEM_SIZE_OPTIONS.map(size => <option key={size.value} value={size.value}>{size.label}</option>)}
-        </select>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="col-span-1">
+          <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Size</label>
+          <select
+            value={formData.size}
+            onChange={e => onChange({ size: e.target.value as ItemSize })}
+            data-test-id={`${testIdPrefix}-size-select`}
+            className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
+          >
+            <option value="" disabled>Select an approximate size...</option>
+            {ITEM_SIZE_OPTIONS.map(size => <option key={size.value} value={size.value}>{size.label}</option>)}
+          </select>
+        </div>
         <div className="col-span-1">
           <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Weight (kg)</label>
           <input
@@ -185,6 +184,9 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
             className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
           />
         </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="col-span-1">
           <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Price (USD)</label>
           <input
