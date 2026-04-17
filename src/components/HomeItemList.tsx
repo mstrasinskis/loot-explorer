@@ -349,7 +349,16 @@ const HomeItemList: React.FC = () => {
               </button>
             </div>
             <div className="p-3 space-y-2">
-              <h3 data-test-id={`item-name-${item.id}`} className="font-bold text-slate-800 truncate text-sm">{item.name}</h3>
+              <div className="flex items-center gap-2">
+                <ColorSwatch
+                  color={item.color}
+                  testId={`item-color-${item.id}`}
+                  className="h-3.5 w-3.5 shrink-0"
+                />
+                <h3 data-test-id={`item-name-${item.id}`} className="min-w-0 truncate font-bold text-sm text-slate-800">
+                  {item.name}
+                </h3>
+              </div>
               {item.description && (
                 <p data-test-id={`item-description-${item.id}`} className="text-[11px] text-slate-500 line-clamp-2 leading-snug">
                   {item.description}
@@ -368,16 +377,6 @@ const HomeItemList: React.FC = () => {
                 <div className="flex flex-col">
                   <span className="text-slate-400 font-medium uppercase tracking-tighter">Size</span>
                   <span data-test-id={`item-size-${item.id}`} className="text-slate-700 font-semibold truncate">{item.size || 'N/A'}</span>
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-slate-400 font-medium uppercase tracking-tighter">Color</span>
-                  <span
-                    data-test-id={`item-color-${item.id}`}
-                    aria-label={normalizeItemColor(item.color)}
-                    className="inline-flex pt-0.5"
-                  >
-                    <ColorSwatch color={item.color} />
-                  </span>
                 </div>
                 <div className="flex flex-col">
                   <span className="text-slate-400 font-medium uppercase tracking-tighter">Material</span>
