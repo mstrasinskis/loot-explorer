@@ -9,6 +9,7 @@ import ItemDetail from './components/ItemDetail'
 import EditItem from './components/EditItem'
 import HomeItemList from './components/HomeItemList'
 import BackLinkButton from './components/BackLinkButton'
+import OfflineStatusBanner from './components/OfflineStatusBanner'
 import { useCamera } from './hooks/useCamera'
 import { fileToDataUrl, resizeImage } from './utils/imageUtils'
 
@@ -136,6 +137,7 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <Router>
+        <OfflineStatusBanner />
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/settings" element={<SettingsWrapper />} />

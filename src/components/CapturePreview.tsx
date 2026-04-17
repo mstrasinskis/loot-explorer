@@ -33,6 +33,8 @@ interface CaptureLocationState {
   sourcePhoto?: string;
 }
 
+const OFFLINE_ANALYSIS_MESSAGE = 'You are offline. Saved items remain available, but photo analysis needs an internet connection.'
+
 const isItemMaterial = (value: string): value is ItemMaterial => {
   return (ITEM_MATERIALS as readonly string[]).includes(value);
 };
@@ -127,6 +129,7 @@ const CapturePreview: React.FC = () => {
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
   const [totalTokens, setTotalTokens] = useState(0);
   const [totalCostCents, setTotalCostCents] = useState(0);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editingFormData, setEditingFormData] = useState<ItemFormData | null>(null);
   const [editingInitialFormData, setEditingInitialFormData] = useState<ItemFormData | null>(null);
@@ -148,6 +151,7 @@ const CapturePreview: React.FC = () => {
         const originalPhoto = await fileToDataUrl(file);
         const resizedForRecognition = await resizeImage(originalPhoto);
         hasStartedAnalysis.current = false;
+        setAnalysisError(null);
         setPendingItems([]);
         setPhotoPreview(resizedForRecognition);
         setSourcePhoto(originalPhoto);
@@ -161,6 +165,12 @@ const CapturePreview: React.FC = () => {
   const performAnalysis = async (analysisPhoto: string, originalPhoto: string) => {
     try {
       setIsAnalyzing(true);
+      setAnalysisError(null);
+
+      if (!navigator.onLine) {
+        throw new Error(OFFLINE_ANALYSIS_MESSAGE);
+      }
+
       const result = await analyzeImage(analysisPhoto);
       setTotalTokens(result.totalTokenCount);
       setTotalCostCents(result.totalCents);
@@ -224,7 +234,9 @@ const CapturePreview: React.FC = () => {
       setPendingItems(items);
     } catch (error) {
       console.error('Analysis error:', error);
-      alert('Failed to analyze photo.');
+      const message = error instanceof Error ? error.message : 'Failed to analyze photo.'
+      const normalizedMessage = navigator.onLine ? message : OFFLINE_ANALYSIS_MESSAGE
+      setAnalysisError(normalizedMessage);
     } finally {
       setIsAnalyzing(false);
     }
@@ -426,6 +438,36 @@ const CapturePreview: React.FC = () => {
       </div>
 
       <div className="space-y-4">
+        {analysisError && (
+          <div
+            data-test-id="capture-analysis-error"
+            className="rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900 shadow-sm"
+          >
+            <p className="text-sm font-semibold">Photo analysis unavailable</p>
+            <p className="mt-1 text-sm text-amber-800">{analysisError}</p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button
+                type="button"
+                data-test-id="capture-retry-analysis-button"
+                onClick={() => {
+                  if (!photoPreview || !sourcePhoto) return;
+                  void performAnalysis(photoPreview, sourcePhoto);
+                }}
+                className="rounded-2xl bg-amber-900 px-4 py-2 text-sm font-bold text-white transition hover:bg-amber-950 active:scale-95"
+              >
+                Retry analysis
+              </button>
+              <button
+                type="button"
+                onClick={handleManualCapture}
+                className="rounded-2xl border border-amber-300 px-4 py-2 text-sm font-bold text-amber-900 transition hover:bg-amber-100 active:scale-95"
+              >
+                Use another photo
+              </button>
+            </div>
+          </div>
+        )}
+
         <p className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Tap an item card to edit details before saving.</p>
         {pendingItems.map((item, index) => (
             <div 
@@ -526,7 +568,9 @@ const CapturePreview: React.FC = () => {
 
         {pendingItems.length === 0 && !isAnalyzing && (
           <div className="text-center py-16 bg-white rounded-3xl border-2 border-dashed border-slate-200">
-            <p className="text-slate-400 font-medium">No items detected or all ignored.</p>
+            <p className="text-slate-400 font-medium">
+              {analysisError ? 'No items available to review yet.' : 'No items detected or all ignored.'}
+            </p>
             <button onClick={handleManualCapture} className="mt-4 text-blue-600 font-extrabold hover:underline uppercase text-sm tracking-wider">
               Try again
             </button>
