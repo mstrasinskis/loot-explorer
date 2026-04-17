@@ -367,7 +367,10 @@ const CapturePreview: React.FC = () => {
               <img src={item.croppedPhoto} alt={item.name} className="w-full h-full object-cover" />
             </div>
             <div className="flex-1 min-w-0 py-1">
-              <h3 className={`font-bold text-slate-900 truncate ${item.ignored ? 'line-through' : ''}`}>{item.name}</h3>
+              <div className="flex items-center gap-2">
+                <ColorSwatch color={item.color} className="h-3.5 w-3.5 shrink-0" />
+                <h3 className={`min-w-0 truncate font-bold text-slate-900 ${item.ignored ? 'line-through' : ''}`}>{item.name}</h3>
+              </div>
               {item.description && (
                 <p className={`text-[11px] text-slate-600 leading-snug line-clamp-2 ${item.ignored ? 'line-through' : ''}`}>
                   {item.description}
@@ -378,9 +381,6 @@ const CapturePreview: React.FC = () => {
                 <>
                   <div className="flex flex-wrap gap-2 text-[10px] uppercase font-bold text-slate-400">
                     <span className="bg-slate-50 px-2 py-1 rounded-md">size {getItemSizeDisplayName(item.size)}</span>
-                    <span className="bg-slate-50 px-2 py-1 rounded-md inline-flex items-center justify-center min-w-8">
-                      <ColorSwatch color={item.color} className="h-3.5 w-3.5" />
-                    </span>
                     <span className="bg-slate-50 px-2 py-1 rounded-md">{item.material}</span>
                     <span className="bg-slate-50 px-2 py-1 rounded-md">{item.weight ? `${item.weight} kg` : 'N/A'}</span>
                   </div>

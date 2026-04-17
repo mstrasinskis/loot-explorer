@@ -4,7 +4,6 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { calculateRealMonthlyCost } from '../utils/itemCostUtils';
 import ColorSwatch from './ColorSwatch';
-import { normalizeItemColor } from '../itemColor';
 import { getItemSizeDisplayName } from '../itemSize';
 
 const ItemDetail: React.FC = () => {
@@ -60,7 +59,12 @@ const ItemDetail: React.FC = () => {
           {/* Details */}
           <div className="p-8 space-y-6">
             <div>
-              <h1 data-test-id="item-detail-name" className="text-3xl font-black text-slate-900 tracking-tight leading-tight">{item.name}</h1>
+              <div className="flex items-center gap-3">
+                <ColorSwatch color={item.color} testId="item-detail-color" className="h-5 w-5 shrink-0" />
+                <h1 data-test-id="item-detail-name" className="min-w-0 text-3xl font-black leading-tight tracking-tight text-slate-900">
+                  {item.name}
+                </h1>
+              </div>
               {item.description && (
                 <p data-test-id="item-detail-description" className="mt-2 text-slate-600 font-medium leading-relaxed">
                   {item.description}
@@ -77,7 +81,6 @@ const ItemDetail: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-6 pt-4 border-t border-slate-50">
               <DetailField label="Size" value={getItemSizeDisplayName(item.size)} testId="item-detail-size" />
-              <ColorDetailField label="Color" color={item.color} testId="item-detail-color" />
               <DetailField label="Material" value={item.material} testId="item-detail-material" />
               <DetailField label="Weight" value={item.weight ? `${item.weight} kg` : 'N/A'} testId="item-detail-weight" />
               <DetailField label="Estimated Price (USD)" value={`$${item.purchasePrice?.toFixed(2)}`} testId="item-detail-price" />
@@ -98,14 +101,5 @@ const DetailField = ({ label, value, testId }: { label: string, value: string, t
     <p data-test-id={testId} className="text-slate-800 font-bold truncate capitalize">{value || 'N/A'}</p>
   </div>
 );
-
-const ColorDetailField = ({ label, color, testId }: { label: string, color: unknown, testId: string }) => (
-  <div className="space-y-1">
-    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{label}</span>
-    <span data-test-id={testId} aria-label={normalizeItemColor(color)} className="inline-flex">
-      <ColorSwatch color={color} />
-    </span>
-  </div>
-)
 
 export default ItemDetail;
