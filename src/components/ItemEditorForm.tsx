@@ -118,12 +118,12 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
 
       <div>
         <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Description</label>
-        <input
-          type="text"
+        <textarea
           value={formData.description}
           onChange={e => onChange({ description: e.target.value })}
           data-test-id={`${testIdPrefix}-description-input`}
-          className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
+          rows={4}
+          className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all resize-y min-h-[7.5rem]"
         />
       </div>
 
