@@ -338,7 +338,7 @@ const CapturePreview: React.FC = () => {
     : false;
 
   return (
-    <div className="max-w-2xl mx-auto p-4 md:p-8 space-y-8 pb-12 min-h-screen">
+    <div className="max-w-4xl mx-auto p-4 md:p-8 space-y-8 pb-12 min-h-screen">
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold text-slate-800 tracking-tight">Review Items</h2>
         <button onClick={() => navigate('/')} className="text-slate-400 hover:text-slate-600 font-bold text-sm tracking-wide uppercase">
