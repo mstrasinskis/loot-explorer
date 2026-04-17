@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom'
-import { CameraIcon, PencilSquareIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
+import { ArrowUpIcon, CameraIcon, PencilSquareIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
 import Settings from './components/Settings'
 import AddItemForm from './components/AddItemForm'
 import CapturePreview from './components/CapturePreview'
@@ -13,17 +13,21 @@ import { fileToDataUrl, resizeImage } from './utils/imageUtils'
 
 const queryClient = new QueryClient()
 const TOP_OFFSET_TO_SHOW_CONTROLS = 24
+const SCROLL_TOP_BUTTON_THRESHOLD = 320
 
 const Home = () => {
   const navigate = useNavigate()
   const { capturePhoto } = useCamera()
   const [isBottomBarVisible, setIsBottomBarVisible] = useState(true)
+  const [isScrollTopButtonVisible, setIsScrollTopButtonVisible] = useState(false)
   const lastScrollYRef = useRef(0)
 
   useEffect(() => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY || 0
       const previousScrollY = lastScrollYRef.current
+
+      setIsScrollTopButtonVisible(currentScrollY > SCROLL_TOP_BUTTON_THRESHOLD)
 
       if (currentScrollY <= TOP_OFFSET_TO_SHOW_CONTROLS) {
         setIsBottomBarVisible(true)
@@ -37,6 +41,7 @@ const Home = () => {
     }
 
     lastScrollYRef.current = window.scrollY || 0
+    setIsScrollTopButtonVisible(lastScrollYRef.current > SCROLL_TOP_BUTTON_THRESHOLD)
     window.addEventListener('scroll', handleScroll, { passive: true })
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
@@ -53,6 +58,10 @@ const Home = () => {
     } catch (err) {
       console.error('Capture start error:', err)
     }
+  }
+
+  const handleScrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return (
@@ -98,6 +107,25 @@ const Home = () => {
             <WrenchScrewdriverIcon className="h-5 w-5" aria-hidden="true" />
           </Link>
         </div>
+      </div>
+
+      <div
+        className={`fixed bottom-4 right-4 z-40 transition-all duration-200 ${
+          isScrollTopButtonVisible
+            ? 'translate-y-0 opacity-100 pointer-events-auto'
+            : 'translate-y-3 opacity-0 pointer-events-none'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={handleScrollToTop}
+          data-test-id="home-scroll-top-button"
+          aria-label="Scroll to top"
+          title="Scroll to top"
+          className="h-10 w-10 rounded-full border border-slate-200 bg-white/95 text-slate-600 shadow-lg backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:bg-white hover:text-slate-900 active:scale-95 flex items-center justify-center"
+        >
+          <ArrowUpIcon className="h-4 w-4" aria-hidden="true" />
+        </button>
       </div>
     </div>
   )
