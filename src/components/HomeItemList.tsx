@@ -84,6 +84,10 @@ const getVisibleItemsLabel = (visibleCount: number, totalCount: number): string 
   return matchingLabel?.label ?? 'Nothing'
 }
 
+const formatHomePurchaseDate = (timestamp: number): string => {
+  return new Date(timestamp).toLocaleDateString()
+}
+
 const buildItemSearchText = (item: Item): string => {
   const localizedPurchasePrice = Number.isFinite(item.purchasePrice)
     ? item.purchasePrice.toLocaleString()
@@ -348,6 +352,11 @@ const HomeItemList: React.FC = () => {
           const realMonthlyCost = monthlyCostById.get(item.id) ?? calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate)
           const thumbnailScale = getHomeThumbnailScale(item.size)
           const thumbnailDimension = `${thumbnailScale * 100}%`
+          const detailChips = [
+            { key: `size-${item.id}`, label: item.size ? getItemSizeDisplayName(item.size) : 'N/A', testId: `item-size-${item.id}` },
+            { key: `material-${item.id}`, label: item.material || 'N/A' },
+            { key: `weight-${item.id}`, label: item.weight ? `${item.weight} kg` : 'N/A', testId: `item-weight-${item.id}` },
+          ]
 
           return (
             <div
@@ -412,35 +421,26 @@ const HomeItemList: React.FC = () => {
                 ))}
               </div>
 
-              <div className="grid grid-cols-2 gap-y-1 gap-x-2 text-[10px] border-t border-slate-50 pt-2">
-                <div className="flex flex-col">
-                  <span className="text-slate-400 font-medium uppercase tracking-tighter">Size</span>
-                  <span data-test-id={`item-size-${item.id}`} className="text-slate-700 font-semibold truncate">
-                    {item.size ? getItemSizeDisplayName(item.size) : 'N/A'}
+              <div className="flex flex-wrap gap-1.5">
+                {detailChips.map((chip) => (
+                  <span
+                    key={chip.key}
+                    data-test-id={chip.testId}
+                    className="max-w-full rounded-md bg-slate-800 px-2 py-1 text-[10px] font-semibold text-slate-100"
+                  >
+                    {chip.label}
                   </span>
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-slate-400 font-medium uppercase tracking-tighter">Material</span>
-                  <span className="text-slate-700 font-semibold truncate capitalize">{item.material || 'N/A'}</span>
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-slate-400 font-medium uppercase tracking-tighter">Weight</span>
-                  <span data-test-id={`item-weight-${item.id}`} className="text-slate-700 font-semibold">{item.weight ? `${item.weight} kg` : 'N/A'}</span>
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-slate-400 font-medium uppercase tracking-tighter">Price</span>
-                  <span data-test-id={`item-price-${item.id}`} className="text-slate-700 font-semibold">${item.purchasePrice?.toFixed(2) || '0.00'}</span>
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-slate-400 font-medium uppercase tracking-tighter">Monthly</span>
-                  <span data-test-id={`item-monthly-cost-${item.id}`} className="text-slate-700 font-semibold">
-                    ${realMonthlyCost.toFixed(2)}/mo
-                  </span>
-                </div>
+                ))}
               </div>
 
-              <div className="text-[9px] text-slate-300 font-medium pt-1">
-                {new Date(item.purchaseDate).toLocaleDateString()}
+              <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-50 pt-2 text-[10px] font-medium text-slate-400">
+                <span>{formatHomePurchaseDate(item.purchaseDate)}</span>
+                <span data-test-id={`item-price-${item.id}`} className="text-slate-600">
+                  ${item.purchasePrice?.toFixed(2) || '0.00'}
+                </span>
+                <span data-test-id={`item-monthly-cost-${item.id}`} className="text-slate-600">
+                  ${realMonthlyCost.toFixed(2)}/mo
+                </span>
               </div>
             </div>
             </div>
