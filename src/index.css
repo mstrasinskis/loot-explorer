@@ -21,6 +21,14 @@ body {
   color: rgb(226 232 240);
 }
 
+.color-swatch {
+  border-color: var(--swatch-border-color);
+}
+
+:root.dark .color-swatch {
+  border-color: var(--swatch-border-color-dark);
+}
+
 @layer components {
   .theme-page {
     @apply bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-slate-100;

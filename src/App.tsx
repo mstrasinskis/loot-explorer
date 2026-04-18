@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom'
-import { ArrowUpIcon, CameraIcon, PencilSquareIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
+import { ArrowUpIcon, CameraIcon, ComputerDesktopIcon, MoonIcon, PencilSquareIcon, SunIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
 import Settings from './components/Settings'
 import AddItemForm from './components/AddItemForm'
 import CapturePreview from './components/CapturePreview'
@@ -12,16 +12,38 @@ import BackLinkButton from './components/BackLinkButton'
 import { useCamera } from './hooks/useCamera'
 import { useNetworkStatus } from './hooks/useNetworkStatus'
 import { useThemeController } from './hooks/useThemeController'
+import { useUserStore } from './store'
+import type { ThemeMode } from './themeMode'
 import { fileToDataUrl, resizeImage } from './utils/imageUtils'
 
 const queryClient = new QueryClient()
 const TOP_OFFSET_TO_SHOW_CONTROLS = 24
 const SCROLL_TOP_BUTTON_THRESHOLD = 320
+const HOME_THEME_MODE_ORDER: ThemeMode[] = ['system', 'light', 'dark']
+const HOME_THEME_MODE_LABEL_BY_VALUE: Record<ThemeMode, string> = {
+  system: 'System',
+  light: 'Light',
+  dark: 'Dark',
+}
+
+const ThemeModeIcon = ({ themeMode }: { themeMode: ThemeMode }) => {
+  if (themeMode === 'light') {
+    return <SunIcon className="h-4 w-4" aria-hidden="true" />
+  }
+
+  if (themeMode === 'dark') {
+    return <MoonIcon className="h-4 w-4" aria-hidden="true" />
+  }
+
+  return <ComputerDesktopIcon className="h-4 w-4" aria-hidden="true" />
+}
 
 const Home = () => {
   const navigate = useNavigate()
   const { capturePhoto } = useCamera()
   const isOnline = useNetworkStatus()
+  const themeMode = useUserStore((state) => state.themeMode)
+  const setThemeMode = useUserStore((state) => state.setThemeMode)
   const [isBottomBarVisible, setIsBottomBarVisible] = useState(true)
   const [isScrollTopButtonVisible, setIsScrollTopButtonVisible] = useState(false)
   const lastScrollYRef = useRef(0)
@@ -68,9 +90,28 @@ const Home = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  const handleCycleThemeMode = () => {
+    const currentThemeModeIndex = HOME_THEME_MODE_ORDER.indexOf(themeMode)
+    const nextThemeModeIndex = (currentThemeModeIndex + 1) % HOME_THEME_MODE_ORDER.length
+    setThemeMode(HOME_THEME_MODE_ORDER[nextThemeModeIndex])
+  }
+
   return (
     <div data-test-id="home-main-block" className="theme-page min-h-screen p-4 pb-24 md:p-8 md:pb-24">
       <div className="max-w-6xl mx-auto space-y-8">
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={handleCycleThemeMode}
+            data-test-id="home-theme-switcher"
+            aria-label={`Theme: ${HOME_THEME_MODE_LABEL_BY_VALUE[themeMode]}. Click to switch theme.`}
+            title={`Theme: ${HOME_THEME_MODE_LABEL_BY_VALUE[themeMode]}`}
+            className="theme-button-secondary inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold shadow-sm transition-all active:scale-95"
+          >
+            <ThemeModeIcon themeMode={themeMode} />
+            <span>{HOME_THEME_MODE_LABEL_BY_VALUE[themeMode]}</span>
+          </button>
+        </div>
         <main className="space-y-8">
           <HomeItemList />
         </main>

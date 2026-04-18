@@ -78,10 +78,53 @@ const ITEM_COLOR_SWATCH_STYLE_BY_COLOR: Record<ItemColor, React.CSSProperties> =
   },
 }
 
+const ITEM_COLOR_SWATCH_DARK_BORDER_COLOR_BY_COLOR: Record<ItemColor, string> = {
+  red: '#fca5a5',
+  orange: '#fdba74',
+  yellow: '#fde047',
+  green: '#86efac',
+  blue: '#93c5fd',
+  purple: '#d8b4fe',
+  pink: '#f9a8d4',
+  brown: '#d6a677',
+  navy: '#93c5fd',
+  olive: '#bef264',
+  maroon: '#fca5a5',
+  black: '#cbd5e1',
+  white: '#ffffff',
+  gray: '#d1d5db',
+  beige: '#f5e7c2',
+  silver: '#e2e8f0',
+  gold: '#fcd34d',
+  'rose gold': '#fbcfe8',
+  transparent: '#cbd5e1',
+  'black and white': '#e2e8f0',
+  multicolor: '#e2e8f0',
+}
+
+type ItemColorSwatchDisplayStyle = React.CSSProperties & {
+  '--swatch-border-color'?: string
+  '--swatch-border-color-dark'?: string
+}
+
 export const getItemColorSwatchStyle = (
   value: unknown,
   fallback?: ItemColor,
 ): React.CSSProperties => ITEM_COLOR_SWATCH_STYLE_BY_COLOR[normalizeItemColor(value, fallback)]
+
+export const getItemColorSwatchDisplayStyle = (
+  value: unknown,
+  fallback?: ItemColor,
+): ItemColorSwatchDisplayStyle => {
+  const normalizedColor = normalizeItemColor(value, fallback)
+  const baseStyle = ITEM_COLOR_SWATCH_STYLE_BY_COLOR[normalizedColor]
+
+  return {
+    background: baseStyle.background,
+    '--swatch-border-color': baseStyle.borderColor as string,
+    '--swatch-border-color-dark': ITEM_COLOR_SWATCH_DARK_BORDER_COLOR_BY_COLOR[normalizedColor],
+  }
+}
 
 export const toColorTestIdPart = (value: string): string => (
   value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
