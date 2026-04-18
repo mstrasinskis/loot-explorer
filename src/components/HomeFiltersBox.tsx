@@ -38,12 +38,12 @@ const FilterButton: React.FC<FilterButtonProps> = ({ selected, label, count, tes
     title={title}
     className={`px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wide transition-colors ${
       selected
-        ? 'bg-slate-300 text-slate-800'
-        : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+        ? 'bg-slate-300 text-slate-800 dark:bg-slate-700 dark:text-slate-100'
+        : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
     }`}
   >
     <span>{label}</span>
-    <span className={`ml-1 text-[10px] ${selected ? 'text-slate-600' : 'text-slate-400'}`}>{count}</span>
+    <span className={`ml-1 text-[10px] ${selected ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400 dark:text-slate-500'}`}>{count}</span>
   </button>
 )
 
@@ -69,12 +69,12 @@ const ColorFilterButton: React.FC<ColorFilterButtonProps> = ({
     title={color}
     className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-bold tracking-wide transition-colors ${
       selected
-        ? 'bg-slate-300 text-slate-800'
-        : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+        ? 'bg-slate-300 text-slate-800 dark:bg-slate-700 dark:text-slate-100'
+        : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
     }`}
   >
     <ColorSwatch color={color} className="h-3.5 w-3.5" />
-    <span className={`${selected ? 'text-slate-600' : 'text-slate-400'}`}>{count}</span>
+    <span className={`${selected ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400 dark:text-slate-500'}`}>{count}</span>
   </button>
 )
 
@@ -92,22 +92,22 @@ const FilterGroupHeader: React.FC<FilterGroupHeaderProps> = ({
   testIdPrefix,
 }) => (
   <div className="flex items-center justify-between gap-2">
-    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{title}</p>
+    <p className="theme-subtle-text text-[11px] font-semibold uppercase tracking-wider">{title}</p>
     <div className="flex items-center gap-1">
       <button
         type="button"
         onClick={onSelectAll}
         data-test-id={`${testIdPrefix}-select-all`}
-        className="text-[10px] font-bold uppercase tracking-wider text-blue-600 hover:text-blue-700"
+        className="text-[10px] font-bold uppercase tracking-wider text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
       >
         All
       </button>
-      <span className="text-slate-300 text-[10px]">/</span>
+      <span className="text-[10px] text-slate-300 dark:text-slate-600">/</span>
       <button
         type="button"
         onClick={onSelectNone}
         data-test-id={`${testIdPrefix}-select-none`}
-        className="text-[10px] font-bold uppercase tracking-wider text-slate-500 hover:text-slate-700"
+        className="text-[10px] font-bold uppercase tracking-wider text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
       >
         None
       </button>
@@ -268,13 +268,13 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
         onClick={() => setFiltersCollapsed(isDrawerOpen)}
         className={`inline-flex h-full items-center gap-2 rounded-2xl border px-3.5 py-3 text-sm font-semibold shadow-sm transition-colors ${
           isDrawerOpen
-            ? 'border-slate-300 bg-slate-100 text-slate-800'
-            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+            ? 'border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
+            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-800'
         }`}
       >
         <FunnelIcon className="h-4 w-4" aria-hidden="true" />
         <span>Filters</span>
-        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-bold text-slate-600">
+        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-200">
           {selectedFilterCount}/{totalFilterCount}
         </span>
       </button>
@@ -286,7 +286,7 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
             data-test-id="home-filters-backdrop"
             aria-label="Close filters"
             onClick={() => setFiltersCollapsed(true)}
-            className="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[1px]"
+            className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[1px]"
           />
 
           <div
@@ -297,13 +297,13 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
             aria-labelledby="home-filters-title"
             className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md"
           >
-            <div className="ml-auto flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl">
-              <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
+            <div className="ml-auto flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 dark:border-slate-800">
                 <div className="space-y-1">
-                  <h3 id="home-filters-title" className="text-base font-bold text-slate-800">
+                  <h3 id="home-filters-title" className="theme-heading text-base font-bold">
                     Filters
                   </h3>
-                  <p className="text-sm text-slate-500">
+                  <p className="theme-muted-text text-sm">
                     Selected {selectedFilterCount} of {totalFilterCount}
                   </p>
                 </div>
@@ -311,7 +311,7 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
                   type="button"
                   aria-label="Close filters"
                   onClick={() => setFiltersCollapsed(true)}
-                  className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                  className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                 >
                   <XMarkIcon className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -319,7 +319,7 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
 
               <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
                 {totalFilterCount === 0 && (
-                  <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-sm text-slate-500">
+                  <p className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-400">
                     Filters will appear once you add items with tags, materials, colors, or sizes.
                   </p>
                 )}

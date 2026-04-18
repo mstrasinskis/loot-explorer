@@ -5,7 +5,7 @@ type ItemTagChipProps = {
 }
 
 const ItemTagChip: React.FC<ItemTagChipProps> = ({ tag }) => (
-  <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-500">
+  <span className="theme-chip rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider">
     {tag}
   </span>
 )

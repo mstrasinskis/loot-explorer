@@ -11,6 +11,7 @@ import HomeItemList from './components/HomeItemList'
 import BackLinkButton from './components/BackLinkButton'
 import { useCamera } from './hooks/useCamera'
 import { useNetworkStatus } from './hooks/useNetworkStatus'
+import { useThemeController } from './hooks/useThemeController'
 import { fileToDataUrl, resizeImage } from './utils/imageUtils'
 
 const queryClient = new QueryClient()
@@ -68,7 +69,7 @@ const Home = () => {
   }
 
   return (
-    <div data-test-id="home-main-block" className="min-h-screen bg-slate-50 p-4 pb-24 md:p-8 md:pb-24">
+    <div data-test-id="home-main-block" className="theme-page min-h-screen p-4 pb-24 md:p-8 md:pb-24">
       <div className="max-w-6xl mx-auto space-y-8">
         <main className="space-y-8">
           <HomeItemList />
@@ -82,7 +83,7 @@ const Home = () => {
             : 'translate-y-[220%] opacity-0 pointer-events-none'
         }`}
       >
-        <div className="rounded-full border border-slate-200 bg-white/95 backdrop-blur-sm shadow-lg p-1.5 flex items-center gap-1.5">
+        <div className="rounded-full border border-slate-200 bg-white/95 backdrop-blur-sm shadow-lg p-1.5 flex items-center gap-1.5 dark:border-slate-700 dark:bg-slate-900/95">
           <button
             onClick={handleStartCapture}
             disabled={!isOnline}
@@ -97,7 +98,7 @@ const Home = () => {
             data-test-id="add-manually-link"
             title="Add Manually"
             aria-label="Add Manually"
-            className="h-10 w-10 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full transition-all active:scale-95 flex items-center justify-center"
+            className="theme-button-secondary h-10 w-10 rounded-full transition-all active:scale-95 flex items-center justify-center"
           >
             <PencilSquareIcon className="h-5 w-5" aria-hidden="true" />
           </Link>
@@ -106,7 +107,7 @@ const Home = () => {
             to="/settings"
             title="Settings"
             aria-label="Settings"
-            className="h-10 w-10 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full transition-all active:scale-95 flex items-center justify-center"
+            className="theme-button-secondary h-10 w-10 rounded-full transition-all active:scale-95 flex items-center justify-center"
           >
             <WrenchScrewdriverIcon className="h-5 w-5" aria-hidden="true" />
           </Link>
@@ -126,7 +127,7 @@ const Home = () => {
           data-test-id="home-scroll-top-button"
           aria-label="Scroll to top"
           title="Scroll to top"
-          className="h-10 w-10 rounded-full border border-slate-200 bg-white/95 text-slate-600 shadow-lg backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:bg-white hover:text-slate-900 active:scale-95 flex items-center justify-center"
+          className="h-10 w-10 rounded-full border border-slate-200 bg-white/95 text-slate-600 shadow-lg backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:bg-white hover:text-slate-900 active:scale-95 flex items-center justify-center dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-slate-100"
         >
           <ArrowUpIcon className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -136,6 +137,8 @@ const Home = () => {
 }
 
 function App() {
+  useThemeController()
+
   return (
     <QueryClientProvider client={queryClient}>
       <Router>
@@ -153,7 +156,7 @@ function App() {
 }
 
 const SettingsWrapper = () => (
-  <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+  <div className="theme-page min-h-screen p-4 md:p-8">
     <div className="max-w-4xl mx-auto space-y-8">
       <BackLinkButton to="/" testId="settings-back-home-link" />
       <Settings />
@@ -162,9 +165,9 @@ const SettingsWrapper = () => (
 )
 
 const AddItemWrapper = () => (
-  <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+  <div className="theme-page min-h-screen p-4 md:p-8">
     <div className="max-w-4xl mx-auto">
-      <Link to="/" className="text-blue-600 mb-6 inline-block hover:underline font-semibold flex items-center gap-2">
+      <Link to="/" className="mb-6 inline-flex items-center gap-2 font-semibold text-blue-600 hover:underline dark:text-blue-400">
         <span>←</span> Back Home
       </Link>
       <AddItemForm />
@@ -173,13 +176,13 @@ const AddItemWrapper = () => (
 )
 
 const ItemDetailWrapper = () => (
-  <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+  <div className="theme-page min-h-screen p-4 md:p-8">
     <ItemDetail />
   </div>
 )
 
 const EditItemWrapper = () => (
-  <div className="min-h-screen bg-slate-50 p-4 md:p-8">
+  <div className="theme-page min-h-screen p-4 md:p-8">
     <EditItem />
   </div>
 )

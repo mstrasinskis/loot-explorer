@@ -74,15 +74,15 @@ const AddItemForm: React.FC = () => {
   };
 
   return (
-    <div data-test-id="add-item-form-container" className="max-w-2xl mx-auto bg-white p-6 rounded-2xl shadow-md space-y-6">
-      <h2 className="text-2xl font-bold text-slate-800">Add New Item</h2>
+    <div data-test-id="add-item-form-container" className="theme-surface mx-auto max-w-2xl space-y-6 rounded-2xl p-6 shadow-md">
+      <h2 className="theme-heading text-2xl font-bold">Add New Item</h2>
       
       <form data-test-id="add-item-form" onSubmit={handleSubmit} className="space-y-4">
         {/* Photo Section */}
         <div className="space-y-2">
-          <label className="block text-sm font-semibold text-slate-700">Photo</label>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Photo</label>
           <div className="flex items-center gap-4">
-            <div className="w-24 h-24 bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center border-2 border-dashed border-slate-200">
+            <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
               {formData.photo ? (
                 <img data-test-id="item-photo-preview" src={formData.photo} alt="Preview" className="w-full h-full object-cover" />
               ) : (
@@ -103,52 +103,52 @@ const AddItemForm: React.FC = () => {
 
         {/* Name */}
         <div>
-          <label className="block text-sm font-semibold text-slate-700">Name</label>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Name</label>
           <input
             type="text"
             required
             value={formData.name}
             onChange={e => setFormData(prev => ({ ...prev, name: e.target.value }))}
             data-test-id="item-name-input"
-            className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+            className="theme-input mt-1 block w-full rounded-xl p-2.5"
             placeholder="e.g., Blue Cotton T-shirt"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-slate-700">Owner</label>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Owner</label>
           <input
             type="text"
             required
             value={formData.owner}
             onChange={e => setFormData(prev => ({ ...prev, owner: e.target.value }))}
             data-test-id="item-owner-input"
-            className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+            className="theme-input mt-1 block w-full rounded-xl p-2.5"
             placeholder="e.g., me"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-slate-700">Description</label>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Description</label>
           <input
             type="text"
             value={formData.description}
             onChange={e => setFormData(prev => ({ ...prev, description: e.target.value }))}
             data-test-id="item-description-input"
-            className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+            className="theme-input mt-1 block w-full rounded-xl p-2.5"
             placeholder="e.g., Lightweight jacket for daily commute"
           />
         </div>
 
         {/* Tags */}
         <div>
-          <label className="block text-sm font-semibold text-slate-700">Tags (comma separated)</label>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Tags (comma separated)</label>
           <input
             type="text"
             value={formData.tags}
             onChange={e => setFormData(prev => ({ ...prev, tags: e.target.value }))}
             data-test-id="item-tags-input"
-            className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+            className="theme-input mt-1 block w-full rounded-xl p-2.5"
             placeholder="e.g., apparel, summer, casual"
           />
         </div>
@@ -167,12 +167,12 @@ const AddItemForm: React.FC = () => {
 
           {/* Material */}
           <div>
-            <label className="block text-sm font-semibold text-slate-700">Material</label>
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Material</label>
             <select
               value={formData.material}
               onChange={e => setFormData(prev => ({ ...prev, material: e.target.value as ItemMaterial }))}
               data-test-id="item-material-select"
-              className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+              className="theme-input mt-1 block w-full rounded-xl p-2.5"
             >
               {ITEM_MATERIALS.map(m => (
                 <option key={m} value={m}>{m}</option>
@@ -182,12 +182,12 @@ const AddItemForm: React.FC = () => {
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-slate-700">Size</label>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Size</label>
           <select
             value={formData.size}
             onChange={e => setFormData(prev => ({ ...prev, size: e.target.value as ItemSize }))}
             data-test-id="item-size-select"
-            className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+            className="theme-input mt-1 block w-full rounded-xl p-2.5"
           >
             <option value="" disabled>Select an approximate size...</option>
             {ITEM_SIZE_OPTIONS.map(size => (
@@ -199,40 +199,40 @@ const AddItemForm: React.FC = () => {
         <div className="grid grid-cols-2 gap-4">
           {/* Purchase Date */}
           <div>
-            <label className="block text-sm font-semibold text-slate-700">Purchase Date</label>
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Purchase Date</label>
             <input
               type="date"
               value={formData.purchaseDate}
               onChange={e => setFormData(prev => ({ ...prev, purchaseDate: e.target.value }))}
               data-test-id="item-purchase-date-input"
-              className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+              className="theme-input mt-1 block w-full rounded-xl p-2.5"
             />
           </div>
 
           {/* Price */}
           <div>
-            <label className="block text-sm font-semibold text-slate-700">Price</label>
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Price</label>
             <input
               type="number"
               step="0.01"
               value={formData.purchasePrice}
               onChange={e => setFormData(prev => ({ ...prev, purchasePrice: e.target.value }))}
               data-test-id="item-price-input"
-              className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+              className="theme-input mt-1 block w-full rounded-xl p-2.5"
             />
           </div>
         </div>
 
         {/* Weight */}
         <div>
-          <label className="block text-sm font-semibold text-slate-700">Weight (kg)</label>
+          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Weight (kg)</label>
           <input
             type="number"
             step="0.01"
             value={formData.weight}
             onChange={e => setFormData(prev => ({ ...prev, weight: e.target.value }))}
             data-test-id="item-weight-input"
-            className="mt-1 block w-full rounded-xl border-slate-200 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2.5"
+            className="theme-input mt-1 block w-full rounded-xl p-2.5"
             placeholder="e.g., 0.25"
           />
         </div>
@@ -249,7 +249,7 @@ const AddItemForm: React.FC = () => {
             type="button"
             onClick={() => navigate('/')}
             data-test-id="cancel-add-item-button"
-            className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-3 rounded-xl transition-all active:scale-95"
+            className="theme-button-secondary flex-1 rounded-xl py-3 font-bold transition-all active:scale-95"
           >
             Cancel
           </button>

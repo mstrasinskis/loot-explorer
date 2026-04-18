@@ -114,7 +114,7 @@ const EditItem: React.FC = () => {
     }
   };
 
-  if (item === undefined || itemPhoto === undefined) return <div className="p-8 text-center text-slate-500 font-bold animate-pulse">Loading...</div>;
+  if (item === undefined || itemPhoto === undefined) return <div className="theme-muted-text p-8 text-center font-bold animate-pulse">Loading...</div>;
   if (item === null) return <div className="p-8 text-center text-red-500 font-bold">Item not found</div>;
 
   const isHydrated = initialFormData !== null;

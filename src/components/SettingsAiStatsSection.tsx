@@ -97,36 +97,36 @@ const SettingsAiStatsSection: React.FC<SettingsAiStatsSectionProps> = ({ refresh
   const averageCostText = formatCurrencty(averageRequestCents)
 
   return (
-    <div data-test-id='settings-ai-section' className='mt-6 pt-6 border-t border-slate-200 space-y-3'>
-      <h3 className='text-sm font-semibold text-slate-700'>AI</h3>
+    <div data-test-id='settings-ai-section' className='mt-6 space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800'>
+      <h3 className='text-sm font-semibold text-slate-700 dark:text-slate-300'>AI</h3>
 
       {isLoading ? (
-        <p className='text-sm text-slate-500'>Loading...</p>
+        <p className='text-sm text-slate-500 dark:text-slate-400'>Loading...</p>
       ) : aiStats.requestsCount === 0 ? (
-        <p data-test-id='settings-ai-date-range' className='text-[11px] font-light text-slate-500'>
+        <p data-test-id='settings-ai-date-range' className='text-[11px] font-light text-slate-500 dark:text-slate-400'>
           No AI requests yet.
         </p>
       ) : (
         <>
-          <p data-test-id='settings-ai-date-range' className='text-[11px] font-light text-slate-500'>
+          <p data-test-id='settings-ai-date-range' className='text-[11px] font-light text-slate-500 dark:text-slate-400'>
             {dateRangeText}
           </p>
           <div className='grid grid-cols-2 gap-3'>
             <div className='py-2'>
-              <p className='text-xs font-semibold text-slate-700'>Total</p>
-              <p data-test-id='settings-ai-total-tokens' className='text-sm text-slate-800'>
+              <p className='text-xs font-semibold text-slate-700 dark:text-slate-300'>Total</p>
+              <p data-test-id='settings-ai-total-tokens' className='text-sm text-slate-800 dark:text-slate-100'>
                 {totalTokensText}
               </p>
-              <p data-test-id='settings-ai-total-cost' className='text-sm text-slate-800'>
+              <p data-test-id='settings-ai-total-cost' className='text-sm text-slate-800 dark:text-slate-100'>
                 {totalCostText}
               </p>
             </div>
             <div className='py-2'>
-              <p className='text-xs font-semibold text-slate-700'>Average</p>
-              <p data-test-id='settings-ai-average-tokens' className='text-sm text-slate-800'>
+              <p className='text-xs font-semibold text-slate-700 dark:text-slate-300'>Average</p>
+              <p data-test-id='settings-ai-average-tokens' className='text-sm text-slate-800 dark:text-slate-100'>
                 {averageTokensText}
               </p>
-              <p data-test-id='settings-ai-average-cost' className='text-sm text-slate-800'>
+              <p data-test-id='settings-ai-average-cost' className='text-sm text-slate-800 dark:text-slate-100'>
                 {averageCostText}
               </p>
             </div>
@@ -135,7 +135,7 @@ const SettingsAiStatsSection: React.FC<SettingsAiStatsSectionProps> = ({ refresh
       )}
 
       {error && (
-        <div data-test-id='settings-ai-stats-error' className='text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2'>
+        <div data-test-id='settings-ai-stats-error' className='rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300'>
           {error}
         </div>
       )}

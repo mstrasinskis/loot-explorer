@@ -360,10 +360,10 @@ const CapturePreview: React.FC = () => {
   // Fallback UI if we don't have a photo yet (reload or direct nav)
   if (!photoPreview && !isAnalyzing) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-8 space-y-6 bg-slate-50 text-center">
+      <div className="theme-page min-h-screen flex flex-col items-center justify-center space-y-6 p-8 text-center">
         <div className="space-y-2">
-          <h2 className="text-2xl font-bold text-slate-800 tracking-tight">Capture Belongings</h2>
-          <p className="text-slate-500 max-w-xs mx-auto">Take a photo to let Saccus AI identify and organize your items.</p>
+          <h2 className="theme-heading text-2xl font-bold tracking-tight">Capture Belongings</h2>
+          <p className="theme-muted-text mx-auto max-w-xs">Take a photo to let Saccus AI identify and organize your items.</p>
         </div>
         <button
           onClick={handleManualCapture}
@@ -372,7 +372,7 @@ const CapturePreview: React.FC = () => {
           <span className="text-2xl">📸</span>
           Open Camera
         </button>
-        <button onClick={() => navigate('/')} className="text-slate-400 hover:text-slate-600 font-bold text-sm tracking-wide uppercase">
+        <button onClick={() => navigate('/')} className="theme-subtle-text font-bold text-sm tracking-wide uppercase hover:text-slate-600 dark:hover:text-slate-300">
           Cancel
         </button>
       </div>
@@ -385,10 +385,10 @@ const CapturePreview: React.FC = () => {
     : false;
 
   return (
-    <div className="max-w-4xl mx-auto p-4 md:p-8 space-y-8 pb-12 min-h-screen">
+    <div className="theme-page min-h-screen max-w-4xl mx-auto space-y-8 p-4 pb-12 md:p-8">
       <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold text-slate-800 tracking-tight">Review Items</h2>
-        <button onClick={() => navigate('/')} className="text-slate-400 hover:text-slate-600 font-bold text-sm tracking-wide uppercase">
+        <h2 className="theme-heading text-2xl font-bold tracking-tight">Review Items</h2>
+        <button onClick={() => navigate('/')} className="theme-subtle-text font-bold text-sm tracking-wide uppercase hover:text-slate-600 dark:hover:text-slate-300">
           Cancel
         </button>
       </div>
@@ -433,10 +433,10 @@ const CapturePreview: React.FC = () => {
         {analysisError && (
           <div
             data-test-id="capture-analysis-error"
-            className="rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900 shadow-sm"
+            className="rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900 shadow-sm dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-100"
           >
             <p className="text-sm font-semibold">Photo analysis unavailable</p>
-            <p className="mt-1 text-sm text-amber-800">{analysisError}</p>
+            <p className="mt-1 text-sm text-amber-800 dark:text-amber-200">{analysisError}</p>
             <div className="mt-4 flex flex-wrap gap-3">
               <button
                 type="button"
@@ -452,7 +452,7 @@ const CapturePreview: React.FC = () => {
               <button
                 type="button"
                 onClick={handleManualCapture}
-                className="rounded-2xl border border-amber-300 px-4 py-2 text-sm font-bold text-amber-900 transition hover:bg-amber-100 active:scale-95"
+                className="rounded-2xl border border-amber-300 px-4 py-2 text-sm font-bold text-amber-900 transition hover:bg-amber-100 active:scale-95 dark:border-amber-800 dark:text-amber-100 dark:hover:bg-amber-900/40"
               >
                 Use another photo
               </button>
@@ -460,13 +460,13 @@ const CapturePreview: React.FC = () => {
           </div>
         )}
 
-        <p className="text-xs text-slate-500 font-semibold uppercase tracking-wider">Tap an item card to edit details before saving.</p>
+        <p className="theme-muted-text text-xs font-semibold uppercase tracking-wider">Tap an item card to edit details before saving.</p>
         {pendingItems.map((item, index) => (
             <div 
               key={item.id} 
               onClick={() => openEditor(item)}
-              className={`relative bg-white p-4 rounded-3xl shadow-sm border flex gap-4 transition-all duration-300 ${
-              item.ignored ? 'opacity-40 grayscale border-slate-100' : 'opacity-100 border-slate-100'
+              className={`theme-surface relative flex gap-4 rounded-3xl p-4 shadow-sm transition-all duration-300 ${
+              item.ignored ? 'opacity-40 grayscale dark:border-slate-800' : 'opacity-100 dark:border-slate-800'
             } cursor-pointer`}
           >
             <div className="absolute left-0 top-0 z-10">
@@ -481,14 +481,14 @@ const CapturePreview: React.FC = () => {
                 {index + 1}
               </div>
             </div>
-            <div className="w-24 h-24 rounded-full overflow-hidden flex-shrink-0 bg-slate-50 border border-slate-100">
+            <div className="theme-surface h-24 w-24 flex-shrink-0 overflow-hidden rounded-full bg-slate-50 dark:bg-slate-800">
               <img src={item.croppedPhoto} alt={item.name} className="w-full h-full object-cover" />
             </div>
             <div className="flex-1 min-w-0 py-1 space-y-2">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2">
                   <ColorSwatch color={item.color} className="h-3.5 w-3.5 shrink-0" />
-                  <h3 className={`min-w-0 truncate font-bold text-slate-900 ${item.ignored ? 'line-through' : ''}`}>{item.name}</h3>
+                  <h3 className={`theme-heading min-w-0 truncate font-bold ${item.ignored ? 'line-through' : ''}`}>{item.name}</h3>
                 </div>
                 <button 
                   onClick={(e) => {
@@ -496,21 +496,21 @@ const CapturePreview: React.FC = () => {
                     toggleIgnore(item.id);
                   }}
                   className={`shrink-0 rounded-2xl px-4 py-2 transition-all active:scale-90 font-bold text-xs ${
-                    item.ignored ? 'bg-blue-600 text-white shadow-lg shadow-blue-100' : 'bg-slate-50 text-slate-400 hover:bg-red-50 hover:text-red-500'
+                    item.ignored ? 'bg-blue-600 text-white shadow-lg shadow-blue-100 dark:shadow-none' : 'bg-slate-50 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:bg-slate-800 dark:text-slate-500 dark:hover:bg-red-950/60 dark:hover:text-red-300'
                   }`}
                 >
                   {item.ignored ? 'KEEP' : 'IGNORE'}
                 </button>
               </div>
               {item.description && (
-                <p className={`text-[11px] text-slate-600 leading-snug line-clamp-2 ${item.ignored ? 'line-through' : ''}`}>
+                <p className={`line-clamp-2 text-[11px] leading-snug text-slate-600 dark:text-slate-300 ${item.ignored ? 'line-through' : ''}`}>
                   {item.description}
                 </p>
               )}
               {!item.ignored && (
                 <div className="grid gap-2 sm:grid-cols-2" onClick={(e) => e.stopPropagation()}>
                   <label className="space-y-1">
-                    <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-400">Price</span>
+                    <span className="theme-subtle-text block text-[10px] font-bold uppercase tracking-wide">Price</span>
                     <input
                       type="number"
                       step="0.01"
@@ -522,11 +522,11 @@ const CapturePreview: React.FC = () => {
                           purchasePrice: parseFloat(e.target.value) || 0,
                         });
                       }}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-400">Purchase date</span>
+                    <span className="theme-subtle-text block text-[10px] font-bold uppercase tracking-wide">Purchase date</span>
                     <input
                       type="date"
                       data-test-id={`capture-item-purchase-date-input-${index + 1}`}
@@ -537,7 +537,7 @@ const CapturePreview: React.FC = () => {
                           updatePendingItem(item.id, { purchaseDate: nextPurchaseDate });
                         }
                       }}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
                     />
                   </label>
                 </div>
@@ -548,10 +548,10 @@ const CapturePreview: React.FC = () => {
                 ))}
               </div>
               {!item.ignored && (
-                <div className="flex flex-wrap gap-2 text-[10px] uppercase font-bold text-slate-400">
-                  <span className="bg-slate-50 px-2 py-1 rounded-md">size {getItemSizeDisplayName(item.size)}</span>
-                  <span className="bg-slate-50 px-2 py-1 rounded-md">{item.material}</span>
-                  <span className="bg-slate-50 px-2 py-1 rounded-md">{item.weight ? `${item.weight} kg` : 'N/A'}</span>
+                <div className="theme-subtle-text flex flex-wrap gap-2 text-[10px] font-bold uppercase">
+                  <span className="rounded-md bg-slate-50 px-2 py-1 dark:bg-slate-800">size {getItemSizeDisplayName(item.size)}</span>
+                  <span className="rounded-md bg-slate-50 px-2 py-1 dark:bg-slate-800">{item.material}</span>
+                  <span className="rounded-md bg-slate-50 px-2 py-1 dark:bg-slate-800">{item.weight ? `${item.weight} kg` : 'N/A'}</span>
                 </div>
               )}
             </div>
@@ -559,8 +559,8 @@ const CapturePreview: React.FC = () => {
         ))}
 
         {pendingItems.length === 0 && !isAnalyzing && (
-          <div className="text-center py-16 bg-white rounded-3xl border-2 border-dashed border-slate-200">
-            <p className="text-slate-400 font-medium">
+          <div className="theme-surface rounded-3xl border-2 border-dashed border-slate-200 py-16 text-center dark:border-slate-700">
+            <p className="theme-subtle-text font-medium">
               {analysisError ? 'No items available to review yet.' : 'No items detected or all ignored.'}
             </p>
             <button onClick={handleManualCapture} className="mt-4 text-blue-600 font-extrabold hover:underline uppercase text-sm tracking-wider">
@@ -590,7 +590,7 @@ const CapturePreview: React.FC = () => {
                 form="capture-item-edit-form"
                 data-test-id="capture-item-edit-save-button"
                 disabled={!isEditorHydrated || !hasEditorChanges || isEditingPhoto}
-                className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-200 disabled:text-white/80 disabled:shadow-none text-white font-bold py-2 px-6 rounded-xl transition-all disabled:cursor-not-allowed"
+                className="rounded-xl bg-blue-600 px-6 py-2 font-bold text-white transition-all hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-200 disabled:text-white/80 disabled:shadow-none dark:disabled:bg-slate-700 dark:disabled:text-slate-400"
               >
                 Apply Changes
               </button>

@@ -108,8 +108,8 @@ const SettingsDevTools: React.FC<SettingsDevToolsProps> = ({ disabled = false, o
   const isDisabled = isDevProcessing || disabled
 
   return (
-    <div data-test-id="settings-dev-tools-section" className="mt-6 pt-6 border-t border-slate-200 space-y-3">
-      <h3 className="text-sm font-semibold text-slate-700">Dev Tools</h3>
+    <div data-test-id="settings-dev-tools-section" className="mt-6 space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800">
+      <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">Dev Tools</h3>
 
       <div className="space-y-2">
         <div className="flex gap-2">
@@ -120,7 +120,7 @@ const SettingsDevTools: React.FC<SettingsDevToolsProps> = ({ disabled = false, o
             value={duplicateCount}
             onChange={(e) => setDuplicateCount(e.target.value)}
             data-test-id="settings-duplicate-count-input"
-            className="w-28 rounded-md border-slate-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 border p-2 text-sm"
+            className="theme-input w-28 rounded-md p-2 text-sm"
           />
           <button
             type="button"
@@ -145,14 +145,14 @@ const SettingsDevTools: React.FC<SettingsDevToolsProps> = ({ disabled = false, o
       </button>
 
       {(isDevProcessing || devStatus) && (
-        <div className="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-md px-3 py-2 flex items-center gap-2">
-          {isDevProcessing && <span className="w-3 h-3 border-2 border-slate-400 border-t-transparent rounded-full animate-spin"></span>}
+        <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">
+          {isDevProcessing && <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-400 border-t-transparent dark:border-slate-500"></span>}
           <span data-test-id="settings-dev-status">{devStatus || 'Working...'}</span>
         </div>
       )}
 
       {devError && (
-        <div data-test-id="settings-dev-error" className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">
+        <div data-test-id="settings-dev-error" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300">
           {devError}
         </div>
       )}

@@ -41,8 +41,8 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
     <div
       className={
         isSplitLayout
-          ? 'w-full max-w-[420px] aspect-square bg-slate-100 rounded-full overflow-hidden border border-slate-100 shadow-2xl flex items-center justify-center relative group'
-          : 'w-32 h-32 bg-slate-50 rounded-full overflow-hidden border-2 border-slate-100 shadow-inner flex items-center justify-center relative group'
+          ? 'relative flex aspect-square w-full max-w-[420px] items-center justify-center overflow-hidden rounded-full border border-slate-100 bg-slate-100 shadow-2xl group dark:border-slate-700 dark:bg-slate-800'
+          : 'relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border-2 border-slate-100 bg-slate-50 shadow-inner group dark:border-slate-700 dark:bg-slate-800'
       }
     >
       {formData.photo ? (
@@ -56,14 +56,14 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
             type="button"
             onClick={onCapturePhoto}
             data-test-id={`${testIdPrefix}-photo-button`}
-            className="bg-white/90 hover:bg-white text-slate-900 px-6 py-3 rounded-2xl font-bold text-xs uppercase tracking-widest shadow-xl backdrop-blur-sm transition-all active:scale-95"
+            className="rounded-2xl bg-white/90 px-6 py-3 text-xs font-bold uppercase tracking-widest text-slate-900 shadow-xl backdrop-blur-sm transition-all active:scale-95 hover:bg-white dark:bg-slate-900/90 dark:text-slate-100 dark:hover:bg-slate-900"
           >
             {formData.photo ? 'Replace' : 'Add Photo'}
           </button>
         </div>
       )}
       {isProcessingPhoto && (
-        <div className="absolute inset-0 bg-white/60 backdrop-blur-sm flex items-center justify-center">
+        <div className="absolute inset-0 flex items-center justify-center bg-white/60 backdrop-blur-sm dark:bg-slate-950/70">
           <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
         </div>
       )}
@@ -71,9 +71,9 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   );
 
   const photoSection = isSplitLayout ? (
-    <div className="flex h-full min-h-[320px] flex-col items-center justify-start gap-6 bg-slate-50/40 p-6 md:p-8">
+    <div className="flex h-full min-h-[320px] flex-col items-center justify-start gap-6 bg-slate-50/40 p-6 dark:bg-slate-900/40 md:p-8">
       <div className="space-y-4 text-center">
-        <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">Photo</label>
+        <label className="theme-subtle-text block text-xs font-black uppercase tracking-widest">Photo</label>
         {photoPreview}
       </div>
       <div className="w-full max-w-[420px] p-4">
@@ -82,7 +82,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
     </div>
   ) : (
     <div className="space-y-3">
-      <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">Photo</label>
+      <label className="theme-subtle-text block text-xs font-black uppercase tracking-widest">Photo</label>
       <div className="flex items-end gap-6">
         {photoPreview}
         <button
@@ -90,7 +90,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
           onClick={onCapturePhoto}
           disabled={isProcessingPhoto}
           data-test-id={`${testIdPrefix}-photo-button`}
-          className="bg-slate-900 hover:bg-slate-800 text-white px-6 py-3 rounded-2xl font-bold text-xs uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50"
+          className="rounded-2xl bg-slate-900 px-6 py-3 text-xs font-bold uppercase tracking-widest text-white transition-all active:scale-95 hover:bg-slate-800 disabled:opacity-50 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-white"
         >
           {formData.photo ? 'Replace' : 'Add Photo'}
         </button>
@@ -103,58 +103,58 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
       {!isSplitLayout && <div>{colorField}</div>}
 
       <div>
-        <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Item Name</label>
+        <label className="theme-subtle-text mb-2 block text-xs font-black uppercase tracking-widest">Item Name</label>
         <input
           type="text"
           required
           value={formData.name}
           onChange={e => onChange({ name: e.target.value })}
           data-test-id={`${testIdPrefix}-name-input`}
-          className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
+          className="theme-input-soft w-full rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
         />
       </div>
 
       <div>
-        <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Owner</label>
+        <label className="theme-subtle-text mb-2 block text-xs font-black uppercase tracking-widest">Owner</label>
         <input
           type="text"
           required
           value={formData.owner}
           onChange={e => onChange({ owner: e.target.value })}
           data-test-id={`${testIdPrefix}-owner-input`}
-          className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
+          className="theme-input-soft w-full rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
         />
       </div>
 
       <div>
-        <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Description</label>
+        <label className="theme-subtle-text mb-2 block text-xs font-black uppercase tracking-widest">Description</label>
         <textarea
           value={formData.description}
           onChange={e => onChange({ description: e.target.value })}
           data-test-id={`${testIdPrefix}-description-input`}
           rows={4}
-          className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all resize-y min-h-[7.5rem]"
+          className="theme-input-soft min-h-[7.5rem] w-full resize-y rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
         />
       </div>
 
       <div>
-        <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Tags (comma separated)</label>
+        <label className="theme-subtle-text mb-2 block text-xs font-black uppercase tracking-widest">Tags (comma separated)</label>
         <input
           type="text"
           value={formData.tags}
           onChange={e => onChange({ tags: e.target.value })}
           data-test-id={`${testIdPrefix}-tags-input`}
-          className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
+          className="theme-input-soft w-full rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
         />
       </div>
 
       <div>
-        <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Material</label>
+        <label className="theme-subtle-text mb-2 block text-xs font-black uppercase tracking-widest">Material</label>
         <select
           value={formData.material}
           onChange={e => onChange({ material: e.target.value as ItemMaterial })}
           data-test-id={`${testIdPrefix}-material-select`}
-          className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
+          className="theme-input-soft w-full rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
         >
           {ITEM_MATERIALS.map(m => <option key={m} value={m}>{m}</option>)}
         </select>
@@ -162,50 +162,50 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="col-span-1">
-          <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Size</label>
+          <label className="theme-subtle-text mb-2 block text-xs font-black uppercase tracking-widest">Size</label>
           <select
             value={formData.size}
             onChange={e => onChange({ size: e.target.value as ItemSize })}
             data-test-id={`${testIdPrefix}-size-select`}
-            className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
+            className="theme-input-soft w-full rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
           >
             <option value="" disabled>Select an approximate size...</option>
             {ITEM_SIZE_OPTIONS.map(size => <option key={size.value} value={size.value}>{size.label}</option>)}
           </select>
         </div>
         <div className="col-span-1">
-          <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Weight (kg)</label>
+          <label className="theme-subtle-text mb-2 block text-xs font-black uppercase tracking-widest">Weight (kg)</label>
           <input
             type="number"
             step="0.01"
             value={formData.weight}
             onChange={e => onChange({ weight: e.target.value })}
             data-test-id={`${testIdPrefix}-weight-input`}
-            className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
+            className="theme-input-soft w-full rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
           />
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="col-span-1">
-          <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Price (USD)</label>
+          <label className="theme-subtle-text mb-2 block text-xs font-black uppercase tracking-widest">Price (USD)</label>
           <input
             type="number"
             step="0.01"
             value={formData.purchasePrice}
             onChange={e => onChange({ purchasePrice: e.target.value })}
             data-test-id={`${testIdPrefix}-price-input`}
-            className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all"
+            className="theme-input-soft w-full rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
           />
         </div>
         <div className="col-span-1">
-          <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-2">Date</label>
+          <label className="theme-subtle-text mb-2 block text-xs font-black uppercase tracking-widest">Date</label>
           <input
             type="date"
             value={formData.purchaseDate}
             onChange={e => onChange({ purchaseDate: e.target.value })}
             data-test-id={`${testIdPrefix}-purchase-date-input`}
-            className="w-full rounded-2xl border-slate-100 bg-slate-50 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 border p-4 font-bold transition-all text-xs"
+            className="theme-input-soft w-full rounded-2xl p-4 text-xs font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
           />
         </div>
       </div>
@@ -229,13 +229,13 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
       onSubmit={onSubmit}
       className={
         isSplitLayout
-          ? 'bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden'
-          : 'bg-white p-8 rounded-3xl shadow-xl border border-slate-100 space-y-6'
+          ? 'theme-surface overflow-hidden rounded-3xl shadow-xl'
+          : 'theme-surface space-y-6 rounded-3xl p-8 shadow-xl'
       }
     >
       {isSplitLayout ? (
         <div className="grid md:grid-cols-2 gap-0">
-          <div className="border-b md:border-b-0 md:border-r border-slate-100">
+          <div className="border-b border-slate-100 dark:border-slate-800 md:border-b-0 md:border-r">
             {photoSection}
           </div>
           <div className="p-8 space-y-6">

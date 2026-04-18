@@ -358,26 +358,26 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
     : `IndexedDB usage: ${formatBytes(dbStats.usedBytes)} of ${dbStats.quotaBytes !== null ? formatBytes(dbStats.quotaBytes) : 'unknown quota'}`
 
   return (
-    <div className='mt-6 pt-6 border-t border-slate-200 space-y-3'>
-      <h3 className='text-sm font-semibold text-slate-700'>Storage</h3>
+    <div className='mt-6 space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800'>
+      <h3 className='text-sm font-semibold text-slate-700 dark:text-slate-300'>Storage</h3>
       <div className='space-y-1'>
         <div
           data-test-id='settings-db-usage-bar'
           title={usageTooltip}
-          className='relative h-8 rounded-md border border-slate-200 bg-slate-50 overflow-hidden'
+          className='relative h-8 overflow-hidden rounded-md border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-950'
         >
           <div
-            className='absolute inset-y-0 left-0 bg-blue-200'
+            className='absolute inset-y-0 left-0 bg-blue-200 dark:bg-blue-900'
             style={{ width: `${barFillPercent}%` }}
           />
           <div className='absolute inset-0 flex items-center justify-center px-2'>
-            <span className='text-[11px] font-semibold text-slate-700 font-mono tracking-tight'>{usageBarText}</span>
+            <span className='font-mono text-[11px] font-semibold tracking-tight text-slate-700 dark:text-slate-200'>{usageBarText}</span>
           </div>
         </div>
       </div>
 
       {statsError && (
-        <div data-test-id='settings-db-stats-error' className='text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2'>
+        <div data-test-id='settings-db-stats-error' className='rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300'>
           {statsError}
         </div>
       )}
@@ -388,7 +388,7 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
           onClick={handleExport}
           disabled={isExporting || isImporting}
           data-test-id='settings-export-button'
-          className='bg-slate-800 text-white py-2 px-4 rounded-md hover:bg-slate-900 transition-colors font-medium disabled:opacity-50'
+          className='rounded-md bg-slate-800 px-4 py-2 font-medium text-white transition-colors hover:bg-slate-900 disabled:opacity-50 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-white'
         >
           {isExporting ? 'Exporting...' : 'Export'}
         </button>
@@ -413,14 +413,14 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
       />
 
       {(isExporting || isImporting || transferStatus) && (
-        <div className='text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-md px-3 py-2 flex items-center gap-2'>
-          {(isExporting || isImporting) && <span className='w-3 h-3 border-2 border-slate-400 border-t-transparent rounded-full animate-spin'></span>}
+        <div className='flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300'>
+          {(isExporting || isImporting) && <span className='h-3 w-3 animate-spin rounded-full border-2 border-slate-400 border-t-transparent dark:border-slate-500'></span>}
           <span data-test-id='settings-transfer-status'>{transferStatus || 'Working...'}</span>
         </div>
       )}
 
       {transferError && (
-        <div data-test-id='settings-transfer-error' className='text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2'>
+        <div data-test-id='settings-transfer-error' className='rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300'>
           {transferError}
         </div>
       )}

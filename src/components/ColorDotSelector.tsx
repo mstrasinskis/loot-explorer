@@ -21,7 +21,7 @@ const ColorDotSelector: React.FC<ColorDotSelectorProps> = ({
 
   return (
     <fieldset data-test-id={`${testIdPrefix}-color-input`} className="space-y-2">
-      <legend className="block text-xs font-black text-slate-400 uppercase tracking-widest">
+      <legend className="theme-subtle-text block text-xs font-black uppercase tracking-widest">
         {label}
       </legend>
       <div className="flex flex-wrap">
@@ -40,7 +40,7 @@ const ColorDotSelector: React.FC<ColorDotSelectorProps> = ({
               onChange={() => onChange(color)}
               className="peer sr-only"
             />
-            <span className="inline-flex rounded-full border border-transparent p-0.5 transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-blue-300 peer-checked:border-blue-500 peer-checked:ring-2 peer-checked:ring-blue-200">
+            <span className="inline-flex rounded-full border border-transparent p-0.5 transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-blue-300 peer-checked:border-blue-500 peer-checked:ring-2 peer-checked:ring-blue-200 dark:peer-checked:ring-blue-900">
               <ColorSwatch color={color} className="h-6 w-6" />
             </span>
           </label>

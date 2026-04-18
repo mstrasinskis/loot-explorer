@@ -6,6 +6,31 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#2563eb" />
+    <script>
+      (() => {
+        const STORAGE_KEY = 'user-storage'
+        const DEFAULT_THEME_MODE = 'system'
+
+        try {
+          const rawValue = localStorage.getItem(STORAGE_KEY)
+          const parsedValue = rawValue ? JSON.parse(rawValue) : null
+          const persistedThemeMode = parsedValue?.state?.themeMode
+          const themeMode = ['system', 'light', 'dark'].includes(persistedThemeMode)
+            ? persistedThemeMode
+            : DEFAULT_THEME_MODE
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
+          const resolvedTheme = themeMode === 'system'
+            ? (prefersDark ? 'dark' : 'light')
+            : themeMode
+          const root = document.documentElement
+
+          root.classList.toggle('dark', resolvedTheme === 'dark')
+          root.style.colorScheme = resolvedTheme
+        } catch {
+          document.documentElement.style.colorScheme = 'light'
+        }
+      })()
+    </script>
     <title>saccus-app</title>
   </head>
   <body>

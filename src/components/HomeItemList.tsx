@@ -326,7 +326,7 @@ const HomeItemList: React.FC = () => {
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500"
           >
             <circle cx="11" cy="11" r="8" />
             <path d="m21 21-4.3-4.3" />
@@ -338,7 +338,7 @@ const HomeItemList: React.FC = () => {
             onChange={(event) => setSearchQuery(event.target.value)}
             data-test-id="home-search-input"
             placeholder="Search by name, owner, description, tags, color, material, size..."
-            className="w-full rounded-2xl border border-slate-200 bg-white py-3 pl-10 pr-10 text-sm font-medium text-slate-700 shadow-sm transition-all placeholder:text-slate-400 focus:border-slate-300 focus:outline-none focus:ring-4 focus:ring-slate-100"
+            className="w-full rounded-2xl border border-slate-200 bg-white py-3 pl-10 pr-10 text-sm font-medium text-slate-700 shadow-sm transition-all placeholder:text-slate-400 focus:border-slate-300 focus:outline-none focus:ring-4 focus:ring-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-slate-600 dark:focus:ring-slate-800"
           />
           {searchQuery !== '' && (
             <button
@@ -346,7 +346,7 @@ const HomeItemList: React.FC = () => {
               data-test-id="home-search-clear"
               onClick={() => setSearchQuery('')}
               aria-label="Clear search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+              className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -370,8 +370,8 @@ const HomeItemList: React.FC = () => {
 
       <div className="flex justify-between items-center gap-3">
         <div className="flex items-baseline gap-2">
-          <span data-test-id="filters-summary" className="text-sm font-medium text-slate-400">
-            <span className="text-slate-500">{visibleItemsLabel}</span>{' '}
+          <span data-test-id="filters-summary" className="theme-subtle-text text-sm font-medium">
+            <span className="theme-muted-text">{visibleItemsLabel}</span>{' '}
             {visibleItemsCount}/{totalItemsCount}
           </span>
         </div>
@@ -383,7 +383,7 @@ const HomeItemList: React.FC = () => {
             data-test-id="home-sort-select"
             value={sortCriterion}
             onChange={(event) => setSortCriterion(event.target.value as SortCriterion)}
-            className="h-9 rounded-lg border border-slate-200 px-3 text-sm font-medium text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+            className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:focus:ring-blue-950"
           >
             <option value="purchaseDate">Purchase Date</option>
             <option value="price">Price</option>
@@ -397,7 +397,7 @@ const HomeItemList: React.FC = () => {
             data-sort-direction={sortDirection}
             aria-label={`Sort direction: ${sortDirection === 'asc' ? 'ascending' : 'descending'}`}
             onClick={() => setSortDirection((currentDirection) => currentDirection === 'asc' ? 'desc' : 'asc')}
-            className="h-9 w-9 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors flex items-center justify-center"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -435,7 +435,7 @@ const HomeItemList: React.FC = () => {
               key={item.id}
               onClick={() => navigate(`/item/${item.id}`)}
               data-test-id={`item-card-${item.id}`}
-              className={`group bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden hover:shadow-md transition-all duration-300 cursor-pointer active:scale-95 ${isCompactHomeView ? 'p-2' : ''}`}
+              className={`group overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-all duration-300 cursor-pointer active:scale-95 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 ${isCompactHomeView ? 'p-2' : ''}`}
             >
             <div className={isCompactHomeView ? 'aspect-square relative overflow-hidden p-1' : 'aspect-square relative overflow-hidden p-2'}>
               <div className="w-full h-full flex items-center justify-center">
@@ -450,7 +450,7 @@ const HomeItemList: React.FC = () => {
                       className="w-full h-full object-cover rounded-full group-hover:scale-105 transition-transform duration-500"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-slate-300 rounded-full bg-slate-200">
+                    <div className="flex h-full w-full items-center justify-center rounded-full bg-slate-200 text-slate-300 dark:bg-slate-800 dark:text-slate-500">
                       <span className="text-4xl">📦</span>
                     </div>
                   )}
@@ -461,7 +461,7 @@ const HomeItemList: React.FC = () => {
                   e.stopPropagation()
                   if (confirm('Delete this item?')) void deleteItem(item.id)
                 }}
-                className="absolute top-2 right-2 p-2 bg-white/90 hover:bg-red-500 hover:text-white rounded-full shadow-sm opacity-0 group-hover:opacity-100 transition-all duration-200"
+                className="absolute top-2 right-2 rounded-full bg-white/90 p-2 shadow-sm opacity-0 transition-all duration-200 group-hover:opacity-100 hover:bg-red-500 hover:text-white dark:bg-slate-900/90 dark:text-slate-300"
               >
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -475,14 +475,14 @@ const HomeItemList: React.FC = () => {
                   testId={`item-color-${item.id}`}
                   className={isCompactHomeView ? 'h-3 w-3 shrink-0' : 'h-3.5 w-3.5 shrink-0'}
                 />
-                <h3 data-test-id={`item-name-${item.id}`} className="min-w-0 truncate font-bold text-sm text-slate-800">
+                <h3 data-test-id={`item-name-${item.id}`} className="theme-heading min-w-0 truncate text-sm font-bold">
                   {item.name}
                 </h3>
               </div>
               {!isCompactHomeView && (
                 <>
                   {item.description && (
-                    <p data-test-id={`item-description-${item.id}`} className="text-[11px] text-slate-500 line-clamp-2 leading-snug">
+                    <p data-test-id={`item-description-${item.id}`} className="theme-muted-text line-clamp-2 text-[11px] leading-snug">
                       {item.description}
                     </p>
                   )}
@@ -498,19 +498,19 @@ const HomeItemList: React.FC = () => {
                       <span
                         key={chip.key}
                         data-test-id={chip.testId}
-                        className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100"
+                        className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100 dark:bg-slate-700 dark:text-slate-200"
                       >
                         {chip.label}
                       </span>
                     ))}
                   </div>
 
-                  <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-50 pt-2 text-[10px] font-medium text-slate-400">
+                  <div className="theme-subtle-text flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-50 pt-2 text-[10px] font-medium dark:border-slate-800">
                     <span>{formatHomePurchaseDate(item.purchaseDate)}</span>
-                    <span data-test-id={`item-price-${item.id}`} className="text-slate-600">
+                    <span data-test-id={`item-price-${item.id}`} className="text-slate-600 dark:text-slate-300">
                       ${item.purchasePrice?.toFixed(2) || '0.00'}
                     </span>
-                    <span data-test-id={`item-monthly-cost-${item.id}`} className="text-slate-600">
+                    <span data-test-id={`item-monthly-cost-${item.id}`} className="text-slate-600 dark:text-slate-300">
                       ${realMonthlyCost.toFixed(2)}/mo
                     </span>
                   </div>
@@ -523,8 +523,8 @@ const HomeItemList: React.FC = () => {
       </div>
 
       {searchFilteredItems.length === 0 && (
-        <div data-test-id="empty-state" className="text-center py-20 bg-white rounded-3xl border-2 border-dashed border-slate-200">
-          <p className="text-slate-400 font-medium text-lg">
+        <div data-test-id="empty-state" className="theme-surface rounded-3xl border-2 border-dashed border-slate-200 py-20 text-center dark:border-slate-700">
+          <p className="theme-subtle-text text-lg font-medium">
             {normalizedSearchQuery === ''
               ? 'No items found. Start by taking a photo!'
               : 'No items match your current filters and search.'}

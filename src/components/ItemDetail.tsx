@@ -22,7 +22,7 @@ const ItemDetail: React.FC = () => {
     }
   };
 
-  if (item === undefined || itemPhoto === undefined) return <div className="p-8 text-center text-slate-500 font-bold animate-pulse">Loading...</div>;
+  if (item === undefined || itemPhoto === undefined) return <div className="theme-muted-text p-8 text-center font-bold animate-pulse">Loading...</div>;
   if (item === null) return <div className="p-8 text-center text-red-500 font-bold">Item not found</div>;
 
   const realMonthlyCost = calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate);
@@ -35,7 +35,7 @@ const ItemDetail: React.FC = () => {
           <Link 
             to={`/edit/${item.id}`}
             data-test-id="edit-item-link"
-            className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 px-6 rounded-xl transition-all"
+            className="theme-button-secondary rounded-xl px-6 py-2 font-bold transition-all"
           >
             Edit
           </Link>
@@ -49,7 +49,7 @@ const ItemDetail: React.FC = () => {
         </div>
       </div>
 
-      <div className="relative bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden">
+      <div className="theme-surface relative overflow-hidden rounded-3xl shadow-xl">
         <div className="grid md:grid-cols-2 gap-0">
           {/* Photo */}
           <div className="flex items-center justify-center p-6 min-h-[300px]">
@@ -57,7 +57,7 @@ const ItemDetail: React.FC = () => {
               {itemPhoto ? (
                 <img src={itemPhoto} alt={item.name} className="w-full h-full object-cover" />
               ) : (
-                <div className="w-full h-full flex items-center justify-center bg-slate-100 text-slate-300">
+                <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-300 dark:bg-slate-800 dark:text-slate-500">
                   <span className="text-7xl">📦</span>
                 </div>
               )}
@@ -69,12 +69,12 @@ const ItemDetail: React.FC = () => {
             <div>
               <div className="flex items-center gap-3">
                 <ColorSwatch color={item.color} testId="item-detail-color" className="h-5 w-5 shrink-0" />
-                <h1 data-test-id="item-detail-name" className="min-w-0 text-3xl font-black leading-tight tracking-tight text-slate-900">
+                <h1 data-test-id="item-detail-name" className="theme-heading min-w-0 text-3xl font-black leading-tight tracking-tight">
                   {item.name}
                 </h1>
               </div>
               {item.description && (
-                <p data-test-id="item-detail-description" className="mt-2 text-slate-600 font-medium leading-relaxed">
+                <p data-test-id="item-detail-description" className="mt-2 font-medium leading-relaxed text-slate-600 dark:text-slate-300">
                   {item.description}
                 </p>
               )}
@@ -88,38 +88,38 @@ const ItemDetail: React.FC = () => {
             <div className="flex flex-wrap gap-1.5">
               <span
                 data-test-id="item-detail-size"
-                className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100"
+                className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100 dark:bg-slate-700 dark:text-slate-200"
               >
                 {getItemSizeDisplayName(item.size)}
               </span>
               <span
                 data-test-id="item-detail-material"
-                className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100"
+                className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100 dark:bg-slate-700 dark:text-slate-200"
               >
                 {item.material}
               </span>
               <span
                 data-test-id="item-detail-weight"
-                className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100"
+                className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100 dark:bg-slate-700 dark:text-slate-200"
               >
                 {item.weight ? `${item.weight} kg` : 'N/A'}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4 border-t border-slate-50">
+            <div className="grid grid-cols-1 gap-6 border-t border-slate-50 pt-4 dark:border-slate-800 sm:grid-cols-2">
               <DetailField label="Estimated Price (USD)" value={`$${item.purchasePrice?.toFixed(2)}`} testId="item-detail-price" />
               <DetailField label="Purchase Date" value={new Date(item.purchaseDate).toLocaleDateString()} testId="item-detail-purchase-date" />
             </div>
 
-            <div className="mt-auto pt-6 border-t border-slate-50 space-y-4">
+            <div className="mt-auto space-y-4 border-t border-slate-50 pt-6 dark:border-slate-800">
               <DetailField label="Real Monthly Cost" value={`$${realMonthlyCost.toFixed(2)}/mo`} testId="item-detail-monthly-cost" />
             </div>
           </div>
         </div>
 
-        <div className="pointer-events-none absolute right-4 top-4 z-10 text-right text-[9px] font-black uppercase tracking-[0.18em] text-slate-300/80 md:bottom-4 md:left-4 md:right-auto md:top-auto md:text-left">
+        <div className="pointer-events-none absolute right-4 top-4 z-10 text-right text-[9px] font-black uppercase tracking-[0.18em] text-slate-300/80 dark:text-slate-600 md:bottom-4 md:left-4 md:right-auto md:top-auto md:text-left">
           <span className="block leading-none">Created</span>
-          <span data-test-id="item-detail-created" className="block normal-case tracking-normal text-slate-400/80">
+          <span data-test-id="item-detail-created" className="block normal-case tracking-normal text-slate-400/80 dark:text-slate-500">
             {new Date(item.creationTime).toLocaleDateString()}
           </span>
         </div>
@@ -130,8 +130,8 @@ const ItemDetail: React.FC = () => {
 
 const DetailField = ({ label, value, testId }: { label: string, value: string, testId: string }) => (
   <div className="space-y-1">
-    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{label}</span>
-    <p data-test-id={testId} className="text-slate-800 font-bold truncate capitalize">{value || 'N/A'}</p>
+    <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">{label}</span>
+    <p data-test-id={testId} className="theme-heading truncate font-bold capitalize">{value || 'N/A'}</p>
   </div>
 );
 

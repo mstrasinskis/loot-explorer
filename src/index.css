@@ -1,1 +1,60 @@
 @import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+}
+
+body {
+  min-height: 100vh;
+  background-color: rgb(248 250 252);
+  color: rgb(15 23 42);
+}
+
+:root.dark body {
+  background-color: rgb(2 6 23);
+  color: rgb(226 232 240);
+}
+
+@layer components {
+  .theme-page {
+    @apply bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-slate-100;
+  }
+
+  .theme-surface {
+    @apply border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900;
+  }
+
+  .theme-muted-text {
+    @apply text-slate-500 dark:text-slate-400;
+  }
+
+  .theme-subtle-text {
+    @apply text-slate-400 dark:text-slate-500;
+  }
+
+  .theme-heading {
+    @apply text-slate-900 dark:text-slate-100;
+  }
+
+  .theme-input {
+    @apply border border-slate-200 bg-white text-slate-700 placeholder:text-slate-400 shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500;
+  }
+
+  .theme-input-soft {
+    @apply border border-slate-100 bg-slate-50 text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100;
+  }
+
+  .theme-button-secondary {
+    @apply bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700;
+  }
+
+  .theme-chip {
+    @apply bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300;
+  }
+}
