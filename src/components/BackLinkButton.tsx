@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
+import { useBackOnEscape } from '../hooks/useBackOnEscape';
 
 interface BackLinkButtonProps {
   to?: string;
@@ -9,6 +10,8 @@ interface BackLinkButtonProps {
 }
 
 const BackLinkButton: React.FC<BackLinkButtonProps> = ({ to, onClick, testId }) => {
+  useBackOnEscape({ onBack: onClick, to });
+
   const content = (
     <>
       <ArrowLeftIcon className="h-4 w-4 transition-transform duration-200 group-hover:-translate-x-1" />
