@@ -11,9 +11,11 @@ const mockGeminiRecognition = async (page: Page, itemName: string) => {
       {
         box_2d: [150, 200, 850, 800],
         name: itemName,
+        description: `${itemName} prepared for AI stats verification.`,
         tags: ['apparel', 'travel'],
         color: 'black',
         material: 'synthetic',
+        size: 'M',
         weight: 0.95,
         purchasePrice: 79.5,
       },

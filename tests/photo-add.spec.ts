@@ -10,6 +10,7 @@ const PHOTO_BUFFER = Buffer.from(
 type MockDetectedItem = {
   box_2d: [number, number, number, number];
   name: string;
+  description?: string;
   tags: string[];
   color: string;
   material: string;
@@ -18,32 +19,61 @@ type MockDetectedItem = {
   purchasePrice: number;
 };
 
-const mockGeminiResponse = async (page: Page, items: MockDetectedItem[]) => {
-  const mockGeminiText = JSON.stringify({ items });
+const createMockGeminiApiBody = (responseText: string, overrides: Record<string, unknown> = {}) => ({
+  candidates: [
+    {
+      content: {
+        role: 'model',
+        parts: [{ text: responseText }],
+      },
+      finishReason: 'STOP',
+      index: 0,
+    },
+  ],
+  usageMetadata: {
+    totalTokenCount: 123,
+    promptTokenCount: 1000,
+    cachedContentTokenCount: 0,
+    candidatesTokenCount: 0,
+  },
+  ...overrides,
+});
 
+const mockGeminiApiResponse = async (page: Page, responseBody: Record<string, unknown>) => {
   await page.route('**/generativelanguage.googleapis.com/**', async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({
-        candidates: [
-          {
-            content: {
-              role: 'model',
-              parts: [{ text: mockGeminiText }],
-            },
-            finishReason: 'STOP',
-            index: 0,
-          },
-        ],
-        usageMetadata: {
-          totalTokenCount: 123,
-          promptTokenCount: 1000,
-          cachedContentTokenCount: 0,
-          candidatesTokenCount: 0,
-        },
-      }),
+      body: JSON.stringify(responseBody),
     });
+  });
+};
+
+const mockGeminiResponse = async (page: Page, items: MockDetectedItem[]) => {
+  const normalizedItems = items.map((item) => ({
+    ...item,
+    description: item.description ?? `${item.name} ready for inventory review.`,
+    size: item.size ?? DEFAULT_ITEM_SIZE,
+  }));
+
+  await mockGeminiApiResponse(
+    page,
+    createMockGeminiApiBody(JSON.stringify({ items: normalizedItems })),
+  );
+};
+
+const mockGeminiSafetyBlockedResponse = async (page: Page) => {
+  await mockGeminiApiResponse(page, {
+    candidates: [],
+    promptFeedback: {
+      blockReason: 'SAFETY',
+    },
+    usageMetadata: {
+      totalTokenCount: 0,
+      promptTokenCount: 1000,
+      cachedContentTokenCount: 0,
+      candidatesTokenCount: 0,
+    },
   });
 };
 
@@ -85,6 +115,7 @@ test.describe('photo add flow', () => {
       {
         box_2d: [150, 200, 850, 800],
         name: recognizedItemName,
+        description: 'A black synthetic backpack suited for short trips.',
         tags: ['apparel', 'travel'],
         color: 'black',
         material: 'synthetic',
@@ -154,6 +185,54 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId(/item-weight-/).filter({ hasText: '0.95 kg' })).toHaveCount(1);
   });
 
+  test('shows a safety error when Gemini blocks a sensitive photo', async ({ page }) => {
+    await mockGeminiSafetyBlockedResponse(page);
+
+    await page.goto('/');
+    await saveGeminiKey(page);
+    await uploadPhotoViaCameraButton(page);
+
+    await expect(page.getByRole('heading', { name: 'Review Items' })).toBeVisible();
+    await expect(page.getByTestId('capture-analysis-error')).toContainText(
+      'This photo includes sensitive content or personal information.',
+    );
+    await expect(page.getByRole('button', { name: /Add 0 Items/i })).toBeDisabled();
+    await expect(page.getByTestId('capture-total-cost')).toHaveText('Price: 0.0000 ct');
+  });
+
+  test('rejects malformed Gemini detections before showing any items', async ({ page }) => {
+    await mockGeminiApiResponse(
+      page,
+      createMockGeminiApiBody(
+        JSON.stringify({
+          items: [
+            {
+              box_2d: [400, 400, 200, 650],
+              name: 'Malformed Item',
+              description: 'This response should be rejected by validation.',
+              tags: ['electronics', 'travel'],
+              color: 'black',
+              material: 'synthetic',
+              size: 'M',
+              weight: 0.5,
+              purchasePrice: 75,
+            },
+          ],
+        }),
+      ),
+    );
+
+    await page.goto('/');
+    await saveGeminiKey(page);
+    await uploadPhotoViaCameraButton(page);
+
+    await expect(page.getByTestId('capture-analysis-error')).toContainText(
+      'Photo analysis returned an invalid result.',
+    );
+    await expect(page.getByText('Malformed Item')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Add 0 Items/i })).toBeDisabled();
+  });
+
   test('numbers duplicate recognized names and continues from existing indexedDB names case-insensitively', async ({ page }) => {
     await createItemManually(page, {
       name: 'LAPTOP',
@@ -170,6 +249,7 @@ test.describe('photo add flow', () => {
       {
         box_2d: [100, 100, 450, 450],
         name: 'Laptop',
+        description: 'A black metal laptop used for travel and work.',
         tags: ['electronics', 'computer'],
         color: 'black',
         material: 'metal',
@@ -180,6 +260,7 @@ test.describe('photo add flow', () => {
       {
         box_2d: [500, 500, 900, 900],
         name: 'laptop',
+        description: 'A silver metal laptop stored near the first one.',
         tags: ['electronics', 'computer'],
         color: 'silver',
         material: 'metal',

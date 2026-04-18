@@ -164,6 +164,8 @@ const CapturePreview: React.FC = () => {
     try {
       setIsAnalyzing(true);
       setAnalysisError(null);
+      setTotalTokens(0);
+      setTotalCostCents(0);
 
       const result = await analyzeImage(analysisPhoto);
       setTotalTokens(result.totalTokenCount);
@@ -228,7 +230,10 @@ const CapturePreview: React.FC = () => {
       setPendingItems(items);
     } catch (error) {
       console.error('Analysis error:', error);
-      setAnalysisError('Failed to analyze photo.');
+      setPendingItems([]);
+      setTotalTokens(0);
+      setTotalCostCents(0);
+      setAnalysisError(error instanceof Error ? error.message : 'Failed to analyze photo.');
     } finally {
       setIsAnalyzing(false);
     }
