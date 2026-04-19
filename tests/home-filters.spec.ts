@@ -1,6 +1,14 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { createItemManually } from './utils/item-utils'
 import { DEFAULT_ITEM_SIZE } from '../src/itemSize'
+
+const expectFilterCount = async (
+  page: Page,
+  testId: string,
+  count: number,
+) => {
+  await expect(page.getByTestId(testId)).toContainText(String(count))
+}
 
 test.describe('home item filters', () => {
   test('filters by tags/materials/colors/size with AND logic and persists selection', async ({ page }) => {
@@ -59,6 +67,12 @@ test.describe('home item filters', () => {
     await filterToggle.click()
     await expect(filterToggle).toHaveAttribute('aria-expanded', 'true')
     await expect(page.getByTestId('home-filters-drawer')).toBeVisible()
+    await expectFilterCount(page, 'filter-tag-travel', 2)
+    await expectFilterCount(page, 'filter-tag-work', 1)
+    await expectFilterCount(page, 'filter-tag-sport', 1)
+    await expectFilterCount(page, 'filter-tag-outdoor', 2)
+    await expectFilterCount(page, 'filter-material-leather', 1)
+    await expectFilterCount(page, 'filter-material-cotton', 2)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: alphaName })).toHaveCount(1)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: betaName })).toHaveCount(1)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: gammaName })).toHaveCount(1)
@@ -70,21 +84,40 @@ test.describe('home item filters', () => {
     await expect(page.getByTestId(/item-name-/).filter({ hasText: alphaName })).toHaveCount(1)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: betaName })).toHaveCount(0)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: gammaName })).toHaveCount(1)
+    await expectFilterCount(page, 'filter-tag-travel', 2)
+    await expectFilterCount(page, 'filter-tag-work', 1)
+    await expectFilterCount(page, 'filter-tag-sport', 0)
+    await expectFilterCount(page, 'filter-tag-outdoor', 1)
+    await expectFilterCount(page, 'filter-material-leather', 1)
+    await expectFilterCount(page, 'filter-material-cotton', 1)
 
     await page.getByTestId('filter-material-leather').click()
     await expect(page.getByTestId(/item-name-/).filter({ hasText: alphaName })).toHaveCount(0)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: gammaName })).toHaveCount(1)
+    await expectFilterCount(page, 'filter-tag-travel', 1)
+    await expectFilterCount(page, 'filter-tag-work', 0)
+    await expectFilterCount(page, 'filter-material-leather', 0)
+    await expectFilterCount(page, 'filter-material-cotton', 1)
+    await expectFilterCount(page, 'filter-color-blue', 1)
+    await expectFilterCount(page, 'filter-color-black', 0)
 
     await page.getByTestId('filter-color-blue').click()
     await expect(page.getByTestId(/item-name-/).filter({ hasText: gammaName })).toHaveCount(0)
     await expect(page.getByTestId('empty-state')).toBeVisible()
     await expect(page.getByTestId('filters-summary')).toHaveText('Nothing 0/3')
+    await expectFilterCount(page, 'filter-tag-travel', 0)
+    await expectFilterCount(page, 'filter-material-cotton', 0)
+    await expectFilterCount(page, 'filter-color-blue', 0)
+    await expectFilterCount(page, 'filter-size-l', 0)
     await page.getByTestId('filter-color-blue').click()
     await expect(page.getByTestId(/item-name-/).filter({ hasText: gammaName })).toHaveCount(1)
+    await expectFilterCount(page, 'filter-tag-travel', 1)
+    await expectFilterCount(page, 'filter-material-cotton', 1)
 
     await page.getByTestId('filter-size-l').click()
     await expect(page.getByTestId(/item-name-/).filter({ hasText: gammaName })).toHaveCount(0)
     await expect(page.getByTestId('empty-state')).toBeVisible()
+    await expectFilterCount(page, 'filter-size-l', 0)
 
     await page.getByTestId('filter-size-l').click()
     await expect(page.getByTestId(/item-name-/).filter({ hasText: gammaName })).toHaveCount(1)

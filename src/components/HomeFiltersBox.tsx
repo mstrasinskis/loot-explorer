@@ -117,9 +117,10 @@ const FilterGroupHeader: React.FC<FilterGroupHeaderProps> = ({
 
 type HomeFiltersBoxProps = {
   items: Item[]
+  visibleItems: Item[]
 }
 
-const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
+const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) => {
   const {
     isFiltersCollapsed,
     setFiltersCollapsed,
@@ -144,14 +145,14 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
 
   const tagCounts = React.useMemo(() => {
     const counts = new Map<string, number>()
-    for (const item of items) {
+    for (const item of visibleItems) {
       const uniqueTags = new Set(item.tags.map(normalizeFilterValue).filter((value) => value !== ''))
       for (const tag of uniqueTags) {
         counts.set(tag, (counts.get(tag) ?? 0) + 1)
       }
     }
     return counts
-  }, [items])
+  }, [visibleItems])
 
   const materialOptions = React.useMemo(() => {
     const values = items.map((item) => normalizeFilterValue(item.material || ''))
@@ -160,45 +161,65 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items }) => {
 
   const materialCounts = React.useMemo(() => {
     const counts = new Map<string, number>()
-    for (const item of items) {
+    for (const item of visibleItems) {
       const material = normalizeFilterValue(item.material || '')
       if (material !== '') {
         counts.set(material, (counts.get(material) ?? 0) + 1)
       }
     }
     return counts
-  }, [items])
+  }, [visibleItems])
 
   const colorCounts = React.useMemo(() => {
     const counts = new Map<ItemColor, number>()
-    for (const item of items) {
+    for (const item of visibleItems) {
       const color = normalizeFilterValue(item.color || '')
       if (isItemColor(color)) {
         counts.set(color, (counts.get(color) ?? 0) + 1)
       }
     }
     return counts
-  }, [items])
+  }, [visibleItems])
 
   const colorOptions = React.useMemo(
-    () => ITEM_COLORS.filter((color) => colorCounts.has(color)),
-    [colorCounts]
+    () => {
+      const availableColors = new Set<ItemColor>()
+      for (const item of items) {
+        const color = normalizeFilterValue(item.color || '')
+        if (isItemColor(color)) {
+          availableColors.add(color)
+        }
+      }
+
+      return ITEM_COLORS.filter((color) => availableColors.has(color))
+    },
+    [items]
   )
 
   const sizeCounts = React.useMemo(() => {
     const counts = new Map<ItemSize, number>()
-    for (const item of items) {
+    for (const item of visibleItems) {
       const size = (item.size || '').toUpperCase()
       if (isItemSize(size)) {
         counts.set(size, (counts.get(size) ?? 0) + 1)
       }
     }
     return counts
-  }, [items])
+  }, [visibleItems])
 
   const sizeOptions = React.useMemo(
-    () => ITEM_SIZE_OPTIONS.filter((option) => sizeCounts.has(option.value)).map((option) => option.value),
-    [sizeCounts]
+    () => {
+      const availableSizes = new Set<ItemSize>()
+      for (const item of items) {
+        const size = (item.size || '').toUpperCase()
+        if (isItemSize(size)) {
+          availableSizes.add(size)
+        }
+      }
+
+      return ITEM_SIZE_OPTIONS.filter((option) => availableSizes.has(option.value)).map((option) => option.value)
+    },
+    [items]
   )
 
   const sizeTitleByValue = React.useMemo(

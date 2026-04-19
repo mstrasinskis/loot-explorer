@@ -402,7 +402,7 @@ const HomeItemList: React.FC = () => {
           )}
         </div>
 
-        <HomeFiltersBox items={sourceItems} />
+        <HomeFiltersBox items={sourceItems} visibleItems={searchFilteredItems} />
       </div>
 
       <div className="flex justify-between items-center gap-3">
