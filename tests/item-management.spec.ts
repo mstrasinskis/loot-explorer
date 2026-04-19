@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createItemManually } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../src/itemSize';
+import { expectNaturalImageSize, uploadRotatablePhoto } from './utils/photo-utils';
 
 const toTestIdPart = (value: string): string => (
   value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
@@ -214,5 +215,39 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId(`item-present-badge-${itemId}`)).toBeVisible();
     await expect(page.getByTestId(`item-price-${itemId}`)).toHaveText('Present');
     await expect(page.getByTestId(`item-monthly-cost-${itemId}`)).toHaveCount(0);
+  });
+
+  test('rotates the photo in the shared edit item form', async ({ page }) => {
+    const item = {
+      name: `Rotate Edit Target ${Date.now()}`,
+      owner: 'me',
+      description: 'Item used to verify photo rotation in edit mode',
+      size: DEFAULT_ITEM_SIZE,
+      tags: 'rotate, edit',
+      color: 'gray',
+      material: 'metal',
+      purchaseDate: '2026-02-10',
+      purchasePrice: '45.00',
+      weight: '0.80',
+    };
+
+    const itemId = await createItemManually(page, item);
+
+    await page.getByTestId(`item-card-${itemId}`).click();
+    await page.getByTestId('edit-item-link').click();
+
+    await expect(page.getByTestId('edit-item-rotate-left-button')).toBeDisabled();
+    await uploadRotatablePhoto(page, page.getByTestId('edit-item-photo-button'));
+
+    const previewImage = page.getByTestId('edit-item-photo-preview');
+    await expectNaturalImageSize(previewImage, 60, 30);
+
+    await page.getByTestId('edit-item-rotate-left-button').click();
+    await expectNaturalImageSize(previewImage, 30, 60);
+    await expect(page.getByTestId('edit-item-save-button')).toBeEnabled();
+
+    await page.getByTestId('edit-item-save-button').click();
+    await expect(page).toHaveURL(/\/item\//);
+    await expectNaturalImageSize(page.locator('[data-test-id="item-detail-page"] img').first(), 30, 60);
   });
 });

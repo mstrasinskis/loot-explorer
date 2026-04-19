@@ -4,6 +4,7 @@ import { DEFAULT_ITEM_SIZE } from '../src/itemSize';
 import { getPurchaseDateTimestampForOwnedForPreset } from '../src/itemPurchaseDate';
 import { getTodayDateInputValue, parseDateInputValue, toDateInputValue } from '../src/utils/dateInputUtils';
 import { getStoredItemById } from './utils/db-utils';
+import { expectNaturalImageSize, uploadRotatablePhoto } from './utils/photo-utils';
 
 const manualItem: ItemInput = {
   name: 'Manual Flow Jacket',
@@ -95,5 +96,22 @@ test.describe('manual add flows', () => {
     await expect(page.getByTestId('item-detail-present-badge')).toBeVisible();
     await expect(page.getByTestId('item-detail-price')).toHaveText('Present');
     await expect(page.getByTestId('item-detail-monthly-cost')).toHaveCount(0);
+  });
+
+  test('rotates the preview photo in the add item form', async ({ page }) => {
+    await page.getByTestId('add-manually-link').click();
+    await expect(page.getByTestId('item-rotate-left-button')).toBeDisabled();
+    await expect(page.getByTestId('item-rotate-right-button')).toBeDisabled();
+
+    await uploadRotatablePhoto(page, page.getByTestId('capture-photo-button'));
+
+    const previewImage = page.getByTestId('item-photo-preview');
+    await expectNaturalImageSize(previewImage, 60, 30);
+
+    await page.getByTestId('item-rotate-left-button').click();
+    await expectNaturalImageSize(previewImage, 30, 60);
+
+    await page.getByTestId('item-rotate-right-button').click();
+    await expectNaturalImageSize(previewImage, 60, 30);
   });
 });

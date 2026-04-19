@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { useCamera } from '../hooks/useCamera';
-import { resizeImage } from '../utils/imageUtils';
+import { resizeImage, rotateImage } from '../utils/imageUtils';
 import { THUMBNAIL_IMAGE_SIZE } from '../constants';
 import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZE_OPTIONS, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
 import ColorDotSelector from './ColorDotSelector';
+import ItemPhotoField from './ItemPhotoField';
 import PresentIcon from './PresentIcon';
 import PresentToggle from './PresentToggle';
 import PurchaseDateField from './PurchaseDateField';
@@ -60,6 +61,23 @@ const AddItemForm: React.FC = () => {
     }));
   };
 
+  const handleRotatePhoto = async (quarterTurns: number) => {
+    if (formData.photo.trim() === '') {
+      return;
+    }
+
+    try {
+      setIsProcessing(true);
+      const rotatedPhoto = await rotateImage(formData.photo, quarterTurns);
+      setFormData(prev => ({ ...prev, photo: rotatedPhoto }));
+    } catch (error) {
+      console.error('Photo rotation error:', error);
+      alert('Failed to rotate photo');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name) {
@@ -98,27 +116,19 @@ const AddItemForm: React.FC = () => {
       
       <form data-test-id="add-item-form" onSubmit={handleSubmit} className="space-y-4">
         {/* Photo Section */}
-        <div className="space-y-2">
-          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Photo</label>
-          <div className="flex items-center gap-4">
-            <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
-              {formData.photo ? (
-                <img data-test-id="item-photo-preview" src={formData.photo} alt="Preview" className="w-full h-full object-cover" />
-              ) : (
-                <span className="text-2xl">📷</span>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={handleCapture}
-              disabled={isProcessing}
-              data-test-id="capture-photo-button"
-              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-50"
-            >
-              {isProcessing ? 'Processing...' : formData.photo ? 'Retake Photo' : 'Capture Photo'}
-            </button>
-          </div>
-        </div>
+        <ItemPhotoField
+          photo={formData.photo}
+          isProcessingPhoto={isProcessing}
+          onCapturePhoto={handleCapture}
+          onRotateLeft={() => handleRotatePhoto(-1)}
+          onRotateRight={() => handleRotatePhoto(1)}
+          captureButtonLabel={isProcessing ? 'Processing...' : undefined}
+          captureButtonTestId="capture-photo-button"
+          previewTestId="item-photo-preview"
+          rotateLeftButtonTestId="item-rotate-left-button"
+          rotateRightButtonTestId="item-rotate-right-button"
+          layout="basic"
+        />
 
         {/* Name */}
         <div>

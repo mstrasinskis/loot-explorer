@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db';
 import { useCamera } from '../hooks/useCamera';
-import { resizeImage } from '../utils/imageUtils';
+import { resizeImage, rotateImage } from '../utils/imageUtils';
 import { THUMBNAIL_IMAGE_SIZE } from '../constants';
 import ItemEditorForm from './ItemEditorForm';
 import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZES, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
@@ -106,6 +106,23 @@ const EditItem: React.FC = () => {
     }
   };
 
+  const handleRotatePhoto = async (quarterTurns: number) => {
+    if (formData.photo.trim() === '') {
+      return;
+    }
+
+    try {
+      setIsProcessing(true);
+      const rotatedPhoto = await rotateImage(formData.photo, quarterTurns);
+      setFormData(prev => ({ ...prev, photo: rotatedPhoto }));
+    } catch (error) {
+      console.error('Photo rotation error:', error);
+      alert('Failed to rotate photo');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!id || !item) return;
@@ -150,6 +167,8 @@ const EditItem: React.FC = () => {
         isProcessingPhoto={isProcessing}
         onChange={updates => setFormData(prev => ({ ...prev, ...updates }))}
         onCapturePhoto={handleCapture}
+        onRotatePhotoLeft={() => handleRotatePhoto(-1)}
+        onRotatePhotoRight={() => handleRotatePhoto(1)}
         onSubmit={handleSubmit}
         submitLabel="Save Changes"
         testIdPrefix="edit-item"

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useCamera } from '../hooks/useCamera';
-import { resizeImage, cropImage, fileToDataUrl } from '../utils/imageUtils';
+import { resizeImage, rotateImage, cropImage, fileToDataUrl } from '../utils/imageUtils';
 import { analyzeImage } from '../services/gemini';
 import type { GeminiDetectedItem } from '../services/gemini';
 import { db, type Item } from '../db';
@@ -359,6 +359,23 @@ const CapturePreview: React.FC = () => {
     } catch (error) {
       console.error('Photo error:', error);
       alert('Failed to capture photo');
+    } finally {
+      setIsEditingPhoto(false);
+    }
+  };
+
+  const handleEditorRotatePhoto = async (quarterTurns: number) => {
+    if (!editingFormData || editingFormData.photo.trim() === '') {
+      return;
+    }
+
+    try {
+      setIsEditingPhoto(true);
+      const rotatedPhoto = await rotateImage(editingFormData.photo, quarterTurns);
+      setEditingFormData(prev => (prev ? { ...prev, photo: rotatedPhoto } : prev));
+    } catch (error) {
+      console.error('Photo rotation error:', error);
+      alert('Failed to rotate photo');
     } finally {
       setIsEditingPhoto(false);
     }
@@ -750,6 +767,8 @@ const CapturePreview: React.FC = () => {
               isProcessingPhoto={isEditingPhoto}
               onChange={updates => setEditingFormData(prev => (prev ? { ...prev, ...updates } : prev))}
               onCapturePhoto={handleEditorCapture}
+              onRotatePhotoLeft={() => handleEditorRotatePhoto(-1)}
+              onRotatePhotoRight={() => handleEditorRotatePhoto(1)}
               onSubmit={applyEditorChanges}
               submitLabel="Apply Changes"
               testIdPrefix="capture-item-edit"

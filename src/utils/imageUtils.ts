@@ -63,6 +63,51 @@ export const resizeImage = async (
 };
 
 /**
+ * Rotates a base64 image by 90-degree turns.
+ * Positive quarter turns rotate clockwise, negative rotate counterclockwise.
+ */
+export const rotateImage = async (
+  source: string,
+  quarterTurns: number
+): Promise<string> => {
+  const normalizedQuarterTurns = ((quarterTurns % 4) + 4) % 4
+  if (normalizedQuarterTurns === 0) {
+    return source
+  }
+
+  const img = await loadImageFromDataUrl(source)
+  const canvas = document.createElement('canvas')
+  const isQuarterRotation = normalizedQuarterTurns % 2 === 1
+  canvas.width = isQuarterRotation ? img.height : img.width
+  canvas.height = isQuarterRotation ? img.width : img.height
+
+  const ctx = canvas.getContext('2d')
+  if (!ctx) {
+    throw new Error('Failed to get canvas context')
+  }
+
+  switch (normalizedQuarterTurns) {
+    case 1:
+      ctx.translate(canvas.width, 0)
+      ctx.rotate(Math.PI / 2)
+      break
+    case 2:
+      ctx.translate(canvas.width, canvas.height)
+      ctx.rotate(Math.PI)
+      break
+    case 3:
+      ctx.translate(0, canvas.height)
+      ctx.rotate((Math.PI * 3) / 2)
+      break
+    default:
+      break
+  }
+
+  ctx.drawImage(img, 0, 0)
+  return canvas.toDataURL('image/jpeg', 0.8)
+}
+
+/**
  * Crops an image based on normalized 0-1000 coordinates [ymin, xmin, ymax, xmax].
  * Ensures the output is always a square by expanding the smaller dimension.
  * @param base64 - Original image base64

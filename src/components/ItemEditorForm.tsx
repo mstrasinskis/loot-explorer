@@ -1,6 +1,7 @@
 import React from 'react';
 import { ITEM_MATERIALS, ITEM_SIZE_OPTIONS, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
 import ColorDotSelector from './ColorDotSelector';
+import ItemPhotoField from './ItemPhotoField';
 import PresentIcon from './PresentIcon';
 import PresentToggle from './PresentToggle';
 import PurchaseDateField from './PurchaseDateField';
@@ -11,6 +12,8 @@ interface ItemEditorFormProps {
   isProcessingPhoto: boolean;
   onChange: (updates: Partial<ItemFormData>) => void;
   onCapturePhoto: () => Promise<void> | void;
+  onRotatePhotoLeft: () => Promise<void> | void;
+  onRotatePhotoRight: () => Promise<void> | void;
   onSubmit: (e: React.FormEvent) => void;
   submitLabel: string;
   testIdPrefix?: string;
@@ -23,6 +26,8 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   isProcessingPhoto,
   onChange,
   onCapturePhoto,
+  onRotatePhotoLeft,
+  onRotatePhotoRight,
   onSubmit,
   submitLabel,
   testIdPrefix = 'edit-item',
@@ -46,66 +51,20 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
       testIdPrefix={testIdPrefix}
     />
   );
-
-  const photoPreview = (
-    <div
-      className={
-        isSplitLayout
-          ? 'relative flex aspect-square w-full max-w-[420px] items-center justify-center overflow-hidden rounded-full border border-slate-100 bg-slate-100 shadow-2xl group dark:border-slate-700 dark:bg-slate-800'
-          : 'relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border-2 border-slate-100 bg-slate-50 shadow-inner group dark:border-slate-700 dark:bg-slate-800'
-      }
-    >
-      {formData.photo ? (
-        <img src={formData.photo} alt="Preview" className="w-full h-full object-cover transition-transform group-hover:scale-110" />
-      ) : (
-        <span className={isSplitLayout ? 'text-6xl' : 'text-4xl'}>📷</span>
-      )}
-      {isSplitLayout && !isProcessingPhoto && (
-        <div className="absolute inset-0 flex items-center justify-center">
-          <button
-            type="button"
-            onClick={onCapturePhoto}
-            data-test-id={`${testIdPrefix}-photo-button`}
-            className="rounded-2xl bg-white/90 px-6 py-3 text-xs font-bold uppercase tracking-widest text-slate-900 shadow-xl backdrop-blur-sm transition-all active:scale-95 hover:bg-white dark:bg-slate-900/90 dark:text-slate-100 dark:hover:bg-slate-900"
-          >
-            {formData.photo ? 'Replace' : 'Add Photo'}
-          </button>
-        </div>
-      )}
-      {isProcessingPhoto && (
-        <div className="absolute inset-0 flex items-center justify-center bg-white/60 backdrop-blur-sm dark:bg-slate-950/70">
-          <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-        </div>
-      )}
-    </div>
-  );
-
-  const photoSection = isSplitLayout ? (
-    <div className="flex h-full min-h-[320px] flex-col items-center justify-start gap-6 bg-slate-50/40 p-6 dark:bg-slate-900/40 md:p-8">
-      <div className="space-y-4 text-center">
-        <label className="theme-subtle-text block text-xs font-black uppercase tracking-widest">Photo</label>
-        {photoPreview}
-      </div>
-      <div className="w-full max-w-[420px] p-4">
-        {colorField}
-      </div>
-    </div>
-  ) : (
-    <div className="space-y-3">
-      <label className="theme-subtle-text block text-xs font-black uppercase tracking-widest">Photo</label>
-      <div className="flex items-end gap-6">
-        {photoPreview}
-        <button
-          type="button"
-          onClick={onCapturePhoto}
-          disabled={isProcessingPhoto}
-          data-test-id={`${testIdPrefix}-photo-button`}
-          className="rounded-2xl bg-slate-900 px-6 py-3 text-xs font-bold uppercase tracking-widest text-white transition-all active:scale-95 hover:bg-slate-800 disabled:opacity-50 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-white"
-        >
-          {formData.photo ? 'Replace' : 'Add Photo'}
-        </button>
-      </div>
-    </div>
+  const photoSection = (
+    <ItemPhotoField
+      photo={formData.photo}
+      isProcessingPhoto={isProcessingPhoto}
+      onCapturePhoto={onCapturePhoto}
+      onRotateLeft={onRotatePhotoLeft}
+      onRotateRight={onRotatePhotoRight}
+      captureButtonTestId={`${testIdPrefix}-photo-button`}
+      previewTestId={`${testIdPrefix}-photo-preview`}
+      rotateLeftButtonTestId={`${testIdPrefix}-rotate-left-button`}
+      rotateRightButtonTestId={`${testIdPrefix}-rotate-right-button`}
+      layout={isSplitLayout ? 'split' : 'stacked'}
+      footer={isSplitLayout ? colorField : undefined}
+    />
   );
 
   const formFields = (
