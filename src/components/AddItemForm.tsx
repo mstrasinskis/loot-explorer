@@ -6,12 +6,17 @@ import { resizeImage } from '../utils/imageUtils';
 import { THUMBNAIL_IMAGE_SIZE } from '../constants';
 import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZE_OPTIONS, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
 import ColorDotSelector from './ColorDotSelector';
+import PresentIcon from './PresentIcon';
+import PresentToggle from './PresentToggle';
 import { saveItemWithPhoto } from '../itemStore';
+import { PRESENT_LABEL } from '../itemPresent';
+import { getTodayDateInputValue } from '../utils/dateInputUtils';
 
 const AddItemForm: React.FC = () => {
   const navigate = useNavigate();
   const { capturePhoto } = useCamera();
   const [isProcessing, setIsProcessing] = useState(false);
+  const todayDateInputValue = getTodayDateInputValue();
 
   const [formData, setFormData] = useState<ItemFormData>({
     name: '',
@@ -21,8 +26,9 @@ const AddItemForm: React.FC = () => {
     tags: '',
     color: DEFAULT_ITEM_COLOR,
     material: 'mixed' as ItemMaterial,
-    purchaseDate: new Date().toISOString().split('T')[0],
+    purchaseDate: todayDateInputValue,
     purchasePrice: '0',
+    isPresent: false,
     weight: '',
     photo: ''
   });
@@ -41,6 +47,14 @@ const AddItemForm: React.FC = () => {
     } finally {
       setIsProcessing(false);
     }
+  };
+
+  const handlePresentToggle = (isPresent: boolean) => {
+    setFormData(prev => ({
+      ...prev,
+      isPresent,
+      purchasePrice: isPresent ? '0' : prev.purchasePrice,
+    }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -63,7 +77,8 @@ const AddItemForm: React.FC = () => {
         color: formData.color,
         material: formData.material,
         purchaseDate: new Date(formData.purchaseDate).getTime(),
-        purchasePrice: parseFloat(formData.purchasePrice) || 0,
+        purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
+        isPresent: formData.isPresent,
         weight: parseFloat(formData.weight) || undefined
       }, formData.photo);
       navigate('/');
@@ -203,6 +218,7 @@ const AddItemForm: React.FC = () => {
             <input
               type="date"
               value={formData.purchaseDate}
+              max={todayDateInputValue}
               onChange={e => setFormData(prev => ({ ...prev, purchaseDate: e.target.value }))}
               data-test-id="item-purchase-date-input"
               className="theme-input mt-1 block w-full rounded-xl p-2.5"
@@ -211,15 +227,32 @@ const AddItemForm: React.FC = () => {
 
           {/* Price */}
           <div>
-            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Price</label>
-            <input
-              type="number"
-              step="0.01"
-              value={formData.purchasePrice}
-              onChange={e => setFormData(prev => ({ ...prev, purchasePrice: e.target.value }))}
-              data-test-id="item-price-input"
-              className="theme-input mt-1 block w-full rounded-xl p-2.5"
-            />
+            <div className="flex items-center justify-between gap-3">
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Price</label>
+              <PresentToggle
+                checked={formData.isPresent}
+                onChange={handlePresentToggle}
+                testId="item-present-toggle"
+              />
+            </div>
+            {formData.isPresent ? (
+              <div
+                data-test-id="item-present-label"
+                className="theme-input mt-1 flex w-full items-center gap-2 rounded-xl p-2.5 font-semibold text-amber-800 dark:text-amber-200"
+              >
+                <PresentIcon className="h-5 w-5 text-amber-500 dark:text-amber-300" />
+                <span>{PRESENT_LABEL}</span>
+              </div>
+            ) : (
+              <input
+                type="number"
+                step="0.01"
+                value={formData.purchasePrice}
+                onChange={e => setFormData(prev => ({ ...prev, purchasePrice: e.target.value }))}
+                data-test-id="item-price-input"
+                className="theme-input mt-1 block w-full rounded-xl p-2.5"
+              />
+            )}
           </div>
         </div>
 

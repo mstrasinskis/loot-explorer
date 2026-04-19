@@ -11,6 +11,7 @@ export type ItemInput = {
   material: string;
   purchaseDate: string;
   purchasePrice: string;
+  isPresent?: boolean;
   weight: string;
   expectedHomeViewMode?: 'standard' | 'compact';
 };
@@ -19,7 +20,7 @@ const toTestIdPart = (value: string): string => (
   value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 );
 
-export const createItemManually = async (page: Page, item: ItemInput) => {
+export const createItemManually = async (page: Page, item: ItemInput): Promise<string> => {
   const expectedHomeViewMode = item.expectedHomeViewMode ?? 'standard';
 
   await page.goto('/');
@@ -34,7 +35,13 @@ export const createItemManually = async (page: Page, item: ItemInput) => {
   await page.getByTestId(`item-color-option-${toTestIdPart(item.color)}`).click();
   await page.getByTestId('item-material-select').selectOption(item.material);
   await page.getByTestId('item-purchase-date-input').fill(item.purchaseDate);
-  await page.getByTestId('item-price-input').fill(item.purchasePrice);
+  if (item.isPresent) {
+    await page.getByTestId('item-present-toggle').click();
+    await expect(page.getByTestId('item-present-label')).toHaveText('Present');
+    await expect(page.getByTestId('item-price-input')).toHaveCount(0);
+  } else {
+    await page.getByTestId('item-price-input').fill(item.purchasePrice);
+  }
   await page.getByTestId('item-weight-input').fill(item.weight);
   await page.getByTestId('save-item-button').click();
 
@@ -50,18 +57,26 @@ export const createItemManually = async (page: Page, item: ItemInput) => {
 
   await expect(page.getByTestId(`item-color-${itemId}`)).toHaveAttribute('aria-label', item.color);
   await expect(page.getByTestId(`item-card-${itemId}`)).toBeVisible();
+  if (item.isPresent) {
+    await expect(page.getByTestId(`item-present-badge-${itemId}`)).toBeVisible();
+  }
 
   if (expectedHomeViewMode === 'compact') {
     await expect(page.getByTestId('home-item-list')).toHaveAttribute('data-home-view-mode', 'compact');
     await expect(page.getByTestId(/item-size-/)).toHaveCount(0);
     await expect(page.getByTestId(/item-price-/)).toHaveCount(0);
     await expect(page.getByTestId(/item-weight-/)).toHaveCount(0);
-    return;
+    return itemId;
   }
 
   await expect(page.getByTestId(/item-size-/).filter({
     hasText: getItemSizeDisplayName(item.size ?? DEFAULT_ITEM_SIZE),
   })).toHaveCount(1);
-  await expect(page.getByTestId(/item-price-/).filter({ hasText: `$${Number(item.purchasePrice).toFixed(2)}` })).toHaveCount(1);
+  if (item.isPresent) {
+    await expect(page.getByTestId(`item-price-${itemId}`)).toHaveText('Present');
+  } else {
+    await expect(page.getByTestId(/item-price-/).filter({ hasText: `$${Number(item.purchasePrice).toFixed(2)}` })).toHaveCount(1);
+  }
   await expect(page.getByTestId(/item-weight-/).filter({ hasText: `${Number(item.weight)} kg` })).toHaveCount(1);
+  return itemId;
 };

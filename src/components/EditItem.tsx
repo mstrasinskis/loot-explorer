@@ -28,7 +28,8 @@ const getNormalizedFormValues = (formData: ItemFormData) => ({
   color: formData.color,
   material: formData.material,
   purchaseDate: new Date(formData.purchaseDate).getTime(),
-  purchasePrice: parseFloat(formData.purchasePrice) || 0,
+  purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
+  isPresent: formData.isPresent,
   weight: parseFloat(formData.weight) || undefined,
 });
 
@@ -55,6 +56,7 @@ const EditItem: React.FC = () => {
     material: 'mixed',
     purchaseDate: '',
     purchasePrice: '0',
+    isPresent: false,
     weight: '',
     photo: ''
   };
@@ -74,6 +76,7 @@ const EditItem: React.FC = () => {
         material: isItemMaterial(item.material) ? item.material : 'mixed',
         purchaseDate: new Date(item.purchaseDate).toISOString().split('T')[0],
         purchasePrice: item.purchasePrice.toString(),
+        isPresent: item.isPresent === true,
         weight: item.weight?.toString() || '',
         photo: itemPhoto ?? ''
       };

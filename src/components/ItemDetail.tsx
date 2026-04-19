@@ -7,7 +7,9 @@ import ColorSwatch from './ColorSwatch';
 import { getItemSizeDisplayName } from '../itemSize';
 import ItemTagChip from './ItemTagChip';
 import BackLinkButton from './BackLinkButton';
+import PresentBadge from './PresentBadge';
 import { deleteItemWithPhoto } from '../itemStore';
+import { formatItemPurchasePrice } from '../itemPresent';
 
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -50,6 +52,9 @@ const ItemDetail: React.FC = () => {
       </div>
 
       <div className="theme-surface relative overflow-hidden rounded-3xl shadow-xl">
+        {item.isPresent && (
+          <PresentBadge testId="item-detail-present-badge" className="left-4 top-4 md:left-6 md:top-6" />
+        )}
         <div className="grid md:grid-cols-2 gap-0">
           {/* Photo */}
           <div className="flex items-center justify-center p-6 min-h-[300px]">
@@ -107,7 +112,7 @@ const ItemDetail: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 gap-6 border-t border-slate-50 pt-4 dark:border-slate-800 sm:grid-cols-2">
-              <DetailField label="Estimated Price (USD)" value={`$${item.purchasePrice?.toFixed(2)}`} testId="item-detail-price" />
+              <DetailField label="Estimated Price (USD)" value={formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)} testId="item-detail-price" />
               <DetailField label="Purchase Date" value={new Date(item.purchaseDate).toLocaleDateString()} testId="item-detail-purchase-date" />
             </div>
 

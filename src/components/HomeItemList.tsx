@@ -13,9 +13,11 @@ import HomeFiltersBox from './HomeFiltersBox'
 import { calculateRealMonthlyCost } from '../utils/itemCostUtils'
 import ColorSwatch from './ColorSwatch'
 import ItemTagChip from './ItemTagChip'
+import PresentBadge from './PresentBadge'
 import { normalizeItemColor } from '../itemColor'
 import { deleteItemWithPhoto } from '../itemStore'
 import { resolveHomeItemViewMode } from '../homeItemViewMode'
+import { formatItemPurchasePrice, PRESENT_SEARCH_TEXT } from '../itemPresent'
 
 const normalizeFilterValue = (value: string): string => value.trim().toLowerCase()
 const NAME_SORT_LOCALE_OPTIONS: Intl.CollatorOptions = { sensitivity: 'base' }
@@ -145,6 +147,7 @@ const buildItemSearchText = (item: Item): string => {
     item.material,
     localizedPurchasePrice,
     localizedWeight,
+    item.isPresent ? PRESENT_SEARCH_TEXT : '',
   ]
     .map((value) => normalizeFilterValue(value || ''))
     .join(' ')
@@ -435,8 +438,14 @@ const HomeItemList: React.FC = () => {
               key={item.id}
               onClick={() => navigate(`/item/${item.id}`)}
               data-test-id={`item-card-${item.id}`}
-              className={`group overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-all duration-300 cursor-pointer active:scale-95 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 ${isCompactHomeView ? 'p-2' : ''}`}
+              className={`group relative overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-all duration-300 cursor-pointer active:scale-95 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 ${isCompactHomeView ? 'p-2' : ''}`}
             >
+            {item.isPresent && (
+              <PresentBadge
+                testId={`item-present-badge-${item.id}`}
+                className={isCompactHomeView ? 'left-2 top-2 h-8 w-8' : 'left-3 top-3'}
+              />
+            )}
             <div className={isCompactHomeView ? 'aspect-square relative overflow-hidden p-1' : 'aspect-square relative overflow-hidden p-2'}>
               <div className="w-full h-full flex items-center justify-center">
                 <div
@@ -508,7 +517,7 @@ const HomeItemList: React.FC = () => {
                   <div className="theme-subtle-text flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-50 pt-2 text-[10px] font-medium dark:border-slate-800">
                     <span>{formatHomePurchaseDate(item.purchaseDate)}</span>
                     <span data-test-id={`item-price-${item.id}`} className="text-slate-600 dark:text-slate-300">
-                      ${item.purchasePrice?.toFixed(2) || '0.00'}
+                      {formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)}
                     </span>
                     <span data-test-id={`item-monthly-cost-${item.id}`} className="text-slate-600 dark:text-slate-300">
                       ${realMonthlyCost.toFixed(2)}/mo

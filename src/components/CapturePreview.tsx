@@ -13,9 +13,14 @@ import { formatCurrencty } from '../utils/aiUtils';
 import ColorSwatch from './ColorSwatch';
 import ItemTagChip from './ItemTagChip';
 import BackLinkButton from './BackLinkButton';
+import PresentBadge from './PresentBadge';
+import PresentIcon from './PresentIcon';
+import PresentToggle from './PresentToggle';
 import { getItemColorSwatchStyle, isItemColor, normalizeItemColor } from '../itemColor';
 import { getItemSizeDisplayName } from '../itemSize';
 import { saveItemWithPhoto } from '../itemStore';
+import { PRESENT_LABEL } from '../itemPresent';
+import { getTodayDateInputValue } from '../utils/dateInputUtils';
 
 interface PendingItem extends Omit<GeminiDetectedItem, 'weight'> {
   id: string;
@@ -24,6 +29,7 @@ interface PendingItem extends Omit<GeminiDetectedItem, 'weight'> {
   size: ItemSize;
   croppedPhoto: string;
   purchaseDate: number;
+  isPresent: boolean;
   ignored: boolean;
   weight?: number;
 }
@@ -68,7 +74,8 @@ const getNormalizedFormValues = (formData: ItemFormData) => ({
   color: formData.color,
   material: formData.material,
   purchaseDate: new Date(formData.purchaseDate).getTime(),
-  purchasePrice: parseFloat(formData.purchasePrice) || 0,
+  purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
+  isPresent: formData.isPresent,
   weight: parseFloat(formData.weight) || undefined,
 });
 
@@ -133,6 +140,7 @@ const CapturePreview: React.FC = () => {
   const [editingInitialFormData, setEditingInitialFormData] = useState<ItemFormData | null>(null);
   const [isEditingPhoto, setIsEditingPhoto] = useState(false);
   const hasStartedAnalysis = React.useRef(false);
+  const todayDateInputValue = getTodayDateInputValue();
 
   // If we arrived with a photo, analyze it immediately
   useEffect(() => {
@@ -224,6 +232,7 @@ const CapturePreview: React.FC = () => {
           id: uuidv4(),
           croppedPhoto: thumbnail,
           purchaseDate: Date.now(),
+          isPresent: false,
           ignored: false
         });
       }
@@ -262,6 +271,7 @@ const CapturePreview: React.FC = () => {
       material: isItemMaterial(item.material) ? item.material : 'mixed',
       purchaseDate: toDateInputValue(item.purchaseDate),
       purchasePrice: (item.purchasePrice || 0).toString(),
+      isPresent: item.isPresent === true,
       weight: item.weight?.toString() || '',
       photo: item.croppedPhoto
     };
@@ -331,7 +341,8 @@ const CapturePreview: React.FC = () => {
           material: item.material,
           weight: item.weight,
           purchaseDate: item.purchaseDate,
-          purchasePrice: item.purchasePrice || 0
+          purchasePrice: item.isPresent ? 0 : item.purchasePrice || 0,
+          isPresent: item.isPresent === true,
         }, item.croppedPhoto);
       }
       navigate('/');
@@ -474,6 +485,12 @@ const CapturePreview: React.FC = () => {
               item.ignored ? 'opacity-40 grayscale dark:border-slate-800' : 'opacity-100 dark:border-slate-800'
             } cursor-pointer`}
           >
+            {item.isPresent && (
+              <PresentBadge
+                testId={`capture-item-present-badge-${index + 1}`}
+                className="left-10 top-3 h-8 w-8"
+              />
+            )}
             <div className="absolute left-0 top-0 z-10">
               <div
                 data-test-id={`capture-item-index-${index + 1}`}
@@ -515,20 +532,42 @@ const CapturePreview: React.FC = () => {
               {!item.ignored && (
                 <div className="grid gap-2 sm:grid-cols-2" onClick={(e) => e.stopPropagation()}>
                   <label className="space-y-1">
-                    <span className="theme-subtle-text block text-[10px] font-bold uppercase tracking-wide">Price</span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      inputMode="decimal"
-                      data-test-id={`capture-item-price-input-${index + 1}`}
-                      value={Number.isFinite(item.purchasePrice) ? item.purchasePrice.toString() : ''}
-                      onChange={(e) => {
-                        updatePendingItem(item.id, {
-                          purchasePrice: parseFloat(e.target.value) || 0,
-                        });
-                      }}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
-                    />
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="theme-subtle-text block text-[10px] font-bold uppercase tracking-wide">Price</span>
+                      <PresentToggle
+                        checked={item.isPresent}
+                        onChange={(isPresent) => {
+                          updatePendingItem(item.id, {
+                            isPresent,
+                            purchasePrice: isPresent ? 0 : item.purchasePrice,
+                          });
+                        }}
+                        testId={`capture-item-present-toggle-${index + 1}`}
+                      />
+                    </div>
+                    {item.isPresent ? (
+                      <div
+                        data-test-id={`capture-item-present-label-${index + 1}`}
+                        className="flex w-full items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+                      >
+                        <PresentIcon className="h-4 w-4 text-amber-500 dark:text-amber-300" />
+                        <span>{PRESENT_LABEL}</span>
+                      </div>
+                    ) : (
+                      <input
+                        type="number"
+                        step="0.01"
+                        inputMode="decimal"
+                        data-test-id={`capture-item-price-input-${index + 1}`}
+                        value={Number.isFinite(item.purchasePrice) ? item.purchasePrice.toString() : ''}
+                        onChange={(e) => {
+                          updatePendingItem(item.id, {
+                            purchasePrice: parseFloat(e.target.value) || 0,
+                          });
+                        }}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
+                      />
+                    )}
                   </label>
                   <label className="space-y-1">
                     <span className="theme-subtle-text block text-[10px] font-bold uppercase tracking-wide">Purchase date</span>
@@ -536,6 +575,7 @@ const CapturePreview: React.FC = () => {
                       type="date"
                       data-test-id={`capture-item-purchase-date-input-${index + 1}`}
                       value={toDateInputValue(item.purchaseDate)}
+                      max={todayDateInputValue}
                       onChange={(e) => {
                         const nextPurchaseDate = new Date(e.target.value).getTime();
                         if (!Number.isNaN(nextPurchaseDate)) {

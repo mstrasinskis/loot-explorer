@@ -1,22 +1,33 @@
 import { db, type Item, type ItemPhoto } from './db'
+import { normalizeItemIsPresent, normalizeItemPurchasePrice } from './itemPresent'
 
 const normalizePhoto = (photo: string): string => photo.trim()
+const normalizeItem = (item: Item): Item => {
+  const isPresent = normalizeItemIsPresent(item.isPresent)
+
+  return {
+    ...item,
+    isPresent,
+    purchasePrice: normalizeItemPurchasePrice(item.purchasePrice, isPresent),
+  }
+}
 
 export const saveItemWithPhoto = async (item: Item, photo: string): Promise<void> => {
+  const normalizedItem = normalizeItem(item)
   const normalizedPhoto = normalizePhoto(photo)
 
   await db.transaction('rw', db.items, db.itemPhotos, async () => {
-    await db.items.put(item)
+    await db.items.put(normalizedItem)
 
     if (normalizedPhoto !== '') {
       const photoRecord: ItemPhoto = {
-        itemId: item.id,
+        itemId: normalizedItem.id,
         photo: normalizedPhoto,
         updatedAt: Date.now(),
       }
       await db.itemPhotos.put(photoRecord)
     } else {
-      await db.itemPhotos.delete(item.id)
+      await db.itemPhotos.delete(normalizedItem.id)
     }
   })
 }

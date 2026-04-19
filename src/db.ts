@@ -14,6 +14,7 @@ export interface Item {
   material: string
   purchaseDate: number
   purchasePrice: number
+  isPresent: boolean
   weight?: number
 }
 
@@ -50,6 +51,20 @@ db.version(6).stores({
   await transaction.table('items').clear()
   await transaction.table('itemPhotos').clear()
   await transaction.table('ai-requests').clear()
+})
+
+db.version(7).stores({
+  items: 'id, name, creationTime, owner',
+  itemPhotos: 'itemId, updatedAt',
+  'ai-requests': '++id, timestamp, type',
+}).upgrade(async (transaction) => {
+  await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
+    item.isPresent = item.isPresent === true
+
+    if (item.isPresent) {
+      item.purchasePrice = 0
+    }
+  })
 })
 
 export { db }

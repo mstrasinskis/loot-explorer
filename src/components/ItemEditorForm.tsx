@@ -1,6 +1,10 @@
 import React from 'react';
 import { ITEM_MATERIALS, ITEM_SIZE_OPTIONS, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
 import ColorDotSelector from './ColorDotSelector';
+import PresentIcon from './PresentIcon';
+import PresentToggle from './PresentToggle';
+import { PRESENT_LABEL } from '../itemPresent';
+import { getTodayDateInputValue } from '../utils/dateInputUtils';
 
 interface ItemEditorFormProps {
   formData: ItemFormData;
@@ -26,6 +30,13 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   showSubmitButton = true,
 }) => {
   const isSplitLayout = layout === 'split';
+  const todayDateInputValue = getTodayDateInputValue();
+  const handlePresentToggle = (isPresent: boolean) => {
+    onChange({
+      isPresent,
+      purchasePrice: isPresent ? '0' : formData.purchasePrice,
+    });
+  };
 
   const colorField = (
     <ColorDotSelector
@@ -186,23 +197,41 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="col-span-1">
-          <label className="theme-subtle-text mb-2 block text-xs font-black uppercase tracking-widest">Price (USD)</label>
-          <input
-            type="number"
-            step="0.01"
-            value={formData.purchasePrice}
-            onChange={e => onChange({ purchasePrice: e.target.value })}
-            data-test-id={`${testIdPrefix}-price-input`}
-            className="theme-input-soft w-full rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
-          />
+      <div className="space-y-6">
+        <div>
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <label className="theme-subtle-text block text-xs font-black uppercase tracking-widest">Price (USD)</label>
+            <PresentToggle
+              checked={formData.isPresent}
+              onChange={handlePresentToggle}
+              testId={`${testIdPrefix}-present-toggle`}
+            />
+          </div>
+          {formData.isPresent ? (
+            <div
+              data-test-id={`${testIdPrefix}-present-label`}
+              className="theme-input-soft flex w-full items-center gap-3 rounded-2xl p-4 font-bold text-amber-800 dark:text-amber-200"
+            >
+              <PresentIcon className="h-5 w-5 text-amber-500 dark:text-amber-300" />
+              <span>{PRESENT_LABEL}</span>
+            </div>
+          ) : (
+            <input
+              type="number"
+              step="0.01"
+              value={formData.purchasePrice}
+              onChange={e => onChange({ purchasePrice: e.target.value })}
+              data-test-id={`${testIdPrefix}-price-input`}
+              className="theme-input-soft w-full rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
+            />
+          )}
         </div>
-        <div className="col-span-1">
+        <div>
           <label className="theme-subtle-text mb-2 block text-xs font-black uppercase tracking-widest">Date</label>
           <input
             type="date"
             value={formData.purchaseDate}
+            max={todayDateInputValue}
             onChange={e => onChange({ purchaseDate: e.target.value })}
             data-test-id={`${testIdPrefix}-purchase-date-input`}
             className="theme-input-soft w-full rounded-2xl p-4 text-xs font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"

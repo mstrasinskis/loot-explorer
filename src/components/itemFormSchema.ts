@@ -44,6 +44,7 @@ export interface ItemFormData {
   material: ItemMaterial;
   purchaseDate: string;
   purchasePrice: string;
+  isPresent: boolean;
   weight: string;
   photo: string;
 }

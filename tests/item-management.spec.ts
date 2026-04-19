@@ -178,4 +178,40 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId(/item-name-/).filter({ hasText: itemToDelete.name })).toHaveCount(0);
     await expect(page.getByTestId(/item-name-/).filter({ hasText: itemToKeep.name })).toHaveCount(1);
   });
+
+  test('marks an edited item as a present and zeroes the stored price', async ({ page }) => {
+    const item = {
+      name: `Present Edit Target ${Date.now()}`,
+      owner: 'me',
+      description: 'Item that will be converted into a present',
+      size: DEFAULT_ITEM_SIZE,
+      tags: 'present, jacket',
+      color: 'navy',
+      material: 'cotton',
+      purchaseDate: '2026-02-10',
+      purchasePrice: '120.00',
+      weight: '1.00',
+    };
+
+    const itemId = await createItemManually(page, item);
+
+    await page.getByTestId(`item-card-${itemId}`).click();
+    await expect(page.getByTestId('item-detail-price')).toHaveText('$120.00');
+    await page.getByTestId('edit-item-link').click();
+
+    await page.getByTestId('edit-item-present-toggle').click();
+    await expect(page.getByTestId('edit-item-present-label')).toHaveText('Present');
+    await expect(page.getByTestId('edit-item-price-input')).toHaveCount(0);
+    await expect(page.getByTestId('edit-item-save-button')).toBeEnabled();
+    await page.getByTestId('edit-item-save-button').click();
+
+    await expect(page).toHaveURL(/\/item\//);
+    await expect(page.getByTestId('item-detail-present-badge')).toBeVisible();
+    await expect(page.getByTestId('item-detail-price')).toHaveText('Present');
+    await expect(page.getByTestId('item-detail-monthly-cost')).toHaveText('$0.00/mo');
+
+    await page.getByTestId('back-to-collection-link').click();
+    await expect(page.getByTestId(`item-present-badge-${itemId}`)).toBeVisible();
+    await expect(page.getByTestId(`item-price-${itemId}`)).toHaveText('Present');
+  });
 });

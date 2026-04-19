@@ -281,7 +281,12 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
             color: typeof item.color === 'string' ? item.color : '',
             material: typeof item.material === 'string' ? item.material : '',
             purchaseDate: typeof item.purchaseDate === 'number' ? item.purchaseDate : Date.now(),
-            purchasePrice: typeof item.purchasePrice === 'number' ? item.purchasePrice : 0,
+            isPresent: item.isPresent === true,
+            purchasePrice: item.isPresent === true
+              ? 0
+              : typeof item.purchasePrice === 'number'
+                ? item.purchasePrice
+                : 0,
             weight: typeof item.weight === 'number' ? item.weight : undefined,
           }]
         })

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createItemManually } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../src/itemSize';
+import { getTodayDateInputValue } from '../src/utils/dateInputUtils';
 
 const PHOTO_BUFFER = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+9asAAAAASUVORK5CYII=',
@@ -140,6 +141,7 @@ test.describe('photo add flow', () => {
 
     await expect(page.getByTestId('capture-item-price-input-1')).toHaveValue('79.5');
     await expect(page.getByTestId('capture-item-purchase-date-input-1')).toHaveValue(/\d{4}-\d{2}-\d{2}/);
+    await expect(page.getByTestId('capture-item-purchase-date-input-1')).toHaveAttribute('max', getTodayDateInputValue());
     await page.getByTestId('capture-item-price-input-1').fill('88.88');
     await page.getByTestId('capture-item-purchase-date-input-1').fill('2026-04-10');
     await expect(page.getByTestId('capture-item-price-input-1')).toHaveValue('88.88');
@@ -157,6 +159,7 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId('capture-item-edit-save-button')).toBeDisabled();
     await expect(page.getByTestId('capture-item-edit-price-input')).toHaveValue('88.88');
     await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveValue('2026-04-10');
+    await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveAttribute('max', getTodayDateInputValue());
     await page.getByTestId('capture-item-edit-price-input').fill('91.11');
     await page.getByTestId('capture-item-edit-purchase-date-input').fill('2026-04-11');
     await expect(page.getByTestId('capture-item-edit-save-button')).toBeEnabled();
@@ -172,17 +175,29 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId('capture-item-edit-form')).toBeVisible();
     await expect(page.getByTestId('capture-item-edit-price-input')).toHaveValue('91.11');
     await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveValue('2026-04-11');
-    await page.getByTestId('capture-item-edit-back-link').click();
+    await page.getByTestId('capture-item-edit-present-toggle').click();
+    await expect(page.getByTestId('capture-item-edit-present-label')).toHaveText('Present');
+    await expect(page.getByTestId('capture-item-edit-price-input')).toHaveCount(0);
+    await expect(page.getByTestId('capture-item-edit-save-button')).toBeEnabled();
+    await page.getByTestId('capture-item-edit-save-button').click();
     await expect(page.getByTestId('capture-item-edit-form')).toHaveCount(0);
 
     await page.getByRole('button', { name: /Add 1 Items/i }).click();
 
     await expect(page).toHaveURL('/');
-    await expect(page.getByTestId(/item-name-/).filter({ hasText: recognizedItemName })).toHaveCount(1);
-    await expect(page.getByTestId(/item-color-/).filter({ hasText: 'black' })).toHaveCount(1);
-    await expect(page.getByTestId(/item-size-/).filter({ hasText: getItemSizeDisplayName('L') })).toHaveCount(1);
-    await expect(page.getByTestId(/item-price-/).filter({ hasText: '$91.11' })).toHaveCount(1);
-    await expect(page.getByTestId(/item-weight-/).filter({ hasText: '0.95 kg' })).toHaveCount(1);
+    const createdItem = page.getByTestId(/item-name-/).filter({ hasText: recognizedItemName });
+    await expect(createdItem).toHaveCount(1);
+    const itemTestId = await createdItem.first().getAttribute('data-test-id');
+    const itemId = itemTestId?.replace('item-name-', '');
+    if (!itemId) {
+      throw new Error('Could not resolve created item id from home card.');
+    }
+
+    await expect(page.getByTestId(`item-color-${itemId}`)).toHaveAttribute('aria-label', 'black');
+    await expect(page.getByTestId(`item-size-${itemId}`)).toHaveText(getItemSizeDisplayName('L'));
+    await expect(page.getByTestId(`item-weight-${itemId}`)).toHaveText('0.95 kg');
+    await expect(page.getByTestId(`item-price-${itemId}`)).toHaveText('Present');
+    await expect(page.getByTestId(`item-present-badge-${itemId}`)).toBeVisible();
   });
 
   test('shows a safety error when Gemini blocks a sensitive photo', async ({ page }) => {
