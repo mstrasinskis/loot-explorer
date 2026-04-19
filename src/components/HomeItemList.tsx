@@ -22,12 +22,26 @@ import { formatItemPurchasePrice, PRESENT_SEARCH_TEXT } from '../itemPresent'
 const normalizeFilterValue = (value: string): string => value.trim().toLowerCase()
 const NAME_SORT_LOCALE_OPTIONS: Intl.CollatorOptions = { sensitivity: 'base' }
 
-const splitSearchQueryTerms = (value: string): string[] => (
-  value
+type ParsedSearchQuery = {
+  includeTerms: string[]
+  excludeTerms: string[]
+}
+
+const parseSearchQuery = (value: string): ParsedSearchQuery => {
+  return value
     .split(',')
     .map(normalizeFilterValue)
     .filter((term) => term !== '')
-)
+    .reduce<ParsedSearchQuery>((parsed, term) => {
+      if (term.startsWith('-') && term.length > 1 && term[1] !== ' ') {
+        parsed.excludeTerms.push(term.slice(1))
+        return parsed
+      }
+
+      parsed.includeTerms.push(term)
+      return parsed
+    }, { includeTerms: [], excludeTerms: [] })
+}
 
 const isItemSize = (value: string): value is ItemSize => {
   return (ITEM_SIZES as readonly string[]).includes(value)
@@ -225,21 +239,31 @@ const HomeItemList: React.FC = () => {
     })
   }, [items, deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes])
 
-  const normalizedSearchTerms = React.useMemo(
-    () => splitSearchQueryTerms(searchQuery),
+  const parsedSearchQuery = React.useMemo(
+    () => parseSearchQuery(searchQuery),
     [searchQuery]
   )
 
   const searchFilteredItems = React.useMemo(() => {
-    if (normalizedSearchTerms.length === 0) {
+    const { includeTerms, excludeTerms } = parsedSearchQuery
+    if (includeTerms.length === 0 && excludeTerms.length === 0) {
       return filteredItems
     }
 
     return filteredItems.filter((item) => {
       const itemSearchText = buildItemSearchText(item)
-      return normalizedSearchTerms.some((term) => itemSearchText.includes(term))
+      const matchesExcludedTerm = excludeTerms.some((term) => itemSearchText.includes(term))
+      if (matchesExcludedTerm) {
+        return false
+      }
+
+      if (includeTerms.length === 0) {
+        return true
+      }
+
+      return includeTerms.some((term) => itemSearchText.includes(term))
     })
-  }, [filteredItems, normalizedSearchTerms])
+  }, [filteredItems, parsedSearchQuery])
 
   const sourceItems = items ?? []
   const totalItemsCount = sourceItems.length
@@ -544,7 +568,7 @@ const HomeItemList: React.FC = () => {
       {searchFilteredItems.length === 0 && (
         <div data-test-id="empty-state" className="theme-surface rounded-3xl border-2 border-dashed border-slate-200 py-20 text-center dark:border-slate-700">
           <p className="theme-subtle-text text-lg font-medium">
-            {normalizedSearchTerms.length === 0
+            {parsedSearchQuery.includeTerms.length === 0 && parsedSearchQuery.excludeTerms.length === 0
               ? 'No items found. Start by taking a photo!'
               : 'No items match your current filters and search.'}
           </p>

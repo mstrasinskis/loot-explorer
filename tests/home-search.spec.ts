@@ -129,5 +129,21 @@ test.describe('home search', () => {
     await expectVisibleByName(page, hatName, true)
     await expectVisibleByName(page, capName, true)
     await expectVisibleByName(page, scarfName, false)
+
+    await searchInput.fill('hut, cap, -city')
+    await expectVisibleByName(page, hatName, true)
+    await expectVisibleByName(page, capName, false)
+    await expectVisibleByName(page, scarfName, false)
+
+    await page.reload()
+    await expect(searchInput).toHaveValue('hut, cap, -city')
+    await expectVisibleByName(page, hatName, true)
+    await expectVisibleByName(page, capName, false)
+    await expectVisibleByName(page, scarfName, false)
+
+    await searchInput.fill('-scarf')
+    await expectVisibleByName(page, hatName, true)
+    await expectVisibleByName(page, capName, true)
+    await expectVisibleByName(page, scarfName, false)
   })
 })
