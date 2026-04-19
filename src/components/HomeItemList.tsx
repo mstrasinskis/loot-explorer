@@ -22,6 +22,13 @@ import { formatItemPurchasePrice, PRESENT_SEARCH_TEXT } from '../itemPresent'
 const normalizeFilterValue = (value: string): string => value.trim().toLowerCase()
 const NAME_SORT_LOCALE_OPTIONS: Intl.CollatorOptions = { sensitivity: 'base' }
 
+const splitSearchQueryTerms = (value: string): string[] => (
+  value
+    .split(',')
+    .map(normalizeFilterValue)
+    .filter((term) => term !== '')
+)
+
 const isItemSize = (value: string): value is ItemSize => {
   return (ITEM_SIZES as readonly string[]).includes(value)
 }
@@ -218,18 +225,21 @@ const HomeItemList: React.FC = () => {
     })
   }, [items, deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes])
 
-  const normalizedSearchQuery = React.useMemo(
-    () => normalizeFilterValue(searchQuery),
+  const normalizedSearchTerms = React.useMemo(
+    () => splitSearchQueryTerms(searchQuery),
     [searchQuery]
   )
 
   const searchFilteredItems = React.useMemo(() => {
-    if (normalizedSearchQuery === '') {
+    if (normalizedSearchTerms.length === 0) {
       return filteredItems
     }
 
-    return filteredItems.filter((item) => buildItemSearchText(item).includes(normalizedSearchQuery))
-  }, [filteredItems, normalizedSearchQuery])
+    return filteredItems.filter((item) => {
+      const itemSearchText = buildItemSearchText(item)
+      return normalizedSearchTerms.some((term) => itemSearchText.includes(term))
+    })
+  }, [filteredItems, normalizedSearchTerms])
 
   const sourceItems = items ?? []
   const totalItemsCount = sourceItems.length
@@ -534,7 +544,7 @@ const HomeItemList: React.FC = () => {
       {searchFilteredItems.length === 0 && (
         <div data-test-id="empty-state" className="theme-surface rounded-3xl border-2 border-dashed border-slate-200 py-20 text-center dark:border-slate-700">
           <p className="theme-subtle-text text-lg font-medium">
-            {normalizedSearchQuery === ''
+            {normalizedSearchTerms.length === 0
               ? 'No items found. Start by taking a photo!'
               : 'No items match your current filters and search.'}
           </p>

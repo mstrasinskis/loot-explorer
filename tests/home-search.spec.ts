@@ -71,4 +71,63 @@ test.describe('home search', () => {
     await expectVisibleByName(page, alphaName, false)
     await expectVisibleByName(page, betaName, true)
   })
+
+  test('supports comma-separated search terms with trimmed whitespace', async ({ page }) => {
+    const stamp = Date.now()
+    const hatName = `Trail Hut ${stamp}`
+    const capName = `City Cap ${stamp}`
+    const scarfName = `Warm Scarf ${stamp}`
+
+    await createItemManually(page, {
+      name: hatName,
+      owner: 'me',
+      description: 'Mountain shelter gear',
+      size: 'S',
+      tags: 'outdoor, hiking',
+      color: 'green',
+      material: 'canvas',
+      purchaseDate: '2026-04-15',
+      purchasePrice: '42',
+      weight: '0.7',
+    })
+
+    await createItemManually(page, {
+      name: capName,
+      owner: 'me',
+      description: 'Compact city headwear',
+      size: 'M',
+      tags: 'urban, summer',
+      color: 'blue',
+      material: 'cotton',
+      purchaseDate: '2026-04-16',
+      purchasePrice: '25',
+      weight: '0.3',
+    })
+
+    await createItemManually(page, {
+      name: scarfName,
+      owner: 'me',
+      description: 'Cold weather accessory',
+      size: 'L',
+      tags: 'winter, soft',
+      color: 'red',
+      material: 'wool',
+      purchaseDate: '2026-04-17',
+      purchasePrice: '30',
+      weight: '0.2',
+    })
+
+    const searchInput = page.getByTestId('home-search-input')
+    await searchInput.fill('hut,   cap ')
+
+    await expectVisibleByName(page, hatName, true)
+    await expectVisibleByName(page, capName, true)
+    await expectVisibleByName(page, scarfName, false)
+
+    await page.reload()
+    await expect(searchInput).toHaveValue('hut,   cap ')
+    await expectVisibleByName(page, hatName, true)
+    await expectVisibleByName(page, capName, true)
+    await expectVisibleByName(page, scarfName, false)
+  })
 })
