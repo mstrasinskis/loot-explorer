@@ -208,10 +208,11 @@ test.describe('item management flows', () => {
     await expect(page).toHaveURL(/\/item\//);
     await expect(page.getByTestId('item-detail-present-badge')).toBeVisible();
     await expect(page.getByTestId('item-detail-price')).toHaveText('Present');
-    await expect(page.getByTestId('item-detail-monthly-cost')).toHaveText('$0.00/mo');
+    await expect(page.getByTestId('item-detail-monthly-cost')).toHaveCount(0);
 
     await page.getByTestId('back-to-collection-link').click();
     await expect(page.getByTestId(`item-present-badge-${itemId}`)).toBeVisible();
     await expect(page.getByTestId(`item-price-${itemId}`)).toHaveText('Present');
+    await expect(page.getByTestId(`item-monthly-cost-${itemId}`)).toHaveCount(0);
   });
 });

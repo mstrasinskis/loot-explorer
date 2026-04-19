@@ -58,6 +58,6 @@ test.describe('manual add flows', () => {
 
     await expect(page.getByTestId('item-detail-present-badge')).toBeVisible();
     await expect(page.getByTestId('item-detail-price')).toHaveText('Present');
-    await expect(page.getByTestId('item-detail-monthly-cost')).toHaveText('$0.00/mo');
+    await expect(page.getByTestId('item-detail-monthly-cost')).toHaveCount(0);
   });
 });

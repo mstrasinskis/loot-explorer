@@ -116,9 +116,11 @@ const ItemDetail: React.FC = () => {
               <DetailField label="Purchase Date" value={new Date(item.purchaseDate).toLocaleDateString()} testId="item-detail-purchase-date" />
             </div>
 
-            <div className="mt-auto space-y-4 border-t border-slate-50 pt-6 dark:border-slate-800">
-              <DetailField label="Real Monthly Cost" value={`$${realMonthlyCost.toFixed(2)}/mo`} testId="item-detail-monthly-cost" />
-            </div>
+            {!item.isPresent && (
+              <div className="mt-auto space-y-4 border-t border-slate-50 pt-6 dark:border-slate-800">
+                <DetailField label="Real Monthly Cost" value={`$${realMonthlyCost.toFixed(2)}/mo`} testId="item-detail-monthly-cost" />
+              </div>
+            )}
           </div>
         </div>
 

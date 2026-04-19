@@ -553,9 +553,11 @@ const HomeItemList: React.FC = () => {
                     <span data-test-id={`item-price-${item.id}`} className="text-slate-600 dark:text-slate-300">
                       {formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)}
                     </span>
-                    <span data-test-id={`item-monthly-cost-${item.id}`} className="text-slate-600 dark:text-slate-300">
-                      ${realMonthlyCost.toFixed(2)}/mo
-                    </span>
+                    {!item.isPresent && (
+                      <span data-test-id={`item-monthly-cost-${item.id}`} className="text-slate-600 dark:text-slate-300">
+                        ${realMonthlyCost.toFixed(2)}/mo
+                      </span>
+                    )}
                   </div>
                 </>
               )}
