@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useCamera } from '../hooks/useCamera';
 import { resizeImage, cropImage, fileToDataUrl } from '../utils/imageUtils';
 import { analyzeImage } from '../services/gemini';
 import type { GeminiDetectedItem } from '../services/gemini';
-import { db } from '../db';
+import { db, type Item } from '../db';
 import { v4 as uuidv4 } from 'uuid';
 import { THUMBNAIL_IMAGE_SIZE } from '../constants';
 import ItemEditorForm from './ItemEditorForm';
@@ -21,6 +22,7 @@ import { getItemSizeDisplayName } from '../itemSize';
 import { saveItemWithPhoto } from '../itemStore';
 import { PRESENT_LABEL } from '../itemPresent';
 import { getTodayDateInputValue } from '../utils/dateInputUtils';
+import { calculateItemSameness } from '../utils/itemSameness';
 
 interface PendingItem extends Omit<GeminiDetectedItem, 'weight'> {
   id: string;
@@ -37,6 +39,12 @@ interface PendingItem extends Omit<GeminiDetectedItem, 'weight'> {
 interface CaptureLocationState {
   photoPreview?: string;
   sourcePhoto?: string;
+}
+
+interface SimilarExistingItem {
+  item: Item;
+  photo: string | null;
+  score: number;
 }
 
 const isItemMaterial = (value: string): value is ItemMaterial => {
@@ -96,6 +104,8 @@ const LIGHT_ITEM_COLORS = new Set([
 ]);
 
 const ITEM_BADGE_CORNER_TRANSLATE = 'translate(-23%, -23%)';
+const CAPTURE_SIMILAR_ITEM_THRESHOLD = 0.65;
+const CAPTURE_SIMILAR_ITEM_LIMIT = 3;
 
 const clampPercent = (value: number): number => Math.max(0, Math.min(100, value));
 
@@ -121,10 +131,28 @@ const getItemIndexBadgeStyle = (color: unknown): React.CSSProperties => {
   };
 };
 
+const toComparableItem = (item: PendingItem): Item => ({
+  id: item.id,
+  creationTime: 0,
+  name: item.name,
+  owner: item.owner,
+  description: item.description,
+  size: item.size,
+  tags: item.tags,
+  color: item.color,
+  material: item.material,
+  purchaseDate: item.purchaseDate,
+  purchasePrice: item.purchasePrice || 0,
+  isPresent: item.isPresent === true,
+  weight: item.weight,
+});
+
 const CapturePreview: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const locationState = (location.state as CaptureLocationState | null) || null;
+  const existingItems = useLiveQuery(() => db.items.toArray(), []);
+  const existingItemPhotos = useLiveQuery(() => db.itemPhotos.toArray(), []);
   const { capturePhoto } = useCamera();
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   // photoPreview comes from location.state because it was captured on the home page 
@@ -141,6 +169,32 @@ const CapturePreview: React.FC = () => {
   const [isEditingPhoto, setIsEditingPhoto] = useState(false);
   const hasStartedAnalysis = React.useRef(false);
   const todayDateInputValue = getTodayDateInputValue();
+  const existingPhotoByItemId = React.useMemo(
+    () => new Map((existingItemPhotos ?? []).map((photoRecord) => [photoRecord.itemId, photoRecord.photo])),
+    [existingItemPhotos]
+  );
+  const similarItemsByPendingId = React.useMemo(() => {
+    if (!existingItems || existingItems.length === 0 || pendingItems.length === 0) {
+      return new Map<string, SimilarExistingItem[]>();
+    }
+
+    return new Map(
+      pendingItems.map((pendingItem) => {
+        const comparablePendingItem = toComparableItem(pendingItem);
+        const similarItems = existingItems
+          .map((existingItem) => ({
+            item: existingItem,
+            photo: existingPhotoByItemId.get(existingItem.id) ?? null,
+            score: calculateItemSameness(comparablePendingItem, existingItem),
+          }))
+          .filter((similarItem) => similarItem.score >= CAPTURE_SIMILAR_ITEM_THRESHOLD)
+          .sort((left, right) => right.score - left.score || left.item.name.localeCompare(right.item.name))
+          .slice(0, CAPTURE_SIMILAR_ITEM_LIMIT);
+
+        return [pendingItem.id, similarItems];
+      })
+    );
+  }, [existingItems, existingPhotoByItemId, pendingItems]);
 
   // If we arrived with a photo, analyze it immediately
   useEffect(() => {
@@ -477,7 +531,10 @@ const CapturePreview: React.FC = () => {
         )}
 
         <p className="theme-muted-text text-xs font-semibold uppercase tracking-wider">Tap an item card to edit details before saving.</p>
-        {pendingItems.map((item, index) => (
+        {pendingItems.map((item, index) => {
+          const similarItems = similarItemsByPendingId.get(item.id) ?? [];
+
+          return (
             <div 
               key={item.id} 
               onClick={() => openEditor(item)}
@@ -599,9 +656,49 @@ const CapturePreview: React.FC = () => {
                   <span className="rounded-md bg-slate-50 px-2 py-1 dark:bg-slate-800">{item.weight ? `${item.weight} kg` : 'N/A'}</span>
                 </div>
               )}
+              {!item.ignored && similarItems.length > 0 && (
+                <div
+                  data-test-id={`capture-item-similar-list-${index + 1}`}
+                  className="space-y-2 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/30"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-900 dark:text-amber-100">
+                    Possible duplicates
+                  </p>
+                  <div className="space-y-2">
+                    {similarItems.map((similarItem, similarIndex) => (
+                      <div
+                        key={similarItem.item.id}
+                        data-test-id={`capture-item-similar-row-${index + 1}-${similarIndex + 1}`}
+                        className="flex items-center gap-3 rounded-2xl bg-white/80 px-3 py-2 dark:bg-slate-900/60"
+                      >
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-800">
+                          {similarItem.photo ? (
+                            <img
+                              src={similarItem.photo}
+                              alt={similarItem.item.name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <ColorSwatch color={similarItem.item.color} className="h-5 w-5" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p
+                            data-test-id={`capture-item-similar-name-${index + 1}-${similarIndex + 1}`}
+                            className="truncate text-sm font-bold text-slate-900 dark:text-slate-100"
+                          >
+                            {similarItem.item.name}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
-        ))}
+        )})}
 
         {pendingItems.length === 0 && !isAnalyzing && (
           <div className="theme-surface rounded-3xl border-2 border-dashed border-slate-200 py-16 text-center dark:border-slate-700">

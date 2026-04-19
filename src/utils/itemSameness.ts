@@ -11,13 +11,13 @@ type ItemSamenessRule =
 type ItemSamenessField = 'name' | 'tags' | 'description' | 'size' | 'material' | 'color' | 'weight'
 
 export const ITEM_SAMENESS_RULES: Record<ItemSamenessField, ItemSamenessRule> = {
-  name: { weight: 0.42, kind: 'dice-text' },
-  tags: { weight: 0.18, kind: 'jaccard-set' },
-  description: { weight: 0.14, kind: 'dice-text' },
-  size: { weight: 0.12, kind: 'ordered-size' },
-  material: { weight: 0.07, kind: 'exact' },
-  color: { weight: 0.05, kind: 'exact' },
-  weight: { weight: 0.02, kind: 'number-relative' },
+  name: { weight: 0.25, kind: 'dice-text' },
+  tags: { weight: 0.1, kind: 'jaccard-set' },
+  description: { weight: 0.25, kind: 'dice-text' },
+  size: { weight: 0.1, kind: 'ordered-size' },
+  material: { weight: 0.1, kind: 'exact' },
+  color: { weight: 0.1, kind: 'exact' },
+  weight: { weight: 0.1, kind: 'number-relative' },
 }
 
 const ITEM_SIZE_INDEX_BY_VALUE = new Map<ItemSize, number>(

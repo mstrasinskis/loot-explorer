@@ -200,6 +200,46 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId(`item-present-badge-${itemId}`)).toBeVisible();
   });
 
+  test('shows very similar existing items below a detected item to warn about duplicates', async ({ page }) => {
+    const existingItemName = `Duplicate Warning Backpack ${Date.now()}`;
+
+    await createItemManually(page, {
+      name: existingItemName,
+      owner: 'me',
+      description: 'A black synthetic backpack suited for short trips.',
+      size: 'L',
+      tags: 'apparel, travel',
+      color: 'black',
+      material: 'synthetic',
+      purchaseDate: '2026-01-10',
+      purchasePrice: '79.50',
+      weight: '0.95',
+    });
+
+    await mockGeminiResponse(page, [
+      {
+        box_2d: [150, 200, 850, 800],
+        name: existingItemName,
+        description: 'A black synthetic backpack suited for short trips.',
+        tags: ['apparel', 'travel'],
+        color: 'black',
+        material: 'synthetic',
+        size: 'L',
+        weight: 0.95,
+        purchasePrice: 79.5,
+      },
+    ]);
+
+    await page.goto('/');
+    await saveGeminiKey(page);
+    await uploadPhotoViaCameraButton(page);
+
+    await expect(page.getByRole('heading', { name: 'Review Items' })).toBeVisible();
+    await expect(page.getByTestId('capture-item-similar-list-1')).toBeVisible();
+    await expect(page.getByTestId('capture-item-similar-row-1-1')).toBeVisible();
+    await expect(page.getByTestId('capture-item-similar-name-1-1')).toHaveText(existingItemName);
+  });
+
   test('shows a safety error when Gemini blocks a sensitive photo', async ({ page }) => {
     await mockGeminiSafetyBlockedResponse(page);
 
