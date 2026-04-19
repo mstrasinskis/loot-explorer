@@ -1,5 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../../src/itemSize';
+import type { OwnedForPreset, PurchaseDateInput } from '../../src/itemPurchaseDate';
 
 export type ItemInput = {
   name: string;
@@ -10,6 +11,8 @@ export type ItemInput = {
   color: string;
   material: string;
   purchaseDate: string;
+  purchaseDateInput?: PurchaseDateInput;
+  ownedForPreset?: OwnedForPreset;
   purchasePrice: string;
   isPresent?: boolean;
   weight: string;
@@ -34,7 +37,14 @@ export const createItemManually = async (page: Page, item: ItemInput): Promise<s
   await page.getByTestId('item-tags-input').fill(item.tags);
   await page.getByTestId(`item-color-option-${toTestIdPart(item.color)}`).click();
   await page.getByTestId('item-material-select').selectOption(item.material);
-  await page.getByTestId('item-purchase-date-input').fill(item.purchaseDate);
+  if (item.purchaseDateInput === 'owned-for') {
+    const ownedForPreset = item.ownedForPreset ?? '0';
+    await page.getByTestId('item-purchase-date-mode-owned-for').click();
+    await page.getByTestId(`item-purchase-date-owned-for-option-${toTestIdPart(ownedForPreset)}`).click();
+  } else {
+    await page.getByTestId('item-purchase-date-mode-date').click();
+    await page.getByTestId('item-purchase-date-input').fill(item.purchaseDate);
+  }
   if (item.isPresent) {
     await page.getByTestId('item-present-toggle').click();
     await expect(page.getByTestId('item-present-label')).toHaveText('Present');

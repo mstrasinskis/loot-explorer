@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { db, type Item, type ItemPhoto } from '../db'
 import { DEFAULT_ITEM_SIZE, ITEM_SIZES } from '../itemSize'
+import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../itemPurchaseDate'
 
 const ITEM_SIZE_SET: ReadonlySet<string> = new Set(ITEM_SIZES)
 
@@ -281,6 +282,7 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
             color: typeof item.color === 'string' ? item.color : '',
             material: typeof item.material === 'string' ? item.material : '',
             purchaseDate: typeof item.purchaseDate === 'number' ? item.purchaseDate : Date.now(),
+            purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
             isPresent: item.isPresent === true,
             purchasePrice: item.isPresent === true
               ? 0

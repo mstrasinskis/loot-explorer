@@ -42,6 +42,7 @@ const addItemManually = async (page: Page, item: SortItemInput) => {
   await page.getByTestId('item-tags-input').fill(item.tags)
   await page.getByTestId(`item-color-option-${toTestIdPart(item.color)}`).click()
   await page.getByTestId('item-material-select').selectOption(item.material)
+  await page.getByTestId('item-purchase-date-mode-date').click()
   await page.getByTestId('item-purchase-date-input').fill(item.purchaseDate)
   await page.getByTestId('item-price-input').fill(item.purchasePrice)
   await page.getByTestId('item-weight-input').fill(item.weight)

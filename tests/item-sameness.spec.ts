@@ -15,6 +15,7 @@ const createItem = (overrides: Partial<Item> = {}): Item => ({
   color: 'blue',
   material: 'cotton',
   purchaseDate: 1_700_000_000_000,
+  purchaseDateInput: 'date',
   purchasePrice: 80,
   isPresent: false,
   weight: 0.3,

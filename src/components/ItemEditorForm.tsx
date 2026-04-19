@@ -3,8 +3,8 @@ import { ITEM_MATERIALS, ITEM_SIZE_OPTIONS, type ItemFormData, type ItemMaterial
 import ColorDotSelector from './ColorDotSelector';
 import PresentIcon from './PresentIcon';
 import PresentToggle from './PresentToggle';
+import PurchaseDateField from './PurchaseDateField';
 import { PRESENT_LABEL } from '../itemPresent';
-import { getTodayDateInputValue } from '../utils/dateInputUtils';
 
 interface ItemEditorFormProps {
   formData: ItemFormData;
@@ -30,7 +30,6 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   showSubmitButton = true,
 }) => {
   const isSplitLayout = layout === 'split';
-  const todayDateInputValue = getTodayDateInputValue();
   const handlePresentToggle = (isPresent: boolean) => {
     onChange({
       isPresent,
@@ -227,14 +226,12 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
           )}
         </div>
         <div>
-          <label className="theme-subtle-text mb-2 block text-xs font-black uppercase tracking-widest">Date</label>
-          <input
-            type="date"
-            value={formData.purchaseDate}
-            max={todayDateInputValue}
-            onChange={e => onChange({ purchaseDate: e.target.value })}
-            data-test-id={`${testIdPrefix}-purchase-date-input`}
-            className="theme-input-soft w-full rounded-2xl p-4 text-xs font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
+          <PurchaseDateField
+            purchaseDateInput={formData.purchaseDateInput}
+            purchaseDate={formData.purchaseDate}
+            onChange={onChange}
+            testIdPrefix={`${testIdPrefix}-purchase-date`}
+            variant="soft"
           />
         </div>
       </div>

@@ -1,6 +1,11 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { RecognitionModel } from './aiModels'
 import type { ItemSize } from './itemSize'
+import {
+  LEGACY_PURCHASE_DATE_INPUT,
+  normalizePurchaseDateInput,
+  type PurchaseDateInput,
+} from './itemPurchaseDate'
 
 export interface Item {
   id: string
@@ -13,6 +18,7 @@ export interface Item {
   color: string
   material: string
   purchaseDate: number
+  purchaseDateInput: PurchaseDateInput
   purchasePrice: number
   isPresent: boolean
   weight?: number
@@ -64,6 +70,16 @@ db.version(7).stores({
     if (item.isPresent) {
       item.purchasePrice = 0
     }
+  })
+})
+
+db.version(8).stores({
+  items: 'id, name, creationTime, owner',
+  itemPhotos: 'itemId, updatedAt',
+  'ai-requests': '++id, timestamp, type',
+}).upgrade(async (transaction) => {
+  await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
+    item.purchaseDateInput = normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT)
   })
 })
 

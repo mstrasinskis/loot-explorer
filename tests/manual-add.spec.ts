@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { createItemManually, ItemInput } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE } from '../src/itemSize';
-import { getTodayDateInputValue } from '../src/utils/dateInputUtils';
+import { getPurchaseDateTimestampForOwnedForPreset } from '../src/itemPurchaseDate';
+import { getTodayDateInputValue, parseDateInputValue, toDateInputValue } from '../src/utils/dateInputUtils';
+import { getStoredItemById } from './utils/db-utils';
 
 const manualItem: ItemInput = {
   name: 'Manual Flow Jacket',
@@ -37,10 +39,44 @@ test.describe('manual add flows', () => {
 
   test('lets the user manually add an item from the form', async ({ page }) => {
     await page.getByTestId('add-manually-link').click();
+    await expect(page.getByTestId('item-purchase-date-mode-owned-for')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('item-purchase-date-owned-for-label')).toHaveText('Brand New');
+    await expect(page.getByTestId('item-purchase-date-input')).toHaveCount(0);
+
+    await page.getByTestId('item-purchase-date-mode-date').click();
     await expect(page.getByTestId('item-purchase-date-input')).toHaveAttribute('max', getTodayDateInputValue());
     await page.goto('/');
 
-    await createItemManually(page, manualItem);
+    const itemId = await createItemManually(page, manualItem);
+    const storedItem = await getStoredItemById(page, itemId);
+
+    expect(storedItem?.purchaseDateInput).toBe('date');
+    expect(storedItem?.purchaseDate).toBe(parseDateInputValue(manualItem.purchaseDate));
+  });
+
+  test('defaults new items to owned-for mode and stores the selected age preset', async ({ page }) => {
+    const ownedForItem: ItemInput = {
+      ...manualItem,
+      name: `Owned For Jacket ${Date.now()}`,
+      purchaseDateInput: 'owned-for',
+      ownedForPreset: '1w',
+    };
+
+    await page.getByTestId('add-manually-link').click();
+    await expect(page.getByTestId('item-purchase-date-mode-owned-for')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('item-purchase-date-owned-for-label')).toHaveText('Brand New');
+    await page.getByTestId('item-purchase-date-owned-for-option-1w').click();
+    await expect(page.getByTestId('item-purchase-date-owned-for-label')).toHaveText('A week or so');
+    await page.goto('/');
+
+    const itemId = await createItemManually(page, ownedForItem);
+    const storedItem = await getStoredItemById(page, itemId);
+    const expectedPurchaseDate = parseDateInputValue(
+      toDateInputValue(getPurchaseDateTimestampForOwnedForPreset('1w')),
+    );
+
+    expect(storedItem?.purchaseDateInput).toBe('owned-for');
+    expect(storedItem?.purchaseDate).toBe(expectedPurchaseDate);
   });
 
   test('lets the user manually add a present item', async ({ page }) => {

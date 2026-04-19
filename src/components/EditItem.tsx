@@ -10,6 +10,8 @@ import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZES, type
 import { isItemColor } from '../itemColor';
 import BackLinkButton from './BackLinkButton';
 import { saveItemWithPhoto } from '../itemStore';
+import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../itemPurchaseDate';
+import { parseDateInputValue, toDateInputValue } from '../utils/dateInputUtils';
 
 const isItemMaterial = (value: string): value is ItemMaterial => {
   return (ITEM_MATERIALS as readonly string[]).includes(value);
@@ -27,7 +29,8 @@ const getNormalizedFormValues = (formData: ItemFormData) => ({
   tags: formData.tags.split(',').map(t => t.trim()).filter(t => t !== ''),
   color: formData.color,
   material: formData.material,
-  purchaseDate: new Date(formData.purchaseDate).getTime(),
+  purchaseDate: parseDateInputValue(formData.purchaseDate),
+  purchaseDateInput: formData.purchaseDateInput,
   purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
   isPresent: formData.isPresent,
   weight: parseFloat(formData.weight) || undefined,
@@ -55,6 +58,7 @@ const EditItem: React.FC = () => {
     color: DEFAULT_ITEM_COLOR,
     material: 'mixed',
     purchaseDate: '',
+    purchaseDateInput: LEGACY_PURCHASE_DATE_INPUT,
     purchasePrice: '0',
     isPresent: false,
     weight: '',
@@ -74,7 +78,8 @@ const EditItem: React.FC = () => {
         tags: item.tags.join(', '),
         color: isItemColor(item.color) ? item.color : DEFAULT_ITEM_COLOR,
         material: isItemMaterial(item.material) ? item.material : 'mixed',
-        purchaseDate: new Date(item.purchaseDate).toISOString().split('T')[0],
+        purchaseDate: toDateInputValue(item.purchaseDate),
+        purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
         purchasePrice: item.purchasePrice.toString(),
         isPresent: item.isPresent === true,
         weight: item.weight?.toString() || '',

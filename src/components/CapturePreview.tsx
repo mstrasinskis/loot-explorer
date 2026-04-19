@@ -17,11 +17,17 @@ import BackLinkButton from './BackLinkButton';
 import PresentBadge from './PresentBadge';
 import PresentIcon from './PresentIcon';
 import PresentToggle from './PresentToggle';
+import PurchaseDateField from './PurchaseDateField';
 import { getItemColorSwatchStyle, isItemColor, normalizeItemColor } from '../itemColor';
 import { getItemSizeDisplayName } from '../itemSize';
 import { saveItemWithPhoto } from '../itemStore';
 import { PRESENT_LABEL } from '../itemPresent';
-import { getTodayDateInputValue } from '../utils/dateInputUtils';
+import {
+  DEFAULT_PURCHASE_DATE_INPUT,
+  LEGACY_PURCHASE_DATE_INPUT,
+  normalizePurchaseDateInput,
+} from '../itemPurchaseDate';
+import { parseDateInputValue, toDateInputValue } from '../utils/dateInputUtils';
 import { calculateItemSameness } from '../utils/itemSameness';
 
 interface PendingItem extends Omit<GeminiDetectedItem, 'weight'> {
@@ -31,6 +37,7 @@ interface PendingItem extends Omit<GeminiDetectedItem, 'weight'> {
   size: ItemSize;
   croppedPhoto: string;
   purchaseDate: number;
+  purchaseDateInput: 'date' | 'owned-for';
   isPresent: boolean;
   ignored: boolean;
   weight?: number;
@@ -64,10 +71,6 @@ const normalizeItemSize = (value: unknown): ItemSize => {
   return upperCaseValue
 };
 
-const toDateInputValue = (timestamp: number): string => {
-  return new Date(timestamp).toISOString().split('T')[0];
-};
-
 const normalizeBaseName = (name: string): string => {
   const normalized = name.trim().replace(/\s+/g, ' ');
   return normalized || 'item';
@@ -81,7 +84,8 @@ const getNormalizedFormValues = (formData: ItemFormData) => ({
   tags: formData.tags.split(',').map(t => t.trim()).filter(t => t !== ''),
   color: formData.color,
   material: formData.material,
-  purchaseDate: new Date(formData.purchaseDate).getTime(),
+  purchaseDate: parseDateInputValue(formData.purchaseDate),
+  purchaseDateInput: formData.purchaseDateInput,
   purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
   isPresent: formData.isPresent,
   weight: parseFloat(formData.weight) || undefined,
@@ -142,6 +146,7 @@ const toComparableItem = (item: PendingItem): Item => ({
   color: item.color,
   material: item.material,
   purchaseDate: item.purchaseDate,
+  purchaseDateInput: item.purchaseDateInput,
   purchasePrice: item.purchasePrice || 0,
   isPresent: item.isPresent === true,
   weight: item.weight,
@@ -168,7 +173,6 @@ const CapturePreview: React.FC = () => {
   const [editingInitialFormData, setEditingInitialFormData] = useState<ItemFormData | null>(null);
   const [isEditingPhoto, setIsEditingPhoto] = useState(false);
   const hasStartedAnalysis = React.useRef(false);
-  const todayDateInputValue = getTodayDateInputValue();
   const existingPhotoByItemId = React.useMemo(
     () => new Map((existingItemPhotos ?? []).map((photoRecord) => [photoRecord.itemId, photoRecord.photo])),
     [existingItemPhotos]
@@ -286,6 +290,7 @@ const CapturePreview: React.FC = () => {
           id: uuidv4(),
           croppedPhoto: thumbnail,
           purchaseDate: Date.now(),
+          purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
           isPresent: false,
           ignored: false
         });
@@ -324,6 +329,7 @@ const CapturePreview: React.FC = () => {
       color: isItemColor(item.color) ? item.color : DEFAULT_ITEM_COLOR,
       material: isItemMaterial(item.material) ? item.material : 'mixed',
       purchaseDate: toDateInputValue(item.purchaseDate),
+      purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
       purchasePrice: (item.purchasePrice || 0).toString(),
       isPresent: item.isPresent === true,
       weight: item.weight?.toString() || '',
@@ -395,6 +401,7 @@ const CapturePreview: React.FC = () => {
           material: item.material,
           weight: item.weight,
           purchaseDate: item.purchaseDate,
+          purchaseDateInput: item.purchaseDateInput,
           purchasePrice: item.isPresent ? 0 : item.purchasePrice || 0,
           isPresent: item.isPresent === true,
         }, item.croppedPhoto);
@@ -587,8 +594,8 @@ const CapturePreview: React.FC = () => {
                 </p>
               )}
               {!item.ignored && (
-                <div className="grid gap-2 sm:grid-cols-2" onClick={(e) => e.stopPropagation()}>
-                  <label className="space-y-1">
+                <div className="space-y-3" onClick={(e) => e.stopPropagation()}>
+                  <label className="block space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="theme-subtle-text block text-[10px] font-bold uppercase tracking-wide">Price</span>
                       <PresentToggle
@@ -626,22 +633,23 @@ const CapturePreview: React.FC = () => {
                       />
                     )}
                   </label>
-                  <label className="space-y-1">
-                    <span className="theme-subtle-text block text-[10px] font-bold uppercase tracking-wide">Purchase date</span>
-                    <input
-                      type="date"
-                      data-test-id={`capture-item-purchase-date-input-${index + 1}`}
-                      value={toDateInputValue(item.purchaseDate)}
-                      max={todayDateInputValue}
-                      onChange={(e) => {
-                        const nextPurchaseDate = new Date(e.target.value).getTime();
-                        if (!Number.isNaN(nextPurchaseDate)) {
-                          updatePendingItem(item.id, { purchaseDate: nextPurchaseDate });
-                        }
-                      }}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
-                    />
-                  </label>
+                  <PurchaseDateField
+                    purchaseDateInput={item.purchaseDateInput}
+                    purchaseDate={toDateInputValue(item.purchaseDate)}
+                    onChange={(updates) => {
+                      const nextPurchaseDate = parseDateInputValue(updates.purchaseDate)
+                      if (Number.isNaN(nextPurchaseDate)) {
+                        return
+                      }
+
+                      updatePendingItem(item.id, {
+                        purchaseDate: nextPurchaseDate,
+                        purchaseDateInput: updates.purchaseDateInput,
+                      })
+                    }}
+                    testIdPrefix={`capture-item-${index + 1}-purchase-date`}
+                    variant="inline"
+                  />
                 </div>
               )}
               <div className="mb-2 flex flex-wrap gap-1">

@@ -1,5 +1,6 @@
 import { db, type Item, type ItemPhoto } from './db'
 import { normalizeItemIsPresent, normalizeItemPurchasePrice } from './itemPresent'
+import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from './itemPurchaseDate'
 
 const normalizePhoto = (photo: string): string => photo.trim()
 const normalizeItem = (item: Item): Item => {
@@ -8,6 +9,7 @@ const normalizeItem = (item: Item): Item => {
   return {
     ...item,
     isPresent,
+    purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
     purchasePrice: normalizeItemPurchasePrice(item.purchasePrice, isPresent),
   }
 }

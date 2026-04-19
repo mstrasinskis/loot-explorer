@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createItemManually } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../src/itemSize';
-import { getTodayDateInputValue } from '../src/utils/dateInputUtils';
+import { getPurchaseDateTimestampForOwnedForPreset } from '../src/itemPurchaseDate';
+import { getTodayDateInputValue, parseDateInputValue, toDateInputValue } from '../src/utils/dateInputUtils';
+import { getStoredItemById } from './utils/db-utils';
 
 const PHOTO_BUFFER = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+9asAAAAASUVORK5CYII=',
@@ -140,19 +142,24 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId('capture-item-index-1')).toHaveCSS('background-color', 'rgb(15, 23, 42)');
 
     await expect(page.getByTestId('capture-item-price-input-1')).toHaveValue('79.5');
-    await expect(page.getByTestId('capture-item-purchase-date-input-1')).toHaveValue(/\d{4}-\d{2}-\d{2}/);
-    await expect(page.getByTestId('capture-item-purchase-date-input-1')).toHaveAttribute('max', getTodayDateInputValue());
+    await expect(page.getByTestId('capture-item-1-purchase-date-mode-owned-for')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('capture-item-1-purchase-date-owned-for-label')).toHaveText('Brand New');
+    await page.getByTestId('capture-item-1-purchase-date-owned-for-option-1m').click();
+    await expect(page.getByTestId('capture-item-1-purchase-date-owned-for-label')).toHaveText('A month or so');
+    await page.getByTestId('capture-item-1-purchase-date-mode-date').click();
+    await expect(page.getByTestId('capture-item-1-purchase-date-input')).toHaveAttribute('max', getTodayDateInputValue());
     await page.getByTestId('capture-item-price-input-1').fill('88.88');
-    await page.getByTestId('capture-item-purchase-date-input-1').fill('2026-04-10');
+    await page.getByTestId('capture-item-1-purchase-date-input').fill('2026-04-10');
     await expect(page.getByTestId('capture-item-price-input-1')).toHaveValue('88.88');
-    await expect(page.getByTestId('capture-item-purchase-date-input-1')).toHaveValue('2026-04-10');
+    await expect(page.getByTestId('capture-item-1-purchase-date-input')).toHaveValue('2026-04-10');
 
     await page.getByTestId('capture-photo-overlay-number-1').click();
     await expect(page.getByTestId('capture-item-price-input-1')).toHaveCount(0);
-    await expect(page.getByTestId('capture-item-purchase-date-input-1')).toHaveCount(0);
+    await expect(page.getByTestId('capture-item-1-purchase-date-input')).toHaveCount(0);
     await page.getByTestId('capture-photo-overlay-number-1').click();
     await expect(page.getByTestId('capture-item-price-input-1')).toHaveValue('88.88');
-    await expect(page.getByTestId('capture-item-purchase-date-input-1')).toHaveValue('2026-04-10');
+    await expect(page.getByTestId('capture-item-1-purchase-date-mode-date')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('capture-item-1-purchase-date-input')).toHaveValue('2026-04-10');
 
     await page.getByRole('heading', { name: recognizedItemName }).first().click();
     await expect(page.getByTestId('capture-item-edit-form')).toBeVisible();
@@ -161,7 +168,10 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveValue('2026-04-10');
     await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveAttribute('max', getTodayDateInputValue());
     await page.getByTestId('capture-item-edit-price-input').fill('91.11');
-    await page.getByTestId('capture-item-edit-purchase-date-input').fill('2026-04-11');
+    await page.getByTestId('capture-item-edit-purchase-date-mode-owned-for').click();
+    await expect(page.getByTestId('capture-item-edit-purchase-date-owned-for-label')).toHaveText('A week or so');
+    await page.getByTestId('capture-item-edit-purchase-date-owned-for-option-1y').click();
+    await expect(page.getByTestId('capture-item-edit-purchase-date-owned-for-label')).toHaveText('About a year');
     await expect(page.getByTestId('capture-item-edit-save-button')).toBeEnabled();
     await page.getByTestId('capture-item-edit-save-button').click();
     await expect(page.getByTestId('capture-item-edit-form')).toHaveCount(0);
@@ -174,7 +184,8 @@ test.describe('photo add flow', () => {
     await page.getByRole('heading', { name: recognizedItemName }).first().click();
     await expect(page.getByTestId('capture-item-edit-form')).toBeVisible();
     await expect(page.getByTestId('capture-item-edit-price-input')).toHaveValue('91.11');
-    await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveValue('2026-04-11');
+    await expect(page.getByTestId('capture-item-edit-purchase-date-mode-owned-for')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('capture-item-edit-purchase-date-owned-for-label')).toHaveText('About a year');
     await page.getByTestId('capture-item-edit-present-toggle').click();
     await expect(page.getByTestId('capture-item-edit-present-label')).toHaveText('Present');
     await expect(page.getByTestId('capture-item-edit-price-input')).toHaveCount(0);
@@ -198,6 +209,13 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId(`item-weight-${itemId}`)).toHaveText('0.95 kg');
     await expect(page.getByTestId(`item-price-${itemId}`)).toHaveText('Present');
     await expect(page.getByTestId(`item-present-badge-${itemId}`)).toBeVisible();
+
+    const storedItem = await getStoredItemById(page, itemId);
+    const expectedPurchaseDate = parseDateInputValue(
+      toDateInputValue(getPurchaseDateTimestampForOwnedForPreset('1y')),
+    );
+    expect(storedItem?.purchaseDateInput).toBe('owned-for');
+    expect(storedItem?.purchaseDate).toBe(expectedPurchaseDate);
   });
 
   test('shows very similar existing items below a detected item to warn about duplicates', async ({ page }) => {
