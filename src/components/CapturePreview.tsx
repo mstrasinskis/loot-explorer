@@ -138,6 +138,7 @@ const getItemIndexBadgeStyle = (color: unknown): React.CSSProperties => {
 const toComparableItem = (item: PendingItem): Item => ({
   id: item.id,
   creationTime: 0,
+  lastEditedTime: 0,
   name: item.name,
   owner: item.owner,
   description: item.description,
@@ -406,9 +407,11 @@ const CapturePreview: React.FC = () => {
     try {
       const itemsToSave = pendingItems.filter(item => !item.ignored);
       for (const item of itemsToSave) {
+        const now = Date.now()
         await saveItemWithPhoto({
           id: item.id,
-          creationTime: Date.now(),
+          creationTime: now,
+          lastEditedTime: now,
           name: item.name,
           owner: item.owner || 'me',
           description: item.description || '',

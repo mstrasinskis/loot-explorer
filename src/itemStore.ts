@@ -5,20 +5,27 @@ import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from './itemPu
 const normalizePhoto = (photo: string): string => photo.trim()
 const normalizeItem = (item: Item): Item => {
   const isPresent = normalizeItemIsPresent(item.isPresent)
+  const fallbackEditedTime = Number.isFinite(item.creationTime) ? item.creationTime : Date.now()
 
   return {
     ...item,
     isPresent,
+    lastEditedTime: Number.isFinite(item.lastEditedTime) ? item.lastEditedTime : fallbackEditedTime,
     purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
     purchasePrice: normalizeItemPurchasePrice(item.purchasePrice, isPresent),
   }
 }
 
 export const saveItemWithPhoto = async (item: Item, photo: string): Promise<void> => {
-  const normalizedItem = normalizeItem(item)
   const normalizedPhoto = normalizePhoto(photo)
 
   await db.transaction('rw', db.items, db.itemPhotos, async () => {
+    const existingItem = await db.items.get(item.id)
+    const normalizedItem = normalizeItem({
+      ...item,
+      lastEditedTime: existingItem ? Date.now() : item.creationTime,
+    })
+
     await db.items.put(normalizedItem)
 
     if (normalizedPhoto !== '') {

@@ -10,6 +10,7 @@ import {
 export interface Item {
   id: string
   creationTime: number
+  lastEditedTime: number
   name: string
   owner: string
   description: string
@@ -80,6 +81,17 @@ db.version(8).stores({
 }).upgrade(async (transaction) => {
   await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
     item.purchaseDateInput = normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT)
+  })
+})
+
+db.version(9).stores({
+  items: 'id, name, creationTime, owner',
+  itemPhotos: 'itemId, updatedAt',
+  'ai-requests': '++id, timestamp, type',
+}).upgrade(async (transaction) => {
+  await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
+    const fallbackTime = typeof item.creationTime === 'number' ? item.creationTime : Date.now()
+    item.lastEditedTime = typeof item.lastEditedTime === 'number' ? item.lastEditedTime : fallbackTime
   })
 })
 

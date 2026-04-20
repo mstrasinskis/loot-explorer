@@ -87,9 +87,11 @@ const AddItemForm: React.FC = () => {
 
     try {
       const itemId = uuidv4()
+      const now = Date.now()
       await saveItemWithPhoto({
         id: itemId,
-        creationTime: Date.now(),
+        creationTime: now,
+        lastEditedTime: now,
         name: formData.name,
         owner: formData.owner.trim() || 'me',
         description: formData.description.trim(),

@@ -7,6 +7,7 @@ type ScoredField = keyof typeof ITEM_SAMENESS_RULES
 const createItem = (overrides: Partial<Item> = {}): Item => ({
   id: 'item-a',
   creationTime: 1,
+  lastEditedTime: 1,
   name: 'Blue Cotton Shirt',
   owner: 'me',
   description: 'Lightweight travel layer',

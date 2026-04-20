@@ -54,6 +54,7 @@ const SettingsDevTools: React.FC<SettingsDevToolsProps> = ({ disabled = false, o
             ...sourceItem,
             id: duplicatedId,
             creationTime: baseTime + offset,
+            lastEditedTime: baseTime + offset,
           })
           const photo = photoByItemId.get(sourceItem.id)
           if (photo) {

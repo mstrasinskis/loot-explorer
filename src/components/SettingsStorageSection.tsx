@@ -274,6 +274,7 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
           return [{
             id: item.id,
             creationTime: item.creationTime,
+            lastEditedTime: typeof item.lastEditedTime === 'number' ? item.lastEditedTime : item.creationTime,
             name: typeof item.name === 'string' ? item.name : '',
             owner: (typeof item.owner === 'string' && item.owner.trim() !== '') ? item.owner : 'me',
             description: typeof item.description === 'string' ? item.description : '',
