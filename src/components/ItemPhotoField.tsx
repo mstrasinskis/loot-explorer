@@ -96,7 +96,7 @@ const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
     <div
       className={
         layout === 'split'
-          ? 'relative flex aspect-square w-full max-w-[420px] items-center justify-center overflow-hidden rounded-full border border-slate-100 bg-slate-100 shadow-2xl group dark:border-slate-700 dark:bg-slate-800'
+          ? `relative flex aspect-square w-full max-w-[420px] items-center justify-center overflow-hidden rounded-full border border-slate-100 bg-slate-100 shadow-2xl group dark:border-slate-700 dark:bg-slate-800 ${!hasPhoto ? 'min-h-[128px] min-w-[128px]' : ''}`
           : layout === 'stacked'
             ? 'relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border-2 border-slate-100 bg-slate-50 shadow-inner group dark:border-slate-700 dark:bg-slate-800'
             : 'relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800'
