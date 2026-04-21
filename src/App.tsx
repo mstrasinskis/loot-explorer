@@ -10,7 +10,6 @@ import EditItem from './components/EditItem'
 import HomeItemList from './components/HomeItemList'
 import BackLinkButton from './components/BackLinkButton'
 import { useCamera } from './hooks/useCamera'
-import { useBackOnEscape } from './hooks/useBackOnEscape'
 import { useNetworkStatus } from './hooks/useNetworkStatus'
 import { useThemeController } from './hooks/useThemeController'
 import { useUserStore } from './store'
@@ -206,20 +205,13 @@ const SettingsWrapper = () => (
   </div>
 )
 
-const AddItemWrapper = () => {
-  useBackOnEscape()
-
-  return (
-    <div className="theme-page min-h-screen p-4 md:p-8">
-      <div className="max-w-4xl mx-auto">
-        <Link to="/" className="mb-6 inline-flex items-center gap-2 font-semibold text-blue-600 hover:underline dark:text-blue-400">
-          <span>←</span> Back Home
-        </Link>
-        <AddItemForm />
-      </div>
+const AddItemWrapper = () => (
+  <div className="theme-page min-h-screen p-4 md:p-8">
+    <div className="max-w-4xl mx-auto">
+      <AddItemForm />
     </div>
-  )
-}
+  </div>
+)
 
 const ItemDetailWrapper = () => (
   <div className="theme-page min-h-screen p-4 md:p-8">

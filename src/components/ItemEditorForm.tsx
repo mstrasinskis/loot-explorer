@@ -19,6 +19,15 @@ interface ItemEditorFormProps {
   testIdPrefix?: string;
   layout?: 'stacked' | 'split';
   showSubmitButton?: boolean;
+  formId?: string;
+  formTestId?: string;
+  submitButtonTestId?: string;
+  captureButtonLabel?: string;
+  captureButtonTestId?: string;
+  previewTestId?: string;
+  rotateLeftButtonTestId?: string;
+  rotateRightButtonTestId?: string;
+  secondaryAction?: React.ReactNode;
 }
 
 const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
@@ -33,8 +42,25 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   testIdPrefix = 'edit-item',
   layout = 'stacked',
   showSubmitButton = true,
+  formId,
+  formTestId,
+  submitButtonTestId,
+  captureButtonLabel,
+  captureButtonTestId,
+  previewTestId,
+  rotateLeftButtonTestId,
+  rotateRightButtonTestId,
+  secondaryAction,
 }) => {
   const isSplitLayout = layout === 'split';
+  const resolvedFormId = formId ?? `${testIdPrefix}-form`;
+  const resolvedFormTestId = formTestId ?? `${testIdPrefix}-form`;
+  const resolvedSubmitButtonTestId = submitButtonTestId ?? `${testIdPrefix}-save-button`;
+  const resolvedCaptureButtonTestId = captureButtonTestId ?? `${testIdPrefix}-photo-button`;
+  const resolvedPreviewTestId = previewTestId ?? `${testIdPrefix}-photo-preview`;
+  const resolvedRotateLeftButtonTestId = rotateLeftButtonTestId ?? `${testIdPrefix}-rotate-left-button`;
+  const resolvedRotateRightButtonTestId = rotateRightButtonTestId ?? `${testIdPrefix}-rotate-right-button`;
+
   const handlePresentToggle = (isPresent: boolean) => {
     onChange({
       isPresent,
@@ -58,10 +84,11 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
       onCapturePhoto={onCapturePhoto}
       onRotateLeft={onRotatePhotoLeft}
       onRotateRight={onRotatePhotoRight}
-      captureButtonTestId={`${testIdPrefix}-photo-button`}
-      previewTestId={`${testIdPrefix}-photo-preview`}
-      rotateLeftButtonTestId={`${testIdPrefix}-rotate-left-button`}
-      rotateRightButtonTestId={`${testIdPrefix}-rotate-right-button`}
+      captureButtonLabel={captureButtonLabel}
+      captureButtonTestId={resolvedCaptureButtonTestId}
+      previewTestId={resolvedPreviewTestId}
+      rotateLeftButtonTestId={resolvedRotateLeftButtonTestId}
+      rotateRightButtonTestId={resolvedRotateRightButtonTestId}
       layout={isSplitLayout ? 'split' : 'stacked'}
       footer={isSplitLayout ? colorField : undefined}
     />
@@ -195,22 +222,27 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
         </div>
       </div>
 
-      {showSubmitButton && (
-        <button
-          type="submit"
-          data-test-id={`${testIdPrefix}-save-button`}
-          className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-5 rounded-3xl shadow-xl shadow-blue-100 transition-all active:scale-[0.98] uppercase tracking-widest"
-        >
-          {submitLabel}
-        </button>
+      {(showSubmitButton || secondaryAction) && (
+        <div className={`pt-2 ${secondaryAction ? 'flex gap-3' : ''}`}>
+          {showSubmitButton && (
+            <button
+              type="submit"
+              data-test-id={resolvedSubmitButtonTestId}
+              className={`${secondaryAction ? 'flex-1' : 'w-full'} bg-blue-600 hover:bg-blue-700 text-white font-black py-5 rounded-3xl shadow-xl shadow-blue-100 transition-all active:scale-[0.98] uppercase tracking-widest`}
+            >
+              {submitLabel}
+            </button>
+          )}
+          {secondaryAction}
+        </div>
       )}
     </>
   );
 
   return (
     <form
-      id={`${testIdPrefix}-form`}
-      data-test-id={`${testIdPrefix}-form`}
+      id={resolvedFormId}
+      data-test-id={resolvedFormTestId}
       onSubmit={onSubmit}
       className={
         isSplitLayout
