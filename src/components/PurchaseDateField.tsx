@@ -18,8 +18,6 @@ type PurchaseDateFieldProps = {
   variant?: 'default' | 'soft' | 'inline'
 }
 
-const sanitizeTestIdPart = (value: string): string => value.replace(/[^a-z0-9]+/gi, '-').replace(/(^-|-$)/g, '').toLowerCase()
-
 const FIELD_VARIANT_CLASSNAMES = {
   default: {
     root: 'space-y-3',
@@ -28,8 +26,8 @@ const FIELD_VARIANT_CLASSNAMES = {
     friendlyLabel: 'text-sm font-semibold text-slate-700 dark:text-slate-300',
     dateLabel: 'block text-sm font-semibold text-slate-700 dark:text-slate-300',
     input: 'theme-input block w-full rounded-xl p-2.5',
-    buttonGroup: 'flex flex-wrap gap-2',
-    button: 'rounded-xl border px-3 py-2 text-xs font-semibold transition-all',
+    slider: 'h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-blue-600 dark:bg-slate-700',
+    sliderLabels: 'mt-2 flex justify-between gap-2 text-[10px] font-semibold text-slate-500 dark:text-slate-400',
   },
   soft: {
     root: 'space-y-4',
@@ -38,8 +36,8 @@ const FIELD_VARIANT_CLASSNAMES = {
     friendlyLabel: 'theme-heading text-sm font-bold',
     dateLabel: 'theme-subtle-text block text-xs font-black uppercase tracking-widest',
     input: 'theme-input-soft w-full rounded-2xl p-4 text-xs font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950',
-    buttonGroup: 'flex flex-wrap gap-2',
-    button: 'rounded-2xl border px-3 py-2 text-xs font-black uppercase tracking-wide transition-all',
+    slider: 'h-3 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-blue-600 dark:bg-slate-700',
+    sliderLabels: 'mt-2 flex justify-between gap-2 text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400',
   },
   inline: {
     root: 'space-y-3',
@@ -48,13 +46,10 @@ const FIELD_VARIANT_CLASSNAMES = {
     friendlyLabel: 'text-sm font-semibold text-slate-700 dark:text-slate-100',
     dateLabel: 'theme-subtle-text block text-[10px] font-bold uppercase tracking-wide',
     input: 'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900',
-    buttonGroup: 'flex flex-wrap gap-1.5',
-    button: 'rounded-xl border px-2.5 py-2 text-[10px] font-bold uppercase tracking-wide transition-all',
+    slider: 'h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-blue-600 dark:bg-slate-700',
+    sliderLabels: 'mt-2 flex justify-between gap-2 text-[9px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400',
   },
 } as const
-
-const ACTIVE_PRESET_BUTTON_CLASSNAME = 'border-blue-600 bg-blue-600 text-white shadow-sm'
-const INACTIVE_PRESET_BUTTON_CLASSNAME = 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-white hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-100'
 
 const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
   purchaseDateInput,
@@ -70,6 +65,17 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
     : getOwnedForPresetForPurchaseDate(parsedPurchaseDate)
   const selectedFriendlyLabel = getOwnedForPresetFriendlyLabel(selectedOwnedForPreset)
   const todayDateInputValue = getTodayDateInputValue()
+  const selectedOwnedForPresetIndex = OWNED_FOR_PRESET_DEFINITIONS.findIndex(
+    (presetDefinition) => presetDefinition.value === selectedOwnedForPreset,
+  )
+
+  const updateOwnedForPreset = (presetIndex: number) => {
+    const presetDefinition = OWNED_FOR_PRESET_DEFINITIONS[presetIndex] ?? OWNED_FOR_PRESET_DEFINITIONS[0]
+    onChange({
+      purchaseDateInput: 'owned-for',
+      purchaseDate: toDateInputValue(getPurchaseDateTimestampForOwnedForPreset(presetDefinition.value)),
+    })
+  }
 
   const handleModeChange = (nextMode: PurchaseDateInput) => {
     if (nextMode === purchaseDateInput) {
@@ -111,27 +117,24 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
           <p data-test-id={`${testIdPrefix}-owned-for-label`} className={classNames.friendlyLabel}>
             {selectedFriendlyLabel}
           </p>
-          <div className={classNames.buttonGroup} role="group" aria-label="Owned for presets">
-            {OWNED_FOR_PRESET_DEFINITIONS.map((presetDefinition) => {
-              const isSelected = presetDefinition.value === selectedOwnedForPreset
-              return (
-                <button
-                  key={presetDefinition.value}
-                  type="button"
-                  data-test-id={`${testIdPrefix}-owned-for-option-${sanitizeTestIdPart(presetDefinition.value)}`}
-                  aria-pressed={isSelected}
-                  onClick={() => {
-                    onChange({
-                      purchaseDateInput: 'owned-for',
-                      purchaseDate: toDateInputValue(getPurchaseDateTimestampForOwnedForPreset(presetDefinition.value)),
-                    })
-                  }}
-                  className={`${classNames.button} ${isSelected ? ACTIVE_PRESET_BUTTON_CLASSNAME : INACTIVE_PRESET_BUTTON_CLASSNAME}`}
-                >
-                  {presetDefinition.buttonLabel}
-                </button>
-              )
-            })}
+          <div>
+            <input
+              type="range"
+              min={0}
+              max={OWNED_FOR_PRESET_DEFINITIONS.length - 1}
+              step={1}
+              value={selectedOwnedForPresetIndex < 0 ? 0 : selectedOwnedForPresetIndex}
+              aria-label="Owned for presets"
+              data-test-id={`${testIdPrefix}-owned-for-slider`}
+              onInput={(event) => updateOwnedForPreset(Number((event.target as HTMLInputElement).value))}
+              onChange={(event) => updateOwnedForPreset(Number(event.target.value))}
+              className={classNames.slider}
+            />
+            <div className={classNames.sliderLabels} aria-hidden="true">
+              <span>{OWNED_FOR_PRESET_DEFINITIONS[0]?.buttonLabel}</span>
+              <span>{OWNED_FOR_PRESET_DEFINITIONS[Math.floor((OWNED_FOR_PRESET_DEFINITIONS.length - 1) / 2)]?.buttonLabel}</span>
+              <span>{OWNED_FOR_PRESET_DEFINITIONS[OWNED_FOR_PRESET_DEFINITIONS.length - 1]?.buttonLabel}</span>
+            </div>
           </div>
         </div>
       ) : (

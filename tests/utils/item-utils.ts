@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../../src/itemSize';
-import type { OwnedForPreset, PurchaseDateInput } from '../../src/itemPurchaseDate';
+import { OWNED_FOR_PRESET_DEFINITIONS, type OwnedForPreset, type PurchaseDateInput } from '../../src/itemPurchaseDate';
 
 export type ItemInput = {
   name: string;
@@ -23,6 +23,20 @@ const toTestIdPart = (value: string): string => (
   value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 );
 
+const setOwnedForPreset = async (page: Page, testId: string, preset: OwnedForPreset): Promise<void> => {
+  const presetIndex = OWNED_FOR_PRESET_DEFINITIONS.findIndex((presetDefinition) => presetDefinition.value === preset)
+  if (presetIndex < 0) {
+    throw new Error(`Unknown owned-for preset: ${preset}`)
+  }
+
+  await page.getByTestId(testId).evaluate((element, nextValue) => {
+    const input = element as HTMLInputElement
+    input.value = String(nextValue)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }, presetIndex)
+}
+
 export const createItemManually = async (page: Page, item: ItemInput): Promise<string> => {
   const expectedHomeViewMode = item.expectedHomeViewMode ?? 'standard';
 
@@ -40,7 +54,7 @@ export const createItemManually = async (page: Page, item: ItemInput): Promise<s
   if (item.purchaseDateInput === 'owned-for') {
     const ownedForPreset = item.ownedForPreset ?? '0';
     await page.getByTestId('item-purchase-date-mode-owned-for').click();
-    await page.getByTestId(`item-purchase-date-owned-for-option-${toTestIdPart(ownedForPreset)}`).click();
+    await setOwnedForPreset(page, 'item-purchase-date-owned-for-slider', ownedForPreset);
   } else {
     await page.getByTestId('item-purchase-date-mode-date').click();
     await page.getByTestId('item-purchase-date-input').fill(item.purchaseDate);

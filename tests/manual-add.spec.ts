@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createItemManually, ItemInput } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE } from '../src/itemSize';
-import { getPurchaseDateTimestampForOwnedForPreset } from '../src/itemPurchaseDate';
+import { getPurchaseDateTimestampForOwnedForPreset, OWNED_FOR_PRESET_DEFINITIONS } from '../src/itemPurchaseDate';
 import { getTodayDateInputValue, parseDateInputValue, toDateInputValue } from '../src/utils/dateInputUtils';
 import { getStoredItemById } from './utils/db-utils';
 import { expectNaturalImageSize, uploadRotatablePhoto } from './utils/photo-utils';
@@ -15,6 +15,20 @@ const manualItem: ItemInput = {
   purchaseDate: '2026-01-15',
   purchasePrice: '89.50',
   weight: '1.25',
+};
+
+const setOwnedForPreset = async (page: import('@playwright/test').Page, testId: string, preset: string) => {
+  const presetIndex = OWNED_FOR_PRESET_DEFINITIONS.findIndex((presetDefinition) => presetDefinition.value === preset);
+  if (presetIndex < 0) {
+    throw new Error(`Unknown owned-for preset: ${preset}`);
+  }
+
+  await page.getByTestId(testId).evaluate((element, nextValue) => {
+    const input = element as HTMLInputElement;
+    input.value = String(nextValue);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, presetIndex);
 };
 
 test.describe('manual add flows', () => {
@@ -66,7 +80,7 @@ test.describe('manual add flows', () => {
     await page.getByTestId('add-manually-link').click();
     await expect(page.getByTestId('item-purchase-date-mode-owned-for')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('item-purchase-date-owned-for-label')).toHaveText('Brand New');
-    await page.getByTestId('item-purchase-date-owned-for-option-1w').click();
+    await setOwnedForPreset(page, 'item-purchase-date-owned-for-slider', '1w');
     await expect(page.getByTestId('item-purchase-date-owned-for-label')).toHaveText('A week or so');
     await page.goto('/');
 
