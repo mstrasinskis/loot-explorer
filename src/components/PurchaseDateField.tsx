@@ -20,31 +20,28 @@ type PurchaseDateFieldProps = {
 
 const FIELD_VARIANT_CLASSNAMES = {
   default: {
-    root: 'space-y-3',
+    root: 'space-y-2',
     header: 'flex flex-wrap items-center justify-between gap-3',
     eyebrow: 'block text-sm font-semibold text-slate-700 dark:text-slate-300',
     friendlyLabel: 'text-sm font-semibold text-slate-700 dark:text-slate-300',
-    dateLabel: 'block text-sm font-semibold text-slate-700 dark:text-slate-300',
     input: 'theme-input block w-full rounded-xl p-2.5',
     slider: 'h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-blue-600 dark:bg-slate-700',
     sliderLabels: 'mt-2 flex justify-between gap-2 text-[10px] font-semibold text-slate-500 dark:text-slate-400',
   },
   soft: {
-    root: 'space-y-4',
+    root: 'space-y-2',
     header: 'flex flex-wrap items-center justify-between gap-3',
     eyebrow: 'theme-subtle-text block text-xs font-black uppercase tracking-widest',
     friendlyLabel: 'theme-heading text-sm font-bold',
-    dateLabel: 'theme-subtle-text block text-xs font-black uppercase tracking-widest',
     input: 'theme-input-soft w-full rounded-2xl p-4 text-xs font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950',
     slider: 'h-3 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-blue-600 dark:bg-slate-700',
     sliderLabels: 'mt-2 flex justify-between gap-2 text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400',
   },
   inline: {
-    root: 'space-y-3',
+    root: 'space-y-2',
     header: 'flex flex-wrap items-center justify-between gap-2',
     eyebrow: 'theme-subtle-text block text-[10px] font-bold uppercase tracking-wide',
     friendlyLabel: 'text-sm font-semibold text-slate-700 dark:text-slate-100',
-    dateLabel: 'theme-subtle-text block text-[10px] font-bold uppercase tracking-wide',
     input: 'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900',
     slider: 'h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-blue-600 dark:bg-slate-700',
     sliderLabels: 'mt-2 flex justify-between gap-2 text-[9px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400',
@@ -103,7 +100,7 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
   return (
     <div className={classNames.root}>
       <div className={classNames.header}>
-        <span className={classNames.eyebrow}>Purchase Age</span>
+        <span className={classNames.eyebrow}>Age</span>
         <PurchaseDateModeSwitch
           value={purchaseDateInput}
           onChange={handleModeChange}
@@ -138,23 +135,20 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
           </div>
         </div>
       ) : (
-        <label className="space-y-2">
-          <span className={classNames.dateLabel}>Purchase Date</span>
-          <input
-            type="date"
-            aria-label="Purchase Date"
-            value={purchaseDate}
-            max={todayDateInputValue}
-            onChange={(event) => {
-              onChange({
-                purchaseDateInput: 'date',
-                purchaseDate: event.target.value,
-              })
-            }}
-            data-test-id={`${testIdPrefix}-input`}
-            className={classNames.input}
-          />
-        </label>
+        <input
+          type="date"
+          aria-label="Purchase Date"
+          value={purchaseDate}
+          max={todayDateInputValue}
+          onChange={(event) => {
+            onChange({
+              purchaseDateInput: 'date',
+              purchaseDate: event.target.value,
+            })
+          }}
+          data-test-id={`${testIdPrefix}-input`}
+          className={classNames.input}
+        />
       )}
     </div>
   )
