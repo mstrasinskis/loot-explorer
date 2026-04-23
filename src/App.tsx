@@ -8,6 +8,7 @@ import CapturePreview from './components/CapturePreview'
 import ItemDetail from './components/ItemDetail'
 import EditItem from './components/EditItem'
 import HomeItemList from './components/HomeItemList'
+import ItemStatistics from './components/ItemStatistics'
 import BackLinkButton from './components/BackLinkButton'
 import { useCamera } from './hooks/useCamera'
 import { useNetworkStatus } from './hooks/useNetworkStatus'
@@ -190,6 +191,7 @@ function App() {
           <Route path="/capture" element={<CapturePreview />} />
           <Route path="/item/:id" element={<ItemDetailWrapper />} />
           <Route path="/edit/:id" element={<EditItemWrapper />} />
+          <Route path="/statistics" element={<ItemStatisticsWrapper />} />
         </Routes>
       </Router>
     </QueryClientProvider>
@@ -222,6 +224,12 @@ const ItemDetailWrapper = () => (
 const EditItemWrapper = () => (
   <div className="theme-page min-h-screen p-4 md:p-8">
     <EditItem />
+  </div>
+)
+
+const ItemStatisticsWrapper = () => (
+  <div className="theme-page min-h-screen">
+    <ItemStatistics />
   </div>
 )
 
