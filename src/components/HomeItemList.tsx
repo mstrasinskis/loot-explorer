@@ -21,7 +21,11 @@ import {
 } from './homeItemList/homeItemListUtils'
 import { useIsCompactViewport } from './homeItemList/useIsCompactViewport'
 
-const HomeItemList: React.FC = () => {
+type HomeItemListProps = {
+  headerActions?: React.ReactNode
+}
+
+const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
   const navigate = useNavigate()
   const items = useLiveQuery(() => getAllItems())
   const itemIds = React.useMemo(
@@ -103,59 +107,78 @@ const HomeItemList: React.FC = () => {
   }, [searchFilteredItems, monthlyCostById, sortCriterion, sortDirection])
 
   return (
-    <section className="space-y-6" data-test-id="home-item-list" data-home-view-mode={resolvedHomeItemViewMode}>
-      <div className="flex items-stretch gap-3">
-        <HomeSearchBar value={searchQuery} onChange={setSearchQuery} onClear={() => setSearchQuery('')} />
+    <section data-test-id="home-item-list" data-home-view-mode={resolvedHomeItemViewMode}>
+      <nav
+        data-test-id="home-header-block"
+        className="w-full overflow-visible border-b border-slate-200 bg-white/95 shadow-sm dark:border-slate-800 dark:bg-slate-900/95"
+      >
+        <div className="mx-auto max-w-6xl px-4 py-3 md:px-8">
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+            <div aria-hidden="true" />
+            <h1 className="theme-heading text-center text-2xl font-black tracking-tight md:text-3xl">
+              Saccus
+            </h1>
+            <div className="flex min-w-0 justify-end">
+              {headerActions}
+            </div>
+          </div>
 
-        <HomeFiltersBox items={sourceItems} visibleItems={searchFilteredItems} />
-      </div>
+          <div className="mt-3 flex items-stretch gap-3">
+            <HomeSearchBar value={searchQuery} onChange={setSearchQuery} onClear={() => setSearchQuery('')} />
 
-      <div className="flex justify-between items-center gap-3">
-        <div className="flex items-baseline gap-2">
-          <span data-test-id="filters-summary" className="theme-subtle-text text-sm font-medium">
-            <span className="theme-muted-text">{visibleItemsLabel}</span>{' '}
-            {visibleItemsCount}/{totalItemsCount}
-          </span>
+            <HomeFiltersBox items={sourceItems} visibleItems={searchFilteredItems} />
+          </div>
         </div>
+      </nav>
 
-        <HomeSortControls
-          sortCriterion={sortCriterion}
-          sortDirection={sortDirection}
-          onSortCriterionChange={setSortCriterion}
-          onSortDirectionToggle={() => setSortDirection((currentDirection) => currentDirection === 'asc' ? 'desc' : 'asc')}
-        />
-      </div>
+      <div className="mx-auto max-w-6xl space-y-6 px-4 pt-6 md:px-8">
+        <div className="flex items-center justify-between gap-3 px-1">
+          <div className="flex items-baseline gap-2">
+            <span data-test-id="filters-summary" className="theme-subtle-text text-sm font-medium">
+              <span className="theme-muted-text">{visibleItemsLabel}</span>{' '}
+              <span data-test-id="item-count-display">{visibleItemsCount}/{totalItemsCount}</span>
+            </span>
+          </div>
 
-      <div className={isCompactHomeView
-        ? 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3'
-        : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4'
-      }>
-        {sortedItems.map((item) => (
-          <HomeItemCard
-            key={item.id}
-            item={item}
-            itemPhoto={photoByItemId.get(item.id)}
-            isCompactHomeView={isCompactHomeView}
-            realMonthlyCost={monthlyCostById.get(item.id) ?? 0}
-            onOpen={(id) => navigate(`/item/${id}`)}
-            onDelete={(id) => {
-              if (confirm('Delete this item?')) {
-                void deleteItem(id)
-              }
-            }}
+          <HomeSortControls
+            sortCriterion={sortCriterion}
+            sortDirection={sortDirection}
+            onSortCriterionChange={setSortCriterion}
+            onSortDirectionToggle={() => setSortDirection((currentDirection) => currentDirection === 'asc' ? 'desc' : 'asc')}
           />
-        ))}
-      </div>
-
-      {searchFilteredItems.length === 0 && (
-        <div data-test-id="empty-state" className="theme-surface rounded-3xl border-2 border-dashed border-slate-200 py-20 text-center dark:border-slate-700">
-          <p className="theme-subtle-text text-lg font-medium">
-            {parsedSearchQuery.includeTerms.length === 0 && parsedSearchQuery.excludeTerms.length === 0
-              ? 'No items found. Start by taking a photo!'
-              : 'No items match your current filters and search.'}
-          </p>
         </div>
-      )}
+
+        <div className={isCompactHomeView
+          ? 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3'
+          : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4'
+        }>
+          {sortedItems.map((item) => (
+            <HomeItemCard
+              key={item.id}
+              item={item}
+              itemPhoto={photoByItemId.get(item.id)}
+              isCompactHomeView={isCompactHomeView}
+              realMonthlyCost={monthlyCostById.get(item.id) ?? 0}
+              onOpen={(id) => navigate(`/item/${id}`)}
+              onDelete={(id) => {
+                if (confirm('Delete this item?')) {
+                  void deleteItem(id)
+                }
+              }}
+            />
+          ))}
+        </div>
+
+        {searchFilteredItems.length === 0 && (
+          <div data-test-id="empty-state" className="theme-surface rounded-3xl border-2 border-dashed border-slate-200 py-20 text-center dark:border-slate-700">
+            <p className="theme-subtle-text text-lg font-medium">
+              {parsedSearchQuery.includeTerms.length === 0 && parsedSearchQuery.excludeTerms.length === 0
+                ? 'No items found. Start by taking a photo!'
+                : 'No items match your current filters and search.'}
+            </p>
+          </div>
+        )}
+      </div>
     </section>
   )
 }

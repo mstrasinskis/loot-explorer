@@ -96,26 +96,36 @@ const Home = () => {
     setThemeMode(HOME_THEME_MODE_ORDER[nextThemeModeIndex])
   }
 
+  const headerActions = (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={handleCycleThemeMode}
+        data-test-id="home-theme-switcher"
+        aria-label={`Theme: ${HOME_THEME_MODE_LABEL_BY_VALUE[themeMode]}. Click to switch theme.`}
+        title={`Theme: ${HOME_THEME_MODE_LABEL_BY_VALUE[themeMode]}`}
+        className="theme-button-secondary inline-flex h-10 items-center gap-2 rounded-full border border-slate-200/70 px-3 text-sm font-semibold shadow-sm transition-all active:scale-95 dark:border-slate-700/70"
+      >
+        <ThemeModeIcon themeMode={themeMode} />
+        <span className="hidden sm:inline">{HOME_THEME_MODE_LABEL_BY_VALUE[themeMode]}</span>
+      </button>
+      <Link
+        data-test-id="settings-link"
+        to="/settings"
+        title="Settings"
+        aria-label="Settings"
+        className="theme-button-secondary h-10 w-10 rounded-full border border-slate-200/70 shadow-sm transition-all active:scale-95 flex items-center justify-center dark:border-slate-700/70"
+      >
+        <WrenchScrewdriverIcon className="h-5 w-5" aria-hidden="true" />
+      </Link>
+    </div>
+  )
+
   return (
-    <div data-test-id="home-main-block" className="theme-page min-h-screen p-4 pb-24 md:p-8 md:pb-24">
-      <div className="max-w-6xl mx-auto space-y-8">
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={handleCycleThemeMode}
-            data-test-id="home-theme-switcher"
-            aria-label={`Theme: ${HOME_THEME_MODE_LABEL_BY_VALUE[themeMode]}. Click to switch theme.`}
-            title={`Theme: ${HOME_THEME_MODE_LABEL_BY_VALUE[themeMode]}`}
-            className="theme-button-secondary inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold shadow-sm transition-all active:scale-95"
-          >
-            <ThemeModeIcon themeMode={themeMode} />
-            <span>{HOME_THEME_MODE_LABEL_BY_VALUE[themeMode]}</span>
-          </button>
-        </div>
-        <main className="space-y-8">
-          <HomeItemList />
-        </main>
-      </div>
+    <div data-test-id="home-main-block" className="theme-page min-h-screen pb-24">
+      <main>
+        <HomeItemList headerActions={headerActions} />
+      </main>
 
       <div
         className={`fixed bottom-4 left-1/2 z-40 -translate-x-1/2 transition-opacity duration-200 ${
@@ -142,15 +152,6 @@ const Home = () => {
             className="theme-button-secondary h-10 w-10 rounded-full transition-all active:scale-95 flex items-center justify-center"
           >
             <PencilSquareIcon className="h-5 w-5" aria-hidden="true" />
-          </Link>
-          <Link
-            data-test-id="settings-link"
-            to="/settings"
-            title="Settings"
-            aria-label="Settings"
-            className="theme-button-secondary h-10 w-10 rounded-full transition-all active:scale-95 flex items-center justify-center"
-          >
-            <WrenchScrewdriverIcon className="h-5 w-5" aria-hidden="true" />
           </Link>
         </div>
       </div>
