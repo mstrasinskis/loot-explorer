@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-type LegacyItemInput = {
+type StoredItemInput = {
   id: string
   creationTime: number
   lastEditedTime?: number
@@ -17,6 +17,16 @@ type LegacyItemInput = {
   isPresent: boolean
   weight?: number
   thumbnail?: string
+  detected: {
+    name: string
+    owner: string
+    description: string
+    size: string
+    tags: string[]
+    color: string
+    material: string
+    weight?: number
+  }
 }
 
 type ItemPhotoInput = {
@@ -104,11 +114,11 @@ export const getStoredItemPhotoById = async (
   }, itemId)
 }
 
-export const putLegacyItemWithoutDetected = async (
+export const putStoredItem = async (
   page: Page,
-  item: LegacyItemInput,
+  item: StoredItemInput,
 ): Promise<void> => {
-  await page.evaluate(async (legacyItem) => {
+  await page.evaluate(async (itemToStore) => {
     const openRequest = window.indexedDB.open('SaccusDB')
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       openRequest.onerror = () => reject(openRequest.error)
@@ -119,11 +129,7 @@ export const putLegacyItemWithoutDetected = async (
       await new Promise<void>((resolve, reject) => {
         const transaction = db.transaction('items', 'readwrite')
         const store = transaction.objectStore('items')
-        const { thumbnail, ...itemWithoutGeneratedFields } = legacyItem
-        const putRequest = store.put({
-          ...itemWithoutGeneratedFields,
-          ...(thumbnail ? { thumbnail } : {}),
-        })
+        const putRequest = store.put(itemToStore)
 
         putRequest.onerror = () => reject(putRequest.error)
         transaction.oncomplete = () => resolve()

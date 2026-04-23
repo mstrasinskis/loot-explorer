@@ -7,18 +7,14 @@ import { resizeImage } from './utils/imageUtils'
 const normalizePhoto = (photo: string): string => photo.trim()
 
 type ItemWriteInput = Omit<Item, 'detected'> & {
-  detected?: Partial<ItemDetectedFields>
+  detected?: ItemDetectedFields
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => (
-  typeof value === 'object' && value !== null
-)
+type CompleteItemInput = Omit<Item, 'detected'> & {
+  detected: ItemDetectedFields
+}
 
-const isStringArray = (value: unknown): value is string[] => (
-  Array.isArray(value) && value.every((entry) => typeof entry === 'string')
-)
-
-export const createDetectedSnapshot = (item: ItemWriteInput): ItemDetectedFields => ({
+export const createDetectedSnapshot = (item: Omit<Item, 'detected'>): ItemDetectedFields => ({
   name: item.name,
   owner: item.owner.trim() || 'me',
   description: item.description,
@@ -29,71 +25,24 @@ export const createDetectedSnapshot = (item: ItemWriteInput): ItemDetectedFields
   weight: item.weight,
 })
 
-const isCompleteDetectedSnapshot = (value: unknown): value is ItemDetectedFields => {
-  if (!isRecord(value)) {
-    return false
-  }
-
-  return typeof value.name === 'string'
-    && typeof value.owner === 'string'
-    && typeof value.description === 'string'
-    && typeof value.size === 'string'
-    && isStringArray(value.tags)
-    && typeof value.color === 'string'
-    && typeof value.material === 'string'
-    && (value.weight === undefined || typeof value.weight === 'number')
-}
-
-const normalizeDetectedSnapshot = (item: ItemWriteInput): ItemDetectedFields => {
-  const detected = isRecord(item.detected) ? item.detected : {}
-
-  return {
-    name: typeof detected.name === 'string' ? detected.name : item.name,
-    owner: typeof detected.owner === 'string' && detected.owner.trim() !== '' ? detected.owner : item.owner.trim() || 'me',
-    description: typeof detected.description === 'string' ? detected.description : item.description,
-    size: typeof detected.size === 'string' ? detected.size as ItemDetectedFields['size'] : item.size,
-    tags: isStringArray(detected.tags) ? [...detected.tags] : [...item.tags],
-    color: typeof detected.color === 'string' ? detected.color : item.color,
-    material: typeof detected.material === 'string' ? detected.material : item.material,
-    weight: typeof detected.weight === 'number'
-      ? detected.weight
-      : item.weight,
-  }
-}
-
-const normalizeItem = (item: ItemWriteInput): Item => {
+const normalizeItem = (item: CompleteItemInput): Item => {
   const isPresent = normalizeItemIsPresent(item.isPresent)
   const fallbackEditedTime = Number.isFinite(item.creationTime) ? item.creationTime : Date.now()
 
   return {
     ...item,
     isPresent,
-    detected: normalizeDetectedSnapshot(item),
+    detected: {
+      ...item.detected,
+      tags: [...item.detected.tags],
+    },
     lastEditedTime: Number.isFinite(item.lastEditedTime) ? item.lastEditedTime : fallbackEditedTime,
     purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
     purchasePrice: normalizeItemPurchasePrice(item.purchasePrice, isPresent),
   }
 }
 
-const needsDetectedMigration = (item: ItemWriteInput): boolean => !isCompleteDetectedSnapshot(item.detected)
-
-const scheduleDetectedMigration = (itemId: string, detected: ItemDetectedFields): void => {
-  setTimeout(() => {
-    void db.items.update(itemId, { detected }).catch((error) => {
-      console.error('Failed to persist detected item migration:', error)
-    })
-  }, 0)
-}
-
-export const normalizeItemForRead = async (item: Item): Promise<Item> => {
-  const normalizedItem = normalizeItem(item)
-
-  if (needsDetectedMigration(item)) {
-    scheduleDetectedMigration(item.id, normalizedItem.detected)
-  }
-
-  return normalizedItem
-}
+export const normalizeItemForRead = (item: Item): Item => normalizeItem(item)
 
 export const getItemById = async (itemId: string): Promise<Item | null> => {
   const item = await db.items.get(itemId)
@@ -166,7 +115,7 @@ export const saveItemWithPhoto = async (item: ItemWriteInput, photo: string): Pr
     const existingItem = await db.items.get(item.id)
     const normalizedItem = normalizeItem({
       ...item,
-      detected: existingItem?.detected ?? item.detected ?? createDetectedSnapshot(item),
+      detected: existingItem ? existingItem.detected : item.detected ?? createDetectedSnapshot(item),
       thumbnail,
       lastEditedTime: existingItem ? Date.now() : item.creationTime,
     })

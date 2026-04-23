@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createItemManually } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../src/itemSize';
 import { expectNaturalImageSize, uploadRotatablePhoto } from './utils/photo-utils';
-import { getStoredItemPhotoById, putItemPhotoRecord, putLegacyItemWithoutDetected, waitForSaccusDbStores } from './utils/db-utils';
+import { getStoredItemPhotoById, putItemPhotoRecord, putStoredItem, waitForSaccusDbStores } from './utils/db-utils';
 
 const toTestIdPart = (value: string): string => (
   value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
@@ -277,19 +277,19 @@ test.describe('item management flows', () => {
 
   test('uses the thumbnail on home cards and full photo on detail pages', async ({ page }) => {
     const now = Date.now();
-    const itemId = `legacy-photo-${now}`;
+    const itemId = `stored-photo-${now}`;
     const photo = createSvgDataUrl(80, 40, '#ef4444');
     const thumbnail = createSvgDataUrl(24, 24, '#2563eb');
 
     await page.goto('/');
     await waitForSaccusDbStores(page);
-    await putLegacyItemWithoutDetected(page, {
+    await putStoredItem(page, {
       id: itemId,
       creationTime: now,
       lastEditedTime: now,
       name: `Thumbnail Source Item ${now}`,
       owner: 'me',
-      description: 'Legacy item used to verify image source selection.',
+      description: 'Stored item used to verify image source selection.',
       size: DEFAULT_ITEM_SIZE,
       tags: ['thumbnail', 'detail'],
       color: 'blue',
@@ -299,6 +299,16 @@ test.describe('item management flows', () => {
       purchasePrice: 12,
       isPresent: false,
       weight: 0.2,
+      detected: {
+        name: `Thumbnail Source Item ${now}`,
+        owner: 'me',
+        description: 'Stored item used to verify image source selection.',
+        size: DEFAULT_ITEM_SIZE,
+        tags: ['thumbnail', 'detail'],
+        color: 'blue',
+        material: 'plastic',
+        weight: 0.2,
+      },
     });
     await putItemPhotoRecord(page, {
       itemId,

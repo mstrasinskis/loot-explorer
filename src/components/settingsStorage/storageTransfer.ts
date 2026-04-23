@@ -15,6 +15,7 @@ type ImportedItemCandidate = Partial<Item> & {
   id?: string
   creationTime?: number
   photo?: unknown
+  detected?: unknown
 }
 
 type SaveFilePickerOptions = {
@@ -132,30 +133,38 @@ const isStringArray = (value: unknown): value is string[] => (
   Array.isArray(value) && value.every((entry) => typeof entry === 'string')
 )
 
-const normalizeImportedDetected = (item: ImportedItemCandidate): ItemDetectedFields => {
-  const detected: Record<string, unknown> = isRecord(item.detected) ? item.detected : {}
+const normalizeImportedDetected = (value: unknown): ItemDetectedFields | null => {
+  if (!isRecord(value)) {
+    return null
+  }
+
+  const size = typeof value.size === 'string' && ITEM_SIZE_SET.has(value.size)
+    ? value.size as ItemDetectedFields['size']
+    : null
+
+  if (
+    typeof value.name !== 'string'
+    || typeof value.owner !== 'string'
+    || value.owner.trim() === ''
+    || typeof value.description !== 'string'
+    || size === null
+    || !isStringArray(value.tags)
+    || typeof value.color !== 'string'
+    || typeof value.material !== 'string'
+    || (value.weight !== undefined && typeof value.weight !== 'number')
+  ) {
+    return null
+  }
 
   return {
-    name: typeof detected.name === 'string' ? detected.name : typeof item.name === 'string' ? item.name : '',
-    owner: typeof detected.owner === 'string' && detected.owner.trim() !== ''
-      ? detected.owner
-      : (typeof item.owner === 'string' && item.owner.trim() !== '') ? item.owner : 'me',
-    description: typeof detected.description === 'string'
-      ? detected.description
-      : typeof item.description === 'string' ? item.description : '',
-    size: (typeof detected.size === 'string' && ITEM_SIZE_SET.has(detected.size))
-      ? detected.size as ItemDetectedFields['size']
-      : (typeof item.size === 'string' && ITEM_SIZE_SET.has(item.size)) ? item.size as ItemDetectedFields['size'] : DEFAULT_ITEM_SIZE,
-    tags: isStringArray(detected.tags)
-      ? detected.tags
-      : Array.isArray(item.tags) ? item.tags.filter((tag): tag is string => typeof tag === 'string') : [],
-    color: typeof detected.color === 'string' ? detected.color : typeof item.color === 'string' ? item.color : '',
-    material: typeof detected.material === 'string'
-      ? detected.material
-      : typeof item.material === 'string' ? item.material : '',
-    weight: typeof detected.weight === 'number'
-      ? detected.weight
-      : typeof item.weight === 'number' ? item.weight : undefined,
+    name: value.name,
+    owner: value.owner,
+    description: value.description,
+    size,
+    tags: [...value.tags],
+    color: value.color,
+    material: value.material,
+    weight: value.weight,
   }
 }
 
@@ -166,6 +175,10 @@ const normalizeImportedItems = (importedTables: Record<string, unknown[]>): Item
 
   return (importedTables.items as ImportedItemCandidate[]).flatMap((item) => {
     if (typeof item.id !== 'string' || item.id.trim() === '' || typeof item.creationTime !== 'number') {
+      return []
+    }
+    const detected = normalizeImportedDetected(item.detected)
+    if (!detected) {
       return []
     }
 
@@ -190,7 +203,7 @@ const normalizeImportedItems = (importedTables: Record<string, unknown[]>): Item
           : 0,
       weight: typeof item.weight === 'number' ? item.weight : undefined,
       thumbnail: typeof item.thumbnail === 'string' ? item.thumbnail : undefined,
-      detected: normalizeImportedDetected(item),
+      detected,
     }]
   })
 }

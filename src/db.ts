@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { RecognitionModel } from './aiModels'
-import { DEFAULT_ITEM_SIZE, type ItemSize } from './itemSize'
+import type { ItemSize } from './itemSize'
 import {
   LEGACY_PURCHASE_DATE_INPUT,
   normalizePurchaseDateInput,
@@ -113,23 +113,6 @@ db.version(10).stores({
   items: 'id, name, creationTime, owner',
   itemPhotos: 'itemId, updatedAt',
   'ai-requests': '++id, timestamp, type',
-}).upgrade(async (transaction) => {
-  await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
-    if (item.detected) {
-      return
-    }
-
-    item.detected = {
-      name: typeof item.name === 'string' ? item.name : '',
-      owner: typeof item.owner === 'string' && item.owner.trim() !== '' ? item.owner : 'me',
-      description: typeof item.description === 'string' ? item.description : '',
-      size: typeof item.size === 'string' ? item.size as ItemSize : DEFAULT_ITEM_SIZE,
-      tags: Array.isArray(item.tags) ? item.tags.filter((tag): tag is string => typeof tag === 'string') : [],
-      color: typeof item.color === 'string' ? item.color : '',
-      material: typeof item.material === 'string' ? item.material : '',
-      weight: typeof item.weight === 'number' ? item.weight : undefined,
-    }
-  })
 })
 
 export { db }

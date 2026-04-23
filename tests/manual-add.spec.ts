@@ -3,7 +3,7 @@ import { createItemManually, ItemInput } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE } from '../src/itemSize';
 import { getPurchaseDateTimestampForOwnedForPreset, OWNED_FOR_PRESET_DEFINITIONS } from '../src/itemPurchaseDate';
 import { getTodayDateInputValue, parseDateInputValue, toDateInputValue } from '../src/utils/dateInputUtils';
-import { getStoredItemById, getStoredItemPhotoById, putItemPhotoRecord, putLegacyItemWithoutDetected, waitForSaccusDbStores } from './utils/db-utils';
+import { getStoredItemById, getStoredItemPhotoById, putItemPhotoRecord, putStoredItem, waitForSaccusDbStores } from './utils/db-utils';
 import { expectNaturalImageSize, uploadRotatablePhoto } from './utils/photo-utils';
 
 const manualItem: ItemInput = {
@@ -139,21 +139,21 @@ test.describe('manual add flows', () => {
     await expectNaturalImageSize(previewImage, 60, 30);
   });
 
-  test('hydrates missing detected and thumbnail fields for legacy database records', async ({ page }) => {
+  test('hydrates missing thumbnail fields for existing item photo records', async ({ page }) => {
     const now = Date.now();
-    const itemId = `legacy-migration-${now}`;
+    const itemId = `thumbnail-migration-${now}`;
     const photo = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MCIgaGVpZ2h0PSIzMCI+PHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjMwIiBmaWxsPSIjMTIzNDU2IiAvPjwvc3ZnPg==';
 
     await waitForSaccusDbStores(page);
-    await putLegacyItemWithoutDetected(page, {
+    await putStoredItem(page, {
       id: itemId,
       creationTime: now,
       lastEditedTime: now,
-      name: `Legacy Migration Item ${now}`,
-      owner: 'legacy-owner',
-      description: 'Legacy item without detected metadata.',
+      name: `Thumbnail Migration Item ${now}`,
+      owner: 'me',
+      description: 'Item with detected metadata and a missing thumbnail.',
       size: 'L',
-      tags: ['legacy', 'migration'],
+      tags: ['thumbnail', 'migration'],
       color: 'green',
       material: 'canvas',
       purchaseDate: now,
@@ -161,6 +161,16 @@ test.describe('manual add flows', () => {
       purchasePrice: 44,
       isPresent: false,
       weight: 1.25,
+      detected: {
+        name: `Thumbnail Migration Item ${now}`,
+        owner: 'me',
+        description: 'Item with detected metadata and a missing thumbnail.',
+        size: 'L',
+        tags: ['thumbnail', 'migration'],
+        color: 'green',
+        material: 'canvas',
+        weight: 1.25,
+      },
     });
     await putItemPhotoRecord(page, {
       itemId,
@@ -171,20 +181,12 @@ test.describe('manual add flows', () => {
     await page.reload();
     await expect(page.getByTestId(`item-card-${itemId}`)).toBeVisible();
 
-    const storedItem = await getStoredItemById(page, itemId);
-    expect(storedItem?.detected).toEqual({
-      name: `Legacy Migration Item ${now}`,
-      owner: 'legacy-owner',
-      description: 'Legacy item without detected metadata.',
-      size: 'L',
-      tags: ['legacy', 'migration'],
-      color: 'green',
-      material: 'canvas',
-      weight: 1.25,
-    });
-
-    const storedPhoto = await getStoredItemPhotoById(page, itemId);
-    expect(typeof storedPhoto?.thumbnail).toBe('string');
-    await expect(page.getByTestId(`item-thumbnail-${itemId}`)).toHaveAttribute('src', storedPhoto?.thumbnail as string);
+    let storedThumbnail: string | null = null;
+    await expect.poll(async () => {
+      const storedPhoto = await getStoredItemPhotoById(page, itemId);
+      storedThumbnail = typeof storedPhoto?.thumbnail === 'string' ? storedPhoto.thumbnail : null;
+      return storedThumbnail;
+    }).not.toBeNull();
+    await expect(page.getByTestId(`item-thumbnail-${itemId}`)).toHaveAttribute('src', storedThumbnail as string);
   });
 });
