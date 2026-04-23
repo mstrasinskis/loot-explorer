@@ -1,5 +1,6 @@
 import type React from 'react'
 import type { Item } from '../../db'
+import { getItemColorSwatchStyle } from '../../itemColor'
 import { getItemSizeDisplayName } from '../../itemSize'
 import { formatItemPurchasePrice } from '../../itemPresent'
 import ColorSwatch from '../ColorSwatch'
@@ -26,6 +27,7 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
 }) => {
   const thumbnailScale = getHomeThumbnailScale(item.size)
   const thumbnailDimension = `${thumbnailScale * 100}%`
+  const compactCircleStyle = isCompactHomeView ? getItemColorSwatchStyle(item.color) : undefined
   const detailChips = [
     { key: `size-${item.id}`, label: item.size ? getItemSizeDisplayName(item.size) : 'N/A', testId: `item-size-${item.id}` },
     { key: `material-${item.id}`, label: item.material || 'N/A' },
@@ -36,58 +38,82 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
     <div
       onClick={() => onOpen(item.id)}
       data-test-id={`item-card-${item.id}`}
-      className={`group relative overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-all duration-300 cursor-pointer active:scale-95 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 ${isCompactHomeView ? 'p-2' : ''}`}
+      className={`group relative cursor-pointer transition-all duration-300 active:scale-95 ${
+        isCompactHomeView
+          ? ''
+          : 'overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm hover:shadow-md dark:border-slate-800 dark:bg-slate-900'
+      }`}
     >
-      {item.isPresent && (
+      {item.isPresent && !isCompactHomeView && (
         <PresentBadge
           testId={`item-present-badge-${item.id}`}
           className={isCompactHomeView ? 'left-2 top-2 h-8 w-8' : 'left-3 top-3'}
         />
       )}
-      <div className={isCompactHomeView ? 'aspect-square relative overflow-hidden p-1' : 'aspect-square relative overflow-hidden p-2'}>
+      <div className={isCompactHomeView ? 'aspect-square relative' : 'aspect-square relative overflow-hidden p-2'}>
         <div className="w-full h-full flex items-center justify-center">
-          <div
-            className="relative rounded-full overflow-hidden"
-            style={{ width: thumbnailDimension, height: thumbnailDimension }}
-          >
-            {itemPhoto ? (
-              <img
-                data-test-id={`item-thumbnail-${item.id}`}
-                src={itemPhoto}
-                alt={item.name}
-                className="w-full h-full object-cover rounded-full group-hover:scale-105 transition-transform duration-500"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center rounded-full bg-slate-200 text-slate-300 dark:bg-slate-800 dark:text-slate-500">
-                <span className="text-4xl">📦</span>
+          <div className={`relative h-full w-full overflow-hidden rounded-full flex items-center justify-center ${
+            isCompactHomeView ? 'shadow-lg' : ''
+          }`}>
+            <div
+              className={isCompactHomeView ? 'h-full w-full rounded-full' : 'h-full w-full rounded-full bg-slate-200 dark:bg-slate-800'}
+              style={compactCircleStyle}
+            />
+            <div
+              className="absolute inset-0 m-auto overflow-hidden rounded-full"
+              style={{ width: thumbnailDimension, height: thumbnailDimension }}
+            >
+              {itemPhoto ? (
+                <img
+                  data-test-id={`item-thumbnail-${item.id}`}
+                  src={itemPhoto}
+                  alt={item.name}
+                  className="w-full h-full object-cover rounded-full group-hover:scale-105 transition-transform duration-500"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center rounded-full bg-slate-300 text-slate-500 dark:bg-slate-700 dark:text-slate-300">
+                  <span className="text-4xl">📦</span>
+                </div>
+              )}
+            </div>
+            {isCompactHomeView && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 flex min-h-[40%] items-center justify-center bg-slate-950/55 px-6 py-2 text-center dark:bg-slate-950/65">
+                <h3
+                  data-test-id={`item-name-${item.id}`}
+                  className="line-clamp-2 text-xs font-bold leading-tight text-white"
+                >
+                  {item.name}
+                </h3>
               </div>
             )}
           </div>
         </div>
-        <button
-          onClick={(event) => {
-            event.stopPropagation()
-            onDelete(item.id)
-          }}
-          className="absolute top-2 right-2 rounded-full bg-white/90 p-2 shadow-sm opacity-0 transition-all duration-200 group-hover:opacity-100 hover:bg-red-500 hover:text-white dark:bg-slate-900/90 dark:text-slate-300"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-      <div className={isCompactHomeView ? 'px-1.5 pb-1.5 pt-2 space-y-1.5' : 'p-3 space-y-2'}>
-        <div className="flex items-center gap-2">
-          <ColorSwatch
-            color={item.color}
-            testId={`item-color-${item.id}`}
-            className={isCompactHomeView ? 'h-3 w-3 shrink-0' : 'h-3.5 w-3.5 shrink-0'}
-          />
-          <h3 data-test-id={`item-name-${item.id}`} className="theme-heading min-w-0 truncate text-sm font-bold">
-            {item.name}
-          </h3>
-        </div>
         {!isCompactHomeView && (
+          <button
+            onClick={(event) => {
+              event.stopPropagation()
+              onDelete(item.id)
+            }}
+            className="absolute top-2 right-2 rounded-full bg-white/90 p-2 shadow-sm opacity-0 transition-all duration-200 group-hover:opacity-100 hover:bg-red-500 hover:text-white dark:bg-slate-900/90 dark:text-slate-300"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        )}
+      </div>
+      {!isCompactHomeView && (
+        <div className="p-3 space-y-2">
+          <div className="flex items-center gap-2">
+            <ColorSwatch
+              color={item.color}
+              testId={`item-color-${item.id}`}
+              className="h-3.5 w-3.5 shrink-0"
+            />
+            <h3 data-test-id={`item-name-${item.id}`} className="theme-heading min-w-0 truncate text-sm font-bold">
+              {item.name}
+            </h3>
+          </div>
           <>
             {item.description && (
               <p data-test-id={`item-description-${item.id}`} className="theme-muted-text line-clamp-2 text-[11px] leading-snug">
@@ -125,8 +151,8 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
               )}
             </div>
           </>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }
