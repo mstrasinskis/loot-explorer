@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { createItemManually } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../src/itemSize';
 import { expectNaturalImageSize, uploadRotatablePhoto } from './utils/photo-utils';
-import { getStoredItemPhotoById, putItemPhotoRecord, putStoredItem, waitForSaccusDbStores } from './utils/db-utils';
+import { getStoredItemById, getStoredItemPhotoById, putItemPhotoRecord, putStoredItem, waitForSaccusDbStores } from './utils/db-utils';
 
 const toTestIdPart = (value: string): string => (
   value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
@@ -11,6 +11,12 @@ const toTestIdPart = (value: string): string => (
 const createSvgDataUrl = (width: number, height: number, color: string): string => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${color}" /></svg>`;
   return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+};
+
+const fillOwnerAsNotMe = async (page: Page, testIdPrefix: string, owner: string): Promise<void> => {
+  await page.getByTestId(`${testIdPrefix}-owner-not-me-toggle`).click();
+  await expect(page.getByTestId(`${testIdPrefix}-owner-not-me-toggle`)).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId(`${testIdPrefix}-owner-input`).fill(owner);
 };
 
 test.describe('item management flows', () => {
@@ -51,7 +57,7 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('edit-item-save-button')).toBeDisabled();
     await page.getByTestId('edit-item-name-input').fill(edited.name);
     await expect(page.getByTestId('edit-item-save-button')).toBeEnabled();
-    await page.getByTestId('edit-item-owner-input').fill(edited.owner);
+    await fillOwnerAsNotMe(page, 'edit-item', edited.owner);
     await page.getByTestId('edit-item-description-input').fill(edited.description);
     await page.getByTestId('edit-item-size-select').selectOption(edited.size);
     await page.getByTestId('edit-item-tags-input').fill(edited.tags);
@@ -67,11 +73,13 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('item-detail-tags')).toContainText('urban');
     await expect(page.getByTestId('item-detail-color')).toHaveAttribute('aria-label', edited.color);
     await expect(page.getByTestId('item-detail-size')).toHaveText(getItemSizeDisplayName(edited.size));
+    await expect(page.getByTestId('item-detail-owner')).toHaveText(edited.owner);
     await expect(page.getByTestId('item-detail-material')).toHaveText(edited.material);
     await expect(page.getByTestId('item-detail-weight')).toHaveText(`${Number(edited.weight)} kg`);
     await expect(page.getByTestId('item-detail-price')).toHaveText(`$${Number(edited.purchasePrice).toFixed(2)}`);
 
     await page.getByTestId('edit-item-link').click();
+    await expect(page.getByTestId('edit-item-owner-not-me-toggle')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('edit-item-owner-input')).toHaveValue(edited.owner);
     await expect(page.getByTestId('edit-item-description-input')).toHaveValue(edited.description);
     await expect(page.getByTestId('edit-item-size-select')).toHaveValue(edited.size);
@@ -117,7 +125,7 @@ test.describe('item management flows', () => {
 
     await expect(page.getByTestId('edit-item-form')).toBeVisible();
     await page.getByTestId('edit-item-name-input').fill(edited.name);
-    await page.getByTestId('edit-item-owner-input').fill(edited.owner);
+    await fillOwnerAsNotMe(page, 'edit-item', edited.owner);
     await page.getByTestId('edit-item-description-input').fill(edited.description);
     await page.getByTestId('edit-item-size-select').selectOption(edited.size);
     await page.getByTestId('edit-item-tags-input').fill(edited.tags);
@@ -133,6 +141,7 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('item-detail-tags')).toContainText('electronics');
     await expect(page.getByTestId('item-detail-color')).toHaveAttribute('aria-label', initial.color);
     await expect(page.getByTestId('item-detail-size')).toHaveText(getItemSizeDisplayName(initial.size));
+    await expect(page.getByTestId('item-detail-owner')).toHaveCount(0);
     await expect(page.getByTestId('item-detail-material')).toHaveText(initial.material);
     await expect(page.getByTestId('item-detail-weight')).toHaveText(`${Number(initial.weight)} kg`);
     await expect(page.getByTestId('item-detail-price')).toHaveText(`$${Number(initial.purchasePrice).toFixed(2)}`);
@@ -140,6 +149,56 @@ test.describe('item management flows', () => {
     await page.goto('/');
     await expect(page.getByTestId(/item-name-/).filter({ hasText: initial.name })).toHaveCount(1);
     await expect(page.getByTestId(/item-name-/).filter({ hasText: edited.name })).toHaveCount(0);
+  });
+
+  test('treats stored owner "me" as the empty owner value on read', async ({ page }) => {
+    const now = Date.now();
+    const itemId = `owner-migration-${now}`;
+    const itemName = `Owner Migration Item ${now}`;
+
+    await page.goto('/');
+    await waitForSaccusDbStores(page);
+    await putStoredItem(page, {
+      id: itemId,
+      creationTime: now,
+      lastEditedTime: now,
+      name: itemName,
+      owner: 'me',
+      description: 'Stored item with legacy owner value.',
+      size: DEFAULT_ITEM_SIZE,
+      tags: ['owner', 'migration'],
+      color: 'blue',
+      material: 'cotton',
+      purchaseDate: now,
+      purchaseDateInput: 'date',
+      purchasePrice: 12,
+      isPresent: false,
+      weight: 0.2,
+      detected: {
+        name: itemName,
+        owner: 'me',
+        description: 'Stored item with legacy owner value.',
+        size: DEFAULT_ITEM_SIZE,
+        tags: ['owner', 'migration'],
+        color: 'blue',
+        material: 'cotton',
+        weight: 0.2,
+      },
+    });
+    await page.reload();
+
+    await page.getByTestId(`item-card-${itemId}`).click();
+    await expect(page.getByTestId('item-detail-owner')).toHaveCount(0);
+    await page.getByTestId('edit-item-link').click();
+    await expect(page.getByTestId('edit-item-owner-me-toggle')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('edit-item-owner-input')).toHaveCount(0);
+
+    await page.getByTestId('edit-item-name-input').fill(`${itemName} Updated`);
+    await page.getByTestId('edit-item-save-button').click();
+    await expect(page).toHaveURL(/\/item\//);
+
+    const storedItem = await getStoredItemById(page, itemId);
+    expect(storedItem?.owner).toBe('');
   });
 
   test('deletes one created item while keeping other items', async ({ page }) => {

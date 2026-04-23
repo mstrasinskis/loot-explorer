@@ -1,5 +1,6 @@
 import { db, type Item, type ItemDetectedFields, type ItemPhoto } from '../../db'
 import { DEFAULT_ITEM_SIZE, ITEM_SIZES } from '../../itemSize'
+import { getStoredItemOwner } from '../../itemOwner'
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../../itemPurchaseDate'
 
 const ITEM_SIZE_SET: ReadonlySet<string> = new Set(ITEM_SIZES)
@@ -187,7 +188,7 @@ const normalizeImportedItems = (importedTables: Record<string, unknown[]>): Item
       creationTime: item.creationTime,
       lastEditedTime: typeof item.lastEditedTime === 'number' ? item.lastEditedTime : item.creationTime,
       name: typeof item.name === 'string' ? item.name : '',
-      owner: (typeof item.owner === 'string' && item.owner.trim() !== '') ? item.owner : 'me',
+      owner: getStoredItemOwner(item.owner),
       description: typeof item.description === 'string' ? item.description : '',
       size: (typeof item.size === 'string' && ITEM_SIZE_SET.has(item.size)) ? item.size : DEFAULT_ITEM_SIZE,
       tags: Array.isArray(item.tags) ? item.tags.filter((tag): tag is string => typeof tag === 'string') : [],

@@ -36,7 +36,8 @@ const addItemManually = async (page: Page, item: SortItemInput) => {
 
   await expect(page).toHaveURL(/\/add-item$/)
   await page.getByTestId('item-name-input').fill(item.name)
-  await page.getByTestId('item-owner-input').fill('me')
+  await expect(page.getByTestId('item-owner-me-toggle')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('item-owner-input')).toHaveCount(0)
   await page.getByTestId('item-description-input').fill('')
   await page.getByTestId('item-size-select').selectOption(item.size)
   await page.getByTestId('item-tags-input').fill(item.tags)

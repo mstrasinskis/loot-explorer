@@ -6,6 +6,7 @@ import PresentIcon from './PresentIcon';
 import PresentToggle from './PresentToggle';
 import PurchaseDateField from './PurchaseDateField';
 import { PRESENT_LABEL } from '../itemPresent';
+import { isItemOwnerMe, normalizeItemOwner } from '../itemOwner';
 
 interface ItemEditorFormProps {
   formData: ItemFormData;
@@ -30,6 +31,14 @@ interface ItemEditorFormProps {
   secondaryAction?: React.ReactNode;
 }
 
+type OwnerMode = 'me' | 'not-me';
+
+const OWNER_MODE_BUTTON_CLASSNAME = 'rounded-xl px-4 py-2 text-xs font-black uppercase tracking-wide transition-all';
+const OWNER_MODE_ACTIVE_CLASSNAME = 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-slate-50';
+const OWNER_MODE_INACTIVE_CLASSNAME = 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100';
+
+const getOwnerMode = (owner: string): OwnerMode => (isItemOwnerMe(owner) ? 'me' : 'not-me');
+
 const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   formData,
   isProcessingPhoto,
@@ -53,6 +62,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   secondaryAction,
 }) => {
   const isSplitLayout = layout === 'split';
+  const [ownerMode, setOwnerMode] = React.useState<OwnerMode>(() => getOwnerMode(formData.owner));
   const resolvedFormId = formId ?? `${testIdPrefix}-form`;
   const resolvedFormTestId = formTestId ?? `${testIdPrefix}-form`;
   const resolvedSubmitButtonTestId = submitButtonTestId ?? `${testIdPrefix}-save-button`;
@@ -61,11 +71,24 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   const resolvedRotateLeftButtonTestId = rotateLeftButtonTestId ?? `${testIdPrefix}-rotate-left-button`;
   const resolvedRotateRightButtonTestId = rotateRightButtonTestId ?? `${testIdPrefix}-rotate-right-button`;
 
+  React.useEffect(() => {
+    setOwnerMode(getOwnerMode(formData.owner));
+  }, [formData.owner]);
+
   const handlePresentToggle = (isPresent: boolean) => {
     onChange({
       isPresent,
       purchasePrice: isPresent ? '0' : formData.purchasePrice,
     });
+  };
+
+  const handleOwnerModeChange = (nextOwnerMode: OwnerMode) => {
+    setOwnerMode(nextOwnerMode);
+    if (nextOwnerMode === 'me') {
+      onChange({ owner: '' });
+    } else if (!isItemOwnerMe(formData.owner)) {
+      onChange({ owner: normalizeItemOwner(formData.owner) });
+    }
   };
 
   const colorField = (
@@ -111,15 +134,42 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
       </div>
 
       <div>
-        <label className="theme-subtle-text mb-2 block text-xs font-black uppercase tracking-widest">Owner</label>
-        <input
-          type="text"
-          required
-          value={formData.owner}
-          onChange={e => onChange({ owner: e.target.value })}
-          data-test-id={`${testIdPrefix}-owner-input`}
-          className="theme-input-soft w-full rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
-        />
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+          <label className="theme-subtle-text block text-xs font-black uppercase tracking-widest">Owner</label>
+          <div
+            className="inline-flex rounded-2xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-900"
+            role="group"
+            aria-label="Owner"
+          >
+            <button
+              type="button"
+              data-test-id={`${testIdPrefix}-owner-me-toggle`}
+              aria-pressed={ownerMode === 'me'}
+              onClick={() => handleOwnerModeChange('me')}
+              className={`${OWNER_MODE_BUTTON_CLASSNAME} ${ownerMode === 'me' ? OWNER_MODE_ACTIVE_CLASSNAME : OWNER_MODE_INACTIVE_CLASSNAME}`}
+            >
+              Me
+            </button>
+            <button
+              type="button"
+              data-test-id={`${testIdPrefix}-owner-not-me-toggle`}
+              aria-pressed={ownerMode === 'not-me'}
+              onClick={() => handleOwnerModeChange('not-me')}
+              className={`${OWNER_MODE_BUTTON_CLASSNAME} ${ownerMode === 'not-me' ? OWNER_MODE_ACTIVE_CLASSNAME : OWNER_MODE_INACTIVE_CLASSNAME}`}
+            >
+              Not me
+            </button>
+          </div>
+        </div>
+        {ownerMode === 'not-me' && (
+          <input
+            type="text"
+            value={isItemOwnerMe(formData.owner) ? '' : formData.owner}
+            onChange={e => onChange({ owner: e.target.value })}
+            data-test-id={`${testIdPrefix}-owner-input`}
+            className="theme-input-soft w-full rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
+          />
+        )}
       </div>
 
       <div>

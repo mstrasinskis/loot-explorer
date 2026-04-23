@@ -39,13 +39,20 @@ const setOwnedForPreset = async (page: Page, testId: string, preset: OwnedForPre
 
 export const createItemManually = async (page: Page, item: ItemInput): Promise<string> => {
   const expectedHomeViewMode = item.expectedHomeViewMode ?? 'standard';
+  const owner = item.owner?.trim() ?? '';
 
   await page.goto('/');
   await page.getByTestId('add-manually-link').click();
 
   await expect(page).toHaveURL(/\/add-item$/);
   await page.getByTestId('item-name-input').fill(item.name);
-  await page.getByTestId('item-owner-input').fill(item.owner ?? 'me');
+  if (owner !== '' && owner.toLowerCase() !== 'me') {
+    await page.getByTestId('item-owner-not-me-toggle').click();
+    await page.getByTestId('item-owner-input').fill(owner);
+  } else {
+    await expect(page.getByTestId('item-owner-me-toggle')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('item-owner-input')).toHaveCount(0);
+  }
   await page.getByTestId('item-description-input').fill(item.description ?? '');
   await page.getByTestId('item-size-select').selectOption(item.size ?? DEFAULT_ITEM_SIZE);
   await page.getByTestId('item-tags-input').fill(item.tags);

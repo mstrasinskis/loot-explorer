@@ -1,6 +1,7 @@
 import { db, type Item, type ItemDetectedFields, type ItemPhoto } from './db'
 import { THUMBNAIL_IMAGE_SIZE } from './constants'
 import { normalizeItemIsPresent, normalizeItemPurchasePrice } from './itemPresent'
+import { getDetectedItemOwner, getStoredItemOwner } from './itemOwner'
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from './itemPurchaseDate'
 import { resizeImage } from './utils/imageUtils'
 
@@ -16,7 +17,7 @@ type CompleteItemInput = Omit<Item, 'detected'> & {
 
 export const createDetectedSnapshot = (item: Omit<Item, 'detected'>): ItemDetectedFields => ({
   name: item.name,
-  owner: item.owner.trim() || 'me',
+  owner: getDetectedItemOwner(item.owner),
   description: item.description,
   size: item.size,
   tags: [...item.tags],
@@ -31,6 +32,7 @@ const normalizeItem = (item: CompleteItemInput): Item => {
 
   return {
     ...item,
+    owner: getStoredItemOwner(item.owner),
     isPresent,
     detected: {
       ...item.detected,

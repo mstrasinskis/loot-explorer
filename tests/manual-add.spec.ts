@@ -54,6 +54,8 @@ test.describe('manual add flows', () => {
 
   test('lets the user manually add an item from the form', async ({ page }) => {
     await page.getByTestId('add-manually-link').click();
+    await expect(page.getByTestId('item-owner-me-toggle')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('item-owner-input')).toHaveCount(0);
     await expect(page.getByTestId('item-purchase-date-mode-owned-for')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('item-purchase-date-owned-for-label')).toHaveText('Brand New');
     await expect(page.getByTestId('item-purchase-date-input')).toHaveCount(0);
@@ -67,6 +69,7 @@ test.describe('manual add flows', () => {
 
     expect(storedItem?.purchaseDateInput).toBe('date');
     expect(storedItem?.purchaseDate).toBe(parseDateInputValue(manualItem.purchaseDate));
+    expect(storedItem?.owner).toBe('');
     expect(storedItem?.detected).toEqual({
       name: manualItem.name,
       owner: 'me',
@@ -77,6 +80,9 @@ test.describe('manual add flows', () => {
       material: manualItem.material,
       weight: Number(manualItem.weight),
     });
+
+    await page.getByTestId(`item-card-${itemId}`).click();
+    await expect(page.getByTestId('item-detail-owner')).toHaveCount(0);
   });
 
   test('defaults new items to owned-for mode and stores the selected age preset', async ({ page }) => {

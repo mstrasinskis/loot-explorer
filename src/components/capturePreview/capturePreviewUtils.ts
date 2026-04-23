@@ -6,6 +6,7 @@ import {
   LEGACY_PURCHASE_DATE_INPUT,
   normalizePurchaseDateInput,
 } from '../../itemPurchaseDate'
+import { normalizeItemOwner } from '../../itemOwner'
 import { getItemColorSwatchStyle, isItemColor, normalizeItemColor } from '../../itemColor'
 import { MAX_IMAGE_SIZE } from '../../constants'
 import { cropImage, resizeImage } from '../../utils/imageUtils'
@@ -62,7 +63,7 @@ const normalizeBaseName = (name: string): string => {
 
 export const getNormalizedFormValues = (formData: ItemFormData) => ({
   name: formData.name,
-  owner: formData.owner.trim() || 'me',
+  owner: normalizeItemOwner(formData.owner),
   description: formData.description.trim(),
   size: formData.size,
   tags: formData.tags.split(',').map((tag) => tag.trim()).filter((tag) => tag !== ''),
@@ -218,7 +219,7 @@ export const buildPendingItems = async (
 
 export const toEditingFormData = (item: PendingItem): ItemFormData => ({
   name: item.name,
-  owner: item.owner || 'me',
+  owner: normalizeItemOwner(item.owner),
   description: item.description || '',
   size: normalizeItemSize(item.size),
   tags: item.tags.join(', '),

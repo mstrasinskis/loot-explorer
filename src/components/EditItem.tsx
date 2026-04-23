@@ -9,6 +9,7 @@ import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZES, type
 import { isItemColor } from '../itemColor';
 import BackLinkButton from './BackLinkButton';
 import { getItemById, getItemPhoto, saveItemWithPhoto } from '../itemStore';
+import { normalizeItemOwner } from '../itemOwner';
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../itemPurchaseDate';
 import { parseDateInputValue, toDateInputValue } from '../utils/dateInputUtils';
 
@@ -22,7 +23,7 @@ const isItemSize = (value: string): value is ItemSize => {
 
 const getNormalizedFormValues = (formData: ItemFormData) => ({
   name: formData.name,
-  owner: formData.owner.trim() || 'me',
+  owner: normalizeItemOwner(formData.owner),
   description: formData.description.trim(),
   size: formData.size,
   tags: formData.tags.split(',').map(t => t.trim()).filter(t => t !== ''),
@@ -50,7 +51,7 @@ const EditItem: React.FC = () => {
 
   const emptyFormData: ItemFormData = {
     name: '',
-    owner: 'me',
+    owner: '',
     description: '',
     size: DEFAULT_ITEM_SIZE,
     tags: '',
@@ -71,7 +72,7 @@ const EditItem: React.FC = () => {
     if (item && itemPhoto !== undefined) {
       const nextFormData: ItemFormData = {
         name: item.name,
-        owner: item.owner || 'me',
+        owner: normalizeItemOwner(item.owner),
         description: item.description || '',
         size: isItemSize(item.size) ? item.size : DEFAULT_ITEM_SIZE,
         tags: item.tags.join(', '),

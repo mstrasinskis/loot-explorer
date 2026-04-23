@@ -8,6 +8,7 @@ import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, type ItemFormData } from './item
 import ItemEditorForm from './ItemEditorForm';
 import BackLinkButton from './BackLinkButton';
 import { saveItemWithPhoto } from '../itemStore';
+import { normalizeItemOwner } from '../itemOwner';
 import { DEFAULT_PURCHASE_DATE_INPUT } from '../itemPurchaseDate';
 import { getTodayDateInputValue, parseDateInputValue } from '../utils/dateInputUtils';
 
@@ -19,7 +20,7 @@ const AddItemForm: React.FC = () => {
 
   const [formData, setFormData] = useState<ItemFormData>({
     name: '',
-    owner: 'me',
+    owner: '',
     description: '',
     size: DEFAULT_ITEM_SIZE,
     tags: '',
@@ -81,7 +82,7 @@ const AddItemForm: React.FC = () => {
         creationTime: now,
         lastEditedTime: now,
         name: formData.name,
-        owner: formData.owner.trim() || 'me',
+        owner: normalizeItemOwner(formData.owner),
         description: formData.description.trim(),
         size: formData.size,
         tags: formData.tags.split(',').map(t => t.trim()).filter(t => t !== ''),

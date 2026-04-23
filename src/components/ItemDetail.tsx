@@ -9,6 +9,7 @@ import BackLinkButton from './BackLinkButton';
 import PresentBadge from './PresentBadge';
 import { deleteItemWithPhoto, getItemById, getItemPhoto } from '../itemStore';
 import { formatItemPurchasePrice } from '../itemPresent';
+import { isItemOwnerMe } from '../itemOwner';
 
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -111,6 +112,9 @@ const ItemDetail: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 gap-6 border-t border-slate-50 pt-4 dark:border-slate-800 sm:grid-cols-2">
+              {!isItemOwnerMe(item.owner) && (
+                <DetailField label="Owner" value={item.owner} testId="item-detail-owner" />
+              )}
               <DetailField label="Estimated Price (USD)" value={formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)} testId="item-detail-price" />
               <DetailField label="Purchase Date" value={new Date(item.purchaseDate).toLocaleDateString()} testId="item-detail-purchase-date" />
             </div>
