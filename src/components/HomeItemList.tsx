@@ -16,8 +16,6 @@ import {
   getVisibleItemsLabel,
   parseSearchQuery,
   sortHomeItems,
-  type SortCriterion,
-  type SortDirection,
 } from './homeItemList/homeItemListUtils'
 import { useIsCompactViewport } from './homeItemList/useIsCompactViewport'
 
@@ -55,14 +53,16 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
     deselectedSizes,
   } = useHomeFiltersStore()
   const homeItemViewMode = useUserStore((state) => state.homeItemViewMode)
+  const sortCriterion = useUserStore((state) => state.homeSortCriterion)
+  const sortDirection = useUserStore((state) => state.homeSortDirection)
+  const setSortCriterion = useUserStore((state) => state.setHomeSortCriterion)
+  const setSortDirection = useUserStore((state) => state.setHomeSortDirection)
   const isCompactViewport = useIsCompactViewport()
   const resolvedHomeItemViewMode = React.useMemo(
     () => resolveHomeItemViewMode(homeItemViewMode, isCompactViewport),
     [homeItemViewMode, isCompactViewport]
   )
   const isCompactHomeView = resolvedHomeItemViewMode === 'compact'
-  const [sortCriterion, setSortCriterion] = React.useState<SortCriterion>('purchaseDate')
-  const [sortDirection, setSortDirection] = React.useState<SortDirection>('desc')
   const photoByItemId = React.useMemo(
     () => new Map((itemPhotos ?? []).map((photoRecord) => [photoRecord.itemId, photoRecord.thumbnail ?? photoRecord.photo])),
     [itemPhotos]
@@ -144,7 +144,7 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
             sortCriterion={sortCriterion}
             sortDirection={sortDirection}
             onSortCriterionChange={setSortCriterion}
-            onSortDirectionToggle={() => setSortDirection((currentDirection) => currentDirection === 'asc' ? 'desc' : 'asc')}
+            onSortDirectionToggle={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}
           />
         </div>
 

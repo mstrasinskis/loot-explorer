@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { DEFAULT_RECOGNITION_MODEL, type RecognitionModel } from './aiModels'
 import { DEFAULT_HOME_ITEM_VIEW_MODE, type HomeItemViewMode } from './homeItemViewMode'
+import type { SortCriterion, SortDirection } from './components/homeItemList/homeItemListUtils'
 import type { ItemSize } from './itemSize'
 import { DEFAULT_THEME_MODE, type ThemeMode } from './themeMode'
 
@@ -11,11 +12,15 @@ interface UserState {
   recognitionModel: RecognitionModel
   homeItemViewMode: HomeItemViewMode
   themeMode: ThemeMode
+  homeSortCriterion: SortCriterion
+  homeSortDirection: SortDirection
   setLanguage: (language: string) => void
   setSecretKey: (secretKey: string) => void
   setRecognitionModel: (recognitionModel: RecognitionModel) => void
   setHomeItemViewMode: (viewMode: HomeItemViewMode) => void
   setThemeMode: (themeMode: ThemeMode) => void
+  setHomeSortCriterion: (criterion: SortCriterion) => void
+  setHomeSortDirection: (direction: SortDirection) => void
 }
 
 export const useUserStore = create<UserState>()(
@@ -26,11 +31,15 @@ export const useUserStore = create<UserState>()(
       recognitionModel: DEFAULT_RECOGNITION_MODEL,
       homeItemViewMode: DEFAULT_HOME_ITEM_VIEW_MODE,
       themeMode: DEFAULT_THEME_MODE,
+      homeSortCriterion: 'purchaseDate',
+      homeSortDirection: 'desc',
       setLanguage: (language) => set({ language }),
       setSecretKey: (secretKey) => set({ secretKey }),
       setRecognitionModel: (recognitionModel) => set({ recognitionModel }),
       setHomeItemViewMode: (homeItemViewMode) => set({ homeItemViewMode }),
       setThemeMode: (themeMode) => set({ themeMode }),
+      setHomeSortCriterion: (homeSortCriterion) => set({ homeSortCriterion }),
+      setHomeSortDirection: (homeSortDirection) => set({ homeSortDirection }),
     }),
     {
       name: 'user-storage',

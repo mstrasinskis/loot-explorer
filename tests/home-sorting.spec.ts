@@ -198,5 +198,16 @@ test.describe('home item sorting', () => {
       epsilonName,
       gammaName,
     ])
+
+    await page.reload()
+    await expect(page.getByTestId('home-sort-select')).toHaveValue('weight')
+    await expect(page.getByTestId('home-sort-direction-toggle')).toHaveAttribute('data-sort-direction', 'desc')
+    await expect.poll(() => getVisibleItemNames(page)).toEqual([
+      deltaName,
+      betaName,
+      alphaName,
+      epsilonName,
+      gammaName,
+    ])
   })
 })
