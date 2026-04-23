@@ -107,7 +107,6 @@ const Home = () => {
         className="theme-button-secondary inline-flex h-10 items-center gap-2 rounded-full border border-slate-200/70 px-3 text-sm font-semibold shadow-sm transition-all active:scale-95 dark:border-slate-700/70"
       >
         <ThemeModeIcon themeMode={themeMode} />
-        <span className="hidden sm:inline">{HOME_THEME_MODE_LABEL_BY_VALUE[themeMode]}</span>
       </button>
       <Link
         data-test-id="settings-link"

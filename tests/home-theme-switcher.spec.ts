@@ -7,23 +7,24 @@ test.describe('home theme switcher', () => {
 
     const themeSwitcher = page.getByTestId('home-theme-switcher')
 
-    await expect(themeSwitcher).toHaveText('System')
+    await expect(themeSwitcher).toHaveText('')
+    await expect(themeSwitcher).toHaveAttribute('aria-label', 'Theme: System. Click to switch theme.')
     await expect(page.locator('html')).not.toHaveClass(/dark/)
 
     await themeSwitcher.click()
-    await expect(themeSwitcher).toHaveText('Light')
+    await expect(themeSwitcher).toHaveAttribute('aria-label', 'Theme: Light. Click to switch theme.')
     await expect(page.locator('html')).not.toHaveClass(/dark/)
 
     await themeSwitcher.click()
-    await expect(themeSwitcher).toHaveText('Dark')
+    await expect(themeSwitcher).toHaveAttribute('aria-label', 'Theme: Dark. Click to switch theme.')
     await expect(page.locator('html')).toHaveClass(/dark/)
 
     await page.reload()
-    await expect(themeSwitcher).toHaveText('Dark')
+    await expect(themeSwitcher).toHaveAttribute('aria-label', 'Theme: Dark. Click to switch theme.')
     await expect(page.locator('html')).toHaveClass(/dark/)
 
     await themeSwitcher.click()
-    await expect(themeSwitcher).toHaveText('System')
+    await expect(themeSwitcher).toHaveAttribute('aria-label', 'Theme: System. Click to switch theme.')
     await expect(page.locator('html')).not.toHaveClass(/dark/)
   })
 })
