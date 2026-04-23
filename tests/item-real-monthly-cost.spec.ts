@@ -20,6 +20,7 @@ test.describe('real monthly cost display', () => {
       material: 'metal',
       purchaseDate: '2025-01-01',
       purchasePrice: '120',
+      annualUpkeep: '24',
       weight: '1.2',
     }
 
@@ -35,6 +36,7 @@ test.describe('real monthly cost display', () => {
     const expectedHomeMonthlyCost = calculateRealMonthlyCost(
       Number(item.purchasePrice),
       purchaseDateTimestamp,
+      Number(item.annualUpkeep),
       Date.now()
     )
 
@@ -51,6 +53,7 @@ test.describe('real monthly cost display', () => {
     const expectedDetailMonthlyCost = calculateRealMonthlyCost(
       Number(item.purchasePrice),
       purchaseDateTimestamp,
+      Number(item.annualUpkeep),
       Date.now()
     )
     const detailMonthlyCostLocator = page.getByTestId('item-detail-monthly-cost')

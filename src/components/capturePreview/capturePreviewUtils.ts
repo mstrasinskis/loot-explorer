@@ -12,6 +12,7 @@ import { MAX_IMAGE_SIZE } from '../../constants'
 import { cropImage, resizeImage } from '../../utils/imageUtils'
 import { createDetectedSnapshot, getAllItems } from '../../itemStore'
 import { parseDateInputValue, toDateInputValue } from '../../utils/dateInputUtils'
+import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
 import {
   DEFAULT_ITEM_COLOR,
   DEFAULT_ITEM_SIZE,
@@ -72,6 +73,7 @@ export const getNormalizedFormValues = (formData: ItemFormData) => ({
   purchaseDate: parseDateInputValue(formData.purchaseDate),
   purchaseDateInput: formData.purchaseDateInput,
   purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
+  annualUpkeep: normalizeAnnualUpkeep(Number(formData.annualUpkeep)),
   isPresent: formData.isPresent,
   weight: parseFloat(formData.weight) || undefined,
 })
@@ -119,6 +121,7 @@ export const toComparableItem = (item: PendingItem): Item => ({
   purchaseDate: item.purchaseDate,
   purchaseDateInput: item.purchaseDateInput,
   purchasePrice: item.purchasePrice || 0,
+  annualUpkeep: item.annualUpkeep,
   isPresent: item.isPresent === true,
   weight: item.weight,
   detected: item.detected,
@@ -200,6 +203,7 @@ export const buildPendingItems = async (
         croppedPhoto: itemPhoto,
         purchaseDate: Date.now(),
         purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
+        annualUpkeep: 0,
         isPresent: false,
         ignored: false,
         detected: createDetectedSnapshot({
@@ -208,6 +212,7 @@ export const buildPendingItems = async (
           lastEditedTime: 0,
           purchaseDate: 0,
           purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
+          annualUpkeep: 0,
           isPresent: false,
           thumbnail: undefined,
           ...itemValues,
@@ -228,6 +233,7 @@ export const toEditingFormData = (item: PendingItem): ItemFormData => ({
   purchaseDate: toDateInputValue(item.purchaseDate),
   purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
   purchasePrice: (item.purchasePrice || 0).toString(),
+  annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep).toString(),
   isPresent: item.isPresent === true,
   weight: item.weight?.toString() || '',
   photo: item.croppedPhoto,

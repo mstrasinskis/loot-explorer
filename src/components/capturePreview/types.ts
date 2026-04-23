@@ -11,6 +11,7 @@ export interface PendingItem extends Omit<GeminiDetectedItem, 'weight'> {
   croppedPhoto: string
   purchaseDate: number
   purchaseDateInput: PurchaseDateInput
+  annualUpkeep: number
   isPresent: boolean
   ignored: boolean
   weight?: number

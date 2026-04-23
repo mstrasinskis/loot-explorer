@@ -3,6 +3,7 @@ import { THUMBNAIL_IMAGE_SIZE } from './constants'
 import { normalizeItemIsPresent, normalizeItemPurchasePrice } from './itemPresent'
 import { getDetectedItemOwner, getStoredItemOwner } from './itemOwner'
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from './itemPurchaseDate'
+import { normalizeAnnualUpkeep } from './utils/itemCostUtils'
 import { resizeImage } from './utils/imageUtils'
 
 const normalizePhoto = (photo: string): string => photo.trim()
@@ -41,6 +42,7 @@ const normalizeItem = (item: CompleteItemInput): Item => {
     lastEditedTime: Number.isFinite(item.lastEditedTime) ? item.lastEditedTime : fallbackEditedTime,
     purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
     purchasePrice: normalizeItemPurchasePrice(item.purchasePrice, isPresent),
+    annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
   }
 }
 

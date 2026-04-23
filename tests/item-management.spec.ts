@@ -31,6 +31,7 @@ test.describe('item management flows', () => {
       material: 'canvas',
       purchaseDate: '2026-01-10',
       purchasePrice: '115.40',
+      annualUpkeep: '12',
       weight: '1.10',
     };
 
@@ -44,10 +45,11 @@ test.describe('item management flows', () => {
       material: 'cotton',
       purchaseDate: '2026-03-05',
       purchasePrice: '149.90',
+      annualUpkeep: '36',
       weight: '1.35',
     };
 
-    await createItemManually(page, initial);
+    const itemId = await createItemManually(page, initial);
 
     await page.getByTestId(/item-name-/).filter({ hasText: initial.name }).click();
     await expect(page.getByTestId('item-detail-page')).toBeVisible();
@@ -65,6 +67,7 @@ test.describe('item management flows', () => {
     await page.getByTestId('edit-item-material-select').selectOption(edited.material);
     await page.getByTestId('edit-item-purchase-date-input').fill(edited.purchaseDate);
     await page.getByTestId('edit-item-price-input').fill(edited.purchasePrice);
+    await page.getByTestId('edit-item-annual-upkeep-input').fill(edited.annualUpkeep);
     await page.getByTestId('edit-item-weight-input').fill(edited.weight);
     await page.getByTestId('edit-item-save-button').click();
 
@@ -77,12 +80,17 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('item-detail-material')).toHaveText(edited.material);
     await expect(page.getByTestId('item-detail-weight')).toHaveText(`${Number(edited.weight)} kg`);
     await expect(page.getByTestId('item-detail-price')).toHaveText(`$${Number(edited.purchasePrice).toFixed(2)}`);
+    await expect(page.getByTestId('item-detail-annual-upkeep')).toHaveText(`$${Number(edited.annualUpkeep).toFixed(2)}/yr`);
+
+    const storedEditedItem = await getStoredItemById(page, itemId);
+    expect(storedEditedItem?.annualUpkeep).toBe(Number(edited.annualUpkeep));
 
     await page.getByTestId('edit-item-link').click();
     await expect(page.getByTestId('edit-item-owner-not-me-toggle')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('edit-item-owner-input')).toHaveValue(edited.owner);
     await expect(page.getByTestId('edit-item-description-input')).toHaveValue(edited.description);
     await expect(page.getByTestId('edit-item-size-select')).toHaveValue(edited.size);
+    await expect(page.getByTestId('edit-item-annual-upkeep-input')).toHaveValue(edited.annualUpkeep);
     await page.getByTestId('edit-item-back-link').click();
 
     await page.goto('/');

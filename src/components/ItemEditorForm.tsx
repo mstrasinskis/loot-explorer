@@ -262,6 +262,19 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
           )}
         </div>
         <div>
+          <label className="theme-subtle-text mb-2 block text-xs font-black uppercase tracking-widest">Annual Upkeep</label>
+          <input
+            type="number"
+            step="1"
+            min="0"
+            inputMode="numeric"
+            value={formData.annualUpkeep}
+            onChange={e => onChange({ annualUpkeep: e.target.value })}
+            data-test-id={`${testIdPrefix}-annual-upkeep-input`}
+            className="theme-input-soft w-full rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
+          />
+        </div>
+        <div>
           <PurchaseDateField
             purchaseDateInput={formData.purchaseDateInput}
             purchaseDate={formData.purchaseDate}

@@ -10,6 +10,7 @@ import BackLinkButton from './BackLinkButton';
 import { saveItemWithPhoto } from '../itemStore';
 import { normalizeItemOwner } from '../itemOwner';
 import { DEFAULT_PURCHASE_DATE_INPUT } from '../itemPurchaseDate';
+import { normalizeAnnualUpkeep } from '../utils/itemCostUtils';
 import { getTodayDateInputValue, parseDateInputValue } from '../utils/dateInputUtils';
 
 const AddItemForm: React.FC = () => {
@@ -29,6 +30,7 @@ const AddItemForm: React.FC = () => {
     purchaseDate: todayDateInputValue,
     purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
     purchasePrice: '0',
+    annualUpkeep: '0',
     isPresent: false,
     weight: '',
     photo: ''
@@ -91,6 +93,7 @@ const AddItemForm: React.FC = () => {
         purchaseDate: parseDateInputValue(formData.purchaseDate),
         purchaseDateInput: formData.purchaseDateInput,
         purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
+        annualUpkeep: normalizeAnnualUpkeep(Number(formData.annualUpkeep)),
         isPresent: formData.isPresent,
         weight: parseFloat(formData.weight) || undefined
       }, formData.photo);

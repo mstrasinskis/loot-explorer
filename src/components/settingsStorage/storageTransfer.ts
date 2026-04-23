@@ -2,6 +2,7 @@ import { db, type Item, type ItemDetectedFields, type ItemPhoto } from '../../db
 import { DEFAULT_ITEM_SIZE, ITEM_SIZES } from '../../itemSize'
 import { getStoredItemOwner } from '../../itemOwner'
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../../itemPurchaseDate'
+import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
 
 const ITEM_SIZE_SET: ReadonlySet<string> = new Set(ITEM_SIZES)
 const utf8Encoder = new TextEncoder()
@@ -202,6 +203,7 @@ const normalizeImportedItems = (importedTables: Record<string, unknown[]>): Item
         : typeof item.purchasePrice === 'number'
           ? item.purchasePrice
           : 0,
+      annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
       weight: typeof item.weight === 'number' ? item.weight : undefined,
       thumbnail: typeof item.thumbnail === 'string' ? item.thumbnail : undefined,
       detected,

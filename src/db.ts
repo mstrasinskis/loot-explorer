@@ -21,6 +21,7 @@ export interface Item {
   purchaseDate: number
   purchaseDateInput: PurchaseDateInput
   purchasePrice: number
+  annualUpkeep: number
   isPresent: boolean
   weight?: number
   thumbnail?: string
@@ -113,6 +114,16 @@ db.version(10).stores({
   items: 'id, name, creationTime, owner',
   itemPhotos: 'itemId, updatedAt',
   'ai-requests': '++id, timestamp, type',
+})
+
+db.version(11).stores({
+  items: 'id, name, creationTime, owner',
+  itemPhotos: 'itemId, updatedAt',
+  'ai-requests': '++id, timestamp, type',
+}).upgrade(async (transaction) => {
+  await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
+    item.annualUpkeep = 0
+  })
 })
 
 export { db }

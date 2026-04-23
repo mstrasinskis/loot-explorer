@@ -2,7 +2,7 @@ import type { Item } from '../../db'
 import { ITEM_SIZES, getItemSizeSearchTerms, type ItemSize } from '../../itemSize'
 import { normalizeItemColor } from '../../itemColor'
 import { PRESENT_SEARCH_TEXT } from '../../itemPresent'
-import { calculateRealMonthlyCost } from '../../utils/itemCostUtils'
+import { calculateRealMonthlyCost, normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
 
 export const normalizeFilterValue = (value: string): string => value.trim().toLowerCase()
 
@@ -53,6 +53,9 @@ const buildItemSearchText = (item: Item): string => {
   const localizedWeight = typeof item.weight === 'number' && Number.isFinite(item.weight)
     ? item.weight.toLocaleString()
     : ''
+  const localizedAnnualUpkeep = Number.isFinite(item.annualUpkeep)
+    ? item.annualUpkeep.toLocaleString()
+    : ''
 
   return [
     item.name,
@@ -63,6 +66,7 @@ const buildItemSearchText = (item: Item): string => {
     normalizeItemColor(item.color),
     item.material,
     localizedPurchasePrice,
+    localizedAnnualUpkeep,
     localizedWeight,
     item.isPresent ? PRESENT_SEARCH_TEXT : '',
   ]
@@ -173,7 +177,7 @@ export const createMonthlyCostById = (items: Item[]): Map<string, number> => {
   return new Map(
     items.map((item) => [
       item.id,
-      calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate),
+      calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate, normalizeAnnualUpkeep(item.annualUpkeep)),
     ])
   )
 }

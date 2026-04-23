@@ -11,6 +11,7 @@ import BackLinkButton from './BackLinkButton';
 import { getItemById, getItemPhoto, saveItemWithPhoto } from '../itemStore';
 import { normalizeItemOwner } from '../itemOwner';
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../itemPurchaseDate';
+import { normalizeAnnualUpkeep } from '../utils/itemCostUtils';
 import { parseDateInputValue, toDateInputValue } from '../utils/dateInputUtils';
 
 const isItemMaterial = (value: string): value is ItemMaterial => {
@@ -32,6 +33,7 @@ const getNormalizedFormValues = (formData: ItemFormData) => ({
   purchaseDate: parseDateInputValue(formData.purchaseDate),
   purchaseDateInput: formData.purchaseDateInput,
   purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
+  annualUpkeep: normalizeAnnualUpkeep(Number(formData.annualUpkeep)),
   isPresent: formData.isPresent,
   weight: parseFloat(formData.weight) || undefined,
 });
@@ -60,6 +62,7 @@ const EditItem: React.FC = () => {
     purchaseDate: '',
     purchaseDateInput: LEGACY_PURCHASE_DATE_INPUT,
     purchasePrice: '0',
+    annualUpkeep: '0',
     isPresent: false,
     weight: '',
     photo: ''
@@ -81,6 +84,7 @@ const EditItem: React.FC = () => {
         purchaseDate: toDateInputValue(item.purchaseDate),
         purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
         purchasePrice: item.purchasePrice.toString(),
+        annualUpkeep: item.annualUpkeep.toString(),
         isPresent: item.isPresent === true,
         weight: item.weight?.toString() || '',
         photo: itemPhoto ?? ''

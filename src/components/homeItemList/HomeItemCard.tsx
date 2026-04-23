@@ -7,6 +7,7 @@ import ColorSwatch from '../ColorSwatch'
 import ItemTagChip from '../ItemTagChip'
 import PresentBadge from '../PresentBadge'
 import { formatHomePurchaseDate, getHomeThumbnailScale } from './homeItemListUtils'
+import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
 
 type HomeItemCardProps = {
   item: Item
@@ -28,6 +29,7 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
   const thumbnailScale = getHomeThumbnailScale(item.size)
   const thumbnailDimension = `${thumbnailScale * 100}%`
   const compactCircleStyle = isCompactHomeView ? getItemColorSwatchStyle(item.color) : undefined
+  const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep)
   const detailChips = [
     { key: `size-${item.id}`, label: item.size ? getItemSizeDisplayName(item.size) : 'N/A', testId: `item-size-${item.id}` },
     { key: `material-${item.id}`, label: item.material || 'N/A' },
@@ -144,7 +146,7 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
               <span data-test-id={`item-price-${item.id}`} className="text-slate-600 dark:text-slate-300">
                 {formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)}
               </span>
-              {!item.isPresent && (
+              {(!item.isPresent || annualUpkeep > 0) && (
                 <span data-test-id={`item-monthly-cost-${item.id}`} className="text-slate-600 dark:text-slate-300">
                   ${realMonthlyCost.toFixed(2)}/mo
                 </span>

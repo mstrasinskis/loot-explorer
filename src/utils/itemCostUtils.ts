@@ -6,6 +6,14 @@ const sanitizeFiniteNumber = (value: number, fallback: number): number => {
   return Number.isFinite(value) ? value : fallback
 }
 
+export const normalizeAnnualUpkeep = (annualUpkeep: unknown): number => {
+  if (typeof annualUpkeep !== 'number') {
+    return 0
+  }
+
+  return Math.max(0, Math.round(sanitizeFiniteNumber(annualUpkeep, 0)))
+}
+
 export const calculateMonthsOwned = (purchaseDate: number, now: number = Date.now()): number => {
   const safeNow = sanitizeFiniteNumber(now, Date.now())
   const safePurchaseDate = sanitizeFiniteNumber(purchaseDate, safeNow)
@@ -22,10 +30,12 @@ export const calculateMonthsOwned = (purchaseDate: number, now: number = Date.no
 export const calculateRealMonthlyCost = (
   purchasePrice: number,
   purchaseDate: number,
+  annualUpkeep: number = 0,
   now: number = Date.now()
 ): number => {
   const safePrice = Math.max(0, sanitizeFiniteNumber(purchasePrice, 0))
+  const safeAnnualUpkeep = normalizeAnnualUpkeep(annualUpkeep)
   const monthsOwned = calculateMonthsOwned(purchaseDate, now)
 
-  return safePrice / monthsOwned
+  return safePrice / monthsOwned + safeAnnualUpkeep / 12
 }

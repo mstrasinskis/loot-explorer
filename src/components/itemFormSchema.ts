@@ -46,6 +46,7 @@ export interface ItemFormData {
   purchaseDate: string;
   purchaseDateInput: PurchaseDateInput;
   purchasePrice: string;
+  annualUpkeep: string;
   isPresent: boolean;
   weight: string;
   photo: string;

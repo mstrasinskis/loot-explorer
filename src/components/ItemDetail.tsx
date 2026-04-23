@@ -10,6 +10,7 @@ import PresentBadge from './PresentBadge';
 import { deleteItemWithPhoto, getItemById, getItemPhoto } from '../itemStore';
 import { formatItemPurchasePrice } from '../itemPresent';
 import { isItemOwnerMe } from '../itemOwner';
+import { normalizeAnnualUpkeep } from '../utils/itemCostUtils';
 
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -27,7 +28,8 @@ const ItemDetail: React.FC = () => {
   if (item === undefined || itemPhoto === undefined) return <div className="theme-muted-text p-8 text-center font-bold animate-pulse">Loading...</div>;
   if (item === null) return <div className="p-8 text-center text-red-500 font-bold">Item not found</div>;
 
-  const realMonthlyCost = calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate);
+  const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);
+  const realMonthlyCost = calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate, annualUpkeep);
 
   return (
     <div data-test-id="item-detail-page" className="max-w-4xl mx-auto p-4 md:p-8 space-y-8">
@@ -116,10 +118,11 @@ const ItemDetail: React.FC = () => {
                 <DetailField label="Owner" value={item.owner} testId="item-detail-owner" />
               )}
               <DetailField label="Estimated Price (USD)" value={formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)} testId="item-detail-price" />
+              <DetailField label="Annual Upkeep" value={`$${annualUpkeep.toFixed(2)}/yr`} testId="item-detail-annual-upkeep" />
               <DetailField label="Purchase Date" value={new Date(item.purchaseDate).toLocaleDateString()} testId="item-detail-purchase-date" />
             </div>
 
-            {!item.isPresent && (
+            {(!item.isPresent || annualUpkeep > 0) && (
               <div className="mt-auto space-y-4 border-t border-slate-50 pt-6 dark:border-slate-800">
                 <DetailField label="Real Monthly Cost" value={`$${realMonthlyCost.toFixed(2)}/mo`} testId="item-detail-monthly-cost" />
               </div>

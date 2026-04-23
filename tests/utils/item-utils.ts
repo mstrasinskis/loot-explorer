@@ -14,6 +14,7 @@ export type ItemInput = {
   purchaseDateInput?: PurchaseDateInput;
   ownedForPreset?: OwnedForPreset;
   purchasePrice: string;
+  annualUpkeep?: string;
   isPresent?: boolean;
   weight: string;
   expectedHomeViewMode?: 'standard' | 'compact';
@@ -72,6 +73,9 @@ export const createItemManually = async (page: Page, item: ItemInput): Promise<s
     await expect(page.getByTestId('item-price-input')).toHaveCount(0);
   } else {
     await page.getByTestId('item-price-input').fill(item.purchasePrice);
+  }
+  if (item.annualUpkeep !== undefined) {
+    await page.getByTestId('item-annual-upkeep-input').fill(item.annualUpkeep);
   }
   await page.getByTestId('item-weight-input').fill(item.weight);
   await page.getByTestId('save-item-button').click();
