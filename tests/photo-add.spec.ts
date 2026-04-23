@@ -230,6 +230,16 @@ test.describe('photo add flow', () => {
     );
     expect(storedItem?.purchaseDateInput).toBe('owned-for');
     expect(storedItem?.purchaseDate).toBe(expectedPurchaseDate);
+    expect(storedItem?.detected).toEqual({
+      name: recognizedItemName,
+      owner: 'me',
+      description: 'A black synthetic backpack suited for short trips.',
+      size: 'L',
+      tags: ['apparel', 'travel'],
+      color: 'black',
+      material: 'synthetic',
+      weight: 0.95,
+    });
   });
 
   test('shows very similar existing items below a detected item to warn about duplicates', async ({ page }) => {

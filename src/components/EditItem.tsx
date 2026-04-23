@@ -1,15 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db';
 import { useCamera } from '../hooks/useCamera';
 import { resizeImage, rotateImage } from '../utils/imageUtils';
-import { THUMBNAIL_IMAGE_SIZE } from '../constants';
+import { MAX_IMAGE_SIZE } from '../constants';
 import ItemEditorForm from './ItemEditorForm';
 import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZES, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
 import { isItemColor } from '../itemColor';
 import BackLinkButton from './BackLinkButton';
-import { saveItemWithPhoto } from '../itemStore';
+import { getItemById, getItemPhoto, saveItemWithPhoto } from '../itemStore';
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../itemPurchaseDate';
 import { parseDateInputValue, toDateInputValue } from '../utils/dateInputUtils';
 
@@ -44,8 +43,8 @@ const getComparableFormValues = (formData: ItemFormData) => ({
 const EditItem: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const item = useLiveQuery(async () => (await db.items.get(id || '')) ?? null, [id]);
-  const itemPhoto = useLiveQuery(async () => (await db.itemPhotos.get(id || ''))?.photo ?? null, [id]);
+  const item = useLiveQuery(async () => getItemById(id || ''), [id]);
+  const itemPhoto = useLiveQuery(async () => (await getItemPhoto(id || ''))?.photo ?? null, [id]);
   const { capturePhoto } = useCamera();
   const [isProcessing, setIsProcessing] = useState(false);
 
@@ -95,7 +94,7 @@ const EditItem: React.FC = () => {
       setIsProcessing(true);
       const file = await capturePhoto();
       if (file) {
-        const base64 = await resizeImage(file, THUMBNAIL_IMAGE_SIZE);
+        const base64 = await resizeImage(file, MAX_IMAGE_SIZE);
         setFormData(prev => ({ ...prev, photo: base64 }));
       }
     } catch (error) {

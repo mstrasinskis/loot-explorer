@@ -1,4 +1,4 @@
-import type { Item } from '../../db'
+import type { Item, ItemDetectedFields } from '../../db'
 import type { PurchaseDateInput } from '../../itemPurchaseDate'
 import type { GeminiDetectedItem } from '../../services/gemini'
 import type { ItemSize } from '../itemFormSchema'
@@ -14,6 +14,7 @@ export interface PendingItem extends Omit<GeminiDetectedItem, 'weight'> {
   isPresent: boolean
   ignored: boolean
   weight?: number
+  detected: ItemDetectedFields
 }
 
 export interface CaptureLocationState {

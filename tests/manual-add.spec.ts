@@ -3,7 +3,7 @@ import { createItemManually, ItemInput } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE } from '../src/itemSize';
 import { getPurchaseDateTimestampForOwnedForPreset, OWNED_FOR_PRESET_DEFINITIONS } from '../src/itemPurchaseDate';
 import { getTodayDateInputValue, parseDateInputValue, toDateInputValue } from '../src/utils/dateInputUtils';
-import { getStoredItemById } from './utils/db-utils';
+import { getStoredItemById, getStoredItemPhotoById, putItemPhotoRecord, putLegacyItemWithoutDetected, waitForSaccusDbStores } from './utils/db-utils';
 import { expectNaturalImageSize, uploadRotatablePhoto } from './utils/photo-utils';
 
 const manualItem: ItemInput = {
@@ -67,6 +67,16 @@ test.describe('manual add flows', () => {
 
     expect(storedItem?.purchaseDateInput).toBe('date');
     expect(storedItem?.purchaseDate).toBe(parseDateInputValue(manualItem.purchaseDate));
+    expect(storedItem?.detected).toEqual({
+      name: manualItem.name,
+      owner: 'me',
+      description: '',
+      size: DEFAULT_ITEM_SIZE,
+      tags: manualItem.tags.split(',').map(tag => tag.trim()),
+      color: manualItem.color,
+      material: manualItem.material,
+      weight: Number(manualItem.weight),
+    });
   });
 
   test('defaults new items to owned-for mode and stores the selected age preset', async ({ page }) => {
@@ -127,5 +137,54 @@ test.describe('manual add flows', () => {
 
     await page.getByTestId('item-rotate-right-button').click();
     await expectNaturalImageSize(previewImage, 60, 30);
+  });
+
+  test('hydrates missing detected and thumbnail fields for legacy database records', async ({ page }) => {
+    const now = Date.now();
+    const itemId = `legacy-migration-${now}`;
+    const photo = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MCIgaGVpZ2h0PSIzMCI+PHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjMwIiBmaWxsPSIjMTIzNDU2IiAvPjwvc3ZnPg==';
+
+    await waitForSaccusDbStores(page);
+    await putLegacyItemWithoutDetected(page, {
+      id: itemId,
+      creationTime: now,
+      lastEditedTime: now,
+      name: `Legacy Migration Item ${now}`,
+      owner: 'legacy-owner',
+      description: 'Legacy item without detected metadata.',
+      size: 'L',
+      tags: ['legacy', 'migration'],
+      color: 'green',
+      material: 'canvas',
+      purchaseDate: now,
+      purchaseDateInput: 'date',
+      purchasePrice: 44,
+      isPresent: false,
+      weight: 1.25,
+    });
+    await putItemPhotoRecord(page, {
+      itemId,
+      photo,
+      updatedAt: now,
+    });
+
+    await page.reload();
+    await expect(page.getByTestId(`item-card-${itemId}`)).toBeVisible();
+
+    const storedItem = await getStoredItemById(page, itemId);
+    expect(storedItem?.detected).toEqual({
+      name: `Legacy Migration Item ${now}`,
+      owner: 'legacy-owner',
+      description: 'Legacy item without detected metadata.',
+      size: 'L',
+      tags: ['legacy', 'migration'],
+      color: 'green',
+      material: 'canvas',
+      weight: 1.25,
+    });
+
+    const storedPhoto = await getStoredItemPhotoById(page, itemId);
+    expect(typeof storedPhoto?.thumbnail).toBe('string');
+    await expect(page.getByTestId(`item-thumbnail-${itemId}`)).toHaveAttribute('src', storedPhoto?.thumbnail as string);
   });
 });

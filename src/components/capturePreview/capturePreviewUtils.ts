@@ -1,14 +1,15 @@
 import type React from 'react'
 import { v4 as uuidv4 } from 'uuid'
-import { db, type Item } from '../../db'
+import type { Item } from '../../db'
 import {
   DEFAULT_PURCHASE_DATE_INPUT,
   LEGACY_PURCHASE_DATE_INPUT,
   normalizePurchaseDateInput,
 } from '../../itemPurchaseDate'
 import { getItemColorSwatchStyle, isItemColor, normalizeItemColor } from '../../itemColor'
-import { THUMBNAIL_IMAGE_SIZE } from '../../constants'
+import { MAX_IMAGE_SIZE } from '../../constants'
 import { cropImage, resizeImage } from '../../utils/imageUtils'
+import { createDetectedSnapshot, getAllItems } from '../../itemStore'
 import { parseDateInputValue, toDateInputValue } from '../../utils/dateInputUtils'
 import {
   DEFAULT_ITEM_COLOR,
@@ -119,6 +120,7 @@ export const toComparableItem = (item: PendingItem): Item => ({
   purchasePrice: item.purchasePrice || 0,
   isPresent: item.isPresent === true,
   weight: item.weight,
+  detected: item.detected,
 })
 
 const resolveDetectedItemNames = (
@@ -172,26 +174,43 @@ export const buildPendingItems = async (
   detectedItems: GeminiDetectedItem[],
   originalPhoto: string,
 ): Promise<PendingItem[]> => {
-  const existingItems = await db.items.toArray()
+  const existingItems = await getAllItems()
   const resolvedNames = resolveDetectedItemNames(detectedItems, existingItems)
 
   return Promise.all(
     detectedItems.map(async (item, index) => {
       const croppedPhoto = await cropImage(originalPhoto, item.box_2d)
-      const thumbnail = await resizeImage(croppedPhoto, THUMBNAIL_IMAGE_SIZE)
-
-      return {
+      const itemPhoto = await resizeImage(croppedPhoto, MAX_IMAGE_SIZE)
+      const itemValues = {
         ...item,
         name: resolvedNames[index],
         owner: 'me',
         description: item.description || '',
         size: normalizeItemSize(item.size),
+        tags: item.tags,
+        color: item.color,
+        material: item.material,
+        weight: item.weight,
+      }
+
+      return {
+        ...itemValues,
         id: uuidv4(),
-        croppedPhoto: thumbnail,
+        croppedPhoto: itemPhoto,
         purchaseDate: Date.now(),
         purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
         isPresent: false,
         ignored: false,
+        detected: createDetectedSnapshot({
+          id: '',
+          creationTime: 0,
+          lastEditedTime: 0,
+          purchaseDate: 0,
+          purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
+          isPresent: false,
+          thumbnail: undefined,
+          ...itemValues,
+        }),
       }
     })
   )

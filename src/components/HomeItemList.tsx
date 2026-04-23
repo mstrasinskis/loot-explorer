@@ -1,10 +1,10 @@
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, type ItemPhoto } from '../db'
+import type { ItemPhoto } from '../db'
 import { useHomeFiltersStore, useUserStore } from '../store'
 import HomeFiltersBox from './HomeFiltersBox'
-import { deleteItemWithPhoto } from '../itemStore'
+import { deleteItemWithPhoto, getAllItems, getItemPhotosByItemIds } from '../itemStore'
 import { resolveHomeItemViewMode } from '../homeItemViewMode'
 import HomeItemCard from './homeItemList/HomeItemCard'
 import HomeSearchBar from './homeItemList/HomeSearchBar'
@@ -23,7 +23,7 @@ import { useIsCompactViewport } from './homeItemList/useIsCompactViewport'
 
 const HomeItemList: React.FC = () => {
   const navigate = useNavigate()
-  const items = useLiveQuery(() => db.items.toArray())
+  const items = useLiveQuery(() => getAllItems())
   const itemIds = React.useMemo(
     () => (items ?? []).map((item) => item.id),
     [items]
@@ -38,7 +38,7 @@ const HomeItemList: React.FC = () => {
         return []
       }
 
-      return db.itemPhotos.where('itemId').anyOf(itemIds).toArray()
+      return getItemPhotosByItemIds(itemIds)
     },
     [itemIdsKey]
   )
@@ -60,7 +60,7 @@ const HomeItemList: React.FC = () => {
   const [sortCriterion, setSortCriterion] = React.useState<SortCriterion>('purchaseDate')
   const [sortDirection, setSortDirection] = React.useState<SortDirection>('desc')
   const photoByItemId = React.useMemo(
-    () => new Map((itemPhotos ?? []).map((photoRecord) => [photoRecord.itemId, photoRecord.photo])),
+    () => new Map((itemPhotos ?? []).map((photoRecord) => [photoRecord.itemId, photoRecord.thumbnail ?? photoRecord.photo])),
     [itemPhotos]
   )
 

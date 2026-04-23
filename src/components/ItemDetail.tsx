@@ -1,21 +1,20 @@
 import React from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db';
 import { calculateRealMonthlyCost } from '../utils/itemCostUtils';
 import ColorSwatch from './ColorSwatch';
 import { getItemSizeDisplayName } from '../itemSize';
 import ItemTagChip from './ItemTagChip';
 import BackLinkButton from './BackLinkButton';
 import PresentBadge from './PresentBadge';
-import { deleteItemWithPhoto } from '../itemStore';
+import { deleteItemWithPhoto, getItemById, getItemPhoto } from '../itemStore';
 import { formatItemPurchasePrice } from '../itemPresent';
 
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const item = useLiveQuery(async () => (await db.items.get(id || '')) ?? null, [id]);
-  const itemPhoto = useLiveQuery(async () => (await db.itemPhotos.get(id || ''))?.photo ?? null, [id]);
+  const item = useLiveQuery(async () => getItemById(id || ''), [id]);
+  const itemPhoto = useLiveQuery(async () => (await getItemPhoto(id || ''))?.photo ?? null, [id]);
 
   const handleDelete = async () => {
     if (confirm('Are you sure you want to delete this item?')) {
@@ -60,7 +59,7 @@ const ItemDetail: React.FC = () => {
           <div className="flex items-center justify-center p-6 min-h-[300px]">
             <div className="w-full max-w-[520px] aspect-square rounded-full overflow-hidden shadow-2xl">
               {itemPhoto ? (
-                <img src={itemPhoto} alt={item.name} className="w-full h-full object-cover" />
+                <img data-test-id="item-detail-photo" src={itemPhoto} alt={item.name} className="w-full h-full object-cover" />
               ) : (
                 <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-300 dark:bg-slate-800 dark:text-slate-500">
                   <span className="text-7xl">📦</span>

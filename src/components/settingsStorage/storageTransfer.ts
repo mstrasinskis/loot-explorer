@@ -1,4 +1,4 @@
-import { db, type Item, type ItemPhoto } from '../../db'
+import { db, type Item, type ItemDetectedFields, type ItemPhoto } from '../../db'
 import { DEFAULT_ITEM_SIZE, ITEM_SIZES } from '../../itemSize'
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../../itemPurchaseDate'
 
@@ -124,6 +124,41 @@ const parseImportedTables = (payload: unknown): Record<string, unknown[]> => {
   return tables
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> => (
+  typeof value === 'object' && value !== null
+)
+
+const isStringArray = (value: unknown): value is string[] => (
+  Array.isArray(value) && value.every((entry) => typeof entry === 'string')
+)
+
+const normalizeImportedDetected = (item: ImportedItemCandidate): ItemDetectedFields => {
+  const detected: Record<string, unknown> = isRecord(item.detected) ? item.detected : {}
+
+  return {
+    name: typeof detected.name === 'string' ? detected.name : typeof item.name === 'string' ? item.name : '',
+    owner: typeof detected.owner === 'string' && detected.owner.trim() !== ''
+      ? detected.owner
+      : (typeof item.owner === 'string' && item.owner.trim() !== '') ? item.owner : 'me',
+    description: typeof detected.description === 'string'
+      ? detected.description
+      : typeof item.description === 'string' ? item.description : '',
+    size: (typeof detected.size === 'string' && ITEM_SIZE_SET.has(detected.size))
+      ? detected.size as ItemDetectedFields['size']
+      : (typeof item.size === 'string' && ITEM_SIZE_SET.has(item.size)) ? item.size as ItemDetectedFields['size'] : DEFAULT_ITEM_SIZE,
+    tags: isStringArray(detected.tags)
+      ? detected.tags
+      : Array.isArray(item.tags) ? item.tags.filter((tag): tag is string => typeof tag === 'string') : [],
+    color: typeof detected.color === 'string' ? detected.color : typeof item.color === 'string' ? item.color : '',
+    material: typeof detected.material === 'string'
+      ? detected.material
+      : typeof item.material === 'string' ? item.material : '',
+    weight: typeof detected.weight === 'number'
+      ? detected.weight
+      : typeof item.weight === 'number' ? item.weight : undefined,
+  }
+}
+
 const normalizeImportedItems = (importedTables: Record<string, unknown[]>): Item[] => {
   if (!Array.isArray(importedTables.items)) {
     return []
@@ -154,6 +189,8 @@ const normalizeImportedItems = (importedTables: Record<string, unknown[]>): Item
           ? item.purchasePrice
           : 0,
       weight: typeof item.weight === 'number' ? item.weight : undefined,
+      thumbnail: typeof item.thumbnail === 'string' ? item.thumbnail : undefined,
+      detected: normalizeImportedDetected(item),
     }]
   })
 }
@@ -168,6 +205,7 @@ const normalizeImportedItemPhotos = (importedTables: Record<string, unknown[]>):
       return [{
         itemId: itemPhoto.itemId,
         photo: itemPhoto.photo,
+        thumbnail: typeof itemPhoto.thumbnail === 'string' ? itemPhoto.thumbnail : undefined,
         updatedAt: typeof itemPhoto.updatedAt === 'number' ? itemPhoto.updatedAt : Date.now(),
       }]
     })
@@ -181,6 +219,7 @@ const normalizeImportedItemPhotos = (importedTables: Record<string, unknown[]>):
     return [{
       itemId: item.id,
       photo: item.photo,
+      thumbnail: typeof item.thumbnail === 'string' ? item.thumbnail : undefined,
       updatedAt: Date.now(),
     }]
   }) ?? []

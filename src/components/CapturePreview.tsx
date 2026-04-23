@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { db } from '../db'
-import { THUMBNAIL_IMAGE_SIZE } from '../constants'
+import { MAX_IMAGE_SIZE } from '../constants'
 import { useCamera } from '../hooks/useCamera'
-import { saveItemWithPhoto } from '../itemStore'
+import { getAllItemPhotos, getAllItems, saveItemWithPhoto } from '../itemStore'
 import { analyzeImage } from '../services/gemini'
 import { fileToDataUrl, resizeImage, rotateImage } from '../utils/imageUtils'
 import { calculateItemSameness } from '../utils/itemSameness'
@@ -32,8 +31,8 @@ const CapturePreview: React.FC = () => {
   const navigate = useNavigate()
   const location = useLocation()
   const locationState = (location.state as CaptureLocationState | null) || null
-  const existingItems = useLiveQuery(() => db.items.toArray(), [])
-  const existingItemPhotos = useLiveQuery(() => db.itemPhotos.toArray(), [])
+  const existingItems = useLiveQuery(() => getAllItems(), [])
+  const existingItemPhotos = useLiveQuery(() => getAllItemPhotos(), [])
   const { capturePhoto } = useCamera()
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [photoPreview, setPhotoPreview] = useState<string | null>(locationState?.photoPreview || null)
@@ -152,7 +151,7 @@ const CapturePreview: React.FC = () => {
       setIsEditingPhoto(true)
       const file = await capturePhoto()
       if (file) {
-        const photo = await resizeImage(file, THUMBNAIL_IMAGE_SIZE)
+        const photo = await resizeImage(file, MAX_IMAGE_SIZE)
         setEditingFormData((previousData) => (previousData ? { ...previousData, photo } : previousData))
       }
     } catch (error) {
@@ -225,6 +224,7 @@ const CapturePreview: React.FC = () => {
           purchaseDateInput: item.purchaseDateInput,
           purchasePrice: item.isPresent ? 0 : item.purchasePrice || 0,
           isPresent: item.isPresent === true,
+          detected: item.detected,
         }, item.croppedPhoto)
       }
       navigate('/')

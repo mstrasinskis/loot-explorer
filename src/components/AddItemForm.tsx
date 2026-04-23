@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
 import { useCamera } from '../hooks/useCamera';
 import { resizeImage, rotateImage } from '../utils/imageUtils';
-import { THUMBNAIL_IMAGE_SIZE } from '../constants';
+import { MAX_IMAGE_SIZE } from '../constants';
 import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, type ItemFormData } from './itemFormSchema';
 import ItemEditorForm from './ItemEditorForm';
 import BackLinkButton from './BackLinkButton';
@@ -38,7 +38,7 @@ const AddItemForm: React.FC = () => {
       setIsProcessing(true);
       const file = await capturePhoto();
       if (file) {
-        const base64 = await resizeImage(file, THUMBNAIL_IMAGE_SIZE);
+        const base64 = await resizeImage(file, MAX_IMAGE_SIZE);
         setFormData(prev => ({ ...prev, photo: base64 }));
       }
     } catch (error) {

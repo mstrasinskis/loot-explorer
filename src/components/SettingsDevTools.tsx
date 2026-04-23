@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { db, type Item, type ItemPhoto } from '../db'
-import { clearAllItemData } from '../itemStore'
+import { clearAllItemData, getAllItemPhotos, getAllItems } from '../itemStore'
 
 type SettingsDevToolsProps = {
   disabled?: boolean
@@ -30,16 +30,16 @@ const SettingsDevTools: React.FC<SettingsDevToolsProps> = ({ disabled = false, o
       setDevStatus('Duplicating items...')
       setIsDevProcessing(true)
 
-      const sourceItems = await db.items.toArray()
+      const sourceItems = await getAllItems()
       if (sourceItems.length === 0) {
         setDevStatus('No items to duplicate.')
         return
       }
-      const sourcePhotos = await db.itemPhotos.bulkGet(sourceItems.map((item) => item.id))
+      const sourcePhotos = await getAllItemPhotos()
       const photoByItemId = new Map(
         sourcePhotos
           .filter((photoRecord): photoRecord is ItemPhoto => photoRecord !== undefined)
-          .map((photoRecord) => [photoRecord.itemId, photoRecord.photo])
+          .map((photoRecord) => [photoRecord.itemId, photoRecord])
       )
 
       const duplicates: Item[] = []
@@ -56,11 +56,12 @@ const SettingsDevTools: React.FC<SettingsDevToolsProps> = ({ disabled = false, o
             creationTime: baseTime + offset,
             lastEditedTime: baseTime + offset,
           })
-          const photo = photoByItemId.get(sourceItem.id)
-          if (photo) {
+          const photoRecord = photoByItemId.get(sourceItem.id)
+          if (photoRecord) {
             duplicatePhotos.push({
               itemId: duplicatedId,
-              photo,
+              photo: photoRecord.photo,
+              thumbnail: photoRecord.thumbnail,
               updatedAt: baseTime + offset,
             })
           }

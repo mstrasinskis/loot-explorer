@@ -2,10 +2,16 @@ import { expect, test } from '@playwright/test';
 import { createItemManually } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../src/itemSize';
 import { expectNaturalImageSize, uploadRotatablePhoto } from './utils/photo-utils';
+import { getStoredItemPhotoById, putItemPhotoRecord, putLegacyItemWithoutDetected, waitForSaccusDbStores } from './utils/db-utils';
 
 const toTestIdPart = (value: string): string => (
   value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 );
+
+const createSvgDataUrl = (width: number, height: number, color: string): string => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${color}" /></svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+};
 
 test.describe('item management flows', () => {
   test('edits a created item and persists changed fields', async ({ page }) => {
@@ -217,7 +223,7 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId(`item-monthly-cost-${itemId}`)).toHaveCount(0);
   });
 
-  test('rotates the photo in the shared edit item form', async ({ page }) => {
+  test('regenerates the thumbnail when an item photo changes or rotates', async ({ page }) => {
     const item = {
       name: `Rotate Edit Target ${Date.now()}`,
       owner: 'me',
@@ -241,6 +247,19 @@ test.describe('item management flows', () => {
 
     const previewImage = page.getByTestId('edit-item-photo-preview');
     await expectNaturalImageSize(previewImage, 60, 30);
+    await expect(page.getByTestId('edit-item-save-button')).toBeEnabled();
+    await page.getByTestId('edit-item-save-button').click();
+    await expect(page).toHaveURL(/\/item\//);
+    await expectNaturalImageSize(page.getByTestId('item-detail-photo'), 60, 30);
+
+    const storedBeforeRotation = await getStoredItemPhotoById(page, itemId);
+    expect(typeof storedBeforeRotation?.photo).toBe('string');
+    expect(typeof storedBeforeRotation?.thumbnail).toBe('string');
+    const photoBeforeRotation = storedBeforeRotation?.photo;
+    const thumbnailBeforeRotation = storedBeforeRotation?.thumbnail;
+
+    await page.getByTestId('edit-item-link').click();
+    await expect(page.getByTestId('edit-item-form')).toBeVisible();
 
     await page.getByTestId('edit-item-rotate-left-button').click();
     await expectNaturalImageSize(previewImage, 30, 60);
@@ -248,6 +267,49 @@ test.describe('item management flows', () => {
 
     await page.getByTestId('edit-item-save-button').click();
     await expect(page).toHaveURL(/\/item\//);
-    await expectNaturalImageSize(page.locator('[data-test-id="item-detail-page"] img').first(), 30, 60);
+    await expectNaturalImageSize(page.getByTestId('item-detail-photo'), 30, 60);
+
+    const storedAfterRotation = await getStoredItemPhotoById(page, itemId);
+    expect(storedAfterRotation?.photo).not.toBe(photoBeforeRotation);
+    expect(storedAfterRotation?.thumbnail).not.toBe(thumbnailBeforeRotation);
+    expect(typeof storedAfterRotation?.thumbnail).toBe('string');
+  });
+
+  test('uses the thumbnail on home cards and full photo on detail pages', async ({ page }) => {
+    const now = Date.now();
+    const itemId = `legacy-photo-${now}`;
+    const photo = createSvgDataUrl(80, 40, '#ef4444');
+    const thumbnail = createSvgDataUrl(24, 24, '#2563eb');
+
+    await page.goto('/');
+    await waitForSaccusDbStores(page);
+    await putLegacyItemWithoutDetected(page, {
+      id: itemId,
+      creationTime: now,
+      lastEditedTime: now,
+      name: `Thumbnail Source Item ${now}`,
+      owner: 'me',
+      description: 'Legacy item used to verify image source selection.',
+      size: DEFAULT_ITEM_SIZE,
+      tags: ['thumbnail', 'detail'],
+      color: 'blue',
+      material: 'plastic',
+      purchaseDate: now,
+      purchaseDateInput: 'date',
+      purchasePrice: 12,
+      isPresent: false,
+      weight: 0.2,
+    });
+    await putItemPhotoRecord(page, {
+      itemId,
+      photo,
+      thumbnail,
+      updatedAt: now,
+    });
+    await page.reload();
+
+    await expect(page.getByTestId(`item-thumbnail-${itemId}`)).toHaveAttribute('src', thumbnail);
+    await page.getByTestId(`item-card-${itemId}`).click();
+    await expect(page.getByTestId('item-detail-photo')).toHaveAttribute('src', photo);
   });
 });

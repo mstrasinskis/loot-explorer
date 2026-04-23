@@ -52,6 +52,7 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
           >
             {itemPhoto ? (
               <img
+                data-test-id={`item-thumbnail-${item.id}`}
                 src={itemPhoto}
                 alt={item.name}
                 className="w-full h-full object-cover rounded-full group-hover:scale-105 transition-transform duration-500"
