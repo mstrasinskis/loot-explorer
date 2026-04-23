@@ -1,5 +1,5 @@
 import React from 'react'
-import { FunnelIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { AdjustmentsHorizontalIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { Item } from '../db'
 import { useHomeFiltersStore } from '../store'
 import {
@@ -57,6 +57,7 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
     deselectedSizes,
   })
   const isDrawerOpen = !isFiltersCollapsed
+  const hasActiveFilters = totalFilterCount > 0 && selectedFilterCount < totalFilterCount
 
   React.useEffect(() => {
     if (!isDrawerOpen) {
@@ -92,6 +93,7 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
       <button
         type="button"
         data-test-id="home-filters-toggle"
+        data-filters-active={hasActiveFilters ? 'true' : 'false'}
         aria-expanded={isDrawerOpen}
         aria-haspopup="dialog"
         aria-controls="home-filters-drawer"
@@ -99,13 +101,20 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
         onClick={() => setFiltersCollapsed(isDrawerOpen)}
         className={`inline-flex h-full items-center gap-2 rounded-2xl border px-3.5 py-3 text-sm font-semibold shadow-sm transition-colors ${
           isDrawerOpen
-            ? 'border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
+            ? hasActiveFilters
+              ? 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200'
+              : 'border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
+            : hasActiveFilters
+              ? 'border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-300 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-200 dark:hover:border-blue-800 dark:hover:bg-blue-950/70'
             : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-800'
         }`}
       >
-        <FunnelIcon className="h-4 w-4" aria-hidden="true" />
-        <span>Filters</span>
-        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-200">
+        <AdjustmentsHorizontalIcon className="h-4 w-4" aria-hidden="true" />
+        <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${
+          hasActiveFilters
+            ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/70 dark:text-blue-100'
+            : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-200'
+        }`}>
           {selectedFilterCount}/{totalFilterCount}
         </span>
       </button>

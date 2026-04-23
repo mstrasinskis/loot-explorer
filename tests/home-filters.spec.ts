@@ -53,8 +53,8 @@ test.describe('home item filters', () => {
     const searchInput = page.getByTestId('home-search-input')
 
     await expect(page.getByTestId('home-filters-section')).toBeVisible()
-    await expect(filterToggle).toContainText('Filters')
-    await expect(filterToggle).toHaveText(/Filters\s*\d+\/\d+/)
+    await expect(filterToggle).toHaveText(/\d+\/\d+/)
+    await expect(filterToggle).toHaveAttribute('data-filters-active', 'false')
     await expect(filterToggle).toHaveAttribute('aria-expanded', 'false')
     await expect(page.getByTestId('filters-summary')).toHaveText('All stuff 3/3')
 
@@ -80,6 +80,8 @@ test.describe('home item filters', () => {
     await page.getByTestId('filter-tag-work').click()
     await page.getByTestId('filter-tag-sport').click()
     await page.getByTestId('filter-tag-outdoor').click()
+    await expect(filterToggle).toHaveAttribute('data-filters-active', 'true')
+    await expect(filterToggle).toHaveClass(/text-blue-700/)
 
     await expect(page.getByTestId(/item-name-/).filter({ hasText: alphaName })).toHaveCount(1)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: betaName })).toHaveCount(0)
@@ -125,6 +127,7 @@ test.describe('home item filters', () => {
     await page.reload()
     await expect(page.getByTestId('home-filters-section')).toBeVisible()
     await expect(filterToggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(filterToggle).toHaveAttribute('data-filters-active', 'true')
     await expect(page.getByTestId(/item-name-/).filter({ hasText: alphaName })).toHaveCount(0)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: betaName })).toHaveCount(0)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: gammaName })).toHaveCount(1)
