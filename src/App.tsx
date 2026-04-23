@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom'
-import { ArrowUpIcon, CameraIcon, ComputerDesktopIcon, MoonIcon, PencilSquareIcon, SunIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
+import { ArrowUpIcon, CameraIcon, Cog6ToothIcon, ComputerDesktopIcon, MoonIcon, PencilSquareIcon, SunIcon } from '@heroicons/react/24/outline'
 import Settings from './components/Settings'
 import AddItemForm from './components/AddItemForm'
 import CapturePreview from './components/CapturePreview'
@@ -116,7 +116,7 @@ const Home = () => {
         aria-label="Settings"
         className="theme-button-secondary h-10 w-10 rounded-full border border-slate-200/70 shadow-sm transition-all active:scale-95 flex items-center justify-center dark:border-slate-700/70"
       >
-        <WrenchScrewdriverIcon className="h-5 w-5" aria-hidden="true" />
+        <Cog6ToothIcon className="h-5 w-5" aria-hidden="true" />
       </Link>
     </div>
   )
