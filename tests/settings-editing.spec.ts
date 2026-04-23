@@ -156,7 +156,6 @@ test.describe('settings editing flow', () => {
     const updatedLanguage = 'lv';
     const updatedModel = 'gemini-3-flash-preview';
     const updatedTheme = 'dark';
-    const updatedHomeViewMode = 'compact';
     const updatedSecretKey = `gemini-test-key-${Date.now()}`;
 
     await page.goto('/');
@@ -169,7 +168,6 @@ test.describe('settings editing flow', () => {
     await page.getByTestId('settings-language-select').selectOption(updatedLanguage);
     await page.getByTestId('settings-model-select').selectOption(updatedModel);
     await page.getByTestId('settings-theme-select').selectOption(updatedTheme);
-    await page.getByTestId('settings-home-view-select').selectOption(updatedHomeViewMode);
     await page.getByTestId('settings-secret-key-input').fill(updatedSecretKey);
 
     page.once('dialog', dialog => {
@@ -188,7 +186,6 @@ test.describe('settings editing flow', () => {
     await expect(page.getByTestId('settings-language-select')).toHaveValue(updatedLanguage);
     await expect(page.getByTestId('settings-model-select')).toHaveValue(updatedModel);
     await expect(page.getByTestId('settings-theme-select')).toHaveValue(updatedTheme);
-    await expect(page.getByTestId('settings-home-view-select')).toHaveValue(updatedHomeViewMode);
     await expect(page.getByTestId('settings-secret-key-input')).toHaveValue(updatedSecretKey);
   });
 
@@ -206,7 +203,6 @@ test.describe('settings editing flow', () => {
     await page.getByTestId('settings-language-select').selectOption(unsavedLanguage);
     await page.getByTestId('settings-model-select').selectOption('gemini-2.5-flash');
     await page.getByTestId('settings-theme-select').selectOption('dark');
-    await page.getByTestId('settings-home-view-select').selectOption('compact');
     await page.getByTestId('settings-secret-key-input').fill(unsavedSecretKey);
 
     await page.getByTestId('settings-back-home-link').click();
@@ -217,7 +213,6 @@ test.describe('settings editing flow', () => {
     await expect(page.getByTestId('settings-language-select')).toHaveValue('en');
     await expect(page.getByTestId('settings-model-select')).toHaveValue('gemini-3.1-flash-lite-preview');
     await expect(page.getByTestId('settings-theme-select')).toHaveValue('system');
-    await expect(page.getByTestId('settings-home-view-select')).toHaveValue('standard');
     await expect(page.getByTestId('settings-secret-key-input')).toHaveValue('');
   });
 

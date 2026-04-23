@@ -1,4 +1,5 @@
 import React from 'react'
+import { ArrowsPointingInIcon, ArrowsPointingOutIcon } from '@heroicons/react/24/outline'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { ItemPhoto } from '../db'
@@ -17,7 +18,6 @@ import {
   parseSearchQuery,
   sortHomeItems,
 } from './homeItemList/homeItemListUtils'
-import { useIsCompactViewport } from './homeItemList/useIsCompactViewport'
 
 type HomeItemListProps = {
   headerActions?: React.ReactNode
@@ -53,14 +53,14 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
     deselectedSizes,
   } = useHomeFiltersStore()
   const homeItemViewMode = useUserStore((state) => state.homeItemViewMode)
+  const setHomeItemViewMode = useUserStore((state) => state.setHomeItemViewMode)
   const sortCriterion = useUserStore((state) => state.homeSortCriterion)
   const sortDirection = useUserStore((state) => state.homeSortDirection)
   const setSortCriterion = useUserStore((state) => state.setHomeSortCriterion)
   const setSortDirection = useUserStore((state) => state.setHomeSortDirection)
-  const isCompactViewport = useIsCompactViewport()
   const resolvedHomeItemViewMode = React.useMemo(
-    () => resolveHomeItemViewMode(homeItemViewMode, isCompactViewport),
-    [homeItemViewMode, isCompactViewport]
+    () => resolveHomeItemViewMode(homeItemViewMode),
+    [homeItemViewMode]
   )
   const isCompactHomeView = resolvedHomeItemViewMode === 'compact'
   const photoByItemId = React.useMemo(
@@ -106,6 +106,10 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
     return sortHomeItems(searchFilteredItems, monthlyCostById, sortCriterion, sortDirection)
   }, [searchFilteredItems, monthlyCostById, sortCriterion, sortDirection])
 
+  const handleToggleHomeViewMode = () => {
+    setHomeItemViewMode(isCompactHomeView ? 'standard' : 'compact')
+  }
+
   return (
     <section data-test-id="home-item-list" data-home-view-mode={resolvedHomeItemViewMode}>
       <nav
@@ -140,12 +144,30 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
             </span>
           </div>
 
-          <HomeSortControls
-            sortCriterion={sortCriterion}
-            sortDirection={sortDirection}
-            onSortCriterionChange={setSortCriterion}
-            onSortDirectionToggle={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}
-          />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-test-id="home-view-mode-toggle"
+              data-home-view-mode={resolvedHomeItemViewMode}
+              aria-label={`Home item view: ${isCompactHomeView ? 'compact' : 'standard'}. Click to switch view.`}
+              title={`Home item view: ${isCompactHomeView ? 'Compact' : 'Standard'}`}
+              onClick={handleToggleHomeViewMode}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              {isCompactHomeView ? (
+                <ArrowsPointingOutIcon className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <ArrowsPointingInIcon className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+
+            <HomeSortControls
+              sortCriterion={sortCriterion}
+              sortDirection={sortDirection}
+              onSortCriterionChange={setSortCriterion}
+              onSortDirectionToggle={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}
+            />
+          </div>
         </div>
 
         <div className={isCompactHomeView

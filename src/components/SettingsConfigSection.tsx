@@ -1,7 +1,6 @@
 import React, { useState } from 'react'
 import { useUserStore } from '../store'
 import { GEMINI_RECOGNITION_MODELS, type RecognitionModel } from '../aiModels'
-import { HOME_ITEM_VIEW_MODES, type HomeItemViewMode } from '../homeItemViewMode'
 import { THEME_MODE_OPTIONS, type ThemeMode } from '../themeMode'
 
 const SettingsConfigSection: React.FC = () => {
@@ -9,18 +8,15 @@ const SettingsConfigSection: React.FC = () => {
     secretKey,
     language,
     recognitionModel,
-    homeItemViewMode,
     themeMode,
     setSecretKey,
     setLanguage,
     setRecognitionModel,
-    setHomeItemViewMode,
     setThemeMode,
   } = useUserStore()
   const [localLanguage, setLocalLanguage] = useState(language)
   const [localKey, setLocalKey] = useState(secretKey)
   const [localRecognitionModel, setLocalRecognitionModel] = useState<RecognitionModel>(recognitionModel)
-  const [localHomeItemViewMode, setLocalHomeItemViewMode] = useState<HomeItemViewMode>(homeItemViewMode)
   const [localThemeMode, setLocalThemeMode] = useState<ThemeMode>(themeMode)
 
   const handleSave = (event: React.FormEvent) => {
@@ -28,7 +24,6 @@ const SettingsConfigSection: React.FC = () => {
     setLanguage(localLanguage)
     setSecretKey(localKey)
     setRecognitionModel(localRecognitionModel)
-    setHomeItemViewMode(localHomeItemViewMode)
     setThemeMode(localThemeMode)
     alert('Settings saved!')
   }
@@ -81,25 +76,6 @@ const SettingsConfigSection: React.FC = () => {
         </select>
         <p className='mt-1 text-xs text-gray-500 dark:text-slate-400'>
           System follows your device appearance. Light and dark override it for the app.
-        </p>
-      </div>
-
-      <div>
-        <label className='block text-sm font-medium text-gray-700 dark:text-slate-300'>Home Item View</label>
-        <select
-          value={localHomeItemViewMode}
-          onChange={(event) => setLocalHomeItemViewMode(event.target.value as HomeItemViewMode)}
-          data-test-id='settings-home-view-select'
-          className='theme-input mt-1 block w-full rounded-md p-2 sm:text-sm'
-        >
-          {HOME_ITEM_VIEW_MODES.map((mode) => (
-            <option key={mode.value} value={mode.value}>
-              {mode.label}
-            </option>
-          ))}
-        </select>
-        <p className='mt-1 text-xs text-gray-500 dark:text-slate-400'>
-          Compact shows only photo, color, and name. Auto uses compact on small screens and standard on larger screens.
         </p>
       </div>
 

@@ -43,7 +43,19 @@ export const useUserStore = create<UserState>()(
     }),
     {
       name: 'user-storage',
+      version: 2,
       storage: createJSONStorage(() => localStorage),
+      migrate: (persistedState) => {
+        const state = persistedState as Partial<UserState> | undefined
+        const rawHomeItemViewMode = (persistedState as { homeItemViewMode?: unknown } | undefined)?.homeItemViewMode
+
+        return {
+          ...state,
+          homeItemViewMode: rawHomeItemViewMode === 'auto'
+            ? DEFAULT_HOME_ITEM_VIEW_MODE
+            : state?.homeItemViewMode ?? DEFAULT_HOME_ITEM_VIEW_MODE,
+        }
+      },
     }
   )
 )
