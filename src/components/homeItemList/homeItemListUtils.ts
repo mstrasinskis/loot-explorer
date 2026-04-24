@@ -14,7 +14,7 @@ export type ParsedSearchQuery = {
   excludeTerms: string[]
 }
 
-export type SortCriterion = 'purchaseDate' | 'price' | 'realMonthlyPrice' | 'weight'
+export type SortCriterion = 'purchaseDate' | 'price' | 'realMonthlyPrice' | 'costPerUse' | 'weight'
 export type SortDirection = 'asc' | 'desc'
 
 const HOME_THUMBNAIL_SCALE_BY_SIZE: Record<ItemSize, number> = {
@@ -201,6 +201,7 @@ export const createCostPerUseById = (items: Item[]): Map<string, number> => {
 export const sortHomeItems = (
   items: Item[],
   monthlyCostById: ReadonlyMap<string, number>,
+  costPerUseById: ReadonlyMap<string, number>,
   sortCriterion: SortCriterion,
   sortDirection: SortDirection,
 ): Item[] => {
@@ -209,6 +210,8 @@ export const sortHomeItems = (
   sorted.sort((left, right) => {
     const leftMonthlyCost = monthlyCostById.get(left.id) ?? 0
     const rightMonthlyCost = monthlyCostById.get(right.id) ?? 0
+    const leftCostPerUse = costPerUseById.get(left.id) ?? 0
+    const rightCostPerUse = costPerUseById.get(right.id) ?? 0
 
     const leftWeight = typeof left.weight === 'number' && Number.isFinite(left.weight)
       ? left.weight
@@ -228,6 +231,9 @@ export const sortHomeItems = (
       case 'realMonthlyPrice':
         primaryComparison = compareNumbers(leftMonthlyCost, rightMonthlyCost)
         break
+      case 'costPerUse':
+        primaryComparison = compareNumbers(leftCostPerUse, rightCostPerUse)
+        break
       case 'weight':
         primaryComparison = compareNumbers(leftWeight, rightWeight)
         break
@@ -243,6 +249,7 @@ export const sortHomeItems = (
     switch (sortCriterion) {
       case 'price':
       case 'realMonthlyPrice':
+      case 'costPerUse':
         tieBreakerComparison = compareNumbers(right.purchaseDate, left.purchaseDate)
         break
       case 'weight':

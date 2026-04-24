@@ -107,8 +107,8 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
   }, [searchFilteredItems])
 
   const sortedItems = React.useMemo(() => {
-    return sortHomeItems(searchFilteredItems, monthlyCostById, sortCriterion, sortDirection)
-  }, [searchFilteredItems, monthlyCostById, sortCriterion, sortDirection])
+    return sortHomeItems(searchFilteredItems, monthlyCostById, costPerUseById, sortCriterion, sortDirection)
+  }, [searchFilteredItems, monthlyCostById, costPerUseById, sortCriterion, sortDirection])
 
   const handleToggleHomeViewMode = () => {
     setHomeItemViewMode(isCompactHomeView ? 'standard' : 'compact')

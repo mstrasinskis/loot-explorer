@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { createItemManually } from './utils/item-utils'
 import { DEFAULT_ITEM_SIZE } from '../src/itemSize'
 
 const getVisibleItemNames = async (page: Page): Promise<string[]> => {
@@ -209,6 +210,95 @@ test.describe('home item sorting', () => {
       alphaName,
       epsilonName,
       gammaName,
+    ])
+  })
+
+  test('sorts by cost per use in both directions', async ({ page }) => {
+    const stamp = Date.now()
+    const alphaName = `CPU Alpha ${stamp}`
+    const betaName = `CPU Beta ${stamp}`
+    const gammaName = `CPU Gamma ${stamp}`
+    const deltaName = `CPU Delta ${stamp}`
+    const epsilonName = `CPU Epsilon ${stamp}`
+
+    await createItemManually(page, {
+      name: alphaName,
+      size: DEFAULT_ITEM_SIZE,
+      tags: 'sort,cpu,alpha',
+      color: 'black',
+      material: 'metal',
+      purchaseDate: '2026-01-01',
+      purchasePrice: '100',
+      annualUsageFrequency: 1,
+      weight: '1',
+    })
+
+    await createItemManually(page, {
+      name: betaName,
+      size: DEFAULT_ITEM_SIZE,
+      tags: 'sort,cpu,beta',
+      color: 'black',
+      material: 'metal',
+      purchaseDate: '2026-01-01',
+      purchasePrice: '40',
+      annualUsageFrequency: 7,
+      weight: '1',
+    })
+
+    await createItemManually(page, {
+      name: gammaName,
+      size: DEFAULT_ITEM_SIZE,
+      tags: 'sort,cpu,gamma',
+      color: 'black',
+      material: 'metal',
+      purchaseDate: '2026-01-01',
+      purchasePrice: '20',
+      annualUsageFrequency: 30.44,
+      weight: '1',
+    })
+
+    await createItemManually(page, {
+      name: deltaName,
+      size: DEFAULT_ITEM_SIZE,
+      tags: 'sort,cpu,delta',
+      color: 'black',
+      material: 'metal',
+      purchaseDate: '2026-01-01',
+      purchasePrice: '5',
+      annualUsageFrequency: 182.63,
+      weight: '1',
+    })
+
+    await createItemManually(page, {
+      name: epsilonName,
+      size: DEFAULT_ITEM_SIZE,
+      tags: 'sort,cpu,epsilon',
+      color: 'black',
+      material: 'metal',
+      purchaseDate: '2026-01-01',
+      purchasePrice: '50',
+      annualUsageFrequency: 487,
+      weight: '1',
+    })
+
+    await page.getByTestId('home-sort-select').selectOption('costPerUse')
+
+    await setSortDirection(page, 'asc')
+    await expect.poll(() => getVisibleItemNames(page)).toEqual([
+      alphaName,
+      betaName,
+      gammaName,
+      deltaName,
+      epsilonName,
+    ])
+
+    await setSortDirection(page, 'desc')
+    await expect.poll(() => getVisibleItemNames(page)).toEqual([
+      epsilonName,
+      deltaName,
+      gammaName,
+      betaName,
+      alphaName,
     ])
   })
 })
