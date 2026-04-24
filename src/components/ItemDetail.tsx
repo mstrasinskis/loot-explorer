@@ -2,7 +2,7 @@ import React from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getAnnualUsageFrequencyLabel } from '../annualUsageFrequency';
-import { calculateRealMonthlyCost } from '../utils/itemCostUtils';
+import { calculateCostPerUse, calculateRealMonthlyCost } from '../utils/itemCostUtils';
 import ColorSwatch from './ColorSwatch';
 import { getItemSizeDisplayName } from '../itemSize';
 import ItemTagChip from './ItemTagChip';
@@ -31,6 +31,12 @@ const ItemDetail: React.FC = () => {
 
   const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);
   const realMonthlyCost = calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate, annualUpkeep);
+  const costPerUse = calculateCostPerUse(
+    item.purchasePrice || 0,
+    item.purchaseDate,
+    annualUpkeep,
+    item.annualUsageFrequency,
+  );
 
   return (
     <div data-test-id="item-detail-page" className="max-w-4xl mx-auto p-4 md:p-8 space-y-8">
@@ -122,6 +128,7 @@ const ItemDetail: React.FC = () => {
               <DetailField label="Annual Upkeep" value={`$${annualUpkeep.toFixed(2)}/yr`} testId="item-detail-annual-upkeep" />
               <DetailField label="Usage Frequency" value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} testId="item-detail-annual-usage-frequency" />
               <DetailField label="Purchase Date" value={new Date(item.purchaseDate).toLocaleDateString()} testId="item-detail-purchase-date" />
+              <DetailField label="Cost Per Use" value={`$${costPerUse.toFixed(2)}/use`} testId="item-detail-cost-per-use" />
             </div>
 
             {(!item.isPresent || annualUpkeep > 0) && (

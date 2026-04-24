@@ -1,0 +1,43 @@
+import { expect, test } from '@playwright/test'
+import { DEFAULT_ANNUAL_USAGE_FREQUENCY } from '../src/annualUsageFrequency'
+import { calculateCostPerUse } from '../src/utils/itemCostUtils'
+
+const MILLISECONDS_IN_DAY = 24 * 60 * 60 * 1000
+
+test.describe('item cost utils', () => {
+  test('calculates cost per use from purchase price, upkeep, years owned, and annual usage count', () => {
+    const now = 365.25 * MILLISECONDS_IN_DAY
+
+    const costPerUse = calculateCostPerUse(
+      120,
+      0,
+      24,
+      7,
+      now,
+    )
+
+    const expectedCostPerUse = (120 + 24) / (365.25 / 7)
+    expect(costPerUse).toBeCloseTo(expectedCostPerUse, 8)
+  })
+
+  test('uses the minimum one-month ownership window and falls back to the default annual usage frequency', () => {
+    const now = 10 * MILLISECONDS_IN_DAY
+    const purchaseDate = 11 * MILLISECONDS_IN_DAY
+
+    const costPerUse = calculateCostPerUse(
+      120,
+      purchaseDate,
+      24,
+      999,
+      now,
+    )
+
+    const expectedYearsOwned = 1 / 12
+    const expectedAnnualUsageCount = 365.25 / DEFAULT_ANNUAL_USAGE_FREQUENCY
+    const expectedCostPerUse = (
+      120 + 24 * expectedYearsOwned
+    ) / (expectedAnnualUsageCount * expectedYearsOwned)
+
+    expect(costPerUse).toBeCloseTo(expectedCostPerUse, 8)
+  })
+})

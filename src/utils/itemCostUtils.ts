@@ -1,6 +1,10 @@
+import { DEFAULT_ANNUAL_USAGE_FREQUENCY, normalizeAnnualUsageFrequency } from '../annualUsageFrequency'
+
 const MILLISECONDS_IN_DAY = 24 * 60 * 60 * 1000
 const AVERAGE_DAYS_IN_MONTH = 30.4375
+const AVERAGE_DAYS_IN_YEAR = 365.25
 const MIN_MONTHS_OWNED = 1
+const MIN_YEARS_OWNED = MIN_MONTHS_OWNED / 12
 
 const sanitizeFiniteNumber = (value: number, fallback: number): number => {
   return Number.isFinite(value) ? value : fallback
@@ -38,4 +42,42 @@ export const calculateRealMonthlyCost = (
   const monthsOwned = calculateMonthsOwned(purchaseDate, now)
 
   return safePrice / monthsOwned + safeAnnualUpkeep / 12
+}
+
+const calculateYearsOwned = (purchaseDate: number, now: number = Date.now()): number => {
+  const safeNow = sanitizeFiniteNumber(now, Date.now())
+  const safePurchaseDate = sanitizeFiniteNumber(purchaseDate, safeNow)
+  const millisecondsOwned = safeNow - safePurchaseDate
+
+  if (millisecondsOwned <= 0) {
+    return MIN_YEARS_OWNED
+  }
+
+  const yearsOwned = millisecondsOwned / (AVERAGE_DAYS_IN_YEAR * MILLISECONDS_IN_DAY)
+  return Math.max(MIN_YEARS_OWNED, yearsOwned)
+}
+
+const calculateAnnualUsageCount = (annualUsageFrequency: number): number => {
+  const normalizedAnnualUsageFrequency = normalizeAnnualUsageFrequency(
+    annualUsageFrequency,
+    DEFAULT_ANNUAL_USAGE_FREQUENCY,
+  )
+
+  return AVERAGE_DAYS_IN_YEAR / normalizedAnnualUsageFrequency
+}
+
+export const calculateCostPerUse = (
+  purchasePrice: number,
+  purchaseDate: number,
+  annualUpkeep: number = 0,
+  annualUsageFrequency: number = DEFAULT_ANNUAL_USAGE_FREQUENCY,
+  now: number = Date.now()
+): number => {
+  const safePrice = Math.max(0, sanitizeFiniteNumber(purchasePrice, 0))
+  const safeAnnualUpkeep = normalizeAnnualUpkeep(annualUpkeep)
+  const yearsOwned = calculateYearsOwned(purchaseDate, now)
+  const annualUsageCount = calculateAnnualUsageCount(annualUsageFrequency)
+  const totalUses = annualUsageCount * yearsOwned
+
+  return (safePrice + safeAnnualUpkeep * yearsOwned) / totalUses
 }

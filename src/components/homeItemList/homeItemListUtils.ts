@@ -3,7 +3,7 @@ import type { Item } from '../../db'
 import { ITEM_SIZES, getItemSizeSearchTerms, type ItemSize } from '../../itemSize'
 import { normalizeItemColor } from '../../itemColor'
 import { PRESENT_SEARCH_TEXT } from '../../itemPresent'
-import { calculateRealMonthlyCost, normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
+import { calculateCostPerUse, calculateRealMonthlyCost, normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
 
 export const normalizeFilterValue = (value: string): string => value.trim().toLowerCase()
 
@@ -180,6 +180,20 @@ export const createMonthlyCostById = (items: Item[]): Map<string, number> => {
     items.map((item) => [
       item.id,
       calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate, normalizeAnnualUpkeep(item.annualUpkeep)),
+    ])
+  )
+}
+
+export const createCostPerUseById = (items: Item[]): Map<string, number> => {
+  return new Map(
+    items.map((item) => [
+      item.id,
+      calculateCostPerUse(
+        item.purchasePrice || 0,
+        item.purchaseDate,
+        normalizeAnnualUpkeep(item.annualUpkeep),
+        item.annualUsageFrequency,
+      ),
     ])
   )
 }

@@ -11,6 +11,7 @@ import HomeItemCard from './homeItemList/HomeItemCard'
 import HomeSearchBar from './homeItemList/HomeSearchBar'
 import HomeSortControls from './homeItemList/HomeSortControls'
 import {
+  createCostPerUseById,
   createMonthlyCostById,
   filterHomeItems,
   filterHomeItemsBySearch,
@@ -101,6 +102,9 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
   const monthlyCostById = React.useMemo(() => {
     return createMonthlyCostById(searchFilteredItems)
   }, [searchFilteredItems])
+  const costPerUseById = React.useMemo(() => {
+    return createCostPerUseById(searchFilteredItems)
+  }, [searchFilteredItems])
 
   const sortedItems = React.useMemo(() => {
     return sortHomeItems(searchFilteredItems, monthlyCostById, sortCriterion, sortDirection)
@@ -190,6 +194,7 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
               itemPhoto={photoByItemId.get(item.id)}
               isCompactHomeView={isCompactHomeView}
               realMonthlyCost={monthlyCostById.get(item.id) ?? 0}
+              costPerUse={costPerUseById.get(item.id) ?? 0}
               onOpen={(id) => navigate(`/item/${id}`)}
               onDelete={(id) => {
                 if (confirm('Delete this item?')) {

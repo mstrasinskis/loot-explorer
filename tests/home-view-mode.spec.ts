@@ -33,6 +33,7 @@ test.describe('home item view mode', () => {
     await expect(page.locator('[data-test-id^="item-weight-"]')).toHaveCount(0)
     await expect(page.locator('[data-test-id^="item-price-"]')).toHaveCount(0)
     await expect(page.locator('[data-test-id^="item-monthly-cost-"]')).toHaveCount(0)
+    await expect(page.locator('[data-test-id^="item-cost-per-use-"]')).toHaveCount(0)
   })
 
   test('persists toggled home item view mode across reloads and can switch back', async ({ page }) => {
@@ -69,5 +70,6 @@ test.describe('home item view mode', () => {
     await expect(page.locator('[data-test-id^="item-weight-"]')).toHaveCount(1)
     await expect(page.locator('[data-test-id^="item-price-"]')).toHaveCount(1)
     await expect(page.locator('[data-test-id^="item-monthly-cost-"]')).toHaveCount(1)
+    await expect(page.locator('[data-test-id^="item-cost-per-use-"]')).toHaveCount(1)
   })
 })

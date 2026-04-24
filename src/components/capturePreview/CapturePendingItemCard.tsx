@@ -1,5 +1,6 @@
 import type React from 'react'
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency'
+import { calculateCostPerUse, normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
 import AnnualUsageFrequencyField from '../AnnualUsageFrequencyField'
 import ColorSwatch from '../ColorSwatch'
 import ItemTagChip from '../ItemTagChip'
@@ -30,6 +31,13 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
   onToggleIgnore,
   onUpdateItem,
 }) => {
+  const costPerUse = calculateCostPerUse(
+    item.purchasePrice || 0,
+    item.purchaseDate,
+    normalizeAnnualUpkeep(item.annualUpkeep),
+    item.annualUsageFrequency,
+  )
+
   return (
     <div
       onClick={() => onOpenEditor(item)}
@@ -147,6 +155,12 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
               testIdPrefix={`capture-item-${index + 1}-purchase-date`}
               variant="inline"
             />
+            <p
+              data-test-id={`capture-item-cost-per-use-${index + 1}`}
+              className="text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+            >
+              Cost per use: ${costPerUse.toFixed(2)}/use
+            </p>
           </div>
         )}
         <div className="mb-2 flex flex-wrap gap-1">
