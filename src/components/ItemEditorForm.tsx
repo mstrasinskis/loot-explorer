@@ -1,4 +1,6 @@
 import React from 'react';
+import { normalizeAnnualUsageFrequency } from '../annualUsageFrequency';
+import AnnualUsageFrequencyField from './AnnualUsageFrequencyField';
 import { ITEM_MATERIALS, ITEM_SIZE_OPTIONS, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
 import ColorDotSelector from './ColorDotSelector';
 import ItemPhotoField from './ItemPhotoField';
@@ -272,6 +274,15 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
             onChange={e => onChange({ annualUpkeep: e.target.value })}
             data-test-id={`${testIdPrefix}-annual-upkeep-input`}
             className="theme-input-soft w-full rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
+          />
+        </div>
+        <div>
+          <AnnualUsageFrequencyField
+            value={normalizeAnnualUsageFrequency(formData.annualUsageFrequency)}
+            onChange={(annualUsageFrequency) => onChange({ annualUsageFrequency })}
+            testIdPrefix={`${testIdPrefix}-annual-usage-frequency`}
+            control="slider"
+            variant="soft"
           />
         </div>
         <div>

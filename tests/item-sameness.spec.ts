@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { DEFAULT_ANNUAL_USAGE_FREQUENCY } from '../src/annualUsageFrequency'
 import type { Item } from '../src/db'
 import { calculateItemSameness, ITEM_SAMENESS_RULES } from '../src/utils/itemSameness'
 
@@ -18,6 +19,8 @@ const createItem = (overrides: Partial<Item> = {}): Item => ({
   purchaseDate: 1_700_000_000_000,
   purchaseDateInput: 'date',
   purchasePrice: 80,
+  annualUpkeep: 0,
+  annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
   isPresent: false,
   weight: 0.3,
   ...overrides,

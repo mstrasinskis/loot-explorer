@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type { RecognitionModel } from './aiModels'
+import { normalizeAnnualUsageFrequency, type AnnualUsageFrequency } from './annualUsageFrequency'
 import type { ItemSize } from './itemSize'
 import {
   LEGACY_PURCHASE_DATE_INPUT,
@@ -22,6 +23,7 @@ export interface Item {
   purchaseDateInput: PurchaseDateInput
   purchasePrice: number
   annualUpkeep: number
+  annualUsageFrequency: AnnualUsageFrequency
   isPresent: boolean
   weight?: number
   thumbnail?: string
@@ -123,6 +125,16 @@ db.version(11).stores({
 }).upgrade(async (transaction) => {
   await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
     item.annualUpkeep = 0
+  })
+})
+
+db.version(12).stores({
+  items: 'id, name, creationTime, owner',
+  itemPhotos: 'itemId, updatedAt',
+  'ai-requests': '++id, timestamp, type',
+}).upgrade(async (transaction) => {
+  await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
+    item.annualUsageFrequency = normalizeAnnualUsageFrequency(item.annualUsageFrequency)
   })
 })
 

@@ -1,3 +1,4 @@
+import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency'
 import type { Item } from '../../db'
 import { ITEM_SIZES, getItemSizeSearchTerms, type ItemSize } from '../../itemSize'
 import { normalizeItemColor } from '../../itemColor'
@@ -65,6 +66,7 @@ const buildItemSearchText = (item: Item): string => {
     item.tags.join(' '),
     normalizeItemColor(item.color),
     item.material,
+    getAnnualUsageFrequencyLabel(item.annualUsageFrequency),
     localizedPurchasePrice,
     localizedAnnualUpkeep,
     localizedWeight,

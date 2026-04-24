@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { v4 as uuidv4 } from 'uuid';
+import { DEFAULT_ANNUAL_USAGE_FREQUENCY } from '../annualUsageFrequency';
 import { useCamera } from '../hooks/useCamera';
 import { resizeImage, rotateImage } from '../utils/imageUtils';
 import { MAX_IMAGE_SIZE } from '../constants';
@@ -31,6 +32,7 @@ const AddItemForm: React.FC = () => {
     purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
     purchasePrice: '0',
     annualUpkeep: '0',
+    annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
     isPresent: false,
     weight: '',
     photo: ''
@@ -94,6 +96,7 @@ const AddItemForm: React.FC = () => {
         purchaseDateInput: formData.purchaseDateInput,
         purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
         annualUpkeep: normalizeAnnualUpkeep(Number(formData.annualUpkeep)),
+        annualUsageFrequency: formData.annualUsageFrequency,
         isPresent: formData.isPresent,
         weight: parseFloat(formData.weight) || undefined
       }, formData.photo);

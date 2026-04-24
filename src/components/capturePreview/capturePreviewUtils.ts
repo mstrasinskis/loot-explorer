@@ -1,5 +1,9 @@
 import type React from 'react'
 import { v4 as uuidv4 } from 'uuid'
+import {
+  DEFAULT_ANNUAL_USAGE_FREQUENCY,
+  normalizeAnnualUsageFrequency,
+} from '../../annualUsageFrequency'
 import type { Item } from '../../db'
 import {
   DEFAULT_PURCHASE_DATE_INPUT,
@@ -74,6 +78,7 @@ export const getNormalizedFormValues = (formData: ItemFormData) => ({
   purchaseDateInput: formData.purchaseDateInput,
   purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
   annualUpkeep: normalizeAnnualUpkeep(Number(formData.annualUpkeep)),
+  annualUsageFrequency: normalizeAnnualUsageFrequency(formData.annualUsageFrequency),
   isPresent: formData.isPresent,
   weight: parseFloat(formData.weight) || undefined,
 })
@@ -122,6 +127,7 @@ export const toComparableItem = (item: PendingItem): Item => ({
   purchaseDateInput: item.purchaseDateInput,
   purchasePrice: item.purchasePrice || 0,
   annualUpkeep: item.annualUpkeep,
+  annualUsageFrequency: item.annualUsageFrequency,
   isPresent: item.isPresent === true,
   weight: item.weight,
   detected: item.detected,
@@ -204,6 +210,7 @@ export const buildPendingItems = async (
         purchaseDate: Date.now(),
         purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
         annualUpkeep: 0,
+        annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
         isPresent: false,
         ignored: false,
         detected: createDetectedSnapshot({
@@ -213,6 +220,7 @@ export const buildPendingItems = async (
           purchaseDate: 0,
           purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
           annualUpkeep: 0,
+          annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
           isPresent: false,
           thumbnail: undefined,
           ...itemValues,
@@ -234,6 +242,7 @@ export const toEditingFormData = (item: PendingItem): ItemFormData => ({
   purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
   purchasePrice: (item.purchasePrice || 0).toString(),
   annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep).toString(),
+  annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
   isPresent: item.isPresent === true,
   weight: item.weight?.toString() || '',
   photo: item.croppedPhoto,

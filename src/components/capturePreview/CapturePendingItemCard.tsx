@@ -1,4 +1,6 @@
 import type React from 'react'
+import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency'
+import AnnualUsageFrequencyField from '../AnnualUsageFrequencyField'
 import ColorSwatch from '../ColorSwatch'
 import ItemTagChip from '../ItemTagChip'
 import PresentBadge from '../PresentBadge'
@@ -119,6 +121,15 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
                 />
               )}
             </label>
+            <AnnualUsageFrequencyField
+              value={item.annualUsageFrequency}
+              onChange={(annualUsageFrequency) => {
+                onUpdateItem(item.id, { annualUsageFrequency })
+              }}
+              testIdPrefix={`capture-item-annual-usage-frequency-${index + 1}`}
+              control="select"
+              variant="inline"
+            />
             <PurchaseDateField
               purchaseDateInput={item.purchaseDateInput}
               purchaseDate={toDateInputValue(item.purchaseDate)}
@@ -148,6 +159,7 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
             <span className="rounded-md bg-slate-50 px-2 py-1 dark:bg-slate-800">size {getItemSizeDisplayName(item.size)}</span>
             <span className="rounded-md bg-slate-50 px-2 py-1 dark:bg-slate-800">{item.material}</span>
             <span className="rounded-md bg-slate-50 px-2 py-1 dark:bg-slate-800">{item.weight ? `${item.weight} kg` : 'N/A'}</span>
+            <span className="rounded-md bg-slate-50 px-2 py-1 dark:bg-slate-800">{getAnnualUsageFrequencyLabel(item.annualUsageFrequency)}</span>
           </div>
         )}
         {!item.ignored && similarItems.length > 0 && (

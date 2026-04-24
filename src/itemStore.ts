@@ -1,4 +1,5 @@
 import { db, type Item, type ItemDetectedFields, type ItemPhoto } from './db'
+import { normalizeAnnualUsageFrequency } from './annualUsageFrequency'
 import { THUMBNAIL_IMAGE_SIZE } from './constants'
 import { normalizeItemIsPresent, normalizeItemPurchasePrice } from './itemPresent'
 import { getDetectedItemOwner, getStoredItemOwner } from './itemOwner'
@@ -43,6 +44,7 @@ const normalizeItem = (item: CompleteItemInput): Item => {
     purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
     purchasePrice: normalizeItemPurchasePrice(item.purchasePrice, isPresent),
     annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
+    annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
   }
 }
 

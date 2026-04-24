@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { getAnnualUsageFrequencyLabel } from '../src/annualUsageFrequency';
 import { createItemManually } from './utils/item-utils';
+import { setAnnualUsageFrequency } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../src/itemSize';
 import { expectNaturalImageSize, uploadRotatablePhoto } from './utils/photo-utils';
 import { getStoredItemById, getStoredItemPhotoById, putItemPhotoRecord, putStoredItem, waitForSaccusDbStores } from './utils/db-utils';
@@ -46,6 +48,7 @@ test.describe('item management flows', () => {
       purchaseDate: '2026-03-05',
       purchasePrice: '149.90',
       annualUpkeep: '36',
+      annualUsageFrequency: 7,
       weight: '1.35',
     };
 
@@ -68,6 +71,7 @@ test.describe('item management flows', () => {
     await page.getByTestId('edit-item-purchase-date-input').fill(edited.purchaseDate);
     await page.getByTestId('edit-item-price-input').fill(edited.purchasePrice);
     await page.getByTestId('edit-item-annual-upkeep-input').fill(edited.annualUpkeep);
+    await setAnnualUsageFrequency(page, 'edit-item-annual-usage-frequency-slider', edited.annualUsageFrequency);
     await page.getByTestId('edit-item-weight-input').fill(edited.weight);
     await page.getByTestId('edit-item-save-button').click();
 
@@ -81,9 +85,13 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('item-detail-weight')).toHaveText(`${Number(edited.weight)} kg`);
     await expect(page.getByTestId('item-detail-price')).toHaveText(`$${Number(edited.purchasePrice).toFixed(2)}`);
     await expect(page.getByTestId('item-detail-annual-upkeep')).toHaveText(`$${Number(edited.annualUpkeep).toFixed(2)}/yr`);
+    await expect(page.getByTestId('item-detail-annual-usage-frequency')).toHaveText(
+      getAnnualUsageFrequencyLabel(edited.annualUsageFrequency),
+    );
 
     const storedEditedItem = await getStoredItemById(page, itemId);
     expect(storedEditedItem?.annualUpkeep).toBe(Number(edited.annualUpkeep));
+    expect(storedEditedItem?.annualUsageFrequency).toBe(edited.annualUsageFrequency);
 
     await page.getByTestId('edit-item-link').click();
     await expect(page.getByTestId('edit-item-owner-not-me-toggle')).toHaveAttribute('aria-pressed', 'true');
@@ -91,6 +99,9 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('edit-item-description-input')).toHaveValue(edited.description);
     await expect(page.getByTestId('edit-item-size-select')).toHaveValue(edited.size);
     await expect(page.getByTestId('edit-item-annual-upkeep-input')).toHaveValue(edited.annualUpkeep);
+    await expect(page.getByTestId('edit-item-annual-usage-frequency-label')).toHaveText(
+      getAnnualUsageFrequencyLabel(edited.annualUsageFrequency),
+    );
     await page.getByTestId('edit-item-back-link').click();
 
     await page.goto('/');

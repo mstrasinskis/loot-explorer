@@ -15,6 +15,7 @@ type StoredItemInput = {
   purchaseDateInput: string
   purchasePrice: number
   annualUpkeep?: number
+  annualUsageFrequency?: number
   isPresent: boolean
   weight?: number
   thumbnail?: string

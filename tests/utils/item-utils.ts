@@ -1,4 +1,10 @@
 import { expect, Page } from '@playwright/test';
+import {
+  ANNUAL_USAGE_FREQUENCY_OPTIONS,
+  DEFAULT_ANNUAL_USAGE_FREQUENCY,
+  getAnnualUsageFrequencyLabel,
+  type AnnualUsageFrequency,
+} from '../../src/annualUsageFrequency';
 import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../../src/itemSize';
 import { OWNED_FOR_PRESET_DEFINITIONS, type OwnedForPreset, type PurchaseDateInput } from '../../src/itemPurchaseDate';
 
@@ -15,6 +21,7 @@ export type ItemInput = {
   ownedForPreset?: OwnedForPreset;
   purchasePrice: string;
   annualUpkeep?: string;
+  annualUsageFrequency?: AnnualUsageFrequency;
   isPresent?: boolean;
   weight: string;
   expectedHomeViewMode?: 'standard' | 'compact';
@@ -38,8 +45,29 @@ const setOwnedForPreset = async (page: Page, testId: string, preset: OwnedForPre
   }, presetIndex)
 }
 
+export const setAnnualUsageFrequency = async (
+  page: Page,
+  testId: string,
+  annualUsageFrequency: AnnualUsageFrequency,
+): Promise<void> => {
+  const optionIndex = ANNUAL_USAGE_FREQUENCY_OPTIONS.findIndex((option) => option.value === annualUsageFrequency)
+  if (optionIndex < 0) {
+    throw new Error(`Unknown annual usage frequency: ${annualUsageFrequency}`)
+  }
+
+  await page.getByTestId(testId).evaluate((element, nextValue) => {
+    const input = element as HTMLInputElement
+    input.value = String(nextValue)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }, optionIndex)
+}
+
 export const createItemManually = async (page: Page, item: ItemInput): Promise<string> => {
   const expectedHomeViewMode = item.expectedHomeViewMode ?? 'standard';
+  const expectedAnnualUsageFrequencyLabel = getAnnualUsageFrequencyLabel(
+    item.annualUsageFrequency ?? DEFAULT_ANNUAL_USAGE_FREQUENCY,
+  );
   const owner = item.owner?.trim() ?? '';
 
   await page.goto('/');
@@ -77,6 +105,9 @@ export const createItemManually = async (page: Page, item: ItemInput): Promise<s
   if (item.annualUpkeep !== undefined) {
     await page.getByTestId('item-annual-upkeep-input').fill(item.annualUpkeep);
   }
+  if (item.annualUsageFrequency !== undefined) {
+    await setAnnualUsageFrequency(page, 'item-annual-usage-frequency-slider', item.annualUsageFrequency);
+  }
   await page.getByTestId('item-weight-input').fill(item.weight);
   await page.getByTestId('save-item-button').click();
 
@@ -98,20 +129,20 @@ export const createItemManually = async (page: Page, item: ItemInput): Promise<s
 
   if (expectedHomeViewMode === 'compact') {
     await expect(page.getByTestId('home-item-list')).toHaveAttribute('data-home-view-mode', 'compact');
-    await expect(page.getByTestId(/item-size-/)).toHaveCount(0);
-    await expect(page.getByTestId(/item-price-/)).toHaveCount(0);
-    await expect(page.getByTestId(/item-weight-/)).toHaveCount(0);
+    await expect(page.getByTestId(`item-size-${itemId}`)).toHaveCount(0);
+    await expect(page.getByTestId(`item-price-${itemId}`)).toHaveCount(0);
+    await expect(page.getByTestId(`item-weight-${itemId}`)).toHaveCount(0);
+    await expect(page.getByTestId(`item-annual-usage-frequency-${itemId}`)).toHaveCount(0);
     return itemId;
   }
 
-  await expect(page.getByTestId(/item-size-/).filter({
-    hasText: getItemSizeDisplayName(item.size ?? DEFAULT_ITEM_SIZE),
-  })).toHaveCount(1);
+  await expect(page.getByTestId(`item-size-${itemId}`)).toHaveText(getItemSizeDisplayName(item.size ?? DEFAULT_ITEM_SIZE));
   if (item.isPresent) {
     await expect(page.getByTestId(`item-price-${itemId}`)).toHaveText('Present');
   } else {
-    await expect(page.getByTestId(/item-price-/).filter({ hasText: `$${Number(item.purchasePrice).toFixed(2)}` })).toHaveCount(1);
+    await expect(page.getByTestId(`item-price-${itemId}`)).toHaveText(`$${Number(item.purchasePrice).toFixed(2)}`);
   }
-  await expect(page.getByTestId(/item-weight-/).filter({ hasText: `${Number(item.weight)} kg` })).toHaveCount(1);
+  await expect(page.getByTestId(`item-weight-${itemId}`)).toHaveText(`${Number(item.weight)} kg`);
+  await expect(page.getByTestId(`item-annual-usage-frequency-${itemId}`)).toHaveText(expectedAnnualUsageFrequencyLabel);
   return itemId;
 };

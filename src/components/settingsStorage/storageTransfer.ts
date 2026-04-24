@@ -1,3 +1,4 @@
+import { normalizeAnnualUsageFrequency } from '../../annualUsageFrequency'
 import { db, type Item, type ItemDetectedFields, type ItemPhoto } from '../../db'
 import { DEFAULT_ITEM_SIZE, ITEM_SIZES } from '../../itemSize'
 import { getStoredItemOwner } from '../../itemOwner'
@@ -204,6 +205,7 @@ const normalizeImportedItems = (importedTables: Record<string, unknown[]>): Item
           ? item.purchasePrice
           : 0,
       annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
+      annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
       weight: typeof item.weight === 'number' ? item.weight : undefined,
       thumbnail: typeof item.thumbnail === 'string' ? item.thumbnail : undefined,
       detected,

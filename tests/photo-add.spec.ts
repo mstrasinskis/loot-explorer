@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { getAnnualUsageFrequencyLabel } from '../src/annualUsageFrequency';
 import { createItemManually } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../src/itemSize';
 import { getPurchaseDateTimestampForOwnedForPreset, OWNED_FOR_PRESET_DEFINITIONS, type OwnedForPreset } from '../src/itemPurchaseDate';
@@ -156,6 +157,7 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId('capture-item-index-1')).toHaveCSS('background-color', 'rgb(15, 23, 42)');
 
     await expect(page.getByTestId('capture-item-price-input-1')).toHaveValue('79.5');
+    await expect(page.getByTestId('capture-item-annual-usage-frequency-1-select')).toHaveValue('487');
     await expect(page.getByTestId('capture-item-1-purchase-date-mode-owned-for')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('capture-item-1-purchase-date-owned-for-label')).toHaveText('Brand New');
     await setOwnedForPreset(page, 'capture-item-1-purchase-date-owned-for-slider', '1m');
@@ -163,15 +165,19 @@ test.describe('photo add flow', () => {
     await page.getByTestId('capture-item-1-purchase-date-mode-date').click();
     await expect(page.getByTestId('capture-item-1-purchase-date-input')).toHaveAttribute('max', getTodayDateInputValue());
     await page.getByTestId('capture-item-price-input-1').fill('88.88');
+    await page.getByTestId('capture-item-annual-usage-frequency-1-select').selectOption('7');
     await page.getByTestId('capture-item-1-purchase-date-input').fill('2026-04-10');
     await expect(page.getByTestId('capture-item-price-input-1')).toHaveValue('88.88');
+    await expect(page.getByTestId('capture-item-annual-usage-frequency-1-select')).toHaveValue('7');
     await expect(page.getByTestId('capture-item-1-purchase-date-input')).toHaveValue('2026-04-10');
 
     await page.getByTestId('capture-photo-overlay-number-1').click();
     await expect(page.getByTestId('capture-item-price-input-1')).toHaveCount(0);
+    await expect(page.getByTestId('capture-item-annual-usage-frequency-1-select')).toHaveCount(0);
     await expect(page.getByTestId('capture-item-1-purchase-date-input')).toHaveCount(0);
     await page.getByTestId('capture-photo-overlay-number-1').click();
     await expect(page.getByTestId('capture-item-price-input-1')).toHaveValue('88.88');
+    await expect(page.getByTestId('capture-item-annual-usage-frequency-1-select')).toHaveValue('7');
     await expect(page.getByTestId('capture-item-1-purchase-date-mode-date')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('capture-item-1-purchase-date-input')).toHaveValue('2026-04-10');
 
@@ -179,6 +185,9 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId('capture-item-edit-form')).toBeVisible();
     await expect(page.getByTestId('capture-item-edit-save-button')).toBeDisabled();
     await expect(page.getByTestId('capture-item-edit-price-input')).toHaveValue('88.88');
+    await expect(page.getByTestId('capture-item-edit-annual-usage-frequency-label')).toHaveText(
+      getAnnualUsageFrequencyLabel(7),
+    );
     await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveValue('2026-04-10');
     await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveAttribute('max', getTodayDateInputValue());
     await page.getByTestId('capture-item-edit-price-input').fill('91.11');
@@ -222,6 +231,9 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId(`item-size-${itemId}`)).toHaveText(getItemSizeDisplayName('L'));
     await expect(page.getByTestId(`item-weight-${itemId}`)).toHaveText('0.95 kg');
     await expect(page.getByTestId(`item-price-${itemId}`)).toHaveText('Present');
+    await expect(page.getByTestId(`item-annual-usage-frequency-${itemId}`)).toHaveText(
+      getAnnualUsageFrequencyLabel(7),
+    );
     await expect(page.getByTestId(`item-present-badge-${itemId}`)).toBeVisible();
 
     const storedItem = await getStoredItemById(page, itemId);
@@ -230,6 +242,7 @@ test.describe('photo add flow', () => {
     );
     expect(storedItem?.purchaseDateInput).toBe('owned-for');
     expect(storedItem?.purchaseDate).toBe(expectedPurchaseDate);
+    expect(storedItem?.annualUsageFrequency).toBe(7);
     expect(storedItem?.detected).toEqual({
       name: recognizedItemName,
       owner: 'me',

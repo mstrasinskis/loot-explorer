@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { DEFAULT_ANNUAL_USAGE_FREQUENCY, getAnnualUsageFrequencyLabel } from '../src/annualUsageFrequency';
 import { createItemManually, ItemInput } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE } from '../src/itemSize';
 import { getPurchaseDateTimestampForOwnedForPreset, OWNED_FOR_PRESET_DEFINITIONS } from '../src/itemPurchaseDate';
@@ -58,6 +59,9 @@ test.describe('manual add flows', () => {
     await expect(page.getByTestId('item-owner-input')).toHaveCount(0);
     await expect(page.getByTestId('item-purchase-date-mode-owned-for')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('item-purchase-date-owned-for-label')).toHaveText('Brand New');
+    await expect(page.getByTestId('item-annual-usage-frequency-label')).toHaveText(
+      getAnnualUsageFrequencyLabel(DEFAULT_ANNUAL_USAGE_FREQUENCY),
+    );
     await expect(page.getByTestId('item-purchase-date-input')).toHaveCount(0);
 
     await page.getByTestId('item-purchase-date-mode-date').click();
@@ -83,6 +87,9 @@ test.describe('manual add flows', () => {
 
     await page.getByTestId(`item-card-${itemId}`).click();
     await expect(page.getByTestId('item-detail-owner')).toHaveCount(0);
+    await expect(page.getByTestId('item-detail-annual-usage-frequency')).toHaveText(
+      getAnnualUsageFrequencyLabel(DEFAULT_ANNUAL_USAGE_FREQUENCY),
+    );
   });
 
   test('defaults new items to owned-for mode and stores the selected age preset', async ({ page }) => {

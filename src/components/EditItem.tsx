@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { DEFAULT_ANNUAL_USAGE_FREQUENCY, normalizeAnnualUsageFrequency } from '../annualUsageFrequency';
 import { useCamera } from '../hooks/useCamera';
 import { resizeImage, rotateImage } from '../utils/imageUtils';
 import { MAX_IMAGE_SIZE } from '../constants';
@@ -34,6 +35,7 @@ const getNormalizedFormValues = (formData: ItemFormData) => ({
   purchaseDateInput: formData.purchaseDateInput,
   purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
   annualUpkeep: normalizeAnnualUpkeep(Number(formData.annualUpkeep)),
+  annualUsageFrequency: normalizeAnnualUsageFrequency(formData.annualUsageFrequency),
   isPresent: formData.isPresent,
   weight: parseFloat(formData.weight) || undefined,
 });
@@ -63,6 +65,7 @@ const EditItem: React.FC = () => {
     purchaseDateInput: LEGACY_PURCHASE_DATE_INPUT,
     purchasePrice: '0',
     annualUpkeep: '0',
+    annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
     isPresent: false,
     weight: '',
     photo: ''
@@ -85,6 +88,7 @@ const EditItem: React.FC = () => {
         purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
         purchasePrice: item.purchasePrice.toString(),
         annualUpkeep: item.annualUpkeep.toString(),
+        annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
         isPresent: item.isPresent === true,
         weight: item.weight?.toString() || '',
         photo: itemPhoto ?? ''

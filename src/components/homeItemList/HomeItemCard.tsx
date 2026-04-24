@@ -1,4 +1,5 @@
 import type React from 'react'
+import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency'
 import type { Item } from '../../db'
 import { getItemColorSwatchStyle } from '../../itemColor'
 import { getItemSizeDisplayName } from '../../itemSize'
@@ -34,6 +35,11 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
     { key: `size-${item.id}`, label: item.size ? getItemSizeDisplayName(item.size) : 'N/A', testId: `item-size-${item.id}` },
     { key: `material-${item.id}`, label: item.material || 'N/A' },
     { key: `weight-${item.id}`, label: item.weight ? `${item.weight} kg` : 'N/A', testId: `item-weight-${item.id}` },
+    {
+      key: `annual-usage-frequency-${item.id}`,
+      label: getAnnualUsageFrequencyLabel(item.annualUsageFrequency),
+      testId: `item-annual-usage-frequency-${item.id}`,
+    },
   ]
 
   return (
