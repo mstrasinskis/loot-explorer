@@ -12,6 +12,7 @@ import type { ItemFormData } from './itemFormSchema'
 import CaptureEditorModal from './capturePreview/CaptureEditorModal'
 import CapturePendingItemCard from './capturePreview/CapturePendingItemCard'
 import CapturePhotoOverlay from './capturePreview/CapturePhotoOverlay'
+import { useAppDialog } from '../hooks/useAppDialog'
 import {
   CapturePreviewAnalyzingView,
   CapturePreviewEmptyCaptureView,
@@ -35,6 +36,7 @@ const CapturePreview: React.FC = () => {
   const existingItems = useLiveQuery(() => getAllItems(), [])
   const existingItemPhotos = useLiveQuery(() => getAllItemPhotos(), [])
   const { capturePhoto } = useCamera()
+  const { dialogNode, showAlert } = useAppDialog()
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   const [photoPreview, setPhotoPreview] = useState<string | null>(locationState?.photoPreview || null)
   const [sourcePhoto, setSourcePhoto] = useState<string | null>(locationState?.sourcePhoto || locationState?.photoPreview || null)
@@ -96,6 +98,11 @@ const CapturePreview: React.FC = () => {
       }
     } catch (error) {
       console.error('Manual capture error:', error)
+      void showAlert({
+        title: 'Photo capture failed',
+        message: 'The camera could not provide a photo. Please try again.',
+        variant: 'danger',
+      })
     }
   }
 
@@ -157,7 +164,11 @@ const CapturePreview: React.FC = () => {
       }
     } catch (error) {
       console.error('Photo error:', error)
-      alert('Failed to capture photo')
+      void showAlert({
+        title: 'Photo capture failed',
+        message: 'The camera could not provide a photo. Please try again.',
+        variant: 'danger',
+      })
     } finally {
       setIsEditingPhoto(false)
     }
@@ -174,7 +185,11 @@ const CapturePreview: React.FC = () => {
       setEditingFormData((previousData) => (previousData ? { ...previousData, photo: rotatedPhoto } : previousData))
     } catch (error) {
       console.error('Photo rotation error:', error)
-      alert('Failed to rotate photo')
+      void showAlert({
+        title: 'Photo rotation failed',
+        message: 'The photo could not be rotated. Please try again.',
+        variant: 'danger',
+      })
     } finally {
       setIsEditingPhoto(false)
     }
@@ -234,7 +249,11 @@ const CapturePreview: React.FC = () => {
       navigate('/')
     } catch (error) {
       console.error('Save error:', error)
-      alert('Failed to save items.')
+      void showAlert({
+        title: 'Save failed',
+        message: 'The reviewed items could not be saved. Please try again.',
+        variant: 'danger',
+      })
     }
   }
 
@@ -244,12 +263,15 @@ const CapturePreview: React.FC = () => {
 
   if (!photoPreview && !isAnalyzing) {
     return (
-      <CapturePreviewEmptyCaptureView
-        onOpenCamera={() => {
-          void handleManualCapture()
-        }}
-        onCancel={() => navigate('/')}
-      />
+      <>
+        <CapturePreviewEmptyCaptureView
+          onOpenCamera={() => {
+            void handleManualCapture()
+          }}
+          onCancel={() => navigate('/')}
+        />
+        {dialogNode}
+      </>
     )
   }
 
@@ -360,6 +382,7 @@ const CapturePreview: React.FC = () => {
           onSubmit={applyEditorChanges}
         />
       )}
+      {dialogNode}
     </div>
   )
 }

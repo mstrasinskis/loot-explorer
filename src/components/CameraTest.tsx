@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCamera } from '../hooks/useCamera';
 import { fileToDataUrl, resizeImage } from '../utils/imageUtils';
+import { useAppDialog } from '../hooks/useAppDialog';
 
 const CameraTest: React.FC = () => {
   const navigate = useNavigate();
   const { capturePhoto } = useCamera();
+  const { dialogNode, showAlert } = useAppDialog();
   const [isStarting, setIsStarting] = useState(false);
 
   const handleStartCapture = async () => {
@@ -22,6 +24,11 @@ const CameraTest: React.FC = () => {
       }
     } catch (err) {
       console.error('Capture start error:', err);
+      void showAlert({
+        title: 'Photo capture failed',
+        message: 'The camera could not provide a photo. Please try again.',
+        variant: 'danger',
+      });
     } finally {
       setIsStarting(false);
     }
@@ -40,6 +47,7 @@ const CameraTest: React.FC = () => {
           <p className="text-[10px] uppercase tracking-widest opacity-70">AI Recognition</p>
         </div>
       </button>
+      {dialogNode}
     </div>
   );
 };

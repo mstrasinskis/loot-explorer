@@ -55,8 +55,8 @@ const saveGeminiKey = async (page: Page, model?: string) => {
     await page.getByTestId('settings-model-select').selectOption(model);
   }
   await page.getByTestId('settings-secret-key-input').fill(`mock-gemini-key-${Date.now()}`);
-  page.once('dialog', dialog => dialog.accept());
   await page.getByTestId('settings-save-button').click();
+  await page.getByTestId('app-dialog-confirm-button').click();
   await page.getByTestId('settings-back-home-link').click();
   await expect(page).toHaveURL('/');
 };
@@ -170,12 +170,10 @@ test.describe('settings editing flow', () => {
     await page.getByTestId('settings-theme-select').selectOption(updatedTheme);
     await page.getByTestId('settings-secret-key-input').fill(updatedSecretKey);
 
-    page.once('dialog', dialog => {
-      expect(dialog.message()).toBe('Settings saved!');
-      dialog.accept();
-    });
-
     await page.getByTestId('settings-save-button').click();
+    await expect(page.getByTestId('app-dialog-title')).toHaveText('Settings saved');
+    await expect(page.getByTestId('app-dialog-message')).toContainText('Your language, theme, model, and API key settings are updated.');
+    await page.getByTestId('app-dialog-confirm-button').click();
     await expect(page.locator('html')).toHaveClass(/dark/);
 
     await page.getByTestId('settings-back-home-link').click();

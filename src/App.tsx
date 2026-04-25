@@ -10,6 +10,7 @@ import EditItem from './components/EditItem'
 import HomeItemList from './components/HomeItemList'
 import ItemStatistics from './components/ItemStatistics'
 import BackLinkButton from './components/BackLinkButton'
+import { useAppDialog } from './hooks/useAppDialog'
 import { useCamera } from './hooks/useCamera'
 import { useNetworkStatus } from './hooks/useNetworkStatus'
 import { useThemeController } from './hooks/useThemeController'
@@ -42,6 +43,7 @@ const ThemeModeIcon = ({ themeMode }: { themeMode: ThemeMode }) => {
 const Home = () => {
   const navigate = useNavigate()
   const { capturePhoto } = useCamera()
+  const { dialogNode, showAlert } = useAppDialog()
   const isOnline = useNetworkStatus()
   const themeMode = useUserStore((state) => state.themeMode)
   const setThemeMode = useUserStore((state) => state.setThemeMode)
@@ -84,6 +86,11 @@ const Home = () => {
       navigate('/capture', { state: { photoPreview, sourcePhoto } })
     } catch (err) {
       console.error('Capture start error:', err)
+      void showAlert({
+        title: 'Photo capture failed',
+        message: 'The camera could not provide a photo. Please try again.',
+        variant: 'danger',
+      })
     }
   }
 
@@ -174,6 +181,7 @@ const Home = () => {
           <ArrowUpIcon className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
+      {dialogNode}
     </div>
   )
 }

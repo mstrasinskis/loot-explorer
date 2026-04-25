@@ -15,6 +15,7 @@ import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../itemP
 import { normalizeAnnualUpkeep } from '../utils/itemCostUtils';
 import { parseDateInputValue, toDateInputValue } from '../utils/dateInputUtils';
 import { normalizeUsageHistory, validateUsageHistory } from '../usageHistory';
+import { useAppDialog } from '../hooks/useAppDialog';
 
 const isItemMaterial = (value: string): value is ItemMaterial => {
   return (ITEM_MATERIALS as readonly string[]).includes(value);
@@ -53,6 +54,7 @@ const EditItem: React.FC = () => {
   const item = useLiveQuery(async () => getItemById(id || ''), [id]);
   const itemPhoto = useLiveQuery(async () => (await getItemPhoto(id || ''))?.photo ?? null, [id]);
   const { capturePhoto } = useCamera();
+  const { dialogNode, showAlert } = useAppDialog();
   const [isProcessing, setIsProcessing] = useState(false);
 
   const emptyFormData: ItemFormData = {
@@ -113,7 +115,11 @@ const EditItem: React.FC = () => {
       }
     } catch (error) {
       console.error('Photo error:', error);
-      alert('Failed to capture photo');
+      void showAlert({
+        title: 'Photo capture failed',
+        message: 'The camera could not provide a photo. Please try again.',
+        variant: 'danger',
+      });
     } finally {
       setIsProcessing(false);
     }
@@ -130,7 +136,11 @@ const EditItem: React.FC = () => {
       setFormData(prev => ({ ...prev, photo: rotatedPhoto }));
     } catch (error) {
       console.error('Photo rotation error:', error);
-      alert('Failed to rotate photo');
+      void showAlert({
+        title: 'Photo rotation failed',
+        message: 'The photo could not be rotated. Please try again.',
+        variant: 'danger',
+      });
     } finally {
       setIsProcessing(false);
     }
@@ -155,7 +165,11 @@ const EditItem: React.FC = () => {
       navigate(`/item/${id}`);
     } catch (error) {
       console.error('Update error:', error);
-      alert('Failed to update item');
+      void showAlert({
+        title: 'Update failed',
+        message: 'The item could not be updated. Please try again.',
+        variant: 'danger',
+      });
     }
   };
 
@@ -197,6 +211,7 @@ const EditItem: React.FC = () => {
         showUsageHistoryEditor
         usageHistoryError={usageHistoryError}
       />
+      {dialogNode}
     </div>
   );
 };

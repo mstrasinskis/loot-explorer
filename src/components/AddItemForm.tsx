@@ -13,10 +13,12 @@ import { normalizeItemOwner } from '../itemOwner';
 import { DEFAULT_PURCHASE_DATE_INPUT } from '../itemPurchaseDate';
 import { normalizeAnnualUpkeep } from '../utils/itemCostUtils';
 import { getTodayDateInputValue, parseDateInputValue } from '../utils/dateInputUtils';
+import { useAppDialog } from '../hooks/useAppDialog';
 
 const AddItemForm: React.FC = () => {
   const navigate = useNavigate();
   const { capturePhoto } = useCamera();
+  const { dialogNode, showAlert } = useAppDialog();
   const [isProcessing, setIsProcessing] = useState(false);
   const todayDateInputValue = getTodayDateInputValue();
 
@@ -49,7 +51,11 @@ const AddItemForm: React.FC = () => {
       }
     } catch (error) {
       console.error('Photo error:', error);
-      alert('Failed to capture photo');
+      void showAlert({
+        title: 'Photo capture failed',
+        message: 'The camera could not provide a photo. Please try again.',
+        variant: 'danger',
+      });
     } finally {
       setIsProcessing(false);
     }
@@ -66,7 +72,11 @@ const AddItemForm: React.FC = () => {
       setFormData(prev => ({ ...prev, photo: rotatedPhoto }));
     } catch (error) {
       console.error('Photo rotation error:', error);
-      alert('Failed to rotate photo');
+      void showAlert({
+        title: 'Photo rotation failed',
+        message: 'The photo could not be rotated. Please try again.',
+        variant: 'danger',
+      });
     } finally {
       setIsProcessing(false);
     }
@@ -75,7 +85,11 @@ const AddItemForm: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name) {
-      alert('Name is required');
+      void showAlert({
+        title: 'Name is required',
+        message: 'Add a name before saving this item.',
+        variant: 'warning',
+      });
       return;
     }
 
@@ -105,7 +119,11 @@ const AddItemForm: React.FC = () => {
       navigate('/');
     } catch (error) {
       console.error('Save error:', error);
-      alert('Failed to save item');
+      void showAlert({
+        title: 'Save failed',
+        message: 'The item could not be saved. Please try again.',
+        variant: 'danger',
+      });
     }
   };
 
@@ -153,6 +171,7 @@ const AddItemForm: React.FC = () => {
         rotateLeftButtonTestId="item-rotate-left-button"
         rotateRightButtonTestId="item-rotate-right-button"
       />
+      {dialogNode}
     </div>
   );
 };

@@ -14,18 +14,29 @@ import { formatItemPurchasePrice } from '../itemPresent';
 import { isItemOwnerMe } from '../itemOwner';
 import { normalizeAnnualUpkeep } from '../utils/itemCostUtils';
 import { appendUsageHistoryEntry, isUsagePaused, type UsageHistoryEventType } from '../usageHistory';
+import { useAppDialog } from '../hooks/useAppDialog';
 
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const item = useLiveQuery(async () => getItemById(id || ''), [id]);
   const itemPhoto = useLiveQuery(async () => (await getItemPhoto(id || ''))?.photo ?? null, [id]);
+  const { dialogNode, showConfirm } = useAppDialog();
 
   const handleDelete = async () => {
-    if (confirm('Are you sure you want to delete this item?')) {
-      await deleteItemWithPhoto(id || '');
-      navigate('/');
+    const shouldDelete = await showConfirm({
+      title: 'Delete item?',
+      message: 'This removes the item and its photo from your collection.',
+      variant: 'danger',
+      confirmLabel: 'Delete',
+    });
+
+    if (!shouldDelete) {
+      return;
     }
+
+    await deleteItemWithPhoto(id || '');
+    navigate('/');
   };
 
   const appendUsageEvent = async (eventType: UsageHistoryEventType) => {
@@ -184,6 +195,7 @@ const ItemDetail: React.FC = () => {
           </span>
         </div>
       </div>
+      {dialogNode}
     </div>
   );
 };

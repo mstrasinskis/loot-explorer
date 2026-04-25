@@ -99,8 +99,8 @@ const saveGeminiKey = async (page: Page) => {
   await page.getByTestId('settings-link').click();
   await expect(page).toHaveURL(/\/settings$/);
   await page.getByTestId('settings-secret-key-input').fill(`mock-gemini-key-${Date.now()}`);
-  page.once('dialog', dialog => dialog.accept());
   await page.getByTestId('settings-save-button').click();
+  await page.getByTestId('app-dialog-confirm-button').click();
   await page.getByTestId('settings-back-home-link').click();
   await expect(page).toHaveURL('/');
 };

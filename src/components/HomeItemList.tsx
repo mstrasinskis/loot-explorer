@@ -11,6 +11,7 @@ import { appendUsageHistoryEntry, isUsagePaused } from '../usageHistory'
 import HomeItemCard from './homeItemList/HomeItemCard'
 import HomeSearchBar from './homeItemList/HomeSearchBar'
 import HomeSortControls from './homeItemList/HomeSortControls'
+import { useAppDialog } from '../hooks/useAppDialog'
 import {
   createCostPerUseById,
   createMonthlyCostById,
@@ -27,6 +28,7 @@ type HomeItemListProps = {
 
 const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
   const navigate = useNavigate()
+  const { dialogNode, showConfirm } = useAppDialog()
   const items = useLiveQuery(() => getAllItems())
   const itemIds = React.useMemo(
     () => (items ?? []).map((item) => item.id),
@@ -72,6 +74,19 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
 
   const deleteItem = async (id: string) => {
     await deleteItemWithPhoto(id)
+  }
+
+  const confirmDeleteItem = async (id: string) => {
+    const shouldDelete = await showConfirm({
+      title: 'Delete item?',
+      message: 'This removes the item and its photo from your collection.',
+      variant: 'danger',
+      confirmLabel: 'Delete',
+    })
+
+    if (shouldDelete) {
+      await deleteItem(id)
+    }
   }
 
   const toggleUsagePaused = async (id: string) => {
@@ -211,9 +226,7 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
                 void toggleUsagePaused(id)
               }}
               onDelete={(id) => {
-                if (confirm('Delete this item?')) {
-                  void deleteItem(id)
-                }
+                void confirmDeleteItem(id)
               }}
             />
           ))}
@@ -229,6 +242,7 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
           </div>
         )}
       </div>
+      {dialogNode}
     </section>
   )
 }

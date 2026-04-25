@@ -256,8 +256,9 @@ test.describe('item management flows', () => {
     await page.getByTestId(/item-name-/).filter({ hasText: itemToDelete.name }).click();
     await expect(page.getByTestId('item-detail-page')).toBeVisible();
 
-    page.once('dialog', dialog => dialog.accept());
     await page.getByTestId('delete-item-button').click();
+    await expect(page.getByTestId('app-dialog-title')).toHaveText('Delete item?');
+    await page.getByTestId('app-dialog-confirm-button').click();
 
     await expect(page).toHaveURL('/');
     await expect(page.getByTestId(/item-name-/).filter({ hasText: itemToDelete.name })).toHaveCount(0);

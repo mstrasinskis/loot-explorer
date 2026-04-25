@@ -7,7 +7,7 @@ import { useCallback } from 'react';
  */
 export const useCamera = () => {
   const capturePhoto = useCallback((): Promise<File | null> => {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       const input = document.createElement('input');
       input.type = 'file';
       input.accept = 'image/*';
@@ -34,8 +34,7 @@ export const useCamera = () => {
         input.click();
       } catch (err) {
         console.error('Camera trigger error:', err);
-        alert('Could not trigger camera.');
-        resolve(null);
+        reject(err instanceof Error ? err : new Error('Could not trigger camera.'));
       }
     });
   }, []);
