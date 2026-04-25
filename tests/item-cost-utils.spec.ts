@@ -20,7 +20,7 @@ test.describe('item cost utils', () => {
     expect(costPerUse).toBeCloseTo(expectedCostPerUse, 8)
   })
 
-  test('uses the minimum one-month ownership window and falls back to the default annual usage frequency', () => {
+  test('uses the minimum one-year ownership window, one-use floor, and default annual usage fallback', () => {
     const now = 10 * MILLISECONDS_IN_DAY
     const purchaseDate = 11 * MILLISECONDS_IN_DAY
 
@@ -32,12 +32,27 @@ test.describe('item cost utils', () => {
       now,
     )
 
-    const expectedYearsOwned = 1 / 12
+    const expectedYearsOwned = 1
     const expectedAnnualUsageCount = 365.25 / DEFAULT_ANNUAL_USAGE_FREQUENCY
     const expectedCostPerUse = (
       120 + 24 * expectedYearsOwned
-    ) / (expectedAnnualUsageCount * expectedYearsOwned)
+    ) / Math.max(1, expectedAnnualUsageCount * expectedYearsOwned)
 
     expect(costPerUse).toBeCloseTo(expectedCostPerUse, 8)
+  })
+
+  test('does not exceed the total assigned cost when expected uses are below one', () => {
+    const now = 365.25 * MILLISECONDS_IN_DAY
+    const purchaseDate = 0
+
+    const costPerUse = calculateCostPerUse(
+      100,
+      purchaseDate,
+      24,
+      DEFAULT_ANNUAL_USAGE_FREQUENCY,
+      now,
+    )
+
+    expect(costPerUse).toBeCloseTo(124, 8)
   })
 })

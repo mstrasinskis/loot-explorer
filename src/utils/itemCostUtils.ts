@@ -4,7 +4,8 @@ const MILLISECONDS_IN_DAY = 24 * 60 * 60 * 1000
 const AVERAGE_DAYS_IN_MONTH = 30.4375
 const AVERAGE_DAYS_IN_YEAR = 365.25
 const MIN_MONTHS_OWNED = 1
-const MIN_YEARS_OWNED = MIN_MONTHS_OWNED / 12
+const MIN_YEARS_OWNED_FOR_COST_PER_USE = 1
+const MIN_USES_FOR_COST_PER_USE = 1
 
 const sanitizeFiniteNumber = (value: number, fallback: number): number => {
   return Number.isFinite(value) ? value : fallback
@@ -49,12 +50,14 @@ const calculateYearsOwned = (purchaseDate: number, now: number = Date.now()): nu
   const safePurchaseDate = sanitizeFiniteNumber(purchaseDate, safeNow)
   const millisecondsOwned = safeNow - safePurchaseDate
 
+  // CPU is annualized, so a brand-new item should still be evaluated against
+  // at least one expected ownership year instead of a tiny partial-year slice.
   if (millisecondsOwned <= 0) {
-    return MIN_YEARS_OWNED
+    return MIN_YEARS_OWNED_FOR_COST_PER_USE
   }
 
   const yearsOwned = millisecondsOwned / (AVERAGE_DAYS_IN_YEAR * MILLISECONDS_IN_DAY)
-  return Math.max(MIN_YEARS_OWNED, yearsOwned)
+  return Math.max(MIN_YEARS_OWNED_FOR_COST_PER_USE, yearsOwned)
 }
 
 const calculateAnnualUsageCount = (annualUsageFrequency: number): number => {
@@ -77,7 +80,9 @@ export const calculateCostPerUse = (
   const safeAnnualUpkeep = normalizeAnnualUpkeep(annualUpkeep)
   const yearsOwned = calculateYearsOwned(purchaseDate, now)
   const annualUsageCount = calculateAnnualUsageCount(annualUsageFrequency)
-  const totalUses = annualUsageCount * yearsOwned
+  // CPU should never exceed the total assigned cost. Very rare AUF values can
+  // estimate less than one use, so treat ownership as having at least one use.
+  const totalUses = Math.max(MIN_USES_FOR_COST_PER_USE, annualUsageCount * yearsOwned)
 
   return (safePrice + safeAnnualUpkeep * yearsOwned) / totalUses
 }
