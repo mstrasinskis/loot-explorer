@@ -1,6 +1,7 @@
 import React from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { PauseCircleIcon } from '@heroicons/react/24/solid';
 import { getAnnualUsageFrequencyLabel } from '../annualUsageFrequency';
 import { calculateCostPerUse, calculateRealMonthlyCost } from '../utils/itemCostUtils';
 import ColorSwatch from './ColorSwatch';
@@ -8,10 +9,11 @@ import { getItemSizeDisplayName } from '../itemSize';
 import ItemTagChip from './ItemTagChip';
 import BackLinkButton from './BackLinkButton';
 import PresentBadge from './PresentBadge';
-import { deleteItemWithPhoto, getItemById, getItemPhoto } from '../itemStore';
+import { deleteItemWithPhoto, getItemById, getItemPhoto, updateItemUsageHistory } from '../itemStore';
 import { formatItemPurchasePrice } from '../itemPresent';
 import { isItemOwnerMe } from '../itemOwner';
 import { normalizeAnnualUpkeep } from '../utils/itemCostUtils';
+import { appendUsageHistoryEntry, isUsagePaused, type UsageHistoryEventType } from '../usageHistory';
 
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -26,23 +28,32 @@ const ItemDetail: React.FC = () => {
     }
   };
 
+  const appendUsageEvent = async (eventType: UsageHistoryEventType) => {
+    if (!item) return;
+
+    await updateItemUsageHistory(item.id, appendUsageHistoryEntry(item.usageHistory, eventType));
+  };
+
   if (item === undefined || itemPhoto === undefined) return <div className="theme-muted-text p-8 text-center font-bold animate-pulse">Loading...</div>;
   if (item === null) return <div className="p-8 text-center text-red-500 font-bold">Item not found</div>;
 
   const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);
+  const isPaused = isUsagePaused(item.usageHistory);
   const realMonthlyCost = calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate, annualUpkeep);
   const costPerUse = calculateCostPerUse(
     item.purchasePrice || 0,
     item.purchaseDate,
     annualUpkeep,
     item.annualUsageFrequency,
+    undefined,
+    item.usageHistory,
   );
 
   return (
     <div data-test-id="item-detail-page" className="max-w-4xl mx-auto p-4 md:p-8 space-y-8">
       <div className="flex justify-between items-center">
         <BackLinkButton to="/" testId="back-to-collection-link" />
-        <div className="flex gap-3">
+        <div className="flex flex-wrap justify-end gap-3">
           <Link 
             to={`/edit/${item.id}`}
             data-test-id="edit-item-link"
@@ -50,6 +61,28 @@ const ItemDetail: React.FC = () => {
           >
             Edit
           </Link>
+          {isPaused && (
+            <button
+              type="button"
+              data-test-id="item-detail-just-used-button"
+              onClick={() => {
+                void appendUsageEvent('single-use')
+              }}
+              className="rounded-xl bg-emerald-50 px-6 py-2 font-bold text-emerald-700 transition-all hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-200 dark:hover:bg-emerald-900/60"
+            >
+              Just Used
+            </button>
+          )}
+          <button
+            type="button"
+            data-test-id="item-detail-toggle-usage-button"
+            onClick={() => {
+              void appendUsageEvent(isPaused ? 'resume' : 'pause')
+            }}
+            className="rounded-xl bg-slate-100 px-6 py-2 font-bold text-slate-700 transition-all hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+          >
+            {isPaused ? 'Resume Usage' : 'Pause Usage'}
+          </button>
           <button 
             onClick={handleDelete}
             data-test-id="delete-item-button"
@@ -67,12 +100,17 @@ const ItemDetail: React.FC = () => {
         <div className="grid md:grid-cols-2 gap-0">
           {/* Photo */}
           <div className="flex items-center justify-center p-6 min-h-[300px]">
-            <div className="w-full max-w-[520px] aspect-square rounded-full overflow-hidden shadow-2xl">
+            <div className="relative w-full max-w-[520px] aspect-square rounded-full overflow-hidden shadow-2xl">
               {itemPhoto ? (
                 <img data-test-id="item-detail-photo" src={itemPhoto} alt={item.name} className="w-full h-full object-cover" />
               ) : (
                 <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-300 dark:bg-slate-800 dark:text-slate-500">
                   <span className="text-7xl">📦</span>
+                </div>
+              )}
+              {isPaused && (
+                <div data-test-id="item-detail-paused-overlay" className="absolute inset-0 flex items-center justify-center rounded-full bg-slate-950/55 text-white">
+                  <PauseCircleIcon className="h-28 w-28 drop-shadow-xl" aria-hidden="true" />
                 </div>
               )}
             </div>

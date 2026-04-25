@@ -33,6 +33,7 @@ const AddItemForm: React.FC = () => {
     purchasePrice: '0',
     annualUpkeep: '0',
     annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
+    usageHistory: [],
     isPresent: false,
     weight: '',
     photo: ''
@@ -97,6 +98,7 @@ const AddItemForm: React.FC = () => {
         purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
         annualUpkeep: normalizeAnnualUpkeep(Number(formData.annualUpkeep)),
         annualUsageFrequency: formData.annualUsageFrequency,
+        usageHistory: formData.usageHistory,
         isPresent: formData.isPresent,
         weight: parseFloat(formData.weight) || undefined
       }, formData.photo);

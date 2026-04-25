@@ -5,8 +5,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import type { ItemPhoto } from '../db'
 import { useHomeFiltersStore, useUserStore } from '../store'
 import HomeFiltersBox from './HomeFiltersBox'
-import { deleteItemWithPhoto, getAllItems, getItemPhotosByItemIds } from '../itemStore'
+import { deleteItemWithPhoto, getAllItems, getItemPhotosByItemIds, updateItemUsageHistory } from '../itemStore'
 import { resolveHomeItemViewMode } from '../homeItemViewMode'
+import { appendUsageHistoryEntry, isUsagePaused } from '../usageHistory'
 import HomeItemCard from './homeItemList/HomeItemCard'
 import HomeSearchBar from './homeItemList/HomeSearchBar'
 import HomeSortControls from './homeItemList/HomeSortControls'
@@ -71,6 +72,16 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
 
   const deleteItem = async (id: string) => {
     await deleteItemWithPhoto(id)
+  }
+
+  const toggleUsagePaused = async (id: string) => {
+    const targetItem = (items ?? []).find((item) => item.id === id)
+    if (!targetItem) {
+      return
+    }
+
+    const nextEventType = isUsagePaused(targetItem.usageHistory) ? 'resume' : 'pause'
+    await updateItemUsageHistory(id, appendUsageHistoryEntry(targetItem.usageHistory, nextEventType))
   }
 
   const filteredItems = React.useMemo(() => {
@@ -196,6 +207,9 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
               realMonthlyCost={monthlyCostById.get(item.id) ?? 0}
               costPerUse={costPerUseById.get(item.id) ?? 0}
               onOpen={(id) => navigate(`/item/${id}`)}
+              onToggleUsagePaused={(id) => {
+                void toggleUsagePaused(id)
+              }}
               onDelete={(id) => {
                 if (confirm('Delete this item?')) {
                   void deleteItem(id)

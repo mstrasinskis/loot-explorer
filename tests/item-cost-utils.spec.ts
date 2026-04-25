@@ -55,4 +55,36 @@ test.describe('item cost utils', () => {
 
     expect(costPerUse).toBeCloseTo(124, 8)
   })
+
+  test('uses pause history to stop projecting AUF while paused', () => {
+    const now = 365.25 * MILLISECONDS_IN_DAY
+
+    const costPerUse = calculateCostPerUse(
+      120,
+      0,
+      24,
+      7,
+      now,
+      [[now / 2, 'pause']],
+    )
+
+    const expectedUses = (365.25 / 7) * 0.5
+    expect(costPerUse).toBeCloseTo((120 + 24) / expectedUses, 8)
+  })
+
+  test('counts single-use history while paused', () => {
+    const now = 365.25 * MILLISECONDS_IN_DAY
+
+    const costPerUse = calculateCostPerUse(
+      120,
+      0,
+      24,
+      7,
+      now,
+      [[now / 2, 'pause'], [now * 0.75, 'single-use']],
+    )
+
+    const expectedUses = (365.25 / 7) * 0.5 + 1
+    expect(costPerUse).toBeCloseTo((120 + 24) / expectedUses, 8)
+  })
 })

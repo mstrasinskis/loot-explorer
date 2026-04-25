@@ -7,6 +7,7 @@ import ItemPhotoField from './ItemPhotoField';
 import PresentIcon from './PresentIcon';
 import PresentToggle from './PresentToggle';
 import PurchaseDateField from './PurchaseDateField';
+import UsageHistoryEditor from './UsageHistoryEditor';
 import { PRESENT_LABEL } from '../itemPresent';
 import { isItemOwnerMe, normalizeItemOwner } from '../itemOwner';
 
@@ -31,6 +32,8 @@ interface ItemEditorFormProps {
   rotateLeftButtonTestId?: string;
   rotateRightButtonTestId?: string;
   secondaryAction?: React.ReactNode;
+  showUsageHistoryEditor?: boolean;
+  usageHistoryError?: string | null;
 }
 
 type OwnerMode = 'me' | 'not-me';
@@ -62,6 +65,8 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   rotateLeftButtonTestId,
   rotateRightButtonTestId,
   secondaryAction,
+  showUsageHistoryEditor = false,
+  usageHistoryError = null,
 }) => {
   const isSplitLayout = layout === 'split';
   const [ownerMode, setOwnerMode] = React.useState<OwnerMode>(() => getOwnerMode(formData.owner));
@@ -294,6 +299,14 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
             variant="soft"
           />
         </div>
+        {showUsageHistoryEditor && (
+          <UsageHistoryEditor
+            usageHistory={formData.usageHistory}
+            onChange={(usageHistory) => onChange({ usageHistory })}
+            testIdPrefix={testIdPrefix}
+            error={usageHistoryError}
+          />
+        )}
       </div>
 
       {(showSubmitButton || secondaryAction) && (

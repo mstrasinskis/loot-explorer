@@ -301,6 +301,60 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId(`item-monthly-cost-${itemId}`)).toHaveCount(0);
   });
 
+  test('pauses usage, logs paused single uses, and edits usage history', async ({ page }) => {
+    const item = {
+      name: `Usage History Target ${Date.now()}`,
+      owner: 'me',
+      description: 'Seasonal item used to verify pause and resume controls',
+      size: DEFAULT_ITEM_SIZE,
+      tags: 'seasonal, usage',
+      color: 'blue',
+      material: 'synthetic',
+      purchaseDate: '2026-01-10',
+      purchasePrice: '90.00',
+      weight: '0.75',
+    };
+
+    const itemId = await createItemManually(page, item);
+
+    await page.getByTestId(`item-card-${itemId}`).click();
+    await expect(page.getByTestId('item-detail-toggle-usage-button')).toHaveText('Pause Usage');
+    await page.getByTestId('item-detail-toggle-usage-button').click();
+
+    await expect(page.getByTestId('item-detail-paused-overlay')).toBeVisible();
+    await expect(page.getByTestId('item-detail-toggle-usage-button')).toHaveText('Resume Usage');
+    await expect(page.getByTestId('item-detail-just-used-button')).toBeVisible();
+
+    let storedItem = await getStoredItemById(page, itemId);
+    expect((storedItem?.usageHistory as unknown[][]).map((entry) => entry[1])).toEqual(['pause']);
+
+    await page.getByTestId('item-detail-just-used-button').click();
+    storedItem = await getStoredItemById(page, itemId);
+    expect((storedItem?.usageHistory as unknown[][]).map((entry) => entry[1])).toEqual(['pause', 'single-use']);
+
+    await page.getByTestId('back-to-collection-link').click();
+    await expect(page.getByTestId(`item-paused-overlay-${itemId}`)).toBeVisible();
+    await page.getByTestId(`item-toggle-usage-${itemId}`).click();
+    await expect(page.getByTestId(`item-paused-overlay-${itemId}`)).toHaveCount(0);
+
+    storedItem = await getStoredItemById(page, itemId);
+    expect((storedItem?.usageHistory as unknown[][]).map((entry) => entry[1])).toEqual(['pause', 'single-use', 'resume']);
+
+    await page.getByTestId(`item-card-${itemId}`).click();
+    await page.getByTestId('edit-item-link').click();
+    await expect(page.getByTestId('edit-item-usage-history-entry-1')).toContainText('Pause');
+    await expect(page.getByTestId('edit-item-usage-history-entry-2')).toContainText('Single Use');
+    await expect(page.getByTestId('edit-item-usage-history-entry-3')).toContainText('Resume');
+
+    await page.getByTestId('edit-item-usage-history-remove-1').click();
+    await expect(page.getByTestId('edit-item-usage-history-empty')).toBeVisible();
+    await expect(page.getByTestId('edit-item-save-button')).toBeEnabled();
+    await page.getByTestId('edit-item-save-button').click();
+
+    storedItem = await getStoredItemById(page, itemId);
+    expect(storedItem?.usageHistory).toEqual([]);
+  });
+
   test('regenerates the thumbnail when an item photo changes or rotates', async ({ page }) => {
     const item = {
       name: `Rotate Edit Target ${Date.now()}`,

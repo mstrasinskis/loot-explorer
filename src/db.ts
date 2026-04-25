@@ -7,6 +7,7 @@ import {
   normalizePurchaseDateInput,
   type PurchaseDateInput,
 } from './itemPurchaseDate'
+import type { UsageHistoryEntry } from './usageHistory'
 
 export interface Item {
   id: string
@@ -24,6 +25,7 @@ export interface Item {
   purchasePrice: number
   annualUpkeep: number
   annualUsageFrequency: AnnualUsageFrequency
+  usageHistory: UsageHistoryEntry[]
   isPresent: boolean
   weight?: number
   thumbnail?: string

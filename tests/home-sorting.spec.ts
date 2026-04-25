@@ -264,7 +264,7 @@ test.describe('home item sorting', () => {
       color: 'black',
       material: 'metal',
       purchaseDate: '2026-01-01',
-      purchasePrice: '5',
+      purchasePrice: '10',
       annualUsageFrequency: 182.63,
       weight: '1',
     })

@@ -1,4 +1,5 @@
-import { DEFAULT_ANNUAL_USAGE_FREQUENCY, normalizeAnnualUsageFrequency } from '../annualUsageFrequency'
+import { DEFAULT_ANNUAL_USAGE_FREQUENCY } from '../annualUsageFrequency'
+import { calculateExpectedUsesFromUsageHistory, type UsageHistoryEntry } from '../usageHistory'
 
 const MILLISECONDS_IN_DAY = 24 * 60 * 60 * 1000
 const AVERAGE_DAYS_IN_MONTH = 30.4375
@@ -60,29 +61,26 @@ const calculateYearsOwned = (purchaseDate: number, now: number = Date.now()): nu
   return Math.max(MIN_YEARS_OWNED_FOR_COST_PER_USE, yearsOwned)
 }
 
-const calculateAnnualUsageCount = (annualUsageFrequency: number): number => {
-  const normalizedAnnualUsageFrequency = normalizeAnnualUsageFrequency(
-    annualUsageFrequency,
-    DEFAULT_ANNUAL_USAGE_FREQUENCY,
-  )
-
-  return AVERAGE_DAYS_IN_YEAR / normalizedAnnualUsageFrequency
-}
-
 export const calculateCostPerUse = (
   purchasePrice: number,
   purchaseDate: number,
   annualUpkeep: number = 0,
   annualUsageFrequency: number = DEFAULT_ANNUAL_USAGE_FREQUENCY,
-  now: number = Date.now()
+  now: number = Date.now(),
+  usageHistory: UsageHistoryEntry[] = [],
 ): number => {
   const safePrice = Math.max(0, sanitizeFiniteNumber(purchasePrice, 0))
   const safeAnnualUpkeep = normalizeAnnualUpkeep(annualUpkeep)
   const yearsOwned = calculateYearsOwned(purchaseDate, now)
-  const annualUsageCount = calculateAnnualUsageCount(annualUsageFrequency)
+  const expectedUses = calculateExpectedUsesFromUsageHistory(
+    purchaseDate,
+    annualUsageFrequency,
+    usageHistory,
+    now,
+  )
   // CPU should never exceed the total assigned cost. Very rare AUF values can
   // estimate less than one use, so treat ownership as having at least one use.
-  const totalUses = Math.max(MIN_USES_FOR_COST_PER_USE, annualUsageCount * yearsOwned)
+  const totalUses = Math.max(MIN_USES_FOR_COST_PER_USE, expectedUses)
 
   return (safePrice + safeAnnualUpkeep * yearsOwned) / totalUses
 }

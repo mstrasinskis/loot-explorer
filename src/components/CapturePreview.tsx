@@ -226,6 +226,7 @@ const CapturePreview: React.FC = () => {
           purchasePrice: item.isPresent ? 0 : item.purchasePrice || 0,
           annualUpkeep: item.annualUpkeep,
           annualUsageFrequency: item.annualUsageFrequency,
+          usageHistory: item.usageHistory,
           isPresent: item.isPresent === true,
           detected: item.detected,
         }, item.croppedPhoto)

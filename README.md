@@ -1,5 +1,24 @@
 # React + TypeScript + Vite
 
+## Saccus Item Usage
+
+Items track `usageHistory` as a chronological list of `[timestamp, eventType]` entries. Supported event types are:
+
+- `pause`: the item is no longer actively used, so AUF stops projecting uses.
+- `single-use`: one explicit use while the item is paused.
+- `resume`: the item is active again, so AUF resumes projecting uses.
+
+The list defaults to `[]` for new items. Older stored items that do not have `usageHistory` are normalized to `[]` when read.
+
+Usage history must alternate state chronologically. A `pause` cannot follow another unresolved `pause`, a `resume` cannot happen before a pause, and `single-use` entries are valid only while paused.
+
+Cost per use uses AUF for active intervals and explicit `single-use` entries while paused. The calculation floors cost-per-use ownership at one year and floors expected uses at one use, so the displayed CPU cannot exceed the total assigned cost:
+
+```text
+total assigned cost = purchase price + annual upkeep * years owned
+cost per use = total assigned cost / max(1, projected active AUF uses + paused single-use entries)
+```
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

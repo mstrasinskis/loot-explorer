@@ -14,6 +14,7 @@ import { normalizeItemOwner } from '../itemOwner';
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../itemPurchaseDate';
 import { normalizeAnnualUpkeep } from '../utils/itemCostUtils';
 import { parseDateInputValue, toDateInputValue } from '../utils/dateInputUtils';
+import { normalizeUsageHistory, validateUsageHistory } from '../usageHistory';
 
 const isItemMaterial = (value: string): value is ItemMaterial => {
   return (ITEM_MATERIALS as readonly string[]).includes(value);
@@ -36,6 +37,7 @@ const getNormalizedFormValues = (formData: ItemFormData) => ({
   purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
   annualUpkeep: normalizeAnnualUpkeep(Number(formData.annualUpkeep)),
   annualUsageFrequency: normalizeAnnualUsageFrequency(formData.annualUsageFrequency),
+  usageHistory: normalizeUsageHistory(formData.usageHistory),
   isPresent: formData.isPresent,
   weight: parseFloat(formData.weight) || undefined,
 });
@@ -66,6 +68,7 @@ const EditItem: React.FC = () => {
     purchasePrice: '0',
     annualUpkeep: '0',
     annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
+    usageHistory: [],
     isPresent: false,
     weight: '',
     photo: ''
@@ -73,6 +76,7 @@ const EditItem: React.FC = () => {
 
   const [formData, setFormData] = useState<ItemFormData>(emptyFormData);
   const [initialFormData, setInitialFormData] = useState<ItemFormData | null>(null);
+  const [usageHistoryError, setUsageHistoryError] = useState<string | null>(null);
 
   useEffect(() => {
     if (item && itemPhoto !== undefined) {
@@ -89,6 +93,7 @@ const EditItem: React.FC = () => {
         purchasePrice: item.purchasePrice.toString(),
         annualUpkeep: item.annualUpkeep.toString(),
         annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
+        usageHistory: normalizeUsageHistory(item.usageHistory),
         isPresent: item.isPresent === true,
         weight: item.weight?.toString() || '',
         photo: itemPhoto ?? ''
@@ -136,6 +141,13 @@ const EditItem: React.FC = () => {
     if (!id || !item) return;
 
     try {
+      const usageHistoryValidation = validateUsageHistory(formData.usageHistory);
+      if (!usageHistoryValidation.isValid) {
+        setUsageHistoryError(usageHistoryValidation.message);
+        return;
+      }
+
+      setUsageHistoryError(null);
       await saveItemWithPhoto({
         ...item,
         ...getNormalizedFormValues(formData),
@@ -182,6 +194,8 @@ const EditItem: React.FC = () => {
         testIdPrefix="edit-item"
         layout="split"
         showSubmitButton={false}
+        showUsageHistoryEditor
+        usageHistoryError={usageHistoryError}
       />
     </div>
   );
