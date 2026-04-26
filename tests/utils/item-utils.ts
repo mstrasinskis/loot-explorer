@@ -22,6 +22,8 @@ export type ItemInput = {
   purchasePrice: string;
   annualUpkeep?: string;
   annualUsageFrequency?: AnnualUsageFrequency;
+  storedIn?: string;
+  isContainer?: boolean;
   isPresent?: boolean;
   weight: string;
   expectedHomeViewMode?: 'standard' | 'compact';
@@ -108,6 +110,12 @@ export const createItemManually = async (page: Page, item: ItemInput): Promise<s
   if (item.annualUsageFrequency !== undefined) {
     await setAnnualUsageFrequency(page, 'item-annual-usage-frequency-slider', item.annualUsageFrequency);
   }
+  if (item.storedIn !== undefined) {
+    await page.getByTestId('item-stored-in-select').selectOption(item.storedIn);
+  }
+  if (item.isContainer) {
+    await page.getByTestId('item-is-container-checkbox').check();
+  }
   await page.getByTestId('item-weight-input').fill(item.weight);
   await page.getByTestId('save-item-button').click();
 
@@ -125,6 +133,9 @@ export const createItemManually = async (page: Page, item: ItemInput): Promise<s
   await expect(page.getByTestId(`item-card-${itemId}`)).toBeVisible();
   if (item.isPresent) {
     await expect(page.getByTestId(`item-present-badge-${itemId}`)).toBeVisible();
+  }
+  if (item.isContainer) {
+    await expect(page.getByTestId(`item-container-badge-${itemId}`)).toBeVisible();
   }
 
   if (expectedHomeViewMode === 'compact') {

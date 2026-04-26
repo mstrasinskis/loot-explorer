@@ -9,6 +9,7 @@ import { getItemSizeDisplayName } from '../itemSize';
 import ItemTagChip from './ItemTagChip';
 import BackLinkButton from './BackLinkButton';
 import PresentBadge from './PresentBadge';
+import ContainerBadge from './ContainerBadge';
 import { deleteItemWithPhoto, getItemById, getItemPhoto, updateItemUsageHistory } from '../itemStore';
 import { formatItemPurchasePrice } from '../itemPresent';
 import { isItemOwnerMe } from '../itemOwner';
@@ -107,6 +108,12 @@ const ItemDetail: React.FC = () => {
       <div className="theme-surface relative overflow-hidden rounded-3xl shadow-xl">
         {item.isPresent && (
           <PresentBadge testId="item-detail-present-badge" className="left-4 top-4 md:left-6 md:top-6" />
+        )}
+        {item.isContainer && (
+          <ContainerBadge
+            testId="item-detail-container-badge"
+            className={item.isPresent ? 'left-16 top-4 md:left-[4.75rem] md:top-6' : 'left-4 top-4 md:left-6 md:top-6'}
+          />
         )}
         <div className="grid md:grid-cols-2 gap-0">
           {/* Photo */}

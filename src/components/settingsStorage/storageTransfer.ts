@@ -5,6 +5,7 @@ import { getStoredItemOwner } from '../../itemOwner'
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../../itemPurchaseDate'
 import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
 import { normalizeUsageHistory } from '../../usageHistory'
+import { normalizeIsContainer, normalizeStoredIn } from '../../itemStorageLocation'
 
 const ITEM_SIZE_SET: ReadonlySet<string> = new Set(ITEM_SIZES)
 const utf8Encoder = new TextEncoder()
@@ -208,6 +209,8 @@ const normalizeImportedItems = (importedTables: Record<string, unknown[]>): Item
       annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
       annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
       usageHistory: normalizeUsageHistory(item.usageHistory),
+      storedIn: normalizeStoredIn(item.storedIn),
+      isContainer: normalizeIsContainer(item.isContainer),
       weight: typeof item.weight === 'number' ? item.weight : undefined,
       thumbnail: typeof item.thumbnail === 'string' ? item.thumbnail : undefined,
       detected,

@@ -1,4 +1,5 @@
 import React from 'react';
+import { InformationCircleIcon, InboxArrowDownIcon } from '@heroicons/react/24/outline';
 import { normalizeAnnualUsageFrequency } from '../annualUsageFrequency';
 import AnnualUsageFrequencyField from './AnnualUsageFrequencyField';
 import { ITEM_MATERIALS, ITEM_SIZE_OPTIONS, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
@@ -10,6 +11,7 @@ import PurchaseDateField from './PurchaseDateField';
 import UsageHistoryEditor from './UsageHistoryEditor';
 import { PRESENT_LABEL } from '../itemPresent';
 import { isItemOwnerMe, normalizeItemOwner } from '../itemOwner';
+import { NO_STORED_IN_CONTAINER, type ItemContainerOption } from '../itemStorageLocation';
 
 interface ItemEditorFormProps {
   formData: ItemFormData;
@@ -34,6 +36,7 @@ interface ItemEditorFormProps {
   secondaryAction?: React.ReactNode;
   showUsageHistoryEditor?: boolean;
   usageHistoryError?: string | null;
+  containerOptions?: ItemContainerOption[];
 }
 
 type OwnerMode = 'me' | 'not-me';
@@ -67,9 +70,11 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   secondaryAction,
   showUsageHistoryEditor = false,
   usageHistoryError = null,
+  containerOptions = [],
 }) => {
   const isSplitLayout = layout === 'split';
   const [ownerMode, setOwnerMode] = React.useState<OwnerMode>(() => getOwnerMode(formData.owner));
+  const [isStorageInfoExpanded, setIsStorageInfoExpanded] = React.useState(false);
   const resolvedFormId = formId ?? `${testIdPrefix}-form`;
   const resolvedFormTestId = formTestId ?? `${testIdPrefix}-form`;
   const resolvedSubmitButtonTestId = submitButtonTestId ?? `${testIdPrefix}-save-button`;
@@ -77,6 +82,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   const resolvedPreviewTestId = previewTestId ?? `${testIdPrefix}-photo-preview`;
   const resolvedRotateLeftButtonTestId = rotateLeftButtonTestId ?? `${testIdPrefix}-rotate-left-button`;
   const resolvedRotateRightButtonTestId = rotateRightButtonTestId ?? `${testIdPrefix}-rotate-right-button`;
+  const hasSelectedContainerOption = containerOptions.some((containerOption) => containerOption.id === formData.storedIn);
 
   React.useEffect(() => {
     setOwnerMode(getOwnerMode(formData.owner));
@@ -238,6 +244,67 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
           />
         </div>
       </div>
+
+      <section className="space-y-4 rounded-3xl border border-slate-200 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-900/50">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <InboxArrowDownIcon className="h-5 w-5 shrink-0 text-sky-600 dark:text-sky-300" aria-hidden="true" />
+            <h2 className="theme-heading text-sm font-black uppercase tracking-widest">Storage</h2>
+          </div>
+          <button
+            type="button"
+            data-test-id={`${testIdPrefix}-storage-info-toggle`}
+            aria-expanded={isStorageInfoExpanded}
+            aria-label="Show storage help"
+            onClick={() => setIsStorageInfoExpanded((isExpanded) => !isExpanded)}
+            className="rounded-full p-1 text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+          >
+            <InformationCircleIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+
+        {isStorageInfoExpanded && (
+          <p
+            data-test-id={`${testIdPrefix}-storage-info-description`}
+            className="rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm font-medium leading-relaxed text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-100"
+          >
+            Mark an item as a container when it can hold other things, then set other items as stored in that container. This keeps track of where items are placed so they are easier to find later.
+          </p>
+        )}
+
+        <label className="block">
+          <span className="theme-subtle-text mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-widest">
+            Stored in
+          </span>
+          <select
+            value={formData.storedIn}
+            onChange={(event) => onChange({ storedIn: event.target.value })}
+            data-test-id={`${testIdPrefix}-stored-in-select`}
+            className="theme-input-soft w-full rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
+          >
+            <option value={NO_STORED_IN_CONTAINER}>Not stored in a container</option>
+            {formData.storedIn !== NO_STORED_IN_CONTAINER && !hasSelectedContainerOption && (
+              <option value={formData.storedIn}>Unknown container</option>
+            )}
+            {containerOptions.map((containerOption) => (
+              <option key={containerOption.id} value={containerOption.id}>
+                {containerOption.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="theme-input-soft flex cursor-pointer items-center gap-3 rounded-2xl p-4 font-bold transition hover:border-sky-300 dark:hover:border-sky-700">
+          <input
+            type="checkbox"
+            checked={formData.isContainer}
+            onChange={(event) => onChange({ isContainer: event.target.checked })}
+            data-test-id={`${testIdPrefix}-is-container-checkbox`}
+            className="h-5 w-5 rounded border-slate-300 text-sky-600 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950"
+          />
+          <span>This item is a container</span>
+        </label>
+      </section>
 
       <div className="space-y-6">
         <div>

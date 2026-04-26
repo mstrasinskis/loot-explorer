@@ -17,6 +17,7 @@ import { cropImage, resizeImage } from '../../utils/imageUtils'
 import { createDetectedSnapshot, getAllItems } from '../../itemStore'
 import { parseDateInputValue, toDateInputValue } from '../../utils/dateInputUtils'
 import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
+import { NO_STORED_IN_CONTAINER, normalizeIsContainer, normalizeStoredIn } from '../../itemStorageLocation'
 import {
   DEFAULT_ITEM_COLOR,
   DEFAULT_ITEM_SIZE,
@@ -80,6 +81,8 @@ export const getNormalizedFormValues = (formData: ItemFormData) => ({
   annualUpkeep: normalizeAnnualUpkeep(Number(formData.annualUpkeep)),
   annualUsageFrequency: normalizeAnnualUsageFrequency(formData.annualUsageFrequency),
   usageHistory: formData.usageHistory,
+  storedIn: normalizeStoredIn(formData.storedIn),
+  isContainer: normalizeIsContainer(formData.isContainer),
   isPresent: formData.isPresent,
   weight: parseFloat(formData.weight) || undefined,
 })
@@ -130,6 +133,8 @@ export const toComparableItem = (item: PendingItem): Item => ({
   annualUpkeep: item.annualUpkeep,
   annualUsageFrequency: item.annualUsageFrequency,
   usageHistory: item.usageHistory,
+  storedIn: item.storedIn,
+  isContainer: item.isContainer,
   isPresent: item.isPresent === true,
   weight: item.weight,
   detected: item.detected,
@@ -214,6 +219,8 @@ export const buildPendingItems = async (
         annualUpkeep: 0,
         annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
         usageHistory: [],
+        storedIn: NO_STORED_IN_CONTAINER,
+        isContainer: false,
         isPresent: false,
         ignored: false,
         detected: createDetectedSnapshot({
@@ -225,6 +232,8 @@ export const buildPendingItems = async (
           annualUpkeep: 0,
           annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
           usageHistory: [],
+          storedIn: NO_STORED_IN_CONTAINER,
+          isContainer: false,
           isPresent: false,
           thumbnail: undefined,
           ...itemValues,
@@ -248,6 +257,8 @@ export const toEditingFormData = (item: PendingItem): ItemFormData => ({
   annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep).toString(),
   annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
   usageHistory: item.usageHistory,
+  storedIn: normalizeStoredIn(item.storedIn),
+  isContainer: normalizeIsContainer(item.isContainer),
   isPresent: item.isPresent === true,
   weight: item.weight?.toString() || '',
   photo: item.croppedPhoto,

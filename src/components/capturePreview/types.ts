@@ -16,6 +16,8 @@ export interface PendingItem extends Omit<GeminiDetectedItem, 'weight'> {
   annualUpkeep: number
   annualUsageFrequency: AnnualUsageFrequency
   usageHistory: UsageHistoryEntry[]
+  storedIn: string
+  isContainer: boolean
   isPresent: boolean
   ignored: boolean
   weight?: number

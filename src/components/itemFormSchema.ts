@@ -51,6 +51,8 @@ export interface ItemFormData {
   annualUpkeep: string;
   annualUsageFrequency: AnnualUsageFrequency;
   usageHistory: UsageHistoryEntry[];
+  storedIn: string;
+  isContainer: boolean;
   isPresent: boolean;
   weight: string;
   photo: string;

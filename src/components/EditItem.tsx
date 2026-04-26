@@ -9,13 +9,14 @@ import ItemEditorForm from './ItemEditorForm';
 import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZES, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
 import { isItemColor } from '../itemColor';
 import BackLinkButton from './BackLinkButton';
-import { getItemById, getItemPhoto, saveItemWithPhoto } from '../itemStore';
+import { getAllItems, getItemById, getItemPhoto, saveItemWithPhoto } from '../itemStore';
 import { normalizeItemOwner } from '../itemOwner';
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../itemPurchaseDate';
 import { normalizeAnnualUpkeep } from '../utils/itemCostUtils';
 import { parseDateInputValue, toDateInputValue } from '../utils/dateInputUtils';
 import { normalizeUsageHistory, validateUsageHistory } from '../usageHistory';
 import { useAppDialog } from '../hooks/useAppDialog';
+import { createContainerOptions, NO_STORED_IN_CONTAINER, normalizeIsContainer, normalizeStoredIn } from '../itemStorageLocation';
 
 const isItemMaterial = (value: string): value is ItemMaterial => {
   return (ITEM_MATERIALS as readonly string[]).includes(value);
@@ -39,6 +40,8 @@ const getNormalizedFormValues = (formData: ItemFormData) => ({
   annualUpkeep: normalizeAnnualUpkeep(Number(formData.annualUpkeep)),
   annualUsageFrequency: normalizeAnnualUsageFrequency(formData.annualUsageFrequency),
   usageHistory: normalizeUsageHistory(formData.usageHistory),
+  storedIn: normalizeStoredIn(formData.storedIn),
+  isContainer: normalizeIsContainer(formData.isContainer),
   isPresent: formData.isPresent,
   weight: parseFloat(formData.weight) || undefined,
 });
@@ -53,6 +56,7 @@ const EditItem: React.FC = () => {
   const navigate = useNavigate();
   const item = useLiveQuery(async () => getItemById(id || ''), [id]);
   const itemPhoto = useLiveQuery(async () => (await getItemPhoto(id || ''))?.photo ?? null, [id]);
+  const allItems = useLiveQuery(() => getAllItems(), []);
   const { capturePhoto } = useCamera();
   const { dialogNode, showAlert } = useAppDialog();
   const [isProcessing, setIsProcessing] = useState(false);
@@ -71,6 +75,8 @@ const EditItem: React.FC = () => {
     annualUpkeep: '0',
     annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
     usageHistory: [],
+    storedIn: NO_STORED_IN_CONTAINER,
+    isContainer: false,
     isPresent: false,
     weight: '',
     photo: ''
@@ -79,6 +85,10 @@ const EditItem: React.FC = () => {
   const [formData, setFormData] = useState<ItemFormData>(emptyFormData);
   const [initialFormData, setInitialFormData] = useState<ItemFormData | null>(null);
   const [usageHistoryError, setUsageHistoryError] = useState<string | null>(null);
+  const containerOptions = React.useMemo(
+    () => createContainerOptions(allItems ?? [], id),
+    [allItems, id],
+  );
 
   useEffect(() => {
     if (item && itemPhoto !== undefined) {
@@ -96,6 +106,8 @@ const EditItem: React.FC = () => {
         annualUpkeep: item.annualUpkeep.toString(),
         annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
         usageHistory: normalizeUsageHistory(item.usageHistory),
+        storedIn: normalizeStoredIn(item.storedIn),
+        isContainer: normalizeIsContainer(item.isContainer),
         isPresent: item.isPresent === true,
         weight: item.weight?.toString() || '',
         photo: itemPhoto ?? ''
@@ -173,7 +185,7 @@ const EditItem: React.FC = () => {
     }
   };
 
-  if (item === undefined || itemPhoto === undefined) return <div className="theme-muted-text p-8 text-center font-bold animate-pulse">Loading...</div>;
+  if (item === undefined || itemPhoto === undefined || allItems === undefined) return <div className="theme-muted-text p-8 text-center font-bold animate-pulse">Loading...</div>;
   if (item === null) return <div className="p-8 text-center text-red-500 font-bold">Item not found</div>;
 
   const isHydrated = initialFormData !== null;
@@ -205,6 +217,7 @@ const EditItem: React.FC = () => {
         onRotatePhotoRight={() => handleRotatePhoto(1)}
         onSubmit={handleSubmit}
         submitLabel="Save Changes"
+        containerOptions={containerOptions}
         testIdPrefix="edit-item"
         layout="split"
         showSubmitButton={false}

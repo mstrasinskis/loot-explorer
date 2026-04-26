@@ -22,6 +22,8 @@ const createItem = (overrides: Partial<Item> = {}): Item => ({
   annualUpkeep: 0,
   annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
   usageHistory: [],
+  storedIn: '',
+  isContainer: false,
   isPresent: false,
   weight: 0.3,
   ...overrides,

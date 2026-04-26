@@ -8,6 +8,7 @@ import { formatItemPurchasePrice } from '../../itemPresent'
 import ColorSwatch from '../ColorSwatch'
 import ItemTagChip from '../ItemTagChip'
 import PresentBadge from '../PresentBadge'
+import ContainerBadge from '../ContainerBadge'
 import { formatHomePurchaseDate, getHomeThumbnailScale } from './homeItemListUtils'
 import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
 import { isUsagePaused } from '../../usageHistory'
@@ -38,6 +39,11 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
   const compactCircleStyle = isCompactHomeView ? getItemColorSwatchStyle(item.color) : undefined
   const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep)
   const isPaused = isUsagePaused(item.usageHistory)
+  const containerBadgeClassName = isCompactHomeView
+    ? 'left-2 top-2 h-8 w-8'
+    : item.isPresent
+      ? 'left-14 top-3'
+      : 'left-3 top-3'
   const detailChips = [
     { key: `size-${item.id}`, label: item.size ? getItemSizeDisplayName(item.size) : 'N/A', testId: `item-size-${item.id}` },
     { key: `material-${item.id}`, label: item.material || 'N/A' },
@@ -63,6 +69,12 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
         <PresentBadge
           testId={`item-present-badge-${item.id}`}
           className={isCompactHomeView ? 'left-2 top-2 h-8 w-8' : 'left-3 top-3'}
+        />
+      )}
+      {item.isContainer && (
+        <ContainerBadge
+          testId={`item-container-badge-${item.id}`}
+          className={containerBadgeClassName}
         />
       )}
       <div className={isCompactHomeView ? 'aspect-square relative' : 'aspect-square relative overflow-hidden p-2'}>

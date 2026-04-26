@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { v4 as uuidv4 } from 'uuid';
 import { DEFAULT_ANNUAL_USAGE_FREQUENCY } from '../annualUsageFrequency';
 import { useCamera } from '../hooks/useCamera';
@@ -8,19 +9,25 @@ import { MAX_IMAGE_SIZE } from '../constants';
 import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, type ItemFormData } from './itemFormSchema';
 import ItemEditorForm from './ItemEditorForm';
 import BackLinkButton from './BackLinkButton';
-import { saveItemWithPhoto } from '../itemStore';
+import { getAllItems, saveItemWithPhoto } from '../itemStore';
 import { normalizeItemOwner } from '../itemOwner';
 import { DEFAULT_PURCHASE_DATE_INPUT } from '../itemPurchaseDate';
 import { normalizeAnnualUpkeep } from '../utils/itemCostUtils';
 import { getTodayDateInputValue, parseDateInputValue } from '../utils/dateInputUtils';
 import { useAppDialog } from '../hooks/useAppDialog';
+import { createContainerOptions, NO_STORED_IN_CONTAINER } from '../itemStorageLocation';
 
 const AddItemForm: React.FC = () => {
   const navigate = useNavigate();
   const { capturePhoto } = useCamera();
   const { dialogNode, showAlert } = useAppDialog();
+  const existingItems = useLiveQuery(() => getAllItems(), []);
   const [isProcessing, setIsProcessing] = useState(false);
   const todayDateInputValue = getTodayDateInputValue();
+  const containerOptions = React.useMemo(
+    () => createContainerOptions(existingItems ?? []),
+    [existingItems],
+  );
 
   const [formData, setFormData] = useState<ItemFormData>({
     name: '',
@@ -36,6 +43,8 @@ const AddItemForm: React.FC = () => {
     annualUpkeep: '0',
     annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
     usageHistory: [],
+    storedIn: NO_STORED_IN_CONTAINER,
+    isContainer: false,
     isPresent: false,
     weight: '',
     photo: ''
@@ -113,6 +122,8 @@ const AddItemForm: React.FC = () => {
         annualUpkeep: normalizeAnnualUpkeep(Number(formData.annualUpkeep)),
         annualUsageFrequency: formData.annualUsageFrequency,
         usageHistory: formData.usageHistory,
+        storedIn: formData.storedIn,
+        isContainer: formData.isContainer,
         isPresent: formData.isPresent,
         weight: parseFloat(formData.weight) || undefined
       }, formData.photo);
@@ -161,6 +172,7 @@ const AddItemForm: React.FC = () => {
         onRotatePhotoRight={() => handleRotatePhoto(1)}
         onSubmit={handleSubmit}
         submitLabel="Save Item"
+        containerOptions={containerOptions}
         testIdPrefix="item"
         layout="split"
         showSubmitButton={false}

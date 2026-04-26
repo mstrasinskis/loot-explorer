@@ -1,5 +1,11 @@
 # React + TypeScript + Vite
 
+## Saccus Item Storage
+
+Items can be marked with `isContainer: true` when they represent a real storage place, such as a box, shelf, drawer, bag, or case. Other items can then store the container item UUID in `storedIn`, which keeps the relationship stable even when the container is renamed.
+
+New items default to `storedIn: ""` and `isContainer: false`. Older stored items that do not have these fields are normalized to those defaults when read.
+
 ## Saccus Item Usage
 
 Items track `usageHistory` as a chronological list of `[timestamp, eventType]` entries. Supported event types are:

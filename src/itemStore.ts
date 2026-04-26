@@ -7,6 +7,7 @@ import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from './itemPu
 import { normalizeAnnualUpkeep } from './utils/itemCostUtils'
 import { resizeImage } from './utils/imageUtils'
 import { normalizeUsageHistory, type UsageHistoryEntry } from './usageHistory'
+import { NO_STORED_IN_CONTAINER, normalizeIsContainer, normalizeStoredIn } from './itemStorageLocation'
 
 const normalizePhoto = (photo: string): string => photo.trim()
 
@@ -32,6 +33,7 @@ export const createDetectedSnapshot = (item: Omit<Item, 'detected'>): ItemDetect
 const normalizeItem = (item: CompleteItemInput): Item => {
   const isPresent = normalizeItemIsPresent(item.isPresent)
   const fallbackEditedTime = Number.isFinite(item.creationTime) ? item.creationTime : Date.now()
+  const storedIn = normalizeStoredIn(item.storedIn)
 
   return {
     ...item,
@@ -47,6 +49,8 @@ const normalizeItem = (item: CompleteItemInput): Item => {
     annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
     annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
     usageHistory: normalizeUsageHistory(item.usageHistory),
+    storedIn: storedIn === item.id ? NO_STORED_IN_CONTAINER : storedIn,
+    isContainer: normalizeIsContainer(item.isContainer),
   }
 }
 
@@ -156,6 +160,11 @@ export const updateItemUsageHistory = async (
 
 export const deleteItemWithPhoto = async (itemId: string): Promise<void> => {
   await db.transaction('rw', db.items, db.itemPhotos, async () => {
+    await db.items.toCollection().modify((item) => {
+      if (normalizeStoredIn(item.storedIn) === itemId) {
+        item.storedIn = NO_STORED_IN_CONTAINER
+      }
+    })
     await db.items.delete(itemId)
     await db.itemPhotos.delete(itemId)
   })

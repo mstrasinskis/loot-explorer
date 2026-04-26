@@ -1,5 +1,6 @@
 import type React from 'react'
 import type { ItemFormData } from '../itemFormSchema'
+import type { ItemContainerOption } from '../../itemStorageLocation'
 import BackLinkButton from '../BackLinkButton'
 import ItemEditorForm from '../ItemEditorForm'
 
@@ -8,6 +9,7 @@ type CaptureEditorModalProps = {
   isEditorHydrated: boolean
   hasEditorChanges: boolean
   isEditingPhoto: boolean
+  containerOptions: ItemContainerOption[]
   onClose: () => void
   onChange: (updates: Partial<ItemFormData>) => void
   onCapturePhoto: () => Promise<void> | void
@@ -21,6 +23,7 @@ const CaptureEditorModal: React.FC<CaptureEditorModalProps> = ({
   isEditorHydrated,
   hasEditorChanges,
   isEditingPhoto,
+  containerOptions,
   onClose,
   onChange,
   onCapturePhoto,
@@ -56,6 +59,7 @@ const CaptureEditorModal: React.FC<CaptureEditorModalProps> = ({
           onRotatePhotoRight={onRotatePhotoRight}
           onSubmit={onSubmit}
           submitLabel="Apply Changes"
+          containerOptions={containerOptions}
           testIdPrefix="capture-item-edit"
           layout="split"
           showSubmitButton={false}

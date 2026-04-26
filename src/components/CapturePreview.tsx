@@ -13,6 +13,7 @@ import CaptureEditorModal from './capturePreview/CaptureEditorModal'
 import CapturePendingItemCard from './capturePreview/CapturePendingItemCard'
 import CapturePhotoOverlay from './capturePreview/CapturePhotoOverlay'
 import { useAppDialog } from '../hooks/useAppDialog'
+import { createContainerOptions } from '../itemStorageLocation'
 import {
   CapturePreviewAnalyzingView,
   CapturePreviewEmptyCaptureView,
@@ -52,6 +53,10 @@ const CapturePreview: React.FC = () => {
   const existingPhotoByItemId = React.useMemo(
     () => new Map((existingItemPhotos ?? []).map((photoRecord) => [photoRecord.itemId, photoRecord.photo])),
     [existingItemPhotos]
+  )
+  const containerOptions = React.useMemo(
+    () => createContainerOptions(existingItems ?? []),
+    [existingItems],
   )
 
   const similarItemsByPendingId = React.useMemo(() => {
@@ -242,6 +247,8 @@ const CapturePreview: React.FC = () => {
           annualUpkeep: item.annualUpkeep,
           annualUsageFrequency: item.annualUsageFrequency,
           usageHistory: item.usageHistory,
+          storedIn: item.storedIn,
+          isContainer: item.isContainer,
           isPresent: item.isPresent === true,
           detected: item.detected,
         }, item.croppedPhoto)
@@ -374,6 +381,7 @@ const CapturePreview: React.FC = () => {
           isEditorHydrated={isEditorHydrated}
           hasEditorChanges={hasEditorChanges}
           isEditingPhoto={isEditingPhoto}
+          containerOptions={containerOptions}
           onClose={closeEditor}
           onChange={(updates) => setEditingFormData((previousData) => (previousData ? { ...previousData, ...updates } : previousData))}
           onCapturePhoto={handleEditorCapture}
