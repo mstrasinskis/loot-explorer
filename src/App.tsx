@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom'
-import { ArrowUpIcon, CameraIcon, Cog6ToothIcon, ComputerDesktopIcon, MoonIcon, PencilSquareIcon, SunIcon } from '@heroicons/react/24/outline'
+import { ArrowUpIcon, CameraIcon, Cog6ToothIcon, ComputerDesktopIcon, MoonIcon, PencilSquareIcon, PlusIcon, SunIcon } from '@heroicons/react/24/outline'
 import Settings from './components/Settings'
 import AddItemForm from './components/AddItemForm'
 import CapturePreview from './components/CapturePreview'
@@ -21,6 +21,7 @@ import { fileToDataUrl, resizeImage } from './utils/imageUtils'
 const queryClient = new QueryClient()
 const TOP_OFFSET_TO_SHOW_CONTROLS = 24
 const SCROLL_TOP_BUTTON_THRESHOLD = 320
+const ADD_MENU_AUTO_COLLAPSE_MS = 10_000
 const HOME_THEME_MODE_ORDER: ThemeMode[] = ['system', 'light', 'dark']
 const HOME_THEME_MODE_LABEL_BY_VALUE: Record<ThemeMode, string> = {
   system: 'System',
@@ -49,6 +50,7 @@ const Home = () => {
   const setThemeMode = useUserStore((state) => state.setThemeMode)
   const [isBottomBarVisible, setIsBottomBarVisible] = useState(true)
   const [isScrollTopButtonVisible, setIsScrollTopButtonVisible] = useState(false)
+  const [isAddMenuExpanded, setIsAddMenuExpanded] = useState(false)
   const lastScrollYRef = useRef(0)
 
   useEffect(() => {
@@ -75,6 +77,18 @@ const Home = () => {
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
 
+  useEffect(() => {
+    if (!isAddMenuExpanded) {
+      return
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      setIsAddMenuExpanded(false)
+    }, ADD_MENU_AUTO_COLLAPSE_MS)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [isAddMenuExpanded])
+
   const handleStartCapture = async () => {
     try {
       // Keep capture in direct click path for mobile browser camera permissions.
@@ -83,6 +97,7 @@ const Home = () => {
 
       const sourcePhoto = await fileToDataUrl(file)
       const photoPreview = await resizeImage(sourcePhoto)
+      setIsAddMenuExpanded(false)
       navigate('/capture', { state: { photoPreview, sourcePhoto } })
     } catch (err) {
       console.error('Capture start error:', err)
@@ -141,25 +156,49 @@ const Home = () => {
             : 'translate-y-[220%] opacity-0 pointer-events-none'
         }`}
       >
-        <div className="rounded-full border border-slate-200 bg-white/95 backdrop-blur-sm shadow-lg p-1.5 flex items-center gap-1.5 dark:border-slate-700 dark:bg-slate-900/95">
-          <button
-            onClick={handleStartCapture}
-            disabled={!isOnline}
-            title="Add by Photo"
-            aria-label="Add by Photo"
-            className="h-10 w-10 bg-blue-600 hover:bg-blue-700 text-white rounded-full transition-all active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed disabled:hover:bg-slate-200 disabled:active:scale-100 flex items-center justify-center"
-          >
-            <CameraIcon className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <Link
-            to="/add-item"
-            data-test-id="add-manually-link"
-            title="Add Manually"
-            aria-label="Add Manually"
-            className="theme-button-secondary h-10 w-10 rounded-full transition-all active:scale-95 flex items-center justify-center"
-          >
-            <PencilSquareIcon className="h-5 w-5" aria-hidden="true" />
-          </Link>
+        <div
+          data-test-id="home-add-action-bar"
+          data-expanded={isAddMenuExpanded}
+          className={`rounded-full border border-white/60 bg-white/55 p-1.5 shadow-xl shadow-slate-900/10 backdrop-blur-xl flex items-center gap-1.5 dark:border-slate-700/70 dark:bg-slate-950/55 dark:shadow-black/30 transition-all duration-300 ease-out ${
+            isAddMenuExpanded ? 'min-w-[7rem]' : 'min-w-[3.875rem]'
+          }`}
+        >
+          {isAddMenuExpanded ? (
+            <div className="flex items-center gap-1.5 motion-safe:animate-[add-actions-in_180ms_ease-out]">
+              <button
+                onClick={handleStartCapture}
+                disabled={!isOnline}
+                title="Add by Photo"
+                aria-label="Add by Photo"
+                data-test-id="add-by-photo-button"
+                className="h-[50px] w-[50px] bg-blue-600 hover:bg-blue-700 text-white rounded-full transition-all active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed disabled:hover:bg-slate-200 disabled:active:scale-100 flex items-center justify-center"
+              >
+                <CameraIcon className="h-6 w-6" aria-hidden="true" />
+              </button>
+              <Link
+                to="/add-item"
+                data-test-id="add-manually-link"
+                title="Add Manually"
+                aria-label="Add Manually"
+                onClick={() => setIsAddMenuExpanded(false)}
+                className="theme-button-secondary h-[50px] w-[50px] rounded-full transition-all active:scale-95 flex items-center justify-center"
+              >
+                <PencilSquareIcon className="h-6 w-6" aria-hidden="true" />
+              </Link>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsAddMenuExpanded(true)}
+              data-test-id="home-add-menu-button"
+              title="Add Item"
+              aria-label="Add Item"
+              aria-expanded={isAddMenuExpanded}
+              className="h-[50px] w-[50px] bg-blue-600 hover:bg-blue-700 text-white rounded-full transition-all duration-200 active:scale-95 flex items-center justify-center shadow-sm shadow-blue-200 dark:shadow-none"
+            >
+              <PlusIcon className="h-6 w-6 transition-transform duration-300" aria-hidden="true" />
+            </button>
+          )}
         </div>
       </div>
 

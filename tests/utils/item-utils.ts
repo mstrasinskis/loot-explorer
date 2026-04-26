@@ -73,6 +73,7 @@ export const createItemManually = async (page: Page, item: ItemInput): Promise<s
   const owner = item.owner?.trim() ?? '';
 
   await page.goto('/');
+  await page.getByTestId('home-add-menu-button').click();
   await page.getByTestId('add-manually-link').click();
 
   await expect(page).toHaveURL(/\/add-item$/);

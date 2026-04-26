@@ -33,6 +33,7 @@ const toTestIdPart = (value: string): string => (
 
 const addItemManually = async (page: Page, item: SortItemInput) => {
   await page.goto('/')
+  await page.getByTestId('home-add-menu-button').click()
   await page.getByTestId('add-manually-link').click()
 
   await expect(page).toHaveURL(/\/add-item$/)

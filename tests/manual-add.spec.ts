@@ -38,8 +38,11 @@ test.describe('manual add flows', () => {
   });
 
   test('lets the user cancel manual add without creating an item', async ({ page }) => {
-    await expect(page.getByTestId('add-manually-link')).toBeVisible();
+    await expect(page.getByTestId('home-add-menu-button')).toBeVisible();
+    await expect(page.getByTestId('add-manually-link')).toHaveCount(0);
 
+    await page.getByTestId('home-add-menu-button').click();
+    await expect(page.getByTestId('home-add-action-bar')).toHaveAttribute('data-expanded', 'true');
     await page.getByTestId('add-manually-link').click();
 
     await expect(page).toHaveURL(/\/add-item$/);
@@ -53,9 +56,25 @@ test.describe('manual add flows', () => {
     await expect(page.getByTestId(/item-name-/).filter({ hasText: manualItem.name })).toHaveCount(0);
   });
 
+  test('collapses the add actions after 10 seconds of inactivity', async ({ page }) => {
+    await page.getByTestId('home-add-menu-button').click();
+
+    await expect(page.getByTestId('add-manually-link')).toBeVisible();
+    await expect(page.getByTestId('add-by-photo-button')).toBeVisible();
+    await expect(page.getByTestId('home-add-action-bar')).toHaveAttribute('data-expanded', 'true');
+
+    await page.waitForTimeout(10_500);
+
+    await expect(page.getByTestId('home-add-menu-button')).toBeVisible();
+    await expect(page.getByTestId('add-manually-link')).toHaveCount(0);
+    await expect(page.getByTestId('add-by-photo-button')).toHaveCount(0);
+    await expect(page.getByTestId('home-add-action-bar')).toHaveAttribute('data-expanded', 'false');
+  });
+
   test('shows form tabs as a select on mobile', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
+    await page.getByTestId('home-add-menu-button').click();
     await page.getByTestId('add-manually-link').click();
 
     await expect(page.getByTestId('item-tab-select')).toBeVisible();
@@ -83,6 +102,7 @@ test.describe('manual add flows', () => {
   });
 
   test('lets the user manually add an item from the form', async ({ page }) => {
+    await page.getByTestId('home-add-menu-button').click();
     await page.getByTestId('add-manually-link').click();
     await expect(page.getByTestId('item-owner-me-toggle')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('item-owner-input')).toHaveCount(0);
@@ -132,6 +152,7 @@ test.describe('manual add flows', () => {
       ownedForPreset: '1w',
     };
 
+    await page.getByTestId('home-add-menu-button').click();
     await page.getByTestId('add-manually-link').click();
     await expect(page.getByTestId('item-purchase-date-mode-owned-for')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('item-purchase-date-owned-for-label')).toHaveText('Brand New');
@@ -168,6 +189,7 @@ test.describe('manual add flows', () => {
   });
 
   test('rotates the preview photo in the add item form', async ({ page }) => {
+    await page.getByTestId('home-add-menu-button').click();
     await page.getByTestId('add-manually-link').click();
     await page.getByTestId('item-photo-tab').click();
     await expect(page.getByTestId('item-rotate-left-button')).toBeDisabled();

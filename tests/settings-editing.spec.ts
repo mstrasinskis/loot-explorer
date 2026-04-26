@@ -62,9 +62,10 @@ const saveGeminiKey = async (page: Page, model?: string) => {
 };
 
 const uploadPhotoViaCameraButton = async (page: Page) => {
+  await page.getByTestId('home-add-menu-button').click();
   const [fileChooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.getByRole('button', { name: /Add by Photo/i }).click(),
+    page.getByTestId('add-by-photo-button').click(),
   ]);
 
   await fileChooser.setFiles({

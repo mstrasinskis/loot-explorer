@@ -106,9 +106,10 @@ const saveGeminiKey = async (page: Page) => {
 };
 
 const uploadPhotoViaCameraButton = async (page: Page) => {
+  await page.getByTestId('home-add-menu-button').click();
   const [fileChooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.getByRole('button', { name: /Add by Photo/i }).click(),
+    page.getByTestId('add-by-photo-button').click(),
   ]);
 
   await fileChooser.setFiles({
@@ -123,7 +124,8 @@ test.describe('photo add flow', () => {
     await page.goto('/');
     await page.context().setOffline(true);
 
-    await expect(page.getByRole('button', { name: /Add by Photo/i })).toBeDisabled();
+    await page.getByTestId('home-add-menu-button').click();
+    await expect(page.getByTestId('add-by-photo-button')).toBeDisabled();
     await expect(page).toHaveURL('/');
   });
 
