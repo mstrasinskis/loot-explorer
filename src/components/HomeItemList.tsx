@@ -12,6 +12,7 @@ import HomeItemCard from './homeItemList/HomeItemCard'
 import HomeSearchBar from './homeItemList/HomeSearchBar'
 import HomeSortControls from './homeItemList/HomeSortControls'
 import { useAppDialog } from '../hooks/useAppDialog'
+import { isItemOwnerMe } from '../itemOwner'
 import {
   createCostPerUseById,
   createMonthlyCostById,
@@ -48,6 +49,7 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
     },
     [itemIdsKey]
   )
+  const sourceItems = React.useMemo(() => items ?? [], [items])
   const {
     searchQuery,
     setSearchQuery,
@@ -62,6 +64,7 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
   const sortDirection = useUserStore((state) => state.homeSortDirection)
   const setSortCriterion = useUserStore((state) => state.setHomeSortCriterion)
   const setSortDirection = useUserStore((state) => state.setHomeSortDirection)
+  const [isOnlyMyStuffEnabled, setIsOnlyMyStuffEnabled] = React.useState(false)
   const resolvedHomeItemViewMode = React.useMemo(
     () => resolveHomeItemViewMode(homeItemViewMode),
     [homeItemViewMode]
@@ -109,16 +112,27 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
     )
   }, [items, deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes])
 
+  const shouldShowOnlyMyStuffToggle = React.useMemo(() => {
+    return sourceItems.some((item) => !isItemOwnerMe(item.owner))
+  }, [sourceItems])
+
+  const ownerFilteredItems = React.useMemo(() => {
+    if (!isOnlyMyStuffEnabled) {
+      return filteredItems
+    }
+
+    return filteredItems.filter((item) => isItemOwnerMe(item.owner))
+  }, [filteredItems, isOnlyMyStuffEnabled])
+
   const parsedSearchQuery = React.useMemo(
     () => parseSearchQuery(searchQuery),
     [searchQuery]
   )
 
   const searchFilteredItems = React.useMemo(() => {
-    return filterHomeItemsBySearch(filteredItems, parsedSearchQuery)
-  }, [filteredItems, parsedSearchQuery])
+    return filterHomeItemsBySearch(ownerFilteredItems, parsedSearchQuery)
+  }, [ownerFilteredItems, parsedSearchQuery])
 
-  const sourceItems = items ?? []
   const totalItemsCount = sourceItems.length
   const visibleItemsCount = searchFilteredItems.length
   const visibleItemsLabel = React.useMemo(
@@ -184,6 +198,35 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
           </div>
 
           <div className="flex items-center gap-2">
+            {shouldShowOnlyMyStuffToggle && (
+              <button
+                type="button"
+                role="switch"
+                data-test-id="home-only-my-stuff-toggle"
+                aria-checked={isOnlyMyStuffEnabled}
+                aria-label="Only mine"
+                title="Only my stuff"
+                onClick={() => setIsOnlyMyStuffEnabled((isEnabled) => !isEnabled)}
+                className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.18em] transition-all active:scale-95 ${
+                  isOnlyMyStuffEnabled
+                    ? 'border-blue-300 bg-blue-100 text-blue-900 dark:border-blue-700 dark:bg-blue-950/70 dark:text-blue-100'
+                    : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-200'
+                }`}
+              >
+                <span>Only mine</span>
+                <span
+                  className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${
+                    isOnlyMyStuffEnabled ? 'bg-blue-500 dark:bg-blue-400' : 'bg-slate-300 dark:bg-slate-700'
+                  }`}
+                >
+                  <span
+                    className={`absolute left-0.5 top-0.5 h-3 w-3 rounded-full bg-white shadow-sm transition-transform ${
+                      isOnlyMyStuffEnabled ? 'translate-x-3' : 'translate-x-0'
+                    }`}
+                  />
+                </span>
+              </button>
+            )}
             <button
               type="button"
               data-test-id="home-view-mode-toggle"
