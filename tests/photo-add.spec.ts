@@ -185,9 +185,11 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId('capture-item-edit-form')).toBeVisible();
     await expect(page.getByTestId('capture-item-edit-save-button')).toBeDisabled();
     await expect(page.getByTestId('capture-item-edit-price-input')).toHaveValue('88.88');
+    await page.getByTestId('capture-item-edit-usage-tab').click();
     await expect(page.getByTestId('capture-item-edit-annual-usage-frequency-label')).toHaveText(
       getAnnualUsageFrequencyLabel(7),
     );
+    await page.getByTestId('capture-item-edit-details-tab').click();
     await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveValue('2026-04-10');
     await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveAttribute('max', getTodayDateInputValue());
     await page.getByTestId('capture-item-edit-price-input').fill('91.11');

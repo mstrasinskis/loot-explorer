@@ -53,15 +53,47 @@ test.describe('manual add flows', () => {
     await expect(page.getByTestId(/item-name-/).filter({ hasText: manualItem.name })).toHaveCount(0);
   });
 
+  test('shows form tabs as a select on mobile', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.getByTestId('add-manually-link').click();
+
+    await expect(page.getByTestId('item-tab-select')).toBeVisible();
+    await expect(page.getByTestId('item-details-tab')).toBeHidden();
+    await expect(page.getByTestId('item-name-input')).toBeVisible();
+    await expect(page.getByTestId('capture-photo-button')).toHaveCount(0);
+    await expect(page.getByTestId('item-annual-usage-frequency-slider')).toHaveCount(0);
+    await expect(page.getByTestId('item-stored-in-select')).toHaveCount(0);
+
+    await page.getByTestId('item-tab-select').selectOption('photo');
+    await expect(page.getByTestId('capture-photo-button')).toBeVisible();
+    await expect(page.getByTestId('item-color-option-navy')).toBeVisible();
+    await expect(page.getByTestId('item-name-input')).toHaveCount(0);
+
+    await page.getByTestId('item-tab-select').selectOption('usage');
+    await expect(page.getByTestId('item-annual-usage-frequency-slider')).toBeVisible();
+    await expect(page.getByTestId('capture-photo-button')).toHaveCount(0);
+    await expect(page.getByTestId('item-stored-in-select')).toHaveCount(0);
+
+    await page.getByTestId('item-tab-select').selectOption('storage');
+    await expect(page.getByTestId('item-stored-in-select')).toBeVisible();
+    await expect(page.getByTestId('item-is-container-checkbox')).toBeVisible();
+    await expect(page.getByTestId('item-annual-usage-frequency-slider')).toHaveCount(0);
+    await expect(page.getByTestId('capture-photo-button')).toHaveCount(0);
+  });
+
   test('lets the user manually add an item from the form', async ({ page }) => {
     await page.getByTestId('add-manually-link').click();
     await expect(page.getByTestId('item-owner-me-toggle')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('item-owner-input')).toHaveCount(0);
     await expect(page.getByTestId('item-purchase-date-mode-owned-for')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('item-purchase-date-owned-for-label')).toHaveText('Brand New');
+    await page.getByTestId('item-usage-tab').click();
     await expect(page.getByTestId('item-annual-usage-frequency-label')).toHaveText(
       getAnnualUsageFrequencyLabel(DEFAULT_ANNUAL_USAGE_FREQUENCY),
     );
+    await expect(page.getByTestId('item-purchase-date-mode-owned-for')).toHaveCount(0);
+    await page.getByTestId('item-details-tab').click();
     await expect(page.getByTestId('item-purchase-date-input')).toHaveCount(0);
 
     await page.getByTestId('item-purchase-date-mode-date').click();
@@ -137,6 +169,7 @@ test.describe('manual add flows', () => {
 
   test('rotates the preview photo in the add item form', async ({ page }) => {
     await page.getByTestId('add-manually-link').click();
+    await page.getByTestId('item-photo-tab').click();
     await expect(page.getByTestId('item-rotate-left-button')).toBeDisabled();
     await expect(page.getByTestId('item-rotate-right-button')).toBeDisabled();
 

@@ -45,8 +45,31 @@ test.describe('item storage fields', () => {
     await expect(page.getByTestId('item-detail-container-badge')).toHaveCount(0)
     await page.getByTestId('edit-item-link').click()
 
+    await expect(page.getByTestId('edit-item-name-input')).toBeVisible()
+    await expect(page.getByTestId('edit-item-photo-preview')).toHaveCount(0)
+    await expect(page.getByTestId('edit-item-annual-usage-frequency-slider')).toHaveCount(0)
+    await expect(page.getByTestId('edit-item-stored-in-select')).toHaveCount(0)
+
+    await page.getByTestId('edit-item-photo-tab').click()
+    await expect(page.getByTestId('edit-item-photo-button')).toBeVisible()
+    await expect(page.getByTestId(`edit-item-color-option-black`)).toBeVisible()
+    await expect(page.getByTestId('edit-item-name-input')).toHaveCount(0)
+    await expect(page.getByTestId('edit-item-annual-usage-frequency-slider')).toHaveCount(0)
+    await expect(page.getByTestId('edit-item-stored-in-select')).toHaveCount(0)
+
+    await page.getByTestId('edit-item-usage-tab').click()
+    await expect(page.getByTestId('edit-item-annual-usage-frequency-slider')).toBeVisible()
+    await expect(page.getByTestId('edit-item-usage-history-empty')).toBeVisible()
+    await expect(page.getByTestId('edit-item-name-input')).toHaveCount(0)
+    await expect(page.getByTestId('edit-item-stored-in-select')).toHaveCount(0)
+    await expect(page.getByTestId('edit-item-photo-preview')).toHaveCount(0)
+
+    await page.getByTestId('edit-item-storage-tab').click()
     await expect(page.getByTestId('edit-item-stored-in-select')).toHaveValue(containerId)
     await expect(page.getByTestId('edit-item-is-container-checkbox')).not.toBeChecked()
+    await expect(page.getByTestId('edit-item-name-input')).toHaveCount(0)
+    await expect(page.getByTestId('edit-item-annual-usage-frequency-slider')).toHaveCount(0)
+    await expect(page.getByTestId('edit-item-photo-preview')).toHaveCount(0)
     await page.getByTestId('edit-item-storage-info-toggle').click()
     await expect(page.getByTestId('edit-item-storage-info-description')).toContainText(
       'Mark an item as a container',

@@ -1,5 +1,5 @@
 import React from 'react';
-import { InformationCircleIcon, InboxArrowDownIcon } from '@heroicons/react/24/outline';
+import { ChartBarIcon, CubeIcon, InformationCircleIcon, InboxArrowDownIcon, PhotoIcon } from '@heroicons/react/24/outline';
 import { normalizeAnnualUsageFrequency } from '../annualUsageFrequency';
 import AnnualUsageFrequencyField from './AnnualUsageFrequencyField';
 import { ITEM_MATERIALS, ITEM_SIZE_OPTIONS, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
@@ -40,10 +40,14 @@ interface ItemEditorFormProps {
 }
 
 type OwnerMode = 'me' | 'not-me';
+type ItemEditorFormTab = 'details' | 'photo' | 'usage' | 'storage';
 
 const OWNER_MODE_BUTTON_CLASSNAME = 'rounded-xl px-4 py-2 text-xs font-black uppercase tracking-wide transition-all';
 const OWNER_MODE_ACTIVE_CLASSNAME = 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-slate-50';
 const OWNER_MODE_INACTIVE_CLASSNAME = 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100';
+const TAB_BUTTON_CLASSNAME = 'flex min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl px-3 py-2.5 text-xs font-black uppercase tracking-widest transition-all sm:px-4';
+const TAB_ACTIVE_CLASSNAME = 'bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-slate-50';
+const TAB_INACTIVE_CLASSNAME = 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100';
 
 const getOwnerMode = (owner: string): OwnerMode => (isItemOwnerMe(owner) ? 'me' : 'not-me');
 
@@ -73,6 +77,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   containerOptions = [],
 }) => {
   const isSplitLayout = layout === 'split';
+  const [activeTab, setActiveTab] = React.useState<ItemEditorFormTab>('details');
   const [ownerMode, setOwnerMode] = React.useState<OwnerMode>(() => getOwnerMode(formData.owner));
   const [isStorageInfoExpanded, setIsStorageInfoExpanded] = React.useState(false);
   const resolvedFormId = formId ?? `${testIdPrefix}-form`;
@@ -130,10 +135,65 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
     />
   );
 
-  const formFields = (
-    <>
-      {!isSplitLayout && <div>{colorField}</div>}
+  const tabOptions: Array<{ value: ItemEditorFormTab; label: string; icon: React.ReactNode }> = [
+    { value: 'details', label: 'Details', icon: <CubeIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> },
+    { value: 'photo', label: 'Photo', icon: <PhotoIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> },
+    { value: 'usage', label: 'Usage', icon: <ChartBarIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> },
+    { value: 'storage', label: 'Storage', icon: <InboxArrowDownIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> },
+  ];
 
+  const tabButton = (
+    tab: ItemEditorFormTab,
+    label: string,
+    icon: React.ReactNode,
+  ) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={activeTab === tab}
+      data-test-id={`${testIdPrefix}-${tab}-tab`}
+      onClick={() => setActiveTab(tab)}
+      className={`${TAB_BUTTON_CLASSNAME} ${activeTab === tab ? TAB_ACTIVE_CLASSNAME : TAB_INACTIVE_CLASSNAME}`}
+    >
+      {icon}
+      <span>{label}</span>
+    </button>
+  );
+
+  const tabList = (
+    <>
+      <div className="sm:hidden">
+        <label htmlFor={`${testIdPrefix}-tab-select`} className="sr-only">Select item editor section</label>
+        <select
+          id={`${testIdPrefix}-tab-select`}
+          value={activeTab}
+          onChange={(event) => setActiveTab(event.target.value as ItemEditorFormTab)}
+          data-test-id={`${testIdPrefix}-tab-select`}
+          className="theme-input-soft block w-full rounded-2xl px-3 py-2.5 text-sm font-bold shadow-sm transition-all focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:ring-blue-950"
+        >
+          {tabOptions.map((tabOption) => (
+            <option key={tabOption.value} value={tabOption.value}>
+              {tabOption.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div
+        role="tablist"
+        aria-label="Item editor sections"
+        className="hidden rounded-3xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800 dark:bg-slate-900 sm:flex"
+      >
+        {tabOptions.map((tabOption) => (
+          <React.Fragment key={tabOption.value}>
+            {tabButton(tabOption.value, tabOption.label, tabOption.icon)}
+          </React.Fragment>
+        ))}
+      </div>
+    </>
+  );
+
+  const detailsFields = (
+    <>
       <div>
         <label className="theme-subtle-text mb-2 block text-xs font-black uppercase tracking-widest">Item Name</label>
         <input
@@ -245,67 +305,6 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
         </div>
       </div>
 
-      <section className="space-y-4 rounded-3xl border border-slate-200 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-900/50">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-2">
-            <InboxArrowDownIcon className="h-5 w-5 shrink-0 text-sky-600 dark:text-sky-300" aria-hidden="true" />
-            <h2 className="theme-heading text-sm font-black uppercase tracking-widest">Storage</h2>
-          </div>
-          <button
-            type="button"
-            data-test-id={`${testIdPrefix}-storage-info-toggle`}
-            aria-expanded={isStorageInfoExpanded}
-            aria-label="Show storage help"
-            onClick={() => setIsStorageInfoExpanded((isExpanded) => !isExpanded)}
-            className="rounded-full p-1 text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-          >
-            <InformationCircleIcon className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </div>
-
-        {isStorageInfoExpanded && (
-          <p
-            data-test-id={`${testIdPrefix}-storage-info-description`}
-            className="rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm font-medium leading-relaxed text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-100"
-          >
-            Mark an item as a container when it can hold other things, then set other items as stored in that container. This keeps track of where items are placed so they are easier to find later.
-          </p>
-        )}
-
-        <label className="block">
-          <span className="theme-subtle-text mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-widest">
-            Stored in
-          </span>
-          <select
-            value={formData.storedIn}
-            onChange={(event) => onChange({ storedIn: event.target.value })}
-            data-test-id={`${testIdPrefix}-stored-in-select`}
-            className="theme-input-soft w-full rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
-          >
-            <option value={NO_STORED_IN_CONTAINER}>Not stored in a container</option>
-            {formData.storedIn !== NO_STORED_IN_CONTAINER && !hasSelectedContainerOption && (
-              <option value={formData.storedIn}>Unknown container</option>
-            )}
-            {containerOptions.map((containerOption) => (
-              <option key={containerOption.id} value={containerOption.id}>
-                {containerOption.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="theme-input-soft flex cursor-pointer items-center gap-3 rounded-2xl p-4 font-bold transition hover:border-sky-300 dark:hover:border-sky-700">
-          <input
-            type="checkbox"
-            checked={formData.isContainer}
-            onChange={(event) => onChange({ isContainer: event.target.checked })}
-            data-test-id={`${testIdPrefix}-is-container-checkbox`}
-            className="h-5 w-5 rounded border-slate-300 text-sky-600 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950"
-          />
-          <span>This item is a container</span>
-        </label>
-      </section>
-
       <div className="space-y-6">
         <div>
           <div className="mb-2 flex items-center justify-between gap-3">
@@ -349,20 +348,89 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
           />
         </div>
         <div>
-          <AnnualUsageFrequencyField
-            value={normalizeAnnualUsageFrequency(formData.annualUsageFrequency)}
-            onChange={(annualUsageFrequency) => onChange({ annualUsageFrequency })}
-            testIdPrefix={`${testIdPrefix}-annual-usage-frequency`}
-            control="slider"
-            variant="soft"
-          />
-        </div>
-        <div>
           <PurchaseDateField
             purchaseDateInput={formData.purchaseDateInput}
             purchaseDate={formData.purchaseDate}
             onChange={onChange}
             testIdPrefix={`${testIdPrefix}-purchase-date`}
+            variant="soft"
+          />
+        </div>
+      </div>
+    </>
+  );
+
+  const storageFields = (
+    <>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <InboxArrowDownIcon className="h-5 w-5 shrink-0 text-sky-600 dark:text-sky-300" aria-hidden="true" />
+          <h2 className="theme-heading text-sm font-black uppercase tracking-widest">Storage</h2>
+        </div>
+        <button
+          type="button"
+          data-test-id={`${testIdPrefix}-storage-info-toggle`}
+          aria-expanded={isStorageInfoExpanded}
+          aria-label="Show storage help"
+          onClick={() => setIsStorageInfoExpanded((isExpanded) => !isExpanded)}
+          className="rounded-full p-1 text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+        >
+          <InformationCircleIcon className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+
+      {isStorageInfoExpanded && (
+        <p
+          data-test-id={`${testIdPrefix}-storage-info-description`}
+          className="rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm font-medium leading-relaxed text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-100"
+        >
+          Mark an item as a container when it can hold other things, then set other items as stored in that container. This keeps track of where items are placed so they are easier to find later.
+        </p>
+      )}
+
+      <label className="block">
+        <span className="theme-subtle-text mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-widest">
+          Stored in
+        </span>
+        <select
+          value={formData.storedIn}
+          onChange={(event) => onChange({ storedIn: event.target.value })}
+          data-test-id={`${testIdPrefix}-stored-in-select`}
+          className="theme-input-soft w-full rounded-2xl p-4 font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950"
+        >
+          <option value={NO_STORED_IN_CONTAINER}>Not stored in a container</option>
+          {formData.storedIn !== NO_STORED_IN_CONTAINER && !hasSelectedContainerOption && (
+            <option value={formData.storedIn}>Unknown container</option>
+          )}
+          {containerOptions.map((containerOption) => (
+            <option key={containerOption.id} value={containerOption.id}>
+              {containerOption.name}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="theme-input-soft flex cursor-pointer items-center gap-3 rounded-2xl p-4 font-bold transition hover:border-sky-300 dark:hover:border-sky-700">
+        <input
+          type="checkbox"
+          checked={formData.isContainer}
+          onChange={(event) => onChange({ isContainer: event.target.checked })}
+          data-test-id={`${testIdPrefix}-is-container-checkbox`}
+          className="h-5 w-5 rounded border-slate-300 text-sky-600 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-950"
+        />
+        <span>This item is a container</span>
+      </label>
+    </>
+  );
+
+  const usageFields = (
+      <div className="space-y-6">
+        <div>
+          <AnnualUsageFrequencyField
+            value={normalizeAnnualUsageFrequency(formData.annualUsageFrequency)}
+            onChange={(annualUsageFrequency) => onChange({ annualUsageFrequency })}
+            testIdPrefix={`${testIdPrefix}-annual-usage-frequency`}
+            control="slider"
             variant="soft"
           />
         </div>
@@ -375,22 +443,37 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
           />
         )}
       </div>
+  );
 
-      {(showSubmitButton || secondaryAction) && (
-        <div className={`pt-2 ${secondaryAction ? 'flex gap-3' : ''}`}>
-          {showSubmitButton && (
-            <button
-              type="submit"
-              data-test-id={resolvedSubmitButtonTestId}
-              className={`${secondaryAction ? 'flex-1' : 'w-full'} bg-blue-600 hover:bg-blue-700 text-white font-black py-5 rounded-3xl shadow-xl shadow-blue-100 transition-all active:scale-[0.98] uppercase tracking-widest`}
-            >
-              {submitLabel}
-            </button>
-          )}
-          {secondaryAction}
-        </div>
+  const activePanel = (
+    <div data-test-id={`${testIdPrefix}-${activeTab}-tab-panel`} className="space-y-6">
+      {activeTab === 'details' && detailsFields}
+      {activeTab === 'photo' && (
+        <>
+          {photoSection}
+          {isSplitLayout ? null : colorField}
+        </>
       )}
-    </>
+      {activeTab === 'usage' && usageFields}
+      {activeTab === 'storage' && storageFields}
+    </div>
+  );
+
+  const actions = (
+    (showSubmitButton || secondaryAction) && (
+      <div className={`pt-2 ${secondaryAction ? 'flex gap-3' : ''}`}>
+        {showSubmitButton && (
+          <button
+            type="submit"
+            data-test-id={resolvedSubmitButtonTestId}
+            className={`${secondaryAction ? 'flex-1' : 'w-full'} bg-blue-600 hover:bg-blue-700 text-white font-black py-5 rounded-3xl shadow-xl shadow-blue-100 transition-all active:scale-[0.98] uppercase tracking-widest`}
+          >
+            {submitLabel}
+          </button>
+        )}
+        {secondaryAction}
+      </div>
+    )
   );
 
   return (
@@ -405,19 +488,17 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
       }
     >
       {isSplitLayout ? (
-        <div className="grid md:grid-cols-2 gap-0">
-          <div className="border-b border-slate-100 dark:border-slate-800 md:border-b-0 md:border-r">
-            {photoSection}
-          </div>
-          <div className="p-8 space-y-6">
-            {formFields}
-          </div>
+        <div className="p-8 space-y-6">
+          {tabList}
+          {activePanel}
+          {actions}
         </div>
       ) : (
-        <>
-          {photoSection}
-          {formFields}
-        </>
+        <div className="space-y-6">
+          {tabList}
+          {activePanel}
+          {actions}
+        </div>
       )}
     </form>
   );

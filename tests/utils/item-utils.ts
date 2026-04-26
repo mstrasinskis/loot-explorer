@@ -87,7 +87,6 @@ export const createItemManually = async (page: Page, item: ItemInput): Promise<s
   await page.getByTestId('item-description-input').fill(item.description ?? '');
   await page.getByTestId('item-size-select').selectOption(item.size ?? DEFAULT_ITEM_SIZE);
   await page.getByTestId('item-tags-input').fill(item.tags);
-  await page.getByTestId(`item-color-option-${toTestIdPart(item.color)}`).click();
   await page.getByTestId('item-material-select').selectOption(item.material);
   if (item.purchaseDateInput === 'owned-for') {
     const ownedForPreset = item.ownedForPreset ?? '0';
@@ -107,16 +106,21 @@ export const createItemManually = async (page: Page, item: ItemInput): Promise<s
   if (item.annualUpkeep !== undefined) {
     await page.getByTestId('item-annual-upkeep-input').fill(item.annualUpkeep);
   }
+  await page.getByTestId('item-weight-input').fill(item.weight);
+  await page.getByTestId('item-photo-tab').click();
+  await page.getByTestId(`item-color-option-${toTestIdPart(item.color)}`).click();
   if (item.annualUsageFrequency !== undefined) {
+    await page.getByTestId('item-usage-tab').click();
     await setAnnualUsageFrequency(page, 'item-annual-usage-frequency-slider', item.annualUsageFrequency);
   }
   if (item.storedIn !== undefined) {
+    await page.getByTestId('item-storage-tab').click();
     await page.getByTestId('item-stored-in-select').selectOption(item.storedIn);
   }
   if (item.isContainer) {
+    await page.getByTestId('item-storage-tab').click();
     await page.getByTestId('item-is-container-checkbox').check();
   }
-  await page.getByTestId('item-weight-input').fill(item.weight);
   await page.getByTestId('save-item-button').click();
 
   await expect(page).toHaveURL('/');

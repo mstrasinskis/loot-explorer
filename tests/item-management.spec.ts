@@ -66,13 +66,15 @@ test.describe('item management flows', () => {
     await page.getByTestId('edit-item-description-input').fill(edited.description);
     await page.getByTestId('edit-item-size-select').selectOption(edited.size);
     await page.getByTestId('edit-item-tags-input').fill(edited.tags);
-    await page.getByTestId(`edit-item-color-option-${toTestIdPart(edited.color)}`).click();
     await page.getByTestId('edit-item-material-select').selectOption(edited.material);
     await page.getByTestId('edit-item-purchase-date-input').fill(edited.purchaseDate);
     await page.getByTestId('edit-item-price-input').fill(edited.purchasePrice);
     await page.getByTestId('edit-item-annual-upkeep-input').fill(edited.annualUpkeep);
-    await setAnnualUsageFrequency(page, 'edit-item-annual-usage-frequency-slider', edited.annualUsageFrequency);
     await page.getByTestId('edit-item-weight-input').fill(edited.weight);
+    await page.getByTestId('edit-item-photo-tab').click();
+    await page.getByTestId(`edit-item-color-option-${toTestIdPart(edited.color)}`).click();
+    await page.getByTestId('edit-item-usage-tab').click();
+    await setAnnualUsageFrequency(page, 'edit-item-annual-usage-frequency-slider', edited.annualUsageFrequency);
     await page.getByTestId('edit-item-save-button').click();
 
     await expect(page).toHaveURL(/\/item\//);
@@ -99,6 +101,7 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('edit-item-description-input')).toHaveValue(edited.description);
     await expect(page.getByTestId('edit-item-size-select')).toHaveValue(edited.size);
     await expect(page.getByTestId('edit-item-annual-upkeep-input')).toHaveValue(edited.annualUpkeep);
+    await page.getByTestId('edit-item-usage-tab').click();
     await expect(page.getByTestId('edit-item-annual-usage-frequency-label')).toHaveText(
       getAnnualUsageFrequencyLabel(edited.annualUsageFrequency),
     );
@@ -148,11 +151,12 @@ test.describe('item management flows', () => {
     await page.getByTestId('edit-item-description-input').fill(edited.description);
     await page.getByTestId('edit-item-size-select').selectOption(edited.size);
     await page.getByTestId('edit-item-tags-input').fill(edited.tags);
-    await page.getByTestId(`edit-item-color-option-${toTestIdPart(edited.color)}`).click();
     await page.getByTestId('edit-item-material-select').selectOption(edited.material);
     await page.getByTestId('edit-item-purchase-date-input').fill(edited.purchaseDate);
     await page.getByTestId('edit-item-price-input').fill(edited.purchasePrice);
     await page.getByTestId('edit-item-weight-input').fill(edited.weight);
+    await page.getByTestId('edit-item-photo-tab').click();
+    await page.getByTestId(`edit-item-color-option-${toTestIdPart(edited.color)}`).click();
     await page.getByTestId('edit-item-back-link').click();
 
     await expect(page).toHaveURL(/\/item\//);
@@ -343,6 +347,7 @@ test.describe('item management flows', () => {
 
     await page.getByTestId(`item-card-${itemId}`).click();
     await page.getByTestId('edit-item-link').click();
+    await page.getByTestId('edit-item-usage-tab').click();
     await expect(page.getByTestId('edit-item-usage-history-entry-1')).toContainText('Pause');
     await expect(page.getByTestId('edit-item-usage-history-entry-2')).toContainText('Single Use');
     await expect(page.getByTestId('edit-item-usage-history-entry-3')).toContainText('Resume');
@@ -375,6 +380,7 @@ test.describe('item management flows', () => {
     await page.getByTestId(`item-card-${itemId}`).click();
     await page.getByTestId('edit-item-link').click();
 
+    await page.getByTestId('edit-item-photo-tab').click();
     await expect(page.getByTestId('edit-item-rotate-left-button')).toBeDisabled();
     await uploadRotatablePhoto(page, page.getByTestId('edit-item-photo-button'));
 
@@ -393,6 +399,7 @@ test.describe('item management flows', () => {
 
     await page.getByTestId('edit-item-link').click();
     await expect(page.getByTestId('edit-item-form')).toBeVisible();
+    await page.getByTestId('edit-item-photo-tab').click();
 
     await page.getByTestId('edit-item-rotate-left-button').click();
     await expectNaturalImageSize(previewImage, 30, 60);
