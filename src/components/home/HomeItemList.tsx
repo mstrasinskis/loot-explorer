@@ -13,7 +13,7 @@ import HomeSearchBar from './itemList/HomeSearchBar'
 import HomeSortControls from './itemList/HomeSortControls'
 import { useAppDialog } from '../../hooks/useAppDialog'
 import { isItemOwnerMe } from '../../itemOwner'
-import { BooleanToggleField } from '../fields'
+import { BooleanToggleField } from '../fields/BooleanToggleField'
 import {
   createCostPerUseById,
   createMonthlyCostById,

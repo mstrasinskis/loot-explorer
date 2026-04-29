@@ -9,7 +9,8 @@ import {
   type PurchaseDateInput,
 } from '../../itemPurchaseDate'
 import { getTodayDateInputValue, parseDateInputValue, toDateInputValue } from '../../utils/dateInputUtils'
-import { SliderField, TextField } from '../fields'
+import { SliderField } from '../fields/SliderField'
+import { TextField } from '../fields/TextField'
 
 type PurchaseDateFieldProps = {
   purchaseDateInput: PurchaseDateInput

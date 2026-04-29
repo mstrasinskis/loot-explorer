@@ -13,7 +13,7 @@ import { getItemSizeDisplayName } from '../../../itemSize'
 import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputUtils'
 import { getItemIndexBadgeStyle, ITEM_BADGE_CORNER_TRANSLATE } from './capturePreviewUtils'
 import type { PendingItem, SimilarExistingItem } from './types'
-import { MoneyNumberField } from '../../fields'
+import { MoneyNumberField } from '../../fields/MoneyNumberField'
 
 type CapturePendingItemCardProps = {
   item: PendingItem

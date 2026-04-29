@@ -12,7 +12,11 @@ import UsageHistoryEditor from './UsageHistoryEditor';
 import { PRESENT_LABEL } from '../../itemPresent';
 import { isItemOwnerMe, normalizeItemOwner } from '../../itemOwner';
 import { NO_STORED_IN_CONTAINER, type ItemContainerOption } from '../../itemStorageLocation';
-import { CheckboxField, MoneyNumberField, SelectField, TextField, TwoValueToggle } from '../fields';
+import { CheckboxField } from '../fields/CheckboxField';
+import { MoneyNumberField } from '../fields/MoneyNumberField';
+import { SelectField } from '../fields/SelectField';
+import { TextField } from '../fields/TextField';
+import { TwoValueToggle } from '../fields/TwoValueToggle';
 
 interface ItemEditorFormProps {
   formData: ItemFormData;

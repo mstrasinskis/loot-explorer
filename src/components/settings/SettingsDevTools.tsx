@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { db, type Item, type ItemPhoto } from '../../db'
 import { clearAllItemData, getAllItemPhotos, getAllItems } from '../../itemStore'
-import { TextField } from '../fields'
+import { TextField } from '../fields/TextField'
 
 type SettingsDevToolsProps = {
   disabled?: boolean

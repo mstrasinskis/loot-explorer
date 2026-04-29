@@ -1,5 +1,5 @@
 import React from 'react'
-import { BooleanToggleField } from '../fields'
+import { BooleanToggleField } from '../fields/BooleanToggleField'
 
 interface PresentToggleProps {
   value: boolean

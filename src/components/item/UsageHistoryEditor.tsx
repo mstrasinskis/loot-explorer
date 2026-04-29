@@ -8,7 +8,8 @@ import {
   type UsageHistoryEntry,
   type UsageHistoryEventType,
 } from '../../usageHistory'
-import { SelectField, TextField } from '../fields'
+import { SelectField } from '../fields/SelectField'
+import { TextField } from '../fields/TextField'
 
 type UsageHistoryEditorProps = {
   usageHistory: UsageHistoryEntry[]

@@ -1,5 +1,5 @@
 import type React from 'react'
-import { TextField } from '../../fields'
+import { TextField } from '../../fields/TextField'
 
 type HomeSearchBarProps = {
   value: string

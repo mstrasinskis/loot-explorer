@@ -1,5 +1,5 @@
 import type React from 'react'
-import { SelectField } from '../../fields'
+import { SelectField } from '../../fields/SelectField'
 import type { SortCriterion, SortDirection } from './homeItemListUtils'
 
 type HomeSortControlsProps = {

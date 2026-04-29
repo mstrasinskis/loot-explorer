@@ -1,6 +1,6 @@
 import React from 'react'
 import type { PurchaseDateInput } from '../../itemPurchaseDate'
-import { TwoValueToggle } from '../fields'
+import { TwoValueToggle } from '../fields/TwoValueToggle'
 
 type PurchaseDateModeSwitchProps = {
   value: PurchaseDateInput

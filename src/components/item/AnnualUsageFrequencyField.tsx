@@ -6,7 +6,8 @@ import {
   normalizeAnnualUsageFrequency,
   type AnnualUsageFrequency,
 } from '../../annualUsageFrequency'
-import { SelectField, SliderField } from '../fields'
+import { SelectField } from '../fields/SelectField'
+import { SliderField } from '../fields/SliderField'
 
 type AnnualUsageFrequencyFieldProps = {
   value: AnnualUsageFrequency

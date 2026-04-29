@@ -3,7 +3,8 @@ import { useUserStore } from '../../store'
 import { GEMINI_RECOGNITION_MODELS, type RecognitionModel } from '../../aiModels'
 import { THEME_MODE_OPTIONS, type ThemeMode } from '../../themeMode'
 import { useAppDialog } from '../../hooks/useAppDialog'
-import { SelectField, TextField } from '../fields'
+import { SelectField } from '../fields/SelectField'
+import { TextField } from '../fields/TextField'
 
 const SettingsConfigSection: React.FC = () => {
   const {

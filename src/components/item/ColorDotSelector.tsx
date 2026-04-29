@@ -1,7 +1,7 @@
 import React from 'react'
 import { ITEM_COLORS, normalizeItemColor, toColorTestIdPart, type ItemColor } from '../../itemColor'
 import ColorSwatch from './ColorSwatch'
-import { ColorSelectField } from '../fields'
+import { ColorSelectField } from '../fields/ColorSelectField'
 
 interface ColorDotSelectorProps {
   label?: string
