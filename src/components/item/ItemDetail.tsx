@@ -7,6 +7,7 @@ import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency';
 import { calculateCostPerUse, calculateRealMonthlyCost } from '../../utils/itemCostUtils';
 import ColorSwatch from './ColorSwatch';
 import { getItemSizeDisplayName } from '../../itemSize';
+import ItemDetailChip from './ItemDetailChip';
 import ItemTagChip from './ItemTagChip';
 import BackLinkButton from '../app/BackLinkButton';
 import PresentBadge from './PresentBadge';
@@ -22,7 +23,6 @@ import { MAX_IMAGE_SIZE } from '../../constants';
 import { resizeImage, rotateImage } from '../../utils/imageUtils';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import { Badge } from '../ui/badge';
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 
 const ItemDetail: React.FC = () => {
@@ -261,15 +261,9 @@ const ItemDetail: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap gap-1.5">
-              <Badge variant="secondary" data-test-id="item-detail-size">
-                {getItemSizeDisplayName(item.size)}
-              </Badge>
-              <Badge variant="secondary" data-test-id="item-detail-material">
-                {item.material}
-              </Badge>
-              <Badge variant="secondary" data-test-id="item-detail-weight">
-                {item.weight ? `${item.weight} kg` : 'N/A'}
-              </Badge>
+              <ItemDetailChip label={getItemSizeDisplayName(item.size)} testId="item-detail-size" />
+              <ItemDetailChip label={item.material} testId="item-detail-material" />
+              <ItemDetailChip label={item.weight ? `${item.weight} kg` : 'N/A'} testId="item-detail-weight" />
             </div>
 
             <div className="grid grid-cols-1 gap-6 border-t border-slate-50 pt-4 dark:border-slate-800 sm:grid-cols-2">

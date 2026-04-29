@@ -3,6 +3,7 @@ import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency'
 import { calculateCostPerUse, normalizeAnnualUpkeep } from '../../../utils/itemCostUtils'
 import AnnualUsageFrequencyField from '../../item/AnnualUsageFrequencyField'
 import ColorSwatch from '../../item/ColorSwatch'
+import ItemDetailChip from '../../item/ItemDetailChip'
 import ItemTagChip from '../../item/ItemTagChip'
 import PresentBadge from '../../item/PresentBadge'
 import PresentIcon from '../../item/PresentIcon'
@@ -14,7 +15,6 @@ import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputU
 import { getItemIndexBadgeStyle, ITEM_BADGE_CORNER_TRANSLATE } from './capturePreviewUtils'
 import type { PendingItem, SimilarExistingItem } from './types'
 import { MoneyNumberField } from '../../fields/MoneyNumberField'
-import { Badge } from '../../ui/badge'
 import { Button } from '../../ui/button'
 import { Card } from '../../ui/card'
 
@@ -172,10 +172,10 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
             </div>
             {!item.ignored && (
               <div className="theme-subtle-text flex flex-wrap gap-2 text-[10px] font-bold uppercase">
-                <Badge variant="secondary">size {getItemSizeDisplayName(item.size)}</Badge>
-                <Badge variant="secondary">{item.material}</Badge>
-                <Badge variant="secondary">{item.weight ? `${item.weight} kg` : 'N/A'}</Badge>
-                <Badge variant="secondary">{getAnnualUsageFrequencyLabel(item.annualUsageFrequency)}</Badge>
+                <ItemDetailChip label={`size ${getItemSizeDisplayName(item.size)}`} />
+                <ItemDetailChip label={item.material} />
+                <ItemDetailChip label={item.weight ? `${item.weight} kg` : 'N/A'} />
+                <ItemDetailChip label={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} />
               </div>
             )}
             {!item.ignored && similarItems.length > 0 && (

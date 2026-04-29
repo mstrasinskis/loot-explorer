@@ -7,6 +7,7 @@ import { getItemColorSwatchStyle } from '../../../itemColor'
 import { getItemSizeDisplayName } from '../../../itemSize'
 import { formatItemPurchasePrice } from '../../../itemPresent'
 import ColorSwatch from '../../item/ColorSwatch'
+import ItemDetailChip from '../../item/ItemDetailChip'
 import ItemTagChip from '../../item/ItemTagChip'
 import PresentBadge from '../../item/PresentBadge'
 import ContainerBadge from '../../item/ContainerBadge'
@@ -184,13 +185,11 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
 
                 <div className="flex flex-wrap gap-1.5">
                   {detailChips.map((chip) => (
-                    <span
+                    <ItemDetailChip
                       key={chip.key}
-                      data-test-id={chip.testId}
-                      className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100 dark:bg-slate-700 dark:text-slate-200"
-                    >
-                      {chip.label}
-                    </span>
+                      testId={chip.testId}
+                      label={chip.label}
+                    />
                   ))}
                 </div>
 
