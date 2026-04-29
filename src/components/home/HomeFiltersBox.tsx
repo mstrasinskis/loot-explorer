@@ -8,6 +8,7 @@ import {
   HomeTextFilterSection,
 } from './filters/HomeFilterButtons'
 import { useHomeFilterSections } from './filters/useHomeFilterSections'
+import { Button } from '../ui/button'
 
 type HomeFiltersBoxProps = {
   items: Item[]
@@ -97,8 +98,9 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
 
   return (
     <div data-test-id="home-filters-section" className="shrink-0">
-      <button
+      <Button
         type="button"
+        variant="outline"
         data-test-id="home-filters-toggle"
         data-filters-active={hasActiveFilters ? 'true' : 'false'}
         aria-expanded={isDrawerOpen}
@@ -118,16 +120,17 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
         }`}
       >
         <AdjustmentsHorizontalIcon className="h-4 w-4" aria-hidden="true" />
-      </button>
+      </Button>
 
       {isDrawerOpen && (
         <>
-          <button
+          <Button
             type="button"
+            variant="ghost"
             data-test-id="home-filters-backdrop"
             aria-label="Close filters"
             onClick={() => setFiltersCollapsed(true)}
-            className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[1px]"
+            className="fixed inset-0 z-40 h-auto rounded-none bg-slate-950/50 p-0 backdrop-blur-[1px] hover:bg-slate-950/50"
           />
 
           <div
@@ -144,28 +147,30 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
                   <h3 id="home-filters-title" className="theme-heading text-base font-bold">
                     Filters
                   </h3>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
                     aria-label="Close filters"
                     onClick={() => setFiltersCollapsed(true)}
                     className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                   >
                     <XMarkIcon className="h-5 w-5" aria-hidden="true" />
-                  </button>
+                  </Button>
                 </div>
                 <div className="mt-2 flex items-center gap-3">
                   <p className="theme-muted-text shrink-0 text-sm">
                     Selected {selectedFilterCount} of {totalFilterCount}
                   </p>
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
                     data-test-id="home-filters-reset"
                     onClick={handleResetFilters}
                     disabled={!hasActiveFilters}
-                    className="text-sm font-semibold text-blue-600 transition-colors hover:text-blue-700 disabled:cursor-not-allowed disabled:text-slate-300 dark:text-blue-400 dark:hover:text-blue-300 dark:disabled:text-slate-600"
+                    className="h-auto p-0 text-sm font-semibold text-blue-600 transition-colors hover:text-blue-700 disabled:cursor-not-allowed disabled:text-slate-300 dark:text-blue-400 dark:hover:text-blue-300 dark:disabled:text-slate-600"
                   >
                     Reset
-                  </button>
+                  </Button>
                 </div>
               </div>
 

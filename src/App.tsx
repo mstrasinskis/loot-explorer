@@ -17,6 +17,7 @@ import { useThemeController } from './hooks/useThemeController'
 import { useUserStore } from './store'
 import type { ThemeMode } from './themeMode'
 import { fileToDataUrl, resizeImage } from './utils/imageUtils'
+import { Button } from './components/ui/button'
 
 const queryClient = new QueryClient()
 const TOP_OFFSET_TO_SHOW_CONTROLS = 24
@@ -121,8 +122,9 @@ const Home = () => {
 
   const headerActions = (
     <div className="flex items-center gap-2">
-      <button
+      <Button
         type="button"
+        variant="secondary"
         onClick={handleCycleThemeMode}
         data-test-id="home-theme-switcher"
         aria-label={`Theme: ${HOME_THEME_MODE_LABEL_BY_VALUE[themeMode]}. Click to switch theme.`}
@@ -130,16 +132,21 @@ const Home = () => {
         className="theme-button-secondary inline-flex h-10 items-center gap-2 rounded-full border border-slate-200/70 px-3 text-sm font-semibold shadow-sm transition-all active:scale-95 dark:border-slate-700/70"
       >
         <ThemeModeIcon themeMode={themeMode} />
-      </button>
-      <Link
-        data-test-id="settings-link"
-        to="/settings"
-        title="Settings"
-        aria-label="Settings"
+      </Button>
+      <Button
+        asChild
+        variant="secondary"
         className="theme-button-secondary h-10 w-10 rounded-full border border-slate-200/70 shadow-sm transition-all active:scale-95 flex items-center justify-center dark:border-slate-700/70"
       >
-        <Cog6ToothIcon className="h-5 w-5" aria-hidden="true" />
-      </Link>
+        <Link
+          data-test-id="settings-link"
+          to="/settings"
+          title="Settings"
+          aria-label="Settings"
+        >
+          <Cog6ToothIcon className="h-5 w-5" aria-hidden="true" />
+        </Link>
+      </Button>
     </div>
   )
 
@@ -165,7 +172,7 @@ const Home = () => {
         >
           {isAddMenuExpanded ? (
             <div className="flex items-center gap-1.5 motion-safe:animate-[add-actions-in_180ms_ease-out]">
-              <button
+              <Button
                 onClick={handleStartCapture}
                 disabled={!isOnline}
                 title="Add by Photo"
@@ -174,20 +181,25 @@ const Home = () => {
                 className="h-[50px] w-[50px] bg-blue-600 hover:bg-blue-700 text-white rounded-full transition-all active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed disabled:hover:bg-slate-200 disabled:active:scale-100 flex items-center justify-center"
               >
                 <CameraIcon className="h-6 w-6" aria-hidden="true" />
-              </button>
-              <Link
-                to="/add-item"
-                data-test-id="add-manually-link"
-                title="Add Manually"
-                aria-label="Add Manually"
-                onClick={() => setIsAddMenuExpanded(false)}
+              </Button>
+              <Button
+                asChild
+                variant="secondary"
                 className="theme-button-secondary h-[50px] w-[50px] rounded-full transition-all active:scale-95 flex items-center justify-center"
               >
-                <PencilSquareIcon className="h-6 w-6" aria-hidden="true" />
-              </Link>
+                <Link
+                  to="/add-item"
+                  data-test-id="add-manually-link"
+                  title="Add Manually"
+                  aria-label="Add Manually"
+                  onClick={() => setIsAddMenuExpanded(false)}
+                >
+                  <PencilSquareIcon className="h-6 w-6" aria-hidden="true" />
+                </Link>
+              </Button>
             </div>
           ) : (
-            <button
+            <Button
               type="button"
               onClick={() => setIsAddMenuExpanded(true)}
               data-test-id="home-add-menu-button"
@@ -197,7 +209,7 @@ const Home = () => {
               className="h-[50px] w-[50px] bg-blue-600 hover:bg-blue-700 text-white rounded-full transition-all duration-200 active:scale-95 flex items-center justify-center shadow-sm shadow-blue-200 dark:shadow-none"
             >
               <PlusIcon className="h-6 w-6 transition-transform duration-300" aria-hidden="true" />
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -209,8 +221,9 @@ const Home = () => {
             : 'translate-y-3 opacity-0 pointer-events-none'
         }`}
       >
-        <button
+        <Button
           type="button"
+          variant="outline"
           onClick={handleScrollToTop}
           data-test-id="home-scroll-top-button"
           aria-label="Scroll to top"
@@ -218,7 +231,7 @@ const Home = () => {
           className="h-10 w-10 rounded-full border border-slate-200 bg-white/95 text-slate-600 shadow-lg backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:bg-white hover:text-slate-900 active:scale-95 flex items-center justify-center dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-slate-100"
         >
           <ArrowUpIcon className="h-4 w-4" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
       {dialogNode}
     </div>

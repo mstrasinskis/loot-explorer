@@ -1,7 +1,9 @@
 import React from 'react'
 
-import { FieldShell, getDescribedBy } from './FieldShell'
+import { FieldShell } from './FieldShell'
+import { getDescribedBy } from './fieldShared'
 import type { FieldBaseProps } from './types'
+import { Slider } from '../ui/slider'
 
 export type SliderFieldProps = FieldBaseProps & {
   value: number
@@ -31,13 +33,12 @@ export const SliderField: React.FC<SliderFieldProps> = ({
 }) => (
   <FieldShell {...baseProps} invalid={invalid}>
     {({ id, descriptionId, errorId }) => (
-      <input
+      <Slider
         id={id}
-        type="range"
         min={min}
         max={max}
         step={step}
-        value={value}
+        value={[value]}
         disabled={disabled}
         autoFocus={autoFocus}
         aria-label={ariaLabel}
@@ -46,14 +47,9 @@ export const SliderField: React.FC<SliderFieldProps> = ({
         data-test-id={testId}
         className={controlClassName}
         onBlur={onBlur}
-        onInput={(event) => {
+        onValueChange={(nextValue) => {
           if (!readOnly) {
-            onChange(Number(event.currentTarget.value))
-          }
-        }}
-        onChange={(event) => {
-          if (!readOnly) {
-            onChange(Number(event.currentTarget.value))
+            onChange(nextValue[0] ?? min)
           }
         }}
       />

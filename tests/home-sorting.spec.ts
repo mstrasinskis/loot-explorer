@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { createItemManually } from './utils/item-utils'
 import { DEFAULT_ITEM_SIZE } from '../src/itemSize'
+import { expectSelectValue, selectOptionByTestId } from './utils/select-utils'
 
 const getVisibleItemNames = async (page: Page): Promise<string[]> => {
   const names = await page.locator('[data-test-id^="item-name-"]').allTextContents()
@@ -41,9 +42,9 @@ const addItemManually = async (page: Page, item: SortItemInput) => {
   await expect(page.getByTestId('item-owner-me-toggle')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByTestId('item-owner-input')).toHaveCount(0)
   await page.getByTestId('item-description-input').fill('')
-  await page.getByTestId('item-size-select').selectOption(item.size)
+  await selectOptionByTestId(page, 'item-size-select', item.size)
   await page.getByTestId('item-tags-input').fill(item.tags)
-  await page.getByTestId('item-material-select').selectOption(item.material)
+  await selectOptionByTestId(page, 'item-material-select', item.material)
   await page.getByTestId('item-purchase-date-mode-date').click()
   await page.getByTestId('item-purchase-date-input').fill(item.purchaseDate)
   await page.getByTestId('item-price-input').fill(item.purchasePrice)
@@ -123,7 +124,7 @@ test.describe('home item sorting', () => {
     await expect(page.getByTestId('home-sort-select')).toBeVisible()
     await expect(page.getByTestId('home-sort-direction-toggle')).toBeVisible()
 
-    await page.getByTestId('home-sort-select').selectOption('purchaseDate')
+    await selectOptionByTestId(page, 'home-sort-select', 'purchaseDate')
 
     await setSortDirection(page, 'desc')
     await expect.poll(() => getVisibleItemNames(page)).toEqual([
@@ -143,7 +144,7 @@ test.describe('home item sorting', () => {
       gammaName,
     ])
 
-    await page.getByTestId('home-sort-select').selectOption('price')
+    await selectOptionByTestId(page, 'home-sort-select', 'price')
 
     await setSortDirection(page, 'asc')
     await expect.poll(() => getVisibleItemNames(page)).toEqual([
@@ -163,7 +164,7 @@ test.describe('home item sorting', () => {
       betaName,
     ])
 
-    await page.getByTestId('home-sort-select').selectOption('realMonthlyPrice')
+    await selectOptionByTestId(page, 'home-sort-select', 'realMonthlyPrice')
 
     await setSortDirection(page, 'asc')
     await expect.poll(() => getVisibleItemNames(page)).toEqual([
@@ -183,7 +184,7 @@ test.describe('home item sorting', () => {
       betaName,
     ])
 
-    await page.getByTestId('home-sort-select').selectOption('weight')
+    await selectOptionByTestId(page, 'home-sort-select', 'weight')
 
     await setSortDirection(page, 'asc')
     await expect.poll(() => getVisibleItemNames(page)).toEqual([
@@ -204,7 +205,7 @@ test.describe('home item sorting', () => {
     ])
 
     await page.reload()
-    await expect(page.getByTestId('home-sort-select')).toHaveValue('weight')
+    await expectSelectValue(page, 'home-sort-select', 'weight')
     await expect(page.getByTestId('home-sort-direction-toggle')).toHaveAttribute('data-sort-direction', 'desc')
     await expect.poll(() => getVisibleItemNames(page)).toEqual([
       deltaName,
@@ -283,7 +284,7 @@ test.describe('home item sorting', () => {
       weight: '1',
     })
 
-    await page.getByTestId('home-sort-select').selectOption('costPerUse')
+    await selectOptionByTestId(page, 'home-sort-select', 'costPerUse')
 
     await setSortDirection(page, 'asc')
     await expect.poll(() => getVisibleItemNames(page)).toEqual([

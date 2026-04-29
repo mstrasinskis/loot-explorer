@@ -6,6 +6,8 @@ import { getPurchaseDateTimestampForOwnedForPreset, OWNED_FOR_PRESET_DEFINITIONS
 import { getTodayDateInputValue, parseDateInputValue, toDateInputValue } from '../src/utils/dateInputUtils';
 import { getStoredItemById, getStoredItemPhotoById, putItemPhotoRecord, putStoredItem, waitForSaccusDbStores } from './utils/db-utils';
 import { expectNaturalImageSize, uploadRotatablePhoto } from './utils/photo-utils';
+import { selectOptionByTestId } from './utils/select-utils';
+import { setSliderIndexByTestId } from './utils/slider-utils';
 
 const manualItem: ItemInput = {
   name: 'Manual Flow Jacket',
@@ -24,12 +26,7 @@ const setOwnedForPreset = async (page: import('@playwright/test').Page, testId: 
     throw new Error(`Unknown owned-for preset: ${preset}`);
   }
 
-  await page.getByTestId(testId).evaluate((element, nextValue) => {
-    const input = element as HTMLInputElement;
-    input.value = String(nextValue);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-  }, presetIndex);
+  await setSliderIndexByTestId(page, testId, presetIndex, OWNED_FOR_PRESET_DEFINITIONS.length);
 };
 
 test.describe('manual add flows', () => {
@@ -84,17 +81,17 @@ test.describe('manual add flows', () => {
     await expect(page.getByTestId('item-annual-usage-frequency-slider')).toHaveCount(0);
     await expect(page.getByTestId('item-stored-in-select')).toHaveCount(0);
 
-    await page.getByTestId('item-tab-select').selectOption('photo');
+    await selectOptionByTestId(page, 'item-tab-select', 'photo');
     await expect(page.getByTestId('capture-photo-button')).toBeVisible();
     await expect(page.getByTestId('item-color-option-navy')).toBeVisible();
     await expect(page.getByTestId('item-name-input')).toHaveCount(0);
 
-    await page.getByTestId('item-tab-select').selectOption('usage');
+    await selectOptionByTestId(page, 'item-tab-select', 'usage');
     await expect(page.getByTestId('item-annual-usage-frequency-slider')).toBeVisible();
     await expect(page.getByTestId('capture-photo-button')).toHaveCount(0);
     await expect(page.getByTestId('item-stored-in-select')).toHaveCount(0);
 
-    await page.getByTestId('item-tab-select').selectOption('storage');
+    await selectOptionByTestId(page, 'item-tab-select', 'storage');
     await expect(page.getByTestId('item-stored-in-select')).toBeVisible();
     await expect(page.getByTestId('item-is-container-checkbox')).toBeVisible();
     await expect(page.getByTestId('item-annual-usage-frequency-slider')).toHaveCount(0);

@@ -1,7 +1,15 @@
 import type { ReactNode } from 'react'
 
-import { FieldShell, getDescribedBy } from './FieldShell'
+import { FieldShell } from './FieldShell'
+import { getDescribedBy } from './fieldShared'
 import type { FieldBaseProps, FieldValue, SelectFieldOption } from './types'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../ui/select'
 
 export type SelectFieldProps<TValue extends FieldValue> = FieldBaseProps & {
   value: TValue
@@ -27,40 +35,51 @@ export const SelectField = <TValue extends FieldValue,>({
   testId,
   invalid,
   ...baseProps
-}: SelectFieldProps<TValue>) => (
-  <FieldShell {...baseProps} invalid={invalid}>
-    {({ id, descriptionId, errorId }) => (
-      <select
-        id={id}
-        value={String(value)}
-        disabled={disabled}
-        required={required}
-        autoFocus={autoFocus}
-        aria-label={ariaLabel}
-        aria-invalid={invalid || undefined}
-        aria-describedby={getDescribedBy(descriptionId, errorId)}
-        data-test-id={testId}
-        className={controlClassName}
-        onBlur={onBlur}
-        onChange={(event) => {
-          if (readOnly) {
-            return
-          }
+}: SelectFieldProps<TValue>) => {
+  const selectedOptionIndex = options.findIndex((option) => String(option.value) === String(value))
+  const getItemValue = (index: number) => `option-${index}`
 
-          const selectedValue = event.currentTarget.value
-          const selectedOption = options.find((option) => String(option.value) === selectedValue)
-          if (selectedOption) {
-            onChange(selectedOption.value)
-          }
-        }}
-      >
-        {placeholder && <option value="" disabled>{placeholder}</option>}
-        {options.map((option) => (
-          <option key={String(option.value)} value={String(option.value)} disabled={option.disabled}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    )}
-  </FieldShell>
-)
+  return (
+    <FieldShell {...baseProps} invalid={invalid}>
+      {({ id, descriptionId, errorId }) => (
+        <Select
+          value={selectedOptionIndex >= 0 ? getItemValue(selectedOptionIndex) : ''}
+          disabled={disabled || readOnly}
+          required={required}
+          onValueChange={(selectedValue) => {
+            const selectedOption = options.find((_, index) => getItemValue(index) === selectedValue)
+            if (selectedOption) {
+              onChange(selectedOption.value)
+            }
+          }}
+        >
+          <SelectTrigger
+            id={id}
+            autoFocus={autoFocus}
+            aria-label={ariaLabel}
+            aria-invalid={invalid || undefined}
+            aria-describedby={getDescribedBy(descriptionId, errorId)}
+            data-test-id={testId}
+            data-selected-value={String(value)}
+            className={controlClassName}
+            onBlur={onBlur}
+          >
+            <SelectValue placeholder={placeholder} />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((option, index) => (
+              <SelectItem
+                key={`${String(option.value)}-${index}`}
+                value={getItemValue(index)}
+                data-option-value={String(option.value)}
+                disabled={option.disabled}
+              >
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+    </FieldShell>
+  )
+}

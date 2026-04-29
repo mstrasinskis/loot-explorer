@@ -14,6 +14,7 @@ import { parseDateInputValue, toDateInputValue } from '../../utils/dateInputUtil
 import { normalizeUsageHistory, validateUsageHistory } from '../../usageHistory';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { createContainerOptions, NO_STORED_IN_CONTAINER, normalizeIsContainer, normalizeStoredIn } from '../../itemStorageLocation';
+import { Button } from '../ui/button';
 
 const isItemMaterial = (value: string): value is ItemMaterial => {
   return (ITEM_MATERIALS as readonly string[]).includes(value);
@@ -154,7 +155,7 @@ const EditItem: React.FC = () => {
       <div className="flex justify-between items-center gap-4">
         <BackLinkButton to={`/item/${id}`} testId="edit-item-back-link" />
         <div>
-          <button
+          <Button
             type="submit"
             form="edit-item-form"
             data-test-id="edit-item-save-button"
@@ -162,7 +163,7 @@ const EditItem: React.FC = () => {
             className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-200 disabled:text-white/80 disabled:shadow-none text-white font-bold py-2 px-6 rounded-xl transition-all disabled:cursor-not-allowed"
           >
             Save Changes
-          </button>
+          </Button>
         </div>
       </div>
 

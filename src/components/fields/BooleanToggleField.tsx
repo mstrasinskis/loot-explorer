@@ -1,7 +1,9 @@
 import React from 'react'
 
-import { FieldShell, getDescribedBy } from './FieldShell'
+import { FieldShell } from './FieldShell'
+import { getDescribedBy } from './fieldShared'
 import type { FieldBaseProps } from './types'
+import { Button } from '../ui/button'
 
 export type BooleanToggleFieldProps = FieldBaseProps & {
   value: boolean
@@ -25,8 +27,9 @@ export const BooleanToggleField: React.FC<BooleanToggleFieldProps> = ({
 }) => (
   <FieldShell {...baseProps} invalid={invalid}>
     {({ descriptionId, errorId }) => (
-      <button
+      <Button
         type="button"
+        variant="ghost"
         role="switch"
         aria-checked={value}
         aria-label={ariaLabel}
@@ -42,7 +45,7 @@ export const BooleanToggleField: React.FC<BooleanToggleFieldProps> = ({
         className={controlClassName}
       >
         {labelContent}
-      </button>
+      </Button>
     )}
   </FieldShell>
 )

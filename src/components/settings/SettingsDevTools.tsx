@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { db, type Item, type ItemPhoto } from '../../db'
 import { clearAllItemData, getAllItemPhotos, getAllItems } from '../../itemStore'
 import { TextField } from '../fields/TextField'
+import { Button } from '../ui/button'
 
 type SettingsDevToolsProps = {
   disabled?: boolean
@@ -125,7 +126,7 @@ const SettingsDevTools: React.FC<SettingsDevToolsProps> = ({ disabled = false, o
             testId="settings-duplicate-count-input"
             controlClassName="theme-input w-28 rounded-md p-2 text-sm"
           />
-          <button
+          <Button
             type="button"
             onClick={handleDuplicateItems}
             disabled={isDisabled}
@@ -133,19 +134,20 @@ const SettingsDevTools: React.FC<SettingsDevToolsProps> = ({ disabled = false, o
             className="flex-1 bg-amber-600 text-white py-2 px-3 rounded-md hover:bg-amber-700 transition-colors font-medium disabled:opacity-50"
           >
             {isDevProcessing ? 'Processing...' : 'Duplicate Items x Times'}
-          </button>
+          </Button>
         </div>
       </div>
 
-      <button
+      <Button
         type="button"
+        variant="destructive"
         onClick={handleClearItems}
         disabled={isDisabled}
         data-test-id="settings-clear-items-button"
         className="w-full bg-red-600 text-white py-2 px-4 rounded-md hover:bg-red-700 transition-colors font-medium disabled:opacity-50"
       >
         {isDevProcessing ? 'Processing...' : 'Clear Items'}
-      </button>
+      </Button>
 
       {(isDevProcessing || devStatus) && (
         <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">

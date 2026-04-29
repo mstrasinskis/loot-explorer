@@ -1,5 +1,7 @@
-import { FieldShell, getDescribedBy } from './FieldShell'
+import { FieldShell } from './FieldShell'
+import { getDescribedBy } from './fieldShared'
 import type { FieldBaseProps, FieldValue, ToggleOption } from './types'
+import { Button } from '../ui/button'
 
 export type TwoValueToggleProps<TValue extends FieldValue | boolean> = FieldBaseProps & {
   value: TValue
@@ -40,9 +42,11 @@ export const TwoValueToggle = <TValue extends FieldValue | boolean,>({
         {options.map((option) => {
           const isActive = Object.is(option.value, value)
           return (
-            <button
+            <Button
               key={String(option.value)}
               type="button"
+              variant="ghost"
+              size="sm"
               data-test-id={option.testId}
               aria-pressed={isActive}
               disabled={disabled}
@@ -54,7 +58,7 @@ export const TwoValueToggle = <TValue extends FieldValue | boolean,>({
               className={`${buttonClassName} ${isActive ? activeClassName : inactiveClassName}`}
             >
               {option.label}
-            </button>
+            </Button>
           )
         })}
       </div>

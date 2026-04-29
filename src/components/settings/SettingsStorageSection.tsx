@@ -8,6 +8,7 @@ import {
   readDbStats,
   type DbStats,
 } from './storage/storageTransfer'
+import { Button } from '../ui/button'
 
 type SettingsStorageSectionProps = {
   refreshSignal: number
@@ -126,16 +127,17 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
       )}
 
       <div className='grid grid-cols-2 gap-3'>
-        <button
+        <Button
           type='button'
+          variant="secondary"
           onClick={handleExport}
           disabled={isExporting || isImporting}
           data-test-id='settings-export-button'
           className='rounded-md bg-slate-800 px-4 py-2 font-medium text-white transition-colors hover:bg-slate-900 disabled:opacity-50 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-white'
         >
           {isExporting ? 'Exporting...' : 'Export'}
-        </button>
-        <button
+        </Button>
+        <Button
           type='button'
           onClick={handleStartImport}
           disabled={isImporting || isExporting}
@@ -143,7 +145,7 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
           className='bg-emerald-600 text-white py-2 px-4 rounded-md hover:bg-emerald-700 transition-colors font-medium disabled:opacity-50'
         >
           {isImporting ? 'Importing...' : 'Import'}
-        </button>
+        </Button>
       </div>
 
       <input

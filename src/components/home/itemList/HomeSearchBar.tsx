@@ -1,5 +1,7 @@
 import type React from 'react'
+import { XIcon } from 'lucide-react'
 import { TextField } from '../../fields/TextField'
+import { Button } from '../../ui/button'
 
 type HomeSearchBarProps = {
   value: string
@@ -35,27 +37,16 @@ const HomeSearchBar: React.FC<HomeSearchBarProps> = ({ value, onChange, onClear 
         controlClassName="w-full rounded-2xl border border-slate-200 bg-white py-3 pl-10 pr-10 text-sm font-medium text-slate-700 shadow-sm transition-all placeholder:text-slate-400 focus:border-slate-300 focus:outline-none focus:ring-4 focus:ring-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-slate-600 dark:focus:ring-slate-800"
       />
       {value !== '' && (
-        <button
+        <Button
           type="button"
+          variant="ghost"
           data-test-id="home-search-clear"
           onClick={onClear}
           aria-label="Clear search"
           className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300"
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="h-4 w-4"
-          >
-            <path d="M18 6 6 18" />
-            <path d="m6 6 12 12" />
-          </svg>
-        </button>
+          <XIcon className="h-4 w-4" aria-hidden="true" />
+        </Button>
       )}
     </div>
   )

@@ -20,6 +20,8 @@ import { useAppDialog } from '../../hooks/useAppDialog';
 import { useCamera } from '../../hooks/useCamera';
 import { MAX_IMAGE_SIZE } from '../../constants';
 import { resizeImage, rotateImage } from '../../utils/imageUtils';
+import { Button } from '../ui/button';
+import { Card } from '../ui/card';
 
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -187,15 +189,20 @@ const ItemDetail: React.FC = () => {
       <div className="flex justify-between items-center">
         <BackLinkButton to="/" testId="back-to-collection-link" />
         <div className="flex flex-wrap justify-end gap-3">
-          <Link 
-            to={`/edit/${item.id}`}
-            data-test-id="edit-item-link"
+          <Button
+            asChild
+            variant="secondary"
             className="theme-button-secondary rounded-xl px-6 py-2 font-bold transition-all"
           >
-            Edit
-          </Link>
+            <Link
+              to={`/edit/${item.id}`}
+              data-test-id="edit-item-link"
+            >
+              Edit
+            </Link>
+          </Button>
           {isPaused && (
-            <button
+            <Button
               type="button"
               data-test-id="item-detail-just-used-button"
               onClick={() => {
@@ -204,10 +211,11 @@ const ItemDetail: React.FC = () => {
               className="rounded-xl bg-emerald-50 px-6 py-2 font-bold text-emerald-700 transition-all hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-200 dark:hover:bg-emerald-900/60"
             >
               Just Used
-            </button>
+            </Button>
           )}
-          <button
+          <Button
             type="button"
+            variant="secondary"
             data-test-id="item-detail-toggle-usage-button"
             onClick={() => {
               void appendUsageEvent(isPaused ? 'resume' : 'pause')
@@ -215,18 +223,20 @@ const ItemDetail: React.FC = () => {
             className="rounded-xl bg-slate-100 px-6 py-2 font-bold text-slate-700 transition-all hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
           >
             {isPaused ? 'Resume Usage' : 'Pause Usage'}
-          </button>
-          <button 
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
             onClick={handleDelete}
             data-test-id="delete-item-button"
             className="bg-red-50 hover:bg-red-100 text-red-600 font-bold py-2 px-6 rounded-xl transition-all"
           >
             Delete
-          </button>
+          </Button>
         </div>
       </div>
 
-      <div className="theme-surface relative overflow-hidden rounded-3xl shadow-xl">
+      <Card className="theme-surface relative overflow-hidden rounded-3xl py-0 shadow-xl">
         {item.isPresent && (
           <PresentBadge testId="item-detail-present-badge" className="left-4 top-4 md:left-6 md:top-6" />
         )}
@@ -240,8 +250,9 @@ const ItemDetail: React.FC = () => {
           {/* Photo */}
           <div className="flex items-center justify-center p-6 min-h-[300px]">
             <div className="relative w-full max-w-[520px] aspect-square rounded-full overflow-hidden shadow-2xl">
-              <button
+              <Button
                 type="button"
+                variant="ghost"
                 data-test-id="item-detail-photo-button"
                 aria-label={itemPhoto ? `Open photo for ${item.name}` : `Add photo for ${item.name}`}
                 onClick={openPhotoModal}
@@ -260,7 +271,7 @@ const ItemDetail: React.FC = () => {
                     <span className="text-sm font-black uppercase tracking-[0.24em]">Add photo</span>
                   </div>
                 )}
-              </button>
+              </Button>
               {isPaused && (
                 <div data-test-id="item-detail-paused-overlay" className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-slate-950/55 text-white">
                   <PauseCircleIcon className="h-28 w-28 drop-shadow-xl" aria-hidden="true" />
@@ -336,7 +347,7 @@ const ItemDetail: React.FC = () => {
             {new Date(item.creationTime).toLocaleDateString()}
           </span>
         </div>
-      </div>
+      </Card>
       {isPhotoModalOpen && (
         <div
           data-test-id="item-detail-photo-modal"
@@ -347,8 +358,9 @@ const ItemDetail: React.FC = () => {
           onClick={closePhotoModal}
         >
           <div className="relative flex max-h-full w-full max-w-5xl flex-col gap-4" onClick={(event) => event.stopPropagation()}>
-            <button
+            <Button
               type="button"
+              variant="ghost"
               data-test-id="item-detail-photo-modal-close"
               aria-label="Close photo modal"
               onClick={closePhotoModal}
@@ -356,7 +368,7 @@ const ItemDetail: React.FC = () => {
               className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-slate-950/70 text-white shadow-lg transition hover:bg-slate-950/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <XMarkIcon className="h-6 w-6" aria-hidden="true" />
-            </button>
+            </Button>
             <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-slate-950/70 shadow-2xl">
               <div className="relative flex min-h-[320px] items-center justify-center p-4 md:min-h-[420px] md:p-8">
                 {hasDraftPhoto ? (
@@ -387,7 +399,7 @@ const ItemDetail: React.FC = () => {
 
               <div className="flex flex-col gap-4 border-t border-white/10 bg-white/10 p-4 backdrop-blur-sm md:flex-row md:items-center md:justify-between">
                 <div className="flex flex-wrap gap-3">
-                  <button
+                  <Button
                     type="button"
                     data-test-id="item-detail-photo-modal-capture-button"
                     onClick={() => {
@@ -397,9 +409,10 @@ const ItemDetail: React.FC = () => {
                     className="rounded-2xl bg-white px-5 py-3 text-sm font-black uppercase tracking-widest text-slate-950 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {hasDraftPhoto ? 'Replace Photo' : 'Add Photo'}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="outline"
                     data-test-id="item-detail-photo-modal-rotate-left-button"
                     onClick={() => {
                       void handleRotatePhoto(-1);
@@ -408,9 +421,10 @@ const ItemDetail: React.FC = () => {
                     className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <ArrowUturnLeftIcon className="h-5 w-5" aria-hidden="true" />
-                  </button>
-                  <button
+                  </Button>
+                  <Button
                     type="button"
+                    variant="outline"
                     data-test-id="item-detail-photo-modal-rotate-right-button"
                     onClick={() => {
                       void handleRotatePhoto(1);
@@ -419,9 +433,9 @@ const ItemDetail: React.FC = () => {
                     className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <ArrowUturnRightIcon className="h-5 w-5" aria-hidden="true" />
-                  </button>
+                  </Button>
                 </div>
-                <button
+                <Button
                   type="button"
                   data-test-id="item-detail-photo-modal-save-button"
                   onClick={() => {
@@ -431,7 +445,7 @@ const ItemDetail: React.FC = () => {
                   className="rounded-2xl bg-blue-600 px-5 py-3 text-sm font-black uppercase tracking-widest text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300 disabled:text-white/80"
                 >
                   Save Photo
-                </button>
+                </Button>
               </div>
             </div>
           </div>

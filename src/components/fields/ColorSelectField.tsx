@@ -1,12 +1,15 @@
 import React from 'react'
+import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
 
 import {
   DEFAULT_DESCRIPTION_CLASSNAME,
   DEFAULT_ERROR_CLASSNAME,
   DEFAULT_LABEL_CLASSNAME,
   getDescribedBy,
-} from './FieldShell'
+} from './fieldShared'
 import type { FieldBaseProps, FieldValue } from './types'
+import { RadioGroup } from '../ui/radio-group'
+import { Button } from '../ui/button'
 
 export type ColorSelectFieldProps<TColor extends FieldValue> = FieldBaseProps & {
   value: TColor
@@ -49,6 +52,8 @@ export const ColorSelectField = <TColor extends FieldValue,>({
   const fieldId = id ?? generatedName
   const descriptionId = description ? `${fieldId}-description` : undefined
   const errorId = invalid && errorMessage ? `${fieldId}-error` : undefined
+  const selectedOptionIndex = options.findIndex((option) => Object.is(option, value))
+  const getItemValue = (index: number) => `option-${index}`
 
   return (
     <fieldset
@@ -59,36 +64,48 @@ export const ColorSelectField = <TColor extends FieldValue,>({
       className={className}
     >
       {label && <legend className={labelClassName}>{label}</legend>}
-      <div className="flex flex-wrap">
-        {options.map((option) => {
+      <RadioGroup
+        value={selectedOptionIndex >= 0 ? getItemValue(selectedOptionIndex) : ''}
+        disabled={disabled}
+        required={required}
+        aria-describedby={getDescribedBy(descriptionId, errorId)}
+        className="flex flex-wrap"
+        onValueChange={(selectedValue) => {
+          if (readOnly) {
+            return
+          }
+
+          const selectedOption = options.find((_, index) => getItemValue(index) === selectedValue)
+          if (selectedOption) {
+            onChange(selectedOption)
+          }
+        }}
+      >
+        {options.map((option, index) => {
           const selected = Object.is(option, value)
+          const itemValue = getItemValue(index)
           return (
-            <label
-              key={String(option)}
-              title={getOptionLabel(option)}
-              data-test-id={`${testIdPrefix}-color-option-${getOptionTestIdPart(option)}`}
-              className={optionClassName}
-            >
-              <input
-                type="radio"
-                name={generatedName}
-                value={String(option)}
-                checked={selected}
-                required={required}
-                onChange={() => {
+            <RadioGroupPrimitive.Item key={String(option)} value={itemValue} asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                title={getOptionLabel(option)}
+                data-test-id={`${testIdPrefix}-color-option-${getOptionTestIdPart(option)}`}
+                className={`h-auto p-0 ${optionClassName}`}
+                onClick={() => {
                   if (!readOnly) {
                     onChange(option)
                   }
                 }}
-                className="peer sr-only"
-              />
-              <span className={selected ? selectedOptionClassName : unselectedOptionClassName}>
-                {renderOption(option)}
-              </span>
-            </label>
+              >
+                <span className={selected ? selectedOptionClassName : unselectedOptionClassName}>
+                  {renderOption(option)}
+                </span>
+              </Button>
+            </RadioGroupPrimitive.Item>
           )
         })}
-      </div>
+      </RadioGroup>
       {description && (
         <p id={descriptionId} className={descriptionClassName}>
           {description}

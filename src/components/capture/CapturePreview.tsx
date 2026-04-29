@@ -29,6 +29,7 @@ import {
   toEditingFormData,
 } from './preview/capturePreviewUtils'
 import type { CaptureLocationState, PendingItem, SimilarExistingItem } from './preview/types'
+import { Button } from '../ui/button'
 
 const CapturePreview: React.FC = () => {
   const navigate = useNavigate()
@@ -292,9 +293,9 @@ const CapturePreview: React.FC = () => {
     <div className="theme-page min-h-screen max-w-4xl mx-auto space-y-8 p-4 pb-12 md:p-8">
       <div className="flex justify-between items-center">
         <h2 className="theme-heading text-2xl font-bold tracking-tight">Review Items</h2>
-        <button onClick={() => navigate('/')} className="theme-subtle-text font-bold text-sm tracking-wide uppercase hover:text-slate-600 dark:hover:text-slate-300">
+        <Button variant="link" onClick={() => navigate('/')} className="theme-subtle-text h-auto p-0 font-bold text-sm tracking-wide uppercase hover:text-slate-600 dark:hover:text-slate-300">
           Cancel
-        </button>
+        </Button>
       </div>
 
       <CapturePhotoOverlay
@@ -314,7 +315,7 @@ const CapturePreview: React.FC = () => {
             <p className="text-sm font-semibold">Photo analysis unavailable</p>
             <p className="mt-1 text-sm text-amber-800 dark:text-amber-200">{analysisError}</p>
             <div className="mt-4 flex flex-wrap gap-3">
-              <button
+              <Button
                 type="button"
                 data-test-id="capture-retry-analysis-button"
                 onClick={() => {
@@ -324,16 +325,17 @@ const CapturePreview: React.FC = () => {
                 className="rounded-2xl bg-amber-900 px-4 py-2 text-sm font-bold text-white transition hover:bg-amber-950 active:scale-95"
               >
                 Retry analysis
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => {
                   void handleManualCapture()
                 }}
                 className="rounded-2xl border border-amber-300 px-4 py-2 text-sm font-bold text-amber-900 transition hover:bg-amber-100 active:scale-95 dark:border-amber-800 dark:text-amber-100 dark:hover:bg-amber-900/40"
               >
                 Use another photo
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -356,15 +358,15 @@ const CapturePreview: React.FC = () => {
             <p className="theme-subtle-text font-medium">
               {analysisError ? 'No items available to review yet.' : 'No items detected or all ignored.'}
             </p>
-            <button onClick={() => void handleManualCapture()} className="mt-4 text-blue-600 font-extrabold hover:underline uppercase text-sm tracking-wider">
+            <Button variant="link" onClick={() => void handleManualCapture()} className="mt-4 h-auto p-0 text-blue-600 font-extrabold hover:underline uppercase text-sm tracking-wider">
               Try again
-            </button>
+            </Button>
           </div>
         )}
       </div>
 
       <div className="pt-2">
-        <button
+        <Button
           onClick={() => {
             void saveAll()
           }}
@@ -372,7 +374,7 @@ const CapturePreview: React.FC = () => {
           className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-blue-200 transition-all active:scale-95 disabled:opacity-50 disabled:grayscale flex justify-center px-8 items-center"
         >
           <span>Add {activeItemsCount} Items</span>
-        </button>
+        </Button>
       </div>
 
       {editingItemId && (

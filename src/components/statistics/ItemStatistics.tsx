@@ -8,6 +8,7 @@ import {
   filterHomeItemsBySearch,
   parseSearchQuery,
 } from '../home/itemList/homeItemListUtils'
+import { Card, CardContent, CardHeader, CardTitle } from '../ui/card'
 
 const formatWeight = (weight: number): string => `${weight.toFixed(2)} kg`
 const formatCost = (cost: number): string => `$${cost.toFixed(2)}`
@@ -61,13 +62,13 @@ const ItemStatistics: React.FC = () => {
         <BackLinkButton to="/" testId="item-statistics-back-link" />
       </div>
 
-      <section className="theme-surface space-y-6 rounded-3xl p-8 shadow-xl">
-        <div>
+      <Card className="theme-surface space-y-6 rounded-3xl p-8 shadow-xl">
+        <CardHeader className="p-0">
           <p className="theme-subtle-text text-xs font-black uppercase tracking-widest">Statistics</p>
-          <h1 className="theme-heading mt-2 text-3xl font-black tracking-tight">Visible Items</h1>
-        </div>
+          <CardTitle className="theme-heading mt-2 text-3xl font-black tracking-tight">Visible Items</CardTitle>
+        </CardHeader>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <CardContent className="grid gap-4 p-0 sm:grid-cols-3">
           <StatisticCard
             label="Visible / Total"
             value={`${visibleItems.length}/${items.length}`}
@@ -83,17 +84,17 @@ const ItemStatistics: React.FC = () => {
             value={formatCost(totalCost)}
             testId="item-statistics-total-cost"
           />
-        </div>
-      </section>
+        </CardContent>
+      </Card>
     </div>
   )
 }
 
 const StatisticCard = ({ label, value, testId }: { label: string; value: string; testId: string }) => (
-  <div className="rounded-2xl border border-slate-100 bg-slate-50 p-5 dark:border-slate-800 dark:bg-slate-950/60">
+  <Card className="rounded-2xl border border-slate-100 bg-slate-50 p-5 dark:border-slate-800 dark:bg-slate-950/60">
     <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">{label}</span>
     <p data-test-id={testId} className="theme-heading mt-2 text-2xl font-black tracking-tight">{value}</p>
-  </div>
+  </Card>
 )
 
 export default ItemStatistics

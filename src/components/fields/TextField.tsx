@@ -1,7 +1,10 @@
 import React from 'react'
 
-import { FieldShell, getDescribedBy } from './FieldShell'
+import { FieldShell } from './FieldShell'
+import { getDescribedBy } from './fieldShared'
 import type { FieldBaseProps } from './types'
+import { Input } from '../ui/input'
+import { Textarea } from '../ui/textarea'
 
 export type TextFieldProps = FieldBaseProps & {
   value: string
@@ -62,13 +65,13 @@ export const TextField: React.FC<TextFieldProps> = ({
       }
 
       return multiline ? (
-        <textarea
+        <Textarea
           {...sharedProps}
           rows={rows}
           onChange={(event) => onChange(event.currentTarget.value)}
         />
       ) : (
-        <input
+        <Input
           {...sharedProps}
           type={type}
           inputMode={inputMode}

@@ -5,6 +5,7 @@ import { setAnnualUsageFrequency } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../src/itemSize';
 import { expectNaturalImageSize, uploadRotatablePhoto } from './utils/photo-utils';
 import { getStoredItemById, getStoredItemPhotoById, putItemPhotoRecord, putStoredItem, waitForSaccusDbStores } from './utils/db-utils';
+import { expectSelectValue, selectOptionByTestId } from './utils/select-utils';
 
 const toTestIdPart = (value: string): string => (
   value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
@@ -64,9 +65,9 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('edit-item-save-button')).toBeEnabled();
     await fillOwnerAsNotMe(page, 'edit-item', edited.owner);
     await page.getByTestId('edit-item-description-input').fill(edited.description);
-    await page.getByTestId('edit-item-size-select').selectOption(edited.size);
+    await selectOptionByTestId(page, 'edit-item-size-select', edited.size);
     await page.getByTestId('edit-item-tags-input').fill(edited.tags);
-    await page.getByTestId('edit-item-material-select').selectOption(edited.material);
+    await selectOptionByTestId(page, 'edit-item-material-select', edited.material);
     await page.getByTestId('edit-item-purchase-date-input').fill(edited.purchaseDate);
     await page.getByTestId('edit-item-price-input').fill(edited.purchasePrice);
     await page.getByTestId('edit-item-annual-upkeep-input').fill(edited.annualUpkeep);
@@ -98,7 +99,7 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('edit-item-owner-not-me-toggle')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('edit-item-owner-input')).toHaveValue(edited.owner);
     await expect(page.getByTestId('edit-item-description-input')).toHaveValue(edited.description);
-    await expect(page.getByTestId('edit-item-size-select')).toHaveValue(edited.size);
+    await expectSelectValue(page, 'edit-item-size-select', edited.size);
     await expect(page.getByTestId('edit-item-annual-upkeep-input')).toHaveValue(edited.annualUpkeep);
     await page.getByTestId('edit-item-usage-tab').click();
     await expect(page.getByTestId('edit-item-annual-usage-frequency-label')).toHaveText(
@@ -148,9 +149,9 @@ test.describe('item management flows', () => {
     await page.getByTestId('edit-item-name-input').fill(edited.name);
     await fillOwnerAsNotMe(page, 'edit-item', edited.owner);
     await page.getByTestId('edit-item-description-input').fill(edited.description);
-    await page.getByTestId('edit-item-size-select').selectOption(edited.size);
+    await selectOptionByTestId(page, 'edit-item-size-select', edited.size);
     await page.getByTestId('edit-item-tags-input').fill(edited.tags);
-    await page.getByTestId('edit-item-material-select').selectOption(edited.material);
+    await selectOptionByTestId(page, 'edit-item-material-select', edited.material);
     await page.getByTestId('edit-item-purchase-date-input').fill(edited.purchaseDate);
     await page.getByTestId('edit-item-price-input').fill(edited.purchasePrice);
     await page.getByTestId('edit-item-weight-input').fill(edited.weight);

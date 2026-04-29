@@ -1,4 +1,5 @@
 import type React from 'react'
+import { Button } from '../../ui/button'
 
 type CapturePreviewAnalyzingViewProps = {
   photoPreview: string
@@ -40,16 +41,16 @@ export const CapturePreviewEmptyCaptureView: React.FC<CapturePreviewEmptyCapture
         <h2 className="theme-heading text-2xl font-bold tracking-tight">Capture Belongings</h2>
         <p className="theme-muted-text mx-auto max-w-xs">Take a photo to let Saccus AI identify and organize your items.</p>
       </div>
-      <button
+      <Button
         onClick={onOpenCamera}
         className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-10 rounded-2xl shadow-xl shadow-blue-100 transition-all active:scale-95 flex items-center gap-3"
       >
         <span className="text-2xl">📸</span>
         Open Camera
-      </button>
-      <button onClick={onCancel} className="theme-subtle-text font-bold text-sm tracking-wide uppercase hover:text-slate-600 dark:hover:text-slate-300">
+      </Button>
+      <Button variant="link" onClick={onCancel} className="theme-subtle-text h-auto p-0 font-bold text-sm tracking-wide uppercase hover:text-slate-600 dark:hover:text-slate-300">
         Cancel
-      </button>
+      </Button>
     </div>
   )
 }

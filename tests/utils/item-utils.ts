@@ -7,6 +7,8 @@ import {
 } from '../../src/annualUsageFrequency';
 import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../../src/itemSize';
 import { OWNED_FOR_PRESET_DEFINITIONS, type OwnedForPreset, type PurchaseDateInput } from '../../src/itemPurchaseDate';
+import { selectOptionByTestId } from './select-utils';
+import { setSliderIndexByTestId } from './slider-utils';
 
 export type ItemInput = {
   name: string;
@@ -39,12 +41,7 @@ const setOwnedForPreset = async (page: Page, testId: string, preset: OwnedForPre
     throw new Error(`Unknown owned-for preset: ${preset}`)
   }
 
-  await page.getByTestId(testId).evaluate((element, nextValue) => {
-    const input = element as HTMLInputElement
-    input.value = String(nextValue)
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    input.dispatchEvent(new Event('change', { bubbles: true }))
-  }, presetIndex)
+  await setSliderIndexByTestId(page, testId, presetIndex, OWNED_FOR_PRESET_DEFINITIONS.length)
 }
 
 export const setAnnualUsageFrequency = async (
@@ -57,12 +54,7 @@ export const setAnnualUsageFrequency = async (
     throw new Error(`Unknown annual usage frequency: ${annualUsageFrequency}`)
   }
 
-  await page.getByTestId(testId).evaluate((element, nextValue) => {
-    const input = element as HTMLInputElement
-    input.value = String(nextValue)
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    input.dispatchEvent(new Event('change', { bubbles: true }))
-  }, optionIndex)
+  await setSliderIndexByTestId(page, testId, optionIndex, ANNUAL_USAGE_FREQUENCY_OPTIONS.length)
 }
 
 export const createItemManually = async (page: Page, item: ItemInput): Promise<string> => {
@@ -86,9 +78,9 @@ export const createItemManually = async (page: Page, item: ItemInput): Promise<s
     await expect(page.getByTestId('item-owner-input')).toHaveCount(0);
   }
   await page.getByTestId('item-description-input').fill(item.description ?? '');
-  await page.getByTestId('item-size-select').selectOption(item.size ?? DEFAULT_ITEM_SIZE);
+  await selectOptionByTestId(page, 'item-size-select', item.size ?? DEFAULT_ITEM_SIZE);
   await page.getByTestId('item-tags-input').fill(item.tags);
-  await page.getByTestId('item-material-select').selectOption(item.material);
+  await selectOptionByTestId(page, 'item-material-select', item.material);
   if (item.purchaseDateInput === 'owned-for') {
     const ownedForPreset = item.ownedForPreset ?? '0';
     await page.getByTestId('item-purchase-date-mode-owned-for').click();
@@ -116,11 +108,12 @@ export const createItemManually = async (page: Page, item: ItemInput): Promise<s
   }
   if (item.storedIn !== undefined) {
     await page.getByTestId('item-storage-tab').click();
-    await page.getByTestId('item-stored-in-select').selectOption(item.storedIn);
+    await selectOptionByTestId(page, 'item-stored-in-select', item.storedIn);
   }
   if (item.isContainer) {
     await page.getByTestId('item-storage-tab').click();
-    await page.getByTestId('item-is-container-checkbox').check();
+    await page.getByTestId('item-is-container-checkbox').click();
+    await expect(page.getByTestId('item-is-container-checkbox')).toHaveAttribute('aria-checked', 'true');
   }
   await page.getByTestId('save-item-button').click();
 

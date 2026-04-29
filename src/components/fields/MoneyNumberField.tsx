@@ -1,7 +1,9 @@
 import React from 'react'
 
-import { FieldShell, getDescribedBy } from './FieldShell'
+import { FieldShell } from './FieldShell'
+import { getDescribedBy } from './fieldShared'
 import type { FieldBaseProps } from './types'
+import { Input } from '../ui/input'
 
 const formatMoneyValue = (value: number | null): string => (
   value === null || !Number.isFinite(value) ? '' : String(value)
@@ -56,7 +58,7 @@ export const MoneyNumberField: React.FC<MoneyNumberFieldProps> = ({
   return (
     <FieldShell {...baseProps} invalid={invalid}>
       {({ id, descriptionId, errorId }) => (
-        <input
+        <Input
           id={id}
           type="text"
           inputMode="decimal"

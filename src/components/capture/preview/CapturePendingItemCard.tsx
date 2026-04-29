@@ -14,6 +14,8 @@ import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputU
 import { getItemIndexBadgeStyle, ITEM_BADGE_CORNER_TRANSLATE } from './capturePreviewUtils'
 import type { PendingItem, SimilarExistingItem } from './types'
 import { MoneyNumberField } from '../../fields/MoneyNumberField'
+import { Button } from '../../ui/button'
+import { Card } from '../../ui/card'
 
 type CapturePendingItemCardProps = {
   item: PendingItem
@@ -42,7 +44,7 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
   )
 
   return (
-    <div
+    <Card
       onClick={() => onOpenEditor(item)}
       className={`theme-surface relative flex gap-4 rounded-3xl p-4 shadow-sm transition-all duration-300 ${
         item.ignored ? 'opacity-40 grayscale dark:border-slate-800' : 'opacity-100 dark:border-slate-800'
@@ -75,7 +77,9 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
             <ColorSwatch color={item.color} className="h-3.5 w-3.5 shrink-0" />
             <h3 className={`theme-heading min-w-0 truncate font-bold ${item.ignored ? 'line-through' : ''}`}>{item.name}</h3>
           </div>
-          <button
+          <Button
+            type="button"
+            variant="ghost"
             onClick={(event) => {
               event.stopPropagation()
               onToggleIgnore(item.id)
@@ -85,7 +89,7 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
             }`}
           >
             {item.ignored ? 'KEEP' : 'IGNORE'}
-          </button>
+          </Button>
         </div>
         {item.description && (
           <p className={`line-clamp-2 text-[11px] leading-snug text-slate-600 dark:text-slate-300 ${item.ignored ? 'line-through' : ''}`}>
@@ -218,7 +222,7 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </Card>
   )
 }
 

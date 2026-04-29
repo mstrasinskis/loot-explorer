@@ -3,6 +3,7 @@ import type { ItemFormData } from '../../item/itemFormSchema'
 import type { ItemContainerOption } from '../../../itemStorageLocation'
 import BackLinkButton from '../../app/BackLinkButton'
 import ItemEditorForm from '../../item/ItemEditorForm'
+import { Button } from '../../ui/button'
 
 type CaptureEditorModalProps = {
   editingFormData: ItemFormData | null
@@ -40,7 +41,7 @@ const CaptureEditorModal: React.FC<CaptureEditorModalProps> = ({
       <div className="max-w-4xl mx-auto space-y-6" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-center justify-between gap-4">
           <BackLinkButton onClick={onClose} testId="capture-item-edit-back-link" />
-          <button
+          <Button
             type="submit"
             form="capture-item-edit-form"
             data-test-id="capture-item-edit-save-button"
@@ -48,7 +49,7 @@ const CaptureEditorModal: React.FC<CaptureEditorModalProps> = ({
             className="rounded-xl bg-blue-600 px-6 py-2 font-bold text-white transition-all hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-200 disabled:text-white/80 disabled:shadow-none dark:disabled:bg-slate-700 dark:disabled:text-slate-400"
           >
             Apply Changes
-          </button>
+          </Button>
         </div>
         <ItemEditorForm
           formData={editingFormData}

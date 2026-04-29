@@ -17,6 +17,7 @@ import { MoneyNumberField } from '../fields/MoneyNumberField';
 import { SelectField } from '../fields/SelectField';
 import { TextField } from '../fields/TextField';
 import { TwoValueToggle } from '../fields/TwoValueToggle';
+import { Button } from '../ui/button';
 
 interface ItemEditorFormProps {
   formData: ItemFormData;
@@ -173,8 +174,9 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
     label: string,
     icon: React.ReactNode,
   ) => (
-    <button
+    <Button
       type="button"
+      variant="ghost"
       role="tab"
       aria-selected={activeTab === tab}
       data-test-id={`${testIdPrefix}-${tab}-tab`}
@@ -183,7 +185,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
     >
       {icon}
       <span>{label}</span>
-    </button>
+    </Button>
   );
 
   const tabList = (
@@ -377,8 +379,9 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
           <InboxArrowDownIcon className="h-5 w-5 shrink-0 text-sky-600 dark:text-sky-300" aria-hidden="true" />
           <h2 className="theme-heading text-sm font-black uppercase tracking-widest">Storage</h2>
         </div>
-        <button
+        <Button
           type="button"
+          variant="ghost"
           data-test-id={`${testIdPrefix}-storage-info-toggle`}
           aria-expanded={isStorageInfoExpanded}
           aria-label="Show storage help"
@@ -386,7 +389,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
           className="rounded-full p-1 text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
         >
           <InformationCircleIcon className="h-5 w-5" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
 
       {isStorageInfoExpanded && (
@@ -468,13 +471,13 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
     (showSubmitButton || secondaryAction) && (
       <div className={`pt-2 ${secondaryAction ? 'flex gap-3' : ''}`}>
         {showSubmitButton && (
-          <button
+          <Button
             type="submit"
             data-test-id={resolvedSubmitButtonTestId}
             className={`${secondaryAction ? 'flex-1' : 'w-full'} bg-blue-600 hover:bg-blue-700 text-white font-black py-5 rounded-3xl shadow-xl shadow-blue-100 transition-all active:scale-[0.98] uppercase tracking-widest`}
           >
             {submitLabel}
-          </button>
+          </Button>
         )}
         {secondaryAction}
       </div>

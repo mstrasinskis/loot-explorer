@@ -2,6 +2,7 @@ import type React from 'react'
 import { formatCurrencty } from '../../../utils/aiUtils'
 import { getDetectionBoxStyle, getItemIndexBadgeStyle, ITEM_BADGE_CORNER_TRANSLATE } from './capturePreviewUtils'
 import type { PendingItem } from './types'
+import { Button } from '../../ui/button'
 
 type CapturePhotoOverlayProps = {
   photoPreview: string
@@ -29,8 +30,9 @@ const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
             className={`absolute rounded-2xl border-2 border-dashed ${item.ignored ? 'border-slate-300/70 opacity-40' : 'border-white/90'} bg-black/10`}
             style={getDetectionBoxStyle(item.box_2d)}
           >
-            <button
+            <Button
               type="button"
+              variant="ghost"
               data-test-id={`capture-photo-overlay-number-${index + 1}`}
               aria-label={`${item.ignored ? 'Keep' : 'Ignore'} item ${index + 1}`}
               title={`${item.ignored ? 'Keep' : 'Ignore'} item ${index + 1}`}
@@ -45,7 +47,7 @@ const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
               }}
             >
               {index + 1}
-            </button>
+            </Button>
           </div>
         ))}
       </div>

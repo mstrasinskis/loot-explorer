@@ -1,5 +1,6 @@
 import type React from 'react'
 import { PauseIcon, PlayIcon } from '@heroicons/react/24/solid'
+import { XIcon } from 'lucide-react'
 import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency'
 import type { Item } from '../../../db'
 import { getItemColorSwatchStyle } from '../../../itemColor'
@@ -12,6 +13,8 @@ import ContainerBadge from '../../item/ContainerBadge'
 import { formatHomePurchaseDate, getHomeThumbnailScale } from './homeItemListUtils'
 import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils'
 import { isUsagePaused } from '../../../usageHistory'
+import { Button } from '../../ui/button'
+import { Card, CardContent } from '../../ui/card'
 
 type HomeItemCardProps = {
   item: Item
@@ -56,13 +59,13 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
   ]
 
   return (
-    <div
+    <Card
       onClick={() => onOpen(item.id)}
       data-test-id={`item-card-${item.id}`}
       className={`group relative cursor-pointer transition-all duration-300 active:scale-95 ${
         isCompactHomeView
-          ? ''
-          : 'overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm hover:shadow-md dark:border-slate-800 dark:bg-slate-900'
+          ? 'border-0 bg-transparent py-0 shadow-none'
+          : 'overflow-hidden rounded-2xl border border-slate-100 bg-white py-0 shadow-sm hover:shadow-md dark:border-slate-800 dark:bg-slate-900'
       } ${isPaused ? 'opacity-55' : ''}`}
     >
       {item.isPresent && !isCompactHomeView && (
@@ -120,8 +123,9 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
             )}
           </div>
         </div>
-        <button
+        <Button
           type="button"
+          variant="outline"
           data-test-id={`item-toggle-usage-${item.id}`}
           aria-label={isPaused ? 'Resume usage' : 'Pause usage'}
           title={isPaused ? 'Resume usage' : 'Pause usage'}
@@ -132,23 +136,23 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
           className="absolute right-2 top-2 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-sm transition hover:bg-slate-100 dark:bg-slate-950/90 dark:text-slate-100 dark:hover:bg-slate-900"
         >
           {isPaused ? <PlayIcon className="h-4 w-4" aria-hidden="true" /> : <PauseIcon className="h-4 w-4" aria-hidden="true" />}
-        </button>
+        </Button>
         {!isCompactHomeView && (
-          <button
+          <Button
+            type="button"
+            variant="ghost"
             onClick={(event) => {
               event.stopPropagation()
               onDelete(item.id)
             }}
             className="absolute right-12 top-2 rounded-full bg-white/90 p-2 shadow-sm opacity-0 transition-all duration-200 group-hover:opacity-100 hover:bg-red-500 hover:text-white dark:bg-slate-900/90 dark:text-slate-300"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
+            <XIcon className="h-4 w-4" aria-hidden="true" />
+          </Button>
         )}
       </div>
       {!isCompactHomeView && (
-        <div className="p-3 space-y-2">
+        <CardContent className="space-y-2 p-3">
           <div className="flex items-center gap-2">
             <ColorSwatch
               color={item.color}
@@ -199,9 +203,9 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
               </span>
             </div>
           </>
-        </div>
+        </CardContent>
       )}
-    </div>
+    </Card>
   )
 }
 

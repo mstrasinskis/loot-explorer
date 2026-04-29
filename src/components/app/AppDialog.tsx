@@ -5,6 +5,7 @@ import {
   InformationCircleIcon,
   XCircleIcon,
 } from '@heroicons/react/24/outline'
+import { Button } from '../ui/button'
 
 export type AppDialogVariant = 'info' | 'success' | 'warning' | 'danger'
 
@@ -101,23 +102,24 @@ const AppDialog: React.FC<AppDialogProps> = ({ dialogState, onCancel, onConfirm 
 
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           {isConfirm && (
-            <button
+            <Button
               type="button"
+              variant="secondary"
               data-test-id="app-dialog-cancel-button"
               onClick={onCancel}
               className="theme-button-secondary rounded-xl px-5 py-2.5 text-sm font-bold transition-all active:scale-95"
             >
               {dialogState.cancelLabel}
-            </button>
+            </Button>
           )}
-          <button
+          <Button
             type="button"
             data-test-id="app-dialog-confirm-button"
             onClick={onConfirm}
             className={`rounded-xl px-5 py-2.5 text-sm font-bold shadow-sm transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 ${styles.confirmClassName}`}
           >
             {dialogState.confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import React from 'react'
 import { ArrowUturnLeftIcon, ArrowUturnRightIcon } from '@heroicons/react/24/outline'
+import { Button } from '../ui/button'
 
 type ItemPhotoFieldLayout = 'basic' | 'stacked' | 'split'
 
@@ -35,8 +36,9 @@ const RotationButton: React.FC<RotationButtonProps> = ({
   variant = 'soft',
   direction,
 }) => (
-  <button
+  <Button
     type="button"
+    variant="outline"
     onClick={onClick}
     disabled={disabled}
     data-test-id={testId}
@@ -53,7 +55,7 @@ const RotationButton: React.FC<RotationButtonProps> = ({
     ) : (
       <ArrowUturnRightIcon className="h-4 w-4" aria-hidden="true" />
     )}
-  </button>
+  </Button>
 )
 
 const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
@@ -114,14 +116,14 @@ const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
       )}
       {layout === 'split' && !isProcessingPhoto && (
         <div className="absolute inset-0 flex items-center justify-center">
-          <button
+          <Button
             type="button"
             onClick={onCapturePhoto}
             data-test-id={captureButtonTestId}
             className="rounded-2xl bg-white/90 px-6 py-3 text-xs font-bold uppercase tracking-widest text-slate-900 shadow-xl backdrop-blur-sm transition-all active:scale-95 hover:bg-white dark:bg-slate-900/90 dark:text-slate-100 dark:hover:bg-slate-900"
           >
             {captureButtonLabel ?? (hasPhoto ? 'Replace' : 'Add Photo')}
-          </button>
+          </Button>
         </div>
       )}
       {isProcessingPhoto && (
@@ -156,7 +158,7 @@ const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
         <div className="flex items-start gap-4">
           {photoPreview}
           <div className="space-y-2">
-            <button
+            <Button
               type="button"
               onClick={onCapturePhoto}
               disabled={isProcessingPhoto}
@@ -164,7 +166,7 @@ const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
               className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
             >
               {captureButtonLabel ?? (hasPhoto ? 'Retake Photo' : 'Capture Photo')}
-            </button>
+            </Button>
             {rotationButtons}
           </div>
         </div>
@@ -178,7 +180,7 @@ const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
       <div className="flex flex-wrap items-end gap-6">
         {photoPreview}
         <div className="flex flex-col gap-2">
-          <button
+          <Button
             type="button"
             onClick={onCapturePhoto}
             disabled={isProcessingPhoto}
@@ -186,7 +188,7 @@ const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
             className="rounded-2xl bg-slate-900 px-6 py-3 text-xs font-bold uppercase tracking-widest text-white transition-all active:scale-95 hover:bg-slate-800 disabled:opacity-50 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-white"
           >
             {captureButtonLabel ?? (hasPhoto ? 'Replace' : 'Add Photo')}
-          </button>
+          </Button>
           {rotationButtons}
         </div>
       </div>

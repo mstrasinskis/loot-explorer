@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { DEFAULT_ITEM_SIZE } from '../src/itemSize'
 import { createItemManually } from './utils/item-utils'
 import { getStoredItemById } from './utils/db-utils'
+import { expectSelectValue } from './utils/select-utils'
 
 test.describe('item storage fields', () => {
   test('marks container items and stores another item in a selected container', async ({ page }) => {
@@ -62,8 +63,8 @@ test.describe('item storage fields', () => {
     await expect(page.getByTestId('edit-item-color-option-black')).toHaveCount(0)
 
     await page.getByTestId('edit-item-storage-tab').click()
-    await expect(page.getByTestId('edit-item-stored-in-select')).toHaveValue(containerId)
-    await expect(page.getByTestId('edit-item-is-container-checkbox')).not.toBeChecked()
+    await expectSelectValue(page, 'edit-item-stored-in-select', containerId)
+    await expect(page.getByTestId('edit-item-is-container-checkbox')).toHaveAttribute('aria-checked', 'false')
     await expect(page.getByTestId('edit-item-name-input')).toHaveCount(0)
     await expect(page.getByTestId('edit-item-annual-usage-frequency-slider')).toHaveCount(0)
     await expect(page.getByTestId('edit-item-photo-preview')).toHaveCount(0)
@@ -73,7 +74,8 @@ test.describe('item storage fields', () => {
       'Mark an item as a container',
     )
 
-    await page.getByTestId('edit-item-is-container-checkbox').check()
+    await page.getByTestId('edit-item-is-container-checkbox').click()
+    await expect(page.getByTestId('edit-item-is-container-checkbox')).toHaveAttribute('aria-checked', 'true')
     await expect(page.getByTestId('edit-item-save-button')).toBeEnabled()
     await page.getByTestId('edit-item-save-button').click()
     await expect(page).toHaveURL(/\/item\//)

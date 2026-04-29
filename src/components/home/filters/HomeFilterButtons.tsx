@@ -4,6 +4,7 @@ import type { ItemColor } from '../../../itemColor'
 import { toColorTestIdPart } from '../../../itemColor'
 import ColorSwatch from '../../item/ColorSwatch'
 import { toFilterTestIdPart } from './useHomeFilterSections'
+import { Button } from '../../ui/button'
 
 type FilterButtonProps = {
   selected: boolean
@@ -22,8 +23,9 @@ export const FilterButton: React.FC<FilterButtonProps> = ({
   title,
   onClick,
 }) => (
-  <button
+  <Button
     type="button"
+    variant="ghost"
     onClick={onClick}
     data-test-id={testId}
     title={title}
@@ -35,7 +37,7 @@ export const FilterButton: React.FC<FilterButtonProps> = ({
   >
     <span>{label}</span>
     <span className={`ml-1 text-[10px] ${selected ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400 dark:text-slate-500'}`}>{count}</span>
-  </button>
+  </Button>
 )
 
 type ColorFilterButtonProps = {
@@ -51,8 +53,9 @@ export const ColorFilterButton: React.FC<ColorFilterButtonProps> = ({
   count,
   onClick,
 }) => (
-  <button
+  <Button
     type="button"
+    variant="ghost"
     onClick={onClick}
     data-test-id={`filter-color-${toColorTestIdPart(color)}`}
     title={color}
@@ -64,7 +67,7 @@ export const ColorFilterButton: React.FC<ColorFilterButtonProps> = ({
   >
     <ColorSwatch color={color} className="h-3.5 w-3.5" />
     <span className={`${selected ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400 dark:text-slate-500'}`}>{count}</span>
-  </button>
+  </Button>
 )
 
 type FilterGroupHeaderProps = {
@@ -83,23 +86,25 @@ export const FilterGroupHeader: React.FC<FilterGroupHeaderProps> = ({
   <div className="flex items-center justify-between gap-2">
     <p className="theme-subtle-text text-[11px] font-semibold uppercase tracking-wider">{title}</p>
     <div className="flex items-center gap-1">
-      <button
+      <Button
         type="button"
+        variant="link"
         onClick={onSelectAll}
         data-test-id={`${testIdPrefix}-select-all`}
-        className="text-[10px] font-bold uppercase tracking-wider text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+        className="h-auto p-0 text-[10px] font-bold uppercase tracking-wider text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
       >
         All
-      </button>
+      </Button>
       <span className="text-[10px] text-slate-300 dark:text-slate-600">/</span>
-      <button
+      <Button
         type="button"
+        variant="link"
         onClick={onSelectNone}
         data-test-id={`${testIdPrefix}-select-none`}
-        className="text-[10px] font-bold uppercase tracking-wider text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+        className="h-auto p-0 text-[10px] font-bold uppercase tracking-wider text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
       >
         None
-      </button>
+      </Button>
     </div>
   </div>
 )

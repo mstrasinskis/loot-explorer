@@ -1,5 +1,6 @@
 import type React from 'react'
 import { SelectField } from '../../fields/SelectField'
+import { Button } from '../../ui/button'
 import type { SortCriterion, SortDirection } from './homeItemListUtils'
 
 type HomeSortControlsProps = {
@@ -34,8 +35,9 @@ const HomeSortControls: React.FC<HomeSortControlsProps> = ({
         controlClassName="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:focus:ring-blue-950"
       />
 
-      <button
+      <Button
         type="button"
+        variant="outline"
         data-test-id="home-sort-direction-toggle"
         data-sort-direction={sortDirection}
         aria-label={`Sort direction: ${sortDirection === 'asc' ? 'ascending' : 'descending'}`}
@@ -54,7 +56,7 @@ const HomeSortControls: React.FC<HomeSortControlsProps> = ({
         >
           {sortDirection === 'asc' ? <path d="m12 5-5 5m5-5 5 5M12 5v14" /> : <path d="m12 19-5-5m5 5 5-5M12 19V5" />}
         </svg>
-      </button>
+      </Button>
     </div>
   )
 }

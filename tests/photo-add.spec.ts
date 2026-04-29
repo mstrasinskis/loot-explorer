@@ -5,6 +5,8 @@ import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../src/itemSize';
 import { getPurchaseDateTimestampForOwnedForPreset, OWNED_FOR_PRESET_DEFINITIONS, type OwnedForPreset } from '../src/itemPurchaseDate';
 import { getTodayDateInputValue, parseDateInputValue, toDateInputValue } from '../src/utils/dateInputUtils';
 import { getStoredItemById } from './utils/db-utils';
+import { expectSelectValue, selectOptionByTestId } from './utils/select-utils';
+import { setSliderIndexByTestId } from './utils/slider-utils';
 
 const PHOTO_BUFFER = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+9asAAAAASUVORK5CYII=',
@@ -29,12 +31,7 @@ const setOwnedForPreset = async (page: Page, testId: string, preset: OwnedForPre
     throw new Error(`Unknown owned-for preset: ${preset}`);
   }
 
-  await page.getByTestId(testId).evaluate((element, nextValue) => {
-    const input = element as HTMLInputElement;
-    input.value = String(nextValue);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-  }, presetIndex);
+  await setSliderIndexByTestId(page, testId, presetIndex, OWNED_FOR_PRESET_DEFINITIONS.length);
 };
 
 const createMockGeminiApiBody = (responseText: string, overrides: Record<string, unknown> = {}) => ({
@@ -159,7 +156,7 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId('capture-item-index-1')).toHaveCSS('background-color', 'rgb(15, 23, 42)');
 
     await expect(page.getByTestId('capture-item-price-input-1')).toHaveValue('79.5');
-    await expect(page.getByTestId('capture-item-annual-usage-frequency-1-select')).toHaveValue('487');
+    await expectSelectValue(page, 'capture-item-annual-usage-frequency-1-select', '487');
     await expect(page.getByTestId('capture-item-1-purchase-date-mode-owned-for')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('capture-item-1-purchase-date-owned-for-label')).toHaveText('Brand New');
     await setOwnedForPreset(page, 'capture-item-1-purchase-date-owned-for-slider', '1m');
@@ -167,10 +164,10 @@ test.describe('photo add flow', () => {
     await page.getByTestId('capture-item-1-purchase-date-mode-date').click();
     await expect(page.getByTestId('capture-item-1-purchase-date-input')).toHaveAttribute('max', getTodayDateInputValue());
     await page.getByTestId('capture-item-price-input-1').fill('88.88');
-    await page.getByTestId('capture-item-annual-usage-frequency-1-select').selectOption('7');
+    await selectOptionByTestId(page, 'capture-item-annual-usage-frequency-1-select', '7');
     await page.getByTestId('capture-item-1-purchase-date-input').fill('2026-04-10');
     await expect(page.getByTestId('capture-item-price-input-1')).toHaveValue('88.88');
-    await expect(page.getByTestId('capture-item-annual-usage-frequency-1-select')).toHaveValue('7');
+    await expectSelectValue(page, 'capture-item-annual-usage-frequency-1-select', '7');
     await expect(page.getByTestId('capture-item-1-purchase-date-input')).toHaveValue('2026-04-10');
 
     await page.getByTestId('capture-photo-overlay-number-1').click();
@@ -179,7 +176,7 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId('capture-item-1-purchase-date-input')).toHaveCount(0);
     await page.getByTestId('capture-photo-overlay-number-1').click();
     await expect(page.getByTestId('capture-item-price-input-1')).toHaveValue('88.88');
-    await expect(page.getByTestId('capture-item-annual-usage-frequency-1-select')).toHaveValue('7');
+    await expectSelectValue(page, 'capture-item-annual-usage-frequency-1-select', '7');
     await expect(page.getByTestId('capture-item-1-purchase-date-mode-date')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('capture-item-1-purchase-date-input')).toHaveValue('2026-04-10');
 

@@ -1,7 +1,8 @@
 import React from 'react'
 
-import { DEFAULT_DESCRIPTION_CLASSNAME, DEFAULT_ERROR_CLASSNAME, getDescribedBy } from './FieldShell'
+import { DEFAULT_DESCRIPTION_CLASSNAME, DEFAULT_ERROR_CLASSNAME, getDescribedBy } from './fieldShared'
 import type { FieldBaseProps } from './types'
+import { Checkbox } from '../ui/checkbox'
 
 export type CheckboxFieldProps = FieldBaseProps & {
   value: boolean
@@ -35,10 +36,9 @@ export const CheckboxField: React.FC<CheckboxFieldProps> = ({
 
   return (
     <div>
-      <label className={className}>
-        <input
+      <label htmlFor={generatedId} className={className}>
+        <Checkbox
           id={generatedId}
-          type="checkbox"
           checked={value}
           disabled={disabled}
           required={required}
@@ -48,9 +48,9 @@ export const CheckboxField: React.FC<CheckboxFieldProps> = ({
           data-test-id={testId}
           className={controlClassName}
           onBlur={onBlur}
-          onChange={(event) => {
+          onCheckedChange={(checked) => {
             if (!readOnly) {
-              onChange(event.currentTarget.checked)
+              onChange(checked === true)
             }
           }}
         />

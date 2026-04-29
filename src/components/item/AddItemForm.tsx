@@ -16,6 +16,7 @@ import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils';
 import { getTodayDateInputValue, parseDateInputValue } from '../../utils/dateInputUtils';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { createContainerOptions, NO_STORED_IN_CONTAINER } from '../../itemStorageLocation';
+import { Button } from '../ui/button';
 
 const AddItemForm: React.FC = () => {
   const navigate = useNavigate();
@@ -143,15 +144,16 @@ const AddItemForm: React.FC = () => {
       <div className="flex items-center justify-between gap-4">
         <BackLinkButton to="/" testId="add-item-back-link" />
         <div className="flex items-center gap-3">
-          <button
+          <Button
             type="button"
+            variant="secondary"
             onClick={() => navigate('/')}
             data-test-id="cancel-add-item-button"
             className="theme-button-secondary rounded-xl px-5 py-2 font-bold transition-all active:scale-95"
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
             form="add-item-form"
             data-test-id="save-item-button"
@@ -159,7 +161,7 @@ const AddItemForm: React.FC = () => {
             className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-200 disabled:text-white/80 disabled:shadow-none text-white font-bold py-2 px-6 rounded-xl transition-all disabled:cursor-not-allowed"
           >
             Save Item
-          </button>
+          </Button>
         </div>
       </div>
 

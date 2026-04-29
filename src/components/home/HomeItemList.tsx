@@ -14,6 +14,7 @@ import HomeSortControls from './itemList/HomeSortControls'
 import { useAppDialog } from '../../hooks/useAppDialog'
 import { isItemOwnerMe } from '../../itemOwner'
 import { BooleanToggleField } from '../fields/BooleanToggleField'
+import { Button } from '../ui/button'
 import {
   createCostPerUseById,
   createMonthlyCostById,
@@ -228,8 +229,9 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
                 )}
               />
             )}
-            <button
+            <Button
               type="button"
+              variant="outline"
               data-test-id="home-view-mode-toggle"
               data-home-view-mode={resolvedHomeItemViewMode}
               aria-label={`Home item view: ${isCompactHomeView ? 'compact' : 'standard'}. Click to switch view.`}
@@ -242,7 +244,7 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
               ) : (
                 <ArrowsPointingInIcon className="h-4 w-4" aria-hidden="true" />
               )}
-            </button>
+            </Button>
 
             <HomeSortControls
               sortCriterion={sortCriterion}

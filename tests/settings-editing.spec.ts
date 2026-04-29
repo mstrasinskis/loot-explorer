@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expectSelectValue, selectOptionByTestId } from './utils/select-utils';
 
 const PHOTO_BUFFER = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+9asAAAAASUVORK5CYII=',
@@ -52,7 +53,7 @@ const saveGeminiKey = async (page: Page, model?: string) => {
   await page.getByTestId('settings-link').click();
   await expect(page).toHaveURL(/\/settings$/);
   if (model) {
-    await page.getByTestId('settings-model-select').selectOption(model);
+    await selectOptionByTestId(page, 'settings-model-select', model);
   }
   await page.getByTestId('settings-secret-key-input').fill(`mock-gemini-key-${Date.now()}`);
   await page.getByTestId('settings-save-button').click();
@@ -166,9 +167,9 @@ test.describe('settings editing flow', () => {
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.getByTestId('settings-form')).toBeVisible();
 
-    await page.getByTestId('settings-language-select').selectOption(updatedLanguage);
-    await page.getByTestId('settings-model-select').selectOption(updatedModel);
-    await page.getByTestId('settings-theme-select').selectOption(updatedTheme);
+    await selectOptionByTestId(page, 'settings-language-select', updatedLanguage);
+    await selectOptionByTestId(page, 'settings-model-select', updatedModel);
+    await selectOptionByTestId(page, 'settings-theme-select', updatedTheme);
     await page.getByTestId('settings-secret-key-input').fill(updatedSecretKey);
 
     await page.getByTestId('settings-save-button').click();
@@ -182,9 +183,9 @@ test.describe('settings editing flow', () => {
     await expect(page.getByTestId('home-main-block')).toBeVisible();
 
     await page.getByTestId('settings-link').click();
-    await expect(page.getByTestId('settings-language-select')).toHaveValue(updatedLanguage);
-    await expect(page.getByTestId('settings-model-select')).toHaveValue(updatedModel);
-    await expect(page.getByTestId('settings-theme-select')).toHaveValue(updatedTheme);
+    await expectSelectValue(page, 'settings-language-select', updatedLanguage);
+    await expectSelectValue(page, 'settings-model-select', updatedModel);
+    await expectSelectValue(page, 'settings-theme-select', updatedTheme);
     await expect(page.getByTestId('settings-secret-key-input')).toHaveValue(updatedSecretKey);
   });
 
@@ -199,9 +200,9 @@ test.describe('settings editing flow', () => {
     await expect(page).toHaveURL(/\/settings$/);
     await expect(page.getByTestId('settings-form')).toBeVisible();
 
-    await page.getByTestId('settings-language-select').selectOption(unsavedLanguage);
-    await page.getByTestId('settings-model-select').selectOption('gemini-2.5-flash');
-    await page.getByTestId('settings-theme-select').selectOption('dark');
+    await selectOptionByTestId(page, 'settings-language-select', unsavedLanguage);
+    await selectOptionByTestId(page, 'settings-model-select', 'gemini-2.5-flash');
+    await selectOptionByTestId(page, 'settings-theme-select', 'dark');
     await page.getByTestId('settings-secret-key-input').fill(unsavedSecretKey);
 
     await page.getByTestId('settings-back-home-link').click();
@@ -209,9 +210,9 @@ test.describe('settings editing flow', () => {
     await expect(page.getByTestId('home-main-block')).toBeVisible();
 
     await page.getByTestId('settings-link').click();
-    await expect(page.getByTestId('settings-language-select')).toHaveValue('en');
-    await expect(page.getByTestId('settings-model-select')).toHaveValue('gemini-3.1-flash-lite-preview');
-    await expect(page.getByTestId('settings-theme-select')).toHaveValue('system');
+    await expectSelectValue(page, 'settings-language-select', 'en');
+    await expectSelectValue(page, 'settings-model-select', 'gemini-3.1-flash-lite-preview');
+    await expectSelectValue(page, 'settings-theme-select', 'system');
     await expect(page.getByTestId('settings-secret-key-input')).toHaveValue('');
   });
 
