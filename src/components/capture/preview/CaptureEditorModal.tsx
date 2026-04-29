@@ -4,6 +4,7 @@ import type { ItemContainerOption } from '../../../itemStorageLocation'
 import BackLinkButton from '../../app/BackLinkButton'
 import ItemEditorForm from '../../item/ItemEditorForm'
 import { Button } from '../../ui/button'
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog'
 
 type CaptureEditorModalProps = {
   editingFormData: ItemFormData | null
@@ -37,8 +38,24 @@ const CaptureEditorModal: React.FC<CaptureEditorModalProps> = ({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm p-4 md:p-8 overflow-y-auto" onClick={onClose}>
-      <div className="max-w-4xl mx-auto space-y-6" onClick={(event) => event.stopPropagation()}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose()
+        }
+      }}
+    >
+      <DialogContent
+        showCloseButton={false}
+        aria-describedby={undefined}
+        overlayProps={{
+          className: 'z-[60] bg-black/40 backdrop-blur-sm',
+        }}
+        className="z-[61] max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-4xl overflow-y-auto border-0 bg-transparent p-0 shadow-none md:max-h-[calc(100vh-4rem)]"
+      >
+        <DialogTitle className="sr-only">Edit captured item</DialogTitle>
+        <div className="mx-auto w-full max-w-4xl space-y-6">
         <div className="flex items-center justify-between gap-4">
           <BackLinkButton onClick={onClose} testId="capture-item-edit-back-link" />
           <Button
@@ -66,7 +83,8 @@ const CaptureEditorModal: React.FC<CaptureEditorModalProps> = ({
           showSubmitButton={false}
         />
       </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }
 

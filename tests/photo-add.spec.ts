@@ -2,7 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { getAnnualUsageFrequencyLabel } from '../src/annualUsageFrequency';
 import { createItemManually } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../src/itemSize';
-import { getPurchaseDateTimestampForOwnedForPreset, OWNED_FOR_PRESET_DEFINITIONS, type OwnedForPreset } from '../src/itemPurchaseDate';
+import {
+  getOwnedForPresetForPurchaseDate,
+  getOwnedForPresetFriendlyLabel,
+  getPurchaseDateTimestampForOwnedForPreset,
+  OWNED_FOR_PRESET_DEFINITIONS,
+  type OwnedForPreset,
+} from '../src/itemPurchaseDate';
 import { getTodayDateInputValue, parseDateInputValue, toDateInputValue } from '../src/utils/dateInputUtils';
 import { getStoredItemById } from './utils/db-utils';
 import { expectSelectValue, selectOptionByTestId } from './utils/select-utils';
@@ -193,7 +199,9 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveAttribute('max', getTodayDateInputValue());
     await page.getByTestId('capture-item-edit-price-input').fill('91.11');
     await page.getByTestId('capture-item-edit-purchase-date-mode-owned-for').click();
-    await expect(page.getByTestId('capture-item-edit-purchase-date-owned-for-label')).toHaveText('A week or so');
+    await expect(page.getByTestId('capture-item-edit-purchase-date-owned-for-label')).toHaveText(
+      getOwnedForPresetFriendlyLabel(getOwnedForPresetForPurchaseDate(parseDateInputValue('2026-04-10'))),
+    );
     await setOwnedForPreset(page, 'capture-item-edit-purchase-date-owned-for-slider', '1y');
     await expect(page.getByTestId('capture-item-edit-purchase-date-owned-for-label')).toHaveText('About a year');
     await expect(page.getByTestId('capture-item-edit-save-button')).toBeEnabled();

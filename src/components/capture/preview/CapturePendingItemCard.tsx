@@ -14,6 +14,7 @@ import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputU
 import { getItemIndexBadgeStyle, ITEM_BADGE_CORNER_TRANSLATE } from './capturePreviewUtils'
 import type { PendingItem, SimilarExistingItem } from './types'
 import { MoneyNumberField } from '../../fields/MoneyNumberField'
+import { Badge } from '../../ui/badge'
 import { Button } from '../../ui/button'
 import { Card } from '../../ui/card'
 
@@ -175,10 +176,10 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
         </div>
         {!item.ignored && (
           <div className="theme-subtle-text flex flex-wrap gap-2 text-[10px] font-bold uppercase">
-            <span className="rounded-md bg-slate-50 px-2 py-1 dark:bg-slate-800">size {getItemSizeDisplayName(item.size)}</span>
-            <span className="rounded-md bg-slate-50 px-2 py-1 dark:bg-slate-800">{item.material}</span>
-            <span className="rounded-md bg-slate-50 px-2 py-1 dark:bg-slate-800">{item.weight ? `${item.weight} kg` : 'N/A'}</span>
-            <span className="rounded-md bg-slate-50 px-2 py-1 dark:bg-slate-800">{getAnnualUsageFrequencyLabel(item.annualUsageFrequency)}</span>
+            <Badge variant="secondary" className="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-bold uppercase dark:bg-slate-800">size {getItemSizeDisplayName(item.size)}</Badge>
+            <Badge variant="secondary" className="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-bold uppercase dark:bg-slate-800">{item.material}</Badge>
+            <Badge variant="secondary" className="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-bold uppercase dark:bg-slate-800">{item.weight ? `${item.weight} kg` : 'N/A'}</Badge>
+            <Badge variant="secondary" className="rounded-md bg-slate-50 px-2 py-1 text-[10px] font-bold uppercase dark:bg-slate-800">{getAnnualUsageFrequencyLabel(item.annualUsageFrequency)}</Badge>
           </div>
         )}
         {!item.ignored && similarItems.length > 0 && (

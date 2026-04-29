@@ -45,3 +45,13 @@ When working on form fields or form refactors in this repository:
 - For typed fields such as money/number inputs, keep parsing and formatting separate from the external typed value contract.
 - Prefer consistent prop naming across all field components.
 - Prefer pragmatic refactors over heavy abstraction.
+
+
+## UI foundation
+
+- shadcn/ui is the default foundation for reusable UI primitives in this repository.
+- Prefer shadcn/ui over bespoke styled primitive components.
+- Preserve semantic app-specific components, but build them on top of shadcn/ui where practical.
+- Avoid duplicated custom styling and duplicated primitive interaction logic.
+- Keep business logic and validation logic outside visual primitives.
+- Keep migrations incremental and reviewable.

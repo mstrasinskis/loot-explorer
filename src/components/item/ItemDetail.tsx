@@ -22,6 +22,8 @@ import { MAX_IMAGE_SIZE } from '../../constants';
 import { resizeImage, rotateImage } from '../../utils/imageUtils';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
+import { Badge } from '../ui/badge';
+import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -53,37 +55,6 @@ const ItemDetail: React.FC = () => {
     setPhotoDraft(currentPhoto);
     setIsPhotoModalOpen(false);
   }, [canDismissPhotoModal, currentPhoto]);
-
-  React.useEffect(() => {
-    if (!isPhotoModalOpen) {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key !== 'Escape' ||
-        event.defaultPrevented ||
-        event.repeat ||
-        event.isComposing ||
-        event.metaKey ||
-        event.ctrlKey ||
-        event.altKey ||
-        event.shiftKey
-      ) {
-        return;
-      }
-
-      event.preventDefault();
-      event.stopPropagation();
-      closePhotoModal();
-    };
-
-    window.addEventListener('keydown', handleKeyDown, true);
-
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown, true);
-    };
-  }, [closePhotoModal, isPhotoModalOpen]);
 
   const handleCapturePhoto = async () => {
     try {
@@ -302,24 +273,27 @@ const ItemDetail: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap gap-1.5">
-              <span
+              <Badge
+                variant="secondary"
                 data-test-id="item-detail-size"
                 className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100 dark:bg-slate-700 dark:text-slate-200"
               >
                 {getItemSizeDisplayName(item.size)}
-              </span>
-              <span
+              </Badge>
+              <Badge
+                variant="secondary"
                 data-test-id="item-detail-material"
                 className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100 dark:bg-slate-700 dark:text-slate-200"
               >
                 {item.material}
-              </span>
-              <span
+              </Badge>
+              <Badge
+                variant="secondary"
                 data-test-id="item-detail-weight"
                 className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100 dark:bg-slate-700 dark:text-slate-200"
               >
                 {item.weight ? `${item.weight} kg` : 'N/A'}
-              </span>
+              </Badge>
             </div>
 
             <div className="grid grid-cols-1 gap-6 border-t border-slate-50 pt-4 dark:border-slate-800 sm:grid-cols-2">
@@ -348,16 +322,25 @@ const ItemDetail: React.FC = () => {
           </span>
         </div>
       </Card>
-      {isPhotoModalOpen && (
-        <div
-          data-test-id="item-detail-photo-modal"
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md md:p-8"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`${item.name} photo`}
-          onClick={closePhotoModal}
+      <Dialog
+        open={isPhotoModalOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            closePhotoModal();
+          }
+        }}
+      >
+        <DialogContent
+          showCloseButton={false}
+          aria-describedby={undefined}
+          overlayProps={{
+            'data-test-id': 'item-detail-photo-modal',
+            className: 'z-[90] bg-slate-950/85 backdrop-blur-md',
+          }}
+          className="z-[91] flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-5xl flex-col gap-4 overflow-y-auto border-0 bg-transparent p-0 shadow-none md:max-h-[calc(100vh-4rem)]"
         >
-          <div className="relative flex max-h-full w-full max-w-5xl flex-col gap-4" onClick={(event) => event.stopPropagation()}>
+          <DialogTitle className="sr-only">{item.name} photo</DialogTitle>
+          <div className="relative flex max-h-full w-full flex-col gap-4">
             <Button
               type="button"
               variant="ghost"
@@ -449,8 +432,8 @@ const ItemDetail: React.FC = () => {
               </div>
             </div>
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
       {dialogNode}
     </div>
   );

@@ -9,13 +9,16 @@ export const setSliderIndexByTestId = async (
   const slider = page.getByTestId(testId)
   await expect(slider).toBeVisible()
 
-  const box = await slider.boundingBox()
-  if (!box) {
-    throw new Error(`Could not resolve slider bounds for ${testId}`)
-  }
-
   const maxIndex = Math.max(0, optionCount - 1)
   const clampedIndex = Math.min(maxIndex, Math.max(0, index))
-  const ratio = maxIndex === 0 ? 0 : clampedIndex / maxIndex
-  await page.mouse.click(box.x + box.width * ratio, box.y + box.height / 2)
+  const sliderThumb = slider.getByRole('slider')
+  await expect(sliderThumb).toBeVisible()
+  await sliderThumb.focus()
+  await sliderThumb.press('Home')
+
+  for (let stepIndex = 0; stepIndex < clampedIndex; stepIndex += 1) {
+    await sliderThumb.press('ArrowRight')
+  }
+
+  await expect(sliderThumb).toHaveAttribute('aria-valuenow', String(clampedIndex))
 }

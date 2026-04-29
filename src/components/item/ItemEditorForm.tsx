@@ -18,6 +18,7 @@ import { SelectField } from '../fields/SelectField';
 import { TextField } from '../fields/TextField';
 import { TwoValueToggle } from '../fields/TwoValueToggle';
 import { Button } from '../ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 
 interface ItemEditorFormProps {
   formData: ItemFormData;
@@ -174,18 +175,14 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
     label: string,
     icon: React.ReactNode,
   ) => (
-    <Button
-      type="button"
-      variant="ghost"
-      role="tab"
-      aria-selected={activeTab === tab}
+    <TabsTrigger
+      value={tab}
       data-test-id={`${testIdPrefix}-${tab}-tab`}
-      onClick={() => setActiveTab(tab)}
       className={`${TAB_BUTTON_CLASSNAME} ${activeTab === tab ? TAB_ACTIVE_CLASSNAME : TAB_INACTIVE_CLASSNAME}`}
     >
       {icon}
       <span>{label}</span>
-    </Button>
+    </TabsTrigger>
   );
 
   const tabList = (
@@ -205,17 +202,16 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
           controlClassName="theme-input-soft block w-full rounded-2xl px-3 py-2.5 text-sm font-bold shadow-sm transition-all focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:ring-blue-950"
         />
       </div>
-      <div
-        role="tablist"
+      <TabsList
         aria-label="Item editor sections"
-        className="hidden rounded-3xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800 dark:bg-slate-900 sm:flex"
+        className="hidden h-auto w-full rounded-3xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800 dark:bg-slate-900 sm:flex"
       >
         {tabOptions.map((tabOption) => (
           <React.Fragment key={tabOption.value}>
             {tabButton(tabOption.value, tabOption.label, tabOption.icon)}
           </React.Fragment>
         ))}
-      </div>
+      </TabsList>
     </>
   );
 
@@ -432,39 +428,45 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   );
 
   const usageFields = (
-      <div className="space-y-6">
-        <div>
-          <AnnualUsageFrequencyField
-            value={normalizeAnnualUsageFrequency(formData.annualUsageFrequency)}
-            onChange={(annualUsageFrequency) => onChange({ annualUsageFrequency })}
-            testIdPrefix={`${testIdPrefix}-annual-usage-frequency`}
-            control="slider"
-            variant="soft"
-          />
-        </div>
-        {showUsageHistoryEditor && (
-          <UsageHistoryEditor
-            usageHistory={formData.usageHistory}
-            onChange={(usageHistory) => onChange({ usageHistory })}
-            testIdPrefix={testIdPrefix}
-            error={usageHistoryError}
-          />
-        )}
+    <div className="space-y-6">
+      <div>
+        <AnnualUsageFrequencyField
+          value={normalizeAnnualUsageFrequency(formData.annualUsageFrequency)}
+          onChange={(annualUsageFrequency) => onChange({ annualUsageFrequency })}
+          testIdPrefix={`${testIdPrefix}-annual-usage-frequency`}
+          control="slider"
+          variant="soft"
+        />
       </div>
+      {showUsageHistoryEditor && (
+        <UsageHistoryEditor
+          usageHistory={formData.usageHistory}
+          onChange={(usageHistory) => onChange({ usageHistory })}
+          testIdPrefix={testIdPrefix}
+          error={usageHistoryError}
+        />
+      )}
+    </div>
   );
 
-  const activePanel = (
-    <div data-test-id={`${testIdPrefix}-${activeTab}-tab-panel`} className="space-y-6">
-      {activeTab === 'details' && detailsFields}
-      {showPhotoTab && activeTab === 'photo' && (
-        <>
+  const tabPanels = (
+    <>
+      <TabsContent value="details" data-test-id={`${testIdPrefix}-details-tab-panel`} className="space-y-6">
+        {detailsFields}
+      </TabsContent>
+      {showPhotoTab && (
+        <TabsContent value="photo" data-test-id={`${testIdPrefix}-photo-tab-panel`} className="space-y-6">
           {photoSection}
           {isSplitLayout ? null : colorField}
-        </>
+        </TabsContent>
       )}
-      {activeTab === 'usage' && usageFields}
-      {activeTab === 'storage' && storageFields}
-    </div>
+      <TabsContent value="usage" data-test-id={`${testIdPrefix}-usage-tab-panel`} className="space-y-6">
+        {usageFields}
+      </TabsContent>
+      <TabsContent value="storage" data-test-id={`${testIdPrefix}-storage-tab-panel`} className="space-y-6">
+        {storageFields}
+      </TabsContent>
+    </>
   );
 
   const actions = (
@@ -496,17 +498,25 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
       }
     >
       {isSplitLayout ? (
-        <div className="p-8 space-y-6">
+        <Tabs
+          value={activeTab}
+          onValueChange={(value) => setActiveTab(value as ItemEditorFormTab)}
+          className="p-8 space-y-6"
+        >
           {tabList}
-          {activePanel}
+          {tabPanels}
           {actions}
-        </div>
+        </Tabs>
       ) : (
-        <div className="space-y-6">
+        <Tabs
+          value={activeTab}
+          onValueChange={(value) => setActiveTab(value as ItemEditorFormTab)}
+          className="space-y-6"
+        >
           {tabList}
-          {activePanel}
+          {tabPanels}
           {actions}
-        </div>
+        </Tabs>
       )}
     </form>
   );

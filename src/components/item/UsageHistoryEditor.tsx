@@ -11,6 +11,13 @@ import {
 import { SelectField } from '../fields/SelectField'
 import { TextField } from '../fields/TextField'
 import { Button } from '../ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from '../ui/dialog'
 
 type UsageHistoryEditorProps = {
   usageHistory: UsageHistoryEntry[]
@@ -120,16 +127,18 @@ const UsageHistoryEditor: React.FC<UsageHistoryEditorProps> = ({
         </div>
       )}
 
-      {isModalOpen && (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
-          onClick={() => setIsModalOpen(false)}
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent
+          showCloseButton={false}
+          overlayProps={{
+            className: 'z-[70] bg-black/40 backdrop-blur-sm',
+          }}
+          className="z-[71] w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl dark:bg-slate-950"
         >
-          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl dark:bg-slate-950" onClick={(event) => event.stopPropagation()}>
-            <h3 className="theme-heading text-lg font-black">Add Usage Entry</h3>
-            <p className="theme-muted-text mt-2 text-sm font-medium">
+            <DialogTitle className="theme-heading text-lg font-black">Add Usage Entry</DialogTitle>
+            <DialogDescription className="theme-muted-text mt-2 text-sm font-medium">
               Ensure state validity: a pause cannot be added while already paused, and a resume cannot be added while active. The timeline must always alternate chronologically.
-            </p>
+            </DialogDescription>
 
             <div className="mt-5 space-y-4">
               <TextField
@@ -164,7 +173,7 @@ const UsageHistoryEditor: React.FC<UsageHistoryEditorProps> = ({
               )}
             </div>
 
-            <div className="mt-6 flex gap-3">
+            <DialogFooter className="mt-6 flex-row gap-3">
               <Button
                 type="button"
                 variant="secondary"
@@ -181,10 +190,9 @@ const UsageHistoryEditor: React.FC<UsageHistoryEditorProps> = ({
               >
                 Add Entry
               </Button>
-            </div>
-          </div>
-        </div>
-      )}
+            </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

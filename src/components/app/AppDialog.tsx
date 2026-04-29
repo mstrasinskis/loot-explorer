@@ -6,6 +6,13 @@ import {
   XCircleIcon,
 } from '@heroicons/react/24/outline'
 import { Button } from '../ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from '../ui/dialog'
 
 export type AppDialogVariant = 'info' | 'success' | 'warning' | 'danger'
 
@@ -61,46 +68,38 @@ const AppDialog: React.FC<AppDialogProps> = ({ dialogState, onCancel, onConfirm 
   const Icon = styles.icon
   const isConfirm = dialogState.mode === 'confirm'
 
-  React.useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onCancel()
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [onCancel])
-
   return (
-    <div
-      data-test-id="app-dialog"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="app-dialog-title"
-      aria-describedby="app-dialog-message"
-      onClick={onCancel}
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          onCancel()
+        }
+      }}
     >
-      <div
-        className="w-full max-w-md rounded-3xl border border-white/70 bg-white p-6 shadow-2xl shadow-slate-950/20 dark:border-slate-800 dark:bg-slate-950"
-        onClick={(event) => event.stopPropagation()}
+      <DialogContent
+        data-test-id="app-dialog"
+        showCloseButton={false}
+        overlayProps={{
+          className: 'z-[100] bg-slate-950/55 backdrop-blur-sm',
+        }}
+        className="z-[101] w-full max-w-md rounded-3xl border-white/70 bg-white p-6 shadow-2xl shadow-slate-950/20 dark:border-slate-800 dark:bg-slate-950"
       >
         <div className="flex gap-4">
           <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ring-1 ${styles.iconClassName}`}>
             <Icon className="h-7 w-7" aria-hidden="true" />
           </div>
           <div className="min-w-0 space-y-2">
-            <h2 id="app-dialog-title" data-test-id="app-dialog-title" className="theme-heading text-lg font-black leading-tight">
+            <DialogTitle data-test-id="app-dialog-title" className="theme-heading text-lg font-black leading-tight">
               {dialogState.title}
-            </h2>
-            <p id="app-dialog-message" data-test-id="app-dialog-message" className="theme-muted-text text-sm font-medium leading-relaxed">
+            </DialogTitle>
+            <DialogDescription data-test-id="app-dialog-message" className="theme-muted-text text-sm font-medium leading-relaxed">
               {dialogState.message}
-            </p>
+            </DialogDescription>
           </div>
         </div>
 
-        <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <DialogFooter className="mt-6 flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           {isConfirm && (
             <Button
               type="button"
@@ -120,9 +119,9 @@ const AppDialog: React.FC<AppDialogProps> = ({ dialogState, onCancel, onConfirm 
           >
             {dialogState.confirmLabel}
           </Button>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
