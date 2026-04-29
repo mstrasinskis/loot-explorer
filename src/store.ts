@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { DEFAULT_RECOGNITION_MODEL, type RecognitionModel } from './aiModels'
 import { DEFAULT_HOME_ITEM_VIEW_MODE, type HomeItemViewMode } from './homeItemViewMode'
-import type { SortCriterion, SortDirection } from './components/homeItemList/homeItemListUtils'
+import type { SortCriterion, SortDirection } from './components/home/itemList/homeItemListUtils'
 import type { ItemSize } from './itemSize'
 import { DEFAULT_THEME_MODE, type ThemeMode } from './themeMode'
 

@@ -1,5 +1,5 @@
 import React from 'react'
-import AppDialog, { type AppDialogOptions, type AppDialogState } from '../components/AppDialog'
+import AppDialog, { type AppDialogOptions, type AppDialogState } from '../components/app/AppDialog'
 
 export const useAppDialog = () => {
   const [dialogState, setDialogState] = React.useState<AppDialogState | null>(null)
