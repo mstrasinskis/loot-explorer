@@ -40,7 +40,6 @@ export const ColorSelectField = <TColor extends FieldValue,>({
   getOptionLabel = (option) => String(option),
   getOptionTestIdPart = (option) => String(option),
   renderOption,
-  optionClassName = '',
   selectedOptionClassName = '',
   unselectedOptionClassName = '',
   testIdPrefix,
@@ -86,13 +85,10 @@ export const ColorSelectField = <TColor extends FieldValue,>({
           const itemValue = getItemValue(index)
           return (
             <RadioGroupPrimitive.Item key={String(option)} value={itemValue} asChild>
-              <Button
-                type="button"
+              <Button type="button"
                 variant="ghost"
                 title={getOptionLabel(option)}
-                data-test-id={`${testIdPrefix}-color-option-${getOptionTestIdPart(option)}`}
-                className={`h-auto p-0 ${optionClassName}`}
-                onClick={() => {
+                data-test-id={`${testIdPrefix}-color-option-${getOptionTestIdPart(option)}`} onClick={() => {
                   if (!readOnly) {
                     onChange(option)
                   }

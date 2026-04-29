@@ -123,8 +123,7 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
             )}
           </div>
         </div>
-        <Button
-          type="button"
+        <Button type="button"
           variant="outline"
           data-test-id={`item-toggle-usage-${item.id}`}
           aria-label={isPaused ? 'Resume usage' : 'Pause usage'}
@@ -138,8 +137,7 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
           {isPaused ? <PlayIcon className="h-4 w-4" aria-hidden="true" /> : <PauseIcon className="h-4 w-4" aria-hidden="true" />}
         </Button>
         {!isCompactHomeView && (
-          <Button
-            type="button"
+          <Button type="button"
             variant="ghost"
             onClick={(event) => {
               event.stopPropagation()

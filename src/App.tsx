@@ -122,22 +122,16 @@ const Home = () => {
 
   const headerActions = (
     <div className="flex items-center gap-2">
-      <Button
-        type="button"
-        variant="secondary"
+      <Button type="button"
         onClick={handleCycleThemeMode}
         data-test-id="home-theme-switcher"
         aria-label={`Theme: ${HOME_THEME_MODE_LABEL_BY_VALUE[themeMode]}. Click to switch theme.`}
         title={`Theme: ${HOME_THEME_MODE_LABEL_BY_VALUE[themeMode]}`}
-        className="theme-button-secondary inline-flex h-10 items-center gap-2 rounded-full border border-slate-200/70 px-3 text-sm font-semibold shadow-sm transition-all active:scale-95 dark:border-slate-700/70"
-      >
+        variant="outline">
         <ThemeModeIcon themeMode={themeMode} />
       </Button>
-      <Button
-        asChild
-        variant="secondary"
-        className="theme-button-secondary h-10 w-10 rounded-full border border-slate-200/70 shadow-sm transition-all active:scale-95 flex items-center justify-center dark:border-slate-700/70"
-      >
+      <Button asChild
+        variant="outline" size="icon">
         <Link
           data-test-id="settings-link"
           to="/settings"
@@ -172,21 +166,16 @@ const Home = () => {
         >
           {isAddMenuExpanded ? (
             <div className="flex items-center gap-1.5 motion-safe:animate-[add-actions-in_180ms_ease-out]">
-              <Button
-                onClick={handleStartCapture}
+              <Button onClick={handleStartCapture}
                 disabled={!isOnline}
                 title="Add by Photo"
                 aria-label="Add by Photo"
                 data-test-id="add-by-photo-button"
-                className="h-[50px] w-[50px] bg-blue-600 hover:bg-blue-700 text-white rounded-full transition-all active:scale-95 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed disabled:hover:bg-slate-200 disabled:active:scale-100 flex items-center justify-center"
-              >
+                variant="default" size="icon">
                 <CameraIcon className="h-6 w-6" aria-hidden="true" />
               </Button>
-              <Button
-                asChild
-                variant="secondary"
-                className="theme-button-secondary h-[50px] w-[50px] rounded-full transition-all active:scale-95 flex items-center justify-center"
-              >
+              <Button asChild
+                variant="secondary" size="icon">
                 <Link
                   to="/add-item"
                   data-test-id="add-manually-link"
@@ -199,8 +188,7 @@ const Home = () => {
               </Button>
             </div>
           ) : (
-            <Button
-              type="button"
+            <Button type="button"
               onClick={() => setIsAddMenuExpanded(true)}
               data-test-id="home-add-menu-button"
               title="Add Item"
@@ -221,15 +209,12 @@ const Home = () => {
             : 'translate-y-3 opacity-0 pointer-events-none'
         }`}
       >
-        <Button
-          type="button"
-          variant="outline"
+        <Button type="button"
           onClick={handleScrollToTop}
           data-test-id="home-scroll-top-button"
           aria-label="Scroll to top"
           title="Scroll to top"
-          className="h-10 w-10 rounded-full border border-slate-200 bg-white/95 text-slate-600 shadow-lg backdrop-blur-sm transition-all hover:-translate-y-0.5 hover:bg-white hover:text-slate-900 active:scale-95 flex items-center justify-center dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-slate-100"
-        >
+          variant="outline" size="icon">
           <ArrowUpIcon className="h-4 w-4" aria-hidden="true" />
         </Button>
       </div>

@@ -30,8 +30,7 @@ const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
             className={`absolute rounded-2xl border-2 border-dashed ${item.ignored ? 'border-slate-300/70 opacity-40' : 'border-white/90'} bg-black/10`}
             style={getDetectionBoxStyle(item.box_2d)}
           >
-            <Button
-              type="button"
+            <Button type="button"
               variant="ghost"
               data-test-id={`capture-photo-overlay-number-${index + 1}`}
               aria-label={`${item.ignored ? 'Keep' : 'Ignore'} item ${index + 1}`}

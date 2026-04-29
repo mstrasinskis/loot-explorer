@@ -37,11 +37,9 @@ const CameraTest: React.FC = () => {
 
   return (
     <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4 h-full flex flex-col justify-center">
-      <Button
-        onClick={handleStartCapture}
+      <Button onClick={handleStartCapture}
         disabled={isStarting}
-        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-4 rounded-xl transition-all active:scale-95 flex items-center justify-center gap-3 shadow-lg shadow-blue-100 disabled:opacity-50"
-      >
+        variant="default" size="lg">
         <span className="text-2xl">📸</span>
         <div className="text-left">
           <p className="leading-tight">{isStarting ? 'Opening...' : 'Add by new photo'}</p>

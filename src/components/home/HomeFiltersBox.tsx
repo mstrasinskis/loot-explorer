@@ -83,8 +83,7 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
         direction="right"
       >
         <DrawerTrigger asChild>
-          <Button
-            type="button"
+          <Button type="button"
             variant="outline"
             data-test-id="home-filters-toggle"
             data-filters-active={hasActiveFilters ? 'true' : 'false'}
@@ -92,17 +91,7 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
             aria-haspopup="dialog"
             aria-controls="home-filters-drawer"
             aria-label={isDrawerOpen ? 'Close filters' : 'Open filters'}
-            title="Filters"
-            className={`inline-flex h-12 w-12 items-center justify-center rounded-full border shadow-sm transition-colors ${
-              isDrawerOpen
-                ? hasActiveFilters
-                  ? 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200'
-                  : 'border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
-                : hasActiveFilters
-                  ? 'border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-300 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-200 dark:hover:border-blue-800 dark:hover:bg-blue-950/70'
-                : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-800'
-            }`}
-          >
+            title="Filters">
             <AdjustmentsHorizontalIcon className="h-4 w-4" aria-hidden="true" />
           </Button>
         </DrawerTrigger>
@@ -120,12 +109,9 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
                   Filters
                 </DrawerTitle>
                 <DrawerClose asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
+                  <Button type="button"
                     aria-label="Close filters"
-                    className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                  >
+                    variant="ghost" size="icon">
                     <XMarkIcon className="h-5 w-5" aria-hidden="true" />
                   </Button>
                 </DrawerClose>
@@ -134,14 +120,11 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
                 <p className="theme-muted-text shrink-0 text-sm">
                   Selected {selectedFilterCount} of {totalFilterCount}
                 </p>
-                <Button
-                  type="button"
-                  variant="link"
+                <Button type="button"
                   data-test-id="home-filters-reset"
                   onClick={handleResetFilters}
                   disabled={!hasActiveFilters}
-                  className="h-auto p-0 text-sm font-semibold text-blue-600 transition-colors hover:text-blue-700 disabled:cursor-not-allowed disabled:text-slate-300 dark:text-blue-400 dark:hover:text-blue-300 dark:disabled:text-slate-600"
-                >
+                  variant="link">
                   Reset
                 </Button>
               </div>

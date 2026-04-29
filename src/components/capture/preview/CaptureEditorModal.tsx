@@ -58,13 +58,11 @@ const CaptureEditorModal: React.FC<CaptureEditorModalProps> = ({
         <div className="mx-auto w-full max-w-4xl space-y-6">
         <div className="flex items-center justify-between gap-4">
           <BackLinkButton onClick={onClose} testId="capture-item-edit-back-link" />
-          <Button
-            type="submit"
+          <Button type="submit"
             form="capture-item-edit-form"
             data-test-id="capture-item-edit-save-button"
             disabled={!isEditorHydrated || !hasEditorChanges || isEditingPhoto}
-            className="rounded-xl bg-blue-600 px-6 py-2 font-bold text-white transition-all hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-200 disabled:text-white/80 disabled:shadow-none dark:disabled:bg-slate-700 dark:disabled:text-slate-400"
-          >
+            variant="default">
             Apply Changes
           </Button>
         </div>

@@ -293,7 +293,7 @@ const CapturePreview: React.FC = () => {
     <div className="theme-page min-h-screen max-w-4xl mx-auto space-y-8 p-4 pb-12 md:p-8">
       <div className="flex justify-between items-center">
         <h2 className="theme-heading text-2xl font-bold tracking-tight">Review Items</h2>
-        <Button variant="link" onClick={() => navigate('/')} className="theme-subtle-text h-auto p-0 font-bold text-sm tracking-wide uppercase hover:text-slate-600 dark:hover:text-slate-300">
+        <Button variant="link" onClick={() => navigate('/')} className="h-auto p-0 font-bold tracking-wide uppercase text-slate-500">
           Cancel
         </Button>
       </div>
@@ -315,8 +315,7 @@ const CapturePreview: React.FC = () => {
             <p className="text-sm font-semibold">Photo analysis unavailable</p>
             <p className="mt-1 text-sm text-amber-800 dark:text-amber-200">{analysisError}</p>
             <div className="mt-4 flex flex-wrap gap-3">
-              <Button
-                type="button"
+              <Button type="button"
                 data-test-id="capture-retry-analysis-button"
                 onClick={() => {
                   if (!photoPreview || !sourcePhoto) return
@@ -326,8 +325,7 @@ const CapturePreview: React.FC = () => {
               >
                 Retry analysis
               </Button>
-              <Button
-                type="button"
+              <Button type="button"
                 variant="outline"
                 onClick={() => {
                   void handleManualCapture()
@@ -366,12 +364,13 @@ const CapturePreview: React.FC = () => {
       </div>
 
       <div className="pt-2">
-        <Button
-          onClick={() => {
+        <Button onClick={() => {
             void saveAll()
           }}
           disabled={activeItemsCount === 0}
-          className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-blue-200 transition-all active:scale-95 disabled:opacity-50 disabled:grayscale flex justify-center px-8 items-center"
+          variant="default"
+          size="lg"
+          className="w-full rounded-2xl shadow-lg flex justify-center px-8 items-center"
         >
           <span>Add {activeItemsCount} Items</span>
         </Button>

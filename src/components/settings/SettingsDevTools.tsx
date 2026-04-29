@@ -126,26 +126,21 @@ const SettingsDevTools: React.FC<SettingsDevToolsProps> = ({ disabled = false, o
             testId="settings-duplicate-count-input"
             controlClassName="theme-input w-28 rounded-md p-2 text-sm"
           />
-          <Button
-            type="button"
+          <Button type="button"
             onClick={handleDuplicateItems}
             disabled={isDisabled}
             data-test-id="settings-duplicate-items-button"
-            className="flex-1 bg-amber-600 text-white py-2 px-3 rounded-md hover:bg-amber-700 transition-colors font-medium disabled:opacity-50"
-          >
+            variant="default">
             {isDevProcessing ? 'Processing...' : 'Duplicate Items x Times'}
           </Button>
         </div>
       </div>
 
-      <Button
-        type="button"
-        variant="destructive"
+      <Button type="button"
         onClick={handleClearItems}
         disabled={isDisabled}
         data-test-id="settings-clear-items-button"
-        className="w-full bg-red-600 text-white py-2 px-4 rounded-md hover:bg-red-700 transition-colors font-medium disabled:opacity-50"
-      >
+        variant="destructive">
         {isDevProcessing ? 'Processing...' : 'Clear Items'}
       </Button>
 

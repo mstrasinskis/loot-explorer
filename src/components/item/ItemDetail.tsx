@@ -160,11 +160,8 @@ const ItemDetail: React.FC = () => {
       <div className="flex justify-between items-center">
         <BackLinkButton to="/" testId="back-to-collection-link" />
         <div className="flex flex-wrap justify-end gap-3">
-          <Button
-            asChild
-            variant="secondary"
-            className="theme-button-secondary rounded-xl px-6 py-2 font-bold transition-all"
-          >
+          <Button asChild
+            variant="secondary">
             <Link
               to={`/edit/${item.id}`}
               data-test-id="edit-item-link"
@@ -173,8 +170,7 @@ const ItemDetail: React.FC = () => {
             </Link>
           </Button>
           {isPaused && (
-            <Button
-              type="button"
+            <Button type="button"
               data-test-id="item-detail-just-used-button"
               onClick={() => {
                 void appendUsageEvent('single-use')
@@ -184,8 +180,7 @@ const ItemDetail: React.FC = () => {
               Just Used
             </Button>
           )}
-          <Button
-            type="button"
+          <Button type="button"
             variant="secondary"
             data-test-id="item-detail-toggle-usage-button"
             onClick={() => {
@@ -195,13 +190,10 @@ const ItemDetail: React.FC = () => {
           >
             {isPaused ? 'Resume Usage' : 'Pause Usage'}
           </Button>
-          <Button
-            type="button"
-            variant="destructive"
+          <Button type="button"
             onClick={handleDelete}
             data-test-id="delete-item-button"
-            className="bg-red-50 hover:bg-red-100 text-red-600 font-bold py-2 px-6 rounded-xl transition-all"
-          >
+            variant="destructive">
             Delete
           </Button>
         </div>
@@ -221,14 +213,11 @@ const ItemDetail: React.FC = () => {
           {/* Photo */}
           <div className="flex items-center justify-center p-6 min-h-[300px]">
             <div className="relative w-full max-w-[520px] aspect-square rounded-full overflow-hidden shadow-2xl">
-              <Button
-                type="button"
-                variant="ghost"
+              <Button type="button"
                 data-test-id="item-detail-photo-button"
                 aria-label={itemPhoto ? `Open photo for ${item.name}` : `Add photo for ${item.name}`}
                 onClick={openPhotoModal}
-                className="group block h-full w-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-400/70 focus-visible:ring-offset-4 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
-              >
+                variant="ghost">
                 {itemPhoto ? (
                   <>
                     <img data-test-id="item-detail-photo" src={itemPhoto} alt={item.name} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
@@ -341,15 +330,12 @@ const ItemDetail: React.FC = () => {
         >
           <DialogTitle className="sr-only">{item.name} photo</DialogTitle>
           <div className="relative flex max-h-full w-full flex-col gap-4">
-            <Button
-              type="button"
-              variant="ghost"
+            <Button type="button"
               data-test-id="item-detail-photo-modal-close"
               aria-label="Close photo modal"
               onClick={closePhotoModal}
               disabled={!canDismissPhotoModal}
-              className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-slate-950/70 text-white shadow-lg transition hover:bg-slate-950/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:cursor-not-allowed disabled:opacity-50"
-            >
+              variant="secondary" size="icon">
               <XMarkIcon className="h-6 w-6" aria-hidden="true" />
             </Button>
             <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-slate-950/70 shadow-2xl">
@@ -382,8 +368,7 @@ const ItemDetail: React.FC = () => {
 
               <div className="flex flex-col gap-4 border-t border-white/10 bg-white/10 p-4 backdrop-blur-sm md:flex-row md:items-center md:justify-between">
                 <div className="flex flex-wrap gap-3">
-                  <Button
-                    type="button"
+                  <Button type="button"
                     data-test-id="item-detail-photo-modal-capture-button"
                     onClick={() => {
                       void handleCapturePhoto();
@@ -393,8 +378,7 @@ const ItemDetail: React.FC = () => {
                   >
                     {hasDraftPhoto ? 'Replace Photo' : 'Add Photo'}
                   </Button>
-                  <Button
-                    type="button"
+                  <Button type="button"
                     variant="outline"
                     data-test-id="item-detail-photo-modal-rotate-left-button"
                     onClick={() => {
@@ -405,8 +389,7 @@ const ItemDetail: React.FC = () => {
                   >
                     <ArrowUturnLeftIcon className="h-5 w-5" aria-hidden="true" />
                   </Button>
-                  <Button
-                    type="button"
+                  <Button type="button"
                     variant="outline"
                     data-test-id="item-detail-photo-modal-rotate-right-button"
                     onClick={() => {
@@ -418,8 +401,7 @@ const ItemDetail: React.FC = () => {
                     <ArrowUturnRightIcon className="h-5 w-5" aria-hidden="true" />
                   </Button>
                 </div>
-                <Button
-                  type="button"
+                <Button type="button"
                   data-test-id="item-detail-photo-modal-save-button"
                   onClick={() => {
                     void handleSavePhoto();

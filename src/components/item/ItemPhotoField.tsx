@@ -33,23 +33,15 @@ const RotationButton: React.FC<RotationButtonProps> = ({
   testId,
   disabled,
   onClick,
-  variant = 'soft',
   direction,
 }) => (
-  <Button
-    type="button"
+  <Button type="button"
     variant="outline"
     onClick={onClick}
     disabled={disabled}
     data-test-id={testId}
     aria-label={directionLabel}
-    title={directionLabel}
-    className={
-      variant === 'basic'
-        ? 'inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-all hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
-        : 'inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-700 transition-all hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800'
-    }
-  >
+    title={directionLabel}>
     {direction === 'left' ? (
       <ArrowUturnLeftIcon className="h-4 w-4" aria-hidden="true" />
     ) : (
@@ -116,12 +108,10 @@ const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
       )}
       {layout === 'split' && !isProcessingPhoto && (
         <div className="absolute inset-0 flex items-center justify-center">
-          <Button
-            type="button"
+          <Button type="button"
             onClick={onCapturePhoto}
             data-test-id={captureButtonTestId}
-            className="rounded-2xl bg-white/90 px-6 py-3 text-xs font-bold uppercase tracking-widest text-slate-900 shadow-xl backdrop-blur-sm transition-all active:scale-95 hover:bg-white dark:bg-slate-900/90 dark:text-slate-100 dark:hover:bg-slate-900"
-          >
+            variant="secondary">
             {captureButtonLabel ?? (hasPhoto ? 'Replace' : 'Add Photo')}
           </Button>
         </div>
@@ -158,13 +148,11 @@ const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
         <div className="flex items-start gap-4">
           {photoPreview}
           <div className="space-y-2">
-            <Button
-              type="button"
+            <Button type="button"
               onClick={onCapturePhoto}
               disabled={isProcessingPhoto}
               data-test-id={captureButtonTestId}
-              className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-50"
-            >
+              variant="default">
               {captureButtonLabel ?? (hasPhoto ? 'Retake Photo' : 'Capture Photo')}
             </Button>
             {rotationButtons}
@@ -180,13 +168,11 @@ const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
       <div className="flex flex-wrap items-end gap-6">
         {photoPreview}
         <div className="flex flex-col gap-2">
-          <Button
-            type="button"
+          <Button type="button"
             onClick={onCapturePhoto}
             disabled={isProcessingPhoto}
             data-test-id={captureButtonTestId}
-            className="rounded-2xl bg-slate-900 px-6 py-3 text-xs font-bold uppercase tracking-widest text-white transition-all active:scale-95 hover:bg-slate-800 disabled:opacity-50 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-white"
-          >
+            variant="default">
             {captureButtonLabel ?? (hasPhoto ? 'Replace' : 'Add Photo')}
           </Button>
           {rotationButtons}

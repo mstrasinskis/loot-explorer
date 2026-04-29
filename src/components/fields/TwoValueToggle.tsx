@@ -42,8 +42,7 @@ export const TwoValueToggle = <TValue extends FieldValue | boolean,>({
         {options.map((option) => {
           const isActive = Object.is(option.value, value)
           return (
-            <Button
-              key={String(option.value)}
+            <Button key={String(option.value)}
               type="button"
               variant="ghost"
               size="sm"

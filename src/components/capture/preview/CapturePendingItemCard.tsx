@@ -78,8 +78,7 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
             <ColorSwatch color={item.color} className="h-3.5 w-3.5 shrink-0" />
             <h3 className={`theme-heading min-w-0 truncate font-bold ${item.ignored ? 'line-through' : ''}`}>{item.name}</h3>
           </div>
-          <Button
-            type="button"
+          <Button type="button"
             variant="ghost"
             onClick={(event) => {
               event.stopPropagation()

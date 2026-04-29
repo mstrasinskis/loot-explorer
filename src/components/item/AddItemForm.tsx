@@ -144,8 +144,7 @@ const AddItemForm: React.FC = () => {
       <div className="flex items-center justify-between gap-4">
         <BackLinkButton to="/" testId="add-item-back-link" />
         <div className="flex items-center gap-3">
-          <Button
-            type="button"
+          <Button type="button"
             variant="secondary"
             onClick={() => navigate('/')}
             data-test-id="cancel-add-item-button"
@@ -153,13 +152,11 @@ const AddItemForm: React.FC = () => {
           >
             Cancel
           </Button>
-          <Button
-            type="submit"
+          <Button type="submit"
             form="add-item-form"
             data-test-id="save-item-button"
             disabled={isProcessing}
-            className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-200 disabled:text-white/80 disabled:shadow-none text-white font-bold py-2 px-6 rounded-xl transition-all disabled:cursor-not-allowed"
-          >
+            variant="default">
             Save Item
           </Button>
         </div>

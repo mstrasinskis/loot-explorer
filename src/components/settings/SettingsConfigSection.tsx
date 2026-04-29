@@ -183,11 +183,9 @@ const SettingsConfigSection: React.FC = () => {
             )}
           />
 
-          <Button
-            type="submit"
+          <Button type="submit"
             data-test-id="settings-save-button"
-            className="w-full rounded-md px-4 py-2 font-medium"
-          >
+            variant="secondary">
             Save Settings
           </Button>
         </form>

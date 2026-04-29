@@ -80,12 +80,10 @@ const UsageHistoryEditor: React.FC<UsageHistoryEditorProps> = ({
             Pauses stop projected AUF usage. Single-use entries count only while paused.
           </p>
         </div>
-        <Button
-          type="button"
+        <Button type="button"
           data-test-id={`${testIdPrefix}-usage-history-add-button`}
           onClick={openModal}
-          className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-black uppercase tracking-wide text-white transition hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-white"
-        >
+          variant="default">
           Add Entry
         </Button>
       </div>
@@ -112,8 +110,7 @@ const UsageHistoryEditor: React.FC<UsageHistoryEditorProps> = ({
                 <p className="theme-heading text-sm font-bold">{getUsageHistoryEventLabel(eventType)}</p>
                 <p className="theme-muted-text text-xs font-semibold">{new Date(timestamp).toLocaleString()}</p>
               </div>
-              <Button
-                type="button"
+              <Button type="button"
                 variant="ghost"
                 data-test-id={`${testIdPrefix}-usage-history-remove-${index + 1}`}
                 aria-label={`Remove ${getUsageHistoryEventLabel(eventType)} entry`}
@@ -174,20 +171,17 @@ const UsageHistoryEditor: React.FC<UsageHistoryEditorProps> = ({
             </div>
 
             <DialogFooter className="mt-6 flex-row gap-3">
-              <Button
-                type="button"
+              <Button type="button"
                 variant="secondary"
                 onClick={() => setIsModalOpen(false)}
                 className="theme-button-secondary flex-1 rounded-xl px-4 py-3 text-sm font-bold"
               >
                 Cancel
               </Button>
-              <Button
-                type="button"
+              <Button type="button"
                 data-test-id={`${testIdPrefix}-usage-history-modal-add`}
                 onClick={addEntry}
-                className="flex-1 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-700"
-              >
+                variant="default">
                 Add Entry
               </Button>
             </DialogFooter>

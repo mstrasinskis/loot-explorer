@@ -27,8 +27,7 @@ export const BooleanToggleField: React.FC<BooleanToggleFieldProps> = ({
 }) => (
   <FieldShell {...baseProps} invalid={invalid}>
     {({ descriptionId, errorId }) => (
-      <Button
-        type="button"
+      <Button type="button"
         variant="ghost"
         role="switch"
         aria-checked={value}

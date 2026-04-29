@@ -188,15 +188,16 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
               <span className="theme-muted-text">{visibleItemsLabel}</span>{' '}
               <span data-test-id="item-count-display">{visibleItemsCount}/{totalItemsCount}</span>
             </span>
-            <Link
-              to="/statistics"
-              data-test-id="item-statistics-link"
-              aria-label="View item statistics"
-              title="View item statistics"
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              <ChartPieIcon className="h-4 w-4" aria-hidden="true" />
-            </Link>
+            <Button asChild variant="outline" size="icon">
+              <Link
+                to="/statistics"
+                data-test-id="item-statistics-link"
+                aria-label="View item statistics"
+                title="View item statistics"
+              >
+                <ChartPieIcon className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
           </div>
 
           <div className="flex items-center gap-2">
@@ -229,16 +230,13 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
                 )}
               />
             )}
-            <Button
-              type="button"
-              variant="outline"
+            <Button type="button"
               data-test-id="home-view-mode-toggle"
               data-home-view-mode={resolvedHomeItemViewMode}
               aria-label={`Home item view: ${isCompactHomeView ? 'compact' : 'standard'}. Click to switch view.`}
               title={`Home item view: ${isCompactHomeView ? 'Compact' : 'Standard'}`}
               onClick={handleToggleHomeViewMode}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
+              variant="outline" size="icon">
               {isCompactHomeView ? (
                 <ArrowsPointingOutIcon className="h-4 w-4" aria-hidden="true" />
               ) : (

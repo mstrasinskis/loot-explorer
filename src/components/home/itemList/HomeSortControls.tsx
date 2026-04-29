@@ -35,8 +35,7 @@ const HomeSortControls: React.FC<HomeSortControlsProps> = ({
         controlClassName="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:focus:ring-blue-950"
       />
 
-      <Button
-        type="button"
+      <Button type="button"
         variant="outline"
         data-test-id="home-sort-direction-toggle"
         data-sort-direction={sortDirection}

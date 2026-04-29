@@ -155,13 +155,11 @@ const EditItem: React.FC = () => {
       <div className="flex justify-between items-center gap-4">
         <BackLinkButton to={`/item/${id}`} testId="edit-item-back-link" />
         <div>
-          <Button
-            type="submit"
+          <Button type="submit"
             form="edit-item-form"
             data-test-id="edit-item-save-button"
             disabled={!isHydrated || !hasChanges || isSaving}
-            className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-200 disabled:text-white/80 disabled:shadow-none text-white font-bold py-2 px-6 rounded-xl transition-all disabled:cursor-not-allowed"
-          >
+            variant="default">
             Save Changes
           </Button>
         </div>

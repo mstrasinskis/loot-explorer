@@ -375,8 +375,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
           <InboxArrowDownIcon className="h-5 w-5 shrink-0 text-sky-600 dark:text-sky-300" aria-hidden="true" />
           <h2 className="theme-heading text-sm font-black uppercase tracking-widest">Storage</h2>
         </div>
-        <Button
-          type="button"
+        <Button type="button"
           variant="ghost"
           data-test-id={`${testIdPrefix}-storage-info-toggle`}
           aria-expanded={isStorageInfoExpanded}
@@ -473,11 +472,8 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
     (showSubmitButton || secondaryAction) && (
       <div className={`pt-2 ${secondaryAction ? 'flex gap-3' : ''}`}>
         {showSubmitButton && (
-          <Button
-            type="submit"
-            data-test-id={resolvedSubmitButtonTestId}
-            className={`${secondaryAction ? 'flex-1' : 'w-full'} bg-blue-600 hover:bg-blue-700 text-white font-black py-5 rounded-3xl shadow-xl shadow-blue-100 transition-all active:scale-[0.98] uppercase tracking-widest`}
-          >
+          <Button type="submit"
+            data-test-id={resolvedSubmitButtonTestId}>
             {submitLabel}
           </Button>
         )}
