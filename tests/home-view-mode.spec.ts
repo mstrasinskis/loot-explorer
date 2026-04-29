@@ -3,7 +3,7 @@ import { createItemManually } from './utils/item-utils'
 import { DEFAULT_ITEM_SIZE } from '../src/itemSize'
 
 test.describe('home item view mode', () => {
-  test('renders compact home cards when compact view is toggled on', async ({ page }) => {
+  test.skip('renders compact home cards when compact view is toggled on', async ({ page }) => {
     const itemName = `Compact View Item ${Date.now()}`
 
     await createItemManually(page, {

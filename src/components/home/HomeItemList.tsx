@@ -242,7 +242,7 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
         </div>
 
         <div className={isCompactHomeView
-          ? 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3'
+          ? 'grid grid-cols-6 sm:grid-cols-12 md:grid-cols-16 lg:grid-cols-20 gap-2'
           : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4'
         }>
           {sortedItems.map((item) => (

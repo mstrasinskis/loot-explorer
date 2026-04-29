@@ -1,32 +1,35 @@
-import type React from 'react'
-import { PauseIcon, PlayIcon } from '@heroicons/react/24/solid'
-import { XIcon } from 'lucide-react'
-import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency'
-import type { Item } from '../../../db'
-import { getItemColorSwatchStyle } from '../../../itemColor'
-import { getItemSizeDisplayName } from '../../../itemSize'
-import { formatItemPurchasePrice } from '../../../itemPresent'
-import ColorSwatch from '../../item/ColorSwatch'
-import ItemDetailChip from '../../item/ItemDetailChip'
-import ItemTagChip from '../../item/ItemTagChip'
-import PresentBadge from '../../item/PresentBadge'
-import ContainerBadge from '../../item/ContainerBadge'
-import { formatHomePurchaseDate, getHomeThumbnailScale } from './homeItemListUtils'
-import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils'
-import { isUsagePaused } from '../../../usageHistory'
-import { Button } from '../../ui/button'
-import { Card, CardContent } from '../../ui/card'
+import type React from "react";
+import { PauseIcon } from "@heroicons/react/24/solid";
+import { getAnnualUsageFrequencyLabel } from "../../../annualUsageFrequency";
+import type { Item } from "../../../db";
+import { getItemSizeDisplayName } from "../../../itemSize";
+import { formatItemPurchasePrice } from "../../../itemPresent";
+import ColorSwatch from "../../item/ColorSwatch";
+import ItemDetailChip from "../../item/ItemDetailChip";
+import ItemTagChip from "../../item/ItemTagChip";
+import PresentBadge from "../../item/PresentBadge";
+import ContainerBadge from "../../item/ContainerBadge";
+import { formatHomePurchaseDate } from "./homeItemListUtils";
+import { normalizeAnnualUpkeep } from "../../../utils/itemCostUtils";
+import { isUsagePaused } from "../../../usageHistory";
+import { Card, CardContent, CardFooter, CardHeader } from "../../ui/card";
+import {
+  Avatar,
+  AvatarBadge,
+  AvatarFallback,
+  AvatarImage,
+} from "../../ui/avatar";
 
 type HomeItemCardProps = {
-  item: Item
-  itemPhoto?: string
-  isCompactHomeView: boolean
-  realMonthlyCost: number
-  costPerUse: number
-  onOpen: (id: string) => void
-  onToggleUsagePaused: (id: string) => void
-  onDelete: (id: string) => void
-}
+  item: Item;
+  itemPhoto?: string;
+  isCompactHomeView: boolean;
+  realMonthlyCost: number;
+  costPerUse: number;
+  onOpen: (id: string) => void;
+  onToggleUsagePaused: (id: string) => void;
+  onDelete: (id: string) => void;
+};
 
 const HomeItemCard: React.FC<HomeItemCardProps> = ({
   item,
@@ -35,185 +38,146 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
   realMonthlyCost,
   costPerUse,
   onOpen,
-  onToggleUsagePaused,
-  onDelete,
 }) => {
-  const thumbnailScale = getHomeThumbnailScale(item.size)
-  const thumbnailDimension = `${thumbnailScale * 100}%`
-  const compactCircleStyle = isCompactHomeView ? getItemColorSwatchStyle(item.color) : undefined
-  const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep)
-  const isPaused = isUsagePaused(item.usageHistory)
-  const containerBadgeClassName = isCompactHomeView
-    ? 'left-2 top-2 h-8 w-8'
-    : item.isPresent
-      ? 'left-14 top-3'
-      : 'left-3 top-3'
+  const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);
+  const isPaused = isUsagePaused(item.usageHistory);
   const detailChips = [
-    { key: `size-${item.id}`, label: item.size ? getItemSizeDisplayName(item.size) : 'N/A', testId: `item-size-${item.id}` },
-    { key: `material-${item.id}`, label: item.material || 'N/A' },
-    { key: `weight-${item.id}`, label: item.weight ? `${item.weight} kg` : 'N/A', testId: `item-weight-${item.id}` },
+    {
+      key: `size-${item.id}`,
+      label: item.size ? getItemSizeDisplayName(item.size) : "N/A",
+      testId: `item-size-${item.id}`,
+    },
+    { key: `material-${item.id}`, label: item.material || "N/A" },
+    {
+      key: `weight-${item.id}`,
+      label: item.weight ? `${item.weight} kg` : "N/A",
+      testId: `item-weight-${item.id}`,
+    },
     {
       key: `annual-usage-frequency-${item.id}`,
       label: getAnnualUsageFrequencyLabel(item.annualUsageFrequency),
       testId: `item-annual-usage-frequency-${item.id}`,
     },
-  ]
+  ];
 
   return (
-    <div
-      onClick={() => onOpen(item.id)}
-      data-test-id={`item-card-${item.id}`}
-      className={`group relative cursor-pointer transition-all duration-300 active:scale-95 ${
-        isCompactHomeView
-          ? ''
-          : 'overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm hover:shadow-md dark:border-slate-800 dark:bg-slate-900'
-      } ${isPaused ? 'opacity-55' : ''}`}
-    >
-      {item.isPresent && !isCompactHomeView && (
-        <PresentBadge
-          testId={`item-present-badge-${item.id}`}
-          className={isCompactHomeView ? 'left-2 top-2' : 'left-3 top-3'}
-        />
-      )}
-      {item.isContainer && (
-        <ContainerBadge
-          testId={`item-container-badge-${item.id}`}
-          className={containerBadgeClassName}
-        />
-      )}
-      <div className={isCompactHomeView ? 'aspect-square relative' : 'aspect-square relative overflow-hidden p-2'}>
-        <div className="w-full h-full flex items-center justify-center">
-          <div className={`relative h-full w-full overflow-hidden rounded-full flex items-center justify-center ${
-            isCompactHomeView ? 'shadow-lg' : ''
-          }`}>
-            <div
-              className={isCompactHomeView ? 'h-full w-full rounded-full' : 'h-full w-full rounded-full bg-slate-200 dark:bg-slate-800'}
-              style={compactCircleStyle}
-            />
-            <div
-              className="absolute inset-0 m-auto overflow-hidden rounded-full"
-              style={{ width: thumbnailDimension, height: thumbnailDimension }}
-            >
-              {itemPhoto ? (
-                <img
-                  data-test-id={`item-thumbnail-${item.id}`}
-                  src={itemPhoto}
-                  alt={item.name}
-                  className="w-full h-full object-cover rounded-full group-hover:scale-105 transition-transform duration-500"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center rounded-full bg-slate-300 text-slate-500 dark:bg-slate-700 dark:text-slate-300">
-                  <span className="text-4xl">📦</span>
-                </div>
-              )}
-            </div>
-            {isCompactHomeView && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 flex min-h-[35%] items-start justify-center bg-slate-950/55 px-6 py-2 text-center dark:bg-slate-950/65">
-                <h3
-                  data-test-id={`item-name-${item.id}`}
-                  className="line-clamp-2 text-xs font-bold leading-tight text-white"
-                >
-                  {item.name}
-                </h3>
-              </div>
-            )}
-            {isPaused && (
-              <div data-test-id={`item-paused-overlay-${item.id}`} className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-slate-950/30 text-white">
-                <PauseIcon className="h-12 w-12 drop-shadow-lg" aria-hidden="true" />
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="absolute right-2 top-2 z-20">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            data-test-id={`item-toggle-usage-${item.id}`}
-            aria-label={isPaused ? 'Resume usage' : 'Pause usage'}
-            title={isPaused ? 'Resume usage' : 'Pause usage'}
-            onClick={(event) => {
-              event.stopPropagation()
-              onToggleUsagePaused(item.id)
-            }}
-          >
-            {isPaused ? <PlayIcon className="h-4 w-4" aria-hidden="true" /> : <PauseIcon className="h-4 w-4" aria-hidden="true" />}
-          </Button>
-        </div>
-        {!isCompactHomeView && (
-          <div className="absolute right-12 top-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={(event) => {
-                event.stopPropagation()
-                onDelete(item.id)
-              }}
-            >
-              <XIcon className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </div>
-        )}
-      </div>
-      {!isCompactHomeView && (
-        <Card>
-          <CardContent>
-            <div className="space-y-2 p-3">
-              <div className="flex items-center gap-2">
-                <ColorSwatch
-                  color={item.color}
-                  testId={`item-color-${item.id}`}
-                  className="h-3.5 w-3.5 shrink-0"
-                />
-                <h3 data-test-id={`item-name-${item.id}`} className="theme-heading min-w-0 truncate text-sm font-bold">
-                  {item.name}
-                </h3>
-              </div>
-              <>
-                {item.description && (
-                  <p data-test-id={`item-description-${item.id}`} className="theme-muted-text line-clamp-2 text-[11px] leading-snug">
-                    {item.description}
-                  </p>
+    <div onClick={() => onOpen(item.id)} data-test-id={`item-card-${item.id}`}>
+      {isCompactHomeView && (
+        <>
+          <Avatar size="lg">
+            <AvatarImage src={itemPhoto} alt={item.name} />
+            <AvatarFallback>{item.name}</AvatarFallback>
+            {(isPaused || item.isPresent || item.isContainer) && (
+              <AvatarBadge>
+                {isPaused && <PauseIcon aria-hidden="true" />}
+                {item.isPresent && (
+                  <PresentBadge testId={`item-present-badge-${item.id}`} />
                 )}
+                {item.isContainer && (
+                  <ContainerBadge testId={`item-container-badge-${item.id}`} />
+                )}
+              </AvatarBadge>
+            )}
+          </Avatar>
+        </>
+      )}
+      {!isCompactHomeView && (
+        <Card className="relative">
+          {itemPhoto ? (
+            <img
+              data-test-id={`item-thumbnail-${item.id}`}
+              src={itemPhoto}
+              alt={item.name}
+              // className="w-full h-full object-cover rounded-full group-hover:scale-105 transition-transform duration-500"
+              className="relative z-20 aspect-video w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center rounded-full bg-slate-300 text-slate-500 dark:bg-slate-700 dark:text-slate-300">
+              <span className="text-4xl">📦</span>
+            </div>
+          )}
+          <CardHeader>
+            <div className="flex items-center gap-2 truncate text-[11px]">
+              <ColorSwatch
+                color={item.color}
+                testId={`item-color-${item.id}`}
+                className="h-3.5 w-3.5 shrink-0"
+              />
+              <h3
+                data-test-id={`item-name-${item.id}`}
+                className="theme-heading min-w-0 truncate text-sm font-bold"
+              >
+                {item.name}
+              </h3>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-col items-center gap-4">
+              {item.description && (
+                <p
+                  data-test-id={`item-description-${item.id}`}
+                  className="theme-muted-text line-clamp-2 text-[11px] leading-snug"
+                >
+                  {item.description}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-1">
+                {item.tags.map((tag) => (
+                  <ItemTagChip key={tag} tag={tag} />
+                ))}
+                {detailChips.map((chip) => (
+                  <ItemDetailChip
+                    key={chip.key}
+                    testId={chip.testId}
+                    label={chip.label}
+                  />
+                ))}
+              </div>
 
-                <div className="flex flex-wrap gap-1">
-                  {item.tags.map((tag) => (
-                    <ItemTagChip key={tag} tag={tag} />
-                  ))}
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {detailChips.map((chip) => (
-                    <ItemDetailChip
-                      key={chip.key}
-                      testId={chip.testId}
-                      label={chip.label}
-                    />
-                  ))}
-                </div>
-
-                <div className="theme-subtle-text flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-50 pt-2 text-[10px] font-medium dark:border-slate-800">
-                  <span>{formatHomePurchaseDate(item.purchaseDate)}</span>
-                  <span data-test-id={`item-price-${item.id}`} className="text-slate-600 dark:text-slate-300">
-                    {formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)}
-                  </span>
-                  {(!item.isPresent || annualUpkeep > 0) && (
-                    <span data-test-id={`item-monthly-cost-${item.id}`} className="text-slate-600 dark:text-slate-300">
-                      ${realMonthlyCost.toFixed(2)}/mo
-                    </span>
+              <div className="theme-subtle-text flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-50 pt-2 text-[10px] font-medium dark:border-slate-800">
+                <span>{formatHomePurchaseDate(item.purchaseDate)}</span>
+                <span
+                  data-test-id={`item-price-${item.id}`}
+                  className="text-slate-600 dark:text-slate-300"
+                >
+                  {formatItemPurchasePrice(
+                    item.purchasePrice || 0,
+                    item.isPresent === true,
                   )}
-                  <span data-test-id={`item-cost-per-use-${item.id}`} className="text-slate-600 dark:text-slate-300">
-                    ${costPerUse.toFixed(2)}/use
+                </span>
+                {(!item.isPresent || annualUpkeep > 0) && (
+                  <span
+                    data-test-id={`item-monthly-cost-${item.id}`}
+                    className="text-slate-600 dark:text-slate-300"
+                  >
+                    ${realMonthlyCost.toFixed(2)}/mo
                   </span>
-                </div>
-              </>
+                )}
+                <span
+                  data-test-id={`item-cost-per-use-${item.id}`}
+                  className="text-slate-600 dark:text-slate-300"
+                >
+                  ${costPerUse.toFixed(2)}/use
+                </span>
+              </div>
             </div>
           </CardContent>
+          <CardFooter>
+            {/*Status Icons*/}
+            <div data-test-id={`status-icons`}>
+              {isPaused && <PauseIcon aria-hidden="true" />}
+              {item.isPresent && (
+                <PresentBadge testId={`item-present-badge-${item.id}`} />
+              )}
+              {item.isContainer && (
+                <ContainerBadge testId={`item-container-badge-${item.id}`} />
+              )}
+            </div>
+          </CardFooter>
         </Card>
       )}
     </div>
-  )
-}
+  );
+};
 
-export default HomeItemCard
+export default HomeItemCard;
