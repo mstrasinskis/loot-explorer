@@ -12,7 +12,6 @@ export type SliderFieldProps = FieldBaseProps & {
   max: number
   step?: number
   ariaLabel?: string
-  controlClassName?: string
 }
 
 export const SliderField: React.FC<SliderFieldProps> = ({
@@ -22,7 +21,6 @@ export const SliderField: React.FC<SliderFieldProps> = ({
   max,
   step = 1,
   ariaLabel,
-  controlClassName,
   disabled,
   readOnly,
   autoFocus,
@@ -45,7 +43,6 @@ export const SliderField: React.FC<SliderFieldProps> = ({
         aria-invalid={invalid || undefined}
         aria-describedby={getDescribedBy(descriptionId, errorId)}
         data-test-id={testId}
-        className={controlClassName}
         onBlur={onBlur}
         onValueChange={(nextValue) => {
           if (!readOnly) {

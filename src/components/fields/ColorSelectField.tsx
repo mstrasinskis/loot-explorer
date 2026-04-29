@@ -1,12 +1,7 @@
 import React from 'react'
 import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
 
-import {
-  DEFAULT_DESCRIPTION_CLASSNAME,
-  DEFAULT_ERROR_CLASSNAME,
-  DEFAULT_LABEL_CLASSNAME,
-  getDescribedBy,
-} from './fieldShared'
+import { getDescribedBy } from './fieldShared'
 import type { FieldBaseProps, FieldValue } from './types'
 import { RadioGroup } from '../ui/radio-group'
 import { Button } from '../ui/button'
@@ -18,9 +13,6 @@ export type ColorSelectFieldProps<TColor extends FieldValue> = FieldBaseProps & 
   getOptionLabel?: (value: TColor) => string
   getOptionTestIdPart?: (value: TColor) => string
   renderOption: (value: TColor) => React.ReactNode
-  optionClassName?: string
-  selectedOptionClassName?: string
-  unselectedOptionClassName?: string
   testIdPrefix: string
 }
 
@@ -30,18 +22,12 @@ export const ColorSelectField = <TColor extends FieldValue,>({
   description,
   invalid = false,
   errorMessage,
-  className,
-  labelClassName = DEFAULT_LABEL_CLASSNAME,
-  descriptionClassName = DEFAULT_DESCRIPTION_CLASSNAME,
-  errorClassName = DEFAULT_ERROR_CLASSNAME,
   value,
   onChange,
   options,
   getOptionLabel = (option) => String(option),
   getOptionTestIdPart = (option) => String(option),
   renderOption,
-  selectedOptionClassName = '',
-  unselectedOptionClassName = '',
   testIdPrefix,
   disabled,
   readOnly,
@@ -60,9 +46,9 @@ export const ColorSelectField = <TColor extends FieldValue,>({
       aria-invalid={invalid || undefined}
       aria-describedby={getDescribedBy(descriptionId, errorId)}
       disabled={disabled}
-      className={className}
+      className="space-y-2"
     >
-      {label && <legend className={labelClassName}>{label}</legend>}
+      {label && <legend className="text-sm font-medium text-slate-700 dark:text-slate-300">{label}</legend>}
       <RadioGroup
         value={selectedOptionIndex >= 0 ? getItemValue(selectedOptionIndex) : ''}
         disabled={disabled}
@@ -86,29 +72,29 @@ export const ColorSelectField = <TColor extends FieldValue,>({
           return (
             <RadioGroupPrimitive.Item key={String(option)} value={itemValue} asChild>
               <Button type="button"
-                variant="ghost"
+                variant={selected ? 'secondary' : 'outline'}
+                size="icon"
                 title={getOptionLabel(option)}
-                data-test-id={`${testIdPrefix}-color-option-${getOptionTestIdPart(option)}`} onClick={() => {
+                data-test-id={`${testIdPrefix}-color-option-${getOptionTestIdPart(option)}`}
+                onClick={() => {
                   if (!readOnly) {
                     onChange(option)
                   }
                 }}
               >
-                <span className={selected ? selectedOptionClassName : unselectedOptionClassName}>
-                  {renderOption(option)}
-                </span>
+                {renderOption(option)}
               </Button>
             </RadioGroupPrimitive.Item>
           )
         })}
       </RadioGroup>
       {description && (
-        <p id={descriptionId} className={descriptionClassName}>
+        <p id={descriptionId} className="text-xs text-slate-500 dark:text-slate-400">
           {description}
         </p>
       )}
       {invalid && errorMessage && (
-        <p id={errorId} className={errorClassName}>
+        <p id={errorId} className="text-xs font-semibold text-red-600 dark:text-red-300">
           {errorMessage}
         </p>
       )}

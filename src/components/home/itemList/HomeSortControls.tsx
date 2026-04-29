@@ -18,31 +18,30 @@ const HomeSortControls: React.FC<HomeSortControlsProps> = ({
 }) => {
   return (
     <div className="flex items-center gap-2">
-      <SelectField
-        id="home-sort-select"
-        label="Sort items"
-        labelClassName="sr-only"
-        testId="home-sort-select"
-        value={sortCriterion}
-        onChange={onSortCriterionChange}
-        options={[
-          { value: 'purchaseDate', label: 'Purchase Date' },
-          { value: 'price', label: 'Price' },
-          { value: 'realMonthlyPrice', label: 'Real Monthly Price' },
-          { value: 'costPerUse', label: 'Cost Per Use' },
-          { value: 'weight', label: 'Weight' },
-        ]}
-        controlClassName="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:focus:ring-blue-950"
-      />
+      <div className="w-44">
+        <SelectField
+          id="home-sort-select"
+          ariaLabel="Sort items"
+          testId="home-sort-select"
+          value={sortCriterion}
+          onChange={onSortCriterionChange}
+          options={[
+            { value: 'purchaseDate', label: 'Purchase Date' },
+            { value: 'price', label: 'Price' },
+            { value: 'realMonthlyPrice', label: 'Real Monthly Price' },
+            { value: 'costPerUse', label: 'Cost Per Use' },
+            { value: 'weight', label: 'Weight' },
+          ]}
+        />
+      </div>
 
       <Button type="button"
         variant="outline"
+        size="icon"
         data-test-id="home-sort-direction-toggle"
         data-sort-direction={sortDirection}
         aria-label={`Sort direction: ${sortDirection === 'asc' ? 'ascending' : 'descending'}`}
-        onClick={() => onSortDirectionChange(sortDirection === 'asc' ? 'desc' : 'asc')}
-        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-      >
+        onClick={() => onSortDirectionChange(sortDirection === 'asc' ? 'desc' : 'asc')}>
         <svg
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 24 24"

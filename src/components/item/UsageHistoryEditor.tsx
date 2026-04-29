@@ -140,19 +140,14 @@ const UsageHistoryEditor: React.FC<UsageHistoryEditorProps> = ({
             <div className="mt-5 space-y-4">
               <TextField
                 label="Date and Time"
-                labelClassName="theme-subtle-text block text-xs font-black uppercase tracking-widest"
-                className="block space-y-2"
                 type="datetime-local"
                 testId={`${testIdPrefix}-usage-history-modal-timestamp`}
                 value={draftTimestamp}
                 onChange={setDraftTimestamp}
-                controlClassName="theme-input-soft w-full rounded-2xl p-4 text-sm font-bold"
               />
 
               <SelectField
                 label="Type"
-                labelClassName="theme-subtle-text block text-xs font-black uppercase tracking-widest"
-                className="block space-y-2"
                 testId={`${testIdPrefix}-usage-history-modal-type`}
                 value={draftEventType}
                 onChange={setDraftEventType}
@@ -160,7 +155,6 @@ const UsageHistoryEditor: React.FC<UsageHistoryEditorProps> = ({
                   value: eventType,
                   label: getUsageHistoryEventLabel(eventType),
                 }))}
-                controlClassName="theme-input-soft w-full rounded-2xl p-4 text-sm font-bold"
               />
 
               {draftError && (

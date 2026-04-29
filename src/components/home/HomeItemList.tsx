@@ -202,33 +202,21 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
 
           <div className="flex items-center gap-2">
             {shouldShowOnlyMyStuffToggle && (
-              <BooleanToggleField
-                value={isOnlyMyStuffEnabled}
-                onChange={setIsOnlyMyStuffEnabled}
-                testId="home-only-my-stuff-toggle"
-                ariaLabel="Only mine"
-                controlClassName={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.18em] transition-all active:scale-95 ${
+              <div
+                className={`rounded-full border px-3 py-1.5 ${
                   isOnlyMyStuffEnabled
                     ? 'border-blue-300 bg-blue-100 text-blue-900 dark:border-blue-700 dark:bg-blue-950/70 dark:text-blue-100'
-                    : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-200'
+                    : 'border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
                 }`}
-                labelContent={(
-                  <>
-                    <span>Only mine</span>
-                    <span
-                      className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${
-                        isOnlyMyStuffEnabled ? 'bg-blue-500 dark:bg-blue-400' : 'bg-slate-300 dark:bg-slate-700'
-                      }`}
-                    >
-                      <span
-                        className={`absolute left-0.5 top-0.5 h-3 w-3 rounded-full bg-white shadow-sm transition-transform ${
-                          isOnlyMyStuffEnabled ? 'translate-x-3' : 'translate-x-0'
-                        }`}
-                      />
-                    </span>
-                  </>
-                )}
-              />
+              >
+                <BooleanToggleField
+                  value={isOnlyMyStuffEnabled}
+                  onChange={setIsOnlyMyStuffEnabled}
+                  testId="home-only-my-stuff-toggle"
+                  ariaLabel="Only mine"
+                  labelContent={<span className="text-[10px] font-bold uppercase tracking-[0.18em]">Only mine</span>}
+                />
+              </div>
             )}
             <Button type="button"
               data-test-id="home-view-mode-toggle"

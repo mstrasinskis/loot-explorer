@@ -130,7 +130,6 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
                       purchasePrice: purchasePrice ?? 0,
                     })
                   }}
-                  controlClassName="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
                 />
               )}
             </label>
@@ -141,7 +140,6 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
               }}
               testIdPrefix={`capture-item-annual-usage-frequency-${index + 1}`}
               control="select"
-              variant="inline"
             />
             <PurchaseDateField
               purchaseDateInput={item.purchaseDateInput}
@@ -158,7 +156,6 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
                 })
               }}
               testIdPrefix={`capture-item-${index + 1}-purchase-date`}
-              variant="inline"
             />
             <p
               data-test-id={`capture-item-cost-per-use-${index + 1}`}

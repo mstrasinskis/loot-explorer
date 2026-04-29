@@ -19,7 +19,6 @@ export type TextFieldProps = FieldBaseProps & {
   multiline?: boolean
   rows?: number
   ariaLabel?: string
-  controlClassName?: string
 }
 
 export const TextField: React.FC<TextFieldProps> = ({
@@ -35,7 +34,6 @@ export const TextField: React.FC<TextFieldProps> = ({
   multiline = false,
   rows,
   ariaLabel,
-  controlClassName,
   disabled,
   readOnly,
   required,
@@ -60,7 +58,6 @@ export const TextField: React.FC<TextFieldProps> = ({
         'aria-invalid': invalid || undefined,
         'aria-describedby': getDescribedBy(descriptionId, errorId),
         'data-test-id': testId,
-        className: controlClassName,
         onBlur,
       }
 

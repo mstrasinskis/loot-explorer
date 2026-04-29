@@ -26,7 +26,6 @@ export type MoneyNumberFieldProps = FieldBaseProps & {
   min?: number
   max?: number
   step?: number
-  controlClassName?: string
 }
 
 export const MoneyNumberField: React.FC<MoneyNumberFieldProps> = ({
@@ -36,7 +35,6 @@ export const MoneyNumberField: React.FC<MoneyNumberFieldProps> = ({
   min,
   max,
   step,
-  controlClassName,
   disabled,
   readOnly,
   required,
@@ -71,7 +69,6 @@ export const MoneyNumberField: React.FC<MoneyNumberFieldProps> = ({
           aria-invalid={invalid || undefined}
           aria-describedby={getDescribedBy(descriptionId, errorId)}
           data-test-id={testId}
-          className={controlClassName}
           onFocus={() => {
             isFocusedRef.current = true
           }}

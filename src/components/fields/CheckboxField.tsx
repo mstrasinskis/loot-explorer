@@ -1,22 +1,19 @@
 import React from 'react'
 
-import { DEFAULT_DESCRIPTION_CLASSNAME, DEFAULT_ERROR_CLASSNAME, getDescribedBy } from './fieldShared'
+import { getDescribedBy } from './fieldShared'
 import type { FieldBaseProps } from './types'
 import { Checkbox } from '../ui/checkbox'
+import { Label } from '../ui/label'
 
 export type CheckboxFieldProps = FieldBaseProps & {
   value: boolean
   onChange: (value: boolean) => void
-  controlClassName?: string
-  labelContentClassName?: string
 }
 
 export const CheckboxField: React.FC<CheckboxFieldProps> = ({
   value,
   onChange,
   label,
-  controlClassName,
-  labelContentClassName,
   disabled,
   readOnly,
   required,
@@ -24,19 +21,16 @@ export const CheckboxField: React.FC<CheckboxFieldProps> = ({
   onBlur,
   testId,
   invalid,
-  className,
   description,
   errorMessage,
-  descriptionClassName,
-  errorClassName,
 }) => {
   const generatedId = React.useId()
   const descriptionId = description ? `${generatedId}-description` : undefined
   const errorId = invalid && errorMessage ? `${generatedId}-error` : undefined
 
   return (
-    <div>
-      <label htmlFor={generatedId} className={className}>
+    <div className="space-y-2">
+      <Label htmlFor={generatedId} className="flex items-center gap-3">
         <Checkbox
           id={generatedId}
           checked={value}
@@ -46,7 +40,6 @@ export const CheckboxField: React.FC<CheckboxFieldProps> = ({
           aria-invalid={invalid || undefined}
           aria-describedby={getDescribedBy(descriptionId, errorId)}
           data-test-id={testId}
-          className={controlClassName}
           onBlur={onBlur}
           onCheckedChange={(checked) => {
             if (!readOnly) {
@@ -54,15 +47,15 @@ export const CheckboxField: React.FC<CheckboxFieldProps> = ({
             }
           }}
         />
-        {label && <span className={labelContentClassName}>{label}</span>}
-      </label>
+        {label && <span>{label}</span>}
+      </Label>
       {description && (
-        <p id={descriptionId} className={descriptionClassName ?? DEFAULT_DESCRIPTION_CLASSNAME}>
+        <p id={descriptionId} className="text-xs text-slate-500 dark:text-slate-400">
           {description}
         </p>
       )}
       {invalid && errorMessage && (
-        <p id={errorId} className={errorClassName ?? DEFAULT_ERROR_CLASSNAME}>
+        <p id={errorId} className="text-xs font-semibold text-red-600 dark:text-red-300">
           {errorMessage}
         </p>
       )}

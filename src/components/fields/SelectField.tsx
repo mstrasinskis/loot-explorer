@@ -17,7 +17,6 @@ export type SelectFieldProps<TValue extends FieldValue> = FieldBaseProps & {
   options: readonly SelectFieldOption<TValue>[]
   placeholder?: ReactNode
   ariaLabel?: string
-  controlClassName?: string
 }
 
 export const SelectField = <TValue extends FieldValue,>({
@@ -26,7 +25,6 @@ export const SelectField = <TValue extends FieldValue,>({
   options,
   placeholder,
   ariaLabel,
-  controlClassName,
   disabled,
   readOnly,
   required,
@@ -61,7 +59,6 @@ export const SelectField = <TValue extends FieldValue,>({
             aria-describedby={getDescribedBy(descriptionId, errorId)}
             data-test-id={testId}
             data-selected-value={String(value)}
-            className={controlClassName}
             onBlur={onBlur}
           >
             <SelectValue placeholder={placeholder} />

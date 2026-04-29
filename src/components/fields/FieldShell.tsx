@@ -1,11 +1,7 @@
 import React from 'react'
 
 import type { FieldBaseProps, FieldIds, FieldLabelMode } from './types'
-import {
-  DEFAULT_DESCRIPTION_CLASSNAME,
-  DEFAULT_ERROR_CLASSNAME,
-  DEFAULT_LABEL_CLASSNAME,
-} from './fieldShared'
+import { Label } from '../ui/label'
 
 export type FieldShellProps = FieldBaseProps & {
   children: (fieldIds: FieldIds) => React.ReactNode
@@ -18,10 +14,6 @@ export const FieldShell: React.FC<FieldShellProps> = ({
   description,
   invalid = false,
   errorMessage,
-  className,
-  labelClassName = DEFAULT_LABEL_CLASSNAME,
-  descriptionClassName = DEFAULT_DESCRIPTION_CLASSNAME,
-  errorClassName = DEFAULT_ERROR_CLASSNAME,
   children,
   labelMode = 'label',
 }) => {
@@ -33,20 +25,26 @@ export const FieldShell: React.FC<FieldShellProps> = ({
   const labelProps = labelMode === 'legend' ? {} : { htmlFor: fieldId }
 
   return (
-    <div className={className}>
+    <div className="space-y-2">
       {label && (
-        <LabelTag {...labelProps} className={labelClassName}>
-          {label}
-        </LabelTag>
+        labelMode === 'legend'
+          ? <span className="block text-sm font-medium text-slate-700 dark:text-slate-300">{label}</span>
+          : (
+            <Label asChild>
+              <LabelTag {...labelProps}>
+                {label}
+              </LabelTag>
+            </Label>
+            )
       )}
       {children({ id: fieldId, descriptionId, errorId })}
       {description && (
-        <p id={descriptionId} className={descriptionClassName}>
+        <p id={descriptionId} className="text-xs text-slate-500 dark:text-slate-400">
           {description}
         </p>
       )}
       {invalid && errorMessage && (
-        <p id={errorId} className={errorClassName}>
+        <p id={errorId} className="text-xs font-semibold text-red-600 dark:text-red-300">
           {errorMessage}
         </p>
       )}

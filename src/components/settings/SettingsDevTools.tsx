@@ -117,15 +117,17 @@ const SettingsDevTools: React.FC<SettingsDevToolsProps> = ({ disabled = false, o
 
       <div className="space-y-2">
         <div className="flex gap-2">
-          <TextField
-            type="number"
-            min={1}
-            step={1}
-            value={duplicateCount}
-            onChange={setDuplicateCount}
-            testId="settings-duplicate-count-input"
-            controlClassName="theme-input w-28 rounded-md p-2 text-sm"
-          />
+          <div className="w-28">
+            <TextField
+              type="number"
+              min={1}
+              step={1}
+              value={duplicateCount}
+              onChange={setDuplicateCount}
+              ariaLabel="Duplicate count"
+              testId="settings-duplicate-count-input"
+            />
+          </div>
           <Button type="button"
             onClick={handleDuplicateItems}
             disabled={isDisabled}

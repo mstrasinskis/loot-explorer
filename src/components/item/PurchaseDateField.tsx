@@ -17,47 +17,14 @@ type PurchaseDateFieldProps = {
   purchaseDate: string
   onChange: (updates: { purchaseDateInput: PurchaseDateInput; purchaseDate: string }) => void
   testIdPrefix: string
-  variant?: 'default' | 'soft' | 'inline'
 }
-
-const FIELD_VARIANT_CLASSNAMES = {
-  default: {
-    root: 'space-y-2',
-    header: 'flex flex-wrap items-center justify-between gap-3',
-    eyebrow: 'block text-sm font-semibold text-slate-700 dark:text-slate-300',
-    friendlyLabel: 'text-sm font-semibold text-slate-700 dark:text-slate-300',
-    input: 'theme-input block w-full rounded-xl p-2.5',
-    slider: 'h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-blue-600 dark:bg-slate-700',
-    sliderLabels: 'mt-2 flex justify-between gap-2 text-[10px] font-semibold text-slate-500 dark:text-slate-400',
-  },
-  soft: {
-    root: 'space-y-2',
-    header: 'flex flex-wrap items-center justify-between gap-3',
-    eyebrow: 'theme-subtle-text block text-xs font-black uppercase tracking-widest',
-    friendlyLabel: 'theme-heading text-sm font-bold',
-    input: 'theme-input-soft w-full rounded-2xl p-4 text-xs font-bold transition-all focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-50 dark:focus:bg-slate-900 dark:focus:ring-blue-950',
-    slider: 'h-3 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-blue-600 dark:bg-slate-700',
-    sliderLabels: 'mt-2 flex justify-between gap-2 text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400',
-  },
-  inline: {
-    root: 'space-y-2',
-    header: 'flex flex-wrap items-center justify-between gap-2',
-    eyebrow: 'theme-subtle-text block text-[10px] font-bold uppercase tracking-wide',
-    friendlyLabel: 'text-sm font-semibold text-slate-700 dark:text-slate-100',
-    input: 'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900',
-    slider: 'h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-200 accent-blue-600 dark:bg-slate-700',
-    sliderLabels: 'mt-2 flex justify-between gap-2 text-[9px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400',
-  },
-} as const
 
 const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
   purchaseDateInput,
   purchaseDate,
   onChange,
   testIdPrefix,
-  variant = 'default',
 }) => {
-  const classNames = FIELD_VARIANT_CLASSNAMES[variant]
   const parsedPurchaseDate = parseDateInputValue(purchaseDate)
   const selectedOwnedForPreset = Number.isNaN(parsedPurchaseDate)
     ? DEFAULT_OWNED_FOR_PRESET
@@ -100,20 +67,19 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
   }
 
   return (
-    <div className={classNames.root}>
-      <div className={classNames.header}>
-        <span className={classNames.eyebrow}>Age</span>
+    <div className="space-y-3">
+      <div className="space-y-2">
+        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Age</span>
         <PurchaseDateModeSwitch
           value={purchaseDateInput}
           onChange={handleModeChange}
           testIdPrefix={testIdPrefix}
-          variant={variant}
         />
       </div>
 
       {purchaseDateInput === 'owned-for' ? (
         <div className="space-y-2">
-          <p data-test-id={`${testIdPrefix}-owned-for-label`} className={classNames.friendlyLabel}>
+          <p data-test-id={`${testIdPrefix}-owned-for-label`} className="text-sm font-medium text-slate-700 dark:text-slate-100">
             {selectedFriendlyLabel}
           </p>
           <div>
@@ -125,9 +91,8 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
               ariaLabel="Owned for presets"
               testId={`${testIdPrefix}-owned-for-slider`}
               onChange={updateOwnedForPreset}
-              controlClassName={classNames.slider}
             />
-            <div className={classNames.sliderLabels} aria-hidden="true">
+            <div className="mt-2 flex justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400" aria-hidden="true">
               <span>{OWNED_FOR_PRESET_DEFINITIONS[0]?.buttonLabel}</span>
               <span>{OWNED_FOR_PRESET_DEFINITIONS[Math.floor((OWNED_FOR_PRESET_DEFINITIONS.length - 1) / 2)]?.buttonLabel}</span>
               <span>{OWNED_FOR_PRESET_DEFINITIONS[OWNED_FOR_PRESET_DEFINITIONS.length - 1]?.buttonLabel}</span>
@@ -147,7 +112,6 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
             })
           }}
           testId={`${testIdPrefix}-input`}
-          controlClassName={classNames.input}
         />
       )}
     </div>

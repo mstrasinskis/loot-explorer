@@ -14,10 +14,6 @@ export type FieldBaseProps = {
   autoFocus?: boolean
   onBlur?: () => void
   testId?: string
-  className?: string
-  labelClassName?: string
-  descriptionClassName?: string
-  errorClassName?: string
 }
 
 export type FieldIds = {

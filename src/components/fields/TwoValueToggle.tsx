@@ -8,10 +8,6 @@ export type TwoValueToggleProps<TValue extends FieldValue | boolean> = FieldBase
   onChange: (value: TValue) => void
   options: readonly [ToggleOption<TValue>, ToggleOption<TValue>]
   ariaLabel?: string
-  groupClassName?: string
-  buttonClassName?: string
-  activeClassName?: string
-  inactiveClassName?: string
 }
 
 export const TwoValueToggle = <TValue extends FieldValue | boolean,>({
@@ -19,10 +15,6 @@ export const TwoValueToggle = <TValue extends FieldValue | boolean,>({
   onChange,
   options,
   ariaLabel,
-  groupClassName,
-  buttonClassName = '',
-  activeClassName = '',
-  inactiveClassName = '',
   disabled,
   readOnly,
   testId,
@@ -37,14 +29,14 @@ export const TwoValueToggle = <TValue extends FieldValue | boolean,>({
         aria-invalid={invalid || undefined}
         aria-describedby={getDescribedBy(descriptionId, errorId)}
         data-test-id={testId}
-        className={groupClassName}
+        className="flex flex-wrap gap-2"
       >
         {options.map((option) => {
           const isActive = Object.is(option.value, value)
           return (
             <Button key={String(option.value)}
               type="button"
-              variant="ghost"
+              variant={isActive ? 'secondary' : 'outline'}
               size="sm"
               data-test-id={option.testId}
               aria-pressed={isActive}
@@ -54,7 +46,6 @@ export const TwoValueToggle = <TValue extends FieldValue | boolean,>({
                   onChange(option.value)
                 }
               }}
-              className={`${buttonClassName} ${isActive ? activeClassName : inactiveClassName}`}
             >
               {option.label}
             </Button>

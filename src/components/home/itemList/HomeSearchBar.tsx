@@ -11,37 +11,24 @@ type HomeSearchBarProps = {
 
 const HomeSearchBar: React.FC<HomeSearchBarProps> = ({ value, onChange, onClear }) => {
   return (
-    <div className="relative min-w-0 flex-1">
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-slate-500"
-      >
-        <circle cx="11" cy="11" r="8" />
-        <path d="m21 21-4.3-4.3" />
-      </svg>
+    <div className="min-w-0 flex-1">
       <TextField
         id="home-search-input"
         type="search"
         value={value}
         onChange={onChange}
-        label="Search items"
-        labelClassName="sr-only"
+        ariaLabel="Search items"
         testId="home-search-input"
         placeholder="Search by name, owner, description, tags, color, material, size..."
-        controlClassName="w-full rounded-2xl border border-slate-200 bg-white py-3 pl-10 pr-10 text-sm font-medium text-slate-700 shadow-sm transition-all placeholder:text-slate-400 focus:border-slate-300 focus:outline-none focus:ring-4 focus:ring-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-slate-600 dark:focus:ring-slate-800"
       />
       {value !== '' && (
         <Button type="button"
           data-test-id="home-search-clear"
           onClick={onClear}
           aria-label="Clear search"
-          variant="ghost" size="icon">
+          variant="ghost"
+          size="icon"
+          className="mt-2">
           <XIcon className="h-4 w-4" aria-hidden="true" />
         </Button>
       )}
