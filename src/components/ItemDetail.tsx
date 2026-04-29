@@ -2,6 +2,7 @@ import React from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { PauseCircleIcon, XMarkIcon } from '@heroicons/react/24/solid';
+import { ArrowUturnLeftIcon, ArrowUturnRightIcon, PhotoIcon } from '@heroicons/react/24/outline';
 import { getAnnualUsageFrequencyLabel } from '../annualUsageFrequency';
 import { calculateCostPerUse, calculateRealMonthlyCost } from '../utils/itemCostUtils';
 import ColorSwatch from './ColorSwatch';
@@ -10,20 +11,46 @@ import ItemTagChip from './ItemTagChip';
 import BackLinkButton from './BackLinkButton';
 import PresentBadge from './PresentBadge';
 import ContainerBadge from './ContainerBadge';
-import { deleteItemWithPhoto, getItemById, getItemPhoto, updateItemUsageHistory } from '../itemStore';
+import { deleteItemWithPhoto, getItemById, getItemPhoto, saveItemWithPhoto, updateItemUsageHistory } from '../itemStore';
 import { formatItemPurchasePrice } from '../itemPresent';
 import { isItemOwnerMe } from '../itemOwner';
 import { normalizeAnnualUpkeep } from '../utils/itemCostUtils';
 import { appendUsageHistoryEntry, isUsagePaused, type UsageHistoryEventType } from '../usageHistory';
 import { useAppDialog } from '../hooks/useAppDialog';
+import { useCamera } from '../hooks/useCamera';
+import { MAX_IMAGE_SIZE } from '../constants';
+import { resizeImage, rotateImage } from '../utils/imageUtils';
 
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const item = useLiveQuery(async () => getItemById(id || ''), [id]);
   const itemPhoto = useLiveQuery(async () => (await getItemPhoto(id || ''))?.photo ?? null, [id]);
-  const { dialogNode, showConfirm } = useAppDialog();
+  const { capturePhoto } = useCamera();
+  const { dialogNode, showAlert, showConfirm } = useAppDialog();
   const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false);
+  const [photoDraft, setPhotoDraft] = React.useState('');
+  const [isProcessingPhoto, setIsProcessingPhoto] = React.useState(false);
+  const [isSavingPhoto, setIsSavingPhoto] = React.useState(false);
+
+  const currentPhoto = itemPhoto ?? '';
+  const hasDraftPhoto = photoDraft.trim() !== '';
+  const hasPhotoChanges = photoDraft.trim() !== currentPhoto.trim();
+  const canDismissPhotoModal = !isProcessingPhoto && !isSavingPhoto;
+
+  const openPhotoModal = React.useCallback(() => {
+    setPhotoDraft(currentPhoto);
+    setIsPhotoModalOpen(true);
+  }, [currentPhoto]);
+
+  const closePhotoModal = React.useCallback(() => {
+    if (!canDismissPhotoModal) {
+      return;
+    }
+
+    setPhotoDraft(currentPhoto);
+    setIsPhotoModalOpen(false);
+  }, [canDismissPhotoModal, currentPhoto]);
 
   React.useEffect(() => {
     if (!isPhotoModalOpen) {
@@ -46,7 +73,7 @@ const ItemDetail: React.FC = () => {
 
       event.preventDefault();
       event.stopPropagation();
-      setIsPhotoModalOpen(false);
+      closePhotoModal();
     };
 
     window.addEventListener('keydown', handleKeyDown, true);
@@ -54,7 +81,69 @@ const ItemDetail: React.FC = () => {
     return () => {
       window.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [isPhotoModalOpen]);
+  }, [closePhotoModal, isPhotoModalOpen]);
+
+  const handleCapturePhoto = async () => {
+    try {
+      setIsProcessingPhoto(true);
+      const file = await capturePhoto();
+      if (file) {
+        const base64 = await resizeImage(file, MAX_IMAGE_SIZE);
+        setPhotoDraft(base64);
+      }
+    } catch (error) {
+      console.error('Photo error:', error);
+      void showAlert({
+        title: 'Photo capture failed',
+        message: 'The camera could not provide a photo. Please try again.',
+        variant: 'danger',
+      });
+    } finally {
+      setIsProcessingPhoto(false);
+    }
+  };
+
+  const handleRotatePhoto = async (quarterTurns: number) => {
+    if (!hasDraftPhoto) {
+      return;
+    }
+
+    try {
+      setIsProcessingPhoto(true);
+      const rotatedPhoto = await rotateImage(photoDraft, quarterTurns);
+      setPhotoDraft(rotatedPhoto);
+    } catch (error) {
+      console.error('Photo rotation error:', error);
+      void showAlert({
+        title: 'Photo rotation failed',
+        message: 'The photo could not be rotated. Please try again.',
+        variant: 'danger',
+      });
+    } finally {
+      setIsProcessingPhoto(false);
+    }
+  };
+
+  const handleSavePhoto = async () => {
+    if (!item || !hasPhotoChanges) {
+      return;
+    }
+
+    try {
+      setIsSavingPhoto(true);
+      await saveItemWithPhoto(item, photoDraft);
+      setIsPhotoModalOpen(false);
+    } catch (error) {
+      console.error('Photo save error:', error);
+      void showAlert({
+        title: 'Photo update failed',
+        message: 'The photo could not be updated. Please try again.',
+        variant: 'danger',
+      });
+    } finally {
+      setIsSavingPhoto(false);
+    }
+  };
 
   const handleDelete = async () => {
     const shouldDelete = await showConfirm({
@@ -151,24 +240,27 @@ const ItemDetail: React.FC = () => {
           {/* Photo */}
           <div className="flex items-center justify-center p-6 min-h-[300px]">
             <div className="relative w-full max-w-[520px] aspect-square rounded-full overflow-hidden shadow-2xl">
-              {itemPhoto ? (
-                <button
-                  type="button"
-                  data-test-id="item-detail-photo-button"
-                  aria-label={`Open photo for ${item.name}`}
-                  onClick={() => setIsPhotoModalOpen(true)}
-                  className="group block h-full w-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-400/70 focus-visible:ring-offset-4 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
-                >
-                  <img data-test-id="item-detail-photo" src={itemPhoto} alt={item.name} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
-                  <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center bg-gradient-to-t from-slate-950/70 via-slate-950/10 to-transparent px-6 py-5 text-[11px] font-black uppercase tracking-[0.24em] text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
-                    Tap to enlarge
-                  </span>
-                </button>
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-300 dark:bg-slate-800 dark:text-slate-500">
-                  <span className="text-7xl">📦</span>
-                </div>
-              )}
+              <button
+                type="button"
+                data-test-id="item-detail-photo-button"
+                aria-label={itemPhoto ? `Open photo for ${item.name}` : `Add photo for ${item.name}`}
+                onClick={openPhotoModal}
+                className="group block h-full w-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-400/70 focus-visible:ring-offset-4 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
+              >
+                {itemPhoto ? (
+                  <>
+                    <img data-test-id="item-detail-photo" src={itemPhoto} alt={item.name} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
+                    <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center bg-gradient-to-t from-slate-950/70 via-slate-950/10 to-transparent px-6 py-5 text-[11px] font-black uppercase tracking-[0.24em] text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+                      View or edit photo
+                    </span>
+                  </>
+                ) : (
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-slate-100 text-slate-500 transition-colors group-hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:group-hover:bg-slate-700">
+                    <PhotoIcon className="h-16 w-16" aria-hidden="true" />
+                    <span className="text-sm font-black uppercase tracking-[0.24em]">Add photo</span>
+                  </div>
+                )}
+              </button>
               {isPaused && (
                 <div data-test-id="item-detail-paused-overlay" className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-slate-950/55 text-white">
                   <PauseCircleIcon className="h-28 w-28 drop-shadow-xl" aria-hidden="true" />
@@ -245,31 +337,103 @@ const ItemDetail: React.FC = () => {
           </span>
         </div>
       </div>
-      {isPhotoModalOpen && itemPhoto && (
+      {isPhotoModalOpen && (
         <div
           data-test-id="item-detail-photo-modal"
-          className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md md:p-8"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md md:p-8"
           role="dialog"
           aria-modal="true"
           aria-label={`${item.name} photo`}
-          onClick={() => setIsPhotoModalOpen(false)}
+          onClick={closePhotoModal}
         >
-          <div className="relative max-h-full w-full max-w-5xl" onClick={(event) => event.stopPropagation()}>
+          <div className="relative flex max-h-full w-full max-w-5xl flex-col gap-4" onClick={(event) => event.stopPropagation()}>
             <button
               type="button"
               data-test-id="item-detail-photo-modal-close"
               aria-label="Close photo modal"
-              onClick={() => setIsPhotoModalOpen(false)}
-              className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-slate-950/70 text-white shadow-lg transition hover:bg-slate-950/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+              onClick={closePhotoModal}
+              disabled={!canDismissPhotoModal}
+              className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-slate-950/70 text-white shadow-lg transition hover:bg-slate-950/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <XMarkIcon className="h-6 w-6" aria-hidden="true" />
             </button>
-            <img
-              data-test-id="item-detail-photo-modal-image"
-              src={itemPhoto}
-              alt={item.name}
-              className="max-h-[85vh] w-full rounded-3xl object-contain shadow-2xl"
-            />
+            <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-slate-950/70 shadow-2xl">
+              <div className="relative flex min-h-[320px] items-center justify-center p-4 md:min-h-[420px] md:p-8">
+                {hasDraftPhoto ? (
+                  <img
+                    data-test-id="item-detail-photo-modal-image"
+                    src={photoDraft}
+                    alt={item.name}
+                    className="max-h-[70vh] w-full object-contain"
+                  />
+                ) : (
+                  <div
+                    data-test-id="item-detail-photo-modal-empty"
+                    className="flex flex-col items-center justify-center gap-4 text-center text-slate-300"
+                  >
+                    <PhotoIcon className="h-20 w-20" aria-hidden="true" />
+                    <div className="space-y-2">
+                      <p className="text-lg font-black uppercase tracking-[0.24em]">No photo yet</p>
+                      <p className="text-sm font-medium text-slate-400">Add one here instead of using the edit form.</p>
+                    </div>
+                  </div>
+                )}
+                {(isProcessingPhoto || isSavingPhoto) && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-slate-950/45 backdrop-blur-sm">
+                    <div className="h-10 w-10 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-4 border-t border-white/10 bg-white/10 p-4 backdrop-blur-sm md:flex-row md:items-center md:justify-between">
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    data-test-id="item-detail-photo-modal-capture-button"
+                    onClick={() => {
+                      void handleCapturePhoto();
+                    }}
+                    disabled={isProcessingPhoto || isSavingPhoto}
+                    className="rounded-2xl bg-white px-5 py-3 text-sm font-black uppercase tracking-widest text-slate-950 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {hasDraftPhoto ? 'Replace Photo' : 'Add Photo'}
+                  </button>
+                  <button
+                    type="button"
+                    data-test-id="item-detail-photo-modal-rotate-left-button"
+                    onClick={() => {
+                      void handleRotatePhoto(-1);
+                    }}
+                    disabled={!hasDraftPhoto || isProcessingPhoto || isSavingPhoto}
+                    className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <ArrowUturnLeftIcon className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    data-test-id="item-detail-photo-modal-rotate-right-button"
+                    onClick={() => {
+                      void handleRotatePhoto(1);
+                    }}
+                    disabled={!hasDraftPhoto || isProcessingPhoto || isSavingPhoto}
+                    className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <ArrowUturnRightIcon className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  data-test-id="item-detail-photo-modal-save-button"
+                  onClick={() => {
+                    void handleSavePhoto();
+                  }}
+                  disabled={!hasPhotoChanges || isProcessingPhoto || isSavingPhoto}
+                  className="rounded-2xl bg-blue-600 px-5 py-3 text-sm font-black uppercase tracking-widest text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300 disabled:text-white/80"
+                >
+                  Save Photo
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

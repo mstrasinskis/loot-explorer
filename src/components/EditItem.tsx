@@ -2,9 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { DEFAULT_ANNUAL_USAGE_FREQUENCY, normalizeAnnualUsageFrequency } from '../annualUsageFrequency';
-import { useCamera } from '../hooks/useCamera';
-import { resizeImage, rotateImage } from '../utils/imageUtils';
-import { MAX_IMAGE_SIZE } from '../constants';
 import ItemEditorForm from './ItemEditorForm';
 import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, ITEM_MATERIALS, ITEM_SIZES, type ItemFormData, type ItemMaterial, type ItemSize } from './itemFormSchema';
 import { isItemColor } from '../itemColor';
@@ -57,9 +54,8 @@ const EditItem: React.FC = () => {
   const item = useLiveQuery(async () => getItemById(id || ''), [id]);
   const itemPhoto = useLiveQuery(async () => (await getItemPhoto(id || ''))?.photo ?? null, [id]);
   const allItems = useLiveQuery(() => getAllItems(), []);
-  const { capturePhoto } = useCamera();
   const { dialogNode, showAlert } = useAppDialog();
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const emptyFormData: ItemFormData = {
     name: '',
@@ -117,47 +113,6 @@ const EditItem: React.FC = () => {
     }
   }, [item, itemPhoto]);
 
-  const handleCapture = async () => {
-    try {
-      setIsProcessing(true);
-      const file = await capturePhoto();
-      if (file) {
-        const base64 = await resizeImage(file, MAX_IMAGE_SIZE);
-        setFormData(prev => ({ ...prev, photo: base64 }));
-      }
-    } catch (error) {
-      console.error('Photo error:', error);
-      void showAlert({
-        title: 'Photo capture failed',
-        message: 'The camera could not provide a photo. Please try again.',
-        variant: 'danger',
-      });
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const handleRotatePhoto = async (quarterTurns: number) => {
-    if (formData.photo.trim() === '') {
-      return;
-    }
-
-    try {
-      setIsProcessing(true);
-      const rotatedPhoto = await rotateImage(formData.photo, quarterTurns);
-      setFormData(prev => ({ ...prev, photo: rotatedPhoto }));
-    } catch (error) {
-      console.error('Photo rotation error:', error);
-      void showAlert({
-        title: 'Photo rotation failed',
-        message: 'The photo could not be rotated. Please try again.',
-        variant: 'danger',
-      });
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!id || !item) return;
@@ -170,6 +125,7 @@ const EditItem: React.FC = () => {
       }
 
       setUsageHistoryError(null);
+      setIsSaving(true);
       await saveItemWithPhoto({
         ...item,
         ...getNormalizedFormValues(formData),
@@ -182,6 +138,8 @@ const EditItem: React.FC = () => {
         message: 'The item could not be updated. Please try again.',
         variant: 'danger',
       });
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -200,7 +158,7 @@ const EditItem: React.FC = () => {
             type="submit"
             form="edit-item-form"
             data-test-id="edit-item-save-button"
-            disabled={!isHydrated || !hasChanges || isProcessing}
+            disabled={!isHydrated || !hasChanges || isSaving}
             className="bg-blue-600 hover:bg-blue-700 disabled:bg-blue-200 disabled:text-white/80 disabled:shadow-none text-white font-bold py-2 px-6 rounded-xl transition-all disabled:cursor-not-allowed"
           >
             Save Changes
@@ -210,11 +168,8 @@ const EditItem: React.FC = () => {
 
       <ItemEditorForm
         formData={formData}
-        isProcessingPhoto={isProcessing}
+        isProcessingPhoto={false}
         onChange={updates => setFormData(prev => ({ ...prev, ...updates }))}
-        onCapturePhoto={handleCapture}
-        onRotatePhotoLeft={() => handleRotatePhoto(-1)}
-        onRotatePhotoRight={() => handleRotatePhoto(1)}
         onSubmit={handleSubmit}
         submitLabel="Save Changes"
         containerOptions={containerOptions}
@@ -223,6 +178,7 @@ const EditItem: React.FC = () => {
         showSubmitButton={false}
         showUsageHistoryEditor
         usageHistoryError={usageHistoryError}
+        showPhotoTab={false}
       />
       {dialogNode}
     </div>

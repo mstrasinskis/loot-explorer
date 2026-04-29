@@ -71,7 +71,6 @@ test.describe('item management flows', () => {
     await page.getByTestId('edit-item-price-input').fill(edited.purchasePrice);
     await page.getByTestId('edit-item-annual-upkeep-input').fill(edited.annualUpkeep);
     await page.getByTestId('edit-item-weight-input').fill(edited.weight);
-    await page.getByTestId('edit-item-photo-tab').click();
     await page.getByTestId(`edit-item-color-option-${toTestIdPart(edited.color)}`).click();
     await page.getByTestId('edit-item-usage-tab').click();
     await setAnnualUsageFrequency(page, 'edit-item-annual-usage-frequency-slider', edited.annualUsageFrequency);
@@ -155,7 +154,6 @@ test.describe('item management flows', () => {
     await page.getByTestId('edit-item-purchase-date-input').fill(edited.purchaseDate);
     await page.getByTestId('edit-item-price-input').fill(edited.purchasePrice);
     await page.getByTestId('edit-item-weight-input').fill(edited.weight);
-    await page.getByTestId('edit-item-photo-tab').click();
     await page.getByTestId(`edit-item-color-option-${toTestIdPart(edited.color)}`).click();
     await page.getByTestId('edit-item-back-link').click();
 
@@ -361,7 +359,7 @@ test.describe('item management flows', () => {
     expect(storedItem?.usageHistory).toEqual([]);
   });
 
-  test('regenerates the thumbnail when an item photo changes or rotates', async ({ page }) => {
+  test('regenerates the thumbnail when the detail photo modal changes or rotates a photo', async ({ page }) => {
     const item = {
       name: `Rotate Edit Target ${Date.now()}`,
       owner: 'me',
@@ -378,17 +376,18 @@ test.describe('item management flows', () => {
     const itemId = await createItemManually(page, item);
 
     await page.getByTestId(`item-card-${itemId}`).click();
-    await page.getByTestId('edit-item-link').click();
+    await expect(page.getByTestId('item-detail-photo')).toHaveCount(0);
+    await page.getByTestId('item-detail-photo-button').click();
+    await expect(page.getByTestId('item-detail-photo-modal')).toBeVisible();
 
-    await page.getByTestId('edit-item-photo-tab').click();
-    await expect(page.getByTestId('edit-item-rotate-left-button')).toBeDisabled();
-    await uploadRotatablePhoto(page, page.getByTestId('edit-item-photo-button'));
+    await expect(page.getByTestId('item-detail-photo-modal-rotate-left-button')).toBeDisabled();
+    await uploadRotatablePhoto(page, page.getByTestId('item-detail-photo-modal-capture-button'));
 
-    const previewImage = page.getByTestId('edit-item-photo-preview');
+    const previewImage = page.getByTestId('item-detail-photo-modal-image');
     await expectNaturalImageSize(previewImage, 60, 30);
-    await expect(page.getByTestId('edit-item-save-button')).toBeEnabled();
-    await page.getByTestId('edit-item-save-button').click();
-    await expect(page).toHaveURL(/\/item\//);
+    await expect(page.getByTestId('item-detail-photo-modal-save-button')).toBeEnabled();
+    await page.getByTestId('item-detail-photo-modal-save-button').click();
+    await expect(page.getByTestId('item-detail-photo-modal')).toHaveCount(0);
     await expectNaturalImageSize(page.getByTestId('item-detail-photo'), 60, 30);
 
     const storedBeforeRotation = await getStoredItemPhotoById(page, itemId);
@@ -397,16 +396,15 @@ test.describe('item management flows', () => {
     const photoBeforeRotation = storedBeforeRotation?.photo;
     const thumbnailBeforeRotation = storedBeforeRotation?.thumbnail;
 
-    await page.getByTestId('edit-item-link').click();
-    await expect(page.getByTestId('edit-item-form')).toBeVisible();
-    await page.getByTestId('edit-item-photo-tab').click();
+    await page.getByTestId('item-detail-photo-button').click();
+    await expect(page.getByTestId('item-detail-photo-modal')).toBeVisible();
 
-    await page.getByTestId('edit-item-rotate-left-button').click();
+    await page.getByTestId('item-detail-photo-modal-rotate-left-button').click();
     await expectNaturalImageSize(previewImage, 30, 60);
-    await expect(page.getByTestId('edit-item-save-button')).toBeEnabled();
+    await expect(page.getByTestId('item-detail-photo-modal-save-button')).toBeEnabled();
 
-    await page.getByTestId('edit-item-save-button').click();
-    await expect(page).toHaveURL(/\/item\//);
+    await page.getByTestId('item-detail-photo-modal-save-button').click();
+    await expect(page.getByTestId('item-detail-photo-modal')).toHaveCount(0);
     await expectNaturalImageSize(page.getByTestId('item-detail-photo'), 30, 60);
 
     const storedAfterRotation = await getStoredItemPhotoById(page, itemId);

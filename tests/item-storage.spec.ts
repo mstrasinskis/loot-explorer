@@ -46,14 +46,10 @@ test.describe('item storage fields', () => {
     await page.getByTestId('edit-item-link').click()
 
     await expect(page.getByTestId('edit-item-name-input')).toBeVisible()
+    await expect(page.getByTestId('edit-item-photo-tab')).toHaveCount(0)
+    await expect(page.getByTestId('edit-item-photo-button')).toHaveCount(0)
     await expect(page.getByTestId('edit-item-photo-preview')).toHaveCount(0)
-    await expect(page.getByTestId('edit-item-annual-usage-frequency-slider')).toHaveCount(0)
-    await expect(page.getByTestId('edit-item-stored-in-select')).toHaveCount(0)
-
-    await page.getByTestId('edit-item-photo-tab').click()
-    await expect(page.getByTestId('edit-item-photo-button')).toBeVisible()
-    await expect(page.getByTestId(`edit-item-color-option-black`)).toBeVisible()
-    await expect(page.getByTestId('edit-item-name-input')).toHaveCount(0)
+    await expect(page.getByTestId('edit-item-color-option-black')).toBeVisible()
     await expect(page.getByTestId('edit-item-annual-usage-frequency-slider')).toHaveCount(0)
     await expect(page.getByTestId('edit-item-stored-in-select')).toHaveCount(0)
 
@@ -63,6 +59,7 @@ test.describe('item storage fields', () => {
     await expect(page.getByTestId('edit-item-name-input')).toHaveCount(0)
     await expect(page.getByTestId('edit-item-stored-in-select')).toHaveCount(0)
     await expect(page.getByTestId('edit-item-photo-preview')).toHaveCount(0)
+    await expect(page.getByTestId('edit-item-color-option-black')).toHaveCount(0)
 
     await page.getByTestId('edit-item-storage-tab').click()
     await expect(page.getByTestId('edit-item-stored-in-select')).toHaveValue(containerId)
@@ -70,6 +67,7 @@ test.describe('item storage fields', () => {
     await expect(page.getByTestId('edit-item-name-input')).toHaveCount(0)
     await expect(page.getByTestId('edit-item-annual-usage-frequency-slider')).toHaveCount(0)
     await expect(page.getByTestId('edit-item-photo-preview')).toHaveCount(0)
+    await expect(page.getByTestId('edit-item-color-option-black')).toHaveCount(0)
     await page.getByTestId('edit-item-storage-info-toggle').click()
     await expect(page.getByTestId('edit-item-storage-info-description')).toContainText(
       'Mark an item as a container',

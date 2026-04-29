@@ -15,11 +15,11 @@ import { NO_STORED_IN_CONTAINER, type ItemContainerOption } from '../itemStorage
 
 interface ItemEditorFormProps {
   formData: ItemFormData;
-  isProcessingPhoto: boolean;
+  isProcessingPhoto?: boolean;
   onChange: (updates: Partial<ItemFormData>) => void;
-  onCapturePhoto: () => Promise<void> | void;
-  onRotatePhotoLeft: () => Promise<void> | void;
-  onRotatePhotoRight: () => Promise<void> | void;
+  onCapturePhoto?: () => Promise<void> | void;
+  onRotatePhotoLeft?: () => Promise<void> | void;
+  onRotatePhotoRight?: () => Promise<void> | void;
   onSubmit: (e: React.FormEvent) => void;
   submitLabel: string;
   testIdPrefix?: string;
@@ -37,6 +37,8 @@ interface ItemEditorFormProps {
   showUsageHistoryEditor?: boolean;
   usageHistoryError?: string | null;
   containerOptions?: ItemContainerOption[];
+  showPhotoTab?: boolean;
+  showColorInDetails?: boolean;
 }
 
 type OwnerMode = 'me' | 'not-me';
@@ -53,11 +55,11 @@ const getOwnerMode = (owner: string): OwnerMode => (isItemOwnerMe(owner) ? 'me' 
 
 const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   formData,
-  isProcessingPhoto,
+  isProcessingPhoto = false,
   onChange,
-  onCapturePhoto,
-  onRotatePhotoLeft,
-  onRotatePhotoRight,
+  onCapturePhoto = () => {},
+  onRotatePhotoLeft = () => {},
+  onRotatePhotoRight = () => {},
   onSubmit,
   submitLabel,
   testIdPrefix = 'edit-item',
@@ -75,6 +77,8 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   showUsageHistoryEditor = false,
   usageHistoryError = null,
   containerOptions = [],
+  showPhotoTab = true,
+  showColorInDetails,
 }) => {
   const isSplitLayout = layout === 'split';
   const [activeTab, setActiveTab] = React.useState<ItemEditorFormTab>('details');
@@ -88,10 +92,17 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   const resolvedRotateLeftButtonTestId = rotateLeftButtonTestId ?? `${testIdPrefix}-rotate-left-button`;
   const resolvedRotateRightButtonTestId = rotateRightButtonTestId ?? `${testIdPrefix}-rotate-right-button`;
   const hasSelectedContainerOption = containerOptions.some((containerOption) => containerOption.id === formData.storedIn);
+  const shouldShowColorInDetails = showColorInDetails ?? !showPhotoTab;
 
   React.useEffect(() => {
     setOwnerMode(getOwnerMode(formData.owner));
   }, [formData.owner]);
+
+  React.useEffect(() => {
+    if (!showPhotoTab && activeTab === 'photo') {
+      setActiveTab('details');
+    }
+  }, [showPhotoTab, activeTab]);
 
   const handlePresentToggle = (isPresent: boolean) => {
     onChange({
@@ -137,7 +148,9 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
 
   const tabOptions: Array<{ value: ItemEditorFormTab; label: string; icon: React.ReactNode }> = [
     { value: 'details', label: 'Details', icon: <CubeIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> },
-    { value: 'photo', label: 'Photo', icon: <PhotoIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> },
+    ...(showPhotoTab
+      ? [{ value: 'photo' as const, label: 'Photo', icon: <PhotoIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> }]
+      : []),
     { value: 'usage', label: 'Usage', icon: <ChartBarIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> },
     { value: 'storage', label: 'Storage', icon: <InboxArrowDownIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> },
   ];
@@ -305,6 +318,8 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
         </div>
       </div>
 
+      {shouldShowColorInDetails && colorField}
+
       <div className="space-y-6">
         <div>
           <div className="mb-2 flex items-center justify-between gap-3">
@@ -448,7 +463,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   const activePanel = (
     <div data-test-id={`${testIdPrefix}-${activeTab}-tab-panel`} className="space-y-6">
       {activeTab === 'details' && detailsFields}
-      {activeTab === 'photo' && (
+      {showPhotoTab && activeTab === 'photo' && (
         <>
           {photoSection}
           {isSplitLayout ? null : colorField}
