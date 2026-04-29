@@ -462,4 +462,64 @@ test.describe('item management flows', () => {
     await page.getByTestId(`item-card-${itemId}`).click();
     await expect(page.getByTestId('item-detail-photo')).toHaveAttribute('src', photo);
   });
+
+  test('opens the detail photo in a modal and closes it without leaving the page', async ({ page }) => {
+    const now = Date.now();
+    const itemId = `photo-modal-${now}`;
+    const photo = createSvgDataUrl(80, 40, '#0f766e');
+
+    await page.goto('/');
+    await waitForSaccusDbStores(page);
+    await putStoredItem(page, {
+      id: itemId,
+      creationTime: now,
+      lastEditedTime: now,
+      name: `Photo Modal Item ${now}`,
+      owner: 'me',
+      description: 'Stored item used to verify the detail photo modal.',
+      size: DEFAULT_ITEM_SIZE,
+      tags: ['photo', 'modal'],
+      color: 'green',
+      material: 'plastic',
+      purchaseDate: now,
+      purchaseDateInput: 'date',
+      purchasePrice: 18,
+      isPresent: false,
+      weight: 0.4,
+      detected: {
+        name: `Photo Modal Item ${now}`,
+        owner: 'me',
+        description: 'Stored item used to verify the detail photo modal.',
+        size: DEFAULT_ITEM_SIZE,
+        tags: ['photo', 'modal'],
+        color: 'green',
+        material: 'plastic',
+        weight: 0.4,
+      },
+    });
+    await putItemPhotoRecord(page, {
+      itemId,
+      photo,
+      updatedAt: now,
+    });
+    await page.reload();
+
+    await page.getByTestId(`item-card-${itemId}`).click();
+    await expect(page.getByTestId('item-detail-photo-button')).toBeVisible();
+
+    await page.getByTestId('item-detail-photo-button').click();
+    await expect(page.getByTestId('item-detail-photo-modal')).toBeVisible();
+    await expect(page.getByTestId('item-detail-photo-modal-image')).toHaveAttribute('src', photo);
+    await expectNaturalImageSize(page.getByTestId('item-detail-photo-modal-image'), 80, 40);
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('item-detail-photo-modal')).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/item/${itemId}$`));
+
+    await page.getByTestId('item-detail-photo-button').click();
+    await expect(page.getByTestId('item-detail-photo-modal')).toBeVisible();
+    await page.getByTestId('item-detail-photo-modal').click({ position: { x: 8, y: 8 } });
+    await expect(page.getByTestId('item-detail-photo-modal')).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/item/${itemId}$`));
+  });
 });

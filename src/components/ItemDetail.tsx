@@ -1,7 +1,7 @@
 import React from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { PauseCircleIcon } from '@heroicons/react/24/solid';
+import { PauseCircleIcon, XMarkIcon } from '@heroicons/react/24/solid';
 import { getAnnualUsageFrequencyLabel } from '../annualUsageFrequency';
 import { calculateCostPerUse, calculateRealMonthlyCost } from '../utils/itemCostUtils';
 import ColorSwatch from './ColorSwatch';
@@ -23,6 +23,38 @@ const ItemDetail: React.FC = () => {
   const item = useLiveQuery(async () => getItemById(id || ''), [id]);
   const itemPhoto = useLiveQuery(async () => (await getItemPhoto(id || ''))?.photo ?? null, [id]);
   const { dialogNode, showConfirm } = useAppDialog();
+  const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!isPhotoModalOpen) {
+      return;
+    }
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key !== 'Escape' ||
+        event.defaultPrevented ||
+        event.repeat ||
+        event.isComposing ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.shiftKey
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+      setIsPhotoModalOpen(false);
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [isPhotoModalOpen]);
 
   const handleDelete = async () => {
     const shouldDelete = await showConfirm({
@@ -120,14 +152,25 @@ const ItemDetail: React.FC = () => {
           <div className="flex items-center justify-center p-6 min-h-[300px]">
             <div className="relative w-full max-w-[520px] aspect-square rounded-full overflow-hidden shadow-2xl">
               {itemPhoto ? (
-                <img data-test-id="item-detail-photo" src={itemPhoto} alt={item.name} className="w-full h-full object-cover" />
+                <button
+                  type="button"
+                  data-test-id="item-detail-photo-button"
+                  aria-label={`Open photo for ${item.name}`}
+                  onClick={() => setIsPhotoModalOpen(true)}
+                  className="group block h-full w-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-400/70 focus-visible:ring-offset-4 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950"
+                >
+                  <img data-test-id="item-detail-photo" src={itemPhoto} alt={item.name} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
+                  <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-center bg-gradient-to-t from-slate-950/70 via-slate-950/10 to-transparent px-6 py-5 text-[11px] font-black uppercase tracking-[0.24em] text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+                    Tap to enlarge
+                  </span>
+                </button>
               ) : (
                 <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-300 dark:bg-slate-800 dark:text-slate-500">
                   <span className="text-7xl">📦</span>
                 </div>
               )}
               {isPaused && (
-                <div data-test-id="item-detail-paused-overlay" className="absolute inset-0 flex items-center justify-center rounded-full bg-slate-950/55 text-white">
+                <div data-test-id="item-detail-paused-overlay" className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-slate-950/55 text-white">
                   <PauseCircleIcon className="h-28 w-28 drop-shadow-xl" aria-hidden="true" />
                 </div>
               )}
@@ -202,6 +245,34 @@ const ItemDetail: React.FC = () => {
           </span>
         </div>
       </div>
+      {isPhotoModalOpen && itemPhoto && (
+        <div
+          data-test-id="item-detail-photo-modal"
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-md md:p-8"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${item.name} photo`}
+          onClick={() => setIsPhotoModalOpen(false)}
+        >
+          <div className="relative max-h-full w-full max-w-5xl" onClick={(event) => event.stopPropagation()}>
+            <button
+              type="button"
+              data-test-id="item-detail-photo-modal-close"
+              aria-label="Close photo modal"
+              onClick={() => setIsPhotoModalOpen(false)}
+              className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-slate-950/70 text-white shadow-lg transition hover:bg-slate-950/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+            >
+              <XMarkIcon className="h-6 w-6" aria-hidden="true" />
+            </button>
+            <img
+              data-test-id="item-detail-photo-modal-image"
+              src={itemPhoto}
+              alt={item.name}
+              className="max-h-[85vh] w-full rounded-3xl object-contain shadow-2xl"
+            />
+          </div>
+        </div>
+      )}
       {dialogNode}
     </div>
   );
