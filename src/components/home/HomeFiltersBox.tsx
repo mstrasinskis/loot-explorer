@@ -10,13 +10,13 @@ import {
 import { useHomeFilterSections } from './filters/useHomeFilterSections'
 import { Button } from '../ui/button'
 import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '../ui/sheet'
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from '../ui/drawer'
 
 type HomeFiltersBoxProps = {
   items: Item[]
@@ -77,11 +77,12 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
 
   return (
     <div data-test-id="home-filters-section" className="shrink-0">
-      <Sheet
+      <Drawer
         open={isDrawerOpen}
         onOpenChange={(open) => setFiltersCollapsed(!open)}
+        direction="right"
       >
-        <SheetTrigger asChild>
+        <DrawerTrigger asChild>
           <Button
             type="button"
             variant="outline"
@@ -104,27 +105,21 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
           >
             <AdjustmentsHorizontalIcon className="h-4 w-4" aria-hidden="true" />
           </Button>
-        </SheetTrigger>
+        </DrawerTrigger>
 
-        <SheetContent
+        <DrawerContent
           id="home-filters-drawer"
           data-test-id="home-filters-drawer"
-          side="right"
-          showCloseButton={false}
           aria-describedby={undefined}
-          overlayProps={{
-            'data-test-id': 'home-filters-backdrop',
-            className: 'z-40 bg-slate-950/50 backdrop-blur-[1px]',
-          }}
           className="z-50 w-full max-w-md border-l border-slate-200 bg-white p-0 shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:max-w-md"
         >
           <div className="flex h-full w-full flex-col">
-            <SheetHeader className="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+            <DrawerHeader className="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
               <div className="flex items-start justify-between gap-4">
-                <SheetTitle className="theme-heading text-base font-bold">
+                <DrawerTitle className="theme-heading text-base font-bold">
                   Filters
-                </SheetTitle>
-                <SheetClose asChild>
+                </DrawerTitle>
+                <DrawerClose asChild>
                   <Button
                     type="button"
                     variant="ghost"
@@ -133,7 +128,7 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
                   >
                     <XMarkIcon className="h-5 w-5" aria-hidden="true" />
                   </Button>
-                </SheetClose>
+                </DrawerClose>
               </div>
               <div className="mt-2 flex items-center gap-3">
                 <p className="theme-muted-text shrink-0 text-sm">
@@ -150,7 +145,7 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
                   Reset
                 </Button>
               </div>
-            </SheetHeader>
+            </DrawerHeader>
 
             <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
               {totalFilterCount === 0 && (
@@ -209,8 +204,8 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
               )}
             </div>
           </div>
-        </SheetContent>
-      </Sheet>
+        </DrawerContent>
+      </Drawer>
     </div>
   )
 }
