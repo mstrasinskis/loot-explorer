@@ -125,60 +125,58 @@ const UsageHistoryEditor: React.FC<UsageHistoryEditorProps> = ({
       )}
 
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent
-          showCloseButton={false}
-          overlayProps={{
-            className: 'z-[70] bg-black/40 backdrop-blur-sm',
-          }}
-          className="z-[71] w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl dark:bg-slate-950"
-        >
-            <DialogTitle className="theme-heading text-lg font-black">Add Usage Entry</DialogTitle>
-            <DialogDescription className="theme-muted-text mt-2 text-sm font-medium">
-              Ensure state validity: a pause cannot be added while already paused, and a resume cannot be added while active. The timeline must always alternate chronologically.
-            </DialogDescription>
-
-            <div className="mt-5 space-y-4">
-              <TextField
-                label="Date and Time"
-                type="datetime-local"
-                testId={`${testIdPrefix}-usage-history-modal-timestamp`}
-                value={draftTimestamp}
-                onChange={setDraftTimestamp}
-              />
-
-              <SelectField
-                label="Type"
-                testId={`${testIdPrefix}-usage-history-modal-type`}
-                value={draftEventType}
-                onChange={setDraftEventType}
-                options={USAGE_HISTORY_EVENT_TYPES.map((eventType) => ({
-                  value: eventType,
-                  label: getUsageHistoryEventLabel(eventType),
-                }))}
-              />
-
-              {draftError && (
-                <p data-test-id={`${testIdPrefix}-usage-history-modal-error`} className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
-                  {draftError}
-                </p>
-              )}
+        <DialogContent>
+          <div className="space-y-2">
+            <DialogTitle>Add Usage Entry</DialogTitle>
+            <div className="mt-2">
+              <DialogDescription>
+                Ensure state validity: a pause cannot be added while already paused, and a resume cannot be added while active. The timeline must always alternate chronologically.
+              </DialogDescription>
             </div>
+          </div>
 
-            <DialogFooter className="mt-6 flex-row gap-3">
-              <Button type="button"
-                variant="secondary"
-                onClick={() => setIsModalOpen(false)}
-                className="theme-button-secondary flex-1 rounded-xl px-4 py-3 text-sm font-bold"
-              >
+          <div className="mt-5 space-y-4">
+            <TextField
+              label="Date and Time"
+              type="datetime-local"
+              testId={`${testIdPrefix}-usage-history-modal-timestamp`}
+              value={draftTimestamp}
+              onChange={setDraftTimestamp}
+            />
+
+            <SelectField
+              label="Type"
+              testId={`${testIdPrefix}-usage-history-modal-type`}
+              value={draftEventType}
+              onChange={setDraftEventType}
+              options={USAGE_HISTORY_EVENT_TYPES.map((eventType) => ({
+                value: eventType,
+                label: getUsageHistoryEventLabel(eventType),
+              }))}
+            />
+
+            {draftError && (
+              <p data-test-id={`${testIdPrefix}-usage-history-modal-error`} className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
+                {draftError}
+              </p>
+            )}
+          </div>
+
+          <div className="mt-6">
+            <DialogFooter>
+              <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>
                 Cancel
               </Button>
-              <Button type="button"
+              <Button
+                type="button"
                 data-test-id={`${testIdPrefix}-usage-history-modal-add`}
                 onClick={addEntry}
-                variant="default">
+                variant="default"
+              >
                 Add Entry
               </Button>
             </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

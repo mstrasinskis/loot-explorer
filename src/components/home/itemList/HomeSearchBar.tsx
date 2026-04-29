@@ -22,15 +22,18 @@ const HomeSearchBar: React.FC<HomeSearchBarProps> = ({ value, onChange, onClear 
         placeholder="Search by name, owner, description, tags, color, material, size..."
       />
       {value !== '' && (
-        <Button type="button"
-          data-test-id="home-search-clear"
-          onClick={onClear}
-          aria-label="Clear search"
-          variant="ghost"
-          size="icon"
-          className="mt-2">
-          <XIcon className="h-4 w-4" aria-hidden="true" />
-        </Button>
+        <div className="mt-2">
+          <Button
+            type="button"
+            data-test-id="home-search-clear"
+            onClick={onClear}
+            aria-label="Clear search"
+            variant="ghost"
+            size="icon"
+          >
+            <XIcon className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </div>
       )}
     </div>
   )

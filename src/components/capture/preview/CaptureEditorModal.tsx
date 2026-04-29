@@ -46,41 +46,41 @@ const CaptureEditorModal: React.FC<CaptureEditorModalProps> = ({
         }
       }}
     >
-      <DialogContent
-        showCloseButton={false}
-        aria-describedby={undefined}
-        overlayProps={{
-          className: 'z-[60] bg-black/40 backdrop-blur-sm',
-        }}
-        className="z-[61] max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-4xl overflow-y-auto border-0 bg-transparent p-0 shadow-none md:max-h-[calc(100vh-4rem)]"
-      >
-        <DialogTitle className="sr-only">Edit captured item</DialogTitle>
-        <div className="mx-auto w-full max-w-4xl space-y-6">
-        <div className="flex items-center justify-between gap-4">
-          <BackLinkButton onClick={onClose} testId="capture-item-edit-back-link" />
-          <Button type="submit"
-            form="capture-item-edit-form"
-            data-test-id="capture-item-edit-save-button"
-            disabled={!isEditorHydrated || !hasEditorChanges || isEditingPhoto}
-            variant="default">
-            Apply Changes
-          </Button>
+      <DialogContent aria-describedby={undefined}>
+        <DialogTitle>
+          <span className="sr-only">Edit captured item</span>
+        </DialogTitle>
+        <div className="max-h-[calc(100vh-8rem)] overflow-y-auto">
+          <div className="mx-auto w-full max-w-4xl space-y-6">
+            <div className="flex items-center justify-between gap-4">
+              <BackLinkButton onClick={onClose} testId="capture-item-edit-back-link" />
+              <Button
+                type="submit"
+                form="capture-item-edit-form"
+                data-test-id="capture-item-edit-save-button"
+                disabled={!isEditorHydrated || !hasEditorChanges || isEditingPhoto}
+                variant="default"
+              >
+                Apply Changes
+              </Button>
+            </div>
+            <ItemEditorForm
+              formData={editingFormData}
+              isProcessingPhoto={isEditingPhoto}
+              onChange={onChange}
+              onCapturePhoto={onCapturePhoto}
+              onRotatePhotoLeft={onRotatePhotoLeft}
+              onRotatePhotoRight={onRotatePhotoRight}
+              onSubmit={onSubmit}
+              submitLabel="Apply Changes"
+              containerOptions={containerOptions}
+              testIdPrefix="capture-item-edit"
+              layout="split"
+              navigationMode="select"
+              showSubmitButton={false}
+            />
+          </div>
         </div>
-        <ItemEditorForm
-          formData={editingFormData}
-          isProcessingPhoto={isEditingPhoto}
-          onChange={onChange}
-          onCapturePhoto={onCapturePhoto}
-          onRotatePhotoLeft={onRotatePhotoLeft}
-          onRotatePhotoRight={onRotatePhotoRight}
-          onSubmit={onSubmit}
-          submitLabel="Apply Changes"
-          containerOptions={containerOptions}
-          testIdPrefix="capture-item-edit"
-          layout="split"
-          showSubmitButton={false}
-        />
-      </div>
       </DialogContent>
     </Dialog>
   )

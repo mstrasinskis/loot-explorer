@@ -96,18 +96,14 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
           </Button>
         </DrawerTrigger>
 
-        <DrawerContent
-          id="home-filters-drawer"
-          data-test-id="home-filters-drawer"
-          aria-describedby={undefined}
-          className="z-50 w-full max-w-md border-l border-slate-200 bg-white p-0 shadow-2xl dark:border-slate-800 dark:bg-slate-900 sm:max-w-md"
-        >
-          <div className="flex h-full w-full flex-col">
-            <DrawerHeader className="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+        <DrawerContent id="home-filters-drawer" data-test-id="home-filters-drawer" aria-describedby={undefined}>
+          <div className="flex h-full w-full max-w-md flex-col">
+            <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+              <DrawerHeader>
               <div className="flex items-start justify-between gap-4">
-                <DrawerTitle className="theme-heading text-base font-bold">
-                  Filters
-                </DrawerTitle>
+                <div className="theme-heading text-base font-bold">
+                  <DrawerTitle>Filters</DrawerTitle>
+                </div>
                 <DrawerClose asChild>
                   <Button type="button"
                     aria-label="Close filters"
@@ -128,7 +124,8 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
                   Reset
                 </Button>
               </div>
-            </DrawerHeader>
+              </DrawerHeader>
+            </div>
 
             <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
               {totalFilterCount === 0 && (

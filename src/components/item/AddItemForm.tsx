@@ -148,7 +148,6 @@ const AddItemForm: React.FC = () => {
             variant="secondary"
             onClick={() => navigate('/')}
             data-test-id="cancel-add-item-button"
-            className="theme-button-secondary rounded-xl px-5 py-2 font-bold transition-all active:scale-95"
           >
             Cancel
           </Button>

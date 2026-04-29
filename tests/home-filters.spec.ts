@@ -84,7 +84,6 @@ test.describe('home item filters', () => {
     await page.getByTestId('filter-tag-outdoor').click()
     await expect(page.getByTestId('home-filters-reset')).toBeEnabled()
     await expect(filterToggle).toHaveAttribute('data-filters-active', 'true')
-    await expect(filterToggle).toHaveClass(/text-blue-700/)
 
     await expect(page.getByTestId(/item-name-/).filter({ hasText: alphaName })).toHaveCount(1)
     await expect(page.getByTestId(/item-name-/).filter({ hasText: betaName })).toHaveCount(0)

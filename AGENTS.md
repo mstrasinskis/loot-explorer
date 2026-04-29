@@ -55,3 +55,7 @@ When working on form fields or form refactors in this repository:
 - Avoid duplicated custom styling and duplicated primitive interaction logic.
 - Keep business logic and validation logic outside visual primitives.
 - Keep migrations incremental and reviewable.
+
+# Rules
+
+- Do not change shadcn compnents `./src/components/ui`. When changes required, create a wrapper and apply changes there.

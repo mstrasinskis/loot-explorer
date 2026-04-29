@@ -175,7 +175,6 @@ const ItemDetail: React.FC = () => {
               onClick={() => {
                 void appendUsageEvent('single-use')
               }}
-              className="rounded-xl bg-emerald-50 px-6 py-2 font-bold text-emerald-700 transition-all hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-200 dark:hover:bg-emerald-900/60"
             >
               Just Used
             </Button>
@@ -186,7 +185,6 @@ const ItemDetail: React.FC = () => {
             onClick={() => {
               void appendUsageEvent(isPaused ? 'resume' : 'pause')
             }}
-            className="rounded-xl bg-slate-100 px-6 py-2 font-bold text-slate-700 transition-all hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
           >
             {isPaused ? 'Resume Usage' : 'Pause Usage'}
           </Button>
@@ -199,7 +197,7 @@ const ItemDetail: React.FC = () => {
         </div>
       </div>
 
-      <Card className="theme-surface relative overflow-hidden rounded-3xl py-0 shadow-xl">
+      <div className="relative">
         {item.isPresent && (
           <PresentBadge testId="item-detail-present-badge" className="left-4 top-4 md:left-6 md:top-6" />
         )}
@@ -209,7 +207,8 @@ const ItemDetail: React.FC = () => {
             className={item.isPresent ? 'left-16 top-4 md:left-[4.75rem] md:top-6' : 'left-4 top-4 md:left-6 md:top-6'}
           />
         )}
-        <div className="grid md:grid-cols-2 gap-0">
+        <Card>
+          <div className="grid gap-0 md:grid-cols-2">
           {/* Photo */}
           <div className="flex items-center justify-center p-6 min-h-[300px]">
             <div className="relative w-full max-w-[520px] aspect-square rounded-full overflow-hidden shadow-2xl">
@@ -262,25 +261,13 @@ const ItemDetail: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap gap-1.5">
-              <Badge
-                variant="secondary"
-                data-test-id="item-detail-size"
-                className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100 dark:bg-slate-700 dark:text-slate-200"
-              >
+              <Badge variant="secondary" data-test-id="item-detail-size">
                 {getItemSizeDisplayName(item.size)}
               </Badge>
-              <Badge
-                variant="secondary"
-                data-test-id="item-detail-material"
-                className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100 dark:bg-slate-700 dark:text-slate-200"
-              >
+              <Badge variant="secondary" data-test-id="item-detail-material">
                 {item.material}
               </Badge>
-              <Badge
-                variant="secondary"
-                data-test-id="item-detail-weight"
-                className="max-w-full rounded-md bg-slate-500 px-2 py-1 text-[10px] font-semibold text-slate-100 dark:bg-slate-700 dark:text-slate-200"
-              >
+              <Badge variant="secondary" data-test-id="item-detail-weight">
                 {item.weight ? `${item.weight} kg` : 'N/A'}
               </Badge>
             </div>
@@ -310,7 +297,8 @@ const ItemDetail: React.FC = () => {
             {new Date(item.creationTime).toLocaleDateString()}
           </span>
         </div>
-      </Card>
+        </Card>
+      </div>
       <Dialog
         open={isPhotoModalOpen}
         onOpenChange={(open) => {
@@ -319,25 +307,24 @@ const ItemDetail: React.FC = () => {
           }
         }}
       >
-        <DialogContent
-          showCloseButton={false}
-          aria-describedby={undefined}
-          overlayProps={{
-            'data-test-id': 'item-detail-photo-modal',
-            className: 'z-[90] bg-slate-950/85 backdrop-blur-md',
-          }}
-          className="z-[91] flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-5xl flex-col gap-4 overflow-y-auto border-0 bg-transparent p-0 shadow-none md:max-h-[calc(100vh-4rem)]"
-        >
-          <DialogTitle className="sr-only">{item.name} photo</DialogTitle>
+        <DialogContent aria-describedby={undefined} data-test-id="item-detail-photo-modal">
+          <DialogTitle>
+            <span className="sr-only">{item.name} photo</span>
+          </DialogTitle>
           <div className="relative flex max-h-full w-full flex-col gap-4">
-            <Button type="button"
-              data-test-id="item-detail-photo-modal-close"
-              aria-label="Close photo modal"
-              onClick={closePhotoModal}
-              disabled={!canDismissPhotoModal}
-              variant="secondary" size="icon">
-              <XMarkIcon className="h-6 w-6" aria-hidden="true" />
-            </Button>
+            <div>
+              <Button
+                type="button"
+                data-test-id="item-detail-photo-modal-close"
+                aria-label="Close photo modal"
+                onClick={closePhotoModal}
+                disabled={!canDismissPhotoModal}
+                variant="secondary"
+                size="icon"
+              >
+                <XMarkIcon className="h-6 w-6" aria-hidden="true" />
+              </Button>
+            </div>
             <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-slate-950/70 shadow-2xl">
               <div className="relative flex min-h-[320px] items-center justify-center p-4 md:min-h-[420px] md:p-8">
                 {hasDraftPhoto ? (
@@ -374,7 +361,6 @@ const ItemDetail: React.FC = () => {
                       void handleCapturePhoto();
                     }}
                     disabled={isProcessingPhoto || isSavingPhoto}
-                    className="rounded-2xl bg-white px-5 py-3 text-sm font-black uppercase tracking-widest text-slate-950 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {hasDraftPhoto ? 'Replace Photo' : 'Add Photo'}
                   </Button>
@@ -385,7 +371,6 @@ const ItemDetail: React.FC = () => {
                       void handleRotatePhoto(-1);
                     }}
                     disabled={!hasDraftPhoto || isProcessingPhoto || isSavingPhoto}
-                    className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <ArrowUturnLeftIcon className="h-5 w-5" aria-hidden="true" />
                   </Button>
@@ -396,7 +381,6 @@ const ItemDetail: React.FC = () => {
                       void handleRotatePhoto(1);
                     }}
                     disabled={!hasDraftPhoto || isProcessingPhoto || isSavingPhoto}
-                    className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <ArrowUturnRightIcon className="h-5 w-5" aria-hidden="true" />
                   </Button>
@@ -407,7 +391,6 @@ const ItemDetail: React.FC = () => {
                     void handleSavePhoto();
                   }}
                   disabled={!hasPhotoChanges || isProcessingPhoto || isSavingPhoto}
-                  className="rounded-2xl bg-blue-600 px-5 py-3 text-sm font-black uppercase tracking-widest text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-300 disabled:text-white/80"
                 >
                   Save Photo
                 </Button>

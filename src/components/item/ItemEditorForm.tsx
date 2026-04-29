@@ -46,6 +46,7 @@ interface ItemEditorFormProps {
   containerOptions?: ItemContainerOption[];
   showPhotoTab?: boolean;
   showColorInDetails?: boolean;
+  navigationMode?: 'auto' | 'select';
 }
 
 type OwnerMode = 'me' | 'not-me';
@@ -88,8 +89,10 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   containerOptions = [],
   showPhotoTab = true,
   showColorInDetails,
+  navigationMode = 'auto',
 }) => {
   const isSplitLayout = layout === 'split';
+  const useSelectNavigation = navigationMode === 'select';
   const [activeTab, setActiveTab] = React.useState<ItemEditorFormTab>('details');
   const [ownerMode, setOwnerMode] = React.useState<OwnerMode>(() => getOwnerMode(formData.owner));
   const [isStorageInfoExpanded, setIsStorageInfoExpanded] = React.useState(false);
@@ -168,19 +171,17 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
     label: string,
     icon: React.ReactNode,
   ) => (
-    <TabsTrigger
-      value={tab}
-      data-test-id={`${testIdPrefix}-${tab}-tab`}
-      className="min-w-0 gap-2"
-    >
-      {icon}
-      <span>{label}</span>
+    <TabsTrigger value={tab} data-test-id={`${testIdPrefix}-${tab}-tab`}>
+      <span className="flex min-w-0 items-center gap-2">
+        {icon}
+        <span>{label}</span>
+      </span>
     </TabsTrigger>
   );
 
   const tabList = (
     <>
-      <div className="sm:hidden">
+      <div className={useSelectNavigation ? undefined : 'sm:hidden'}>
         <SelectField
           id={`${testIdPrefix}-tab-select`}
           value={activeTab}
@@ -193,16 +194,17 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
           testId={`${testIdPrefix}-tab-select`}
         />
       </div>
-      <TabsList
-        aria-label="Item editor sections"
-        className="hidden h-auto w-full rounded-3xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-800 dark:bg-slate-900 sm:flex"
-      >
-        {tabOptions.map((tabOption) => (
-          <React.Fragment key={tabOption.value}>
-            {tabButton(tabOption.value, tabOption.label, tabOption.icon)}
-          </React.Fragment>
-        ))}
-      </TabsList>
+      {!useSelectNavigation && (
+        <div className="hidden overflow-x-auto sm:block">
+          <TabsList aria-label="Item editor sections">
+            {tabOptions.map((tabOption) => (
+              <React.Fragment key={tabOption.value}>
+                {tabButton(tabOption.value, tabOption.label, tabOption.icon)}
+              </React.Fragment>
+            ))}
+          </TabsList>
+        </div>
+      )}
     </>
   );
 
@@ -416,20 +418,22 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
 
   const tabPanels = (
     <>
-      <TabsContent value="details" data-test-id={`${testIdPrefix}-details-tab-panel`} className="space-y-6">
-        {detailsFields}
+      <TabsContent value="details" data-test-id={`${testIdPrefix}-details-tab-panel`}>
+        <div className="space-y-6">{detailsFields}</div>
       </TabsContent>
       {showPhotoTab && (
-        <TabsContent value="photo" data-test-id={`${testIdPrefix}-photo-tab-panel`} className="space-y-6">
-          {photoSection}
-          {isSplitLayout ? null : colorField}
+        <TabsContent value="photo" data-test-id={`${testIdPrefix}-photo-tab-panel`}>
+          <div className="space-y-6">
+            {photoSection}
+            {isSplitLayout ? null : colorField}
+          </div>
         </TabsContent>
       )}
-      <TabsContent value="usage" data-test-id={`${testIdPrefix}-usage-tab-panel`} className="space-y-6">
-        {usageFields}
+      <TabsContent value="usage" data-test-id={`${testIdPrefix}-usage-tab-panel`}>
+        <div className="space-y-6">{usageFields}</div>
       </TabsContent>
-      <TabsContent value="storage" data-test-id={`${testIdPrefix}-storage-tab-panel`} className="space-y-6">
-        {storageFields}
+      <TabsContent value="storage" data-test-id={`${testIdPrefix}-storage-tab-panel`}>
+        <div className="space-y-6">{storageFields}</div>
       </TabsContent>
     </>
   );
@@ -460,24 +464,28 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
       }
     >
       {isSplitLayout ? (
-        <Tabs
-          value={activeTab}
-          onValueChange={(value) => setActiveTab(value as ItemEditorFormTab)}
-          className="p-8 space-y-6"
-        >
-          {tabList}
-          {tabPanels}
-          {actions}
-        </Tabs>
+        <div className="p-8">
+          <Tabs
+            value={activeTab}
+            onValueChange={(value) => setActiveTab(value as ItemEditorFormTab)}
+          >
+            <div className="space-y-6">
+              {tabList}
+              {tabPanels}
+              {actions}
+            </div>
+          </Tabs>
+        </div>
       ) : (
         <Tabs
           value={activeTab}
           onValueChange={(value) => setActiveTab(value as ItemEditorFormTab)}
-          className="space-y-6"
         >
-          {tabList}
-          {tabPanels}
-          {actions}
+          <div className="space-y-6">
+            {tabList}
+            {tabPanels}
+            {actions}
+          </div>
         </Tabs>
       )}
     </form>

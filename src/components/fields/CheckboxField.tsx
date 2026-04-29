@@ -30,24 +30,26 @@ export const CheckboxField: React.FC<CheckboxFieldProps> = ({
 
   return (
     <div className="space-y-2">
-      <Label htmlFor={generatedId} className="flex items-center gap-3">
-        <Checkbox
-          id={generatedId}
-          checked={value}
-          disabled={disabled}
-          required={required}
-          autoFocus={autoFocus}
-          aria-invalid={invalid || undefined}
-          aria-describedby={getDescribedBy(descriptionId, errorId)}
-          data-test-id={testId}
-          onBlur={onBlur}
-          onCheckedChange={(checked) => {
-            if (!readOnly) {
-              onChange(checked === true)
-            }
-          }}
-        />
-        {label && <span>{label}</span>}
+      <Label htmlFor={generatedId}>
+        <span className="flex items-center gap-3">
+          <Checkbox
+            id={generatedId}
+            checked={value}
+            disabled={disabled}
+            required={required}
+            autoFocus={autoFocus}
+            aria-invalid={invalid || undefined}
+            aria-describedby={getDescribedBy(descriptionId, errorId)}
+            data-test-id={testId}
+            onBlur={onBlur}
+            onCheckedChange={(checked) => {
+              if (!readOnly) {
+                onChange(checked === true)
+              }
+            }}
+          />
+          {label && <span>{label}</span>}
+        </span>
       </Label>
       {description && (
         <p id={descriptionId} className="text-xs text-slate-500 dark:text-slate-400">

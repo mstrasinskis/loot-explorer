@@ -28,7 +28,6 @@ export const BooleanToggleField: React.FC<BooleanToggleFieldProps> = ({
     {({ id, descriptionId, errorId }) => (
       <Label
         htmlFor={id}
-        className="flex w-fit items-center gap-3"
         data-test-id={testId}
         role="switch"
         aria-checked={value}
@@ -36,17 +35,19 @@ export const BooleanToggleField: React.FC<BooleanToggleFieldProps> = ({
         aria-invalid={invalid || undefined}
         aria-describedby={getDescribedBy(descriptionId, errorId)}
       >
-        <Switch
-          id={id}
-          checked={value}
-          disabled={disabled}
-          onCheckedChange={(checked) => {
-            if (!readOnly) {
-              onChange(checked)
-            }
-          }}
-        />
-        {labelContent}
+        <span className="flex w-fit items-center gap-3">
+          <Switch
+            id={id}
+            checked={value}
+            disabled={disabled}
+            onCheckedChange={(checked) => {
+              if (!readOnly) {
+                onChange(checked)
+              }
+            }}
+          />
+          {labelContent}
+        </span>
       </Label>
     )}
   </FieldShell>

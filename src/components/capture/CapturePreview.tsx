@@ -293,7 +293,7 @@ const CapturePreview: React.FC = () => {
     <div className="theme-page min-h-screen max-w-4xl mx-auto space-y-8 p-4 pb-12 md:p-8">
       <div className="flex justify-between items-center">
         <h2 className="theme-heading text-2xl font-bold tracking-tight">Review Items</h2>
-        <Button variant="link" onClick={() => navigate('/')} className="h-auto p-0 font-bold tracking-wide uppercase text-slate-500">
+        <Button variant="link" onClick={() => navigate('/')}>
           Cancel
         </Button>
       </div>
@@ -321,7 +321,6 @@ const CapturePreview: React.FC = () => {
                   if (!photoPreview || !sourcePhoto) return
                   void performAnalysis(photoPreview, sourcePhoto)
                 }}
-                className="rounded-2xl bg-amber-900 px-4 py-2 text-sm font-bold text-white transition hover:bg-amber-950 active:scale-95"
               >
                 Retry analysis
               </Button>
@@ -330,7 +329,6 @@ const CapturePreview: React.FC = () => {
                 onClick={() => {
                   void handleManualCapture()
                 }}
-                className="rounded-2xl border border-amber-300 px-4 py-2 text-sm font-bold text-amber-900 transition hover:bg-amber-100 active:scale-95 dark:border-amber-800 dark:text-amber-100 dark:hover:bg-amber-900/40"
               >
                 Use another photo
               </Button>
@@ -356,9 +354,11 @@ const CapturePreview: React.FC = () => {
             <p className="theme-subtle-text font-medium">
               {analysisError ? 'No items available to review yet.' : 'No items detected or all ignored.'}
             </p>
-            <Button variant="link" onClick={() => void handleManualCapture()} className="mt-4 h-auto p-0 text-blue-600 font-extrabold hover:underline uppercase text-sm tracking-wider">
+            <div className="mt-4">
+              <Button variant="link" onClick={() => void handleManualCapture()}>
               Try again
-            </Button>
+              </Button>
+            </div>
           </div>
         )}
       </div>
@@ -370,7 +370,6 @@ const CapturePreview: React.FC = () => {
           disabled={activeItemsCount === 0}
           variant="default"
           size="lg"
-          className="w-full rounded-2xl shadow-lg flex justify-center px-8 items-center"
         >
           <span>Add {activeItemsCount} Items</span>
         </Button>
