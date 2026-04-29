@@ -1,42 +1,45 @@
 import type React from 'react'
+import { SelectField } from '../fields'
 import type { SortCriterion, SortDirection } from './homeItemListUtils'
 
 type HomeSortControlsProps = {
   sortCriterion: SortCriterion
   sortDirection: SortDirection
   onSortCriterionChange: (value: SortCriterion) => void
-  onSortDirectionToggle: () => void
+  onSortDirectionChange: (value: SortDirection) => void
 }
 
 const HomeSortControls: React.FC<HomeSortControlsProps> = ({
   sortCriterion,
   sortDirection,
   onSortCriterionChange,
-  onSortDirectionToggle,
+  onSortDirectionChange,
 }) => {
   return (
     <div className="flex items-center gap-2">
-      <label htmlFor="home-sort-select" className="sr-only">Sort items</label>
-      <select
+      <SelectField
         id="home-sort-select"
-        data-test-id="home-sort-select"
+        label="Sort items"
+        labelClassName="sr-only"
+        testId="home-sort-select"
         value={sortCriterion}
-        onChange={(event) => onSortCriterionChange(event.target.value as SortCriterion)}
-        className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:focus:ring-blue-950"
-      >
-        <option value="purchaseDate">Purchase Date</option>
-        <option value="price">Price</option>
-        <option value="realMonthlyPrice">Real Monthly Price</option>
-        <option value="costPerUse">Cost Per Use</option>
-        <option value="weight">Weight</option>
-      </select>
+        onChange={onSortCriterionChange}
+        options={[
+          { value: 'purchaseDate', label: 'Purchase Date' },
+          { value: 'price', label: 'Price' },
+          { value: 'realMonthlyPrice', label: 'Real Monthly Price' },
+          { value: 'costPerUse', label: 'Cost Per Use' },
+          { value: 'weight', label: 'Weight' },
+        ]}
+        controlClassName="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:focus:ring-blue-950"
+      />
 
       <button
         type="button"
         data-test-id="home-sort-direction-toggle"
         data-sort-direction={sortDirection}
         aria-label={`Sort direction: ${sortDirection === 'asc' ? 'ascending' : 'descending'}`}
-        onClick={onSortDirectionToggle}
+        onClick={() => onSortDirectionChange(sortDirection === 'asc' ? 'desc' : 'asc')}
         className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
       >
         <svg

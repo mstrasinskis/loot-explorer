@@ -6,6 +6,7 @@ import {
   normalizeAnnualUsageFrequency,
   type AnnualUsageFrequency,
 } from '../annualUsageFrequency'
+import { SelectField, SliderField } from './fields'
 
 type AnnualUsageFrequencyFieldProps = {
   value: AnnualUsageFrequency
@@ -14,6 +15,10 @@ type AnnualUsageFrequencyFieldProps = {
   control?: 'slider' | 'select'
   variant?: 'soft' | 'inline'
   label?: string
+  disabled?: boolean
+  readOnly?: boolean
+  invalid?: boolean
+  errorMessage?: string
 }
 
 const FIELD_VARIANT_CLASSNAMES = {
@@ -44,6 +49,10 @@ const AnnualUsageFrequencyField: React.FC<AnnualUsageFrequencyFieldProps> = ({
   control = 'slider',
   variant = 'soft',
   label = 'Usage Frequency',
+  disabled,
+  readOnly,
+  invalid,
+  errorMessage,
 }) => {
   const classNames = FIELD_VARIANT_CLASSNAMES[variant]
   const normalizedValue = normalizeAnnualUsageFrequency(value)
@@ -67,17 +76,19 @@ const AnnualUsageFrequencyField: React.FC<AnnualUsageFrequencyFieldProps> = ({
 
       {control === 'slider' ? (
         <div>
-          <input
-            type="range"
+          <SliderField
             min={0}
             max={ANNUAL_USAGE_FREQUENCY_OPTIONS.length - 1}
             step={1}
             value={selectedIndex < 0 ? ANNUAL_USAGE_FREQUENCY_OPTIONS.length - 1 : selectedIndex}
-            aria-label={label}
-            data-test-id={`${testIdPrefix}-slider`}
-            onInput={(event) => updateByIndex(Number((event.target as HTMLInputElement).value))}
-            onChange={(event) => updateByIndex(Number(event.target.value))}
-            className={classNames.slider}
+            ariaLabel={label}
+            testId={`${testIdPrefix}-slider`}
+            onChange={updateByIndex}
+            controlClassName={classNames.slider}
+            disabled={disabled}
+            readOnly={readOnly}
+            invalid={invalid}
+            errorMessage={errorMessage}
           />
           <div className={classNames.sliderLabels} aria-hidden="true">
             <span>{ANNUAL_USAGE_FREQUENCY_OPTIONS[0]?.label}</span>
@@ -86,19 +97,18 @@ const AnnualUsageFrequencyField: React.FC<AnnualUsageFrequencyFieldProps> = ({
           </div>
         </div>
       ) : (
-        <select
-          aria-label={label}
-          data-test-id={`${testIdPrefix}-select`}
-          value={normalizedValue.toString()}
-          onChange={(event) => onChange(normalizeAnnualUsageFrequency(Number(event.target.value)))}
-          className={classNames.select}
-        >
-          {ANNUAL_USAGE_FREQUENCY_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+        <SelectField
+          ariaLabel={label}
+          testId={`${testIdPrefix}-select`}
+          value={normalizedValue}
+          onChange={(nextValue) => onChange(normalizeAnnualUsageFrequency(nextValue))}
+          options={ANNUAL_USAGE_FREQUENCY_OPTIONS}
+          controlClassName={classNames.select}
+          disabled={disabled}
+          readOnly={readOnly}
+          invalid={invalid}
+          errorMessage={errorMessage}
+        />
       )}
     </div>
   )

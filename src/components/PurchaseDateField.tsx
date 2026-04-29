@@ -9,6 +9,7 @@ import {
   type PurchaseDateInput,
 } from '../itemPurchaseDate'
 import { getTodayDateInputValue, parseDateInputValue, toDateInputValue } from '../utils/dateInputUtils'
+import { SliderField, TextField } from './fields'
 
 type PurchaseDateFieldProps = {
   purchaseDateInput: PurchaseDateInput
@@ -115,17 +116,15 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
             {selectedFriendlyLabel}
           </p>
           <div>
-            <input
-              type="range"
+            <SliderField
               min={0}
               max={OWNED_FOR_PRESET_DEFINITIONS.length - 1}
               step={1}
               value={selectedOwnedForPresetIndex < 0 ? 0 : selectedOwnedForPresetIndex}
-              aria-label="Owned for presets"
-              data-test-id={`${testIdPrefix}-owned-for-slider`}
-              onInput={(event) => updateOwnedForPreset(Number((event.target as HTMLInputElement).value))}
-              onChange={(event) => updateOwnedForPreset(Number(event.target.value))}
-              className={classNames.slider}
+              ariaLabel="Owned for presets"
+              testId={`${testIdPrefix}-owned-for-slider`}
+              onChange={updateOwnedForPreset}
+              controlClassName={classNames.slider}
             />
             <div className={classNames.sliderLabels} aria-hidden="true">
               <span>{OWNED_FOR_PRESET_DEFINITIONS[0]?.buttonLabel}</span>
@@ -135,19 +134,19 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
           </div>
         </div>
       ) : (
-        <input
+        <TextField
           type="date"
-          aria-label="Purchase Date"
+          ariaLabel="Purchase Date"
           value={purchaseDate}
           max={todayDateInputValue}
-          onChange={(event) => {
+          onChange={(nextPurchaseDate) => {
             onChange({
               purchaseDateInput: 'date',
-              purchaseDate: event.target.value,
+              purchaseDate: nextPurchaseDate,
             })
           }}
-          data-test-id={`${testIdPrefix}-input`}
-          className={classNames.input}
+          testId={`${testIdPrefix}-input`}
+          controlClassName={classNames.input}
         />
       )}
     </div>

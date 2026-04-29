@@ -1,5 +1,6 @@
 import React from 'react'
 import type { PurchaseDateInput } from '../itemPurchaseDate'
+import { TwoValueToggle } from './fields'
 
 type PurchaseDateModeSwitchProps = {
   value: PurchaseDateInput
@@ -35,26 +36,19 @@ const PurchaseDateModeSwitch: React.FC<PurchaseDateModeSwitchProps> = ({
   const classNames = SWITCHER_VARIANT_CLASSNAMES[variant]
 
   return (
-    <div className={classNames.group} role="group" aria-label="Purchase date input mode">
-      <button
-        type="button"
-        data-test-id={`${testIdPrefix}-mode-owned-for`}
-        aria-pressed={value === 'owned-for'}
-        onClick={() => onChange('owned-for')}
-        className={`${classNames.button} ${value === 'owned-for' ? ACTIVE_BUTTON_CLASSNAME : INACTIVE_BUTTON_CLASSNAME}`}
-      >
-        Owned For
-      </button>
-      <button
-        type="button"
-        data-test-id={`${testIdPrefix}-mode-date`}
-        aria-pressed={value === 'date'}
-        onClick={() => onChange('date')}
-        className={`${classNames.button} ${value === 'date' ? ACTIVE_BUTTON_CLASSNAME : INACTIVE_BUTTON_CLASSNAME}`}
-      >
-        Purchase Date
-      </button>
-    </div>
+    <TwoValueToggle
+      value={value}
+      onChange={onChange}
+      ariaLabel="Purchase date input mode"
+      groupClassName={classNames.group}
+      buttonClassName={classNames.button}
+      activeClassName={ACTIVE_BUTTON_CLASSNAME}
+      inactiveClassName={INACTIVE_BUTTON_CLASSNAME}
+      options={[
+        { value: 'owned-for', label: 'Owned For', testId: `${testIdPrefix}-mode-owned-for` },
+        { value: 'date', label: 'Purchase Date', testId: `${testIdPrefix}-mode-date` },
+      ]}
+    />
   )
 }
 

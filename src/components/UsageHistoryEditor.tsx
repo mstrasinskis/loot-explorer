@@ -8,6 +8,7 @@ import {
   type UsageHistoryEntry,
   type UsageHistoryEventType,
 } from '../usageHistory'
+import { SelectField, TextField } from './fields'
 
 type UsageHistoryEditorProps = {
   usageHistory: UsageHistoryEntry[]
@@ -128,30 +129,30 @@ const UsageHistoryEditor: React.FC<UsageHistoryEditorProps> = ({
             </p>
 
             <div className="mt-5 space-y-4">
-              <label className="block space-y-2">
-                <span className="theme-subtle-text block text-xs font-black uppercase tracking-widest">Date and Time</span>
-                <input
-                  type="datetime-local"
-                  data-test-id={`${testIdPrefix}-usage-history-modal-timestamp`}
-                  value={draftTimestamp}
-                  onChange={(event) => setDraftTimestamp(event.target.value)}
-                  className="theme-input-soft w-full rounded-2xl p-4 text-sm font-bold"
-                />
-              </label>
+              <TextField
+                label="Date and Time"
+                labelClassName="theme-subtle-text block text-xs font-black uppercase tracking-widest"
+                className="block space-y-2"
+                type="datetime-local"
+                testId={`${testIdPrefix}-usage-history-modal-timestamp`}
+                value={draftTimestamp}
+                onChange={setDraftTimestamp}
+                controlClassName="theme-input-soft w-full rounded-2xl p-4 text-sm font-bold"
+              />
 
-              <label className="block space-y-2">
-                <span className="theme-subtle-text block text-xs font-black uppercase tracking-widest">Type</span>
-                <select
-                  data-test-id={`${testIdPrefix}-usage-history-modal-type`}
-                  value={draftEventType}
-                  onChange={(event) => setDraftEventType(event.target.value as UsageHistoryEventType)}
-                  className="theme-input-soft w-full rounded-2xl p-4 text-sm font-bold"
-                >
-                  {USAGE_HISTORY_EVENT_TYPES.map((eventType) => (
-                    <option key={eventType} value={eventType}>{getUsageHistoryEventLabel(eventType)}</option>
-                  ))}
-                </select>
-              </label>
+              <SelectField
+                label="Type"
+                labelClassName="theme-subtle-text block text-xs font-black uppercase tracking-widest"
+                className="block space-y-2"
+                testId={`${testIdPrefix}-usage-history-modal-type`}
+                value={draftEventType}
+                onChange={setDraftEventType}
+                options={USAGE_HISTORY_EVENT_TYPES.map((eventType) => ({
+                  value: eventType,
+                  label: getUsageHistoryEventLabel(eventType),
+                }))}
+                controlClassName="theme-input-soft w-full rounded-2xl p-4 text-sm font-bold"
+              />
 
               {draftError && (
                 <p data-test-id={`${testIdPrefix}-usage-history-modal-error`} className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">

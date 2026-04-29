@@ -13,6 +13,7 @@ import { getItemSizeDisplayName } from '../../itemSize'
 import { parseDateInputValue, toDateInputValue } from '../../utils/dateInputUtils'
 import { getItemIndexBadgeStyle, ITEM_BADGE_CORNER_TRANSLATE } from './capturePreviewUtils'
 import type { PendingItem, SimilarExistingItem } from './types'
+import { MoneyNumberField } from '../fields'
 
 type CapturePendingItemCardProps = {
   item: PendingItem
@@ -97,7 +98,7 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <span className="theme-subtle-text block text-[10px] font-bold uppercase tracking-wide">Price</span>
                 <PresentToggle
-                  checked={item.isPresent}
+                  value={item.isPresent}
                   onChange={(isPresent) => {
                     onUpdateItem(item.id, {
                       isPresent,
@@ -116,18 +117,16 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
                   <span>{PRESENT_LABEL}</span>
                 </div>
               ) : (
-                <input
-                  type="number"
-                  step="0.01"
-                  inputMode="decimal"
-                  data-test-id={`capture-item-price-input-${index + 1}`}
-                  value={Number.isFinite(item.purchasePrice) ? item.purchasePrice.toString() : ''}
-                  onChange={(event) => {
+                <MoneyNumberField
+                  step={0.01}
+                  testId={`capture-item-price-input-${index + 1}`}
+                  value={Number.isFinite(item.purchasePrice) ? item.purchasePrice : null}
+                  onChange={(purchasePrice) => {
                     onUpdateItem(item.id, {
-                      purchasePrice: parseFloat(event.target.value) || 0,
+                      purchasePrice: purchasePrice ?? 0,
                     })
                   }}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
+                  controlClassName="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700 outline-none transition focus:border-blue-400 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
                 />
               )}
             </label>

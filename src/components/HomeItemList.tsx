@@ -13,6 +13,7 @@ import HomeSearchBar from './homeItemList/HomeSearchBar'
 import HomeSortControls from './homeItemList/HomeSortControls'
 import { useAppDialog } from '../hooks/useAppDialog'
 import { isItemOwnerMe } from '../itemOwner'
+import { BooleanToggleField } from './fields'
 import {
   createCostPerUseById,
   createMonthlyCostById,
@@ -199,33 +200,33 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
 
           <div className="flex items-center gap-2">
             {shouldShowOnlyMyStuffToggle && (
-              <button
-                type="button"
-                role="switch"
-                data-test-id="home-only-my-stuff-toggle"
-                aria-checked={isOnlyMyStuffEnabled}
-                aria-label="Only mine"
-                title="Only my stuff"
-                onClick={() => setIsOnlyMyStuffEnabled((isEnabled) => !isEnabled)}
-                className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.18em] transition-all active:scale-95 ${
+              <BooleanToggleField
+                value={isOnlyMyStuffEnabled}
+                onChange={setIsOnlyMyStuffEnabled}
+                testId="home-only-my-stuff-toggle"
+                ariaLabel="Only mine"
+                controlClassName={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.18em] transition-all active:scale-95 ${
                   isOnlyMyStuffEnabled
                     ? 'border-blue-300 bg-blue-100 text-blue-900 dark:border-blue-700 dark:bg-blue-950/70 dark:text-blue-100'
                     : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-200'
                 }`}
-              >
-                <span>Only mine</span>
-                <span
-                  className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${
-                    isOnlyMyStuffEnabled ? 'bg-blue-500 dark:bg-blue-400' : 'bg-slate-300 dark:bg-slate-700'
-                  }`}
-                >
-                  <span
-                    className={`absolute left-0.5 top-0.5 h-3 w-3 rounded-full bg-white shadow-sm transition-transform ${
-                      isOnlyMyStuffEnabled ? 'translate-x-3' : 'translate-x-0'
-                    }`}
-                  />
-                </span>
-              </button>
+                labelContent={(
+                  <>
+                    <span>Only mine</span>
+                    <span
+                      className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${
+                        isOnlyMyStuffEnabled ? 'bg-blue-500 dark:bg-blue-400' : 'bg-slate-300 dark:bg-slate-700'
+                      }`}
+                    >
+                      <span
+                        className={`absolute left-0.5 top-0.5 h-3 w-3 rounded-full bg-white shadow-sm transition-transform ${
+                          isOnlyMyStuffEnabled ? 'translate-x-3' : 'translate-x-0'
+                        }`}
+                      />
+                    </span>
+                  </>
+                )}
+              />
             )}
             <button
               type="button"
@@ -247,7 +248,7 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
               sortCriterion={sortCriterion}
               sortDirection={sortDirection}
               onSortCriterionChange={setSortCriterion}
-              onSortDirectionToggle={() => setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')}
+              onSortDirectionChange={setSortDirection}
             />
           </div>
         </div>

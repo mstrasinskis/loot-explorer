@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { db, type Item, type ItemPhoto } from '../db'
 import { clearAllItemData, getAllItemPhotos, getAllItems } from '../itemStore'
+import { TextField } from './fields'
 
 type SettingsDevToolsProps = {
   disabled?: boolean
@@ -115,14 +116,14 @@ const SettingsDevTools: React.FC<SettingsDevToolsProps> = ({ disabled = false, o
 
       <div className="space-y-2">
         <div className="flex gap-2">
-          <input
+          <TextField
             type="number"
             min={1}
             step={1}
             value={duplicateCount}
-            onChange={(e) => setDuplicateCount(e.target.value)}
-            data-test-id="settings-duplicate-count-input"
-            className="theme-input w-28 rounded-md p-2 text-sm"
+            onChange={setDuplicateCount}
+            testId="settings-duplicate-count-input"
+            controlClassName="theme-input w-28 rounded-md p-2 text-sm"
           />
           <button
             type="button"

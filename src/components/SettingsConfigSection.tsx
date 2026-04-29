@@ -3,6 +3,7 @@ import { useUserStore } from '../store'
 import { GEMINI_RECOGNITION_MODELS, type RecognitionModel } from '../aiModels'
 import { THEME_MODE_OPTIONS, type ThemeMode } from '../themeMode'
 import { useAppDialog } from '../hooks/useAppDialog'
+import { SelectField, TextField } from './fields'
 
 const SettingsConfigSection: React.FC = () => {
   const {
@@ -37,66 +38,48 @@ const SettingsConfigSection: React.FC = () => {
   return (
     <>
       <form data-test-id='settings-form' onSubmit={handleSave} className='space-y-4'>
-        <div>
-          <label className='block text-sm font-medium text-gray-700 dark:text-slate-300'>Language</label>
-          <select
-            value={localLanguage}
-            onChange={(event) => setLocalLanguage(event.target.value)}
-            data-test-id='settings-language-select'
-            className='theme-input mt-1 block w-full rounded-md p-2 sm:text-sm'
-          >
-            <option value='en'>English</option>
-            <option value='lv'>Latvian</option>
-            <option value='ru'>Russian</option>
-          </select>
-        </div>
+        <SelectField
+          label='Language'
+          value={localLanguage}
+          onChange={setLocalLanguage}
+          options={[
+            { value: 'en', label: 'English' },
+            { value: 'lv', label: 'Latvian' },
+            { value: 'ru', label: 'Russian' },
+          ]}
+          testId='settings-language-select'
+          controlClassName='theme-input mt-1 block w-full rounded-md p-2 sm:text-sm'
+        />
 
-        <div>
-          <label className='block text-sm font-medium text-gray-700 dark:text-slate-300'>Recognition Model</label>
-          <select
-            value={localRecognitionModel}
-            onChange={(event) => setLocalRecognitionModel(event.target.value as RecognitionModel)}
-            data-test-id='settings-model-select'
-            className='theme-input mt-1 block w-full rounded-md p-2 sm:text-sm'
-          >
-            {GEMINI_RECOGNITION_MODELS.map((model) => (
-              <option key={model.value} value={model.value}>
-                {model.label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <SelectField
+          label='Recognition Model'
+          value={localRecognitionModel}
+          onChange={setLocalRecognitionModel}
+          options={GEMINI_RECOGNITION_MODELS}
+          testId='settings-model-select'
+          controlClassName='theme-input mt-1 block w-full rounded-md p-2 sm:text-sm'
+        />
 
-        <div>
-          <label className='block text-sm font-medium text-gray-700 dark:text-slate-300'>Theme</label>
-          <select
-            value={localThemeMode}
-            onChange={(event) => setLocalThemeMode(event.target.value as ThemeMode)}
-            data-test-id='settings-theme-select'
-            className='theme-input mt-1 block w-full rounded-md p-2 sm:text-sm'
-          >
-            {THEME_MODE_OPTIONS.map((mode) => (
-              <option key={mode.value} value={mode.value}>
-                {mode.label}
-              </option>
-            ))}
-          </select>
-          <p className='mt-1 text-xs text-gray-500 dark:text-slate-400'>
-            System follows your device appearance. Light and dark override it for the app.
-          </p>
-        </div>
+        <SelectField
+          label='Theme'
+          value={localThemeMode}
+          onChange={setLocalThemeMode}
+          options={THEME_MODE_OPTIONS}
+          description='System follows your device appearance. Light and dark override it for the app.'
+          descriptionClassName='mt-1 text-xs text-gray-500 dark:text-slate-400'
+          testId='settings-theme-select'
+          controlClassName='theme-input mt-1 block w-full rounded-md p-2 sm:text-sm'
+        />
 
-        <div>
-          <label className='block text-sm font-medium text-gray-700 dark:text-slate-300'>Gemini Secret Key</label>
-          <input
-            type='password'
-            value={localKey}
-            onChange={(event) => setLocalKey(event.target.value)}
-            data-test-id='settings-secret-key-input'
-            placeholder='Enter your API key'
-            className='theme-input mt-1 block w-full rounded-md p-2 sm:text-sm'
-          />
-        </div>
+        <TextField
+          label='Gemini Secret Key'
+          type='password'
+          value={localKey}
+          onChange={setLocalKey}
+          testId='settings-secret-key-input'
+          placeholder='Enter your API key'
+          controlClassName='theme-input mt-1 block w-full rounded-md p-2 sm:text-sm'
+        />
 
         <button
           type='submit'
