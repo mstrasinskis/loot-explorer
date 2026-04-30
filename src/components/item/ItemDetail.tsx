@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { PauseCircleIcon, XMarkIcon } from '@heroicons/react/24/solid';
 import { ArrowUturnLeftIcon, ArrowUturnRightIcon, PhotoIcon } from '@heroicons/react/24/outline';
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency';
-import { calculateCostPerUse, calculateRealMonthlyCost } from '../../utils/itemCostUtils';
+import { calculateCostPerUse, calculateMonthlyOwnershipCost } from '../../utils/itemCostUtils';
 import ColorSwatch from './ColorSwatch';
 import { getItemSizeDisplayName } from '../../itemSize';
 import ItemDetailChip from './ItemDetailChip';
@@ -145,7 +145,7 @@ const ItemDetail: React.FC = () => {
 
   const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);
   const isPaused = isUsagePaused(item.usageHistory);
-  const realMonthlyCost = calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate, annualUpkeep);
+  const monthlyOwnershipCost = calculateMonthlyOwnershipCost(item.purchasePrice || 0, item.purchaseDate, annualUpkeep);
   const costPerUse = calculateCostPerUse(
     item.purchasePrice || 0,
     item.purchaseDate,
@@ -279,7 +279,7 @@ const ItemDetail: React.FC = () => {
 
             {(!item.isPresent || annualUpkeep > 0) && (
               <div className="mt-auto space-y-4 border-t border-slate-50 pt-6 dark:border-slate-800">
-                <DetailField label="Real Monthly Cost" value={`$${realMonthlyCost.toFixed(2)}/mo`} testId="item-detail-monthly-cost" />
+                <DetailField label="Monthly Ownership Cost" value={`$${monthlyOwnershipCost.toFixed(2)}/mo`} testId="item-detail-monthly-cost" />
               </div>
             )}
           </div>

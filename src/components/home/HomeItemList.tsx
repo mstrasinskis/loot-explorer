@@ -265,7 +265,7 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
                 item={item}
                 itemPhoto={photoByItemId.get(item.id)}
                 isCompactHomeView={isCompactHomeView}
-                realMonthlyCost={monthlyCostById.get(item.id) ?? 0}
+                monthlyOwnershipCost={monthlyCostById.get(item.id) ?? 0}
                 costPerUse={costPerUseById.get(item.id) ?? 0}
                 onOpen={(id) => navigate(`/item/${id}`)}
                 onToggleUsagePaused={(id) => {

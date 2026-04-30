@@ -28,7 +28,7 @@ const HomeSortControls: React.FC<HomeSortControlsProps> = ({
           options={[
             { value: 'purchaseDate', label: 'Purchase Date' },
             { value: 'price', label: 'Price' },
-            { value: 'realMonthlyPrice', label: 'Real Monthly Price' },
+            { value: 'monthlyOwnershipCost', label: 'Monthly Ownership Cost' },
             { value: 'costPerUse', label: 'Cost Per Use' },
             { value: 'weight', label: 'Weight' },
           ]}

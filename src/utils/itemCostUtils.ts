@@ -33,7 +33,7 @@ export const calculateMonthsOwned = (purchaseDate: number, now: number = Date.no
   return Math.max(MIN_MONTHS_OWNED, monthsOwned)
 }
 
-export const calculateRealMonthlyCost = (
+export const calculateMonthlyOwnershipCost = (
   purchasePrice: number,
   purchaseDate: number,
   annualUpkeep: number = 0,

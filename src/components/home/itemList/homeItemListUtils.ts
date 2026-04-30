@@ -3,7 +3,7 @@ import type { Item } from '../../../db'
 import { ITEM_SIZES, getItemSizeSearchTerms, type ItemSize } from '../../../itemSize'
 import { normalizeItemColor } from '../../../itemColor'
 import { PRESENT_SEARCH_TEXT } from '../../../itemPresent'
-import { calculateCostPerUse, calculateRealMonthlyCost, normalizeAnnualUpkeep } from '../../../utils/itemCostUtils'
+import { calculateCostPerUse, calculateMonthlyOwnershipCost, normalizeAnnualUpkeep } from '../../../utils/itemCostUtils'
 
 export const normalizeFilterValue = (value: string): string => value.trim().toLowerCase()
 
@@ -14,7 +14,7 @@ export type ParsedSearchQuery = {
   excludeTerms: string[]
 }
 
-export type SortCriterion = 'purchaseDate' | 'price' | 'realMonthlyPrice' | 'costPerUse' | 'weight'
+export type SortCriterion = 'purchaseDate' | 'price' | 'monthlyOwnershipCost' | 'costPerUse' | 'weight'
 export type SortDirection = 'asc' | 'desc'
 
 const HOME_THUMBNAIL_SCALE_BY_SIZE: Record<ItemSize, number> = {
@@ -179,7 +179,7 @@ export const createMonthlyCostById = (items: Item[]): Map<string, number> => {
   return new Map(
     items.map((item) => [
       item.id,
-      calculateRealMonthlyCost(item.purchasePrice || 0, item.purchaseDate, normalizeAnnualUpkeep(item.annualUpkeep)),
+      calculateMonthlyOwnershipCost(item.purchasePrice || 0, item.purchaseDate, normalizeAnnualUpkeep(item.annualUpkeep)),
     ])
   )
 }
@@ -230,7 +230,7 @@ export const sortHomeItems = (
       case 'price':
         primaryComparison = compareNumbers(left.purchasePrice || 0, right.purchasePrice || 0)
         break
-      case 'realMonthlyPrice':
+      case 'monthlyOwnershipCost':
         primaryComparison = compareNumbers(leftMonthlyCost, rightMonthlyCost)
         break
       case 'costPerUse':
@@ -250,7 +250,7 @@ export const sortHomeItems = (
     let tieBreakerComparison = 0
     switch (sortCriterion) {
       case 'price':
-      case 'realMonthlyPrice':
+      case 'monthlyOwnershipCost':
       case 'costPerUse':
         tieBreakerComparison = compareNumbers(right.purchaseDate, left.purchaseDate)
         break

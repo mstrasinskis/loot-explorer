@@ -19,7 +19,7 @@ type HomeItemCardProps = {
   item: Item;
   itemPhoto?: string;
   isCompactHomeView: boolean;
-  realMonthlyCost: number;
+  monthlyOwnershipCost: number;
   costPerUse: number;
   onOpen: (id: string) => void;
   onToggleUsagePaused: (id: string) => void;
@@ -30,7 +30,7 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
   item,
   itemPhoto,
   isCompactHomeView,
-  realMonthlyCost,
+  monthlyOwnershipCost,
   costPerUse,
   onOpen,
 }) => {
@@ -129,7 +129,7 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
                     data-test-id={`item-monthly-cost-${item.id}`}
                     className="text-slate-600 dark:text-slate-300"
                   >
-                    ${realMonthlyCost.toFixed(2)}/mo
+                    ${monthlyOwnershipCost.toFixed(2)}/mo
                   </span>
                 )}
                 <span
