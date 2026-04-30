@@ -9,16 +9,11 @@ import ItemDetailChip from "../../item/ItemDetailChip";
 import ItemTagChip from "../../item/ItemTagChip";
 import PresentBadge from "../../item/PresentBadge";
 import ContainerBadge from "../../item/ContainerBadge";
+import ItemAvatar from "../../item/ItemAvatar";
 import { formatHomePurchaseDate } from "./homeItemListUtils";
 import { normalizeAnnualUpkeep } from "../../../utils/itemCostUtils";
 import { isUsagePaused } from "../../../usageHistory";
 import { Card, CardContent, CardFooter, CardHeader } from "../../ui/card";
-import {
-  Avatar,
-  AvatarBadge,
-  AvatarFallback,
-  AvatarImage,
-} from "../../ui/avatar";
 
 type HomeItemCardProps = {
   item: Item;
@@ -63,23 +58,7 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
   return (
     <div onClick={() => onOpen(item.id)} data-test-id={`item-card-${item.id}`}>
       {isCompactHomeView && (
-        <>
-          <Avatar size="lg">
-            <AvatarImage src={itemPhoto} alt={item.name} />
-            <AvatarFallback>{item.name}</AvatarFallback>
-            {(isPaused || item.isPresent || item.isContainer) && (
-              <AvatarBadge>
-                {isPaused && <PauseIcon aria-hidden="true" />}
-                {item.isPresent && (
-                  <PresentBadge testId={`item-present-badge-${item.id}`} />
-                )}
-                {item.isContainer && (
-                  <ContainerBadge testId={`item-container-badge-${item.id}`} />
-                )}
-              </AvatarBadge>
-            )}
-          </Avatar>
-        </>
+        <ItemAvatar item={item} photo={itemPhoto} />
       )}
       {!isCompactHomeView && (
         <Card className="relative">
