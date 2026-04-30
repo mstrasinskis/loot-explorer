@@ -17,8 +17,8 @@ type ItemSamenessField = 'name' | 'tags' | 'description' | 'size' | 'material' |
 // ─── Rules ────────────────────────────────────────────────────────────────────
 
 export const ITEM_SAMENESS_RULES: Record<ItemSamenessField, ItemSamenessRule> = {
-  tags:        { weight: 0.35, kind: 'jaccard-set' },
-  name:        { weight: 0.25, kind: 'dice-text' },
+  tags:        { weight: 0.15, kind: 'jaccard-set' },
+  name:        { weight: 0.45, kind: 'dice-text' },
   material:    { weight: 0.15, kind: 'exact' },
   size:        { weight: 0.10, kind: 'ordered-size' },
   weight:      { weight: 0.10, kind: 'number-relative' },
@@ -138,4 +138,91 @@ export const calculateItemSameness = (left: Item, right: Item): number => {
   }
 
   return usedWeight === 0 ? 0 : clamp01(weightedScore / usedWeight)
+}
+
+/**
+ * Finds up to `maxGroups` similar item groups by repeatedly running
+ * `findSimilarItemGroup` on the items not yet assigned to a group.
+ * Each group contains at least 2 items.
+ */
+export const findSimilarItemGroups = (
+  items: Item[],
+  threshold: number,
+  maxGroups = 5,
+  maxGroupSize = 10,
+  maxItems = Infinity,
+): Item[][] => {
+  const groups: Item[][] = []
+  let remaining = [...items]
+  let foundCount = 0
+
+  while (remaining.length >= 2 && groups.length < maxGroups) {
+    if (foundCount >= maxItems - 2) break
+    const group = findSimilarItemGroup(remaining, threshold, maxGroupSize)
+    if (group.length < 2) break
+    groups.push(group)
+    foundCount += group.length
+    const groupIds = new Set(group.map((item) => item.id))
+    remaining = remaining.filter((item) => !groupIds.has(item.id))
+  }
+
+  return groups
+}
+
+/**
+ * Finds a group of similar items using greedy cluster expansion:
+ * 1. Seeds the group with the globally most-similar pair.
+ * 2. Repeatedly adds the candidate most similar to any current group member,
+ *    stopping when the best available similarity drops below `threshold`.
+ * 3. Caps the group at `maxSize` items.
+ */
+export const findSimilarItemGroup = (
+  items: Item[],
+  threshold: number,
+  maxSize = 10,
+): Item[] => {
+  if (items.length < 2) return []
+
+  // Find the most similar pair to seed the group
+  let bestPairScore = -1
+  let seedA = items[0]
+  let seedB = items[1]
+
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const score = calculateItemSameness(items[i], items[j])
+      if (score > bestPairScore) {
+        bestPairScore = score
+        seedA = items[i]
+        seedB = items[j]
+      }
+    }
+  }
+
+  const group: Item[] = [seedA, seedB]
+  const remaining = items.filter((item) => item.id !== seedA.id && item.id !== seedB.id)
+
+  // Expand: at each step add the candidate most similar to any group member
+  while (group.length < maxSize && remaining.length > 0) {
+    let bestScore = -1
+    let bestIndex = -1
+
+    for (let i = 0; i < remaining.length; i++) {
+      const maxSim = group.reduce(
+        (max, member) => Math.max(max, calculateItemSameness(remaining[i], member)),
+        0,
+      )
+      if (maxSim > bestScore) {
+        bestScore = maxSim
+        bestIndex = i
+      }
+    }
+
+    if (bestScore < threshold || bestIndex === -1) break
+
+    group.push(remaining[bestIndex])
+    remaining.splice(bestIndex, 1)
+  }
+
+  return group
 }
