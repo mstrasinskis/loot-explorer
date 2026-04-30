@@ -2,7 +2,8 @@ import React from 'react';
 import { ChartBarIcon, CubeIcon, InformationCircleIcon, InboxArrowDownIcon, PhotoIcon } from '@heroicons/react/24/outline';
 import { normalizeAnnualUsageFrequency } from '../../annualUsageFrequency';
 import AnnualUsageFrequencyField from './AnnualUsageFrequencyField';
-import { ITEM_MATERIALS, ITEM_SIZE_OPTIONS, type ItemFormData } from './itemFormSchema';
+import { ITEM_SIZE_OPTIONS, type ItemFormData } from './itemFormSchema'
+import ItemMaterialSelectField from './ItemMaterialSelectField';
 import ColorDotSelector from './ColorDotSelector';
 import ItemPhotoField from './ItemPhotoField';
 import PresentIcon from './PresentIcon';
@@ -259,11 +260,10 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
         testId={`${testIdPrefix}-tags-input`}
       />
 
-      <SelectField
+      <ItemMaterialSelectField
         label="Material"
         value={formData.material}
         onChange={(material) => onChange({ material })}
-        options={ITEM_MATERIALS.map((material) => ({ value: material, label: material }))}
         testId={`${testIdPrefix}-material-select`}
       />
 
