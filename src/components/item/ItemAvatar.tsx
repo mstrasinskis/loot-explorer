@@ -9,14 +9,15 @@ import ContainerBadge from "./ContainerBadge";
 type ItemAvatarProps = {
   item: Item;
   photo?: string;
+  size?: "sm" | "default" | "lg";
 };
 
-const ItemAvatar: React.FC<ItemAvatarProps> = ({ item, photo }) => {
+const ItemAvatar: React.FC<ItemAvatarProps> = ({ item, photo, size = "lg" }) => {
   const isPaused = isUsagePaused(item.usageHistory);
   const hasBadge = isPaused || item.isPresent || item.isContainer;
 
   return (
-    <Avatar size="lg">
+    <Avatar size={size}>
       <AvatarImage src={photo} alt={item.name} />
       <AvatarFallback>{item.name}</AvatarFallback>
       {hasBadge && (

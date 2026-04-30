@@ -66,10 +66,10 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
               data-test-id={`item-table-row-${item.id}`}
             >
               <TableCell>
-                <ItemAvatar item={item} photo={photoByItemId.get(item.id)} />
+                <ItemAvatar item={item} photo={photoByItemId.get(item.id)} size="sm" />
               </TableCell>
-              <TableCell className="font-medium whitespace-nowrap">
-                {item.name}
+              <TableCell className="max-w-36 font-medium">
+                <span className="block truncate">{item.name}</span>
               </TableCell>
               <TableCell className="max-w-48 text-muted-foreground">
                 <span className="line-clamp-2 text-xs">{item.description}</span>
