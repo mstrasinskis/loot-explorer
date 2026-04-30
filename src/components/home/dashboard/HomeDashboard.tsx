@@ -5,6 +5,8 @@ import { isItemSize } from '../../../itemSize'
 import ItemCountCard from './ItemCountCard'
 import ItemWeightCard from './ItemWeightCard'
 import ItemVolumeCard from './ItemVolumeCard'
+import ItemMaterialsCard from './ItemMaterialsCard'
+import ItemTagsCard from './ItemTagsCard'
 
 type HomeDashboardProps = {
   visibleItems: Item[]
@@ -30,6 +32,8 @@ const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount 
       <ItemCountCard visibleCount={visibleItems.length} totalCount={totalCount} />
       <ItemWeightCard totalWeightKg={totalWeightKg} />
       <ItemVolumeCard totalLiters={totalLiters} vans={totalVans} />
+      <ItemMaterialsCard items={visibleItems} />
+      <ItemTagsCard items={visibleItems} />
     </div>
   )
 }
