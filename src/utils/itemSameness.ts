@@ -1,6 +1,10 @@
 import type { Item } from '../db'
 import { ITEM_SIZES, type ItemSize } from '../itemSize'
 
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+type Similarity = number | null
+
 type ItemSamenessRule =
   | { weight: number; kind: 'dice-text' }
   | { weight: number; kind: 'jaccard-set' }
@@ -10,198 +14,130 @@ type ItemSamenessRule =
 
 type ItemSamenessField = 'name' | 'tags' | 'description' | 'size' | 'material' | 'color' | 'weight'
 
+// ─── Rules ────────────────────────────────────────────────────────────────────
+
 export const ITEM_SAMENESS_RULES: Record<ItemSamenessField, ItemSamenessRule> = {
-  name: { weight: 0.25, kind: 'dice-text' },
-  tags: { weight: 0.1, kind: 'jaccard-set' },
-  description: { weight: 0.25, kind: 'dice-text' },
-  size: { weight: 0.1, kind: 'ordered-size' },
-  material: { weight: 0.1, kind: 'exact' },
-  color: { weight: 0.1, kind: 'exact' },
-  weight: { weight: 0.1, kind: 'number-relative' },
+  name:        { weight: 0.1,  kind: 'dice-text' },
+  tags:        { weight: 0.2,  kind: 'jaccard-set' },
+  description: { weight: 0.1,  kind: 'dice-text' },
+  size:        { weight: 0.2,  kind: 'ordered-size' },
+  material:    { weight: 0.15, kind: 'exact' },
+  color:       { weight: 0.05, kind: 'exact' },
+  weight:      { weight: 0.2,  kind: 'number-relative' },
 }
 
-const ITEM_SIZE_INDEX_BY_VALUE = new Map<ItemSize, number>(
-  ITEM_SIZES.map((size, index) => [size, index])
-)
-
-const clampUnitInterval = (value: number): number => Math.max(0, Math.min(1, value))
+// ─── Text helpers ─────────────────────────────────────────────────────────────
 
 const normalizeText = (value: unknown): string => {
-  if (typeof value !== 'string') {
-    return ''
-  }
-
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
+  if (typeof value !== 'string') return ''
+  return value.trim().toLowerCase().replace(/\s+/g, ' ')
 }
 
-const tokenizeText = (value: unknown): string[] => {
-  const normalizedText = normalizeText(value)
-  if (normalizedText === '') {
-    return []
-  }
-
-  return Array.from(new Set(normalizedText.split(/[^\p{L}\p{N}]+/u).filter((token) => token !== '')))
-}
-
-const getSetOverlapSize = (left: ReadonlySet<string>, right: ReadonlySet<string>): number => {
-  let overlapSize = 0
-  for (const value of left) {
-    if (right.has(value)) {
-      overlapSize += 1
-    }
-  }
-
-  return overlapSize
-}
-
-const getDiceTextSimilarity = (left: unknown, right: unknown): number | null => {
-  const leftTokens = new Set(tokenizeText(left))
-  const rightTokens = new Set(tokenizeText(right))
-
-  if (leftTokens.size === 0 && rightTokens.size === 0) {
-    return null
-  }
-
-  if (leftTokens.size === 0 || rightTokens.size === 0) {
-    return 0
-  }
-
-  const overlapSize = getSetOverlapSize(leftTokens, rightTokens)
-  return clampUnitInterval((2 * overlapSize) / (leftTokens.size + rightTokens.size))
+const tokenizeText = (value: unknown): Set<string> => {
+  const text = normalizeText(value)
+  if (text === '') return new Set()
+  return new Set(text.split(/[^\p{L}\p{N}]+/u).filter(Boolean))
 }
 
 const normalizeTagSet = (value: unknown): ReadonlySet<string> => {
-  if (!Array.isArray(value)) {
-    return new Set()
-  }
-
+  if (!Array.isArray(value)) return new Set()
   return new Set(
     value
-      .flatMap((tag) => (
-        typeof tag === 'string'
-          ? tag.split(',')
-          : []
-      ))
-      .map((tag) => normalizeText(tag))
-      .filter((tag) => tag !== '')
+      .flatMap((tag) => (typeof tag === 'string' ? tag.split(',') : []))
+      .map(normalizeText)
+      .filter(Boolean)
   )
 }
 
-const getJaccardSetSimilarity = (left: unknown, right: unknown): number | null => {
-  const leftSet = normalizeTagSet(left)
-  const rightSet = normalizeTagSet(right)
+// ─── Set helpers ──────────────────────────────────────────────────────────────
 
-  if (leftSet.size === 0 && rightSet.size === 0) {
-    return null
-  }
-
-  const overlapSize = getSetOverlapSize(leftSet, rightSet)
-  const unionSize = leftSet.size + rightSet.size - overlapSize
-  if (unionSize === 0) {
-    return null
-  }
-
-  return clampUnitInterval(overlapSize / unionSize)
+const countSetOverlap = (a: ReadonlySet<string>, b: ReadonlySet<string>): number => {
+  let count = 0
+  for (const v of a) if (b.has(v)) count++
+  return count
 }
 
-const getExactSimilarity = (left: unknown, right: unknown): number | null => {
-  const normalizedLeft = normalizeText(left)
-  const normalizedRight = normalizeText(right)
+// ─── Similarity strategies ────────────────────────────────────────────────────
 
-  if (normalizedLeft === '' && normalizedRight === '') {
-    return null
-  }
+const clamp01 = (value: number): number => Math.max(0, Math.min(1, value))
 
-  return normalizedLeft !== '' && normalizedLeft === normalizedRight ? 1 : 0
+/** Sørensen–Dice coefficient on word tokens. */
+const getDiceTextSimilarity = (left: unknown, right: unknown): Similarity => {
+  const a = tokenizeText(left)
+  const b = tokenizeText(right)
+  if (a.size === 0 && b.size === 0) return null
+  if (a.size === 0 || b.size === 0) return 0
+  return clamp01((2 * countSetOverlap(a, b)) / (a.size + b.size))
 }
 
-const getOrderedSizeSimilarity = (left: unknown, right: unknown): number | null => {
-  if (typeof left !== 'string' && typeof right !== 'string') {
-    return null
-  }
+/** Jaccard index on tag sets. */
+const getJaccardSetSimilarity = (left: unknown, right: unknown): Similarity => {
+  const a = normalizeTagSet(left)
+  const b = normalizeTagSet(right)
+  if (a.size === 0 && b.size === 0) return null
+  const overlap = countSetOverlap(a, b)
+  const union = a.size + b.size - overlap
+  return union === 0 ? null : clamp01(overlap / union)
+}
 
-  const normalizedLeft = typeof left === 'string' ? left.toUpperCase() : ''
-  const normalizedRight = typeof right === 'string' ? right.toUpperCase() : ''
-  const leftIndex = ITEM_SIZE_INDEX_BY_VALUE.get(normalizedLeft as ItemSize)
-  const rightIndex = ITEM_SIZE_INDEX_BY_VALUE.get(normalizedRight as ItemSize)
+/** 1 if identical, 0 if different, null if both empty. */
+const getExactSimilarity = (left: unknown, right: unknown): Similarity => {
+  const a = normalizeText(left)
+  const b = normalizeText(right)
+  if (a === '' && b === '') return null
+  return a !== '' && a === b ? 1 : 0
+}
 
-  if (leftIndex === undefined && rightIndex === undefined) {
-    return null
-  }
+const SIZE_ORDER = new Map<ItemSize, number>(ITEM_SIZES.map((s, i) => [s, i]))
 
-  if (leftIndex === undefined || rightIndex === undefined) {
-    return 0
-  }
-
-  const distance = Math.abs(leftIndex - rightIndex)
-  if (distance === 0) {
-    return 1
-  }
-
-  if (distance === 1) {
-    return 0.5
-  }
-
+/** Gradual similarity based on ordinal distance between sizes. */
+const getOrderedSizeSimilarity = (left: unknown, right: unknown): Similarity => {
+  if (typeof left !== 'string' && typeof right !== 'string') return null
+  const a = SIZE_ORDER.get((typeof left  === 'string' ? left.toUpperCase()  : '') as ItemSize)
+  const b = SIZE_ORDER.get((typeof right === 'string' ? right.toUpperCase() : '') as ItemSize)
+  if (a === undefined && b === undefined) return null
+  if (a === undefined || b === undefined) return 0
+  const distance = Math.abs(a - b)
+  if (distance === 0) return 1
+  if (distance === 1) return 0.5
   return 0
 }
 
-const getFiniteNumber = (value: unknown): number | null => {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
+const toFiniteNumber = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null
+
+/** Similarity based on ratio of difference to magnitude. */
+const getRelativeNumberSimilarity = (left: unknown, right: unknown): Similarity => {
+  const a = toFiniteNumber(left)
+  const b = toFiniteNumber(right)
+  if (a === null && b === null) return null
+  if (a === null || b === null) return 0
+  const magnitude = Math.max(Math.abs(a), Math.abs(b), 1)
+  return clamp01(1 - Math.abs(a - b) / magnitude)
 }
 
-const getRelativeNumberSimilarity = (left: unknown, right: unknown): number | null => {
-  const leftValue = getFiniteNumber(left)
-  const rightValue = getFiniteNumber(right)
+// ─── Field dispatch ───────────────────────────────────────────────────────────
 
-  if (leftValue === null && rightValue === null) {
-    return null
-  }
-
-  if (leftValue === null || rightValue === null) {
-    return 0
-  }
-
-  const denominator = Math.max(Math.abs(leftValue), Math.abs(rightValue), 1)
-  return clampUnitInterval(1 - (Math.abs(leftValue - rightValue) / denominator))
+const STRATEGY_BY_KIND: Record<ItemSamenessRule['kind'], (l: unknown, r: unknown) => Similarity> = {
+  'dice-text':       getDiceTextSimilarity,
+  'jaccard-set':     getJaccardSetSimilarity,
+  'ordered-size':    getOrderedSizeSimilarity,
+  'exact':           getExactSimilarity,
+  'number-relative': getRelativeNumberSimilarity,
 }
 
-const getFieldSimilarity = (field: ItemSamenessField, rule: ItemSamenessRule, left: Item, right: Item): number | null => {
-  switch (rule.kind) {
-    case 'dice-text':
-      return getDiceTextSimilarity(left[field], right[field])
-    case 'jaccard-set':
-      return getJaccardSetSimilarity(left[field], right[field])
-    case 'ordered-size':
-      return getOrderedSizeSimilarity(left[field], right[field])
-    case 'exact':
-      return getExactSimilarity(left[field], right[field])
-    case 'number-relative':
-      return getRelativeNumberSimilarity(left[field], right[field])
-    default:
-      return null
-  }
-}
+// ─── Public API ───────────────────────────────────────────────────────────────
 
 export const calculateItemSameness = (left: Item, right: Item): number => {
   let weightedScore = 0
   let usedWeight = 0
 
   for (const [field, rule] of Object.entries(ITEM_SAMENESS_RULES) as [ItemSamenessField, ItemSamenessRule][]) {
-    const similarity = getFieldSimilarity(field, rule, left, right)
-    if (similarity === null) {
-      continue
-    }
-
+    const similarity = STRATEGY_BY_KIND[rule.kind](left[field], right[field])
+    if (similarity === null) continue
     weightedScore += similarity * rule.weight
     usedWeight += rule.weight
   }
 
-  if (usedWeight === 0) {
-    return 0
-  }
-
-  return clampUnitInterval(weightedScore / usedWeight)
+  return usedWeight === 0 ? 0 : clamp01(weightedScore / usedWeight)
 }
