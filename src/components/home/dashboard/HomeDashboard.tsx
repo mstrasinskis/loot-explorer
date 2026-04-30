@@ -9,13 +9,15 @@ import ItemMaterialsCard from './ItemMaterialsCard'
 import ItemTagsCard from './ItemTagsCard'
 import ItemFinancialsCard from './ItemFinancialsCard'
 import ItemCostPerUseCard from './ItemCostPerUseCard'
+import ItemBiggestSinksCard from './ItemBiggestSinksCard'
 
 type HomeDashboardProps = {
   visibleItems: Item[]
   totalCount: number
+  photoByItemId: ReadonlyMap<string, string>
 }
 
-const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount }) => {
+const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount, photoByItemId }) => {
   const totalWeightKg = React.useMemo(
     () => visibleItems.reduce((sum, item) => sum + (item.weight ?? 0), 0),
     [visibleItems]
@@ -38,6 +40,7 @@ const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount 
       <ItemTagsCard items={visibleItems} />
       <ItemFinancialsCard items={visibleItems} />
       <ItemCostPerUseCard items={visibleItems} />
+      <ItemBiggestSinksCard items={visibleItems} photoByItemId={photoByItemId} />
     </div>
   )
 }

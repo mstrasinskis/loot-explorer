@@ -262,6 +262,7 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
           <HomeDashboard
             visibleItems={sortedItems}
             totalCount={totalItemsCount}
+            photoByItemId={photoByItemId}
           />
         ) : (
           <div className={isCompactHomeView
