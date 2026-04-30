@@ -1,5 +1,5 @@
 import React from 'react'
-import { Pie, PieChart } from 'recharts'
+import { Label, Pie, PieChart } from 'recharts'
 import type { Item } from '../../../db'
 import {
   ChartContainer,
@@ -7,7 +7,6 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '../../ui/chart'
-import { DashboardLabel } from './DashboardText'
 
 type ItemTagsCardProps = {
   items: Item[]
@@ -59,9 +58,6 @@ const ItemTagsCard: React.FC<ItemTagsCardProps> = ({ items }) => {
 
   return (
     <div className="w-[260px] rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <DashboardLabel className="mt-0 mb-1 block text-center">
-        Tags
-      </DashboardLabel>
       <ChartContainer config={chartConfig} className="h-[210px] w-full">
         <PieChart>
           <Pie
@@ -71,7 +67,9 @@ const ItemTagsCard: React.FC<ItemTagsCardProps> = ({ items }) => {
             innerRadius={52}
             outerRadius={78}
             paddingAngle={2}
-          />
+          >
+            <Label value="Tags" position="center" style={{ fontSize: 12, fontWeight: 500, fill: 'hsl(var(--muted-foreground))' }} />
+          </Pie>
           <ChartTooltip content={<ChartTooltipContent nameKey="tag" hideLabel />} />
         </PieChart>
       </ChartContainer>

@@ -1,5 +1,5 @@
 import React from 'react'
-import { Pie, PieChart } from 'recharts'
+import { Label, Pie, PieChart } from 'recharts'
 import type { Item } from '../../../db'
 import type { ItemMaterial } from '../../item/itemFormSchema'
 import {
@@ -9,7 +9,6 @@ import {
   type ChartConfig,
 } from '../../ui/chart'
 import ItemMaterialIcon from '../../item/ItemMaterialIcon'
-import { DashboardLabel } from './DashboardText'
 
 const MATERIAL_LABELS: Record<ItemMaterial, string> = {
   canvas: 'Canvas',
@@ -77,9 +76,6 @@ const ItemMaterialsCard: React.FC<ItemMaterialsCardProps> = ({ items }) => {
 
   return (
     <div className="w-[260px] rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <DashboardLabel className="mt-0 mb-1 block text-center">
-        Materials
-      </DashboardLabel>
       <ChartContainer config={chartConfig} className="h-[210px] w-full">
         <PieChart>
           <Pie
@@ -89,7 +85,9 @@ const ItemMaterialsCard: React.FC<ItemMaterialsCardProps> = ({ items }) => {
             innerRadius={52}
             outerRadius={78}
             paddingAngle={2}
-          />
+          >
+            <Label value="Materials" position="center" style={{ fontSize: 12, fontWeight: 500, fill: 'hsl(var(--muted-foreground))' }} />
+          </Pie>
           <ChartTooltip content={<ChartTooltipContent nameKey="material" hideLabel />} />
         </PieChart>
       </ChartContainer>
