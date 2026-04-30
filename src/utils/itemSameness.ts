@@ -17,13 +17,13 @@ type ItemSamenessField = 'name' | 'tags' | 'description' | 'size' | 'material' |
 // ─── Rules ────────────────────────────────────────────────────────────────────
 
 export const ITEM_SAMENESS_RULES: Record<ItemSamenessField, ItemSamenessRule> = {
-  name:        { weight: 0.1,  kind: 'dice-text' },
-  tags:        { weight: 0.2,  kind: 'jaccard-set' },
-  description: { weight: 0.1,  kind: 'dice-text' },
-  size:        { weight: 0.2,  kind: 'ordered-size' },
+  tags:        { weight: 0.35, kind: 'jaccard-set' },
+  name:        { weight: 0.25, kind: 'dice-text' },
   material:    { weight: 0.15, kind: 'exact' },
-  color:       { weight: 0.05, kind: 'exact' },
-  weight:      { weight: 0.2,  kind: 'number-relative' },
+  size:        { weight: 0.10, kind: 'ordered-size' },
+  weight:      { weight: 0.10, kind: 'number-relative' },
+  description: { weight: 0.05, kind: 'dice-text' },
+  color:       { weight: 0,    kind: 'exact' },
 }
 
 // ─── Text helpers ─────────────────────────────────────────────────────────────
@@ -89,18 +89,16 @@ const getExactSimilarity = (left: unknown, right: unknown): Similarity => {
 }
 
 const SIZE_ORDER = new Map<ItemSize, number>(ITEM_SIZES.map((s, i) => [s, i]))
+const MAX_SIZE_DISTANCE = ITEM_SIZES.length - 1
 
-/** Gradual similarity based on ordinal distance between sizes. */
+/** Linear similarity based on ordinal distance between sizes. */
 const getOrderedSizeSimilarity = (left: unknown, right: unknown): Similarity => {
   if (typeof left !== 'string' && typeof right !== 'string') return null
   const a = SIZE_ORDER.get((typeof left  === 'string' ? left.toUpperCase()  : '') as ItemSize)
   const b = SIZE_ORDER.get((typeof right === 'string' ? right.toUpperCase() : '') as ItemSize)
   if (a === undefined && b === undefined) return null
   if (a === undefined || b === undefined) return 0
-  const distance = Math.abs(a - b)
-  if (distance === 0) return 1
-  if (distance === 1) return 0.5
-  return 0
+  return clamp01(1 - Math.abs(a - b) / MAX_SIZE_DISTANCE)
 }
 
 const toFiniteNumber = (value: unknown): number | null =>
