@@ -1,5 +1,5 @@
 import React from 'react'
-import { Label, Pie, PieChart } from 'recharts'
+import { Bar, BarChart, LabelList, XAxis, YAxis } from 'recharts'
 import type { Item } from '../../../db'
 import {
   ChartContainer,
@@ -7,71 +7,72 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '../../ui/chart'
+import { DashboardLabel } from './DashboardText'
+
+const TOP_N = 8
+const BAR_COLOR = 'hsl(var(--chart-1))'
+
+type TagEntry = { tag: string; count: number }
 
 type ItemTagsCardProps = {
   items: Item[]
 }
 
+const CHART_CONFIG: ChartConfig = {
+  count: { label: 'Items', color: BAR_COLOR },
+}
+
 const ItemTagsCard: React.FC<ItemTagsCardProps> = ({ items }) => {
-  const chartData = React.useMemo(() => {
+  const chartData = React.useMemo((): TagEntry[] => {
     const counts = new Map<string, number>()
     for (const item of items) {
       for (const tag of item.tags ?? []) {
         if (tag) counts.set(tag, (counts.get(tag) ?? 0) + 1)
       }
     }
-    const sorted = Array.from(counts.entries())
+    return Array.from(counts.entries())
       .filter(([, count]) => count > 0)
       .sort((a, b) => b[1] - a[1])
-    const total = sorted.reduce((s, [, c]) => s + c, 0)
-    const threshold = total * 0.02
-    const main: typeof sorted = []
-    let otherCount = 0
-    for (const entry of sorted) {
-      if (entry[1] >= threshold) main.push(entry)
-      else otherCount += entry[1]
-    }
-    const result = main.map(([tag, count]) => ({
-      tag,
-      count,
-      fill: `var(--color-${tag})`,
-    }))
-    if (otherCount > 0) result.push({ tag: 'other', count: otherCount, fill: 'var(--color-other)' })
-    return result
+      .slice(0, TOP_N)
+      .map(([tag, count]) => ({ tag, count }))
   }, [items])
 
-  const chartConfig = React.useMemo((): ChartConfig => {
-    const mainEntries = chartData.filter((d) => d.tag !== 'other')
-    return Object.fromEntries([
-      ...mainEntries.map(({ tag }, index) => [
-        tag,
-        {
-          label: tag,
-          color: `hsl(${Math.round((index * 360) / mainEntries.length)}, 62%, 52%)`,
-        },
-      ]),
-      ['other', { label: 'Other', color: 'hsl(0, 0%, 85%)' }],
-    ])
+  const yDomainMin = React.useMemo(() => {
+    const min = chartData.at(-1)?.count ?? 1
+    return Math.max(0.01, min / 2)
   }, [chartData])
 
   if (chartData.length === 0) return null
 
   return (
-    <div className="w-[260px] rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <ChartContainer config={chartConfig} className="h-[210px] w-full">
-        <PieChart>
-          <Pie
-            data={chartData}
-            dataKey="count"
-            nameKey="tag"
-            innerRadius={52}
-            outerRadius={78}
-            paddingAngle={2}
-          >
-            <Label value="Tags" position="center" style={{ fontSize: 12, fontWeight: 500, fill: 'hsl(var(--muted-foreground))' }} />
-          </Pie>
-          <ChartTooltip content={<ChartTooltipContent nameKey="tag" hideLabel />} />
-        </PieChart>
+    <div className="w-[300px] rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <DashboardLabel className="mt-0 mb-1 block text-center">Tags</DashboardLabel>
+      <ChartContainer config={CHART_CONFIG} className="h-[210px] w-full">
+        <BarChart
+          data={chartData}
+          layout="vertical"
+          margin={{ top: 4, right: 90, bottom: 4, left: 8 }}
+          barCategoryGap="20%"
+        >
+          <XAxis type="number" scale="log" domain={[yDomainMin, 'auto']} allowDataOverflow hide />
+          <YAxis
+            type="category"
+            dataKey="tag"
+            width={0}
+            tickLine={false}
+            axisLine={false}
+            tick={false}
+          />
+          <ChartTooltip content={<ChartTooltipContent nameKey="tag" />} />
+          <Bar dataKey="count" radius={[0, 4, 4, 0]} fill={BAR_COLOR} isAnimationActive={false}>
+            <LabelList
+              dataKey="tag"
+              position="right"
+              style={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+              formatter={(v: string) => v.length > 10 ? `${v.slice(0, 9)}…` : v}
+            />
+          </Bar>
+        </BarChart>
       </ChartContainer>
     </div>
   )
