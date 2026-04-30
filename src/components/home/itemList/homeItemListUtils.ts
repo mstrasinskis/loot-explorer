@@ -125,9 +125,7 @@ export const getVisibleItemsLabel = (visibleCount: number, totalCount: number): 
   return matchingLabel?.label ?? 'Nothing'
 }
 
-export const formatHomePurchaseDate = (timestamp: number): string => {
-  return new Date(timestamp).toLocaleDateString()
-}
+export { formatItemAge } from '../../../utils/itemAgeUtils'
 
 export const filterHomeItems = (
   items: Item[],

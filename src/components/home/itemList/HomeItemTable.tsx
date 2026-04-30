@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "../../ui/table";
-import { formatHomePurchaseDate } from "./homeItemListUtils";
+import { formatItemAge } from "./homeItemListUtils";
 
 type HomeItemTableProps = {
   items: Item[];
@@ -38,7 +38,7 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
           <TableHead>Description</TableHead>
           <TableHead>Tags</TableHead>
           <TableHead>Usage Frequency</TableHead>
-          <TableHead>Purchase Date</TableHead>
+          <TableHead>Age</TableHead>
           <TableHead>Price</TableHead>
           <TableHead>Cost / Use</TableHead>
           <TableHead>Size</TableHead>
@@ -85,7 +85,7 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
                 {getAnnualUsageFrequencyLabel(item.annualUsageFrequency)}
               </TableCell>
               <TableCell className="whitespace-nowrap text-xs">
-                {formatHomePurchaseDate(item.purchaseDate)}
+                {formatItemAge(item.purchaseDate)}
               </TableCell>
               <TableCell className="whitespace-nowrap text-xs">
                 {priceCell}

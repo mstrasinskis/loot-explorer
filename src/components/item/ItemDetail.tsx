@@ -5,6 +5,7 @@ import { PauseCircleIcon, XMarkIcon } from '@heroicons/react/24/solid';
 import { ArrowUturnLeftIcon, ArrowUturnRightIcon, PhotoIcon } from '@heroicons/react/24/outline';
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency';
 import { calculateCostPerUse, calculateMonthlyOwnershipCost } from '../../utils/itemCostUtils';
+import { formatItemAge } from '../../utils/itemAgeUtils';
 import ColorSwatch from './ColorSwatch';
 import ItemDetailChip from './ItemDetailChip';
 import ItemMaterialChip from './ItemMaterialChip';
@@ -275,7 +276,7 @@ const ItemDetail: React.FC = () => {
               <DetailField label="Estimated Price (USD)" value={formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)} testId="item-detail-price" />
               <DetailField label="Annual Upkeep" value={`$${annualUpkeep.toFixed(2)}/yr`} testId="item-detail-annual-upkeep" />
               <DetailField label="Usage Frequency" value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} testId="item-detail-annual-usage-frequency" />
-              <DetailField label="Purchase Date" value={new Date(item.purchaseDate).toLocaleDateString()} testId="item-detail-purchase-date" />
+              <DetailField label="Age" value={formatItemAge(item.purchaseDate)} testId="item-detail-purchase-date" />
               <DetailField label="Cost Per Use" value={`$${costPerUse.toFixed(2)}/use`} testId="item-detail-cost-per-use" />
             </div>
 

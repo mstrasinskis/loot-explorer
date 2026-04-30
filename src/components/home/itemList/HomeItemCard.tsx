@@ -12,7 +12,7 @@ import ItemWeightChip from "../../item/ItemWeightChip";
 import PresentBadge from "../../item/PresentBadge";
 import ContainerBadge from "../../item/ContainerBadge";
 import ItemAvatar from "../../item/ItemAvatar";
-import { formatHomePurchaseDate } from "./homeItemListUtils";
+import { formatItemAge } from "./homeItemListUtils";
 import { normalizeAnnualUpkeep } from "../../../utils/itemCostUtils";
 import { isUsagePaused } from "../../../usageHistory";
 import { Card, CardContent, CardFooter, CardHeader } from "../../ui/card";
@@ -99,7 +99,7 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
               </div>
 
               <div className="theme-subtle-text flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-50 pt-2 text-[10px] font-medium dark:border-slate-800">
-                <span>{formatHomePurchaseDate(item.purchaseDate)}</span>
+                <span>{formatItemAge(item.purchaseDate)}</span>
                 <span
                   data-test-id={`item-price-${item.id}`}
                   className="text-slate-600 dark:text-slate-300"
