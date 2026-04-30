@@ -1,5 +1,5 @@
 import React from 'react'
-import { ArrowsPointingInIcon, ArrowsPointingOutIcon, ChartPieIcon } from '@heroicons/react/24/outline'
+import { ChartPieIcon } from '@heroicons/react/24/outline'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { ItemPhoto } from '../../db'
@@ -15,6 +15,7 @@ import { useAppDialog } from '../../hooks/useAppDialog'
 import { isItemOwnerMe } from '../../itemOwner'
 import { BooleanToggleField } from '../fields/BooleanToggleField'
 import { Button } from '../ui/button'
+import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group'
 import {
   createCostPerUseById,
   createMonthlyCostById,
@@ -152,10 +153,6 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
     return sortHomeItems(searchFilteredItems, monthlyCostById, costPerUseById, sortCriterion, sortDirection)
   }, [searchFilteredItems, monthlyCostById, costPerUseById, sortCriterion, sortDirection])
 
-  const handleToggleHomeViewMode = () => {
-    setHomeItemViewMode(isCompactHomeView ? 'standard' : 'compact')
-  }
-
   return (
     <section data-test-id="home-item-list" data-home-view-mode={resolvedHomeItemViewMode}>
       <nav
@@ -218,19 +215,24 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
                 />
               </div>
             )}
-            <Button type="button"
+            <ToggleGroup
+              type="single"
               data-test-id="home-view-mode-toggle"
-              data-home-view-mode={resolvedHomeItemViewMode}
-              aria-label={`Home item view: ${isCompactHomeView ? 'compact' : 'standard'}. Click to switch view.`}
-              title={`Home item view: ${isCompactHomeView ? 'Compact' : 'Standard'}`}
-              onClick={handleToggleHomeViewMode}
-              variant="outline" size="icon">
-              {isCompactHomeView ? (
-                <ArrowsPointingOutIcon className="h-4 w-4" aria-hidden="true" />
-              ) : (
-                <ArrowsPointingInIcon className="h-4 w-4" aria-hidden="true" />
-              )}
-            </Button>
+              value={resolvedHomeItemViewMode}
+              onValueChange={(value) => {
+                if (value) setHomeItemViewMode(value as 'compact' | 'standard')
+              }}
+              variant="outline"
+              size="sm"
+              className="rounded-4xl border border-border overflow-hidden"
+            >
+              <ToggleGroupItem value="compact" aria-label="Compact view" className="rounded-none border-0 border-r border-border px-3 text-xs font-semibold">
+                Compact
+              </ToggleGroupItem>
+              <ToggleGroupItem value="standard" aria-label="Standard view" className="rounded-none border-0 px-3 text-xs font-semibold">
+                Standard
+              </ToggleGroupItem>
+            </ToggleGroup>
 
             <HomeSortControls
               sortCriterion={sortCriterion}
