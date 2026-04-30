@@ -10,6 +10,7 @@ import ItemTagsCard from './ItemTagsCard'
 import ItemFinancialsCard from './ItemFinancialsCard'
 import ItemCostPerUseCard from './ItemCostPerUseCard'
 import ItemBiggestSinksCard from './ItemBiggestSinksCard'
+import ItemHighestCostPerUseCard from './ItemHighestCostPerUseCard'
 import ItemSimilarityCard from './ItemSimilarityCard'
 import ItemColorsCard from './ItemColorsCard'
 
@@ -43,6 +44,7 @@ const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount,
       <ItemFinancialsCard items={visibleItems} />
       <ItemCostPerUseCard items={visibleItems} />
       <ItemBiggestSinksCard items={visibleItems} photoByItemId={photoByItemId} />
+      <ItemHighestCostPerUseCard items={visibleItems} photoByItemId={photoByItemId} />
       <ItemColorsCard items={visibleItems} />
       <ItemSimilarityCard items={visibleItems} photoByItemId={photoByItemId} />
     </div>
