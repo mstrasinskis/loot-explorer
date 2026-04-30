@@ -26,7 +26,7 @@ const ItemSimilarityCard: React.FC<ItemSimilarityCardProps> = ({ items, photoByI
 
   return (
     <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <DashboardLabel className="mt-0 mb-3 block">Similar groups</DashboardLabel>
+      <DashboardLabel className="mt-0 mb-3 block">Similar Items</DashboardLabel>
       <div className="flex flex-wrap gap-4">
         {groups.map((group, i) => {
           const visible = group.slice(0, MAX_VISIBLE_PER_GROUP)
