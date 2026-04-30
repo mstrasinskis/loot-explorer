@@ -9,6 +9,7 @@ import { deleteItemWithPhoto, getAllItems, getItemPhotosByItemIds, updateItemUsa
 import { resolveHomeItemViewMode } from '../../homeItemViewMode'
 import { appendUsageHistoryEntry, isUsagePaused } from '../../usageHistory'
 import HomeItemCard from './itemList/HomeItemCard'
+import HomeItemTable from './itemList/HomeItemTable'
 import HomeSearchBar from './itemList/HomeSearchBar'
 import HomeSortControls from './itemList/HomeSortControls'
 import { useAppDialog } from '../../hooks/useAppDialog'
@@ -220,7 +221,7 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
               data-test-id="home-view-mode-toggle"
               value={resolvedHomeItemViewMode}
               onValueChange={(value) => {
-                if (value) setHomeItemViewMode(value as 'compact' | 'standard')
+                if (value) setHomeItemViewMode(value as 'compact' | 'standard' | 'table')
               }}
               variant="outline"
               size="sm"
@@ -229,8 +230,11 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
               <ToggleGroupItem value="compact" aria-label="Compact view" className="rounded-none border-0 border-r border-border px-3 text-xs font-semibold">
                 Compact
               </ToggleGroupItem>
-              <ToggleGroupItem value="standard" aria-label="Standard view" className="rounded-none border-0 px-3 text-xs font-semibold">
+              <ToggleGroupItem value="standard" aria-label="Standard view" className="rounded-none border-0 border-r border-border px-3 text-xs font-semibold">
                 Standard
+              </ToggleGroupItem>
+              <ToggleGroupItem value="table" aria-label="Table view" className="rounded-none border-0 px-3 text-xs font-semibold">
+                Table
               </ToggleGroupItem>
             </ToggleGroup>
 
@@ -243,28 +247,37 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
           </div>
         </div>
 
-        <div className={isCompactHomeView
-          ? 'grid grid-cols-6 sm:grid-cols-12 md:grid-cols-16 lg:grid-cols-20 gap-2'
-          : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4'
-        }>
-          {sortedItems.map((item) => (
-            <HomeItemCard
-              key={item.id}
-              item={item}
-              itemPhoto={photoByItemId.get(item.id)}
-              isCompactHomeView={isCompactHomeView}
-              realMonthlyCost={monthlyCostById.get(item.id) ?? 0}
-              costPerUse={costPerUseById.get(item.id) ?? 0}
-              onOpen={(id) => navigate(`/item/${id}`)}
-              onToggleUsagePaused={(id) => {
-                void toggleUsagePaused(id)
-              }}
-              onDelete={(id) => {
-                void confirmDeleteItem(id)
-              }}
-            />
-          ))}
-        </div>
+        {resolvedHomeItemViewMode === 'table' ? (
+          <HomeItemTable
+            items={sortedItems}
+            photoByItemId={photoByItemId}
+            costPerUseById={costPerUseById}
+            onOpen={(id) => navigate(`/item/${id}`)}
+          />
+        ) : (
+          <div className={isCompactHomeView
+            ? 'grid grid-cols-6 sm:grid-cols-12 md:grid-cols-16 lg:grid-cols-20 gap-2'
+            : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4'
+          }>
+            {sortedItems.map((item) => (
+              <HomeItemCard
+                key={item.id}
+                item={item}
+                itemPhoto={photoByItemId.get(item.id)}
+                isCompactHomeView={isCompactHomeView}
+                realMonthlyCost={monthlyCostById.get(item.id) ?? 0}
+                costPerUse={costPerUseById.get(item.id) ?? 0}
+                onOpen={(id) => navigate(`/item/${id}`)}
+                onToggleUsagePaused={(id) => {
+                  void toggleUsagePaused(id)
+                }}
+                onDelete={(id) => {
+                  void confirmDeleteItem(id)
+                }}
+              />
+            ))}
+          </div>
+        )}
 
         {searchFilteredItems.length === 0 && (
           <div data-test-id="empty-state" className="theme-surface rounded-3xl border-2 border-dashed border-slate-200 py-20 text-center dark:border-slate-700">

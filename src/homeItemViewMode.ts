@@ -1,6 +1,7 @@
 export const HOME_ITEM_VIEW_MODES = [
   { value: 'compact', label: 'Compact' },
   { value: 'standard', label: 'Standard' },
+  { value: 'table', label: 'Table' },
 ] as const
 
 export type HomeItemViewMode = typeof HOME_ITEM_VIEW_MODES[number]['value']
