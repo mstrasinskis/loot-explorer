@@ -10,6 +10,7 @@ import { resolveHomeItemViewMode } from '../../homeItemViewMode'
 import { appendUsageHistoryEntry, isUsagePaused } from '../../usageHistory'
 import HomeItemCard from './itemList/HomeItemCard'
 import HomeItemTable from './itemList/HomeItemTable'
+import HomeDashboard from './dashboard/HomeDashboard'
 import HomeSearchBar from './itemList/HomeSearchBar'
 import HomeSortControls from './itemList/HomeSortControls'
 import { useAppDialog } from '../../hooks/useAppDialog'
@@ -221,7 +222,7 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
               data-test-id="home-view-mode-toggle"
               value={resolvedHomeItemViewMode}
               onValueChange={(value) => {
-                if (value) setHomeItemViewMode(value as 'compact' | 'standard' | 'table')
+                if (value) setHomeItemViewMode(value as 'compact' | 'standard' | 'dashboard' | 'table')
               }}
               variant="outline"
               size="sm"
@@ -232,6 +233,9 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
               </ToggleGroupItem>
               <ToggleGroupItem value="standard" aria-label="Standard view" className="rounded-none border-0 border-r border-border px-3 text-xs font-semibold">
                 Standard
+              </ToggleGroupItem>
+              <ToggleGroupItem value="dashboard" aria-label="Dashboard view" className="rounded-none border-0 border-r border-border px-3 text-xs font-semibold">
+                Dashboard
               </ToggleGroupItem>
               <ToggleGroupItem value="table" aria-label="Table view" className="rounded-none border-0 px-3 text-xs font-semibold">
                 Table
@@ -253,6 +257,11 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
             photoByItemId={photoByItemId}
             costPerUseById={costPerUseById}
             onOpen={(id) => navigate(`/item/${id}`)}
+          />
+        ) : resolvedHomeItemViewMode === 'dashboard' ? (
+          <HomeDashboard
+            visibleItems={sortedItems}
+            totalCount={totalItemsCount}
           />
         ) : (
           <div className={isCompactHomeView
