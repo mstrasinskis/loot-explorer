@@ -4,13 +4,15 @@ import { calculateCostPerUse, normalizeAnnualUpkeep } from '../../../utils/itemC
 import AnnualUsageFrequencyField from '../../item/AnnualUsageFrequencyField'
 import ColorSwatch from '../../item/ColorSwatch'
 import ItemDetailChip from '../../item/ItemDetailChip'
+import ItemMaterialChip from '../../item/ItemMaterialChip'
+import ItemSizeChip from '../../item/ItemSizeChip'
 import ItemTagChip from '../../item/ItemTagChip'
+import ItemWeightChip from '../../item/ItemWeightChip'
 import PresentBadge from '../../item/PresentBadge'
 import PresentIcon from '../../item/PresentIcon'
 import PresentToggle from '../../item/PresentToggle'
 import PurchaseDateField from '../../item/PurchaseDateField'
 import { PRESENT_LABEL } from '../../../itemPresent'
-import { getItemSizeDisplayName } from '../../../itemSize'
 import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputUtils'
 import { getItemIndexBadgeStyle, ITEM_BADGE_CORNER_TRANSLATE } from './capturePreviewUtils'
 import type { PendingItem, SimilarExistingItem } from './types'
@@ -172,9 +174,9 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
             </div>
             {!item.ignored && (
               <div className="theme-subtle-text flex flex-wrap gap-2 text-[10px] font-bold uppercase">
-                <ItemDetailChip label={`size ${getItemSizeDisplayName(item.size)}`} />
-                <ItemDetailChip label={item.material} />
-                <ItemDetailChip label={item.weight ? `${item.weight} kg` : 'N/A'} />
+                <ItemSizeChip size={item.size} />
+                {item.material && <ItemMaterialChip material={item.material} />}
+                <ItemWeightChip weight={item.weight} />
                 <ItemDetailChip label={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} />
               </div>
             )}

@@ -2,11 +2,13 @@ import type React from "react";
 import { PauseIcon } from "@heroicons/react/24/solid";
 import { getAnnualUsageFrequencyLabel } from "../../../annualUsageFrequency";
 import type { Item } from "../../../db";
-import { getItemSizeDisplayName } from "../../../itemSize";
 import { formatItemPurchasePrice } from "../../../itemPresent";
 import ColorSwatch from "../../item/ColorSwatch";
 import ItemDetailChip from "../../item/ItemDetailChip";
+import ItemMaterialChip from "../../item/ItemMaterialChip";
+import ItemSizeChip from "../../item/ItemSizeChip";
 import ItemTagChip from "../../item/ItemTagChip";
+import ItemWeightChip from "../../item/ItemWeightChip";
 import PresentBadge from "../../item/PresentBadge";
 import ContainerBadge from "../../item/ContainerBadge";
 import ItemAvatar from "../../item/ItemAvatar";
@@ -36,24 +38,6 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
 }) => {
   const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);
   const isPaused = isUsagePaused(item.usageHistory);
-  const detailChips = [
-    {
-      key: `size-${item.id}`,
-      label: item.size ? getItemSizeDisplayName(item.size) : "N/A",
-      testId: `item-size-${item.id}`,
-    },
-    { key: `material-${item.id}`, label: item.material || "N/A" },
-    {
-      key: `weight-${item.id}`,
-      label: item.weight ? `${item.weight} kg` : "N/A",
-      testId: `item-weight-${item.id}`,
-    },
-    {
-      key: `annual-usage-frequency-${item.id}`,
-      label: getAnnualUsageFrequencyLabel(item.annualUsageFrequency),
-      testId: `item-annual-usage-frequency-${item.id}`,
-    },
-  ];
 
   return (
     <div onClick={() => onOpen(item.id)} data-test-id={`item-card-${item.id}`}>
@@ -104,13 +88,14 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
                 {item.tags.map((tag) => (
                   <ItemTagChip key={tag} tag={tag} />
                 ))}
-                {detailChips.map((chip) => (
-                  <ItemDetailChip
-                    key={chip.key}
-                    testId={chip.testId}
-                    label={chip.label}
-                  />
-                ))}
+                <ItemSizeChip size={item.size} testId={`item-size-${item.id}`} />
+                {item.material && <ItemMaterialChip material={item.material} />}
+                <ItemWeightChip weight={item.weight} testId={`item-weight-${item.id}`} />
+                <ItemDetailChip
+                  key={`annual-usage-frequency-${item.id}`}
+                  testId={`item-annual-usage-frequency-${item.id}`}
+                  label={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)}
+                />
               </div>
 
               <div className="theme-subtle-text flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-50 pt-2 text-[10px] font-medium dark:border-slate-800">

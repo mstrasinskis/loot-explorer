@@ -6,9 +6,11 @@ import { ArrowUturnLeftIcon, ArrowUturnRightIcon, PhotoIcon } from '@heroicons/r
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency';
 import { calculateCostPerUse, calculateMonthlyOwnershipCost } from '../../utils/itemCostUtils';
 import ColorSwatch from './ColorSwatch';
-import { getItemSizeDisplayName } from '../../itemSize';
 import ItemDetailChip from './ItemDetailChip';
+import ItemMaterialChip from './ItemMaterialChip';
+import ItemSizeChip from './ItemSizeChip';
 import ItemTagChip from './ItemTagChip';
+import ItemWeightChip from './ItemWeightChip';
 import BackLinkButton from '../app/BackLinkButton';
 import PresentBadge from './PresentBadge';
 import ContainerBadge from './ContainerBadge';
@@ -261,9 +263,9 @@ const ItemDetail: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap gap-1.5">
-              <ItemDetailChip label={getItemSizeDisplayName(item.size)} testId="item-detail-size" />
-              <ItemDetailChip label={item.material} testId="item-detail-material" />
-              <ItemDetailChip label={item.weight ? `${item.weight} kg` : 'N/A'} testId="item-detail-weight" />
+              <ItemSizeChip size={item.size} testId="item-detail-size" />
+              {item.material && <ItemMaterialChip material={item.material} testId="item-detail-material" />}
+              <ItemWeightChip weight={item.weight} testId="item-detail-weight" />
             </div>
 
             <div className="grid grid-cols-1 gap-6 border-t border-slate-50 pt-4 dark:border-slate-800 sm:grid-cols-2">
