@@ -1,7 +1,10 @@
 import React from 'react'
 import type { Item } from '../../../db'
+import { getItemVolumeLiters, litersToVans } from '../../../utils/itemVolume'
+import { isItemSize } from '../../../itemSize'
 import ItemCountCard from './ItemCountCard'
 import ItemWeightCard from './ItemWeightCard'
+import ItemVolumeCard from './ItemVolumeCard'
 
 type HomeDashboardProps = {
   visibleItems: Item[]
@@ -14,10 +17,19 @@ const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount 
     [visibleItems]
   )
 
+  const { totalLiters, totalVans } = React.useMemo(() => {
+    const totalLiters = visibleItems.reduce((sum, item) => {
+      if (!isItemSize(item.size)) return sum
+      return sum + getItemVolumeLiters(item.size)
+    }, 0)
+    return { totalLiters, totalVans: litersToVans(totalLiters) }
+  }, [visibleItems])
+
   return (
     <div className="flex flex-wrap gap-4">
       <ItemCountCard visibleCount={visibleItems.length} totalCount={totalCount} />
       <ItemWeightCard totalWeightKg={totalWeightKg} />
+      <ItemVolumeCard totalLiters={totalLiters} vans={totalVans} />
     </div>
   )
 }
