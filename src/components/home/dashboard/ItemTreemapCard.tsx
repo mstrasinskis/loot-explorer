@@ -108,7 +108,7 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({
                     height={nodeHeight}
                     fill={d.color}
                     opacity={d.opacity}
-                    rx={4}
+                    rx={5}
                     style={{ cursor: "pointer" }}
                     onClick={() => navigate(`/item/${d.item.id}`)}
                     onMouseEnter={(e) => {

@@ -10,6 +10,7 @@ import ItemMaterialsCard from './ItemMaterialsCard'
 import ItemTagsCard from './ItemTagsCard'
 import ItemTagsWordCloudCard from './ItemTagsWordCloudCard'
 import ItemFinancialsCard from './ItemFinancialsCard'
+import ItemSpendingByYearCard from './ItemSpendingByYearCard'
 import ItemCostPerUseCard from './ItemCostPerUseCard'
 import ItemBiggestSinksCard from './ItemBiggestSinksCard'
 import ItemHighestCostPerUseCard from './ItemHighestCostPerUseCard'
@@ -47,6 +48,7 @@ const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount,
       <ErrorBoundary><ItemTagsCard items={visibleItems} /></ErrorBoundary>
       <ErrorBoundary><ItemTagsWordCloudCard items={visibleItems} /></ErrorBoundary>
       <ErrorBoundary><ItemFinancialsCard items={visibleItems} /></ErrorBoundary>
+      <ErrorBoundary><ItemSpendingByYearCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
       <ErrorBoundary><ItemCostPerUseCard items={visibleItems} /></ErrorBoundary>
       <ErrorBoundary><ItemBiggestSinksCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
       <ErrorBoundary><ItemHighestCostPerUseCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
