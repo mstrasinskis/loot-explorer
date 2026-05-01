@@ -13,7 +13,7 @@ const HEIGHT = 280;
 const WIDTH = 620; // fallback until ResizeObserver fires
 const CARD_PADDING_TOTAL = 16 * 2;
 
-type Leaf = { item: Item; size: number; color: string };
+type Leaf = { item: Item; size: number; color: string; opacity: number };
 type RootDatum = { children: Leaf[] };
 
 type Tooltip = { item: Item; x: number; y: number };
@@ -44,13 +44,26 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({
   }, []);
 
   const root = React.useMemo(() => {
-    const leaves: Leaf[] = items
-      .filter((item) => isItemSize(item.size))
-      .map((item) => ({
+    const validItems = items.filter((item) => isItemSize(item.size))
+
+    const weightRangeBySize = new Map<string, { min: number; max: number }>()
+    for (const item of validItems) {
+      const w = item.weight ?? 0
+      const r = weightRangeBySize.get(item.size) ?? { min: w, max: w }
+      weightRangeBySize.set(item.size, { min: Math.min(r.min, w), max: Math.max(r.max, w) })
+    }
+
+    const leaves: Leaf[] = validItems.map((item) => {
+      const w = item.weight ?? 0
+      const { min, max } = weightRangeBySize.get(item.size)!
+      const opacity = max === min ? .85 : 0.35 + 0.5 * (w - min) / (max - min)
+      return {
         item,
         size: Math.sqrt(getItemVolumeLiters(item.size)),
         color: ITEM_COLOR_HEX[normalizeItemColor(item.color)],
-      }));
+        opacity,
+      }
+    });
 
     return hierarchy<RootDatum | Leaf>({ children: leaves })
       .sum((d) => ("size" in d ? d.size : 0))
@@ -93,7 +106,7 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({
                     width={nodeWidth}
                     height={nodeHeight}
                     fill={d.color}
-                    opacity={0.85}
+                    opacity={d.opacity}
                     rx={3}
                     style={{ cursor: "pointer" }}
                     onClick={() => navigate(`/item/${d.item.id}`)}
