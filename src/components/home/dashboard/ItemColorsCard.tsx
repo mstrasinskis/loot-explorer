@@ -1,7 +1,7 @@
 import React from 'react'
 import { Label, Pie, PieChart } from 'recharts'
 import type { Item } from '../../../db'
-import { type ItemColor, normalizeItemColor } from '../../../itemColor'
+import { type ItemColor, normalizeItemColor, ITEM_COLOR_HEX } from '../../../itemColor'
 import {
   ChartContainer,
   ChartTooltip,
@@ -9,30 +9,6 @@ import {
   type ChartConfig,
 } from '../../ui/chart'
 
-// Recharts needs a solid color — map each item color to a usable hex
-const CHART_COLOR: Record<ItemColor, string> = {
-  red:              '#dc2626',
-  orange:           '#ea580c',
-  yellow:           '#facc15',
-  green:            '#16a34a',
-  blue:             '#2563eb',
-  purple:           '#9333ea',
-  pink:             '#ec4899',
-  brown:            '#92400e',
-  navy:             '#1e3a8a',
-  olive:            '#4d7c0f',
-  maroon:           '#7f1d1d',
-  black:            '#0f172a',
-  white:            '#e2e8f0',
-  gray:             '#6b7280',
-  beige:            '#d6c7a1',
-  silver:           '#cbd5e1',
-  gold:             '#eab308',
-  'rose gold':      '#b76e79',
-  transparent:      '#94a3b8',
-  'black and white':'#475569',
-  multicolor:       '#a855f7',
-}
 
 type ItemColorsCardProps = {
   items: Item[]
@@ -71,7 +47,7 @@ const ItemColorsCard: React.FC<ItemColorsCardProps> = ({ items }) => {
         .filter((d) => d.color !== 'other')
         .map(({ color }) => [
           color.replace(/\s+/g, '-'),
-          { label: color.charAt(0).toUpperCase() + color.slice(1), color: CHART_COLOR[color as ItemColor] },
+          { label: color.charAt(0).toUpperCase() + color.slice(1), color: ITEM_COLOR_HEX[color as ItemColor] },
         ]),
       ['other', { label: 'Other', color: 'hsl(0, 0%, 85%)' }],
     ])

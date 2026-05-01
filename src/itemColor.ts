@@ -126,6 +126,30 @@ export const getItemColorSwatchDisplayStyle = (
   }
 }
 
+export const ITEM_COLOR_HEX: Record<ItemColor, string> = {
+  red:              '#dc2626',
+  orange:           '#ea580c',
+  yellow:           '#facc15',
+  green:            '#16a34a',
+  blue:             '#2563eb',
+  purple:           '#9333ea',
+  pink:             '#ec4899',
+  brown:            '#92400e',
+  navy:             '#1e3a8a',
+  olive:            '#4d7c0f',
+  maroon:           '#7f1d1d',
+  black:            '#0f172a',
+  white:            '#e2e8f0',
+  gray:             '#6b7280',
+  beige:            '#d6c7a1',
+  silver:           '#cbd5e1',
+  gold:             '#eab308',
+  'rose gold':      '#b76e79',
+  transparent:      '#94a3b8',
+  'black and white':'#475569',
+  multicolor:       '#a855f7',
+}
+
 export const toColorTestIdPart = (value: string): string => (
   value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 )

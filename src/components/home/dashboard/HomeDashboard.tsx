@@ -2,11 +2,13 @@ import React from 'react'
 import type { Item } from '../../../db'
 import { getItemVolumeLiters, litersToVans } from '../../../utils/itemVolume'
 import { isItemSize } from '../../../itemSize'
+import ErrorBoundary from '../../ui/ErrorBoundary'
 import ItemCountCard from './ItemCountCard'
 import ItemWeightCard from './ItemWeightCard'
 import ItemVolumeCard from './ItemVolumeCard'
 import ItemMaterialsCard from './ItemMaterialsCard'
 import ItemTagsCard from './ItemTagsCard'
+import ItemTagsWordCloudCard from './ItemTagsWordCloudCard'
 import ItemFinancialsCard from './ItemFinancialsCard'
 import ItemCostPerUseCard from './ItemCostPerUseCard'
 import ItemBiggestSinksCard from './ItemBiggestSinksCard'
@@ -37,18 +39,19 @@ const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount,
 
   return (
     <div className="flex flex-wrap gap-4">
-      <ItemCountCard visibleCount={visibleItems.length} totalCount={totalCount} />
-      <ItemWeightCard totalWeightKg={totalWeightKg} />
-      <ItemVolumeCard totalLiters={totalLiters} vans={totalVans} />
-      <ItemMaterialsCard items={visibleItems} />
-      <ItemTagsCard items={visibleItems} />
-      <ItemFinancialsCard items={visibleItems} />
-      <ItemCostPerUseCard items={visibleItems} />
-      <ItemBiggestSinksCard items={visibleItems} photoByItemId={photoByItemId} />
-      <ItemHighestCostPerUseCard items={visibleItems} photoByItemId={photoByItemId} />
-      <ItemColorsCard items={visibleItems} />
-      <ItemDeclutterCard items={visibleItems} photoByItemId={photoByItemId} />
-      <ItemSimilarityCard items={visibleItems} photoByItemId={photoByItemId} />
+      <ErrorBoundary><ItemCountCard visibleCount={visibleItems.length} totalCount={totalCount} /></ErrorBoundary>
+      <ErrorBoundary><ItemWeightCard totalWeightKg={totalWeightKg} /></ErrorBoundary>
+      <ErrorBoundary><ItemVolumeCard totalLiters={totalLiters} vans={totalVans} /></ErrorBoundary>
+      <ErrorBoundary><ItemMaterialsCard items={visibleItems} /></ErrorBoundary>
+      <ErrorBoundary><ItemTagsCard items={visibleItems} /></ErrorBoundary>
+      <ErrorBoundary><ItemTagsWordCloudCard items={visibleItems} /></ErrorBoundary>
+      <ErrorBoundary><ItemFinancialsCard items={visibleItems} /></ErrorBoundary>
+      <ErrorBoundary><ItemCostPerUseCard items={visibleItems} /></ErrorBoundary>
+      <ErrorBoundary><ItemBiggestSinksCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
+      <ErrorBoundary><ItemHighestCostPerUseCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
+      <ErrorBoundary><ItemColorsCard items={visibleItems} /></ErrorBoundary>
+      <ErrorBoundary><ItemDeclutterCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
+      <ErrorBoundary><ItemSimilarityCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
     </div>
   )
 }
