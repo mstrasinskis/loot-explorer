@@ -119,7 +119,7 @@ const ItemBiggestSinksCard: React.FC<ItemBiggestSinksCardProps> = ({ items, phot
 
   return (
     <div className="w-[300px] rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <DashboardLabel className="mt-0 mb-1 block text-center">Top 5 Money Sinks</DashboardLabel>
+      <DashboardLabel className="mt-0 mb-1 block text-center">Money Sinks</DashboardLabel>
       <ChartContainer config={CHART_CONFIG} className="h-[210px] w-full">
         <BarChart
           data={chartData}

@@ -35,7 +35,7 @@ const CustomTooltip: React.FC<{ active?: boolean; payload?: TooltipPayloadEntry[
     <div className="grid min-w-36 gap-1 rounded-xl bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-lg ring-1 ring-foreground/5">
       <span className="font-semibold">{d.name}</span>
       <span className="text-muted-foreground">
-        Cost/use: <span className="font-mono font-medium text-foreground">${d.costPerUse.toFixed(2)}</span>
+        Cost per use: <span className="font-mono font-medium text-foreground">${d.costPerUse.toFixed(2)}</span>
       </span>
     </div>
   )
@@ -105,7 +105,7 @@ const ItemHighestCostPerUseCard: React.FC<ItemHighestCostPerUseCardProps> = ({ i
 
   return (
     <div className="w-[300px] rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <DashboardLabel className="mt-0 mb-1 block text-center">Top 5 Highest Cost / Use</DashboardLabel>
+      <DashboardLabel className="mt-0 mb-1 block text-center">Highest Cost per Use</DashboardLabel>
       <ChartContainer config={CHART_CONFIG} className="h-[210px] w-full">
         <BarChart
           data={chartData}
