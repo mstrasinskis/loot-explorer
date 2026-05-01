@@ -11,7 +11,6 @@ import { DashboardLabel } from "./DashboardText";
 
 const HEIGHT = 280;
 const WIDTH = 620; // fallback until ResizeObserver fires
-const CARD_PADDING_TOTAL = 16 * 2;
 
 type Leaf = { item: Item; size: number; color: string; opacity: number };
 type RootDatum = { children: Leaf[] };
@@ -33,9 +32,11 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({
   const [size, setSize] = React.useState({ width: WIDTH, height: HEIGHT });
   const [tooltip, setTooltip] = React.useState<Tooltip | null>(null);
 
+  // Treemap resize
   React.useLayoutEffect(() => {
     const el = sizerRef.current;
     if (!el) return;
+
     const measure = () => setSize({ width: el.clientWidth, height: HEIGHT });
     measure();
     const observer = new ResizeObserver(measure);
@@ -56,7 +57,7 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({
     const leaves: Leaf[] = validItems.map((item) => {
       const w = item.weight ?? 0
       const { min, max } = weightRangeBySize.get(item.size)!
-      const opacity = max === min ? .85 : 0.35 + 0.5 * (w - min) / (max - min)
+      const opacity = max === min ? .90 : 0.4 + 0.5 * (w - min) / (max - min)
       return {
         item,
         size: Math.sqrt(getItemVolumeLiters(item.size)),
@@ -77,19 +78,19 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({
       <DashboardLabel className="mt-0 mb-2 block text-center">
         Items
       </DashboardLabel>
-      <div ref={sizerRef} style={{ position: 'relative', height: HEIGHT }}>
+      <div ref={sizerRef} style={{ position: 'relative', height: HEIGHT, overflow: 'hidden' }}>
         <svg
           ref={svgRef}
-          width={size.width - CARD_PADDING_TOTAL}
+          width={size.width}
           height={size.height}
           className="overflow-hidden rounded-lg"
           onMouseLeave={() => setTooltip(null)}
         >
           <Treemap
             root={root}
-            size={[size.width - CARD_PADDING_TOTAL, size.height]}
+            size={[size.width, size.height]}
             tile={treemapSquarify}
-            padding={2}
+            padding={3}
             round
           >
             {(treemap) =>
@@ -107,7 +108,7 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({
                     height={nodeHeight}
                     fill={d.color}
                     opacity={d.opacity}
-                    rx={3}
+                    rx={4}
                     style={{ cursor: "pointer" }}
                     onClick={() => navigate(`/item/${d.item.id}`)}
                     onMouseEnter={(e) => {
