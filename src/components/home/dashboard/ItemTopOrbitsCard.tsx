@@ -1,4 +1,5 @@
 import React from 'react'
+import { useNavigate } from 'react-router-dom'
 import { DollarSign, Weight, Maximize2, ChevronLeft, ChevronRight } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { Item } from '../../../db'
@@ -29,11 +30,12 @@ const ORBIT_PERIODS = ORBIT_RADII.map(r => +(8 * (r / ORBIT_RADII[0]) ** 1.5).to
 // === Visuals ===
 const CENTER_DIAMETER = 44      // outer disc that holds the mode icon
 const CENTER_ICON_SIZE = 20     // lucide icon size inside the disc
-const AVATAR_HALF = 12          // sm avatar = 24px → half = 12
-const RING_STROKE = 'hsl(var(--border))'
+// const AVATAR_HALF = 12          // sm avatar = 24px → half = 12
+const AVATAR_HALF = 20          // lg avatar = 40px
+const RING_STROKE = 'var(--border)'
 const RING_STROKE_WIDTH = 1
 const RING_DASH = '4 6'         // dasharray for orbit path
-const RING_OPACITY = 0.7
+const RING_OPACITY = 1//0.7
 
 // === Animation ===
 const APPEAR_DURATION_S = 0.35
@@ -190,6 +192,7 @@ type ItemTopOrbitsCardProps = {
  *      it, all rotating at the orbit's Kepler-like period.
  */
 const ItemTopOrbitsCard: React.FC<ItemTopOrbitsCardProps> = ({ items, photoByItemId }) => {
+  const navigate = useNavigate()
   const [modeIndex, setModeIndex] = React.useState(0)
 
   const orbits = React.useMemo<OrbitGroup[]>(() => {
@@ -344,7 +347,7 @@ const ItemTopOrbitsCard: React.FC<ItemTopOrbitsCardProps> = ({ items, photoByIte
                       >
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <div className="cursor-default">
+                            <div className="cursor-pointer" onClick={() => navigate(`/item/${item.id}`)}>
                               <ItemAvatar item={item} photo={photoByItemId?.get(item.id)} size="sm" />
                             </div>
                           </TooltipTrigger>
