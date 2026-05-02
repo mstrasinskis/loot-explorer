@@ -1,7 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { Treemap, hierarchy } from "@visx/hierarchy";
-import { treemapSquarify } from "@visx/hierarchy";
+import { treemapBinary } from "@visx/hierarchy";
 import type { Item } from "../../../db";
 import { isItemSize } from "../../../itemSize";
 import { getItemVolumeLiters } from "../../../utils/itemVolume";
@@ -89,7 +89,7 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({
           <Treemap
             root={root}
             size={[size.width, size.height]}
-            tile={treemapSquarify}
+            tile={treemapBinary}
             padding={3}
             round
           >
