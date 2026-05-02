@@ -48,8 +48,8 @@ const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount,
       <ErrorBoundary><ItemWeightCard totalWeightKg={totalWeightKg} /></ErrorBoundary>
       <ErrorBoundary><ItemVolumeCard totalLiters={totalLiters} vans={totalVans} /></ErrorBoundary>
       <ErrorBoundary><ItemMaterialsCard items={visibleItems} /></ErrorBoundary>
-      <ErrorBoundary><ItemTagsCard items={visibleItems} /></ErrorBoundary>
-      <ErrorBoundary><ItemTagChordCard items={visibleItems} /></ErrorBoundary>
+      {/*<ErrorBoundary><ItemTagsCard items={visibleItems} /></ErrorBoundary>*/}
+      {/*<ErrorBoundary><ItemTagChordCard items={visibleItems} /></ErrorBoundary>*/}
       <ErrorBoundary><ItemTagsWordCloudCard items={visibleItems} /></ErrorBoundary>
       <ErrorBoundary><ItemFinancialsCard items={visibleItems} /></ErrorBoundary>
       <ErrorBoundary><ItemSpendingByYearCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
@@ -61,7 +61,7 @@ const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount,
       <ErrorBoundary><ItemTreemapCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
       <ErrorBoundary><ItemDeclutterCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
       <ErrorBoundary><ItemSimilarityCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
-      <ErrorBoundary><ItemHeartPathCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
+      {/*<ErrorBoundary><ItemHeartPathCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>*/}
     </div>
   )
 }
