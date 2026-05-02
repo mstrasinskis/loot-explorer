@@ -25,13 +25,12 @@ const MAX_TOTAL_ITEMS = 12      // cap so the card doesn't get crowded
 const ORBIT_RADII = [70, 130, 190]
 
 // Kepler-like periods (T ∝ r^1.5) so inner orbits move faster than outer ones.
-const ORBIT_PERIODS = ORBIT_RADII.map(r => +(8 * (r / ORBIT_RADII[0]) ** 1.5).toFixed(1))
+const ORBIT_PERIODS = ORBIT_RADII.map(r => +(50 * (r / ORBIT_RADII[0]) ** 1.5).toFixed(1))
 
 // === Visuals ===
 const CENTER_DIAMETER = 44      // outer disc that holds the mode icon
 const CENTER_ICON_SIZE = 20     // lucide icon size inside the disc
-// const AVATAR_HALF = 12          // sm avatar = 24px → half = 12
-const AVATAR_HALF = 20          // lg avatar = 40px
+const AVATAR_HALF = 12          // sm avatar = 24px → half = 12
 const RING_STROKE = 'var(--border)'
 const RING_STROKE_WIDTH = 1
 const RING_DASH = '4 6'         // dasharray for orbit path
