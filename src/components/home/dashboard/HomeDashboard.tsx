@@ -20,6 +20,7 @@ import ItemDeclutterCard from './ItemDeclutterCard'
 import ItemSimilarityCard from './ItemSimilarityCard'
 import ItemColorsCard from './ItemColorsCard'
 import ItemTreemapCard from './ItemTreemapCard'
+import ItemHeartPathCard from './ItemHeartPathCard'
 
 type HomeDashboardProps = {
   visibleItems: Item[]
@@ -60,6 +61,7 @@ const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount,
       <ErrorBoundary><ItemTreemapCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
       <ErrorBoundary><ItemDeclutterCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
       <ErrorBoundary><ItemSimilarityCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
+      <ErrorBoundary><ItemHeartPathCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
     </div>
   )
 }
