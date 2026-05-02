@@ -22,6 +22,7 @@ import ItemColorsCard from './ItemColorsCard'
 import ItemTreemapCard from './ItemTreemapCard'
 import ItemHeartPathCard from './ItemHeartPathCard'
 import ItemTopOrbitsCard from './ItemTopOrbitsCard'
+import ItemAgeSpanCard from './ItemAgeSpanCard'
 
 type HomeDashboardProps = {
   visibleItems: Item[]
@@ -64,6 +65,7 @@ const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount,
       <ErrorBoundary><ItemSimilarityCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
       {/*<ErrorBoundary><ItemHeartPathCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>*/}
       <ErrorBoundary><ItemTopOrbitsCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
+      <ErrorBoundary><ItemAgeSpanCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
     </div>
   )
 }
