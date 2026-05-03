@@ -9,7 +9,7 @@ import ContainerBadge from "./ContainerBadge";
 type ItemAvatarProps = {
   item: Item;
   photo?: string;
-  size?: "sm" | "default" | "lg";
+  size?: "sm" | "default" | "lg" | "xl";
 };
 
 const ItemAvatar: React.FC<ItemAvatarProps> = ({ item, photo, size = "lg" }) => {
