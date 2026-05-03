@@ -19,6 +19,7 @@ import ItemHighestCostPerUseCard from './ItemHighestCostPerUseCard'
 import ItemDeclutterCard from './ItemDeclutterCard'
 import ItemSimilarityCard from './ItemSimilarityCard'
 import ItemColorsCard from './ItemColorsCard'
+import ItemColorsMaterialsCard from './ItemColorsMaterialsCard'
 import ItemTreemapCard from './ItemTreemapCard'
 import ItemHeartPathCard from './ItemHeartPathCard'
 import ItemTopOrbitsCard from './ItemTopOrbitsCard'
@@ -49,17 +50,18 @@ const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount,
       <ErrorBoundary><ItemCountCard visibleCount={visibleItems.length} totalCount={totalCount} /></ErrorBoundary>
       <ErrorBoundary><ItemWeightCard totalWeightKg={totalWeightKg} /></ErrorBoundary>
       <ErrorBoundary><ItemVolumeCard totalLiters={totalLiters} vans={totalVans} /></ErrorBoundary>
-      <ErrorBoundary><ItemMaterialsCard items={visibleItems} /></ErrorBoundary>
+      {/*<ErrorBoundary><ItemMaterialsCard items={visibleItems} /></ErrorBoundary>*/}
       {/*<ErrorBoundary><ItemTagsCard items={visibleItems} /></ErrorBoundary>*/}
       {/*<ErrorBoundary><ItemTagChordCard items={visibleItems} /></ErrorBoundary>*/}
       <ErrorBoundary><ItemTagsWordCloudCard items={visibleItems} /></ErrorBoundary>
       <ErrorBoundary><ItemFinancialsCard items={visibleItems} /></ErrorBoundary>
-      <ErrorBoundary><ItemSpendingByYearCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
+      {/*<ErrorBoundary><ItemSpendingByYearCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>*/}
       <ErrorBoundary><ItemRadialSpendCard items={visibleItems} /></ErrorBoundary>
       <ErrorBoundary><ItemCostPerUseCard items={visibleItems} /></ErrorBoundary>
       <ErrorBoundary><ItemBiggestSinksCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
       <ErrorBoundary><ItemHighestCostPerUseCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
-      <ErrorBoundary><ItemColorsCard items={visibleItems} /></ErrorBoundary>
+      {/*<ErrorBoundary><ItemColorsCard items={visibleItems} /></ErrorBoundary>*/}
+      <ErrorBoundary><ItemColorsMaterialsCard items={visibleItems} /></ErrorBoundary>
       <ErrorBoundary><ItemTreemapCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
       <ErrorBoundary><ItemDeclutterCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
       <ErrorBoundary><ItemSimilarityCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
