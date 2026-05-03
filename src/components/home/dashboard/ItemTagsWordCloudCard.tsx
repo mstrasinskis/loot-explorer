@@ -14,7 +14,7 @@ const FALLBACK_COLOR = ITEM_COLOR_HEX.gray
 
 type Word = { text: string; value: number; color: string }
 
-const randomRotation = () => Math.random() * (Math.random() > 0.5 ? 60 : -60)
+const randomRotation = () => 0 // Math.random() * (Math.random() > 0.5 ? 60 : -60)
 const fixedRandom = () => 0.5
 
 type ItemTagsWordCloudCardProps = {
@@ -77,7 +77,6 @@ const ItemTagsWordCloudCard: React.FC<ItemTagsWordCloudCardProps> = ({ items }) 
 
   return (
     <div className="flex h-full w-full flex-col rounded-2xl border border-border bg-card p-4 shadow-sm select-none">
-      <DashboardLabel className="mt-0 mb-1 block text-center">Tags</DashboardLabel>
       <div ref={sizerRef} className="relative flex-1 min-h-0 overflow-hidden">
         <svg width={size.width} height={size.height}>
           <Wordcloud

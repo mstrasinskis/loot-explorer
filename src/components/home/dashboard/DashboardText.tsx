@@ -2,7 +2,7 @@ import React from 'react'
 import { cn } from '../../../lib/utils'
 
 export const DashboardValue: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
-  <span className={cn('text-5xl font-black leading-none tracking-tight text-foreground', className)}>
+  <span className={cn('text-[32px] font-black leading-none tracking-tight text-foreground', className)}>
     {children}
   </span>
 )
