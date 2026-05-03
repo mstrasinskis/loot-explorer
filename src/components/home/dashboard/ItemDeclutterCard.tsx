@@ -36,7 +36,7 @@ const ItemDeclutterCard: React.FC<ItemDeclutterCardProps> = ({ items, photoByIte
   const next = () => setIndex(i => (i + 1) % candidates.length)
 
   return (
-    <div className="flex w-[260px] flex-col rounded-2xl border border-border bg-card shadow-sm">
+    <div className="flex h-full w-full flex-col rounded-2xl border border-border bg-card shadow-sm">
       {/* Header with nav */}
       <div className="flex items-center justify-between px-2 pt-3 pb-1">
         <button onClick={prev} className={NAV_BUTTON_CLASS}>

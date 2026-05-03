@@ -2,7 +2,13 @@ import React from 'react'
 import type { Item } from '../../../db'
 import { createCostPerUseById } from '../itemList/homeItemListUtils'
 import { DashboardValue, DashboardLabel } from './DashboardText'
-import { AspectRatio } from '../../ui/aspect-ratio'
+
+const fmt = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  notation: 'compact',
+  maximumFractionDigits: 1,
+})
 
 type ItemCostPerUseCardProps = {
   items: Item[]
@@ -18,15 +24,9 @@ const ItemCostPerUseCard: React.FC<ItemCostPerUseCardProps> = ({ items }) => {
   }, [items])
 
   return (
-    <div className="w-full max-w-[200px]">
-      <AspectRatio ratio={1}>
-        <div className="flex h-full w-full flex-col items-center justify-center rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <DashboardValue>
-            {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(avgCostPerUse)}
-          </DashboardValue>
-          <DashboardLabel>avg cost / use</DashboardLabel>
-        </div>
-      </AspectRatio>
+    <div className="flex h-full w-full flex-col items-center justify-center rounded-2xl border border-border bg-card p-4 shadow-sm">
+      <DashboardValue>{fmt.format(avgCostPerUse)}</DashboardValue>
+      <DashboardLabel>avg cost / use</DashboardLabel>
     </div>
   )
 }

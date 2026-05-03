@@ -28,18 +28,20 @@ const ItemColorCompactCard: React.FC<ItemColorCompactCardProps> = ({ items }) =>
   if (segments.length === 0) return null
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 shadow-sm" style={{ minWidth: 260 }}>
+    <div className="flex h-full w-full flex-col rounded-2xl border border-border bg-card p-4 shadow-sm">
       <DashboardLabel className="mt-0 mb-2 block">Colors</DashboardLabel>
-      <div className="flex w-full" style={{ gap: BAR_GAP, height: BAR_HEIGHT, marginTop: 28 }}>
-        {segments.map(({ key, count, pct }) => (
-          <div
-            key={key}
-            className="group/seg relative shrink-0 rounded"
-            style={{ flex: `${pct} 0 0`, background: ITEM_COLOR_HEX[key as ItemColor] ?? OTHER_COLOR, height: BAR_HEIGHT }}
-          >
-            <HoverLabel>{key} · {Math.round(pct * 100)}% ({count})</HoverLabel>
-          </div>
-        ))}
+      <div className="flex flex-1 items-center">
+        <div className="flex w-full" style={{ gap: BAR_GAP, height: BAR_HEIGHT }}>
+          {segments.map(({ key, count, pct }) => (
+            <div
+              key={key}
+              className="group/seg relative shrink-0 rounded"
+              style={{ flex: `${pct} 0 0`, background: ITEM_COLOR_HEX[key as ItemColor] ?? OTHER_COLOR, height: BAR_HEIGHT }}
+            >
+              <HoverLabel>{key} · {Math.round(pct * 100)}% ({count})</HoverLabel>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   )

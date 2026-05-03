@@ -37,9 +37,9 @@ const ItemBiggestSinksCompactCard: React.FC<ItemBiggestSinksCompactCardProps> = 
   if (top.length === 0) return null
 
   return (
-    <div className="w-[260px] rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <div className="flex h-full w-full flex-col rounded-2xl border border-border bg-card p-4 shadow-sm">
       <DashboardLabel className="mt-0 mb-3 block text-center">Money Sinks</DashboardLabel>
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-1 flex-col justify-center gap-2">
         {top.map(({ item, totalSpent }) => (
           <button
             key={item.id}

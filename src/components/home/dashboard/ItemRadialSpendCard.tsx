@@ -6,9 +6,9 @@ import { ArrowLeftIcon } from '@heroicons/react/24/outline'
 import type { Item } from '../../../db'
 import { DashboardLabel } from './DashboardText'
 
-const SIZE = 300
-const CX = SIZE / 2
-const CY = SIZE / 2
+const VIEWBOX = 300
+const CX = VIEWBOX / 2
+const CY = VIEWBOX / 2
 const INNER_R = 25
 const OUTER_R = 90
 const MIN_BAR_HEIGHT = 8
@@ -29,7 +29,7 @@ type ItemRadialSpendCardProps = {
 const ItemRadialSpendCard: React.FC<ItemRadialSpendCardProps> = ({ items }) => {
   const [selectedYear, setSelectedYear] = React.useState<number | null>(null)
   const [tooltip, setTooltip] = React.useState<Tooltip | null>(null)
-  const svgRef = React.useRef<SVGSVGElement>(null)
+  const cardRef = React.useRef<HTMLDivElement>(null)
 
   const data = React.useMemo((): Entry[] => {
     if (selectedYear === null) {
@@ -72,7 +72,7 @@ const ItemRadialSpendCard: React.FC<ItemRadialSpendCardProps> = ({ items }) => {
   })
 
   return (
-    <div className="relative w-[300px] rounded-2xl border border-border bg-card p-4 shadow-sm select-none">
+    <div ref={cardRef} className="relative flex h-full w-full flex-col rounded-2xl border border-border bg-card p-4 shadow-sm select-none">
       <div className="mb-1 flex items-center gap-2">
         {selectedYear !== null && (
           <button
@@ -87,59 +87,67 @@ const ItemRadialSpendCard: React.FC<ItemRadialSpendCardProps> = ({ items }) => {
         </DashboardLabel>
         {selectedYear !== null && <span className="w-5" />}
       </div>
-      <svg ref={svgRef} width={SIZE} height={SIZE} onMouseLeave={() => setTooltip(null)}>
-        <Group top={CY} left={CX}>
-          {/* Baseline ring */}
-          <circle r={INNER_R} fill="none" stroke="hsl(var(--border))" strokeWidth={1} />
+      <div className="flex flex-1 items-center justify-center min-h-0">
+        <svg
+          width="100%"
+          height="100%"
+          viewBox={`0 0 ${VIEWBOX} ${VIEWBOX}`}
+          preserveAspectRatio="xMidYMid meet"
+          onMouseLeave={() => setTooltip(null)}
+        >
+          <Group top={CY} left={CX}>
+            {/* Baseline ring */}
+            <circle r={INNER_R} fill="none" stroke="hsl(var(--border))" strokeWidth={1} />
 
-          {data.map((entry) => {
-            const startAngle = angularScale(entry.key) ?? 0
-            const endAngle = startAngle + angularScale.bandwidth()
-            const midAngle = (startAngle + endAngle) / 2 - Math.PI / 2
-            const outerR = radialScale(entry.total)
-            const lx = LABEL_R * Math.cos(midAngle)
-            const ly = LABEL_R * Math.sin(midAngle)
-            const anchor = Math.cos(midAngle) > 0.1 ? 'start' : Math.cos(midAngle) < -0.1 ? 'end' : 'middle'
+            {data.map((entry) => {
+              const startAngle = angularScale(entry.key) ?? 0
+              const endAngle = startAngle + angularScale.bandwidth()
+              const midAngle = (startAngle + endAngle) / 2 - Math.PI / 2
+              const outerR = radialScale(entry.total)
+              const lx = LABEL_R * Math.cos(midAngle)
+              const ly = LABEL_R * Math.sin(midAngle)
+              const anchor = Math.cos(midAngle) > 0.1 ? 'start' : Math.cos(midAngle) < -0.1 ? 'end' : 'middle'
 
-            return (
-              <g key={entry.key}>
-                <Arc
-                  innerRadius={INNER_R}
-                  outerRadius={entry.total > 0 ? outerR : INNER_R + 1}
-                  startAngle={startAngle}
-                  endAngle={endAngle}
-                  fill={BAR_COLOR}
-                  opacity={entry.total > 0 ? 0.85 : 0.15}
-                  cornerRadius={2}
-                  style={{ cursor: entry.total > 0 && selectedYear === null ? 'pointer' : 'default' }}
-                  onClick={() => {
-                    if (selectedYear === null && entry.total > 0) {
-                      setSelectedYear(Number(entry.key))
-                      setTooltip(null)
-                    }
-                  }}
-                  onMouseEnter={(e) => {
-                    if (entry.total === 0) return
-                    const cardRect = svgRef.current!.closest('.relative')!.getBoundingClientRect()
-                    setTooltip({ label: entry.label, total: entry.total, x: e.clientX - cardRect.left, y: e.clientY - cardRect.top })
-                  }}
-                />
-                <text
-                  x={lx}
-                  y={ly}
-                  textAnchor={anchor}
-                  dominantBaseline="middle"
-                  fontSize={9}
-                  fill="hsl(var(--muted-foreground))"
-                  style={{ pointerEvents: 'none' }}
-                >
-                  {entry.label}
-                </text>
-              </g>
-            )
-          })}
-        </Group>
-      </svg>
+              return (
+                <g key={entry.key}>
+                  <Arc
+                    innerRadius={INNER_R}
+                    outerRadius={entry.total > 0 ? outerR : INNER_R + 1}
+                    startAngle={startAngle}
+                    endAngle={endAngle}
+                    fill={BAR_COLOR}
+                    opacity={entry.total > 0 ? 0.85 : 0.15}
+                    cornerRadius={2}
+                    style={{ cursor: entry.total > 0 && selectedYear === null ? 'pointer' : 'default' }}
+                    onClick={() => {
+                      if (selectedYear === null && entry.total > 0) {
+                        setSelectedYear(Number(entry.key))
+                        setTooltip(null)
+                      }
+                    }}
+                    onMouseEnter={(e) => {
+                      if (entry.total === 0) return
+                      const cardRect = cardRef.current!.getBoundingClientRect()
+                      setTooltip({ label: entry.label, total: entry.total, x: e.clientX - cardRect.left, y: e.clientY - cardRect.top })
+                    }}
+                  />
+                  <text
+                    x={lx}
+                    y={ly}
+                    textAnchor={anchor}
+                    dominantBaseline="middle"
+                    fontSize={9}
+                    fill="hsl(var(--muted-foreground))"
+                    style={{ pointerEvents: 'none' }}
+                  >
+                    {entry.label}
+                  </text>
+                </g>
+              )
+            })}
+          </Group>
+        </svg>
+      </div>
       {tooltip && (
         <div
           className="pointer-events-none absolute z-10 grid gap-0.5 rounded-xl bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-lg ring-1 ring-foreground/5"

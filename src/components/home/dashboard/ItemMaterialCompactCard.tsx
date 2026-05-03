@@ -2,7 +2,7 @@ import React from 'react'
 import type { Item } from '../../../db'
 import ItemMaterialIcon from '../../item/ItemMaterialIcon'
 import { DashboardLabel } from './DashboardText'
-import { BAR_HEIGHT, BAR_GAP, MIN_OPACITY, toOpacity, HoverLabel } from './compactBarUtils'
+import { BAR_HEIGHT, BAR_GAP, toOpacity, HoverLabel } from './compactBarUtils'
 
 const MATERIAL_THRESHOLD = 0.10
 
@@ -44,21 +44,23 @@ const ItemMaterialCompactCard: React.FC<ItemMaterialCompactCardProps> = ({ items
   const maxPct = segments[0]?.pct ?? 0
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 shadow-sm" style={{ minWidth: 260 }}>
+    <div className="flex h-full w-full flex-col rounded-2xl border border-border bg-card p-4 shadow-sm">
       <DashboardLabel className="mt-0 mb-2 block">Materials</DashboardLabel>
-      <div className="flex w-full" style={{ gap: BAR_GAP, height: BAR_HEIGHT, marginTop: 28 }}>
-        {segments.map(({ key, count, pct, isOther }) => (
-          <div
-            key={key}
-            className="group/seg relative shrink-0 rounded"
-            style={{ flex: `${pct} 0 0`, height: BAR_HEIGHT, background: `rgba(0,0,0,${toOpacity(pct, maxPct)})` }}
-          >
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <ItemMaterialIcon material={isOther ? 'mixed' : key} size={14} color="white" />
+      <div className="flex flex-1 items-center">
+        <div className="flex w-full" style={{ gap: BAR_GAP, height: BAR_HEIGHT }}>
+          {segments.map(({ key, count, pct, isOther }) => (
+            <div
+              key={key}
+              className="group/seg relative shrink-0 rounded"
+              style={{ flex: `${pct} 0 0`, height: BAR_HEIGHT, background: `rgba(0,0,0,${toOpacity(pct, maxPct)})` }}
+            >
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <ItemMaterialIcon material={isOther ? 'mixed' : key} size={14} color="white" />
+              </div>
+              <HoverLabel>{isOther ? 'Other' : key} · {Math.round(pct * 100)}% ({count})</HoverLabel>
             </div>
-            <HoverLabel>{isOther ? 'Other' : key} · {Math.round(pct * 100)}% ({count})</HoverLabel>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </div>
   )

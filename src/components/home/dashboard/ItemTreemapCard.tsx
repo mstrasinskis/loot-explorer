@@ -9,8 +9,8 @@ import { normalizeItemColor, ITEM_COLOR_HEX } from "../../../itemColor";
 import ItemAvatar from "../../item/ItemAvatar";
 import { DashboardLabel } from "./DashboardText";
 
-const HEIGHT = 280;
-const WIDTH = 620; // fallback until ResizeObserver fires
+const FALLBACK_WIDTH = 620;
+const FALLBACK_HEIGHT = 280;
 
 type Leaf = { item: Item; size: number; color: string; opacity: number };
 type RootDatum = { children: Leaf[] };
@@ -27,17 +27,16 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({
   photoByItemId,
 }) => {
   const navigate = useNavigate();
+  const cardRef = React.useRef<HTMLDivElement>(null);
   const sizerRef = React.useRef<HTMLDivElement>(null);
-  const svgRef = React.useRef<SVGSVGElement>(null);
-  const [size, setSize] = React.useState({ width: WIDTH, height: HEIGHT });
+  const [size, setSize] = React.useState({ width: FALLBACK_WIDTH, height: FALLBACK_HEIGHT });
   const [tooltip, setTooltip] = React.useState<Tooltip | null>(null);
 
-  // Treemap resize
   React.useLayoutEffect(() => {
     const el = sizerRef.current;
     if (!el) return;
 
-    const measure = () => setSize({ width: el.clientWidth, height: HEIGHT });
+    const measure = () => setSize({ width: el.clientWidth, height: el.clientHeight });
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
@@ -74,13 +73,12 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({
   if (items.length === 0) return null;
 
   return (
-    <div className="relative w-full rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <div ref={cardRef} className="relative flex h-full w-full flex-col rounded-2xl border border-border bg-card p-4 shadow-sm">
       <DashboardLabel className="mt-0 mb-2 block text-center">
         Items
       </DashboardLabel>
-      <div ref={sizerRef} style={{ position: 'relative', height: HEIGHT, overflow: 'hidden' }}>
+      <div ref={sizerRef} className="relative flex-1 min-h-0 overflow-hidden">
         <svg
-          ref={svgRef}
           width={size.width}
           height={size.height}
           className="overflow-hidden rounded-lg"
@@ -112,9 +110,7 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({
                     style={{ cursor: "pointer" }}
                     onClick={() => navigate(`/item/${d.item.id}`)}
                     onMouseEnter={(e) => {
-                      const cardRect = svgRef
-                        .current!.closest(".rounded-2xl")!
-                        .getBoundingClientRect();
+                      const cardRect = cardRef.current!.getBoundingClientRect();
                       setTooltip({
                         item: d.item,
                         x: e.clientX - cardRect.left,

@@ -1,32 +1,19 @@
 import React from 'react'
 import type { Item } from '../../../db'
-import { getItemVolumeLiters, litersToVans } from '../../../utils/itemVolume'
-import { isItemSize } from '../../../itemSize'
 import ErrorBoundary from '../../ui/ErrorBoundary'
 import ItemCountCard from './ItemCountCard'
 import ItemWeightCard from './ItemWeightCard'
-import ItemVolumeCard from './ItemVolumeCard'
-import ItemMaterialsCard from './ItemMaterialsCard'
-import ItemTagsCard from './ItemTagsCard'
-import ItemTagChordCard from './ItemTagChordCard'
-import ItemTagsWordCloudCard from './ItemTagsWordCloudCard'
-import ItemFinancialsCard from './ItemFinancialsCard'
-import ItemSpendingByYearCard from './ItemSpendingByYearCard'
-import ItemRadialSpendCard from './ItemRadialSpendCard'
-import ItemCostPerUseCard from './ItemCostPerUseCard'
-import ItemBiggestSinksCard from './ItemBiggestSinksCard'
-import ItemHighestCostPerUseCard from './ItemHighestCostPerUseCard'
-import ItemBiggestSinksCompactCard from './ItemBiggestSinksCompactCard'
-import ItemDeclutterCard from './ItemDeclutterCard'
-import ItemSimilarityCard from './ItemSimilarityCard'
-import ItemColorsCard from './ItemColorsCard'
 import ItemColorCompactCard from './ItemColorCompactCard'
 import ItemMaterialCompactCard from './ItemMaterialCompactCard'
-import ItemTreemapCard from './ItemTreemapCard'
-import ItemHeartPathCard from './ItemHeartPathCard'
-import ItemTopOrbitsCard from './ItemTopOrbitsCard'
-import ItemAgeSpanCard from './ItemAgeSpanCard'
 import ItemTotalPriceCard from './ItemTotalPriceCard'
+import ItemRadialSpendCard from './ItemRadialSpendCard'
+import ItemHighestCostPerUseCard from './ItemHighestCostPerUseCard'
+import ItemCostPerUseCard from './ItemCostPerUseCard'
+import ItemDeclutterCard from './ItemDeclutterCard'
+import ItemBiggestSinksCompactCard from './ItemBiggestSinksCompactCard'
+import ItemSimilarityCard from './ItemSimilarityCard'
+import ItemTagsWordCloudCard from './ItemTagsWordCloudCard'
+import ItemTreemapCard from './ItemTreemapCard'
 
 type HomeDashboardProps = {
   visibleItems: Item[]
@@ -40,31 +27,47 @@ const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount,
     [visibleItems]
   )
 
-  const { totalLiters, totalVans } = React.useMemo(() => {
-    const totalLiters = visibleItems.reduce((sum, item) => {
-      if (!isItemSize(item.size)) return sum
-      return sum + getItemVolumeLiters(item.size)
-    }, 0)
-    return { totalLiters, totalVans: litersToVans(totalLiters) }
-  }, [visibleItems])
-
   return (
-    <div className="flex flex-wrap gap-4">
-      <ErrorBoundary><ItemCountCard visibleCount={visibleItems.length} totalCount={totalCount} /></ErrorBoundary>
-      <ErrorBoundary><ItemWeightCard totalWeightKg={totalWeightKg} /></ErrorBoundary>
-      <ErrorBoundary><ItemCostPerUseCard items={visibleItems} /></ErrorBoundary>
-      <ErrorBoundary><ItemTotalPriceCard items={visibleItems} /></ErrorBoundary>
-      <ErrorBoundary><ItemTagsWordCloudCard items={visibleItems} /></ErrorBoundary>
-      <ErrorBoundary><ItemRadialSpendCard items={visibleItems} /></ErrorBoundary>
-      <ErrorBoundary><ItemHighestCostPerUseCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
-      <ErrorBoundary><ItemBiggestSinksCompactCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
-      <ErrorBoundary><ItemColorCompactCard items={visibleItems} /></ErrorBoundary>
-      <ErrorBoundary><ItemMaterialCompactCard items={visibleItems} /></ErrorBoundary>
-      <ErrorBoundary><ItemTreemapCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
-      <ErrorBoundary><ItemDeclutterCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
-      <ErrorBoundary><ItemSimilarityCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
-      <ErrorBoundary><ItemTopOrbitsCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
-      <ErrorBoundary><ItemAgeSpanCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:grid-flow-row-dense lg:grid-cols-6 lg:grid-rows-5 lg:aspect-[6/5]">
+      <div className="lg:col-start-1 lg:row-start-1">
+        <ErrorBoundary><ItemCountCard visibleCount={visibleItems.length} totalCount={totalCount} /></ErrorBoundary>
+      </div>
+      <div className="lg:col-start-2 lg:row-start-1">
+        <ErrorBoundary><ItemWeightCard totalWeightKg={totalWeightKg} /></ErrorBoundary>
+      </div>
+      <div className="md:col-span-2 lg:col-start-3 lg:row-start-1 lg:col-span-2">
+        <ErrorBoundary><ItemColorCompactCard items={visibleItems} /></ErrorBoundary>
+      </div>
+      <div className="md:col-span-2 lg:col-start-5 lg:row-start-1 lg:col-span-2">
+        <ErrorBoundary><ItemMaterialCompactCard items={visibleItems} /></ErrorBoundary>
+      </div>
+      <div className="lg:col-start-1 lg:row-start-2">
+        <ErrorBoundary><ItemTotalPriceCard items={visibleItems} /></ErrorBoundary>
+      </div>
+      <div className="md:col-span-2 lg:col-start-2 lg:row-start-2 lg:col-span-4 lg:row-span-3">
+        <ErrorBoundary><ItemRadialSpendCard items={visibleItems} /></ErrorBoundary>
+      </div>
+      <div className="lg:col-start-6 lg:row-start-2 lg:row-span-2">
+        <ErrorBoundary><ItemHighestCostPerUseCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
+      </div>
+      <div className="lg:col-start-1 lg:row-start-3">
+        <ErrorBoundary><ItemCostPerUseCard items={visibleItems} /></ErrorBoundary>
+      </div>
+      <div className="lg:col-start-1 lg:row-start-4">
+        <ErrorBoundary><ItemDeclutterCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
+      </div>
+      <div className="lg:col-start-6 lg:row-start-4 lg:row-span-2">
+        <ErrorBoundary><ItemBiggestSinksCompactCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
+      </div>
+      <div className="lg:col-start-1 lg:row-start-5">
+        <ErrorBoundary><ItemSimilarityCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
+      </div>
+      <div className="md:col-span-2 lg:col-start-2 lg:row-start-5 lg:col-span-2">
+        <ErrorBoundary><ItemTagsWordCloudCard items={visibleItems} /></ErrorBoundary>
+      </div>
+      <div className="md:col-span-2 lg:col-start-4 lg:row-start-5 lg:col-span-2">
+        <ErrorBoundary><ItemTreemapCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
+      </div>
     </div>
   )
 }
