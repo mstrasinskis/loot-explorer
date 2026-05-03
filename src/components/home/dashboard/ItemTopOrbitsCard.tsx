@@ -21,7 +21,7 @@ const ORBIT_SLICES = [3, 5, 7] as const
 const MAX_TOTAL_ITEMS = ORBIT_SLICES.reduce((a, b) => a + b, 0)
 
 // Orbit radii from innermost (best) → outermost (worst).
-const ORBIT_RADII = [70, 130, 190]
+const ORBIT_RADII = [Math.round(AREA_W / 8), Math.round(AREA_W / 4), Math.round(AREA_W / 2.5)]
 
 // Kepler-like periods (T ∝ r^1.5) so inner orbits move faster than outer ones.
 const ORBIT_PERIODS = ORBIT_RADII.map(r => +(50 * (r / ORBIT_RADII[0]) ** 1.5).toFixed(1))
