@@ -50,7 +50,7 @@ const ItemSimilarityCard: React.FC<ItemSimilarityCardProps> = ({ items, photoByI
           <ChevronLeft className="size-4" />
         </button>
         <DashboardLabel className="mt-0">
-          Duplicates {safeIndex + 1} / {groups.length}
+          Similar Items {safeIndex + 1} / {groups.length}
         </DashboardLabel>
         <button onClick={next} className={NAV_BUTTON_CLASS}>
           <ChevronRight className="size-4" />

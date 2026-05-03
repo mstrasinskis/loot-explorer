@@ -22,7 +22,7 @@ const ItemCostPerUseCard: React.FC<ItemCostPerUseCardProps> = ({ items }) => {
       <AspectRatio ratio={1}>
         <div className="flex h-full w-full flex-col items-center justify-center rounded-2xl border border-border bg-card p-4 shadow-sm">
           <DashboardValue>
-            ${avgCostPerUse.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(avgCostPerUse)}
           </DashboardValue>
           <DashboardLabel>avg cost / use</DashboardLabel>
         </div>

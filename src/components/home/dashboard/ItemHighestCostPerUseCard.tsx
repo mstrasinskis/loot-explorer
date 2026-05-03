@@ -11,7 +11,7 @@ import {
 import { DashboardLabel } from './DashboardText'
 
 const AVATAR_R = 12
-const BAR_COLOR = 'hsl(172, 66%, 42%)'
+const BAR_COLOR = 'hsl(var(--foreground))'
 
 type CostEntry = {
   id: string

@@ -11,7 +11,7 @@ import {
 import { DashboardLabel } from './DashboardText'
 
 const AVATAR_R = 12
-const BAR_COLOR = 'hsl(38, 92%, 50%)'
+const BAR_COLOR = 'hsl(var(--foreground))'
 
 type SinkEntry = {
   id: string
