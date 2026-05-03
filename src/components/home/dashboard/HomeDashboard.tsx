@@ -24,6 +24,7 @@ import ItemTreemapCard from './ItemTreemapCard'
 import ItemHeartPathCard from './ItemHeartPathCard'
 import ItemTopOrbitsCard from './ItemTopOrbitsCard'
 import ItemAgeSpanCard from './ItemAgeSpanCard'
+import ItemTotalPriceCard from './ItemTotalPriceCard'
 
 type HomeDashboardProps = {
   visibleItems: Item[]
@@ -49,11 +50,12 @@ const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount,
     <div className="flex flex-wrap gap-4">
       <ErrorBoundary><ItemCountCard visibleCount={visibleItems.length} totalCount={totalCount} /></ErrorBoundary>
       <ErrorBoundary><ItemWeightCard totalWeightKg={totalWeightKg} /></ErrorBoundary>
-      <ErrorBoundary><ItemVolumeCard totalLiters={totalLiters} vans={totalVans} /></ErrorBoundary>
+      {/*<ErrorBoundary><ItemVolumeCard totalLiters={totalLiters} vans={totalVans} /></ErrorBoundary>*/}
       {/*<ErrorBoundary><ItemMaterialsCard items={visibleItems} /></ErrorBoundary>*/}
       {/*<ErrorBoundary><ItemTagsCard items={visibleItems} /></ErrorBoundary>*/}
       {/*<ErrorBoundary><ItemTagChordCard items={visibleItems} /></ErrorBoundary>*/}
       <ErrorBoundary><ItemTagsWordCloudCard items={visibleItems} /></ErrorBoundary>
+      <ErrorBoundary><ItemTotalPriceCard items={visibleItems} /></ErrorBoundary>
       <ErrorBoundary><ItemFinancialsCard items={visibleItems} /></ErrorBoundary>
       {/*<ErrorBoundary><ItemSpendingByYearCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>*/}
       <ErrorBoundary><ItemRadialSpendCard items={visibleItems} /></ErrorBoundary>
