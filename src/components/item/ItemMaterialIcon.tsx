@@ -3,7 +3,7 @@ import {
   Amphora,
   Balloon,
   CirclePile,
-  FlaskConical,
+  Hexagon,
   InspectionPanel,
   MirrorRectangular,
   Shapes,
@@ -26,7 +26,7 @@ const MATERIAL_ICON_MAP: Record<string, React.FC<LucideProps>> = {
   paper: StickyNote,
   plastic: CirclePile,
   rubber: Balloon,
-  synthetic: FlaskConical,
+  synthetic: Hexagon,
   wood: Trees,
   wool: Spool,
 }
