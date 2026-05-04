@@ -177,11 +177,13 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
               size="sm"
               className="rounded-4xl border border-border overflow-hidden"
             >
-              <ToggleGroupItem value="dashboard" aria-label="Dashboard view" className="rounded-none border-0 border-r border-border px-3">
+              <ToggleGroupItem value="dashboard" aria-label="Dashboard view" className="rounded-none border-0 border-r border-border px-3 gap-1.5">
                 <LayoutDashboard className="size-4" />
+                <span className="hidden md:inline text-xs font-semibold">Dashboard</span>
               </ToggleGroupItem>
-              <ToggleGroupItem value="table" aria-label="Table view" className="rounded-none border-0 px-3">
+              <ToggleGroupItem value="table" aria-label="Table view" className="rounded-none border-0 px-3 gap-1.5">
                 <Table2 className="size-4" />
+                <span className="hidden md:inline text-xs font-semibold">Table</span>
               </ToggleGroupItem>
             </ToggleGroup>
 
