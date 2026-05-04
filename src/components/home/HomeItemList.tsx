@@ -13,7 +13,6 @@ import HomeItemTable from './itemList/HomeItemTable'
 import HomeDashboard from './dashboard/HomeDashboard'
 import HomeSearchBar from './itemList/HomeSearchBar'
 import { useAppDialog } from '../../hooks/useAppDialog'
-import { isItemOwnerMe } from '../../itemOwner'
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group'
 import {
   createCostPerUseById,

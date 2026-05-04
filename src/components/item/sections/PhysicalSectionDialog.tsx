@@ -1,0 +1,133 @@
+import React from 'react'
+import type { Item } from '../../../db'
+import { saveItemWithPhoto } from '../../../itemStore'
+import { isItemColor } from '../../../itemColor'
+import { useAppDialog } from '../../../hooks/useAppDialog'
+import {
+  DEFAULT_ITEM_COLOR,
+  DEFAULT_ITEM_SIZE,
+  ITEM_MATERIALS,
+  ITEM_SIZES,
+  ITEM_SIZE_OPTIONS,
+  type ItemColor,
+  type ItemMaterial,
+  type ItemSize,
+} from '../itemFormSchema'
+import ColorDotSelector from '../ColorDotSelector'
+import ItemMaterialSelectField from '../ItemMaterialSelectField'
+import { SelectField } from '../../fields/SelectField'
+import { TextField } from '../../fields/TextField'
+import { Button } from '../../ui/button'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog'
+
+type PhysicalSectionDialogProps = {
+  open: boolean
+  onClose: () => void
+  item: Item
+  photo: string
+}
+
+type Draft = {
+  size: ItemSize
+  weight: string
+  color: ItemColor
+  material: ItemMaterial
+}
+
+const isItemMaterial = (value: string): value is ItemMaterial =>
+  (ITEM_MATERIALS as readonly string[]).includes(value)
+
+const isItemSize = (value: string): value is ItemSize =>
+  (ITEM_SIZES as readonly string[]).includes(value)
+
+const buildDraft = (item: Item): Draft => ({
+  size: isItemSize(item.size) ? item.size : DEFAULT_ITEM_SIZE,
+  weight: item.weight?.toString() ?? '',
+  color: isItemColor(item.color) ? item.color : DEFAULT_ITEM_COLOR,
+  material: isItemMaterial(item.material) ? item.material : 'mixed',
+})
+
+const PhysicalSectionDialog: React.FC<PhysicalSectionDialogProps> = ({ open, onClose, item, photo }) => {
+  const { dialogNode, showAlert } = useAppDialog()
+  const [draft, setDraft] = React.useState<Draft>(() => buildDraft(item))
+  const [isSaving, setIsSaving] = React.useState(false)
+
+  React.useEffect(() => {
+    if (open) setDraft(buildDraft(item))
+  }, [open, item])
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault()
+    try {
+      setIsSaving(true)
+      await saveItemWithPhoto({
+        ...item,
+        size: draft.size,
+        weight: parseFloat(draft.weight) || undefined,
+        color: draft.color,
+        material: draft.material,
+      }, photo)
+      onClose()
+    } catch (error) {
+      console.error('Update error:', error)
+      void showAlert({
+        title: 'Update failed',
+        message: 'The item could not be updated. Please try again.',
+        variant: 'danger',
+      })
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose() }}>
+      <DialogContent aria-describedby={undefined} data-test-id="item-physical-edit-dialog" className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Edit physical attributes</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSave} className="space-y-4">
+          <SelectField
+            label="Size"
+            value={draft.size}
+            onChange={(size) => setDraft((d) => ({ ...d, size }))}
+            options={ITEM_SIZE_OPTIONS}
+            placeholder="Select an approximate size..."
+            testId="item-physical-edit-size-select"
+          />
+          <TextField
+            label="Weight (kg)"
+            type="number"
+            step="0.01"
+            value={draft.weight}
+            onChange={(weight) => setDraft((d) => ({ ...d, weight }))}
+            testId="item-physical-edit-weight-input"
+          />
+          <ColorDotSelector
+            label="Color"
+            value={draft.color}
+            onChange={(color) => setDraft((d) => ({ ...d, color }))}
+            testIdPrefix="item-physical-edit"
+          />
+          <ItemMaterialSelectField
+            label="Material"
+            value={draft.material}
+            onChange={(material) => setDraft((d) => ({ ...d, material }))}
+            testId="item-physical-edit-material-select"
+          />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
+              Cancel
+            </Button>
+            <Button type="submit" data-test-id="item-physical-edit-save-button" disabled={isSaving}>
+              Save
+            </Button>
+          </DialogFooter>
+        </form>
+        {dialogNode}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export default PhysicalSectionDialog

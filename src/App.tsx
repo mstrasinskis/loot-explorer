@@ -6,7 +6,6 @@ import Settings from './components/settings/Settings'
 import AddItemForm from './components/item/AddItemForm'
 import CapturePreview from './components/capture/CapturePreview'
 import ItemDetail from './components/item/ItemDetail'
-import EditItem from './components/item/EditItem'
 import HomeItemList from './components/home/HomeItemList'
 import AppHeader from './components/app/AppHeader'
 import BackLinkButton from './components/app/BackLinkButton'
@@ -184,7 +183,6 @@ function App() {
           <Route path="/add-item" element={<AddItemWrapper />} />
           <Route path="/capture" element={<CapturePreview />} />
           <Route path="/item/:id" element={<ItemDetailWrapper />} />
-          <Route path="/edit/:id" element={<EditItemWrapper />} />
         </Routes>
       </Router>
     </QueryClientProvider>
@@ -213,18 +211,7 @@ const AddItemWrapper = () => (
 const ItemDetailWrapper = () => (
   <div className="theme-page min-h-screen">
     <AppHeader />
-    <div className="p-4 md:p-8">
-      <ItemDetail />
-    </div>
-  </div>
-)
-
-const EditItemWrapper = () => (
-  <div className="theme-page min-h-screen">
-    <AppHeader />
-    <div className="p-4 md:p-8">
-      <EditItem />
-    </div>
+    <ItemDetail />
   </div>
 )
 
