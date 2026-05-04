@@ -1,7 +1,6 @@
 import React from 'react'
 import { LayoutDashboard, Table2 } from 'lucide-react'
-import { ChartPieIcon } from '@heroicons/react/24/outline'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { ItemPhoto } from '../../db'
 import { useHomeFiltersStore, useUserStore } from '../../store'
@@ -15,7 +14,6 @@ import HomeDashboard from './dashboard/HomeDashboard'
 import HomeSearchBar from './itemList/HomeSearchBar'
 import { useAppDialog } from '../../hooks/useAppDialog'
 import { isItemOwnerMe } from '../../itemOwner'
-import { Button } from '../ui/button'
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group'
 import {
   createCostPerUseById,
@@ -165,16 +163,6 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
               <span className="theme-muted-text">{visibleItemsLabel}</span>{' '}
               <span data-test-id="item-count-display">{visibleItemsCount}/{totalItemsCount}</span>
             </span>
-            <Button asChild variant="outline" size="icon">
-              <Link
-                to="/statistics"
-                data-test-id="item-statistics-link"
-                aria-label="View item statistics"
-                title="View item statistics"
-              >
-                <ChartPieIcon className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </Button>
           </div>
 
           <div className="flex items-center gap-2">
