@@ -13,7 +13,6 @@ import HomeItemCard from './itemList/HomeItemCard'
 import HomeItemTable from './itemList/HomeItemTable'
 import HomeDashboard from './dashboard/HomeDashboard'
 import HomeSearchBar from './itemList/HomeSearchBar'
-import HomeSortControls from './itemList/HomeSortControls'
 import { useAppDialog } from '../../hooks/useAppDialog'
 import { isItemOwnerMe } from '../../itemOwner'
 import { Button } from '../ui/button'
@@ -25,7 +24,6 @@ import {
   filterHomeItemsBySearch,
   getVisibleItemsLabel,
   parseSearchQuery,
-  sortHomeItems,
 } from './itemList/homeItemListUtils'
 
 type HomeItemListProps = {
@@ -65,10 +63,6 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
   } = useHomeFiltersStore()
   const homeItemViewMode = useUserStore((state) => state.homeItemViewMode)
   const setHomeItemViewMode = useUserStore((state) => state.setHomeItemViewMode)
-  const sortCriterion = useUserStore((state) => state.homeSortCriterion)
-  const sortDirection = useUserStore((state) => state.homeSortDirection)
-  const setSortCriterion = useUserStore((state) => state.setHomeSortCriterion)
-  const setSortDirection = useUserStore((state) => state.setHomeSortDirection)
   const resolvedHomeItemViewMode = React.useMemo(
     () => resolveHomeItemViewMode(homeItemViewMode),
     [homeItemViewMode]
@@ -139,10 +133,6 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
     return createCostPerUseById(searchFilteredItems)
   }, [searchFilteredItems])
 
-  const sortedItems = React.useMemo(() => {
-    return sortHomeItems(searchFilteredItems, monthlyCostById, costPerUseById, sortCriterion, sortDirection)
-  }, [searchFilteredItems, monthlyCostById, costPerUseById, sortCriterion, sortDirection])
-
   return (
     <section data-test-id="home-item-list" data-home-view-mode={resolvedHomeItemViewMode}>
       <nav
@@ -207,25 +197,19 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
               </ToggleGroupItem>
             </ToggleGroup>
 
-            <HomeSortControls
-              sortCriterion={sortCriterion}
-              sortDirection={sortDirection}
-              onSortCriterionChange={setSortCriterion}
-              onSortDirectionChange={setSortDirection}
-            />
           </div>
         </div>
 
         {resolvedHomeItemViewMode === 'table' ? (
           <HomeItemTable
-            items={sortedItems}
+            items={searchFilteredItems}
             photoByItemId={photoByItemId}
             costPerUseById={costPerUseById}
             onOpen={(id) => navigate(`/item/${id}`)}
           />
         ) : resolvedHomeItemViewMode === 'dashboard' ? (
           <HomeDashboard
-            visibleItems={sortedItems}
+            visibleItems={searchFilteredItems}
             totalCount={totalItemsCount}
             photoByItemId={photoByItemId}
           />
@@ -234,7 +218,7 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
             ? 'grid grid-cols-6 sm:grid-cols-12 md:grid-cols-16 lg:grid-cols-20 gap-2'
             : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4'
           }>
-            {sortedItems.map((item) => (
+            {searchFilteredItems.map((item) => (
               <HomeItemCard
                 key={item.id}
                 item={item}

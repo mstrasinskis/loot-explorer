@@ -1,8 +1,9 @@
-import type React from "react";
+import React from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { getAnnualUsageFrequencyLabel } from "../../../annualUsageFrequency";
 import type { Item } from "../../../db";
 import { formatItemPurchasePrice } from "../../../itemPresent";
-import { getItemSizeDisplayName } from "../../../itemSize";
+import { isItemSize, getItemSizeDisplayName } from "../../../itemSize";
 import { normalizeAnnualUpkeep } from "../../../utils/itemCostUtils";
 import ItemAvatar from "../../item/ItemAvatar";
 import ItemTagChip from "../../item/ItemTagChip";
@@ -15,6 +16,75 @@ import {
   TableRow,
 } from "../../ui/table";
 import { formatItemAge } from "./homeItemListUtils";
+
+type SortKey = "name" | "tags" | "frequency" | "age" | "price" | "costPerUse" | "size" | "weight";
+type SortDir = "asc" | "desc";
+
+const SIZE_RANK: Record<string, number> = { XS: 1, S: 2, M: 3, L: 4, XL: 5 };
+
+function sortItems(
+  items: Item[],
+  costPerUseById: ReadonlyMap<string, number>,
+  key: SortKey,
+  dir: SortDir,
+): Item[] {
+  const mul = dir === "asc" ? 1 : -1;
+  return [...items].sort((a, b) => {
+    let diff = 0;
+    switch (key) {
+      case "name":
+        diff = a.name.localeCompare(b.name);
+        break;
+      case "tags":
+        diff = a.tags.join(",").localeCompare(b.tags.join(","));
+        break;
+      case "frequency":
+        diff = (a.annualUsageFrequency ?? 0) - (b.annualUsageFrequency ?? 0);
+        break;
+      case "age":
+        diff = (a.purchaseDate ?? 0) - (b.purchaseDate ?? 0);
+        break;
+      case "price":
+        diff = (a.purchasePrice ?? 0) - (b.purchasePrice ?? 0);
+        break;
+      case "costPerUse":
+        diff = (costPerUseById.get(a.id) ?? 0) - (costPerUseById.get(b.id) ?? 0);
+        break;
+      case "size":
+        diff = (isItemSize(a.size) ? SIZE_RANK[a.size] : 0) - (isItemSize(b.size) ? SIZE_RANK[b.size] : 0);
+        break;
+      case "weight":
+        diff = (a.weight ?? 0) - (b.weight ?? 0);
+        break;
+    }
+    return diff * mul;
+  });
+}
+
+type SortableHeadProps = {
+  sortKey: SortKey;
+  current: SortKey | null;
+  dir: SortDir;
+  onSort: (key: SortKey) => void;
+  children: React.ReactNode;
+  className?: string;
+};
+
+function SortableHead({ sortKey, current, dir, onSort, children, className }: SortableHeadProps) {
+  const active = current === sortKey;
+  const Icon = active ? (dir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
+  return (
+    <TableHead className={className}>
+      <button
+        className="flex items-center gap-1 whitespace-nowrap hover:text-foreground transition-colors"
+        onClick={() => onSort(sortKey)}
+      >
+        {children}
+        <Icon className={`size-3 shrink-0 ${active ? "text-foreground" : "text-muted-foreground/50"}`} />
+      </button>
+    </TableHead>
+  );
+}
 
 type HomeItemTableProps = {
   items: Item[];
@@ -29,24 +99,38 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
   costPerUseById,
   onOpen,
 }) => {
+  const [sortKey, setSortKey] = React.useState<SortKey | null>(null);
+  const [sortDir, setSortDir] = React.useState<SortDir>("asc");
+
+  const handleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDir("asc");
+    }
+  };
+
+  const sortedItems = sortKey ? sortItems(items, costPerUseById, sortKey, sortDir) : items;
+
   return (
     <Table>
       <TableHeader>
         <TableRow>
           <TableHead className="w-12" />
-          <TableHead>Name</TableHead>
+          <SortableHead sortKey="name" current={sortKey} dir={sortDir} onSort={handleSort}>Name</SortableHead>
           <TableHead>Description</TableHead>
-          <TableHead>Tags</TableHead>
-          <TableHead>Usage Frequency</TableHead>
-          <TableHead>Age</TableHead>
-          <TableHead>Price</TableHead>
-          <TableHead>Cost / Use</TableHead>
-          <TableHead>Size</TableHead>
-          <TableHead>Weight</TableHead>
+          <SortableHead sortKey="tags" current={sortKey} dir={sortDir} onSort={handleSort}>Tags</SortableHead>
+          <SortableHead sortKey="frequency" current={sortKey} dir={sortDir} onSort={handleSort}>Usage Frequency</SortableHead>
+          <SortableHead sortKey="age" current={sortKey} dir={sortDir} onSort={handleSort}>Age</SortableHead>
+          <SortableHead sortKey="price" current={sortKey} dir={sortDir} onSort={handleSort}>Price</SortableHead>
+          <SortableHead sortKey="costPerUse" current={sortKey} dir={sortDir} onSort={handleSort}>Cost / Use</SortableHead>
+          <SortableHead sortKey="size" current={sortKey} dir={sortDir} onSort={handleSort}>Size</SortableHead>
+          <SortableHead sortKey="weight" current={sortKey} dir={sortDir} onSort={handleSort}>Weight</SortableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {items.map((item) => {
+        {sortedItems.map((item) => {
           const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);
           const priceLabel = formatItemPurchasePrice(
             item.purchasePrice || 0,
