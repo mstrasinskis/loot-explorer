@@ -1,4 +1,5 @@
 import React from 'react'
+import { LayoutDashboard, Table2 } from 'lucide-react'
 import { ChartPieIcon } from '@heroicons/react/24/outline'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -198,17 +199,11 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
               size="sm"
               className="rounded-4xl border border-border overflow-hidden"
             >
-              <ToggleGroupItem value="compact" aria-label="Compact view" className="rounded-none border-0 border-r border-border px-3 text-xs font-semibold">
-                Compact
+              <ToggleGroupItem value="dashboard" aria-label="Dashboard view" className="rounded-none border-0 border-r border-border px-3">
+                <LayoutDashboard className="size-4" />
               </ToggleGroupItem>
-              <ToggleGroupItem value="standard" aria-label="Standard view" className="rounded-none border-0 border-r border-border px-3 text-xs font-semibold">
-                Standard
-              </ToggleGroupItem>
-              <ToggleGroupItem value="dashboard" aria-label="Dashboard view" className="rounded-none border-0 border-r border-border px-3 text-xs font-semibold">
-                Dashboard
-              </ToggleGroupItem>
-              <ToggleGroupItem value="table" aria-label="Table view" className="rounded-none border-0 px-3 text-xs font-semibold">
-                Table
+              <ToggleGroupItem value="table" aria-label="Table view" className="rounded-none border-0 px-3">
+                <Table2 className="size-4" />
               </ToggleGroupItem>
             </ToggleGroup>
 
