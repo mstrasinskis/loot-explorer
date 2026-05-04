@@ -24,11 +24,7 @@ import {
   parseSearchQuery,
 } from './itemList/homeItemListUtils'
 
-type HomeItemListProps = {
-  headerActions?: React.ReactNode
-}
-
-const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
+const HomeItemList: React.FC = () => {
   const navigate = useNavigate()
   const { dialogNode, showConfirm } = useAppDialog()
   const items = useLiveQuery(() => getAllItems())
@@ -133,30 +129,12 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
 
   return (
     <section data-test-id="home-item-list" data-home-view-mode={resolvedHomeItemViewMode}>
-      <nav
-        data-test-id="home-header-block"
-        className="w-full overflow-visible border-b border-slate-200 bg-white/95 shadow-sm dark:border-slate-800 dark:bg-slate-900/95"
-      >
-        <div className="mx-auto max-w-6xl px-4 py-3 md:px-8">
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-            <div aria-hidden="true" />
-            <h1 className="theme-heading text-center text-2xl font-black tracking-tight md:text-3xl">
-              Saccus
-            </h1>
-            <div className="flex min-w-0 justify-end">
-              {headerActions}
-            </div>
-          </div>
-
-          <div className="mt-3 flex items-stretch gap-3">
-            <HomeSearchBar value={searchQuery} onChange={setSearchQuery} onClear={() => setSearchQuery('')} />
-
-            <HomeFiltersBox items={sourceItems} visibleItems={searchFilteredItems} />
-          </div>
+      <div className="mx-auto max-w-6xl space-y-4 px-4 pt-6 md:px-8">
+        <div className="flex items-stretch gap-3">
+          <HomeSearchBar value={searchQuery} onChange={setSearchQuery} onClear={() => setSearchQuery('')} />
+          <HomeFiltersBox items={sourceItems} visibleItems={searchFilteredItems} />
         </div>
-      </nav>
 
-      <div className="mx-auto max-w-6xl space-y-6 px-4 pt-6 md:px-8">
         <div className="flex items-center justify-between gap-3 px-1">
           <div className="flex items-center gap-2">
             <span data-test-id="filters-summary" className="theme-subtle-text text-sm font-medium">

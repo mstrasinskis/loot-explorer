@@ -1,20 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom'
-import { ArrowUpIcon, CameraIcon, Cog6ToothIcon, ComputerDesktopIcon, MoonIcon, PencilSquareIcon, PlusIcon, SunIcon } from '@heroicons/react/24/outline'
+import { ArrowUpIcon, CameraIcon, PencilSquareIcon, PlusIcon } from '@heroicons/react/24/outline'
 import Settings from './components/settings/Settings'
 import AddItemForm from './components/item/AddItemForm'
 import CapturePreview from './components/capture/CapturePreview'
 import ItemDetail from './components/item/ItemDetail'
 import EditItem from './components/item/EditItem'
 import HomeItemList from './components/home/HomeItemList'
+import AppHeader from './components/app/AppHeader'
 import BackLinkButton from './components/app/BackLinkButton'
 import { useAppDialog } from './hooks/useAppDialog'
 import { useCamera } from './hooks/useCamera'
 import { useNetworkStatus } from './hooks/useNetworkStatus'
 import { useThemeController } from './hooks/useThemeController'
-import { useUserStore } from './store'
-import type { ThemeMode } from './themeMode'
 import { fileToDataUrl, resizeImage } from './utils/imageUtils'
 import { Button } from './components/ui/button'
 
@@ -22,32 +21,12 @@ const queryClient = new QueryClient()
 const TOP_OFFSET_TO_SHOW_CONTROLS = 24
 const SCROLL_TOP_BUTTON_THRESHOLD = 320
 const ADD_MENU_AUTO_COLLAPSE_MS = 10_000
-const HOME_THEME_MODE_ORDER: ThemeMode[] = ['system', 'light', 'dark']
-const HOME_THEME_MODE_LABEL_BY_VALUE: Record<ThemeMode, string> = {
-  system: 'System',
-  light: 'Light',
-  dark: 'Dark',
-}
-
-const ThemeModeIcon = ({ themeMode }: { themeMode: ThemeMode }) => {
-  if (themeMode === 'light') {
-    return <SunIcon className="h-4 w-4" aria-hidden="true" />
-  }
-
-  if (themeMode === 'dark') {
-    return <MoonIcon className="h-4 w-4" aria-hidden="true" />
-  }
-
-  return <ComputerDesktopIcon className="h-4 w-4" aria-hidden="true" />
-}
 
 const Home = () => {
   const navigate = useNavigate()
   const { capturePhoto } = useCamera()
   const { dialogNode, showAlert } = useAppDialog()
   const isOnline = useNetworkStatus()
-  const themeMode = useUserStore((state) => state.themeMode)
-  const setThemeMode = useUserStore((state) => state.setThemeMode)
   const [isBottomBarVisible, setIsBottomBarVisible] = useState(true)
   const [isScrollTopButtonVisible, setIsScrollTopButtonVisible] = useState(false)
   const [isAddMenuExpanded, setIsAddMenuExpanded] = useState(false)
@@ -113,40 +92,11 @@ const Home = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const handleCycleThemeMode = () => {
-    const currentThemeModeIndex = HOME_THEME_MODE_ORDER.indexOf(themeMode)
-    const nextThemeModeIndex = (currentThemeModeIndex + 1) % HOME_THEME_MODE_ORDER.length
-    setThemeMode(HOME_THEME_MODE_ORDER[nextThemeModeIndex])
-  }
-
-  const headerActions = (
-    <div className="flex items-center gap-2">
-      <Button type="button"
-        onClick={handleCycleThemeMode}
-        data-test-id="home-theme-switcher"
-        aria-label={`Theme: ${HOME_THEME_MODE_LABEL_BY_VALUE[themeMode]}. Click to switch theme.`}
-        title={`Theme: ${HOME_THEME_MODE_LABEL_BY_VALUE[themeMode]}`}
-        variant="outline">
-        <ThemeModeIcon themeMode={themeMode} />
-      </Button>
-      <Button asChild
-        variant="outline" size="icon">
-        <Link
-          data-test-id="settings-link"
-          to="/settings"
-          title="Settings"
-          aria-label="Settings"
-        >
-          <Cog6ToothIcon className="h-5 w-5" aria-hidden="true" />
-        </Link>
-      </Button>
-    </div>
-  )
-
   return (
     <div data-test-id="home-main-block" className="theme-page min-h-screen pb-24">
+      <AppHeader />
       <main>
-        <HomeItemList headerActions={headerActions} />
+        <HomeItemList />
       </main>
 
       <div
@@ -242,8 +192,9 @@ function App() {
 }
 
 const SettingsWrapper = () => (
-  <div className="theme-page min-h-screen p-4 md:p-8">
-    <div className="max-w-4xl mx-auto space-y-8">
+  <div className="theme-page min-h-screen">
+    <AppHeader />
+    <div className="max-w-4xl mx-auto space-y-8 p-4 md:p-8">
       <BackLinkButton to="/" testId="settings-back-home-link" />
       <Settings />
     </div>
@@ -251,22 +202,29 @@ const SettingsWrapper = () => (
 )
 
 const AddItemWrapper = () => (
-  <div className="theme-page min-h-screen p-4 md:p-8">
-    <div className="max-w-4xl mx-auto">
+  <div className="theme-page min-h-screen">
+    <AppHeader />
+    <div className="max-w-4xl mx-auto p-4 md:p-8">
       <AddItemForm />
     </div>
   </div>
 )
 
 const ItemDetailWrapper = () => (
-  <div className="theme-page min-h-screen p-4 md:p-8">
-    <ItemDetail />
+  <div className="theme-page min-h-screen">
+    <AppHeader />
+    <div className="p-4 md:p-8">
+      <ItemDetail />
+    </div>
   </div>
 )
 
 const EditItemWrapper = () => (
-  <div className="theme-page min-h-screen p-4 md:p-8">
-    <EditItem />
+  <div className="theme-page min-h-screen">
+    <AppHeader />
+    <div className="p-4 md:p-8">
+      <EditItem />
+    </div>
   </div>
 )
 
