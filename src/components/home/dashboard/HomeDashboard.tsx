@@ -33,21 +33,20 @@ const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount,
       <div className="lg:col-start-1 lg:col-span-3 lg:row-start-1">
         <ErrorBoundary><ItemCountCard visibleCount={visibleItems.length} totalCount={totalCount} /></ErrorBoundary>
       </div>
-      <div className="lg:col-start-4 lg:col-span-4 lg:row-start-1">
-        {/*<ErrorBoundary><ItemColorCompactCard items={visibleItems} /></ErrorBoundary>*/}
-        <ErrorBoundary><ItemTagsWordCloudCard items={visibleItems} /></ErrorBoundary>
-      </div>
-      <div className="md:col-span-2 lg:col-start-8 lg:row-start-1 lg:col-span-2">
-        <ErrorBoundary><ItemWeightCard totalWeightKg={totalWeightKg} /></ErrorBoundary>
-      </div>
-      <div className="md:col-span-2 lg:col-start-10 lg:row-start-1 lg:col-span-3">
-        <ErrorBoundary><ItemMaterialCompactCard items={visibleItems} /></ErrorBoundary>
-      </div>
       <div className="lg:col-start-1 lg:col-span-3 lg:row-start-2">
         <ErrorBoundary><ItemTotalPriceCard items={visibleItems} /></ErrorBoundary>
       </div>
-      <div className="md:col-span-2 lg:col-start-4 lg:row-start-2 lg:col-span-6 lg:row-span-3">
+      <div className="lg:col-start-1 lg:col-span-3 lg:row-start-3">
+        <ErrorBoundary><ItemCostPerUseCard items={visibleItems} /></ErrorBoundary>
+      </div>
+      <div className="lg:col-start-8 lg:row-start-1 lg:col-span-2">
+        <ErrorBoundary><ItemWeightCard totalWeightKg={totalWeightKg} /></ErrorBoundary>
+      </div>
+      <div className="lg:col-start-4 lg:row-start-2 lg:col-span-6 lg:row-span-3">
         <ErrorBoundary><ItemRadialSpendCard items={visibleItems} /></ErrorBoundary>
+      </div>
+      <div className="lg:col-start-1 lg:col-span-3 lg:row-start-4 lg:row-span-2">
+        <ErrorBoundary><ItemHighestCostPerUseCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
       </div>
       <div className="lg:col-start-10 lg:col-span-3 lg:row-start-2 lg:row-span-2">
         <ErrorBoundary><ItemDeclutterCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
@@ -55,16 +54,16 @@ const HomeDashboard: React.FC<HomeDashboardProps> = ({ visibleItems, totalCount,
       <div className="lg:col-start-10 lg:col-span-3 lg:row-start-4 lg:row-span-1">
         <ErrorBoundary><ItemSimilarityCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
       </div>
-      <div className="lg:col-start-1 lg:col-span-3 lg:row-start-3">
-        <ErrorBoundary><ItemCostPerUseCard items={visibleItems} /></ErrorBoundary>
-      </div>
-      <div className="lg:col-start-1 lg:col-span-3 lg:row-start-4 lg:row-span-2">
-        <ErrorBoundary><ItemHighestCostPerUseCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
-      </div>
-      <div className="md:col-span-2 lg:col-start-4 lg:row-start-5 lg:col-span-5">
+      <div className="lg:col-start-4 lg:row-start-5 lg:col-span-5">
         <ErrorBoundary><ItemAgeSpanCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
       </div>
-      <div className="md:col-span-2 lg:col-start-9 lg:row-start-5 lg:col-span-4">
+      <div className="lg:col-start-10 lg:row-start-1 lg:col-span-3">
+        <ErrorBoundary><ItemMaterialCompactCard items={visibleItems} /></ErrorBoundary>
+      </div>
+      <div className="lg:col-start-4 lg:col-span-4 lg:row-start-1">
+        <ErrorBoundary><ItemTagsWordCloudCard items={visibleItems} /></ErrorBoundary>
+      </div>
+      <div className="lg:col-start-9 lg:row-start-5 lg:col-span-4">
         <ErrorBoundary><ItemTreemapCard items={visibleItems} photoByItemId={photoByItemId} /></ErrorBoundary>
       </div>
     </div>
