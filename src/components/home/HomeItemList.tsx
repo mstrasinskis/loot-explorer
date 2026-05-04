@@ -15,7 +15,6 @@ import HomeSearchBar from './itemList/HomeSearchBar'
 import HomeSortControls from './itemList/HomeSortControls'
 import { useAppDialog } from '../../hooks/useAppDialog'
 import { isItemOwnerMe } from '../../itemOwner'
-import { BooleanToggleField } from '../fields/BooleanToggleField'
 import { Button } from '../ui/button'
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group'
 import {
@@ -69,7 +68,6 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
   const sortDirection = useUserStore((state) => state.homeSortDirection)
   const setSortCriterion = useUserStore((state) => state.setHomeSortCriterion)
   const setSortDirection = useUserStore((state) => state.setHomeSortDirection)
-  const [isOnlyMyStuffEnabled, setIsOnlyMyStuffEnabled] = React.useState(false)
   const resolvedHomeItemViewMode = React.useMemo(
     () => resolveHomeItemViewMode(homeItemViewMode),
     [homeItemViewMode]
@@ -117,17 +115,6 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
     )
   }, [items, deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes])
 
-  const shouldShowOnlyMyStuffToggle = React.useMemo(() => {
-    return sourceItems.some((item) => !isItemOwnerMe(item.owner))
-  }, [sourceItems])
-
-  const ownerFilteredItems = React.useMemo(() => {
-    if (!isOnlyMyStuffEnabled) {
-      return filteredItems
-    }
-
-    return filteredItems.filter((item) => isItemOwnerMe(item.owner))
-  }, [filteredItems, isOnlyMyStuffEnabled])
 
   const parsedSearchQuery = React.useMemo(
     () => parseSearchQuery(searchQuery),
@@ -135,8 +122,8 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
   )
 
   const searchFilteredItems = React.useMemo(() => {
-    return filterHomeItemsBySearch(ownerFilteredItems, parsedSearchQuery)
-  }, [ownerFilteredItems, parsedSearchQuery])
+    return filterHomeItemsBySearch(filteredItems, parsedSearchQuery)
+  }, [filteredItems, parsedSearchQuery])
 
   const totalItemsCount = sourceItems.length
   const visibleItemsCount = searchFilteredItems.length
@@ -200,23 +187,6 @@ const HomeItemList: React.FC<HomeItemListProps> = ({ headerActions }) => {
           </div>
 
           <div className="flex items-center gap-2">
-            {shouldShowOnlyMyStuffToggle && (
-              <div
-                className={`rounded-full border px-3 py-1.5 ${
-                  isOnlyMyStuffEnabled
-                    ? 'border-blue-300 bg-blue-100 text-blue-900 dark:border-blue-700 dark:bg-blue-950/70 dark:text-blue-100'
-                    : 'border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
-                }`}
-              >
-                <BooleanToggleField
-                  value={isOnlyMyStuffEnabled}
-                  onChange={setIsOnlyMyStuffEnabled}
-                  testId="home-only-my-stuff-toggle"
-                  ariaLabel="Only mine"
-                  labelContent={<span className="text-[10px] font-bold uppercase tracking-[0.18em]">Only mine</span>}
-                />
-              </div>
-            )}
             <ToggleGroup
               type="single"
               data-test-id="home-view-mode-toggle"
