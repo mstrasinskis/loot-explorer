@@ -46,7 +46,7 @@ const ItemBiggestSinksCompactCard: React.FC<ItemBiggestSinksCompactCardProps> = 
             className="flex items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-accent"
             onClick={() => navigate(`/item/${item.id}`)}
           >
-            <ItemAvatar item={item} photo={photoByItemId.get(item.id)} size="default" />
+            <ItemAvatar item={item} photo={photoByItemId.get(item.id)} />
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm font-medium text-foreground">{item.name}</span>
               <span className="text-xs text-muted-foreground">{fmt.format(totalSpent)} total</span>
