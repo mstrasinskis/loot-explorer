@@ -2,7 +2,7 @@ import React from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { PauseCircleIcon, XMarkIcon } from '@heroicons/react/24/solid'
-import { ArrowUturnLeftIcon, ArrowUturnRightIcon, PencilIcon, PhotoIcon } from '@heroicons/react/24/outline'
+import { ArrowUturnLeftIcon, ArrowUturnRightIcon, ChevronLeftIcon, ChevronRightIcon, PencilIcon, PhotoIcon } from '@heroicons/react/24/outline'
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency'
 import { calculateCostPerUse, calculateMonthlyOwnershipCost, normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
 import { formatItemAge } from '../../utils/itemAgeUtils'
@@ -13,7 +13,9 @@ import ItemTagChip from './ItemTagChip'
 import ItemWeightChip from './ItemWeightChip'
 import PresentBadge from './PresentBadge'
 import ContainerBadge from './ContainerBadge'
-import { deleteItemWithPhoto, getItemById, getItemPhoto, saveItemWithPhoto, updateItemUsageHistory } from '../../itemStore'
+import { deleteItemWithPhoto, getAllItems, getItemById, getItemPhoto, saveItemWithPhoto, updateItemUsageHistory } from '../../itemStore'
+import { useHomeFiltersStore } from '../../store'
+import { filterHomeItems, filterHomeItemsBySearch, parseSearchQuery } from '../home/itemList/homeItemListUtils'
 import { formatItemPurchasePrice } from '../../itemPresent'
 import { isItemOwnerMe } from '../../itemOwner'
 import { appendUsageHistoryEntry, isUsagePaused, type UsageHistoryEventType } from '../../usageHistory'
@@ -61,7 +63,30 @@ const ItemDetail: React.FC = () => {
   const navigate = useNavigate()
   const item = useLiveQuery(async () => getItemById(id || ''), [id])
   const itemPhoto = useLiveQuery(async () => (await getItemPhoto(id || ''))?.photo ?? null, [id])
+  const allItems = useLiveQuery(() => getAllItems(), [])
+  const { searchQuery, deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes } = useHomeFiltersStore()
   const { capturePhoto } = useCamera()
+
+  const visibleItems = React.useMemo(() => {
+    if (!allItems) return []
+    const filtered = filterHomeItems(allItems, deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes)
+    return filterHomeItemsBySearch(filtered, parseSearchQuery(searchQuery))
+  }, [allItems, deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes, searchQuery])
+
+  const currentIndex = React.useMemo(() => visibleItems.findIndex((i) => i.id === id), [visibleItems, id])
+  const canNavigateBetweenItems = currentIndex !== -1 && visibleItems.length > 1
+
+  const goToPrevItem = React.useCallback(() => {
+    if (!canNavigateBetweenItems) return
+    const prev = (currentIndex - 1 + visibleItems.length) % visibleItems.length
+    navigate(`/item/${visibleItems[prev].id}`)
+  }, [canNavigateBetweenItems, currentIndex, visibleItems, navigate])
+
+  const goToNextItem = React.useCallback(() => {
+    if (!canNavigateBetweenItems) return
+    const next = (currentIndex + 1) % visibleItems.length
+    navigate(`/item/${visibleItems[next].id}`)
+  }, [canNavigateBetweenItems, currentIndex, visibleItems, navigate])
   const { dialogNode, showAlert, showConfirm } = useAppDialog()
 
   const [openSection, setOpenSection] = React.useState<SectionId | null>(null)
@@ -187,6 +212,29 @@ const ItemDetail: React.FC = () => {
 
   return (
     <div data-test-id="item-detail-page">
+      {canNavigateBetweenItems && (
+        <>
+          <button
+            type="button"
+            onClick={goToPrevItem}
+            data-test-id="item-detail-prev-button"
+            aria-label="Previous item"
+            className="fixed left-3 top-1/2 z-30 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-lg transition-colors hover:bg-accent md:left-6"
+          >
+            <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={goToNextItem}
+            data-test-id="item-detail-next-button"
+            aria-label="Next item"
+            className="fixed right-3 top-1/2 z-30 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-lg transition-colors hover:bg-accent md:right-6"
+          >
+            <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </>
+      )}
+
       {/* Basic */}
       <Section testId="item-detail-section-basic">
         <SectionHeader title="Basic" onEdit={() => setOpenSection('basic')} editTestId="item-detail-edit-basic-button" />
@@ -377,73 +425,72 @@ const ItemDetail: React.FC = () => {
                 <XMarkIcon className="h-6 w-6" aria-hidden="true" />
               </Button>
             </div>
-            <div className="overflow-hidden rounded-[2rem] border border-white/10 bg-slate-950/70 shadow-2xl">
-              <div className="relative flex min-h-[320px] items-center justify-center p-4 md:min-h-[420px] md:p-8">
-                {hasDraftPhoto ? (
-                  <img
-                    data-test-id="item-detail-photo-modal-image"
-                    src={photoDraft}
-                    alt={item.name}
-                    className="max-h-[70vh] w-full object-contain"
-                  />
-                ) : (
-                  <div
-                    data-test-id="item-detail-photo-modal-empty"
-                    className="flex flex-col items-center justify-center gap-4 text-center text-slate-300"
-                  >
-                    <PhotoIcon className="h-20 w-20" aria-hidden="true" />
-                    <div className="space-y-2">
-                      <p className="text-lg font-black uppercase tracking-[0.24em]">No photo yet</p>
-                      <p className="text-sm font-medium text-slate-400">Capture one below.</p>
-                    </div>
+            <div className="relative flex min-h-[320px] items-center justify-center p-4 md:min-h-[420px] md:p-8">
+              {hasDraftPhoto ? (
+                <img
+                  data-test-id="item-detail-photo-modal-image"
+                  src={photoDraft}
+                  alt={item.name}
+                  className="max-h-[70vh] w-full object-contain"
+                />
+              ) : (
+                <div
+                  data-test-id="item-detail-photo-modal-empty"
+                  className="flex flex-col items-center justify-center gap-4 text-center text-slate-300"
+                >
+                  <PhotoIcon className="h-20 w-20" aria-hidden="true" />
+                  <div className="space-y-2">
+                    <p className="text-lg font-black uppercase tracking-[0.24em]">No photo yet</p>
+                    <p className="text-sm font-medium text-slate-400">Capture one below.</p>
                   </div>
-                )}
-                {(isProcessingPhoto || isSavingPhoto) && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-slate-950/45 backdrop-blur-sm">
-                    <div className="h-10 w-10 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-col gap-4 border-t border-white/10 bg-white/10 p-4 backdrop-blur-sm md:flex-row md:items-center md:justify-between">
-                <div className="flex flex-wrap gap-3">
-                  <Button
-                    type="button"
-                    data-test-id="item-detail-photo-modal-capture-button"
-                    onClick={() => { void handleCapturePhoto() }}
-                    disabled={isProcessingPhoto || isSavingPhoto}
-                  >
-                    {hasDraftPhoto ? 'Replace Photo' : 'Add Photo'}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    data-test-id="item-detail-photo-modal-rotate-left-button"
-                    onClick={() => { void handleRotatePhoto(-1) }}
-                    disabled={!hasDraftPhoto || isProcessingPhoto || isSavingPhoto}
-                  >
-                    <ArrowUturnLeftIcon className="h-5 w-5" aria-hidden="true" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    data-test-id="item-detail-photo-modal-rotate-right-button"
-                    onClick={() => { void handleRotatePhoto(1) }}
-                    disabled={!hasDraftPhoto || isProcessingPhoto || isSavingPhoto}
-                  >
-                    <ArrowUturnRightIcon className="h-5 w-5" aria-hidden="true" />
-                  </Button>
                 </div>
+              )}
+              {(isProcessingPhoto || isSavingPhoto) && (
+                <div className="absolute inset-0 flex items-center justify-center bg-slate-950/45 backdrop-blur-sm">
+                  <div className="h-10 w-10 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-4 border-t border-white/10 bg-white/10 p-4 backdrop-blur-sm md:flex-row md:items-center md:justify-between">
+              <div className="flex flex-wrap gap-3">
                 <Button
                   type="button"
-                  data-test-id="item-detail-photo-modal-save-button"
-                  onClick={() => { void handleSavePhoto() }}
-                  disabled={!hasPhotoChanges || isProcessingPhoto || isSavingPhoto}
+                  data-test-id="item-detail-photo-modal-capture-button"
+                  onClick={() => { void handleCapturePhoto() }}
+                  disabled={isProcessingPhoto || isSavingPhoto}
                 >
-                  Save Photo
+                  {hasDraftPhoto ? 'Replace Photo' : 'Add Photo'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-test-id="item-detail-photo-modal-rotate-left-button"
+                  onClick={() => { void handleRotatePhoto(-1) }}
+                  disabled={!hasDraftPhoto || isProcessingPhoto || isSavingPhoto}
+                >
+                  <ArrowUturnLeftIcon className="h-5 w-5" aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-test-id="item-detail-photo-modal-rotate-right-button"
+                  onClick={() => { void handleRotatePhoto(1) }}
+                  disabled={!hasDraftPhoto || isProcessingPhoto || isSavingPhoto}
+                >
+                  <ArrowUturnRightIcon className="h-5 w-5" aria-hidden="true" />
                 </Button>
               </div>
+              <Button
+                type="button"
+                data-test-id="item-detail-photo-modal-save-button"
+                onClick={() => { void handleSavePhoto() }}
+                disabled={!hasPhotoChanges || isProcessingPhoto || isSavingPhoto}
+              >
+                Save Photo
+              </Button>
             </div>
+
           </div>
         </DialogContent>
       </Dialog>
