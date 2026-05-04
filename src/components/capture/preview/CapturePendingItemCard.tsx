@@ -174,7 +174,7 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
             </div>
             {!item.ignored && (
               <div className="theme-subtle-text flex flex-wrap gap-2 text-[10px] font-bold uppercase">
-                <ItemSizeChip size={item.size} />
+                <ItemSizeChip itemSize={item.size} />
                 {item.material && <ItemMaterialChip material={item.material} />}
                 <ItemWeightChip weight={item.weight} />
                 <ItemDetailChip label={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} />

@@ -88,7 +88,7 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
                 {item.tags.map((tag) => (
                   <ItemTagChip key={tag} tag={tag} />
                 ))}
-                <ItemSizeChip size={item.size} testId={`item-size-${item.id}`} />
+                <ItemSizeChip itemSize={item.size} testId={`item-size-${item.id}`} />
                 {item.material && <ItemMaterialChip material={item.material} />}
                 <ItemWeightChip weight={item.weight} testId={`item-weight-${item.id}`} />
                 <ItemDetailChip

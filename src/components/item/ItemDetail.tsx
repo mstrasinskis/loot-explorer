@@ -54,7 +54,7 @@ const SectionHeader: React.FC<{ title: string; onEdit?: () => void; editTestId?:
 const Field: React.FC<{ label: string; value: string; testId: string; capitalize?: boolean }> = ({ label, value, testId, capitalize = true }) => (
   <div className="space-y-1">
     <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">{label}</span>
-    <p data-test-id={testId} className={`theme-heading font-bold ${capitalize ? 'capitalize' : ''}`}>{value || 'N/A'}</p>
+    <p data-test-id={testId} className={`theme-heading font-bold md:text-2xl ${capitalize ? 'capitalize' : ''}`}>{value || 'N/A'}</p>
   </div>
 )
 
@@ -240,7 +240,7 @@ const ItemDetail: React.FC = () => {
         <SectionHeader title="Basic" onEdit={() => setOpenSection('basic')} editTestId="item-detail-edit-basic-button" />
 
         <div className="col-span-12 flex justify-center md:col-span-4 md:justify-start">
-          <div className="relative aspect-square w-full max-w-[320px]">
+          <div className="relative aspect-square w-full max-w-[220px]">
             <Button
               type="button"
               data-test-id="item-detail-photo-button"
@@ -277,7 +277,6 @@ const ItemDetail: React.FC = () => {
 
         <div className="col-span-12 flex flex-col gap-4 md:col-span-8">
           <div className="flex items-center gap-3">
-            <ColorSwatch color={item.color} testId="item-detail-color" className="h-5 w-5 shrink-0" />
             <h1 data-test-id="item-detail-name" className="theme-heading min-w-0 text-3xl font-black leading-tight tracking-tight md:text-4xl">
               {item.name}
             </h1>
@@ -290,7 +289,7 @@ const ItemDetail: React.FC = () => {
           {item.tags.length > 0 && (
             <div data-test-id="item-detail-tags" className="flex flex-wrap gap-2">
               {item.tags.map((tag) => (
-                <ItemTagChip key={tag} tag={tag} />
+                <ItemTagChip key={tag} tag={tag} size="xl" />
               ))}
             </div>
           )}
@@ -305,17 +304,23 @@ const ItemDetail: React.FC = () => {
       <Section alt testId="item-detail-section-cost">
         <SectionHeader title="Cost & Usage" onEdit={() => setOpenSection('cost')} editTestId="item-detail-edit-cost-button" />
 
-        <div className="col-span-6 md:col-span-3">
-          <Field label="Estimated Price (USD)" value={formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)} testId="item-detail-price" capitalize={false} />
-        </div>
-        <div className="col-span-6 md:col-span-3">
-          <Field label="Annual Upkeep" value={`$${annualUpkeep.toFixed(2)}/yr`} testId="item-detail-annual-upkeep" capitalize={false} />
-        </div>
-        <div className="col-span-6 md:col-span-3">
-          <Field label="Usage Frequency" value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} testId="item-detail-annual-usage-frequency" />
-        </div>
-        <div className="col-span-6 md:col-span-3">
-          <Field label="Status" value={item.isPresent ? 'Present' : 'Owned'} testId="item-detail-present-status" />
+        <div className="col-span-12 md:col-start-5 md:col-span-8 grid grid-cols-2 gap-4">
+          <div>
+            <Field label="Estimated Price (USD)" value={formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)} testId="item-detail-price" capitalize={false} />
+          </div>
+          {annualUpkeep > 0 && (
+            <div>
+              <Field label="Annual Upkeep" value={`$${annualUpkeep.toFixed(2)}/yr`} testId="item-detail-annual-upkeep" capitalize={false} />
+            </div>
+          )}
+          <div>
+            <Field label="Usage Frequency" value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} testId="item-detail-annual-usage-frequency" />
+          </div>
+          {item.isPresent && (
+            <div>
+              <Field label="Status" value="Present" testId="item-detail-present-status" />
+            </div>
+          )}
         </div>
       </Section>
 
@@ -323,14 +328,26 @@ const ItemDetail: React.FC = () => {
       <Section testId="item-detail-section-physical">
         <SectionHeader title="Physical" onEdit={() => setOpenSection('physical')} editTestId="item-detail-edit-physical-button" />
 
-        <div className="col-span-12 flex flex-wrap gap-2 md:col-span-6">
-          <ItemSizeChip size={item.size} testId="item-detail-size" />
-          {item.material && <ItemMaterialChip material={item.material} testId="item-detail-material" />}
-          <ItemWeightChip weight={item.weight} testId="item-detail-weight" />
-        </div>
-        <div className="col-span-12 flex items-center gap-3 md:col-span-6">
-          <ColorSwatch color={item.color} className="h-6 w-6 shrink-0" />
-          <span data-test-id="item-detail-color-name" className="theme-heading font-bold capitalize">{item.color || 'N/A'}</span>
+        <div className="col-span-12 md:col-start-5 md:col-span-8 grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="flex flex-col gap-y-2">
+            <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">Size</span>
+            <div><ItemSizeChip itemSize={item.size} size="xl" testId="item-detail-size" /></div>
+          </div>
+          <div className="flex flex-col gap-y-2">
+            <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">Material</span>
+            <div><ItemMaterialChip material={item.material} size="xl" testId="item-detail-material" /></div>
+          </div>
+          <div className="flex flex-col gap-y-2">
+            <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">Weight</span>
+            <div><ItemWeightChip weight={item.weight} size="xl" testId="item-detail-weight" /></div>
+          </div>
+          <div className="flex flex-col gap-y-3">
+            <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">Color</span>
+            <div className="flex items-center gap-2">
+              <ColorSwatch color={item.color} className="h-5 w-5 shrink-0" />
+              <span data-test-id="item-detail-color-name" className="theme-heading font-bold capitalize">{item.color || 'N/A'}</span>
+            </div>
+          </div>
         </div>
       </Section>
 
@@ -338,14 +355,16 @@ const ItemDetail: React.FC = () => {
       <Section alt testId="item-detail-section-insights">
         <SectionHeader title="Insights" />
 
-        <div className="col-span-12 md:col-span-6">
-          <Field label="Cost Per Use" value={`$${costPerUse.toFixed(2)}/use`} testId="item-detail-cost-per-use" capitalize={false} />
-        </div>
-        {(!item.isPresent || annualUpkeep > 0) && (
-          <div className="col-span-12 md:col-span-6">
-            <Field label="Monthly Ownership Cost" value={`$${monthlyOwnershipCost.toFixed(2)}/mo`} testId="item-detail-monthly-cost" capitalize={false} />
+        <div className="col-span-12 md:col-start-5 md:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <Field label="Cost Per Use" value={`$${costPerUse.toFixed(2)}/use`} testId="item-detail-cost-per-use" capitalize={false} />
           </div>
-        )}
+          {(!item.isPresent || annualUpkeep > 0) && (
+            <div>
+              <Field label="Monthly Ownership Cost" value={`$${monthlyOwnershipCost.toFixed(2)}/mo`} testId="item-detail-monthly-cost" capitalize={false} />
+            </div>
+          )}
+        </div>
       </Section>
 
       {/* Bottom actions */}
@@ -378,7 +397,7 @@ const ItemDetail: React.FC = () => {
           </Button>
         </div>
         <div className="col-span-12 mt-4 text-center text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
-          Created <span data-test-id="item-detail-created" className="ml-1 normal-case tracking-normal">{new Date(item.creationTime).toLocaleDateString()}</span>
+          Added <span data-test-id="item-detail-created" className="ml-1 normal-case tracking-normal">{new Date(item.creationTime).toLocaleDateString()}</span>
         </div>
       </Section>
 
