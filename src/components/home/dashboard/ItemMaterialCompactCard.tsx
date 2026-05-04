@@ -52,10 +52,10 @@ const ItemMaterialCompactCard: React.FC<ItemMaterialCompactCardProps> = ({ items
             <div
               key={key}
               className="group/seg relative shrink-0 rounded"
-              style={{ flex: `${pct} 0 0`, height: BAR_HEIGHT, background: `rgba(0,0,0,${toOpacity(pct, maxPct)})` }}
+              style={{ flex: `${pct} 0 0`, height: BAR_HEIGHT, background: `color-mix(in srgb, var(--foreground) ${Math.round(toOpacity(pct, maxPct) * 100)}%, transparent)` }}
             >
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <ItemMaterialIcon material={isOther ? 'mixed' : key} size={14} color="white" />
+                <ItemMaterialIcon material={isOther ? 'mixed' : key} size={14} color="var(--background)" />
               </div>
               <HoverLabel>{isOther ? 'Other' : key} · {Math.round(pct * 100)}% ({count})</HoverLabel>
             </div>

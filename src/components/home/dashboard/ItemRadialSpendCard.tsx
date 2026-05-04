@@ -13,7 +13,7 @@ const INNER_R = 25
 const OUTER_R = 90
 const MIN_BAR_HEIGHT = 8
 const LABEL_R = OUTER_R + 10
-const BAR_COLOR = 'hsl(var(--chart-2))'
+const BAR_COLOR = 'var(--foreground)'
 const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
 const fmt = (v: number) =>
@@ -97,7 +97,7 @@ const ItemRadialSpendCard: React.FC<ItemRadialSpendCardProps> = ({ items }) => {
         >
           <Group top={CY} left={CX}>
             {/* Baseline ring */}
-            <circle r={INNER_R} fill="none" stroke="hsl(var(--border))" strokeWidth={1} />
+            <circle r={INNER_R} fill="none" stroke="var(--border)" strokeWidth={1} />
 
             {data.map((entry) => {
               const startAngle = angularScale(entry.key) ?? 0
@@ -137,7 +137,7 @@ const ItemRadialSpendCard: React.FC<ItemRadialSpendCardProps> = ({ items }) => {
                     textAnchor={anchor}
                     dominantBaseline="middle"
                     fontSize={9}
-                    fill="hsl(var(--muted-foreground))"
+                    fill="var(--muted-foreground)"
                     style={{ pointerEvents: 'none' }}
                   >
                     {entry.label}
