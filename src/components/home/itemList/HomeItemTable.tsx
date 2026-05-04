@@ -52,10 +52,7 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
             item.purchasePrice || 0,
             item.isPresent === true,
           );
-          const priceCell =
-            annualUpkeep > 0
-              ? `${priceLabel} (upkeep $${annualUpkeep.toFixed(0)})`
-              : priceLabel;
+          const upkeepLabel = annualUpkeep > 0 ? `(upkeep $${annualUpkeep.toFixed(0)})` : null;
           const costPerUse = costPerUseById.get(item.id) ?? 0;
 
           return (
@@ -88,7 +85,8 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
                 {formatItemAge(item.purchaseDate)}
               </TableCell>
               <TableCell className="whitespace-nowrap text-xs">
-                {priceCell}
+                <span>{priceLabel}</span>
+                {upkeepLabel && <><br /><span className="text-muted-foreground">{upkeepLabel}</span></>}
               </TableCell>
               <TableCell className="whitespace-nowrap text-xs">
                 ${costPerUse.toFixed(2)}
