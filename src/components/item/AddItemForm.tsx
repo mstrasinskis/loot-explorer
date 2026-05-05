@@ -1,187 +1,150 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { v4 as uuidv4 } from 'uuid';
-import { DEFAULT_ANNUAL_USAGE_FREQUENCY } from '../../annualUsageFrequency';
-import { useCamera } from '../../hooks/useCamera';
-import { resizeImage, rotateImage } from '../../utils/imageUtils';
-import { MAX_IMAGE_SIZE } from '../../constants';
-import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE, type ItemFormData } from './itemFormSchema';
-import ItemEditorForm from './ItemEditorForm';
-import BackLinkButton from '../app/BackLinkButton';
-import { getAllItems, saveItemWithPhoto } from '../../itemStore';
-import { normalizeItemOwner } from '../../itemOwner';
-import { DEFAULT_PURCHASE_DATE_INPUT } from '../../itemPurchaseDate';
-import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils';
-import { getTodayDateInputValue, parseDateInputValue } from '../../utils/dateInputUtils';
-import { useAppDialog } from '../../hooks/useAppDialog';
-import { createContainerOptions, NO_STORED_IN_CONTAINER } from '../../itemStorageLocation';
-import { Button } from '../ui/button';
+import React, { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { v4 as uuidv4 } from 'uuid'
+import { DEFAULT_ANNUAL_USAGE_FREQUENCY } from '../../annualUsageFrequency'
+import { useAppDialog } from '../../hooks/useAppDialog'
+import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE } from './itemFormSchema'
+import { DEFAULT_PURCHASE_DATE_INPUT } from '../../itemPurchaseDate'
+import { NO_STORED_IN_CONTAINER } from '../../itemStorageLocation'
+import { saveItemWithPhoto } from '../../itemStore'
+import { normalizeItemOwner } from '../../itemOwner'
+import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
+import { normalizeAnnualUsageFrequency } from '../../annualUsageFrequency'
+import { normalizeItemSize } from '../capture/preview/capturePreviewUtils'
+import { normalizeStoredIn, normalizeIsContainer } from '../../itemStorageLocation'
+import AppHeader from '../app/AppHeader'
+import NewItemCard from '../capture/preview/NewItemCard'
+import type { PendingItem } from '../capture/preview/types'
+import { Button } from '../ui/button'
 
-const AddItemForm: React.FC = () => {
-  const navigate = useNavigate();
-  const { capturePhoto } = useCamera();
-  const { dialogNode, showAlert } = useAppDialog();
-  const existingItems = useLiveQuery(() => getAllItems(), []);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const todayDateInputValue = getTodayDateInputValue();
-  const containerOptions = React.useMemo(
-    () => createContainerOptions(existingItems ?? []),
-    [existingItems],
-  );
-
-  const [formData, setFormData] = useState<ItemFormData>({
+const createBlankItem = (): PendingItem => ({
+  id: uuidv4(),
+  box_2d: [0, 0, 0, 0],
+  name: '',
+  owner: 'me',
+  description: '',
+  size: DEFAULT_ITEM_SIZE,
+  tags: [],
+  color: DEFAULT_ITEM_COLOR,
+  material: 'mixed',
+  purchasePrice: 0,
+  weight: undefined,
+  croppedPhoto: '',
+  purchaseDate: Date.now(),
+  purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
+  annualUpkeep: 0,
+  annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
+  storedIn: NO_STORED_IN_CONTAINER,
+  isContainer: false,
+  isPresent: false,
+  ignored: false,
+  detected: {
     name: '',
     owner: '',
     description: '',
     size: DEFAULT_ITEM_SIZE,
-    tags: '',
+    tags: [],
     color: DEFAULT_ITEM_COLOR,
     material: 'mixed',
-    purchaseDate: todayDateInputValue,
-    purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
-    purchasePrice: '0',
-    annualUpkeep: '0',
-    annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
-    storedIn: NO_STORED_IN_CONTAINER,
-    isContainer: false,
-    isPresent: false,
-    weight: '',
-    photo: ''
-  });
+    weight: undefined,
+  },
+})
 
-  const handleCapture = async () => {
-    try {
-      setIsProcessing(true);
-      const file = await capturePhoto();
-      if (file) {
-        const base64 = await resizeImage(file, MAX_IMAGE_SIZE);
-        setFormData(prev => ({ ...prev, photo: base64 }));
-      }
-    } catch (error) {
-      console.error('Photo error:', error);
-      void showAlert({
-        title: 'Photo capture failed',
-        message: 'The camera could not provide a photo. Please try again.',
-        variant: 'danger',
-      });
-    } finally {
-      setIsProcessing(false);
-    }
-  };
+const AddItemForm: React.FC = () => {
+  const navigate = useNavigate()
+  const { dialogNode, showAlert } = useAppDialog()
+  const [item, setItem] = useState<PendingItem>(createBlankItem)
 
-  const handleRotatePhoto = async (quarterTurns: number) => {
-    if (formData.photo.trim() === '') {
-      return;
-    }
+  const handleUpdateItem = (_id: string, updates: Partial<PendingItem>) => {
+    setItem((prev) => ({ ...prev, ...updates }))
+  }
 
-    try {
-      setIsProcessing(true);
-      const rotatedPhoto = await rotateImage(formData.photo, quarterTurns);
-      setFormData(prev => ({ ...prev, photo: rotatedPhoto }));
-    } catch (error) {
-      console.error('Photo rotation error:', error);
-      void showAlert({
-        title: 'Photo rotation failed',
-        message: 'The photo could not be rotated. Please try again.',
-        variant: 'danger',
-      });
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.name) {
+  const handleSave = async () => {
+    if (!item.name.trim()) {
       void showAlert({
         title: 'Name is required',
         message: 'Add a name before saving this item.',
         variant: 'warning',
-      });
-      return;
+      })
+      return
     }
 
     try {
-      const itemId = uuidv4()
       const now = Date.now()
       await saveItemWithPhoto({
-        id: itemId,
+        id: item.id,
         creationTime: now,
         lastEditedTime: now,
-        name: formData.name,
-        owner: normalizeItemOwner(formData.owner),
-        description: formData.description.trim(),
-        size: formData.size,
-        tags: formData.tags.split(',').map(t => t.trim()).filter(t => t !== ''),
-        color: formData.color,
-        material: formData.material,
-        purchaseDate: parseDateInputValue(formData.purchaseDate),
-        purchaseDateInput: formData.purchaseDateInput,
-        purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
-        annualUpkeep: normalizeAnnualUpkeep(Number(formData.annualUpkeep)),
-        annualUsageFrequency: formData.annualUsageFrequency,
-        storedIn: formData.storedIn,
-        isContainer: formData.isContainer,
-        isPresent: formData.isPresent,
-        weight: parseFloat(formData.weight) || undefined
-      }, formData.photo);
-      navigate('/');
+        name: item.name.trim(),
+        owner: normalizeItemOwner(item.owner),
+        description: item.description.trim(),
+        size: normalizeItemSize(item.size),
+        tags: item.tags,
+        color: item.color,
+        material: item.material,
+        purchaseDate: item.purchaseDate,
+        purchaseDateInput: item.purchaseDateInput,
+        purchasePrice: item.isPresent ? 0 : item.purchasePrice || 0,
+        annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
+        annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
+        storedIn: normalizeStoredIn(item.storedIn),
+        isContainer: normalizeIsContainer(item.isContainer),
+        isPresent: item.isPresent === true,
+        weight: item.weight,
+        detected: item.detected,
+      }, item.croppedPhoto)
+      navigate('/')
     } catch (error) {
-      console.error('Save error:', error);
+      console.error('Save error:', error)
       void showAlert({
         title: 'Save failed',
         message: 'The item could not be saved. Please try again.',
         variant: 'danger',
-      });
+      })
     }
-  };
+  }
 
   return (
-    <div data-test-id="add-item-form-container" className="space-y-8">
-      <div className="flex items-center justify-between gap-4">
-        <BackLinkButton to="/" testId="add-item-back-link" />
-        <div className="flex items-center gap-3">
-          <Button type="button"
+    <div data-test-id="add-item-form-container" className="theme-page min-h-screen pb-12">
+      <AppHeader />
+      <div className="max-w-6xl mx-auto space-y-8 p-4 md:p-8">
+        <div className="relative flex items-center justify-center">
+          <h2 className="theme-heading text-xl md:text-4xl font-bold tracking-tight truncate">Add New Item</h2>
+          <Button
+            type="button"
             variant="secondary"
             onClick={() => navigate('/')}
             data-test-id="cancel-add-item-button"
+            className="absolute right-0"
           >
             Cancel
           </Button>
-          <Button type="submit"
-            form="add-item-form"
+        </div>
+
+        <NewItemCard
+          item={item}
+          index={0}
+          similarItems={[]}
+          inlineSections={['basic', 'cost', 'physical']}
+          showIgnoreButton={false}
+          onUpdateItem={handleUpdateItem}
+        />
+
+        <div className="flex justify-center pt-2">
+          <Button
+            type="button"
+            onClick={() => { void handleSave() }}
+            variant="default"
+            size="lg"
             data-test-id="save-item-button"
-            disabled={isProcessing}
-            variant="default">
-            Save Item
+          >
+            Add Item
           </Button>
         </div>
       </div>
-
-      <ItemEditorForm
-        formData={formData}
-        isProcessingPhoto={isProcessing}
-        onChange={updates => setFormData(prev => ({ ...prev, ...updates }))}
-        onCapturePhoto={handleCapture}
-        onRotatePhotoLeft={() => handleRotatePhoto(-1)}
-        onRotatePhotoRight={() => handleRotatePhoto(1)}
-        onSubmit={handleSubmit}
-        submitLabel="Save Item"
-        containerOptions={containerOptions}
-        testIdPrefix="item"
-        layout="split"
-        showSubmitButton={false}
-        formId="add-item-form"
-        formTestId="add-item-form"
-        captureButtonTestId="capture-photo-button"
-        previewTestId="item-photo-preview"
-        rotateLeftButtonTestId="item-rotate-left-button"
-        rotateRightButtonTestId="item-rotate-right-button"
-      />
       {dialogNode}
     </div>
-  );
-};
+  )
+}
 
-export default AddItemForm;
+export default AddItemForm

@@ -1,5 +1,6 @@
 import React from 'react'
 import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { PhotoIcon } from '@heroicons/react/24/outline'
 import { TriangleAlertIcon } from 'lucide-react'
 import type { Item } from '../../../db'
 import ItemColorChip from '../../item/ItemColorChip'
@@ -12,6 +13,16 @@ import ItemAvatar from '../../item/ItemAvatar'
 import BasicSectionDialog from '../../item/sections/BasicSectionDialog'
 import PhysicalSectionDialog from '../../item/sections/PhysicalSectionDialog'
 import PhotoEditDialog from '../../item/PhotoEditDialog'
+import BasicSectionFormFields, {
+  buildBasicDraft,
+  basicDraftToUpdates,
+  type BasicDraft,
+} from '../../item/sections/BasicSectionFormFields'
+import PhysicalSectionFormFields, {
+  buildPhysicalDraft,
+  physicalDraftToUpdates,
+  type PhysicalDraft,
+} from '../../item/sections/PhysicalSectionFormFields'
 import CostUsageSectionFormFields, { buildCostUsageDraft, costUsageDraftToUpdates } from '../../item/sections/CostUsageSectionFormFields'
 import type { PendingItem, SimilarExistingItem } from './types'
 import { Alert, AlertDescription, AlertTitle } from '../../ui/alert'
@@ -64,50 +75,71 @@ const ContentSection: React.FC<{
   </div>
 )
 
-type CapturePendingItemCardProps = {
+type NewItemCardProps = {
   item: PendingItem
   index: number
   similarItems: SimilarExistingItem[]
-  onOpenEditor: (item: PendingItem) => void
-  onToggleIgnore: (id: string) => void
+  inlineSections?: ReadonlyArray<'basic' | 'cost' | 'physical'>
+  showIgnoreButton?: boolean
+  onToggleIgnore?: (id: string) => void
   onUpdateItem: (id: string, updates: Partial<PendingItem>) => void
 }
 
-const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
+const NewItemCard: React.FC<NewItemCardProps> = ({
   item,
   index,
   similarItems,
+  inlineSections = [],
+  showIgnoreButton = true,
   onToggleIgnore,
   onUpdateItem,
 }) => {
   const [openSection, setOpenSection] = React.useState<SectionId | null>(null)
   const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false)
   const [costDraft, setCostDraft] = React.useState(() => buildCostUsageDraft(pendingToItem(item)))
+  const [basicDraft, setBasicDraft] = React.useState<BasicDraft>(() => buildBasicDraft(pendingToItem(item)))
+  const [physicalDraft, setPhysicalDraft] = React.useState<PhysicalDraft>(() => buildPhysicalDraft(pendingToItem(item)))
 
   const handleCostChange = (draft: ReturnType<typeof buildCostUsageDraft>) => {
     setCostDraft(draft)
     onUpdateItem(item.id, costUsageDraftToUpdates(draft))
   }
 
+  const handleBasicChange = (draft: BasicDraft) => {
+    setBasicDraft(draft)
+    onUpdateItem(item.id, basicDraftToUpdates(draft))
+  }
+
+  const handlePhysicalChange = (draft: PhysicalDraft) => {
+    setPhysicalDraft(draft)
+    onUpdateItem(item.id, physicalDraftToUpdates(draft))
+  }
+
+  const isBasicInline = inlineSections.includes('basic')
+  const isPhysicalInline = inlineSections.includes('physical')
+  const hasPhoto = item.croppedPhoto.trim() !== ''
+
   return (
     <>
       <Card id={`capture-card-${item.id}`} className="py-0 gap-0">
         <CardContent className="p-6">
-          <div className="mb-4 flex justify-end">
-            <Button
-              type="button"
-              variant={item.ignored ? 'default' : 'secondary'}
-              size="sm"
-              data-test-id={`capture-item-ignore-toggle-${index + 1}`}
-              onClick={() => onToggleIgnore(item.id)}
-            >
-              {item.ignored ? (
-                <><CheckIcon className="h-3.5 w-3.5" />Keep</>
-              ) : (
-                <><XMarkIcon className="h-3.5 w-3.5" />Ignore</>
-              )}
-            </Button>
-          </div>
+          {showIgnoreButton && (
+            <div className="mb-4 flex justify-end">
+              <Button
+                type="button"
+                variant={item.ignored ? 'default' : 'secondary'}
+                size="sm"
+                data-test-id={`capture-item-ignore-toggle-${index + 1}`}
+                onClick={() => onToggleIgnore?.(item.id)}
+              >
+                {item.ignored ? (
+                  <><CheckIcon className="h-3.5 w-3.5" />Keep</>
+                ) : (
+                  <><XMarkIcon className="h-3.5 w-3.5" />Ignore</>
+                )}
+              </Button>
+            </div>
+          )}
 
           {similarItems.length > 0 && !item.ignored && (
             <Alert
@@ -138,16 +170,24 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
               </AlertDescription>
             </Alert>
           )}
-          <div className={`flex flex-col items-center gap-4 md:gap-6 sm:flex-row sm:items-start transition-all duration-300 ${item.ignored ? 'grayscale' : ''}`}>
+
+          <div className={`flex flex-col items-center gap-4 md:gap-6 sm:flex-row sm:items-start transition-all duration-300 ${item.ignored ? 'opacity-40 grayscale' : ''}`}>
             {/* Photo */}
             <div className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => setIsPhotoModalOpen(true)}
-                aria-label={`Edit photo for ${item.name}`}
-                className="group relative block size-[100px] md:size-[120px] md:mt-3 overflow-hidden rounded-full shadow-2xl focus:outline-none"
+                aria-label={hasPhoto ? `Edit photo for ${item.name}` : 'Add photo'}
+                className={`group relative flex items-center justify-center size-[100px] md:size-[120px] md:mt-3 overflow-hidden rounded-full shadow-2xl focus:outline-none ${!hasPhoto ? 'border-2 border-dashed border-border bg-muted' : ''}`}
               >
-                <img src={item.croppedPhoto} alt={item.name} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
+                {hasPhoto ? (
+                  <img src={item.croppedPhoto} alt={item.name} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
+                ) : (
+                  <div className="flex flex-col items-center justify-center gap-1 text-muted-foreground">
+                    <PhotoIcon className="h-7 w-7" aria-hidden="true" />
+                    <span className="text-[10px] font-medium">Add photo</span>
+                  </div>
+                )}
               </button>
               {item.isPresent && (
                 <PresentBadge testId={`capture-item-present-badge-${index + 1}`} className="left-1 top-1" />
@@ -159,25 +199,31 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
               {/* Basic */}
               <ContentSection
                 title="Basic"
-                onEdit={!item.ignored ? () => setOpenSection('basic') : undefined}
+                onEdit={!item.ignored && !isBasicInline ? () => setOpenSection('basic') : undefined}
               >
-                <div className="flex flex-col gap-1.5">
-                  <h3 className={`theme-heading font-black text-xl leading-tight tracking-tight ${item.ignored ? 'line-through' : ''}`}>
-                    {item.name}
-                  </h3>
-                  {item.description && (
-                    <p className={`line-clamp-2 text-xs leading-snug text-slate-600 dark:text-slate-300 ${item.ignored ? 'line-through' : ''}`}>
-                      {item.description}
-                    </p>
-                  )}
-                  {item.tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1">
-                      {item.tags.map((tag) => (
-                        <ItemTagChip key={tag} tag={tag} />
-                      ))}
-                    </div>
-                  )}
-                </div>
+                {isBasicInline ? (
+                  <div className="rounded-2xl border border-border bg-muted/40 shadow p-3">
+                    <BasicSectionFormFields draft={basicDraft} onChange={handleBasicChange} className="space-y-3" />
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    <h3 className={`theme-heading font-black text-xl leading-tight tracking-tight ${item.ignored ? 'line-through' : ''}`}>
+                      {item.name}
+                    </h3>
+                    {item.description && (
+                      <p className={`line-clamp-2 text-xs leading-snug text-slate-600 dark:text-slate-300 ${item.ignored ? 'line-through' : ''}`}>
+                        {item.description}
+                      </p>
+                    )}
+                    {item.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {item.tags.map((tag) => (
+                          <ItemTagChip key={tag} tag={tag} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </ContentSection>
 
               {!item.ignored && (
@@ -194,13 +240,22 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
                   </ContentSection>
 
                   {/* Physical */}
-                  <ContentSection title="Physical" onEdit={() => setOpenSection('physical')}>
-                    <div className="flex flex-wrap gap-2">
-                      <ItemSizeChip itemSize={item.size} />
-                      <ItemWeightChip weight={item.weight} />
-                      <ItemMaterialChip material={item.material} />
-                      <ItemColorChip color={item.color} />
-                    </div>
+                  <ContentSection
+                    title="Physical"
+                    onEdit={!isPhysicalInline ? () => setOpenSection('physical') : undefined}
+                  >
+                    {isPhysicalInline ? (
+                      <div className="rounded-2xl border border-border bg-muted/40 shadow p-3">
+                        <PhysicalSectionFormFields draft={physicalDraft} onChange={handlePhysicalChange} className="space-y-3" />
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        <ItemSizeChip itemSize={item.size} />
+                        <ItemWeightChip weight={item.weight} />
+                        <ItemMaterialChip material={item.material} />
+                        <ItemColorChip color={item.color} />
+                      </div>
+                    )}
                   </ContentSection>
                 </>
               )}
@@ -208,7 +263,6 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
           </div>
 
         </CardContent>
-
       </Card>
 
       <PhotoEditDialog
@@ -218,35 +272,39 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
         itemName={item.name}
         onSave={async (photo) => { onUpdateItem(item.id, { croppedPhoto: photo }) }}
       />
-      <BasicSectionDialog
-        open={openSection === 'basic'}
-        onClose={() => setOpenSection(null)}
-        item={pendingToItem(item)}
-        photo={item.croppedPhoto}
-        onSave={async (updatedItem) => {
-          onUpdateItem(item.id, {
-            name: updatedItem.name,
-            description: updatedItem.description,
-            tags: updatedItem.tags,
-          })
-        }}
-      />
-      <PhysicalSectionDialog
-        open={openSection === 'physical'}
-        onClose={() => setOpenSection(null)}
-        item={pendingToItem(item)}
-        photo={item.croppedPhoto}
-        onSave={async (updatedItem) => {
-          onUpdateItem(item.id, {
-            size: updatedItem.size,
-            weight: updatedItem.weight,
-            color: updatedItem.color,
-            material: updatedItem.material,
-          })
-        }}
-      />
+      {!isBasicInline && (
+        <BasicSectionDialog
+          open={openSection === 'basic'}
+          onClose={() => setOpenSection(null)}
+          item={pendingToItem(item)}
+          photo={item.croppedPhoto}
+          onSave={async (updatedItem) => {
+            onUpdateItem(item.id, {
+              name: updatedItem.name,
+              description: updatedItem.description,
+              tags: updatedItem.tags,
+            })
+          }}
+        />
+      )}
+      {!isPhysicalInline && (
+        <PhysicalSectionDialog
+          open={openSection === 'physical'}
+          onClose={() => setOpenSection(null)}
+          item={pendingToItem(item)}
+          photo={item.croppedPhoto}
+          onSave={async (updatedItem) => {
+            onUpdateItem(item.id, {
+              size: updatedItem.size,
+              weight: updatedItem.weight,
+              color: updatedItem.color,
+              material: updatedItem.material,
+            })
+          }}
+        />
+      )}
     </>
   )
 }
 
-export default CapturePendingItemCard
+export default NewItemCard

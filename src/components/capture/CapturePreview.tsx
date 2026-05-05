@@ -12,7 +12,7 @@ import { normalizeItemOwner } from '../../itemOwner'
 import type { ItemFormData } from '../item/itemFormSchema'
 import AppHeader from '../app/AppHeader'
 import CaptureEditorModal from './preview/CaptureEditorModal'
-import CapturePendingItemCard from './preview/CapturePendingItemCard'
+import NewItemCard from './preview/NewItemCard'
 import CapturePhotoOverlay from './preview/CapturePhotoOverlay'
 import { useAppDialog } from '../../hooks/useAppDialog'
 import { createContainerOptions } from '../../itemStorageLocation'
@@ -362,12 +362,11 @@ const CapturePreview: React.FC = () => {
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {pendingItems.map((item, index) => (
-          <CapturePendingItemCard
+          <NewItemCard
             key={item.id}
             item={item}
             index={index}
             similarItems={similarItemsByPendingId.get(item.id) ?? []}
-            onOpenEditor={openEditor}
             onToggleIgnore={toggleIgnore}
             onUpdateItem={updatePendingItem}
           />
