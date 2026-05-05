@@ -301,55 +301,49 @@ const ItemDetail: React.FC = () => {
       </Section>
 
       {/* Cost & Usage */}
-      <Section alt testId="item-detail-section-cost">
-        <SectionHeader title="Cost & Usage" onEdit={() => setOpenSection('cost')} editTestId="item-detail-edit-cost-button" />
-
-        <div className="col-span-12 md:col-start-5 md:col-span-8 grid grid-cols-2 gap-4">
-          <div>
-            <Field label="Estimated Price (USD)" value={formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)} testId="item-detail-price" capitalize={false} />
-          </div>
-          {annualUpkeep > 0 && (
-            <div>
-              <Field label="Annual Upkeep" value={`$${annualUpkeep.toFixed(2)}/yr`} testId="item-detail-annual-upkeep" capitalize={false} />
+      {/* Cost & Usage + Physical */}
+      <section className="bg-muted/40">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-8 md:grid-cols-2 md:gap-12 md:px-8 md:py-12">
+          <div data-test-id="item-detail-section-cost">
+            <SectionHeader title="Cost & Usage" onEdit={() => setOpenSection('cost')} editTestId="item-detail-edit-cost-button" />
+            <div className="space-y-5">
+              <Field label="Estimated Price (USD)" value={formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)} testId="item-detail-price" capitalize={false} />
+              {annualUpkeep > 0 && (
+                <Field label="Annual Upkeep" value={`$${annualUpkeep.toFixed(2)}/yr`} testId="item-detail-annual-upkeep" capitalize={false} />
+              )}
+              <Field label="Usage Frequency" value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} testId="item-detail-annual-usage-frequency" />
+              {item.isPresent && (
+                <Field label="Status" value="Present" testId="item-detail-present-status" />
+              )}
             </div>
-          )}
-          <div>
-            <Field label="Usage Frequency" value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} testId="item-detail-annual-usage-frequency" />
           </div>
-          {item.isPresent && (
-            <div>
-              <Field label="Status" value="Present" testId="item-detail-present-status" />
-            </div>
-          )}
-        </div>
-      </Section>
 
-      {/* Physical */}
-      <Section testId="item-detail-section-physical">
-        <SectionHeader title="Physical" onEdit={() => setOpenSection('physical')} editTestId="item-detail-edit-physical-button" />
-
-        <div className="col-span-12 md:col-start-5 md:col-span-8 grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="flex flex-col gap-y-2">
-            <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">Size</span>
-            <div><ItemSizeChip itemSize={item.size} size="xl" testId="item-detail-size" /></div>
-          </div>
-          <div className="flex flex-col gap-y-2">
-            <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">Material</span>
-            <div><ItemMaterialChip material={item.material} size="xl" testId="item-detail-material" /></div>
-          </div>
-          <div className="flex flex-col gap-y-2">
-            <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">Weight</span>
-            <div><ItemWeightChip weight={item.weight} size="xl" testId="item-detail-weight" /></div>
-          </div>
-          <div className="flex flex-col gap-y-3">
-            <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">Color</span>
-            <div className="flex items-center gap-2">
-              <ColorSwatch color={item.color} className="h-5 w-5 shrink-0" />
-              <span data-test-id="item-detail-color-name" className="theme-heading font-bold capitalize">{item.color || 'N/A'}</span>
+          <div data-test-id="item-detail-section-physical">
+            <SectionHeader title="Physical" onEdit={() => setOpenSection('physical')} editTestId="item-detail-edit-physical-button" />
+            <div className="space-y-5">
+              <div className="flex flex-col gap-y-2">
+                <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">Size</span>
+                <ItemSizeChip itemSize={item.size} size="xl" testId="item-detail-size" />
+              </div>
+              <div className="flex flex-col gap-y-2">
+                <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">Material</span>
+                <ItemMaterialChip material={item.material} size="xl" testId="item-detail-material" />
+              </div>
+              <div className="flex flex-col gap-y-2">
+                <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">Weight</span>
+                <ItemWeightChip weight={item.weight} size="xl" testId="item-detail-weight" />
+              </div>
+              <div className="flex flex-col gap-y-2">
+                <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">Color</span>
+                <div className="flex items-center gap-2">
+                  <ColorSwatch color={item.color} className="h-5 w-5 shrink-0" />
+                  <span data-test-id="item-detail-color-name" className="theme-heading font-bold capitalize">{item.color || 'N/A'}</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-      </Section>
+      </section>
 
       {/* Insights */}
       <Section alt testId="item-detail-section-insights">
