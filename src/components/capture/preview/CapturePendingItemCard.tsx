@@ -1,8 +1,5 @@
 import React from 'react'
 import { PencilIcon } from '@heroicons/react/24/outline'
-import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency'
-import { formatItemAge } from '../../../utils/itemAgeUtils'
-import { formatItemPurchasePrice } from '../../../itemPresent'
 import type { Item } from '../../../db'
 import ItemColorChip from '../../item/ItemColorChip'
 import ItemMaterialChip from '../../item/ItemMaterialChip'
@@ -12,15 +9,15 @@ import ItemWeightChip from '../../item/ItemWeightChip'
 import PresentBadge from '../../item/PresentBadge'
 import ColorSwatch from '../../item/ColorSwatch'
 import BasicSectionDialog from '../../item/sections/BasicSectionDialog'
-import CostUsageSectionDialog from '../../item/sections/CostUsageSectionDialog'
 import PhysicalSectionDialog from '../../item/sections/PhysicalSectionDialog'
 import PhotoEditDialog from '../../item/PhotoEditDialog'
+import CostUsageSectionFormFields, { buildCostUsageDraft, costUsageDraftToUpdates } from '../../item/sections/CostUsageSectionFormFields'
 import { getItemIndexBadgeStyle } from './capturePreviewUtils'
 import type { PendingItem, SimilarExistingItem } from './types'
 import { Button } from '../../ui/button'
 import { Card, CardContent, CardFooter } from '../../ui/card'
 
-type SectionId = 'basic' | 'cost' | 'physical'
+type SectionId = 'basic' | 'physical'
 
 const pendingToItem = (pending: PendingItem): Item => ({
   id: pending.id,
@@ -64,13 +61,6 @@ const ContentSection: React.FC<{
   </div>
 )
 
-const Field: React.FC<{ label: string; value: string; capitalize?: boolean }> = ({ label, value, capitalize = true }) => (
-  <div className="space-y-0.5">
-    <span className="theme-subtle-text block text-[9px] font-black uppercase tracking-widest">{label}</span>
-    <p className={`theme-heading text-sm font-bold ${capitalize ? 'capitalize' : ''}`}>{value || 'N/A'}</p>
-  </div>
-)
-
 type CapturePendingItemCardProps = {
   item: PendingItem
   index: number
@@ -89,6 +79,12 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
 }) => {
   const [openSection, setOpenSection] = React.useState<SectionId | null>(null)
   const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false)
+  const [costDraft, setCostDraft] = React.useState(() => buildCostUsageDraft(pendingToItem(item)))
+
+  const handleCostChange = (draft: ReturnType<typeof buildCostUsageDraft>) => {
+    setCostDraft(draft)
+    onUpdateItem(item.id, costUsageDraftToUpdates(draft))
+  }
 
   return (
     <>
@@ -122,7 +118,7 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
             </div>
 
             {/* Sections */}
-            <div className="min-w-0 flex-1 flex flex-col gap-4">
+            <div className="min-w-0 flex-1 flex flex-col gap-8">
               {/* Basic */}
               <ContentSection
                 title="Basic"
@@ -149,17 +145,13 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
 
               {!item.ignored && (
                 <>
-                  {/* Cost & Usage */}
-                  <ContentSection title="Cost & Usage" onEdit={() => setOpenSection('cost')}>
-                    <div className="flex flex-wrap gap-x-6 gap-y-3">
-                      <Field
-                        label="Price"
-                        value={formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent)}
-                        capitalize={false}
-                      />
-                      <Field label="Age" value={formatItemAge(item.purchaseDate)} />
-                      <Field label="Usage Frequency" value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} />
-                    </div>
+                  {/* Cost & Usage — inline form */}
+                  <ContentSection title="Cost & Usage">
+                    <CostUsageSectionFormFields
+                      draft={costDraft}
+                      onChange={handleCostChange}
+                      className="space-y-3"
+                    />
                   </ContentSection>
 
                   {/* Physical */}
@@ -171,7 +163,6 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
                       <ItemColorChip color={item.color} />
                     </div>
                   </ContentSection>
-
                 </>
               )}
             </div>
@@ -244,22 +235,6 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
             name: updatedItem.name,
             description: updatedItem.description,
             tags: updatedItem.tags,
-          })
-        }}
-      />
-      <CostUsageSectionDialog
-        open={openSection === 'cost'}
-        onClose={() => setOpenSection(null)}
-        item={pendingToItem(item)}
-        photo={item.croppedPhoto}
-        onSave={async (updatedItem) => {
-          onUpdateItem(item.id, {
-            isPresent: updatedItem.isPresent,
-            purchasePrice: updatedItem.purchasePrice,
-            annualUpkeep: updatedItem.annualUpkeep,
-            annualUsageFrequency: updatedItem.annualUsageFrequency,
-            purchaseDate: updatedItem.purchaseDate,
-            purchaseDateInput: updatedItem.purchaseDateInput,
           })
         }}
       />

@@ -336,6 +336,7 @@ const CapturePreview: React.FC = () => {
         )}
 
         <p className="theme-muted-text text-xs font-semibold uppercase tracking-wider">Tap an item card to edit details before saving.</p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {pendingItems.map((item, index) => (
           <CapturePendingItemCard
             key={item.id}
@@ -347,6 +348,7 @@ const CapturePreview: React.FC = () => {
             onUpdateItem={updatePendingItem}
           />
         ))}
+        </div>
 
         {pendingItems.length === 0 && !isAnalyzing && (
           <div className="theme-surface rounded-3xl border-2 border-dashed border-slate-200 py-16 text-center dark:border-slate-700">

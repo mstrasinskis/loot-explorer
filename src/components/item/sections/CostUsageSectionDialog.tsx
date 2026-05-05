@@ -1,20 +1,13 @@
 import React from 'react'
 import type { Item } from '../../../db'
 import { saveItemWithPhoto } from '../../../itemStore'
-import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils'
-import { normalizeAnnualUsageFrequency, type AnnualUsageFrequency } from '../../../annualUsageFrequency'
-import { PRESENT_LABEL } from '../../../itemPresent'
-import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../../../itemPurchaseDate'
-import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputUtils'
 import { useAppDialog } from '../../../hooks/useAppDialog'
-import PurchaseDateField from '../PurchaseDateField'
-import { MoneyNumberField } from '../../fields/MoneyNumberField'
-import AnnualUsageFrequencyField from '../AnnualUsageFrequencyField'
-import PresentIcon from '../PresentIcon'
-import PresentToggle from '../PresentToggle'
+import { parseDateInputValue } from '../../../utils/dateInputUtils'
+import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils'
+import { normalizeAnnualUsageFrequency } from '../../../annualUsageFrequency'
 import { Button } from '../../ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog'
-import { getNullableNumber, getNumberInputValue } from './sectionEditUtils'
+import CostUsageSectionFormFields, { buildCostUsageDraft, type CostUsageDraft } from './CostUsageSectionFormFields'
 
 type CostUsageSectionDialogProps = {
   open: boolean
@@ -24,46 +17,20 @@ type CostUsageSectionDialogProps = {
   onSave?: (item: Item, photo: string) => Promise<void>
 }
 
-type Draft = {
-  isPresent: boolean
-  purchasePrice: string
-  annualUpkeep: string
-  annualUsageFrequency: AnnualUsageFrequency
-  purchaseDate: string
-  purchaseDateInput: ReturnType<typeof normalizePurchaseDateInput>
-}
-
-const buildDraft = (item: Item): Draft => ({
-  isPresent: item.isPresent === true,
-  purchasePrice: item.purchasePrice.toString(),
-  annualUpkeep: item.annualUpkeep.toString(),
-  annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
-  purchaseDate: toDateInputValue(item.purchaseDate),
-  purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
-})
-
 const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({ open, onClose, item, photo, onSave }) => {
   const { dialogNode, showAlert } = useAppDialog()
-  const [draft, setDraft] = React.useState<Draft>(() => buildDraft(item))
+  const [draft, setDraft] = React.useState<CostUsageDraft>(() => buildCostUsageDraft(item))
   const [isSaving, setIsSaving] = React.useState(false)
 
   React.useEffect(() => {
-    if (open) setDraft(buildDraft(item))
+    if (open) setDraft(buildCostUsageDraft(item))
   }, [open, item])
-
-  const handlePresentToggle = (isPresent: boolean) => {
-    setDraft((d) => ({
-      ...d,
-      isPresent,
-      purchasePrice: isPresent ? '0' : d.purchasePrice,
-    }))
-  }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
     try {
       setIsSaving(true)
-      const updatedItem = {
+      const updatedItem: Item = {
         ...item,
         isPresent: draft.isPresent,
         purchasePrice: draft.isPresent ? 0 : parseFloat(draft.purchasePrice) || 0,
@@ -92,55 +59,9 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({ open, o
         <DialogHeader>
           <DialogTitle>Edit cost & usage</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSave} className="space-y-4">
-          <div>
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Price (USD)</span>
-              <PresentToggle
-                value={draft.isPresent}
-                onChange={handlePresentToggle}
-                testId="item-cost-edit-present-toggle"
-              />
-            </div>
-            {draft.isPresent ? (
-              <div
-                data-test-id="item-cost-edit-present-label"
-                className="theme-input-soft flex w-full items-center gap-3 rounded-2xl p-4 font-bold text-amber-800 dark:text-amber-200"
-              >
-                <PresentIcon className="h-5 w-5 text-amber-500 dark:text-amber-300" />
-                <span>{PRESENT_LABEL}</span>
-              </div>
-            ) : (
-              <MoneyNumberField
-                step={0.01}
-                min={0}
-                value={getNullableNumber(draft.purchasePrice)}
-                onChange={(purchasePrice) => setDraft((d) => ({ ...d, purchasePrice: getNumberInputValue(purchasePrice) }))}
-                testId="item-cost-edit-price-input"
-              />
-            )}
-          </div>
-          <MoneyNumberField
-            label="Annual Upkeep"
-            step={1}
-            min={0}
-            value={getNullableNumber(draft.annualUpkeep)}
-            onChange={(annualUpkeep) => setDraft((d) => ({ ...d, annualUpkeep: getNumberInputValue(annualUpkeep) }))}
-            testId="item-cost-edit-annual-upkeep-input"
-          />
-          <PurchaseDateField
-            purchaseDateInput={draft.purchaseDateInput}
-            purchaseDate={draft.purchaseDate}
-            onChange={(updates) => setDraft((d) => ({ ...d, ...updates }))}
-            testIdPrefix="item-cost-edit-purchase-date"
-          />
-          <AnnualUsageFrequencyField
-            value={normalizeAnnualUsageFrequency(draft.annualUsageFrequency)}
-            onChange={(annualUsageFrequency) => setDraft((d) => ({ ...d, annualUsageFrequency }))}
-            testIdPrefix="item-cost-edit-annual-usage-frequency"
-            control="slider"
-          />
-          <DialogFooter>
+        <form onSubmit={handleSave}>
+          <CostUsageSectionFormFields draft={draft} onChange={setDraft} />
+          <DialogFooter className="mt-4">
             <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
               Cancel
             </Button>
