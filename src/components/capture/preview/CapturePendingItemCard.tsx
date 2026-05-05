@@ -1,5 +1,5 @@
 import React from 'react'
-import { PencilIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { TriangleAlertIcon } from 'lucide-react'
 import type { Item } from '../../../db'
 import ItemColorChip from '../../item/ItemColorChip'
@@ -102,7 +102,7 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
               onClick={() => onToggleIgnore(item.id)}
             >
               {item.ignored ? (
-                <><PlusIcon className="h-3.5 w-3.5" />Keep</>
+                <><CheckIcon className="h-3.5 w-3.5" />Keep</>
               ) : (
                 <><XMarkIcon className="h-3.5 w-3.5" />Ignore</>
               )}

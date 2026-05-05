@@ -1,4 +1,6 @@
 import type React from 'react'
+import { CheckIcon, XMarkIcon } from '@heroicons/react/24/solid'
+import { TriangleAlertIcon } from 'lucide-react'
 import { formatCurrencty } from '../../../utils/aiUtils'
 import { getDetectionBoxStyle } from './capturePreviewUtils'
 import type { PendingItem } from './types'
@@ -6,6 +8,7 @@ import type { PendingItem } from './types'
 type CapturePhotoOverlayProps = {
   photoPreview: string
   pendingItems: PendingItem[]
+  similarItemIds: ReadonlySet<string>
   totalTokens: number
   totalCostCents: number
   onScrollToItem: (id: string) => void
@@ -14,6 +17,7 @@ type CapturePhotoOverlayProps = {
 const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
   photoPreview,
   pendingItems,
+  similarItemIds,
   totalTokens,
   totalCostCents,
   onScrollToItem,
@@ -32,9 +36,17 @@ const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
               event.stopPropagation()
               onScrollToItem(item.id)
             }}
-            className={`pointer-events-auto absolute rounded-sm border-2 border-dashed transition-opacity active:opacity-70 ${item.ignored ? 'border-slate-300/70 opacity-40' : 'border-white/90'} bg-black/10`}
+            className="pointer-events-auto absolute flex items-center justify-center rounded-sm border-2 border-dashed border-white/40 bg-black/5 transition-opacity active:opacity-70"
             style={getDetectionBoxStyle(item.box_2d)}
-          />
+          >
+            {item.ignored ? (
+              <XMarkIcon className="h-6 w-6 text-red-500 drop-shadow" />
+            ) : similarItemIds.has(item.id) ? (
+              <TriangleAlertIcon className="h-6 w-6 text-amber-400 drop-shadow" />
+            ) : (
+              <CheckIcon className="h-6 w-6 text-green-400 drop-shadow" />
+            )}
+          </button>
         ))}
       </div>
       <div className="absolute bottom-4 left-4 bg-black/40 backdrop-blur-md px-4 py-2 rounded-full text-white text-[8px] uppercase tracking-widest">

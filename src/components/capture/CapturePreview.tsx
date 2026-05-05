@@ -315,6 +315,7 @@ const CapturePreview: React.FC = () => {
       <CapturePhotoOverlay
         photoPreview={photoPreview || ''}
         pendingItems={pendingItems}
+        similarItemIds={new Set([...similarItemsByPendingId.entries()].filter(([, v]) => v.length > 0).map(([k]) => k))}
         totalTokens={totalTokens}
         totalCostCents={totalCostCents}
         onScrollToItem={(id) => {
