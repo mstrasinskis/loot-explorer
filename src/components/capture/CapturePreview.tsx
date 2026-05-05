@@ -307,7 +307,7 @@ const CapturePreview: React.FC = () => {
     <div className="theme-page min-h-screen max-w-6xl mx-auto space-y-8 p-4 pb-12 md:p-8">
       <div className="flex justify-between items-center">
         <h2 className="theme-heading text-2xl font-bold tracking-tight">Review Items</h2>
-        <Button variant="link" onClick={() => navigate('/')}>
+        <Button variant="secondary" onClick={() => navigate('/')}>
           Cancel
         </Button>
       </div>
@@ -352,7 +352,6 @@ const CapturePreview: React.FC = () => {
           </div>
         )}
 
-        <p className="theme-muted-text text-xs font-semibold uppercase tracking-wider">Tap an item card to edit details before saving.</p>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {pendingItems.map((item, index) => (
           <CapturePendingItemCard

@@ -12,10 +12,9 @@ import BasicSectionDialog from '../../item/sections/BasicSectionDialog'
 import PhysicalSectionDialog from '../../item/sections/PhysicalSectionDialog'
 import PhotoEditDialog from '../../item/PhotoEditDialog'
 import CostUsageSectionFormFields, { buildCostUsageDraft, costUsageDraftToUpdates } from '../../item/sections/CostUsageSectionFormFields'
-import { getItemIndexBadgeStyle } from './capturePreviewUtils'
 import type { PendingItem, SimilarExistingItem } from './types'
 import { Button } from '../../ui/button'
-import { Card, CardContent, CardFooter } from '../../ui/card'
+import { Card, CardContent } from '../../ui/card'
 
 type SectionId = 'basic' | 'physical'
 
@@ -88,20 +87,20 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
 
   return (
     <>
-      <Card id={`capture-card-${item.id}`} className={`relative py-0 gap-0 transition-all duration-300 ${item.ignored ? 'opacity-40 grayscale' : ''}`}>
-        {/* Index badge */}
-        <div className="absolute left-3 top-3 z-10">
-          <div
-            data-test-id={`capture-item-index-${index + 1}`}
-            className="flex h-7 w-7 items-center justify-center rounded-full border-2 text-xs font-black shadow-sm"
-            style={getItemIndexBadgeStyle(item.color)}
-          >
-            {index + 1}
-          </div>
-        </div>
-
+      <Card id={`capture-card-${item.id}`} className="py-0 gap-0">
         <CardContent className="p-6">
-          <div className="flex flex-col items-center gap-4 md:gap-6 sm:flex-row sm:items-start">
+          <div className="mb-4 flex justify-end">
+            <Button
+              type="button"
+              variant={item.ignored ? 'default' : 'secondary'}
+              size="sm"
+              data-test-id={`capture-item-ignore-toggle-${index + 1}`}
+              onClick={() => onToggleIgnore(item.id)}
+            >
+              {item.ignored ? 'Keep' : 'Ignore'}
+            </Button>
+          </div>
+          <div className={`flex flex-col items-center gap-4 md:gap-6 sm:flex-row sm:items-start transition-all duration-300 ${item.ignored ? 'grayscale' : ''}`}>
             {/* Photo */}
             <div className="relative shrink-0">
               <button
@@ -171,10 +170,10 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
           </div>
 
           {/* Similar items */}
-          {!item.ignored && similarItems.length > 0 && (
+          {similarItems.length > 0 && (
             <div
               data-test-id={`capture-item-similar-list-${index + 1}`}
-              className="mt-4 space-y-2 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/30"
+              className={`mt-4 space-y-2 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/30 transition-all duration-300 ${item.ignored ? 'opacity-40 grayscale' : ''}`}
             >
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-900 dark:text-amber-100">
                 Possible duplicates
@@ -208,16 +207,6 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
           )}
         </CardContent>
 
-        <CardFooter className="border-t border-border px-4 py-4 justify-center">
-          <Button
-            type="button"
-            variant={item.ignored ? 'default' : 'outline'}
-            data-test-id={`capture-item-ignore-toggle-${index + 1}`}
-            onClick={() => onToggleIgnore(item.id)}
-          >
-            {item.ignored ? 'Keep' : 'Ignore'}
-          </Button>
-        </CardFooter>
       </Card>
 
       <PhotoEditDialog
