@@ -289,7 +289,7 @@ const CapturePreview: React.FC = () => {
   const activeItemsCount = pendingItems.filter((item) => !item.ignored).length
 
   return (
-    <div className="theme-page min-h-screen max-w-4xl mx-auto space-y-8 p-4 pb-12 md:p-8">
+    <div className="theme-page min-h-screen max-w-6xl mx-auto space-y-8 p-4 pb-12 md:p-8">
       <div className="flex justify-between items-center">
         <h2 className="theme-heading text-2xl font-bold tracking-tight">Review Items</h2>
         <Button variant="link" onClick={() => navigate('/')}>
@@ -362,7 +362,7 @@ const CapturePreview: React.FC = () => {
         )}
       </div>
 
-      <div className="pt-2">
+      <div className="flex justify-center pt-2">
         <Button onClick={() => {
             void saveAll()
           }}

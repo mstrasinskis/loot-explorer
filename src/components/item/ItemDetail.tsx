@@ -70,7 +70,6 @@ const ItemDetail: React.FC = () => {
   const itemPhoto = useLiveQuery(async () => (await getItemPhoto(id || ''))?.photo ?? null, [id])
   const allItems = useLiveQuery(() => getAllItems(), [])
   const { searchQuery, deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes } = useHomeFiltersStore()
-  const { capturePhoto } = useCamera()
 
   const visibleItems = React.useMemo(() => {
     if (!allItems) return []

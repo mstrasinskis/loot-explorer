@@ -102,7 +102,9 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({ open, onClose, photo,
             </div>
             <div className="relative flex min-h-[320px] items-center justify-center p-4 md:min-h-[420px] md:p-8">
               {hasDraftPhoto ? (
-                <img src={photoDraft} alt={itemName} className="max-h-[70vh] w-full object-contain" />
+                <div className="size-[240px] overflow-hidden rounded-full shadow-2xl">
+                  <img src={photoDraft} alt={itemName} className="h-full w-full object-cover" />
+                </div>
               ) : (
                 <div className="flex flex-col items-center justify-center gap-4 text-center text-slate-300">
                   <PhotoIcon className="h-20 w-20" aria-hidden="true" />
