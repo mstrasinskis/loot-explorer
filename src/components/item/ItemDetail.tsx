@@ -33,7 +33,7 @@ type SectionId = 'basic' | 'cost' | 'physical'
 
 const PageBlock: React.FC<{ alt?: boolean; testId?: string; children: React.ReactNode }> = ({ alt, testId, children }) => (
   <section data-test-id={testId} className={alt ? 'bg-muted/40' : ''}>
-    <div className="mx-auto flex max-w-6xl flex-wrap items-start gap-8 px-4 py-8 md:px-8 md:py-12">
+    <div className="mx-auto grid max-w-6xl grid-cols-12 gap-8 px-4 py-8 md:px-8 md:py-12">
       {children}
     </div>
   </section>
@@ -247,8 +247,8 @@ const ItemDetail: React.FC = () => {
 
       {/* Basic + Physical */}
       <PageBlock>
-        <div className="flex w-full justify-center md:w-auto md:shrink-0 mt-8">
-          <div className="relative aspect-square w-full max-w-[220px]">
+        <div className="col-span-12 mt-8 md:col-span-3">
+          <div className="relative mx-auto aspect-square w-full max-w-[220px] md:max-w-full">
             <Button
               type="button"
               data-test-id="item-detail-photo-button"
@@ -283,7 +283,7 @@ const ItemDetail: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-1 flex-col gap-8 min-w-48">
+        <div className="col-span-12 flex flex-col gap-8 md:col-span-9">
           <ContentSection
             title="Basic"
             onEdit={() => setOpenSection('basic')}
@@ -313,20 +313,6 @@ const ItemDetail: React.FC = () => {
           </ContentSection>
 
           <ContentSection
-            title="Physical"
-            onEdit={() => setOpenSection('physical')}
-            editTestId="item-detail-edit-physical-button"
-            testId="item-detail-section-physical"
-          >
-            <div className="flex flex-wrap gap-3">
-              <ItemSizeChip itemSize={item.size} size="lg" testId="item-detail-size" />
-              <ItemWeightChip weight={item.weight} size="lg" testId="item-detail-weight" />
-              <ItemMaterialChip material={item.material} size="lg" testId="item-detail-material" />
-              <ItemColorChip color={item.color} size="lg" testId="item-detail-color-name" />
-            </div>
-          </ContentSection>
-
-          <ContentSection
             title="Cost & Usage"
             onEdit={() => setOpenSection('cost')}
             editTestId="item-detail-edit-cost-button"
@@ -344,13 +330,27 @@ const ItemDetail: React.FC = () => {
               <Field label="Usage Frequency" value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} testId="item-detail-annual-usage-frequency" />
             </div>
           </ContentSection>
+
+          <ContentSection
+            title="Physical"
+            onEdit={() => setOpenSection('physical')}
+            editTestId="item-detail-edit-physical-button"
+            testId="item-detail-section-physical"
+          >
+            <div className="flex flex-wrap gap-3">
+              <ItemSizeChip itemSize={item.size} size="lg" testId="item-detail-size" />
+              <ItemWeightChip weight={item.weight} size="lg" testId="item-detail-weight" />
+              <ItemMaterialChip material={item.material} size="lg" testId="item-detail-material" />
+              <ItemColorChip color={item.color} size="lg" testId="item-detail-color-name" />
+            </div>
+          </ContentSection>
         </div>
       </PageBlock>
 
       {/* Insights */}
       <PageBlock alt testId="item-detail-section-insights">
-        <div className="hidden md:block md:w-[220px] md:shrink-0" />
-        <ContentSection title="Insights" className="flex-1">
+        <div className="hidden md:block md:col-span-3" />
+        <ContentSection title="Insights" className="col-span-12 md:col-span-9">
           <div className="flex flex-wrap gap-x-8 gap-y-5">
             <Field label="Cost Per Use" value={`$${costPerUse.toFixed(2)}/use`} testId="item-detail-cost-per-use" capitalize={false} />
             {(!item.isPresent || annualUpkeep > 0) && (
@@ -362,7 +362,7 @@ const ItemDetail: React.FC = () => {
 
       {/* Actions */}
       <PageBlock testId="item-detail-section-actions">
-        <div className="flex w-full flex-wrap items-center justify-center gap-3">
+        <div className="col-span-12 flex flex-wrap items-center justify-center gap-3">
           {isPaused && (
             <Button type="button" data-test-id="item-detail-just-used-button" onClick={() => { void appendUsageEvent('single-use') }}>
               Just Used
@@ -375,7 +375,7 @@ const ItemDetail: React.FC = () => {
             Delete
           </Button>
         </div>
-        <div className="mt-4 w-full text-center text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
+        <div className="col-span-12 mt-4 text-center text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
           Added <span data-test-id="item-detail-created" className="ml-1 normal-case tracking-normal">{new Date(item.creationTime).toLocaleDateString()}</span>
         </div>
       </PageBlock>
