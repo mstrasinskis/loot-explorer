@@ -1,8 +1,7 @@
 import React from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { XMarkIcon } from '@heroicons/react/24/solid'
-import { ArrowUturnLeftIcon, ArrowUturnRightIcon, ChevronLeftIcon, ChevronRightIcon, PencilIcon, PhotoIcon } from '@heroicons/react/24/outline'
+import { ChevronLeftIcon, ChevronRightIcon, PencilIcon, PhotoIcon } from '@heroicons/react/24/outline'
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency'
 import { calculateCostPerUse, calculateMonthlyOwnershipCost, normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
 import { formatItemAge } from '../../utils/itemAgeUtils'
@@ -19,14 +18,11 @@ import { filterHomeItems, filterHomeItemsBySearch, parseSearchQuery } from '../h
 import { formatItemPurchasePrice } from '../../itemPresent'
 import { isItemOwnerMe } from '../../itemOwner'
 import { useAppDialog } from '../../hooks/useAppDialog'
-import { useCamera } from '../../hooks/useCamera'
-import { MAX_IMAGE_SIZE } from '../../constants'
-import { resizeImage, rotateImage } from '../../utils/imageUtils'
 import { Button } from '../ui/button'
-import { Dialog, DialogContent, DialogTitle } from '../ui/dialog'
 import BasicSectionDialog from './sections/BasicSectionDialog'
 import CostUsageSectionDialog from './sections/CostUsageSectionDialog'
 import PhysicalSectionDialog from './sections/PhysicalSectionDialog'
+import PhotoEditDialog from './PhotoEditDialog'
 
 type SectionId = 'basic' | 'cost' | 'physical'
 
@@ -96,18 +92,12 @@ const ItemDetail: React.FC = () => {
     const next = (currentIndex + 1) % visibleItems.length
     navigate(`/item/${visibleItems[next].id}`)
   }, [canNavigateBetweenItems, currentIndex, visibleItems, navigate])
-  const { dialogNode, showAlert, showConfirm } = useAppDialog()
+  const { dialogNode, showConfirm } = useAppDialog()
 
   const [openSection, setOpenSection] = React.useState<SectionId | null>(null)
   const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false)
-  const [photoDraft, setPhotoDraft] = React.useState('')
-  const [isProcessingPhoto, setIsProcessingPhoto] = React.useState(false)
-  const [isSavingPhoto, setIsSavingPhoto] = React.useState(false)
 
   const currentPhoto = itemPhoto ?? ''
-  const hasDraftPhoto = photoDraft.trim() !== ''
-  const hasPhotoChanges = photoDraft.trim() !== currentPhoto.trim()
-  const canDismissPhotoModal = !isProcessingPhoto && !isSavingPhoto
 
   React.useEffect(() => {
     if (!item) return
@@ -115,73 +105,6 @@ const ItemDetail: React.FC = () => {
     document.title = item.name
     return () => { document.title = previousTitle }
   }, [item])
-
-  const openPhotoModal = React.useCallback(() => {
-    setPhotoDraft(currentPhoto)
-    setIsPhotoModalOpen(true)
-  }, [currentPhoto])
-
-  const closePhotoModal = React.useCallback(() => {
-    if (!canDismissPhotoModal) return
-    setPhotoDraft(currentPhoto)
-    setIsPhotoModalOpen(false)
-  }, [canDismissPhotoModal, currentPhoto])
-
-  const handleCapturePhoto = async () => {
-    try {
-      setIsProcessingPhoto(true)
-      const file = await capturePhoto()
-      if (file) {
-        const base64 = await resizeImage(file, MAX_IMAGE_SIZE)
-        setPhotoDraft(base64)
-      }
-    } catch (error) {
-      console.error('Photo error:', error)
-      void showAlert({
-        title: 'Photo capture failed',
-        message: 'The camera could not provide a photo. Please try again.',
-        variant: 'danger',
-      })
-    } finally {
-      setIsProcessingPhoto(false)
-    }
-  }
-
-  const handleRotatePhoto = async (quarterTurns: number) => {
-    if (!hasDraftPhoto) return
-    try {
-      setIsProcessingPhoto(true)
-      const rotatedPhoto = await rotateImage(photoDraft, quarterTurns)
-      setPhotoDraft(rotatedPhoto)
-    } catch (error) {
-      console.error('Photo rotation error:', error)
-      void showAlert({
-        title: 'Photo rotation failed',
-        message: 'The photo could not be rotated. Please try again.',
-        variant: 'danger',
-      })
-    } finally {
-      setIsProcessingPhoto(false)
-    }
-  }
-
-  const handleSavePhoto = async () => {
-    if (!item || !hasPhotoChanges) return
-    try {
-      setIsSavingPhoto(true)
-      await saveItemWithPhoto(item, photoDraft)
-      setIsPhotoModalOpen(false)
-    } catch (error) {
-      console.error('Photo save error:', error)
-      void showAlert({
-        title: 'Photo update failed',
-        message: 'The photo could not be updated. Please try again.',
-        variant: 'danger',
-      })
-    } finally {
-      setIsSavingPhoto(false)
-    }
-  }
 
   const handleDelete = async () => {
     const shouldDelete = await showConfirm({
@@ -244,7 +167,7 @@ const ItemDetail: React.FC = () => {
               type="button"
               data-test-id="item-detail-photo-button"
               aria-label={itemPhoto ? `Open photo for ${item.name}` : `Add photo for ${item.name}`}
-              onClick={openPhotoModal}
+              onClick={() => setIsPhotoModalOpen(true)}
               variant="ghost"
               className="group relative h-full w-full overflow-hidden rounded-full p-0 shadow-2xl"
             >
@@ -375,98 +298,13 @@ const ItemDetail: React.FC = () => {
         photo={currentPhoto}
       />
 
-      {/* Photo dialog */}
-      <Dialog
+      <PhotoEditDialog
         open={isPhotoModalOpen}
-        onOpenChange={(open) => { if (!open) closePhotoModal() }}
-      >
-        <DialogContent aria-describedby={undefined} data-test-id="item-detail-photo-modal">
-          <DialogTitle>
-            <span className="sr-only">{item.name} photo</span>
-          </DialogTitle>
-          <div className="relative flex max-h-full w-full flex-col gap-4">
-            <div>
-              <Button
-                type="button"
-                data-test-id="item-detail-photo-modal-close"
-                aria-label="Close photo modal"
-                onClick={closePhotoModal}
-                disabled={!canDismissPhotoModal}
-                variant="secondary"
-                size="icon"
-              >
-                <XMarkIcon className="h-6 w-6" aria-hidden="true" />
-              </Button>
-            </div>
-            <div className="relative flex min-h-[320px] items-center justify-center p-4 md:min-h-[420px] md:p-8">
-              {hasDraftPhoto ? (
-                <img
-                  data-test-id="item-detail-photo-modal-image"
-                  src={photoDraft}
-                  alt={item.name}
-                  className="max-h-[70vh] w-full object-contain"
-                />
-              ) : (
-                <div
-                  data-test-id="item-detail-photo-modal-empty"
-                  className="flex flex-col items-center justify-center gap-4 text-center text-slate-300"
-                >
-                  <PhotoIcon className="h-20 w-20" aria-hidden="true" />
-                  <div className="space-y-2">
-                    <p className="text-lg font-black uppercase tracking-[0.24em]">No photo yet</p>
-                    <p className="text-sm font-medium text-slate-400">Capture one below.</p>
-                  </div>
-                </div>
-              )}
-              {(isProcessingPhoto || isSavingPhoto) && (
-                <div className="absolute inset-0 flex items-center justify-center bg-slate-950/45 backdrop-blur-sm">
-                  <div className="h-10 w-10 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-4 border-t border-white/10 bg-white/10 p-4 backdrop-blur-sm md:flex-row md:items-center md:justify-between">
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  type="button"
-                  data-test-id="item-detail-photo-modal-capture-button"
-                  onClick={() => { void handleCapturePhoto() }}
-                  disabled={isProcessingPhoto || isSavingPhoto}
-                >
-                  {hasDraftPhoto ? 'Replace Photo' : 'Add Photo'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  data-test-id="item-detail-photo-modal-rotate-left-button"
-                  onClick={() => { void handleRotatePhoto(-1) }}
-                  disabled={!hasDraftPhoto || isProcessingPhoto || isSavingPhoto}
-                >
-                  <ArrowUturnLeftIcon className="h-5 w-5" aria-hidden="true" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  data-test-id="item-detail-photo-modal-rotate-right-button"
-                  onClick={() => { void handleRotatePhoto(1) }}
-                  disabled={!hasDraftPhoto || isProcessingPhoto || isSavingPhoto}
-                >
-                  <ArrowUturnRightIcon className="h-5 w-5" aria-hidden="true" />
-                </Button>
-              </div>
-              <Button
-                type="button"
-                data-test-id="item-detail-photo-modal-save-button"
-                onClick={() => { void handleSavePhoto() }}
-                disabled={!hasPhotoChanges || isProcessingPhoto || isSavingPhoto}
-              >
-                Save Photo
-              </Button>
-            </div>
-
-          </div>
-        </DialogContent>
-      </Dialog>
+        onClose={() => setIsPhotoModalOpen(false)}
+        photo={currentPhoto}
+        itemName={item.name}
+        onSave={async (photo) => { await saveItemWithPhoto(item, photo) }}
+      />
 
       {dialogNode}
     </div>

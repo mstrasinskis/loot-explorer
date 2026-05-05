@@ -1,24 +1,75 @@
-import type React from 'react'
+import React from 'react'
+import { PencilIcon } from '@heroicons/react/24/outline'
 import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency'
-import { calculateCostPerUse, normalizeAnnualUpkeep } from '../../../utils/itemCostUtils'
-import AnnualUsageFrequencyField from '../../item/AnnualUsageFrequencyField'
-import ColorSwatch from '../../item/ColorSwatch'
-import ItemDetailChip from '../../item/ItemDetailChip'
+import { formatItemAge } from '../../../utils/itemAgeUtils'
+import { formatItemPurchasePrice } from '../../../itemPresent'
+import type { Item } from '../../../db'
+import ItemColorChip from '../../item/ItemColorChip'
 import ItemMaterialChip from '../../item/ItemMaterialChip'
 import ItemSizeChip from '../../item/ItemSizeChip'
 import ItemTagChip from '../../item/ItemTagChip'
 import ItemWeightChip from '../../item/ItemWeightChip'
 import PresentBadge from '../../item/PresentBadge'
-import PresentIcon from '../../item/PresentIcon'
-import PresentToggle from '../../item/PresentToggle'
-import PurchaseDateField from '../../item/PurchaseDateField'
-import { PRESENT_LABEL } from '../../../itemPresent'
-import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputUtils'
-import { getItemIndexBadgeStyle, ITEM_BADGE_CORNER_TRANSLATE } from './capturePreviewUtils'
+import ColorSwatch from '../../item/ColorSwatch'
+import BasicSectionDialog from '../../item/sections/BasicSectionDialog'
+import CostUsageSectionDialog from '../../item/sections/CostUsageSectionDialog'
+import PhysicalSectionDialog from '../../item/sections/PhysicalSectionDialog'
+import PhotoEditDialog from '../../item/PhotoEditDialog'
+import { getItemIndexBadgeStyle } from './capturePreviewUtils'
 import type { PendingItem, SimilarExistingItem } from './types'
-import { MoneyNumberField } from '../../fields/MoneyNumberField'
 import { Button } from '../../ui/button'
-import { Card } from '../../ui/card'
+import { Card, CardContent, CardFooter } from '../../ui/card'
+
+type SectionId = 'basic' | 'cost' | 'physical'
+
+const pendingToItem = (pending: PendingItem): Item => ({
+  id: pending.id,
+  creationTime: 0,
+  lastEditedTime: 0,
+  name: pending.name,
+  owner: pending.owner,
+  description: pending.description,
+  size: pending.size,
+  tags: pending.tags,
+  color: pending.color,
+  material: pending.material,
+  purchaseDate: pending.purchaseDate,
+  purchaseDateInput: pending.purchaseDateInput,
+  purchasePrice: pending.purchasePrice || 0,
+  annualUpkeep: pending.annualUpkeep,
+  annualUsageFrequency: pending.annualUsageFrequency,
+  storedIn: pending.storedIn,
+  isContainer: pending.isContainer,
+  isPresent: pending.isPresent,
+  weight: pending.weight,
+  detected: pending.detected,
+})
+
+const ContentSection: React.FC<{
+  title: string
+  onEdit?: () => void
+  children: React.ReactNode
+}> = ({ title, onEdit, children }) => (
+  <div>
+    <div className="mb-1.5 flex items-center justify-between">
+      <h4 className="theme-subtle-text text-[9px] font-black uppercase tracking-widest">{title}</h4>
+      {onEdit && (
+        <Button type="button" variant="ghost" size="sm" onClick={onEdit} className="h-6 gap-1 px-2 text-xs">
+          <PencilIcon className="h-3 w-3" aria-hidden="true" />
+          <span>Edit</span>
+        </Button>
+      )}
+    </div>
+    {children}
+  </div>
+)
+
+const Field: React.FC<{ label: string; value: string; capitalize?: boolean }> = ({ label, value, capitalize = true }) => (
+  <div className="space-y-0.5">
+    <span className="theme-subtle-text block text-[9px] font-black uppercase tracking-widest">{label}</span>
+    <p className={`theme-heading text-sm font-bold ${capitalize ? 'capitalize' : ''}`}>{value || 'N/A'}</p>
+  </div>
+)
 
 type CapturePendingItemCardProps = {
   item: PendingItem
@@ -33,195 +84,200 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
   item,
   index,
   similarItems,
-  onOpenEditor,
   onToggleIgnore,
   onUpdateItem,
 }) => {
-  const costPerUse = calculateCostPerUse(
-    item.purchasePrice || 0,
-    item.purchaseDate,
-    normalizeAnnualUpkeep(item.annualUpkeep),
-    item.annualUsageFrequency,
-  )
+  const [openSection, setOpenSection] = React.useState<SectionId | null>(null)
+  const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false)
 
   return (
-    <div
-      onClick={() => onOpenEditor(item)}
-      className={`theme-surface relative cursor-pointer transition-all duration-300 ${
-        item.ignored ? 'opacity-40 grayscale dark:border-slate-800' : 'opacity-100 dark:border-slate-800'
-      }`}
-    >
-      <Card>
-        <div className="relative flex gap-4 p-4">
-          {item.isPresent && (
-            <PresentBadge
-              testId={`capture-item-present-badge-${index + 1}`}
-              className="left-10 top-3"
-            />
-          )}
-          <div className="absolute left-0 top-0 z-10">
-            <div
-              data-test-id={`capture-item-index-${index + 1}`}
-              className="flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-black shadow-sm"
-              style={{
-                ...getItemIndexBadgeStyle(item.color),
-                transform: ITEM_BADGE_CORNER_TRANSLATE,
-              }}
-            >
-              {index + 1}
-            </div>
-          </div>
-          <div className="theme-surface h-24 w-24 flex-shrink-0 overflow-hidden rounded-full bg-slate-50 dark:bg-slate-800">
-            <img src={item.croppedPhoto} alt={item.name} className="h-full w-full object-cover" />
-          </div>
-          <div className="min-w-0 flex-1 space-y-2 py-1">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2">
-                <ColorSwatch color={item.color} className="h-3.5 w-3.5 shrink-0" />
-                <h3 className={`theme-heading min-w-0 truncate font-bold ${item.ignored ? 'line-through' : ''}`}>{item.name}</h3>
-              </div>
-              <Button
-                type="button"
-                variant={item.ignored ? 'default' : 'secondary'}
-                onClick={(event) => {
-                  event.stopPropagation()
-                  onToggleIgnore(item.id)
-                }}
-              >
-                {item.ignored ? 'KEEP' : 'IGNORE'}
-              </Button>
-            </div>
-            {item.description && (
-              <p className={`line-clamp-2 text-[11px] leading-snug text-slate-600 dark:text-slate-300 ${item.ignored ? 'line-through' : ''}`}>
-                {item.description}
-              </p>
-            )}
-            {!item.ignored && (
-              <div className="space-y-3" onClick={(event) => event.stopPropagation()}>
-                <label className="block space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="theme-subtle-text block text-[10px] font-bold uppercase tracking-wide">Price</span>
-                    <PresentToggle
-                      value={item.isPresent}
-                      onChange={(isPresent) => {
-                        onUpdateItem(item.id, {
-                          isPresent,
-                          purchasePrice: isPresent ? 0 : item.purchasePrice,
-                        })
-                      }}
-                      testId={`capture-item-present-toggle-${index + 1}`}
-                    />
-                  </div>
-                  {item.isPresent ? (
-                    <div
-                      data-test-id={`capture-item-present-label-${index + 1}`}
-                      className="flex w-full items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
-                    >
-                      <PresentIcon className="h-4 w-4 text-amber-500 dark:text-amber-300" />
-                      <span>{PRESENT_LABEL}</span>
-                    </div>
-                  ) : (
-                    <MoneyNumberField
-                      step={0.01}
-                      testId={`capture-item-price-input-${index + 1}`}
-                      value={Number.isFinite(item.purchasePrice) ? item.purchasePrice : null}
-                      onChange={(purchasePrice) => {
-                        onUpdateItem(item.id, {
-                          purchasePrice: purchasePrice ?? 0,
-                        })
-                      }}
-                    />
-                  )}
-                </label>
-                <AnnualUsageFrequencyField
-                  value={item.annualUsageFrequency}
-                  onChange={(annualUsageFrequency) => {
-                    onUpdateItem(item.id, { annualUsageFrequency })
-                  }}
-                  testIdPrefix={`capture-item-annual-usage-frequency-${index + 1}`}
-                  control="select"
-                />
-                <PurchaseDateField
-                  purchaseDateInput={item.purchaseDateInput}
-                  purchaseDate={toDateInputValue(item.purchaseDate)}
-                  onChange={(updates) => {
-                    const nextPurchaseDate = parseDateInputValue(updates.purchaseDate)
-                    if (Number.isNaN(nextPurchaseDate)) {
-                      return
-                    }
-
-                    onUpdateItem(item.id, {
-                      purchaseDate: nextPurchaseDate,
-                      purchaseDateInput: updates.purchaseDateInput,
-                    })
-                  }}
-                  testIdPrefix={`capture-item-${index + 1}-purchase-date`}
-                />
-                <p
-                  data-test-id={`capture-item-cost-per-use-${index + 1}`}
-                  className="text-[11px] font-semibold text-slate-600 dark:text-slate-300"
-                >
-                  Cost per use: ${costPerUse.toFixed(2)}/use
-                </p>
-              </div>
-            )}
-            <div className="mb-2 flex flex-wrap gap-1">
-              {item.tags.map((tag) => (
-                <ItemTagChip key={tag} tag={tag} />
-              ))}
-            </div>
-            {!item.ignored && (
-              <div className="theme-subtle-text flex flex-wrap gap-2 text-[10px] font-bold uppercase">
-                <ItemSizeChip itemSize={item.size} />
-                {item.material && <ItemMaterialChip material={item.material} />}
-                <ItemWeightChip weight={item.weight} />
-                <ItemDetailChip label={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} />
-              </div>
-            )}
-            {!item.ignored && similarItems.length > 0 && (
-              <div
-                data-test-id={`capture-item-similar-list-${index + 1}`}
-                className="space-y-2 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/30"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-900 dark:text-amber-100">
-                  Possible duplicates
-                </p>
-                <div className="space-y-2">
-                  {similarItems.map((similarItem, similarIndex) => (
-                    <div
-                      key={similarItem.item.id}
-                      data-test-id={`capture-item-similar-row-${index + 1}-${similarIndex + 1}`}
-                      className="flex items-center gap-3 rounded-2xl bg-white/80 px-3 py-2 dark:bg-slate-900/60"
-                    >
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-800">
-                        {similarItem.photo ? (
-                          <img
-                            src={similarItem.photo}
-                            alt={similarItem.item.name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <ColorSwatch color={similarItem.item.color} className="h-5 w-5" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <p
-                          data-test-id={`capture-item-similar-name-${index + 1}-${similarIndex + 1}`}
-                          className="truncate text-sm font-bold text-slate-900 dark:text-slate-100"
-                        >
-                          {similarItem.item.name}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+    <>
+      <Card className={`relative py-0 gap-0 transition-all duration-300 ${item.ignored ? 'opacity-40 grayscale' : ''}`}>
+        {/* Index badge */}
+        <div className="absolute left-3 top-3 z-10">
+          <div
+            data-test-id={`capture-item-index-${index + 1}`}
+            className="flex h-7 w-7 items-center justify-center rounded-full border-2 text-xs font-black shadow-sm"
+            style={getItemIndexBadgeStyle(item.color)}
+          >
+            {index + 1}
           </div>
         </div>
+
+        <CardContent className="p-6">
+          <div className="flex flex-col items-center gap-4 md:gap-6 sm:flex-row sm:items-start">
+            {/* Photo */}
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsPhotoModalOpen(true)}
+                aria-label={`Edit photo for ${item.name}`}
+                className="group relative block size-[50px] md:size-[100px] md:mt-3 overflow-hidden rounded-full shadow-2xl focus:outline-none"
+              >
+                <img src={item.croppedPhoto} alt={item.name} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
+              </button>
+              {item.isPresent && (
+                <PresentBadge testId={`capture-item-present-badge-${index + 1}`} className="left-1 top-1" />
+              )}
+            </div>
+
+            {/* Sections */}
+            <div className="min-w-0 flex-1 flex flex-col gap-4">
+              {/* Basic */}
+              <ContentSection
+                title="Basic"
+                onEdit={!item.ignored ? () => setOpenSection('basic') : undefined}
+              >
+                <div className="flex flex-col gap-1.5">
+                  <h3 className={`theme-heading font-black text-xl leading-tight tracking-tight ${item.ignored ? 'line-through' : ''}`}>
+                    {item.name}
+                  </h3>
+                  {item.description && (
+                    <p className={`line-clamp-2 text-xs leading-snug text-slate-600 dark:text-slate-300 ${item.ignored ? 'line-through' : ''}`}>
+                      {item.description}
+                    </p>
+                  )}
+                  {item.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {item.tags.map((tag) => (
+                        <ItemTagChip key={tag} tag={tag} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </ContentSection>
+
+              {!item.ignored && (
+                <>
+                  {/* Cost & Usage */}
+                  <ContentSection title="Cost & Usage" onEdit={() => setOpenSection('cost')}>
+                    <div className="flex flex-wrap gap-x-6 gap-y-3">
+                      <Field
+                        label="Price"
+                        value={formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent)}
+                        capitalize={false}
+                      />
+                      <Field label="Age" value={formatItemAge(item.purchaseDate)} />
+                      <Field label="Usage Frequency" value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} />
+                    </div>
+                  </ContentSection>
+
+                  {/* Physical */}
+                  <ContentSection title="Physical" onEdit={() => setOpenSection('physical')}>
+                    <div className="flex flex-wrap gap-2">
+                      <ItemSizeChip itemSize={item.size} />
+                      <ItemWeightChip weight={item.weight} />
+                      <ItemMaterialChip material={item.material} />
+                      <ItemColorChip color={item.color} />
+                    </div>
+                  </ContentSection>
+
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Similar items */}
+          {!item.ignored && similarItems.length > 0 && (
+            <div
+              data-test-id={`capture-item-similar-list-${index + 1}`}
+              className="mt-4 space-y-2 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/30"
+            >
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-900 dark:text-amber-100">
+                Possible duplicates
+              </p>
+              <div className="space-y-2">
+                {similarItems.map((similarItem, similarIndex) => (
+                  <div
+                    key={similarItem.item.id}
+                    data-test-id={`capture-item-similar-row-${index + 1}-${similarIndex + 1}`}
+                    className="flex items-center gap-3 rounded-2xl bg-white/80 px-3 py-2 dark:bg-slate-900/60"
+                  >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-800">
+                      {similarItem.photo ? (
+                        <img src={similarItem.photo} alt={similarItem.item.name} className="h-full w-full object-cover" />
+                      ) : (
+                        <ColorSwatch color={similarItem.item.color} className="h-5 w-5" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p
+                        data-test-id={`capture-item-similar-name-${index + 1}-${similarIndex + 1}`}
+                        className="truncate text-sm font-bold text-slate-900 dark:text-slate-100"
+                      >
+                        {similarItem.item.name}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </CardContent>
+
+        <CardFooter className="border-t border-border px-4 py-4 justify-center">
+          <Button
+            type="button"
+            variant={item.ignored ? 'default' : 'outline'}
+            data-test-id={`capture-item-ignore-toggle-${index + 1}`}
+            onClick={() => onToggleIgnore(item.id)}
+          >
+            {item.ignored ? 'Keep' : 'Ignore'}
+          </Button>
+        </CardFooter>
       </Card>
-    </div>
+
+      <PhotoEditDialog
+        open={isPhotoModalOpen}
+        onClose={() => setIsPhotoModalOpen(false)}
+        photo={item.croppedPhoto}
+        itemName={item.name}
+        onSave={async (photo) => { onUpdateItem(item.id, { croppedPhoto: photo }) }}
+      />
+      <BasicSectionDialog
+        open={openSection === 'basic'}
+        onClose={() => setOpenSection(null)}
+        item={pendingToItem(item)}
+        photo={item.croppedPhoto}
+        onSave={async (updatedItem) => {
+          onUpdateItem(item.id, {
+            name: updatedItem.name,
+            description: updatedItem.description,
+            tags: updatedItem.tags,
+          })
+        }}
+      />
+      <CostUsageSectionDialog
+        open={openSection === 'cost'}
+        onClose={() => setOpenSection(null)}
+        item={pendingToItem(item)}
+        photo={item.croppedPhoto}
+        onSave={async (updatedItem) => {
+          onUpdateItem(item.id, {
+            isPresent: updatedItem.isPresent,
+            purchasePrice: updatedItem.purchasePrice,
+            annualUpkeep: updatedItem.annualUpkeep,
+            annualUsageFrequency: updatedItem.annualUsageFrequency,
+            purchaseDate: updatedItem.purchaseDate,
+            purchaseDateInput: updatedItem.purchaseDateInput,
+          })
+        }}
+      />
+      <PhysicalSectionDialog
+        open={openSection === 'physical'}
+        onClose={() => setOpenSection(null)}
+        item={pendingToItem(item)}
+        photo={item.croppedPhoto}
+        onSave={async (updatedItem) => {
+          onUpdateItem(item.id, {
+            size: updatedItem.size,
+            weight: updatedItem.weight,
+            color: updatedItem.color,
+            material: updatedItem.material,
+          })
+        }}
+      />
+    </>
   )
 }
 

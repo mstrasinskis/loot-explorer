@@ -21,6 +21,7 @@ type CostUsageSectionDialogProps = {
   onClose: () => void
   item: Item
   photo: string
+  onSave?: (item: Item, photo: string) => Promise<void>
 }
 
 type Draft = {
@@ -41,7 +42,7 @@ const buildDraft = (item: Item): Draft => ({
   purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
 })
 
-const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({ open, onClose, item, photo }) => {
+const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({ open, onClose, item, photo, onSave }) => {
   const { dialogNode, showAlert } = useAppDialog()
   const [draft, setDraft] = React.useState<Draft>(() => buildDraft(item))
   const [isSaving, setIsSaving] = React.useState(false)
@@ -62,7 +63,7 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({ open, o
     e.preventDefault()
     try {
       setIsSaving(true)
-      await saveItemWithPhoto({
+      const updatedItem = {
         ...item,
         isPresent: draft.isPresent,
         purchasePrice: draft.isPresent ? 0 : parseFloat(draft.purchasePrice) || 0,
@@ -70,7 +71,8 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({ open, o
         annualUsageFrequency: normalizeAnnualUsageFrequency(draft.annualUsageFrequency),
         purchaseDate: parseDateInputValue(draft.purchaseDate),
         purchaseDateInput: draft.purchaseDateInput,
-      }, photo)
+      }
+      await (onSave ? onSave(updatedItem, photo) : saveItemWithPhoto(updatedItem, photo))
       onClose()
     } catch (error) {
       console.error('Update error:', error)

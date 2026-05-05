@@ -11,6 +11,7 @@ type BasicSectionDialogProps = {
   onClose: () => void
   item: Item
   photo: string
+  onSave?: (item: Item, photo: string) => Promise<void>
 }
 
 type Draft = {
@@ -25,7 +26,7 @@ const buildDraft = (item: Item): Draft => ({
   tags: item.tags.join(', '),
 })
 
-const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({ open, onClose, item, photo }) => {
+const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({ open, onClose, item, photo, onSave }) => {
   const { dialogNode, showAlert } = useAppDialog()
   const [draft, setDraft] = React.useState<Draft>(() => buildDraft(item))
   const [isSaving, setIsSaving] = React.useState(false)
@@ -38,12 +39,13 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({ open, onClose, 
     e.preventDefault()
     try {
       setIsSaving(true)
-      await saveItemWithPhoto({
+      const updatedItem = {
         ...item,
         name: draft.name,
         description: draft.description.trim(),
         tags: draft.tags.split(',').map((t) => t.trim()).filter((t) => t !== ''),
-      }, photo)
+      }
+      await (onSave ? onSave(updatedItem, photo) : saveItemWithPhoto(updatedItem, photo))
       onClose()
     } catch (error) {
       console.error('Update error:', error)

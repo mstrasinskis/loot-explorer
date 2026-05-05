@@ -26,6 +26,7 @@ type PhysicalSectionDialogProps = {
   onClose: () => void
   item: Item
   photo: string
+  onSave?: (item: Item, photo: string) => Promise<void>
 }
 
 type Draft = {
@@ -48,7 +49,7 @@ const buildDraft = (item: Item): Draft => ({
   material: isItemMaterial(item.material) ? item.material : 'mixed',
 })
 
-const PhysicalSectionDialog: React.FC<PhysicalSectionDialogProps> = ({ open, onClose, item, photo }) => {
+const PhysicalSectionDialog: React.FC<PhysicalSectionDialogProps> = ({ open, onClose, item, photo, onSave }) => {
   const { dialogNode, showAlert } = useAppDialog()
   const [draft, setDraft] = React.useState<Draft>(() => buildDraft(item))
   const [isSaving, setIsSaving] = React.useState(false)
@@ -61,13 +62,14 @@ const PhysicalSectionDialog: React.FC<PhysicalSectionDialogProps> = ({ open, onC
     e.preventDefault()
     try {
       setIsSaving(true)
-      await saveItemWithPhoto({
+      const updatedItem = {
         ...item,
         size: draft.size,
         weight: parseFloat(draft.weight) || undefined,
         color: draft.color,
         material: draft.material,
-      }, photo)
+      }
+      await (onSave ? onSave(updatedItem, photo) : saveItemWithPhoto(updatedItem, photo))
       onClose()
     } catch (error) {
       console.error('Update error:', error)
