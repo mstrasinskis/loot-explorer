@@ -1,5 +1,4 @@
 import type React from "react";
-import { PauseIcon } from "@heroicons/react/24/solid";
 import { getAnnualUsageFrequencyLabel } from "../../../annualUsageFrequency";
 import type { Item } from "../../../db";
 import { formatItemPurchasePrice } from "../../../itemPresent";
@@ -14,7 +13,6 @@ import ContainerBadge from "../../item/ContainerBadge";
 import ItemAvatar from "../../item/ItemAvatar";
 import { formatItemAge } from "./homeItemListUtils";
 import { normalizeAnnualUpkeep } from "../../../utils/itemCostUtils";
-import { isUsagePaused } from "../../../usageHistory";
 import { Card, CardContent, CardFooter, CardHeader } from "../../ui/card";
 
 type HomeItemCardProps = {
@@ -24,7 +22,6 @@ type HomeItemCardProps = {
   monthlyOwnershipCost: number;
   costPerUse: number;
   onOpen: (id: string) => void;
-  onToggleUsagePaused: (id: string) => void;
   onDelete: (id: string) => void;
 };
 
@@ -37,7 +34,6 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
   onOpen,
 }) => {
   const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);
-  const isPaused = isUsagePaused(item.usageHistory);
 
   return (
     <div onClick={() => onOpen(item.id)} data-test-id={`item-card-${item.id}`}>
@@ -129,7 +125,6 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
           <CardFooter>
             {/*Status Icons*/}
             <div data-test-id={`status-icons`}>
-              {isPaused && <PauseIcon aria-hidden="true" />}
               {item.isPresent && (
                 <PresentBadge testId={`item-present-badge-${item.id}`} />
               )}

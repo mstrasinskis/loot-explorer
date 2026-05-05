@@ -42,8 +42,6 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
     item.purchaseDate,
     normalizeAnnualUpkeep(item.annualUpkeep),
     item.annualUsageFrequency,
-    undefined,
-    item.usageHistory,
   )
 
   return (

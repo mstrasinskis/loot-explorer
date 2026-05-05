@@ -6,7 +6,6 @@ import { getDetectedItemOwner, getStoredItemOwner } from './itemOwner'
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from './itemPurchaseDate'
 import { normalizeAnnualUpkeep } from './utils/itemCostUtils'
 import { resizeImage } from './utils/imageUtils'
-import { normalizeUsageHistory, type UsageHistoryEntry } from './usageHistory'
 import { NO_STORED_IN_CONTAINER, normalizeIsContainer, normalizeStoredIn } from './itemStorageLocation'
 
 const normalizePhoto = (photo: string): string => photo.trim()
@@ -48,7 +47,6 @@ const normalizeItem = (item: CompleteItemInput): Item => {
     purchasePrice: normalizeItemPurchasePrice(item.purchasePrice, isPresent),
     annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
     annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
-    usageHistory: normalizeUsageHistory(item.usageHistory),
     storedIn: storedIn === item.id ? NO_STORED_IN_CONTAINER : storedIn,
     isContainer: normalizeIsContainer(item.isContainer),
   }
@@ -145,16 +143,6 @@ export const saveItemWithPhoto = async (item: ItemWriteInput, photo: string): Pr
     } else {
       await db.itemPhotos.delete(normalizedItem.id)
     }
-  })
-}
-
-export const updateItemUsageHistory = async (
-  itemId: string,
-  usageHistory: UsageHistoryEntry[],
-): Promise<void> => {
-  await db.items.update(itemId, {
-    usageHistory: normalizeUsageHistory(usageHistory),
-    lastEditedTime: Date.now(),
   })
 }
 

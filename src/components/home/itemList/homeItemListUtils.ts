@@ -191,8 +191,6 @@ export const createCostPerUseById = (items: Item[]): Map<string, number> => {
         item.purchaseDate,
         normalizeAnnualUpkeep(item.annualUpkeep),
         item.annualUsageFrequency,
-        undefined,
-        item.usageHistory,
       ),
     ])
   )

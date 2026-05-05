@@ -9,7 +9,6 @@ import ItemPhotoField from './ItemPhotoField';
 import PresentIcon from './PresentIcon';
 import PresentToggle from './PresentToggle';
 import PurchaseDateField from './PurchaseDateField';
-import UsageHistoryEditor from './UsageHistoryEditor';
 import { PRESENT_LABEL } from '../../itemPresent';
 import { isItemOwnerMe, normalizeItemOwner } from '../../itemOwner';
 import { NO_STORED_IN_CONTAINER, type ItemContainerOption } from '../../itemStorageLocation';
@@ -42,8 +41,6 @@ interface ItemEditorFormProps {
   rotateLeftButtonTestId?: string;
   rotateRightButtonTestId?: string;
   secondaryAction?: React.ReactNode;
-  showUsageHistoryEditor?: boolean;
-  usageHistoryError?: string | null;
   containerOptions?: ItemContainerOption[];
   showPhotoTab?: boolean;
   showColorInDetails?: boolean;
@@ -85,8 +82,6 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   rotateLeftButtonTestId,
   rotateRightButtonTestId,
   secondaryAction,
-  showUsageHistoryEditor = false,
-  usageHistoryError = null,
   containerOptions = [],
   showPhotoTab = true,
   showColorInDetails,
@@ -397,22 +392,12 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
 
   const usageFields = (
     <div className="space-y-6">
-      <div>
-        <AnnualUsageFrequencyField
-          value={normalizeAnnualUsageFrequency(formData.annualUsageFrequency)}
-          onChange={(annualUsageFrequency) => onChange({ annualUsageFrequency })}
-          testIdPrefix={`${testIdPrefix}-annual-usage-frequency`}
-          control="slider"
-        />
-      </div>
-      {showUsageHistoryEditor && (
-        <UsageHistoryEditor
-          usageHistory={formData.usageHistory}
-          onChange={(usageHistory) => onChange({ usageHistory })}
-          testIdPrefix={testIdPrefix}
-          error={usageHistoryError}
-        />
-      )}
+      <AnnualUsageFrequencyField
+        value={normalizeAnnualUsageFrequency(formData.annualUsageFrequency)}
+        onChange={(annualUsageFrequency) => onChange({ annualUsageFrequency })}
+        testIdPrefix={`${testIdPrefix}-annual-usage-frequency`}
+        control="slider"
+      />
     </div>
   );
 

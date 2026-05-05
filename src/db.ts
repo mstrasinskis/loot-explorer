@@ -7,8 +7,6 @@ import {
   normalizePurchaseDateInput,
   type PurchaseDateInput,
 } from './itemPurchaseDate'
-import type { UsageHistoryEntry } from './usageHistory'
-
 export interface Item {
   id: string
   creationTime: number
@@ -25,7 +23,6 @@ export interface Item {
   purchasePrice: number
   annualUpkeep: number
   annualUsageFrequency: AnnualUsageFrequency
-  usageHistory: UsageHistoryEntry[]
   // References another item marked as a container. Empty string means no known storage location.
   storedIn: string
   // Marks this item as a selectable storage location for other items.

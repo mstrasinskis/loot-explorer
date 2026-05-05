@@ -4,7 +4,6 @@ import { DEFAULT_ITEM_SIZE, ITEM_SIZES } from '../../../itemSize'
 import { getStoredItemOwner } from '../../../itemOwner'
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../../../itemPurchaseDate'
 import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils'
-import { normalizeUsageHistory } from '../../../usageHistory'
 import { normalizeIsContainer, normalizeStoredIn } from '../../../itemStorageLocation'
 
 const ITEM_SIZE_SET: ReadonlySet<string> = new Set(ITEM_SIZES)
@@ -208,7 +207,6 @@ const normalizeImportedItems = (importedTables: Record<string, unknown[]>): Item
           : 0,
       annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
       annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
-      usageHistory: normalizeUsageHistory(item.usageHistory),
       storedIn: normalizeStoredIn(item.storedIn),
       isContainer: normalizeIsContainer(item.isContainer),
       weight: typeof item.weight === 'number' ? item.weight : undefined,

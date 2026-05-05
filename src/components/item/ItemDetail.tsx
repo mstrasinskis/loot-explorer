@@ -1,7 +1,7 @@
 import React from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { PauseCircleIcon, XMarkIcon } from '@heroicons/react/24/solid'
+import { XMarkIcon } from '@heroicons/react/24/solid'
 import { ArrowUturnLeftIcon, ArrowUturnRightIcon, ChevronLeftIcon, ChevronRightIcon, PencilIcon, PhotoIcon } from '@heroicons/react/24/outline'
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency'
 import { calculateCostPerUse, calculateMonthlyOwnershipCost, normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
@@ -13,12 +13,11 @@ import ItemTagChip from './ItemTagChip'
 import ItemWeightChip from './ItemWeightChip'
 import PresentBadge from './PresentBadge'
 import ContainerBadge from './ContainerBadge'
-import { deleteItemWithPhoto, getAllItems, getItemById, getItemPhoto, saveItemWithPhoto, updateItemUsageHistory } from '../../itemStore'
+import { deleteItemWithPhoto, getAllItems, getItemById, getItemPhoto, saveItemWithPhoto } from '../../itemStore'
 import { useHomeFiltersStore } from '../../store'
 import { filterHomeItems, filterHomeItemsBySearch, parseSearchQuery } from '../home/itemList/homeItemListUtils'
 import { formatItemPurchasePrice } from '../../itemPresent'
 import { isItemOwnerMe } from '../../itemOwner'
-import { appendUsageHistoryEntry, isUsagePaused, type UsageHistoryEventType } from '../../usageHistory'
 import { useAppDialog } from '../../hooks/useAppDialog'
 import { useCamera } from '../../hooks/useCamera'
 import { MAX_IMAGE_SIZE } from '../../constants'
@@ -196,11 +195,6 @@ const ItemDetail: React.FC = () => {
     navigate('/')
   }
 
-  const appendUsageEvent = async (eventType: UsageHistoryEventType) => {
-    if (!item) return
-    await updateItemUsageHistory(item.id, appendUsageHistoryEntry(item.usageHistory, eventType))
-  }
-
   if (item === undefined || itemPhoto === undefined) {
     return <div className="theme-muted-text p-8 text-center font-bold animate-pulse">Loading...</div>
   }
@@ -209,15 +203,12 @@ const ItemDetail: React.FC = () => {
   }
 
   const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep)
-  const isPaused = isUsagePaused(item.usageHistory)
   const monthlyOwnershipCost = calculateMonthlyOwnershipCost(item.purchasePrice || 0, item.purchaseDate, annualUpkeep)
   const costPerUse = calculateCostPerUse(
     item.purchasePrice || 0,
     item.purchaseDate,
     annualUpkeep,
     item.annualUsageFrequency,
-    undefined,
-    item.usageHistory,
   )
 
   return (
@@ -266,11 +257,6 @@ const ItemDetail: React.FC = () => {
                 </div>
               )}
             </Button>
-            {isPaused && (
-              <div data-test-id="item-detail-paused-overlay" className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-slate-950/55 text-white">
-                <PauseCircleIcon className="h-20 w-20 drop-shadow-xl" aria-hidden="true" />
-              </div>
-            )}
             {item.isPresent && (
               <PresentBadge testId="item-detail-present-badge" className="left-2 top-2" />
             )}
@@ -363,14 +349,6 @@ const ItemDetail: React.FC = () => {
       {/* Actions */}
       <PageBlock testId="item-detail-section-actions">
         <div className="col-span-12 flex flex-wrap items-center justify-center gap-3">
-          {isPaused && (
-            <Button type="button" data-test-id="item-detail-just-used-button" onClick={() => { void appendUsageEvent('single-use') }}>
-              Just Used
-            </Button>
-          )}
-          <Button type="button" variant="secondary" data-test-id="item-detail-toggle-usage-button" onClick={() => { void appendUsageEvent(isPaused ? 'resume' : 'pause') }}>
-            {isPaused ? 'Resume Usage' : 'Pause Usage'}
-          </Button>
           <Button type="button" onClick={handleDelete} data-test-id="delete-item-button" variant="destructive">
             Delete
           </Button>
