@@ -89,36 +89,40 @@ const PhysicalSectionDialog: React.FC<PhysicalSectionDialogProps> = ({ open, onC
         <DialogHeader>
           <DialogTitle>Edit physical attributes</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSave} className="space-y-4">
-          <SelectField
-            label={<span className="flex items-center gap-1.5"><RulerDimensionLine className="size-3.5 shrink-0" aria-hidden="true" />Size</span>}
-            value={draft.size}
-            onChange={(size) => setDraft((d) => ({ ...d, size }))}
-            options={ITEM_SIZE_OPTIONS}
-            placeholder="Select an approximate size..."
-            testId="item-physical-edit-size-select"
-          />
-          <TextField
-            label={<span className="flex items-center gap-1.5"><WeightTilde className="size-3.5 shrink-0" aria-hidden="true" />Weight (kg)</span>}
-            type="number"
-            step="0.01"
-            value={draft.weight}
-            onChange={(weight) => setDraft((d) => ({ ...d, weight }))}
-            testId="item-physical-edit-weight-input"
-          />
-          <ItemMaterialSelectField
-            label={<span className="flex items-center gap-1.5"><Shapes className="size-3.5 shrink-0" aria-hidden="true" />Material</span>}
-            value={draft.material}
-            onChange={(material) => setDraft((d) => ({ ...d, material }))}
-            testId="item-physical-edit-material-select"
-          />
-          <ColorDotSelector
-            label={<span className="flex items-center gap-1.5"><Palette className="size-3.5 shrink-0" aria-hidden="true" />Color</span>}
-            value={draft.color}
-            onChange={(color) => setDraft((d) => ({ ...d, color }))}
-            testIdPrefix="item-physical-edit"
-          />
-          <DialogFooter>
+        <form onSubmit={handleSave}>
+          <div className="max-h-[60vh] overflow-y-auto">
+            <div className="space-y-4 px-1 py-2">
+              <SelectField
+                label={<span className="flex items-center gap-1.5"><RulerDimensionLine className="size-3.5 shrink-0" aria-hidden="true" />Size</span>}
+                value={draft.size}
+                onChange={(size) => setDraft((d) => ({ ...d, size }))}
+                options={ITEM_SIZE_OPTIONS}
+                placeholder="Select an approximate size..."
+                testId="item-physical-edit-size-select"
+              />
+              <TextField
+                label={<span className="flex items-center gap-1.5"><WeightTilde className="size-3.5 shrink-0" aria-hidden="true" />Weight (kg)</span>}
+                type="number"
+                step="0.01"
+                value={draft.weight}
+                onChange={(weight) => setDraft((d) => ({ ...d, weight }))}
+                testId="item-physical-edit-weight-input"
+              />
+              <ItemMaterialSelectField
+                label={<span className="flex items-center gap-1.5"><Shapes className="size-3.5 shrink-0" aria-hidden="true" />Material</span>}
+                value={draft.material}
+                onChange={(material) => setDraft((d) => ({ ...d, material }))}
+                testId="item-physical-edit-material-select"
+              />
+              <ColorDotSelector
+                label={<span className="flex items-center gap-1.5"><Palette className="size-3.5 shrink-0" aria-hidden="true" />Color</span>}
+                value={draft.color}
+                onChange={(color) => setDraft((d) => ({ ...d, color }))}
+                testIdPrefix="item-physical-edit"
+              />
+            </div>
+          </div>
+          <DialogFooter className="mt-4">
             <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
               Cancel
             </Button>

@@ -12,7 +12,6 @@ import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
 import { normalizeAnnualUsageFrequency } from '../../annualUsageFrequency'
 import { normalizeItemSize } from '../capture/preview/capturePreviewUtils'
 import { normalizeStoredIn, normalizeIsContainer } from '../../itemStorageLocation'
-import AppHeader from '../app/AppHeader'
 import NewItemCard from '../capture/preview/NewItemCard'
 import type { PendingItem } from '../capture/preview/types'
 import { Button } from '../ui/button'
@@ -106,7 +105,6 @@ const AddItemForm: React.FC = () => {
 
   return (
     <div data-test-id="add-item-form-container" className="theme-page min-h-screen pb-12">
-      <AppHeader />
       <div className="max-w-6xl mx-auto space-y-8 p-4 md:p-8">
         <div className="relative flex items-center justify-center">
           <h2 className="theme-heading text-xl md:text-4xl font-bold tracking-tight truncate">Add New Item</h2>

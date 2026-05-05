@@ -60,7 +60,11 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({ open, o
           <DialogTitle>Edit cost & usage</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSave}>
-          <CostUsageSectionFormFields draft={draft} onChange={setDraft} />
+          <div className="max-h-[60vh] overflow-y-auto">
+            <div className="px-1 py-2">
+              <CostUsageSectionFormFields draft={draft} onChange={setDraft} />
+            </div>
+          </div>
           <DialogFooter className="mt-4">
             <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
               Cancel

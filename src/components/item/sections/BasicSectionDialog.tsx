@@ -65,31 +65,35 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({ open, onClose, 
         <DialogHeader>
           <DialogTitle>Edit basic info</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSave} className="space-y-4">
-          <TextField
-            label="Item Name"
-            type="text"
-            required
-            value={draft.name}
-            onChange={(name) => setDraft((d) => ({ ...d, name }))}
-            testId="item-basic-edit-name-input"
-          />
-          <TextField
-            label="Description"
-            value={draft.description}
-            onChange={(description) => setDraft((d) => ({ ...d, description }))}
-            testId="item-basic-edit-description-input"
-            multiline
-            rows={4}
-          />
-          <TextField
-            label="Tags (comma separated)"
-            type="text"
-            value={draft.tags}
-            onChange={(tags) => setDraft((d) => ({ ...d, tags }))}
-            testId="item-basic-edit-tags-input"
-          />
-          <DialogFooter>
+        <form onSubmit={handleSave}>
+          <div className="max-h-[60vh] overflow-y-auto">
+            <div className="space-y-4 px-1 py-2">
+              <TextField
+                label="Item Name"
+                type="text"
+                required
+                value={draft.name}
+                onChange={(name) => setDraft((d) => ({ ...d, name }))}
+                testId="item-basic-edit-name-input"
+              />
+              <TextField
+                label="Description"
+                value={draft.description}
+                onChange={(description) => setDraft((d) => ({ ...d, description }))}
+                testId="item-basic-edit-description-input"
+                multiline
+                rows={4}
+              />
+              <TextField
+                label="Tags (comma separated)"
+                type="text"
+                value={draft.tags}
+                onChange={(tags) => setDraft((d) => ({ ...d, tags }))}
+                testId="item-basic-edit-tags-input"
+              />
+            </div>
+          </div>
+          <DialogFooter className="mt-4">
             <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
               Cancel
             </Button>
