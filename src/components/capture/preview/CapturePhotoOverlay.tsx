@@ -20,14 +20,14 @@ const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
   onToggleIgnore,
 }) => {
   return (
-    <div className="relative rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-slate-900">
-      <img src={photoPreview} alt="Original" className="w-full h-auto" />
+    <div className="relative rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-slate-900 w-fit max-w-full mx-auto">
+      <img src={photoPreview} alt="Original" className="block max-h-screen max-w-full w-auto h-auto" />
       <div className="absolute inset-0 pointer-events-none" data-test-id="capture-photo-overlay">
         {pendingItems.map((item, index) => (
           <div
             key={item.id}
             data-test-id={`capture-photo-overlay-item-${index + 1}`}
-            className={`absolute rounded-2xl border-2 border-dashed ${item.ignored ? 'border-slate-300/70 opacity-40' : 'border-white/90'} bg-black/10`}
+            className={`absolute rounded-sm border-2 border-dashed ${item.ignored ? 'border-slate-300/70 opacity-40' : 'border-white/90'} bg-black/10`}
             style={getDetectionBoxStyle(item.box_2d)}
           >
             <Button type="button"

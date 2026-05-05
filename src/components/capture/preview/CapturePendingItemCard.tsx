@@ -108,7 +108,7 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
                 type="button"
                 onClick={() => setIsPhotoModalOpen(true)}
                 aria-label={`Edit photo for ${item.name}`}
-                className="group relative block size-[50px] md:size-[100px] md:mt-3 overflow-hidden rounded-full shadow-2xl focus:outline-none"
+                className="group relative block size-[100px] md:size-[120px] md:mt-3 overflow-hidden rounded-full shadow-2xl focus:outline-none"
               >
                 <img src={item.croppedPhoto} alt={item.name} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
               </button>
