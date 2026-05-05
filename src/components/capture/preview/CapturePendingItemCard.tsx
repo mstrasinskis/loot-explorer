@@ -147,11 +147,13 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
                 <>
                   {/* Cost & Usage — inline form */}
                   <ContentSection title="Cost & Usage">
-                    <CostUsageSectionFormFields
-                      draft={costDraft}
-                      onChange={handleCostChange}
-                      className="space-y-3"
-                    />
+                    <div className="rounded-2xl border border-border bg-muted/40 shadow p-3">
+                      <CostUsageSectionFormFields
+                        draft={costDraft}
+                        onChange={handleCostChange}
+                        className="space-y-3"
+                      />
+                    </div>
                   </ContentSection>
 
                   {/* Physical */}
