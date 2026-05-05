@@ -4,7 +4,7 @@ import ColorSwatch from './ColorSwatch'
 import { ColorSelectField } from '../fields/ColorSelectField'
 
 interface ColorDotSelectorProps {
-  label?: string
+  label?: React.ReactNode
   value: ItemColor
   onChange: (color: ItemColor) => void
   testIdPrefix: string

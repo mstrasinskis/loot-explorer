@@ -13,6 +13,7 @@ import {
   type ItemMaterial,
   type ItemSize,
 } from '../itemFormSchema'
+import { RulerDimensionLine, WeightTilde, Palette, Shapes } from 'lucide-react'
 import ColorDotSelector from '../ColorDotSelector'
 import ItemMaterialSelectField from '../ItemMaterialSelectField'
 import { SelectField } from '../../fields/SelectField'
@@ -88,7 +89,7 @@ const PhysicalSectionDialog: React.FC<PhysicalSectionDialogProps> = ({ open, onC
         </DialogHeader>
         <form onSubmit={handleSave} className="space-y-4">
           <SelectField
-            label="Size"
+            label={<span className="flex items-center gap-1.5"><RulerDimensionLine className="size-3.5 shrink-0" aria-hidden="true" />Size</span>}
             value={draft.size}
             onChange={(size) => setDraft((d) => ({ ...d, size }))}
             options={ITEM_SIZE_OPTIONS}
@@ -96,24 +97,24 @@ const PhysicalSectionDialog: React.FC<PhysicalSectionDialogProps> = ({ open, onC
             testId="item-physical-edit-size-select"
           />
           <TextField
-            label="Weight (kg)"
+            label={<span className="flex items-center gap-1.5"><WeightTilde className="size-3.5 shrink-0" aria-hidden="true" />Weight (kg)</span>}
             type="number"
             step="0.01"
             value={draft.weight}
             onChange={(weight) => setDraft((d) => ({ ...d, weight }))}
             testId="item-physical-edit-weight-input"
           />
-          <ColorDotSelector
-            label="Color"
-            value={draft.color}
-            onChange={(color) => setDraft((d) => ({ ...d, color }))}
-            testIdPrefix="item-physical-edit"
-          />
           <ItemMaterialSelectField
-            label="Material"
+            label={<span className="flex items-center gap-1.5"><Shapes className="size-3.5 shrink-0" aria-hidden="true" />Material</span>}
             value={draft.material}
             onChange={(material) => setDraft((d) => ({ ...d, material }))}
             testId="item-physical-edit-material-select"
+          />
+          <ColorDotSelector
+            label={<span className="flex items-center gap-1.5"><Palette className="size-3.5 shrink-0" aria-hidden="true" />Color</span>}
+            value={draft.color}
+            onChange={(color) => setDraft((d) => ({ ...d, color }))}
+            testIdPrefix="item-physical-edit"
           />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>

@@ -91,12 +91,6 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({ open, o
           <DialogTitle>Edit cost & usage</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSave} className="space-y-4">
-          <PurchaseDateField
-            purchaseDateInput={draft.purchaseDateInput}
-            purchaseDate={draft.purchaseDate}
-            onChange={(updates) => setDraft((d) => ({ ...d, ...updates }))}
-            testIdPrefix="item-cost-edit-purchase-date"
-          />
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
               <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Price (USD)</span>
@@ -131,6 +125,12 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({ open, o
             value={getNullableNumber(draft.annualUpkeep)}
             onChange={(annualUpkeep) => setDraft((d) => ({ ...d, annualUpkeep: getNumberInputValue(annualUpkeep) }))}
             testId="item-cost-edit-annual-upkeep-input"
+          />
+          <PurchaseDateField
+            purchaseDateInput={draft.purchaseDateInput}
+            purchaseDate={draft.purchaseDate}
+            onChange={(updates) => setDraft((d) => ({ ...d, ...updates }))}
+            testIdPrefix="item-cost-edit-purchase-date"
           />
           <AnnualUsageFrequencyField
             value={normalizeAnnualUsageFrequency(draft.annualUsageFrequency)}

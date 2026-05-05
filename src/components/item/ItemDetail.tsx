@@ -247,7 +247,7 @@ const ItemDetail: React.FC = () => {
 
       {/* Basic + Physical */}
       <PageBlock>
-        <div className="flex w-full justify-center md:w-auto md:shrink-0">
+        <div className="flex w-full justify-center md:w-auto md:shrink-0 mt-8">
           <div className="relative aspect-square w-full max-w-[220px]">
             <Button
               type="button"
@@ -320,40 +320,35 @@ const ItemDetail: React.FC = () => {
           >
             <div className="flex flex-wrap gap-3">
               <ItemSizeChip itemSize={item.size} size="lg" testId="item-detail-size" />
-              <ItemMaterialChip material={item.material} size="lg" testId="item-detail-material" />
               <ItemWeightChip weight={item.weight} size="lg" testId="item-detail-weight" />
+              <ItemMaterialChip material={item.material} size="lg" testId="item-detail-material" />
               <ItemColorChip color={item.color} size="lg" testId="item-detail-color-name" />
+            </div>
+          </ContentSection>
+
+          <ContentSection
+            title="Cost & Usage"
+            onEdit={() => setOpenSection('cost')}
+            editTestId="item-detail-edit-cost-button"
+            testId="item-detail-section-cost"
+          >
+            <div className="flex flex-wrap gap-x-8 gap-y-5">
+              <Field label="Estimated Price (USD)" value={formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)} testId="item-detail-price" capitalize={false} />
+              {item.isPresent && (
+                <Field label="Status" value="Present" testId="item-detail-present-status" />
+              )}
+              {annualUpkeep > 0 && (
+                <Field label="Annual Upkeep" value={`$${annualUpkeep.toFixed(2)}/yr`} testId="item-detail-annual-upkeep" capitalize={false} />
+              )}
+              <Field label="Age" value={formatItemAge(item.purchaseDate)} testId="item-detail-purchase-date" />
+              <Field label="Usage Frequency" value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} testId="item-detail-annual-usage-frequency" />
             </div>
           </ContentSection>
         </div>
       </PageBlock>
 
-      {/* Cost & Usage */}
-      <PageBlock alt>
-        <div className="hidden md:block md:w-[220px] md:shrink-0" />
-        <ContentSection
-          title="Cost & Usage"
-          onEdit={() => setOpenSection('cost')}
-          editTestId="item-detail-edit-cost-button"
-          testId="item-detail-section-cost"
-          className="flex-1"
-        >
-          <div className="flex flex-wrap gap-x-8 gap-y-5">
-            <Field label="Age" value={formatItemAge(item.purchaseDate)} testId="item-detail-purchase-date" />
-            <Field label="Estimated Price (USD)" value={formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)} testId="item-detail-price" capitalize={false} />
-            {annualUpkeep > 0 && (
-              <Field label="Annual Upkeep" value={`$${annualUpkeep.toFixed(2)}/yr`} testId="item-detail-annual-upkeep" capitalize={false} />
-            )}
-            <Field label="Usage Frequency" value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} testId="item-detail-annual-usage-frequency" />
-            {item.isPresent && (
-              <Field label="Status" value="Present" testId="item-detail-present-status" />
-            )}
-          </div>
-        </ContentSection>
-      </PageBlock>
-
       {/* Insights */}
-      <PageBlock testId="item-detail-section-insights">
+      <PageBlock alt testId="item-detail-section-insights">
         <div className="hidden md:block md:w-[220px] md:shrink-0" />
         <ContentSection title="Insights" className="flex-1">
           <div className="flex flex-wrap gap-x-8 gap-y-5">
@@ -366,7 +361,7 @@ const ItemDetail: React.FC = () => {
       </PageBlock>
 
       {/* Actions */}
-      <PageBlock alt testId="item-detail-section-actions">
+      <PageBlock testId="item-detail-section-actions">
         <div className="flex w-full flex-wrap items-center justify-center gap-3">
           {isPaused && (
             <Button type="button" data-test-id="item-detail-just-used-button" onClick={() => { void appendUsageEvent('single-use') }}>
