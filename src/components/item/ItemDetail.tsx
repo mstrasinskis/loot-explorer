@@ -199,11 +199,11 @@ const ItemDetail: React.FC = () => {
             testId="item-detail-section-basic"
           >
             <div className="flex flex-col gap-4">
-              <h1 data-test-id="item-detail-name" className="theme-heading min-w-0 text-3xl font-black leading-tight tracking-tight md:text-4xl">
+              <h1 data-test-id="item-detail-name" title={item.name} className="theme-heading min-w-0 line-clamp-2 text-3xl font-black leading-tight tracking-tight md:text-4xl">
                 {item.name}
               </h1>
               {item.description && (
-                <p data-test-id="item-detail-description" className="font-medium leading-relaxed text-slate-600 dark:text-slate-300">
+                <p data-test-id="item-detail-description" title={item.description} className="line-clamp-2 font-medium leading-relaxed text-slate-600 dark:text-slate-300">
                   {item.description}
                 </p>
               )}
