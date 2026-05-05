@@ -10,6 +10,7 @@ import { fileToDataUrl, resizeImage, rotateImage } from '../../utils/imageUtils'
 import { calculateItemSameness } from '../../utils/itemSameness'
 import { normalizeItemOwner } from '../../itemOwner'
 import type { ItemFormData } from '../item/itemFormSchema'
+import AppHeader from '../app/AppHeader'
 import CaptureEditorModal from './preview/CaptureEditorModal'
 import CapturePendingItemCard from './preview/CapturePendingItemCard'
 import CapturePhotoOverlay from './preview/CapturePhotoOverlay'
@@ -304,10 +305,12 @@ const CapturePreview: React.FC = () => {
   const activeItemsCount = pendingItems.filter((item) => !item.ignored).length
 
   return (
-    <div className="theme-page min-h-screen max-w-6xl mx-auto space-y-8 p-4 pb-12 md:p-8">
-      <div className="flex justify-between items-center">
-        <h2 className="theme-heading text-2xl font-bold tracking-tight">Review Items</h2>
-        <Button variant="secondary" onClick={() => navigate('/')}>
+    <div className="theme-page min-h-screen pb-12">
+      <AppHeader />
+      <div className="max-w-6xl mx-auto space-y-8 p-4 md:p-8">
+      <div className="relative flex items-center justify-center">
+        <h2 className="theme-heading text-xl md:text-4xl font-bold tracking-tight">Capture New Items</h2>
+        <Button variant="secondary" onClick={() => navigate('/')} className="absolute right-0">
           Cancel
         </Button>
       </div>
@@ -322,6 +325,10 @@ const CapturePreview: React.FC = () => {
           document.getElementById(`capture-card-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
         }}
       />
+
+      <p className="text-xl text-muted-foreground text-center my-6 md:my-12">
+        Refine detected items before adding them to your collection.
+      </p>
 
       <div className="space-y-4">
         {analysisError && (
@@ -427,6 +434,7 @@ const CapturePreview: React.FC = () => {
         </Button>
       </div>
       {dialogNode}
+      </div>
     </div>
   )
 }
