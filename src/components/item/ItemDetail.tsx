@@ -306,9 +306,6 @@ const ItemDetail: React.FC = () => {
           >
             <div className="flex flex-wrap gap-x-8 gap-y-5">
               <Field label="Estimated Price (USD)" value={formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)} testId="item-detail-price" capitalize={false} />
-              {item.isPresent && (
-                <Field label="Status" value="Present" testId="item-detail-present-status" />
-              )}
               {annualUpkeep > 0 && (
                 <Field label="Annual Upkeep" value={`$${annualUpkeep.toFixed(2)}/yr`} testId="item-detail-annual-upkeep" capitalize={false} />
               )}
