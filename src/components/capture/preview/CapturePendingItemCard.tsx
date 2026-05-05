@@ -88,7 +88,7 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
 
   return (
     <>
-      <Card className={`relative py-0 gap-0 transition-all duration-300 ${item.ignored ? 'opacity-40 grayscale' : ''}`}>
+      <Card id={`capture-card-${item.id}`} className={`relative py-0 gap-0 transition-all duration-300 ${item.ignored ? 'opacity-40 grayscale' : ''}`}>
         {/* Index badge */}
         <div className="absolute left-3 top-3 z-10">
           <div

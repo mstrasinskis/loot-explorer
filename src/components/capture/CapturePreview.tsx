@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { ArrowUpIcon } from '@heroicons/react/24/outline'
 import { MAX_IMAGE_SIZE } from '../../constants'
 import { useCamera } from '../../hooks/useCamera'
 import { getAllItemPhotos, getAllItems, saveItemWithPhoto } from '../../itemStore'
@@ -50,7 +51,21 @@ const CapturePreview: React.FC = () => {
   const [editingFormData, setEditingFormData] = useState<ItemFormData | null>(null)
   const [editingInitialFormData, setEditingInitialFormData] = useState<ItemFormData | null>(null)
   const [isEditingPhoto, setIsEditingPhoto] = useState(false)
+  const [isScrollTopVisible, setIsScrollTopVisible] = useState(false)
   const hasStartedAnalysis = React.useRef(false)
+  const lastScrollYRef = useRef(0)
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const y = window.scrollY || 0
+      setIsScrollTopVisible(y > 320)
+      lastScrollYRef.current = y
+    }
+    lastScrollYRef.current = window.scrollY || 0
+    setIsScrollTopVisible(lastScrollYRef.current > 320)
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
   const existingPhotoByItemId = React.useMemo(
     () => new Map((existingItemPhotos ?? []).map((photoRecord) => [photoRecord.itemId, photoRecord.photo])),
     [existingItemPhotos]
@@ -302,7 +317,9 @@ const CapturePreview: React.FC = () => {
         pendingItems={pendingItems}
         totalTokens={totalTokens}
         totalCostCents={totalCostCents}
-        onToggleIgnore={toggleIgnore}
+        onScrollToItem={(id) => {
+          document.getElementById(`capture-card-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }}
       />
 
       <div className="space-y-4">
@@ -391,6 +408,24 @@ const CapturePreview: React.FC = () => {
           onSubmit={applyEditorChanges}
         />
       )}
+      <div
+        className={`fixed bottom-4 right-4 z-40 transition-all duration-200 ${
+          isScrollTopVisible
+            ? 'translate-y-0 opacity-100 pointer-events-auto'
+            : 'translate-y-3 opacity-0 pointer-events-none'
+        }`}
+      >
+        <Button
+          type="button"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          aria-label="Scroll to top"
+          title="Scroll to top"
+          variant="outline"
+          size="icon"
+        >
+          <ArrowUpIcon className="h-4 w-4" aria-hidden="true" />
+        </Button>
+      </div>
       {dialogNode}
     </div>
   )

@@ -9,7 +9,7 @@ type CapturePhotoOverlayProps = {
   pendingItems: PendingItem[]
   totalTokens: number
   totalCostCents: number
-  onToggleIgnore: (id: string) => void
+  onScrollToItem: (id: string) => void
 }
 
 const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
@@ -17,7 +17,7 @@ const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
   pendingItems,
   totalTokens,
   totalCostCents,
-  onToggleIgnore,
+  onScrollToItem,
 }) => {
   return (
     <div className="relative rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-slate-900 w-fit max-w-full mx-auto">
@@ -37,7 +37,7 @@ const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
               title={`${item.ignored ? 'Keep' : 'Ignore'} item ${index + 1}`}
               onClick={(event) => {
                 event.stopPropagation()
-                onToggleIgnore(item.id)
+                onScrollToItem(item.id)
               }}
               className="pointer-events-auto absolute left-0 top-0 z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 text-[11px] font-black shadow-lg shadow-black/10 transition-transform active:scale-95"
               style={{
