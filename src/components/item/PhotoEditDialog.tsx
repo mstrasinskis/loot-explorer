@@ -1,5 +1,4 @@
 import React from 'react'
-import { XMarkIcon } from '@heroicons/react/24/solid'
 import { ArrowUturnLeftIcon, ArrowUturnRightIcon, PhotoIcon } from '@heroicons/react/24/outline'
 import { useCamera } from '../../hooks/useCamera'
 import { useAppDialog } from '../../hooks/useAppDialog'
@@ -88,18 +87,6 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({ open, onClose, photo,
             <span className="sr-only">{itemName} photo</span>
           </DialogTitle>
           <div className="relative flex max-h-full w-full flex-col gap-4">
-            <div>
-              <Button
-                type="button"
-                aria-label="Close photo modal"
-                onClick={handleClose}
-                disabled={!canDismiss}
-                variant="secondary"
-                size="icon"
-              >
-                <XMarkIcon className="h-6 w-6" aria-hidden="true" />
-              </Button>
-            </div>
             <div className="relative flex min-h-[320px] items-center justify-center p-4 md:min-h-[420px] md:p-8">
               {hasDraftPhoto ? (
                 <div className="size-[240px] overflow-hidden rounded-full shadow-2xl">
