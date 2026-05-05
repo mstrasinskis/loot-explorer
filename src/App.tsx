@@ -119,11 +119,13 @@ const Home = () => {
                 title="Add by Photo"
                 aria-label="Add by Photo"
                 data-test-id="add-by-photo-button"
-                variant="default" size="icon">
+                variant="default" size="icon"
+                className="h-[50px] w-[50px] rounded-full">
                 <CameraIcon className="h-6 w-6" aria-hidden="true" />
               </Button>
               <Button asChild
-                variant="secondary" size="icon">
+                variant="secondary" size="icon"
+                className="h-[50px] w-[50px] rounded-full">
                 <Link
                   to="/add-item"
                   data-test-id="add-manually-link"
