@@ -1,5 +1,6 @@
 import React from 'react'
-import { PencilIcon } from '@heroicons/react/24/outline'
+import { PencilIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { TriangleAlertIcon } from 'lucide-react'
 import type { Item } from '../../../db'
 import ItemColorChip from '../../item/ItemColorChip'
 import ItemMaterialChip from '../../item/ItemMaterialChip'
@@ -7,14 +8,17 @@ import ItemSizeChip from '../../item/ItemSizeChip'
 import ItemTagChip from '../../item/ItemTagChip'
 import ItemWeightChip from '../../item/ItemWeightChip'
 import PresentBadge from '../../item/PresentBadge'
-import ColorSwatch from '../../item/ColorSwatch'
+import ItemAvatar from '../../item/ItemAvatar'
 import BasicSectionDialog from '../../item/sections/BasicSectionDialog'
 import PhysicalSectionDialog from '../../item/sections/PhysicalSectionDialog'
 import PhotoEditDialog from '../../item/PhotoEditDialog'
 import CostUsageSectionFormFields, { buildCostUsageDraft, costUsageDraftToUpdates } from '../../item/sections/CostUsageSectionFormFields'
 import type { PendingItem, SimilarExistingItem } from './types'
+import { Alert, AlertDescription, AlertTitle } from '../../ui/alert'
+import { AvatarGroup } from '../../ui/avatar'
 import { Button } from '../../ui/button'
 import { Card, CardContent } from '../../ui/card'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui/tooltip'
 
 type SectionId = 'basic' | 'physical'
 
@@ -97,9 +101,43 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
               data-test-id={`capture-item-ignore-toggle-${index + 1}`}
               onClick={() => onToggleIgnore(item.id)}
             >
-              {item.ignored ? 'Keep' : 'Ignore'}
+              {item.ignored ? (
+                <><PlusIcon className="h-3.5 w-3.5" />Keep</>
+              ) : (
+                <><XMarkIcon className="h-3.5 w-3.5" />Ignore</>
+              )}
             </Button>
           </div>
+
+          {similarItems.length > 0 && !item.ignored && (
+            <Alert
+              data-test-id={`capture-item-similar-list-${index + 1}`}
+              className="mb-6 border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-50"
+            >
+              <TriangleAlertIcon className="h-4 w-4 !text-amber-600 dark:!text-amber-400" />
+              <AlertTitle>Similar Items Detected</AlertTitle>
+              <AlertDescription>
+                <TooltipProvider>
+                  <AvatarGroup className="mt-1">
+                    {similarItems.map((similarItem, similarIndex) => (
+                      <Tooltip key={similarItem.item.id}>
+                        <TooltipTrigger asChild>
+                          <span data-test-id={`capture-item-similar-row-${index + 1}-${similarIndex + 1}`}>
+                            <ItemAvatar item={similarItem.item} photo={similarItem.photo ?? undefined} size="xl" />
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <span data-test-id={`capture-item-similar-name-${index + 1}-${similarIndex + 1}`}>
+                            {similarItem.item.name}
+                          </span>
+                        </TooltipContent>
+                      </Tooltip>
+                    ))}
+                  </AvatarGroup>
+                </TooltipProvider>
+              </AlertDescription>
+            </Alert>
+          )}
           <div className={`flex flex-col items-center gap-4 md:gap-6 sm:flex-row sm:items-start transition-all duration-300 ${item.ignored ? 'grayscale' : ''}`}>
             {/* Photo */}
             <div className="relative shrink-0">
@@ -169,42 +207,6 @@ const CapturePendingItemCard: React.FC<CapturePendingItemCardProps> = ({
             </div>
           </div>
 
-          {/* Similar items */}
-          {similarItems.length > 0 && (
-            <div
-              data-test-id={`capture-item-similar-list-${index + 1}`}
-              className={`mt-4 space-y-2 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/30 transition-all duration-300 ${item.ignored ? 'opacity-40 grayscale' : ''}`}
-            >
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-amber-900 dark:text-amber-100">
-                Possible duplicates
-              </p>
-              <div className="space-y-2">
-                {similarItems.map((similarItem, similarIndex) => (
-                  <div
-                    key={similarItem.item.id}
-                    data-test-id={`capture-item-similar-row-${index + 1}-${similarIndex + 1}`}
-                    className="flex items-center gap-3 rounded-2xl bg-white/80 px-3 py-2 dark:bg-slate-900/60"
-                  >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-800">
-                      {similarItem.photo ? (
-                        <img src={similarItem.photo} alt={similarItem.item.name} className="h-full w-full object-cover" />
-                      ) : (
-                        <ColorSwatch color={similarItem.item.color} className="h-5 w-5" />
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p
-                        data-test-id={`capture-item-similar-name-${index + 1}-${similarIndex + 1}`}
-                        className="truncate text-sm font-bold text-slate-900 dark:text-slate-100"
-                      >
-                        {similarItem.item.name}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </CardContent>
 
       </Card>
