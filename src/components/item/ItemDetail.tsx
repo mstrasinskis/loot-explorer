@@ -6,7 +6,7 @@ import { ArrowUturnLeftIcon, ArrowUturnRightIcon, ChevronLeftIcon, ChevronRightI
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency'
 import { calculateCostPerUse, calculateMonthlyOwnershipCost, normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
 import { formatItemAge } from '../../utils/itemAgeUtils'
-import ColorSwatch from './ColorSwatch'
+import ItemColorChip from './ItemColorChip'
 import ItemMaterialChip from './ItemMaterialChip'
 import ItemSizeChip from './ItemSizeChip'
 import ItemTagChip from './ItemTagChip'
@@ -31,23 +31,33 @@ import PhysicalSectionDialog from './sections/PhysicalSectionDialog'
 
 type SectionId = 'basic' | 'cost' | 'physical'
 
-const Section: React.FC<{ alt?: boolean; children: React.ReactNode; testId?: string }> = ({ alt, children, testId }) => (
+const PageBlock: React.FC<{ alt?: boolean; testId?: string; children: React.ReactNode }> = ({ alt, testId, children }) => (
   <section data-test-id={testId} className={alt ? 'bg-muted/40' : ''}>
-    <div className="mx-auto grid max-w-6xl grid-cols-12 gap-4 px-4 py-8 md:px-8 md:py-12">
+    <div className="mx-auto flex max-w-6xl flex-wrap items-start gap-8 px-4 py-8 md:px-8 md:py-12">
       {children}
     </div>
   </section>
 )
 
-const SectionHeader: React.FC<{ title: string; onEdit?: () => void; editTestId?: string }> = ({ title, onEdit, editTestId }) => (
-  <div className="col-span-12 mb-2 flex items-center justify-between">
-    <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">{title}</h2>
-    {onEdit && (
-      <Button type="button" variant="ghost" size="sm" onClick={onEdit} data-test-id={editTestId}>
-        <PencilIcon className="h-4 w-4" aria-hidden="true" />
-        <span>Edit</span>
-      </Button>
-    )}
+const ContentSection: React.FC<{
+  title: string
+  onEdit?: () => void
+  editTestId?: string
+  testId?: string
+  className?: string
+  children: React.ReactNode
+}> = ({ title, onEdit, editTestId, testId, className, children }) => (
+  <div data-test-id={testId} className={className}>
+    <div className="mb-3 flex items-center justify-between">
+      <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">{title}</h2>
+      {onEdit && (
+        <Button type="button" variant="ghost" size="sm" onClick={onEdit} data-test-id={editTestId}>
+          <PencilIcon className="h-4 w-4" aria-hidden="true" />
+          <span>Edit</span>
+        </Button>
+      )}
+    </div>
+    {children}
   </div>
 )
 
@@ -235,11 +245,9 @@ const ItemDetail: React.FC = () => {
         </>
       )}
 
-      {/* Basic */}
-      <Section testId="item-detail-section-basic">
-        <SectionHeader title="Basic" onEdit={() => setOpenSection('basic')} editTestId="item-detail-edit-basic-button" />
-
-        <div className="col-span-12 flex justify-center md:col-span-4 md:justify-start">
+      {/* Basic + Physical */}
+      <PageBlock>
+        <div className="flex w-full justify-center md:w-auto md:shrink-0">
           <div className="relative aspect-square w-full max-w-[220px]">
             <Button
               type="button"
@@ -275,125 +283,107 @@ const ItemDetail: React.FC = () => {
           </div>
         </div>
 
-        <div className="col-span-12 flex flex-col gap-4 md:col-span-8">
-          <div className="flex items-center gap-3">
-            <h1 data-test-id="item-detail-name" className="theme-heading min-w-0 text-3xl font-black leading-tight tracking-tight md:text-4xl">
-              {item.name}
-            </h1>
-          </div>
-          {item.description && (
-            <p data-test-id="item-detail-description" className="font-medium leading-relaxed text-slate-600 dark:text-slate-300">
-              {item.description}
-            </p>
-          )}
-          {item.tags.length > 0 && (
-            <div data-test-id="item-detail-tags" className="flex flex-wrap gap-2">
-              {item.tags.map((tag) => (
-                <ItemTagChip key={tag} tag={tag} size="xl" />
-              ))}
+        <div className="flex flex-1 flex-col gap-8 min-w-48">
+          <ContentSection
+            title="Basic"
+            onEdit={() => setOpenSection('basic')}
+            editTestId="item-detail-edit-basic-button"
+            testId="item-detail-section-basic"
+          >
+            <div className="flex flex-col gap-4">
+              <h1 data-test-id="item-detail-name" className="theme-heading min-w-0 text-3xl font-black leading-tight tracking-tight md:text-4xl">
+                {item.name}
+              </h1>
+              {item.description && (
+                <p data-test-id="item-detail-description" className="font-medium leading-relaxed text-slate-600 dark:text-slate-300">
+                  {item.description}
+                </p>
+              )}
+              {item.tags.length > 0 && (
+                <div data-test-id="item-detail-tags" className="flex flex-wrap gap-2">
+                  {item.tags.map((tag) => (
+                    <ItemTagChip key={tag} tag={tag} size="xl" />
+                  ))}
+                </div>
+              )}
+              {!isItemOwnerMe(item.owner) && (
+                <Field label="Owner" value={item.owner} testId="item-detail-owner" />
+              )}
             </div>
-          )}
-          <Field label="Age" value={formatItemAge(item.purchaseDate)} testId="item-detail-purchase-date" />
-          {!isItemOwnerMe(item.owner) && (
-            <Field label="Owner" value={item.owner} testId="item-detail-owner" />
-          )}
+          </ContentSection>
+
+          <ContentSection
+            title="Physical"
+            onEdit={() => setOpenSection('physical')}
+            editTestId="item-detail-edit-physical-button"
+            testId="item-detail-section-physical"
+          >
+            <div className="flex flex-wrap gap-3">
+              <ItemSizeChip itemSize={item.size} size="lg" testId="item-detail-size" />
+              <ItemMaterialChip material={item.material} size="lg" testId="item-detail-material" />
+              <ItemWeightChip weight={item.weight} size="lg" testId="item-detail-weight" />
+              <ItemColorChip color={item.color} size="lg" testId="item-detail-color-name" />
+            </div>
+          </ContentSection>
         </div>
-      </Section>
+      </PageBlock>
 
       {/* Cost & Usage */}
-      {/* Cost & Usage + Physical */}
-      <section className="bg-muted/40">
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-8 md:grid-cols-2 md:gap-12 md:px-8 md:py-12">
-          <div data-test-id="item-detail-section-cost">
-            <SectionHeader title="Cost & Usage" onEdit={() => setOpenSection('cost')} editTestId="item-detail-edit-cost-button" />
-            <div className="space-y-5">
-              <Field label="Estimated Price (USD)" value={formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)} testId="item-detail-price" capitalize={false} />
-              {annualUpkeep > 0 && (
-                <Field label="Annual Upkeep" value={`$${annualUpkeep.toFixed(2)}/yr`} testId="item-detail-annual-upkeep" capitalize={false} />
-              )}
-              <Field label="Usage Frequency" value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} testId="item-detail-annual-usage-frequency" />
-              {item.isPresent && (
-                <Field label="Status" value="Present" testId="item-detail-present-status" />
-              )}
-            </div>
+      <PageBlock alt>
+        <div className="hidden md:block md:w-[220px] md:shrink-0" />
+        <ContentSection
+          title="Cost & Usage"
+          onEdit={() => setOpenSection('cost')}
+          editTestId="item-detail-edit-cost-button"
+          testId="item-detail-section-cost"
+          className="flex-1"
+        >
+          <div className="flex flex-wrap gap-x-8 gap-y-5">
+            <Field label="Age" value={formatItemAge(item.purchaseDate)} testId="item-detail-purchase-date" />
+            <Field label="Estimated Price (USD)" value={formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)} testId="item-detail-price" capitalize={false} />
+            {annualUpkeep > 0 && (
+              <Field label="Annual Upkeep" value={`$${annualUpkeep.toFixed(2)}/yr`} testId="item-detail-annual-upkeep" capitalize={false} />
+            )}
+            <Field label="Usage Frequency" value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} testId="item-detail-annual-usage-frequency" />
+            {item.isPresent && (
+              <Field label="Status" value="Present" testId="item-detail-present-status" />
+            )}
           </div>
-
-          <div data-test-id="item-detail-section-physical">
-            <SectionHeader title="Physical" onEdit={() => setOpenSection('physical')} editTestId="item-detail-edit-physical-button" />
-            <div className="space-y-5">
-              <div className="flex flex-col gap-y-2">
-                <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">Size</span>
-                <ItemSizeChip itemSize={item.size} size="xl" testId="item-detail-size" />
-              </div>
-              <div className="flex flex-col gap-y-2">
-                <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">Material</span>
-                <ItemMaterialChip material={item.material} size="xl" testId="item-detail-material" />
-              </div>
-              <div className="flex flex-col gap-y-2">
-                <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">Weight</span>
-                <ItemWeightChip weight={item.weight} size="xl" testId="item-detail-weight" />
-              </div>
-              <div className="flex flex-col gap-y-2">
-                <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">Color</span>
-                <div className="flex items-center gap-2">
-                  <ColorSwatch color={item.color} className="h-5 w-5 shrink-0" />
-                  <span data-test-id="item-detail-color-name" className="theme-heading font-bold capitalize">{item.color || 'N/A'}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+        </ContentSection>
+      </PageBlock>
 
       {/* Insights */}
-      <Section alt testId="item-detail-section-insights">
-        <SectionHeader title="Insights" />
-
-        <div className="col-span-12 md:col-start-5 md:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
+      <PageBlock testId="item-detail-section-insights">
+        <div className="hidden md:block md:w-[220px] md:shrink-0" />
+        <ContentSection title="Insights" className="flex-1">
+          <div className="flex flex-wrap gap-x-8 gap-y-5">
             <Field label="Cost Per Use" value={`$${costPerUse.toFixed(2)}/use`} testId="item-detail-cost-per-use" capitalize={false} />
-          </div>
-          {(!item.isPresent || annualUpkeep > 0) && (
-            <div>
+            {(!item.isPresent || annualUpkeep > 0) && (
               <Field label="Monthly Ownership Cost" value={`$${monthlyOwnershipCost.toFixed(2)}/mo`} testId="item-detail-monthly-cost" capitalize={false} />
-            </div>
-          )}
-        </div>
-      </Section>
+            )}
+          </div>
+        </ContentSection>
+      </PageBlock>
 
-      {/* Bottom actions */}
-      <Section testId="item-detail-section-actions">
-        <div className="col-span-12 flex flex-wrap items-center justify-center gap-3">
+      {/* Actions */}
+      <PageBlock alt testId="item-detail-section-actions">
+        <div className="flex w-full flex-wrap items-center justify-center gap-3">
           {isPaused && (
-            <Button
-              type="button"
-              data-test-id="item-detail-just-used-button"
-              onClick={() => { void appendUsageEvent('single-use') }}
-            >
+            <Button type="button" data-test-id="item-detail-just-used-button" onClick={() => { void appendUsageEvent('single-use') }}>
               Just Used
             </Button>
           )}
-          <Button
-            type="button"
-            variant="secondary"
-            data-test-id="item-detail-toggle-usage-button"
-            onClick={() => { void appendUsageEvent(isPaused ? 'resume' : 'pause') }}
-          >
+          <Button type="button" variant="secondary" data-test-id="item-detail-toggle-usage-button" onClick={() => { void appendUsageEvent(isPaused ? 'resume' : 'pause') }}>
             {isPaused ? 'Resume Usage' : 'Pause Usage'}
           </Button>
-          <Button
-            type="button"
-            onClick={handleDelete}
-            data-test-id="delete-item-button"
-            variant="destructive"
-          >
+          <Button type="button" onClick={handleDelete} data-test-id="delete-item-button" variant="destructive">
             Delete
           </Button>
         </div>
-        <div className="col-span-12 mt-4 text-center text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
+        <div className="mt-4 w-full text-center text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
           Added <span data-test-id="item-detail-created" className="ml-1 normal-case tracking-normal">{new Date(item.creationTime).toLocaleDateString()}</span>
         </div>
-      </Section>
+      </PageBlock>
 
       {/* Section edit dialogs */}
       <BasicSectionDialog

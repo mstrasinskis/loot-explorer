@@ -4,7 +4,10 @@ import { saveItemWithPhoto } from '../../../itemStore'
 import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils'
 import { normalizeAnnualUsageFrequency, type AnnualUsageFrequency } from '../../../annualUsageFrequency'
 import { PRESENT_LABEL } from '../../../itemPresent'
+import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../../../itemPurchaseDate'
+import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputUtils'
 import { useAppDialog } from '../../../hooks/useAppDialog'
+import PurchaseDateField from '../PurchaseDateField'
 import { MoneyNumberField } from '../../fields/MoneyNumberField'
 import AnnualUsageFrequencyField from '../AnnualUsageFrequencyField'
 import PresentIcon from '../PresentIcon'
@@ -25,6 +28,8 @@ type Draft = {
   purchasePrice: string
   annualUpkeep: string
   annualUsageFrequency: AnnualUsageFrequency
+  purchaseDate: string
+  purchaseDateInput: ReturnType<typeof normalizePurchaseDateInput>
 }
 
 const buildDraft = (item: Item): Draft => ({
@@ -32,6 +37,8 @@ const buildDraft = (item: Item): Draft => ({
   purchasePrice: item.purchasePrice.toString(),
   annualUpkeep: item.annualUpkeep.toString(),
   annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
+  purchaseDate: toDateInputValue(item.purchaseDate),
+  purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
 })
 
 const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({ open, onClose, item, photo }) => {
@@ -61,6 +68,8 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({ open, o
         purchasePrice: draft.isPresent ? 0 : parseFloat(draft.purchasePrice) || 0,
         annualUpkeep: normalizeAnnualUpkeep(Number(draft.annualUpkeep)),
         annualUsageFrequency: normalizeAnnualUsageFrequency(draft.annualUsageFrequency),
+        purchaseDate: parseDateInputValue(draft.purchaseDate),
+        purchaseDateInput: draft.purchaseDateInput,
       }, photo)
       onClose()
     } catch (error) {
@@ -82,6 +91,12 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({ open, o
           <DialogTitle>Edit cost & usage</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSave} className="space-y-4">
+          <PurchaseDateField
+            purchaseDateInput={draft.purchaseDateInput}
+            purchaseDate={draft.purchaseDate}
+            onChange={(updates) => setDraft((d) => ({ ...d, ...updates }))}
+            testIdPrefix="item-cost-edit-purchase-date"
+          />
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
               <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Price (USD)</span>

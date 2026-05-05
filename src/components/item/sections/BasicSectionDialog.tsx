@@ -1,11 +1,8 @@
 import React from 'react'
 import type { Item } from '../../../db'
 import { saveItemWithPhoto } from '../../../itemStore'
-import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../../../itemPurchaseDate'
-import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputUtils'
 import { useAppDialog } from '../../../hooks/useAppDialog'
 import { TextField } from '../../fields/TextField'
-import PurchaseDateField from '../PurchaseDateField'
 import { Button } from '../../ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog'
 
@@ -20,16 +17,12 @@ type Draft = {
   name: string
   description: string
   tags: string
-  purchaseDate: string
-  purchaseDateInput: ReturnType<typeof normalizePurchaseDateInput>
 }
 
 const buildDraft = (item: Item): Draft => ({
   name: item.name,
   description: item.description ?? '',
   tags: item.tags.join(', '),
-  purchaseDate: toDateInputValue(item.purchaseDate),
-  purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
 })
 
 const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({ open, onClose, item, photo }) => {
@@ -50,8 +43,6 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({ open, onClose, 
         name: draft.name,
         description: draft.description.trim(),
         tags: draft.tags.split(',').map((t) => t.trim()).filter((t) => t !== ''),
-        purchaseDate: parseDateInputValue(draft.purchaseDate),
-        purchaseDateInput: draft.purchaseDateInput,
       }, photo)
       onClose()
     } catch (error) {
@@ -95,12 +86,6 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({ open, onClose, 
             value={draft.tags}
             onChange={(tags) => setDraft((d) => ({ ...d, tags }))}
             testId="item-basic-edit-tags-input"
-          />
-          <PurchaseDateField
-            purchaseDateInput={draft.purchaseDateInput}
-            purchaseDate={draft.purchaseDate}
-            onChange={(updates) => setDraft((d) => ({ ...d, ...updates }))}
-            testIdPrefix="item-basic-edit-purchase-date"
           />
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
