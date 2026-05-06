@@ -213,6 +213,9 @@ const AddItemWrapper = () => (
 const ItemDetailWrapper = () => (
   <div className="theme-page min-h-screen">
     <AppHeader />
+    <div className="mx-auto max-w-6xl px-4 pt-4 md:px-8 md:pt-6">
+      <BackLinkButton to="/" testId="item-detail-back-home-link" />
+    </div>
     <ItemDetail />
   </div>
 )

@@ -28,7 +28,7 @@ type SectionId = 'basic' | 'cost' | 'physical'
 
 const PageBlock: React.FC<{ alt?: boolean; testId?: string; children: React.ReactNode }> = ({ alt, testId, children }) => (
   <section data-test-id={testId} className={alt ? 'bg-muted/40' : ''}>
-    <div className="mx-auto grid max-w-6xl grid-cols-12 gap-8 px-4 py-8 md:px-8 md:py-12">
+    <div className="mx-auto grid max-w-6xl grid-cols-12 gap-8 px-4 pb-8 md:px-8 md:pb-12">
       {children}
     </div>
   </section>
