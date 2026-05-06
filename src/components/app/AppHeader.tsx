@@ -1,7 +1,7 @@
 import React from 'react'
-import { Link } from 'react-router-dom'
-import { Cog6ToothIcon, ComputerDesktopIcon, MagnifyingGlassIcon, MoonIcon, SunIcon } from '@heroicons/react/24/outline'
-import { useUserStore } from '../../store'
+import { Link, useMatch } from 'react-router-dom'
+import { AdjustmentsHorizontalIcon, Cog6ToothIcon, ComputerDesktopIcon, MagnifyingGlassIcon, MoonIcon, SunIcon } from '@heroicons/react/24/outline'
+import { useHomeFiltersStore, useUserStore } from '../../store'
 import type { ThemeMode } from '../../themeMode'
 import { Button } from '../ui/button'
 import AppSearchSheet from './AppSearchSheet'
@@ -23,6 +23,20 @@ const AppHeader: React.FC = () => {
   const themeMode = useUserStore((state) => state.themeMode)
   const setThemeMode = useUserStore((state) => state.setThemeMode)
   const [isSearchOpen, setIsSearchOpen] = React.useState(false)
+  const isHome = useMatch('/')
+  const {
+    isFiltersCollapsed,
+    setFiltersCollapsed,
+    deselectedTags,
+    deselectedMaterials,
+    deselectedColors,
+    deselectedSizes,
+  } = useHomeFiltersStore()
+  const hasActiveFilters =
+    deselectedTags.length > 0 ||
+    deselectedMaterials.length > 0 ||
+    deselectedColors.length > 0 ||
+    deselectedSizes.length > 0
 
   const handleCycleThemeMode = () => {
     const currentIdx = THEME_MODE_ORDER.indexOf(themeMode)
@@ -50,6 +64,23 @@ const AppHeader: React.FC = () => {
             >
               <MagnifyingGlassIcon className="h-5 w-5" aria-hidden="true" />
             </Button>
+            {isHome && (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => setFiltersCollapsed(!isFiltersCollapsed)}
+                data-test-id="home-filters-toggle"
+                data-filters-active={hasActiveFilters ? 'true' : 'false'}
+                aria-expanded={!isFiltersCollapsed}
+                aria-haspopup="dialog"
+                aria-controls="home-filters-drawer"
+                aria-label={isFiltersCollapsed ? 'Open filters' : 'Close filters'}
+                title="Filters"
+              >
+                <AdjustmentsHorizontalIcon className="h-5 w-5" aria-hidden="true" />
+              </Button>
+            )}
             <Button type="button"
               onClick={handleCycleThemeMode}
               data-test-id="home-theme-switcher"

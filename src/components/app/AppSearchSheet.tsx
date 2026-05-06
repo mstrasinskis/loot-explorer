@@ -92,35 +92,44 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
     const trimmed = query.trim()
     if (!trimmed) return []
 
+    const isAllQuery = normalizeFilterValue(trimmed) === 'all'
     const parsedQuery = parseSearchQuery(trimmed)
-    const matchedItems = filterHomeItemsBySearch(allItems, parsedQuery)
-    const normalizedQuery = normalizeFilterValue(trimmed)
+    const matchedItems = isAllQuery ? allItems : filterHomeItemsBySearch(allItems, parsedQuery)
     const result: Suggestion[] = []
 
-    if (matchedItems.length > 0) {
+    if (matchedItems.length > 1) {
       result.push({ type: 'all', count: matchedItems.length })
     }
 
-    const allTagValues = Array.from(
-      new Set(allItems.flatMap((item) => item.tags.map(normalizeFilterValue)).filter(Boolean))
-    ).sort()
-    for (const tag of allTagValues) {
-      if (tag.includes(normalizedQuery)) result.push({ type: 'tag', value: tag })
-    }
+    // Match filter suggestions against the current (last) term being typed,
+    // stripping a leading "-" so exclusion terms still yield useful suggestions.
+    const parts = trimmed.split(',')
+    const lastPart = parts[parts.length - 1].trim()
+    const currentTerm = lastPart.startsWith('-') ? lastPart.slice(1).trim() : lastPart
+    const normalizedTerm = normalizeFilterValue(currentTerm)
 
-    for (const color of ITEM_COLORS) {
-      if (availableColors.has(color) && color.includes(normalizedQuery)) {
-        result.push({ type: 'color', value: color })
+    if (normalizedTerm) {
+      const allTagValues = Array.from(
+        new Set(allItems.flatMap((item) => item.tags.map(normalizeFilterValue)).filter(Boolean))
+      ).sort()
+      for (const tag of allTagValues) {
+        if (tag.includes(normalizedTerm)) result.push({ type: 'tag', value: tag })
       }
-    }
 
-    for (const size of ITEM_SIZES) {
-      if (
-        availableSizes.has(size) &&
-        (size.toLowerCase().includes(normalizedQuery) ||
-          ITEM_SIZE_DISPLAY_NAMES[size].toLowerCase().includes(normalizedQuery))
-      ) {
-        result.push({ type: 'size', value: size })
+      for (const color of ITEM_COLORS) {
+        if (availableColors.has(color) && color.includes(normalizedTerm)) {
+          result.push({ type: 'color', value: color })
+        }
+      }
+
+      for (const size of ITEM_SIZES) {
+        if (
+          availableSizes.has(size) &&
+          (size.toLowerCase().includes(normalizedTerm) ||
+            ITEM_SIZE_DISPLAY_NAMES[size].toLowerCase().includes(normalizedTerm))
+        ) {
+          result.push({ type: 'size', value: size })
+        }
       }
     }
 
@@ -150,14 +159,16 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
   const handleActivate = React.useCallback(
     (suggestion: Suggestion) => {
       switch (suggestion.type) {
-        case 'all':
-          setSearchQuery(query.trim())
+        case 'all': {
+          const isAllQuery = normalizeFilterValue(query.trim()) === 'all'
+          setSearchQuery(isAllQuery ? '' : query.trim())
           setDeselectedTags([])
           setDeselectedMaterials([])
           setDeselectedColors([])
           setDeselectedSizes([])
           navigate('/')
           break
+        }
         case 'tag': {
           const allTags = getAllTagValues()
           setDeselectedTags(allTags.filter((t) => t !== suggestion.value))
@@ -209,6 +220,15 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
       if (suggestions.length > 0) {
         setSelectedIndex(0)
         suggestionRefs.current[0]?.focus()
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      const itemSuggestion = suggestions.find((s) => s.type === 'item')
+      const allSuggestion = suggestions.find((s) => s.type === 'all')
+      if (itemSuggestion && !allSuggestion) {
+        handleActivate(itemSuggestion)
+      } else if (allSuggestion) {
+        handleActivate(allSuggestion)
       }
     } else if (e.key === 'Escape') {
       e.preventDefault()
@@ -326,7 +346,7 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
                 setSelectedIndex(-1)
               }}
               onKeyDown={handleInputKeyDown}
-              placeholder="Search items, tags, colors, sizes…"
+              placeholder="Search… use comma to combine, -term to exclude"
               className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               aria-label="Search"
               autoComplete="off"

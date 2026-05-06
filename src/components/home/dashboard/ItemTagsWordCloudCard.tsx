@@ -86,7 +86,7 @@ const ItemTagsWordCloudCard: React.FC<ItemTagsWordCloudCardProps> = ({ items }) 
             fontSize={(w) => fontScale(w.value)}
             font="Impact"
             padding={2}
-            spiral="archimedean"
+            spiral="rectangular"
             rotate={randomRotation}
             random={fixedRandom}
           >

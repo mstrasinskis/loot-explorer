@@ -1,5 +1,5 @@
 import React from 'react'
-import { AdjustmentsHorizontalIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { XMarkIcon } from '@heroicons/react/24/outline'
 import type { Item } from '../../db'
 import { useHomeFiltersStore } from '../../store'
 import {
@@ -15,7 +15,6 @@ import {
   DrawerContent,
   DrawerHeader,
   DrawerTitle,
-  DrawerTrigger,
 } from '../ui/drawer'
 
 type HomeFiltersBoxProps = {
@@ -76,27 +75,12 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
   }
 
   return (
-    <div data-test-id="home-filters-section" className="shrink-0">
-      <Drawer
-        open={isDrawerOpen}
-        onOpenChange={(open) => setFiltersCollapsed(!open)}
-        direction="right"
-      >
-        <DrawerTrigger asChild>
-          <Button type="button"
-            variant="outline"
-            data-test-id="home-filters-toggle"
-            data-filters-active={hasActiveFilters ? 'true' : 'false'}
-            aria-expanded={isDrawerOpen}
-            aria-haspopup="dialog"
-            aria-controls="home-filters-drawer"
-            aria-label={isDrawerOpen ? 'Close filters' : 'Open filters'}
-            title="Filters">
-            <AdjustmentsHorizontalIcon className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </DrawerTrigger>
-
-        <DrawerContent id="home-filters-drawer" data-test-id="home-filters-drawer" aria-describedby={undefined}>
+    <Drawer
+      open={isDrawerOpen}
+      onOpenChange={(open) => setFiltersCollapsed(!open)}
+      direction="right"
+    >
+      <DrawerContent id="home-filters-drawer" data-test-id="home-filters-drawer" aria-describedby={undefined}>
           <div className="flex h-full w-full max-w-md flex-col">
             <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
               <DrawerHeader>
@@ -184,9 +168,8 @@ const HomeFiltersBox: React.FC<HomeFiltersBoxProps> = ({ items, visibleItems }) 
               )}
             </div>
           </div>
-        </DrawerContent>
-      </Drawer>
-    </div>
+      </DrawerContent>
+    </Drawer>
   )
 }
 

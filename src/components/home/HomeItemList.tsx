@@ -10,7 +10,6 @@ import { resolveHomeItemViewMode } from '../../homeItemViewMode'
 import HomeItemCard from './itemList/HomeItemCard'
 import HomeItemTable from './itemList/HomeItemTable'
 import HomeDashboard from './dashboard/HomeDashboard'
-import HomeSearchBar from './itemList/HomeSearchBar'
 import { useAppDialog } from '../../hooks/useAppDialog'
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group'
 import {
@@ -118,10 +117,7 @@ const HomeItemList: React.FC = () => {
   return (
     <section data-test-id="home-item-list" data-home-view-mode={resolvedHomeItemViewMode}>
       <div className="mx-auto max-w-6xl space-y-4 px-4 pt-6 md:px-8">
-        <div className="flex items-stretch gap-3">
-          <HomeSearchBar value={searchQuery} onChange={setSearchQuery} onClear={() => setSearchQuery('')} />
-          <HomeFiltersBox items={sourceItems} visibleItems={searchFilteredItems} />
-        </div>
+        <HomeFiltersBox items={sourceItems} visibleItems={searchFilteredItems} />
 
         <div className="flex items-center justify-between gap-3 px-1">
           <div className="flex items-center gap-2">
