@@ -25,6 +25,7 @@ import PhysicalSectionDialog from './sections/PhysicalSectionDialog'
 import PhotoEditDialog from './PhotoEditDialog'
 
 type SectionId = 'basic' | 'cost' | 'physical'
+const ITEM_DETAIL_PRESENT_PRICE_LABEL = `🎁 ${formatItemPurchasePrice(0, true)}`
 
 const PageBlock: React.FC<{ alt?: boolean; testId?: string; children: React.ReactNode }> = ({ alt, testId, children }) => (
   <section data-test-id={testId} className={alt ? 'bg-muted/40' : ''}>
@@ -227,7 +228,12 @@ const ItemDetail: React.FC = () => {
             testId="item-detail-section-cost"
           >
             <div className="flex flex-wrap gap-x-8 gap-y-5">
-              <Field label="Estimated Price (USD)" value={formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)} testId="item-detail-price" capitalize={false} />
+              <Field
+                label="Estimated Price (USD)"
+                value={item.isPresent === true ? ITEM_DETAIL_PRESENT_PRICE_LABEL : formatItemPurchasePrice(item.purchasePrice || 0, false)}
+                testId="item-detail-price"
+                capitalize={false}
+              />
               {annualUpkeep > 0 && (
                 <Field label="Annual Upkeep" value={`$${annualUpkeep.toFixed(2)}/yr`} testId="item-detail-annual-upkeep" capitalize={false} />
               )}

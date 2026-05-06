@@ -6,6 +6,7 @@ import { formatItemPurchasePrice } from "../../../itemPresent";
 import { isItemSize, getItemSizeDisplayName } from "../../../itemSize";
 import { normalizeAnnualUpkeep } from "../../../utils/itemCostUtils";
 import ItemAvatar from "../../item/ItemAvatar";
+import PresentIcon from "../../item/PresentIcon";
 import ItemTagChip from "../../item/ItemTagChip";
 import {
   Table,
@@ -132,10 +133,8 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
       <TableBody>
         {sortedItems.map((item) => {
           const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);
-          const priceLabel = formatItemPurchasePrice(
-            item.purchasePrice || 0,
-            item.isPresent === true,
-          );
+          const isPresent = item.isPresent === true;
+          const priceLabel = formatItemPurchasePrice(item.purchasePrice || 0, false);
           const upkeepLabel = annualUpkeep > 0 ? `(upkeep $${annualUpkeep.toFixed(0)})` : null;
           const costPerUse = costPerUseById.get(item.id) ?? 0;
 
@@ -169,7 +168,19 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
                 {formatItemAge(item.purchaseDate)}
               </TableCell>
               <TableCell className="whitespace-nowrap text-xs">
-                <span>{priceLabel}</span>
+                {isPresent ? (
+                  <span
+                    data-test-id={`item-table-price-${item.id}`}
+                    aria-label="Present"
+                    title="Present"
+                    role="img"
+                    className="inline-flex items-center"
+                  >
+                    <PresentIcon className="size-4" />
+                  </span>
+                ) : (
+                  <span data-test-id={`item-table-price-${item.id}`}>{priceLabel}</span>
+                )}
                 {upkeepLabel && <><br /><span className="text-muted-foreground">{upkeepLabel}</span></>}
               </TableCell>
               <TableCell className="whitespace-nowrap text-xs">

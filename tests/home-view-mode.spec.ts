@@ -1,6 +1,44 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { createItemManually } from './utils/item-utils'
 import { DEFAULT_ITEM_SIZE } from '../src/itemSize'
+import { putStoredItem, waitForSaccusDbStores } from './utils/db-utils'
+
+const createStoredHomeItem = async (page: Page, options: { id: string; name: string; isPresent: boolean }) => {
+  const now = Date.now()
+
+  await waitForSaccusDbStores(page)
+  await putStoredItem(page, {
+    id: options.id,
+    creationTime: now,
+    lastEditedTime: now,
+    name: options.name,
+    owner: 'me',
+    description: 'Stored item for home view mode assertions',
+    size: DEFAULT_ITEM_SIZE,
+    tags: ['home', 'table'],
+    color: 'blue',
+    material: 'cotton',
+    purchaseDate: new Date('2026-04-17T00:00:00').getTime(),
+    purchaseDateInput: 'date',
+    purchasePrice: options.isPresent ? 0 : 55,
+    annualUpkeep: 0,
+    annualUsageFrequency: 1,
+    storedIn: '',
+    isContainer: false,
+    isPresent: options.isPresent,
+    weight: 0.8,
+    detected: {
+      name: options.name,
+      owner: 'me',
+      description: 'Stored item for home view mode assertions',
+      size: DEFAULT_ITEM_SIZE,
+      tags: ['home', 'table'],
+      color: 'blue',
+      material: 'cotton',
+      weight: 0.8,
+    },
+  })
+}
 
 test.describe('home item view mode', () => {
   test.skip('renders compact home cards when compact view is toggled on', async ({ page }) => {
@@ -71,5 +109,22 @@ test.describe('home item view mode', () => {
     await expect(page.locator('[data-test-id^="item-price-"]')).toHaveCount(1)
     await expect(page.locator('[data-test-id^="item-monthly-cost-"]')).toHaveCount(1)
     await expect(page.locator('[data-test-id^="item-cost-per-use-"]')).toHaveCount(1)
+  })
+
+  test('renders only the gift icon for present item prices in table view', async ({ page }) => {
+    const itemId = `present-table-${Date.now()}`
+    const itemName = `Present Table Item ${Date.now()}`
+
+    await page.goto('/')
+    await createStoredHomeItem(page, { id: itemId, name: itemName, isPresent: true })
+    await page.reload()
+
+    await page.getByRole('radio', { name: 'Table view' }).click()
+
+    const priceCell = page.getByTestId(`item-table-price-${itemId}`)
+    await expect(page.getByTestId(`item-table-row-${itemId}`)).toBeVisible()
+    await expect(priceCell).toBeVisible()
+    await expect(priceCell).toHaveAccessibleName('Present')
+    await expect(priceCell).toHaveText('')
   })
 })

@@ -181,7 +181,7 @@ test.describe('manual add flows', () => {
     await page.getByTestId(`item-card-${itemId}`).click();
 
     await expect(page.getByTestId('item-detail-present-badge')).toBeVisible();
-    await expect(page.getByTestId('item-detail-price')).toHaveText('Present');
+    await expect(page.getByTestId('item-detail-price')).toHaveText('🎁 Present');
     await expect(page.getByTestId('item-detail-monthly-cost')).toHaveCount(0);
   });
 
