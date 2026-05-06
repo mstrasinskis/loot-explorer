@@ -5,6 +5,7 @@ import { ChevronLeftIcon, ChevronRightIcon, PencilIcon, PhotoIcon } from '@heroi
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency'
 import { calculateCostPerUse, calculateMonthlyOwnershipCost, normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
 import { formatItemAge } from '../../utils/itemAgeUtils'
+import ItemCategoryChip from './ItemCategoryChip'
 import ItemColorChip from './ItemColorChip'
 import ItemMaterialChip from './ItemMaterialChip'
 import ItemSizeChip from './ItemSizeChip'
@@ -207,13 +208,12 @@ const ItemDetail: React.FC = () => {
                   {item.description}
                 </p>
               )}
-              {item.tags.length > 0 && (
-                <div data-test-id="item-detail-tags" className="flex flex-wrap gap-2">
-                  {item.tags.map((tag) => (
-                    <ItemTagChip key={tag} tag={tag} size="xl" />
-                  ))}
-                </div>
-              )}
+              <div data-test-id="item-detail-tags" className="flex flex-wrap gap-2">
+                <ItemCategoryChip category={item.category} size="xl" testId="item-detail-category" />
+                {item.tags.map((tag) => (
+                  <ItemTagChip key={tag} tag={tag} size="xl" />
+                ))}
+              </div>
               {!isItemOwnerMe(item.owner) && (
                 <Field label="Owner" value={item.owner} testId="item-detail-owner" />
               )}

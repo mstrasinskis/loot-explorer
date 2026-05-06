@@ -5,6 +5,7 @@ import {
   normalizeAnnualUsageFrequency,
 } from '../../../annualUsageFrequency'
 import type { Item } from '../../../db'
+import { DEFAULT_ITEM_CATEGORY } from '../../../itemCategory'
 import {
   DEFAULT_PURCHASE_DATE_INPUT,
   LEGACY_PURCHASE_DATE_INPUT,
@@ -134,6 +135,7 @@ export const toComparableItem = (item: PendingItem): Item => ({
   storedIn: item.storedIn,
   isContainer: item.isContainer,
   isPresent: item.isPresent === true,
+  category: item.category,
   weight: item.weight,
   detected: item.detected,
 })
@@ -219,6 +221,7 @@ export const buildPendingItems = async (
         storedIn: NO_STORED_IN_CONTAINER,
         isContainer: false,
         isPresent: false,
+        category: DEFAULT_ITEM_CATEGORY,
         ignored: false,
         detected: createDetectedSnapshot({
           id: '',

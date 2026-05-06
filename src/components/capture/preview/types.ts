@@ -1,5 +1,6 @@
 import type { AnnualUsageFrequency } from '../../../annualUsageFrequency'
 import type { Item, ItemDetectedFields } from '../../../db'
+import type { ItemCategory } from '../../../itemCategory'
 import type { PurchaseDateInput } from '../../../itemPurchaseDate'
 import type { GeminiDetectedItem } from '../../../services/gemini'
 import type { ItemSize } from '../../item/itemFormSchema'
@@ -9,6 +10,7 @@ export interface PendingItem extends Omit<GeminiDetectedItem, 'weight'> {
   owner: string
   description: string
   size: ItemSize
+  category: ItemCategory
   croppedPhoto: string
   purchaseDate: number
   purchaseDateInput: PurchaseDateInput

@@ -6,6 +6,7 @@ import ColorSwatch from "../../item/ColorSwatch";
 import ItemDetailChip from "../../item/ItemDetailChip";
 import ItemMaterialChip from "../../item/ItemMaterialChip";
 import ItemSizeChip from "../../item/ItemSizeChip";
+import ItemCategoryChip from "../../item/ItemCategoryChip";
 import ItemTagChip from "../../item/ItemTagChip";
 import ItemWeightChip from "../../item/ItemWeightChip";
 import PresentBadge from "../../item/PresentBadge";
@@ -81,6 +82,7 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
                 </p>
               )}
               <div className="flex flex-wrap gap-1">
+                <ItemCategoryChip category={item.category} />
                 {item.tags.map((tag) => (
                   <ItemTagChip key={tag} tag={tag} />
                 ))}

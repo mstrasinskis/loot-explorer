@@ -7,6 +7,7 @@ import { isItemSize, getItemSizeDisplayName } from "../../../itemSize";
 import { normalizeAnnualUpkeep } from "../../../utils/itemCostUtils";
 import ItemAvatar from "../../item/ItemAvatar";
 import PresentIcon from "../../item/PresentIcon";
+import ItemCategoryChip from "../../item/ItemCategoryChip";
 import ItemTagChip from "../../item/ItemTagChip";
 import {
   Table,
@@ -156,6 +157,7 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
               </TableCell>
               <TableCell>
                 <div className="flex flex-wrap gap-1">
+                  <ItemCategoryChip category={item.category} />
                   {item.tags.map((tag) => (
                     <ItemTagChip key={tag} tag={tag} />
                   ))}

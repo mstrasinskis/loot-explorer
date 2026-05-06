@@ -1,7 +1,9 @@
 import React from 'react'
 import type { Item } from '../../../db'
+import { CATEGORY_SELECT_OPTIONS, normalizeItemCategory, type ItemCategory } from '../../../itemCategory'
 import { saveItemWithPhoto } from '../../../itemStore'
 import { useAppDialog } from '../../../hooks/useAppDialog'
+import { SelectField } from '../../fields/SelectField'
 import { TextField } from '../../fields/TextField'
 import { Button } from '../../ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog'
@@ -17,12 +19,14 @@ type BasicSectionDialogProps = {
 type Draft = {
   name: string
   description: string
+  category: ItemCategory
   tags: string
 }
 
 const buildDraft = (item: Item): Draft => ({
   name: item.name,
   description: item.description ?? '',
+  category: normalizeItemCategory(item.category),
   tags: item.tags.join(', '),
 })
 
@@ -43,6 +47,7 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({ open, onClose, 
         ...item,
         name: draft.name,
         description: draft.description.trim(),
+        category: draft.category,
         tags: draft.tags.split(',').map((t) => t.trim()).filter((t) => t !== ''),
       }
       await (onSave ? onSave(updatedItem, photo) : saveItemWithPhoto(updatedItem, photo))
@@ -83,6 +88,13 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({ open, onClose, 
                 testId="item-basic-edit-description-input"
                 multiline
                 rows={4}
+              />
+              <SelectField
+                label="Category"
+                value={draft.category}
+                onChange={(category) => setDraft((d) => ({ ...d, category }))}
+                options={CATEGORY_SELECT_OPTIONS}
+                testId="item-basic-edit-category-select"
               />
               <TextField
                 label="Tags (comma separated)"

@@ -4,6 +4,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { DEFAULT_ANNUAL_USAGE_FREQUENCY } from '../../annualUsageFrequency'
 import { useAppDialog } from '../../hooks/useAppDialog'
 import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE } from './itemFormSchema'
+import { DEFAULT_ITEM_CATEGORY } from '../../itemCategory'
 import { DEFAULT_PURCHASE_DATE_INPUT } from '../../itemPurchaseDate'
 import { NO_STORED_IN_CONTAINER } from '../../itemStorageLocation'
 import { saveItemWithPhoto } from '../../itemStore'
@@ -36,6 +37,7 @@ const createBlankItem = (): PendingItem => ({
   storedIn: NO_STORED_IN_CONTAINER,
   isContainer: false,
   isPresent: false,
+  category: DEFAULT_ITEM_CATEGORY,
   ignored: false,
   detected: {
     name: '',
@@ -89,6 +91,7 @@ const AddItemForm: React.FC = () => {
         storedIn: normalizeStoredIn(item.storedIn),
         isContainer: normalizeIsContainer(item.isContainer),
         isPresent: item.isPresent === true,
+        category: item.category,
         weight: item.weight,
         detected: item.detected,
       }, item.croppedPhoto)

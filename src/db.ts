@@ -7,6 +7,8 @@ import {
   normalizePurchaseDateInput,
   type PurchaseDateInput,
 } from './itemPurchaseDate'
+import { type ItemCategory } from './itemCategory'
+
 export interface Item {
   id: string
   creationTime: number
@@ -28,6 +30,7 @@ export interface Item {
   // Marks this item as a selectable storage location for other items.
   isContainer: boolean
   isPresent: boolean
+  category: ItemCategory
   weight?: number
   thumbnail?: string
   detected: ItemDetectedFields
@@ -138,6 +141,18 @@ db.version(12).stores({
 }).upgrade(async (transaction) => {
   await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
     item.annualUsageFrequency = normalizeAnnualUsageFrequency(item.annualUsageFrequency)
+  })
+})
+
+db.version(13).stores({
+  items: 'id, name, creationTime, owner',
+  itemPhotos: 'itemId, updatedAt',
+  'ai-requests': '++id, timestamp, type',
+}).upgrade(async (transaction) => {
+  await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
+    if (!item.category) {
+      item.category = 'other'
+    }
   })
 })
 
