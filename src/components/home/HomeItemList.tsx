@@ -115,7 +115,7 @@ const HomeItemList: React.FC = () => {
               className="cursor-pointer shadow-md"
               onClick={() => setSearchOpen(true)}
             >
-              <MagnifyingGlassIcon className="size-4" aria-hidden="true" />
+              <MagnifyingGlassIcon className="size-5" aria-hidden="true" />
               <AlertTitle>
                 <span className="flex flex-wrap items-center gap-1.5">
                   {searchQuery.split(',').flatMap((commaPart, commaIdx) => {

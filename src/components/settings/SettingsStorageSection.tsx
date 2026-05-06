@@ -102,13 +102,12 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
     : `IndexedDB usage: ${formatBytes(dbStats.usedBytes)} of ${dbStats.quotaBytes !== null ? formatBytes(dbStats.quotaBytes) : 'unknown quota'}`
 
   return (
-    <div className='mt-6 space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800'>
-      <h3 className='text-sm font-semibold text-slate-700 dark:text-slate-300'>Storage</h3>
+    <div className='space-y-3'>
       <div className='space-y-1'>
         <div
           data-test-id='settings-db-usage-bar'
           title={usageTooltip}
-          className='relative h-8 overflow-hidden rounded-md border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-950'
+          className='relative max-w-2xs h-8 overflow-hidden rounded-md border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-950'
         >
           <div
             className='absolute inset-y-0 left-0 bg-blue-200 dark:bg-blue-900'
@@ -126,7 +125,7 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
         </div>
       )}
 
-      <div className='grid grid-cols-2 gap-3'>
+      <div className='flex gap-1'>
         <Button type='button'
           onClick={handleExport}
           disabled={isExporting || isImporting}
@@ -134,11 +133,12 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
           variant="default">
           {isExporting ? 'Exporting...' : 'Export'}
         </Button>
+        
         <Button type='button'
           onClick={handleStartImport}
           disabled={isImporting || isExporting}
           data-test-id='settings-import-button'
-          variant="default">
+          variant="second">
           {isImporting ? 'Importing...' : 'Import'}
         </Button>
       </div>

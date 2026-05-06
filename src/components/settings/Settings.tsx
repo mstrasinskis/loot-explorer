@@ -4,6 +4,14 @@ import SettingsConfigSection from './SettingsConfigSection'
 import SettingsStorageSection from './SettingsStorageSection'
 import SettingsAiStatsSection from './SettingsAiStatsSection'
 
+const PageBlock: React.FC<{ alt?: boolean; children: React.ReactNode }> = ({ alt, children }) => (
+  <section className={alt ? 'bg-muted/40' : ''}>
+    <div className="mx-auto grid max-w-6xl grid-cols-12 gap-8 px-4 py-8 md:px-8 md:py-12">
+      {children}
+    </div>
+  </section>
+)
+
 const Settings: React.FC = () => {
   const [storageRefreshSignal, setStorageRefreshSignal] = useState(0)
   const [aiRefreshSignal, setAiRefreshSignal] = useState(0)
@@ -18,23 +26,49 @@ const Settings: React.FC = () => {
   }, [])
 
   return (
-    <div data-test-id='settings-form-container' className='theme-surface w-full rounded-3xl p-6 shadow-xl md:p-8'>
-      <h2 className='theme-heading mb-6 text-2xl font-black tracking-tight'>Settings</h2>
+    <div data-test-id='settings-form-container'>
+      <PageBlock >
+        <div className="col-span-12 md:col-span-3">
+          <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">Configuration</h2>
+        </div>
+        <div className="col-span-12 md:col-span-9">
+          <SettingsConfigSection />
+        </div>
+      </PageBlock>
 
-      <SettingsConfigSection />
+      <PageBlock alt>
+        <div className="col-span-12 md:col-span-3">
+          <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">Storage</h2>
+        </div>
+        <div className="col-span-12 md:col-span-9">
+          <SettingsStorageSection
+            refreshSignal={storageRefreshSignal}
+            onImportCompleted={triggerAiRefresh}
+            onBusyChange={setIsStorageBusy}
+          />
+        </div>
+      </PageBlock>
 
-      <SettingsStorageSection
-        refreshSignal={storageRefreshSignal}
-        onImportCompleted={triggerAiRefresh}
-        onBusyChange={setIsStorageBusy}
-      />
+      <PageBlock>
+        <div className="col-span-12 md:col-span-3">
+          <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">AI Stats</h2>
+        </div>
+        <div className="col-span-12 md:col-span-9">
+          <SettingsAiStatsSection refreshSignal={aiRefreshSignal} />
+        </div>
+      </PageBlock>
 
-      <SettingsAiStatsSection refreshSignal={aiRefreshSignal} />
-
-      <SettingsDevTools
-        disabled={isStorageBusy}
-        onDataChanged={triggerStorageRefresh}
-      />
+      <PageBlock alt>
+        <div className="col-span-12 md:col-span-3">
+          <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">Dev Tools</h2>
+        </div>
+        <div className="col-span-12 md:col-span-9">
+          <SettingsDevTools
+            disabled={isStorageBusy}
+            onDataChanged={triggerStorageRefresh}
+          />
+        </div>
+      </PageBlock>
     </div>
   )
 }

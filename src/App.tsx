@@ -194,10 +194,10 @@ function App() {
 const SettingsWrapper = () => (
   <div className="theme-page min-h-screen">
     <AppHeader />
-    <div className="max-w-4xl mx-auto space-y-8 p-4 md:p-8">
+    <div className="mx-auto max-w-6xl px-4 pt-4 md:px-8 md:pt-6">
       <BackLinkButton to="/" testId="settings-back-home-link" />
-      <Settings />
     </div>
+    <Settings />
   </div>
 )
 

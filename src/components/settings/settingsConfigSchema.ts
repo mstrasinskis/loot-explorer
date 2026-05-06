@@ -8,7 +8,6 @@ export const settingsConfigSchema = z.object({
     'gemini-3-flash-preview',
     'gemini-2.5-flash',
   ]),
-  themeMode: z.enum(['system', 'light', 'dark']),
   secretKey: z.string(),
 })
 

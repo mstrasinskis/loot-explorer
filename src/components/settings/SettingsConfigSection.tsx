@@ -3,39 +3,21 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { useUserStore } from '../../store'
 import { GEMINI_RECOGNITION_MODELS } from '../../aiModels'
-import { THEME_MODE_OPTIONS } from '../../themeMode'
 import { useAppDialog } from '../../hooks/useAppDialog'
 import { Button } from '../ui/button'
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '../ui/form'
-import { Input } from '../ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../ui/select'
+import { Form, FormField } from '../ui/form'
+import { SelectField } from '../fields/SelectField'
+import { TextField } from '../fields/TextField'
 import { settingsConfigSchema, type SettingsConfigFormValues } from './settingsConfigSchema'
 
+const LANGUAGE_OPTIONS = [
+  { value: 'en' as const, label: 'English' },
+  { value: 'lv' as const, label: 'Latvian' },
+  { value: 'ru' as const, label: 'Russian' },
+]
+
 const SettingsConfigSection: React.FC = () => {
-  const {
-    secretKey,
-    language,
-    recognitionModel,
-    themeMode,
-    setSecretKey,
-    setLanguage,
-    setRecognitionModel,
-    setThemeMode,
-  } = useUserStore()
+  const { secretKey, language, recognitionModel, setSecretKey, setLanguage, setRecognitionModel } = useUserStore()
   const { dialogNode, showAlert } = useAppDialog()
   const form = useForm<SettingsConfigFormValues>({
     resolver: zodResolver(settingsConfigSchema),
@@ -43,7 +25,6 @@ const SettingsConfigSection: React.FC = () => {
       language: settingsConfigSchema.shape.language.safeParse(language).success ? language as SettingsConfigFormValues['language'] : 'en',
       secretKey,
       recognitionModel,
-      themeMode,
     },
   })
 
@@ -52,18 +33,16 @@ const SettingsConfigSection: React.FC = () => {
       language: settingsConfigSchema.shape.language.safeParse(language).success ? language as SettingsConfigFormValues['language'] : 'en',
       secretKey,
       recognitionModel,
-      themeMode,
     })
-  }, [form, language, recognitionModel, secretKey, themeMode])
+  }, [form, language, recognitionModel, secretKey])
 
   const handleSave = (values: SettingsConfigFormValues) => {
     setLanguage(values.language)
     setSecretKey(values.secretKey)
     setRecognitionModel(values.recognitionModel)
-    setThemeMode(values.themeMode)
     void showAlert({
       title: 'Settings saved',
-      message: 'Your language, theme, model, and API key settings are updated.',
+      message: 'Your language, model, and API key settings are updated.',
       variant: 'success',
     })
   }
@@ -75,117 +54,56 @@ const SettingsConfigSection: React.FC = () => {
           <FormField
             control={form.control}
             name="language"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Language</FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl>
-                    <SelectTrigger
-                      data-test-id="settings-language-select"
-                      data-selected-value={field.value}
-                      className="theme-input mt-1 block w-full rounded-md p-2 sm:text-sm"
-                      onBlur={field.onBlur}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    <SelectItem value="en" data-option-value="en">English</SelectItem>
-                    <SelectItem value="lv" data-option-value="lv">Latvian</SelectItem>
-                    <SelectItem value="ru" data-option-value="ru">Russian</SelectItem>
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
+            render={({ field, fieldState }) => (
+              <SelectField
+                label="Language"
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                options={LANGUAGE_OPTIONS}
+                testId="settings-language-select"
+                invalid={fieldState.invalid}
+                errorMessage={fieldState.error?.message}
+              />
             )}
           />
 
           <FormField
             control={form.control}
             name="recognitionModel"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Recognition Model</FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl>
-                    <SelectTrigger
-                      data-test-id="settings-model-select"
-                      data-selected-value={field.value}
-                      className="theme-input mt-1 block w-full rounded-md p-2 sm:text-sm"
-                      onBlur={field.onBlur}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {GEMINI_RECOGNITION_MODELS.map((modelOption) => (
-                      <SelectItem key={modelOption.value} value={modelOption.value} data-option-value={modelOption.value}>
-                        {modelOption.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="themeMode"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Theme</FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl>
-                    <SelectTrigger
-                      data-test-id="settings-theme-select"
-                      data-selected-value={field.value}
-                      className="theme-input mt-1 block w-full rounded-md p-2 sm:text-sm"
-                      onBlur={field.onBlur}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {THEME_MODE_OPTIONS.map((themeOption) => (
-                      <SelectItem key={themeOption.value} value={themeOption.value} data-option-value={themeOption.value}>
-                        {themeOption.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormDescription>
-                  System follows your device appearance. Light and dark override it for the app.
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
+            render={({ field, fieldState }) => (
+              <SelectField
+                label="Recognition Model"
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                options={GEMINI_RECOGNITION_MODELS}
+                testId="settings-model-select"
+                invalid={fieldState.invalid}
+                errorMessage={fieldState.error?.message}
+              />
             )}
           />
 
           <FormField
             control={form.control}
             name="secretKey"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Gemini Secret Key</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    type="password"
-                    data-test-id="settings-secret-key-input"
-                    placeholder="Enter your API key"
-                    className="theme-input mt-1 block w-full rounded-md p-2 sm:text-sm"
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
+            render={({ field, fieldState }) => (
+              <TextField
+                label="Gemini Secret Key"
+                type="password"
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                placeholder="Enter your API key"
+                testId="settings-secret-key-input"
+                invalid={fieldState.invalid}
+                errorMessage={fieldState.error?.message}
+              />
             )}
           />
 
-          <Button type="submit"
-            data-test-id="settings-save-button"
-            variant="secondary">
+          <Button type="submit" data-test-id="settings-save-button" variant="secondary">
             Save Settings
           </Button>
         </form>

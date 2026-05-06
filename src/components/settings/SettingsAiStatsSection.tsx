@@ -97,9 +97,7 @@ const SettingsAiStatsSection: React.FC<SettingsAiStatsSectionProps> = ({ refresh
   const averageCostText = formatCurrencty(averageRequestCents)
 
   return (
-    <div data-test-id='settings-ai-section' className='mt-6 space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800'>
-      <h3 className='text-sm font-semibold text-slate-700 dark:text-slate-300'>AI</h3>
-
+    <div data-test-id='settings-ai-section' className='space-y-3'>
       {isLoading ? (
         <p className='text-sm text-slate-500 dark:text-slate-400'>Loading...</p>
       ) : aiStats.requestsCount === 0 ? (
