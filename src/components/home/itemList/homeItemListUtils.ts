@@ -186,28 +186,6 @@ export const getVisibleItemsLabel = (visibleCount: number, totalCount: number): 
 
 export { formatItemAge } from '../../../utils/itemAgeUtils'
 
-export const filterHomeItems = (
-  items: Item[],
-  deselectedTags: readonly string[],
-  deselectedMaterials: readonly string[],
-  deselectedColors: readonly string[],
-  deselectedSizes: readonly ItemSize[],
-): Item[] => {
-  return items.filter((item) => {
-    const normalizedTags = item.tags.map(normalizeFilterValue).filter((tag) => tag !== '')
-    const normalizedMaterial = normalizeFilterValue(item.material || '')
-    const normalizedColor = normalizeItemColor(item.color)
-    const normalizedSize = (item.size || '').toUpperCase()
-
-    const matchesTag = normalizedTags.some((tag) => !deselectedTags.includes(tag))
-    const matchesMaterial = normalizedMaterial !== '' && !deselectedMaterials.includes(normalizedMaterial)
-    const matchesColor = !deselectedColors.includes(normalizedColor)
-    const matchesSize = isItemSize(normalizedSize) && !deselectedSizes.includes(normalizedSize)
-
-    return matchesTag && matchesMaterial && matchesColor && matchesSize
-  })
-}
-
 // Filter items against a parsed search query.
 //
 // An item passes when:

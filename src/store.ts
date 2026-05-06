@@ -3,7 +3,6 @@ import { persist, createJSONStorage } from 'zustand/middleware'
 import { DEFAULT_RECOGNITION_MODEL, type RecognitionModel } from './aiModels'
 import { DEFAULT_HOME_ITEM_VIEW_MODE, type HomeItemViewMode } from './homeItemViewMode'
 import type { SortCriterion, SortDirection } from './components/home/itemList/homeItemListUtils'
-import type { ItemSize } from './itemSize'
 import { DEFAULT_THEME_MODE, type ThemeMode } from './themeMode'
 
 interface UserState {
@@ -71,73 +70,25 @@ export const useCounterStore = create<CounterState>((set) => ({
 }))
 
 interface HomeFiltersState {
-  isFiltersCollapsed: boolean
   isSearchOpen: boolean
   searchQuery: string
-  deselectedTags: string[]
-  deselectedMaterials: string[]
-  deselectedColors: string[]
-  deselectedSizes: ItemSize[]
-  setFiltersCollapsed: (collapsed: boolean) => void
   setSearchOpen: (open: boolean) => void
   setSearchQuery: (query: string) => void
-  setDeselectedTags: (tags: string[]) => void
-  setDeselectedMaterials: (materials: string[]) => void
-  setDeselectedColors: (colors: string[]) => void
-  setDeselectedSizes: (sizes: ItemSize[]) => void
-  toggleTagSelection: (tag: string) => void
-  toggleMaterialSelection: (material: string) => void
-  toggleColorSelection: (color: string) => void
-  toggleSizeSelection: (size: ItemSize) => void
-}
-
-const toggleArrayValue = <T extends string>(values: readonly T[], value: T): T[] => {
-  if (values.includes(value)) {
-    return values.filter((currentValue) => currentValue !== value)
-  }
-
-  return [...values, value]
 }
 
 export const useHomeFiltersStore = create<HomeFiltersState>()(
   persist(
     (set) => ({
-      isFiltersCollapsed: true,
       isSearchOpen: false,
       searchQuery: '',
-      deselectedTags: [],
-      deselectedMaterials: [],
-      deselectedColors: [],
-      deselectedSizes: [],
-      setFiltersCollapsed: (collapsed) => set({ isFiltersCollapsed: collapsed }),
       setSearchOpen: (isSearchOpen) => set({ isSearchOpen }),
       setSearchQuery: (searchQuery) => set({ searchQuery }),
-      setDeselectedTags: (tags) => set({ deselectedTags: tags }),
-      setDeselectedMaterials: (materials) => set({ deselectedMaterials: materials }),
-      setDeselectedColors: (colors) => set({ deselectedColors: colors }),
-      setDeselectedSizes: (sizes) => set({ deselectedSizes: sizes }),
-      toggleTagSelection: (tag) => set((state) => ({
-        deselectedTags: toggleArrayValue(state.deselectedTags, tag),
-      })),
-      toggleMaterialSelection: (material) => set((state) => ({
-        deselectedMaterials: toggleArrayValue(state.deselectedMaterials, material),
-      })),
-      toggleColorSelection: (color) => set((state) => ({
-        deselectedColors: toggleArrayValue(state.deselectedColors, color),
-      })),
-      toggleSizeSelection: (size) => set((state) => ({
-        deselectedSizes: toggleArrayValue(state.deselectedSizes, size),
-      })),
     }),
     {
       name: 'home-filters-storage',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         searchQuery: state.searchQuery,
-        deselectedTags: state.deselectedTags,
-        deselectedMaterials: state.deselectedMaterials,
-        deselectedColors: state.deselectedColors,
-        deselectedSizes: state.deselectedSizes,
       }),
     }
   )

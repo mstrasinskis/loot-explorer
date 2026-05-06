@@ -84,10 +84,6 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
   const {
     searchQuery: activeSearchQuery,
     setSearchQuery,
-    setDeselectedTags,
-    setDeselectedMaterials,
-    setDeselectedColors,
-    setDeselectedSizes,
   } = useHomeFiltersStore()
 
   React.useEffect(() => {
@@ -289,10 +285,6 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
       case 'all': {
         const isAllQuery = normalizeFilterValue(query.trim()) === 'all'
         setSearchQuery(isAllQuery ? '' : query.trim())
-        setDeselectedTags([])
-        setDeselectedMaterials([])
-        setDeselectedColors([])
-        setDeselectedSizes([])
         navigate('/')
         break
       }
@@ -303,7 +295,7 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
         return
     }
     handleClose()
-  }, [query, setSearchQuery, setDeselectedTags, setDeselectedMaterials, setDeselectedColors, setDeselectedSizes, navigate, handleClose])
+  }, [query, setSearchQuery, navigate, handleClose])
 
   // ── Keyboard handlers ────────────────────────────────────────────────────────
   const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {

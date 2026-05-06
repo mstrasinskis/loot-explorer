@@ -5,7 +5,6 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { ItemPhoto } from '../../db'
 import { useHomeFiltersStore, useUserStore } from '../../store'
-import HomeFiltersBox from './HomeFiltersBox'
 import { deleteItemWithPhoto, getAllItems, getItemPhotosByItemIds } from '../../itemStore'
 import { resolveHomeItemViewMode } from '../../homeItemViewMode'
 import HomeItemCard from './itemList/HomeItemCard'
@@ -23,7 +22,6 @@ import { ITEM_SIZES } from '../../itemSize'
 import {
   createCostPerUseById,
   createMonthlyCostById,
-  filterHomeItems,
   filterHomeItemsBySearch,
   getVisibleItemsLabel,
   parseSearchQuery,
@@ -56,10 +54,6 @@ const HomeItemList: React.FC = () => {
     searchQuery,
     setSearchQuery,
     setSearchOpen,
-    deselectedTags,
-    deselectedMaterials,
-    deselectedColors,
-    deselectedSizes,
   } = useHomeFiltersStore()
   const homeItemViewMode = useUserStore((state) => state.homeItemViewMode)
   const setHomeItemViewMode = useUserStore((state) => state.setHomeItemViewMode)
@@ -90,25 +84,14 @@ const HomeItemList: React.FC = () => {
     }
   }
 
-  const filteredItems = React.useMemo(() => {
-    return filterHomeItems(
-      items ?? [],
-      deselectedTags,
-      deselectedMaterials,
-      deselectedColors,
-      deselectedSizes,
-    )
-  }, [items, deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes])
-
-
   const parsedSearchQuery = React.useMemo(
     () => parseSearchQuery(searchQuery),
     [searchQuery]
   )
 
   const searchFilteredItems = React.useMemo(() => {
-    return filterHomeItemsBySearch(filteredItems, parsedSearchQuery)
-  }, [filteredItems, parsedSearchQuery])
+    return filterHomeItemsBySearch(sourceItems, parsedSearchQuery)
+  }, [sourceItems, parsedSearchQuery])
 
   const totalItemsCount = sourceItems.length
   const visibleItemsCount = searchFilteredItems.length
@@ -126,8 +109,6 @@ const HomeItemList: React.FC = () => {
   return (
     <section data-test-id="home-item-list" data-home-view-mode={resolvedHomeItemViewMode}>
       <div className="mx-auto max-w-6xl space-y-4 px-4 pt-6 md:px-8">
-        <HomeFiltersBox items={sourceItems} visibleItems={searchFilteredItems} />
-
         {searchQuery && (
           <div className="md:mx-auto md:w-1/2">
             <Alert

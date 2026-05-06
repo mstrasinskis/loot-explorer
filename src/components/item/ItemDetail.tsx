@@ -14,7 +14,7 @@ import PresentBadge from './PresentBadge'
 import ContainerBadge from './ContainerBadge'
 import { deleteItemWithPhoto, getAllItems, getItemById, getItemPhoto, saveItemWithPhoto } from '../../itemStore'
 import { useHomeFiltersStore } from '../../store'
-import { filterHomeItems, filterHomeItemsBySearch, parseSearchQuery } from '../home/itemList/homeItemListUtils'
+import { filterHomeItemsBySearch, parseSearchQuery } from '../home/itemList/homeItemListUtils'
 import { formatItemPurchasePrice } from '../../itemPresent'
 import { isItemOwnerMe } from '../../itemOwner'
 import { useAppDialog } from '../../hooks/useAppDialog'
@@ -70,13 +70,12 @@ const ItemDetail: React.FC = () => {
   const item = useLiveQuery(async () => getItemById(id || ''), [id])
   const itemPhoto = useLiveQuery(async () => (await getItemPhoto(id || ''))?.photo ?? null, [id])
   const allItems = useLiveQuery(() => getAllItems(), [])
-  const { searchQuery, deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes } = useHomeFiltersStore()
+  const { searchQuery } = useHomeFiltersStore()
 
   const visibleItems = React.useMemo(() => {
     if (!allItems) return []
-    const filtered = filterHomeItems(allItems, deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes)
-    return filterHomeItemsBySearch(filtered, parseSearchQuery(searchQuery))
-  }, [allItems, deselectedTags, deselectedMaterials, deselectedColors, deselectedSizes, searchQuery])
+    return filterHomeItemsBySearch(allItems, parseSearchQuery(searchQuery))
+  }, [allItems, searchQuery])
 
   const currentIndex = React.useMemo(() => visibleItems.findIndex((i) => i.id === id), [visibleItems, id])
   const canNavigateBetweenItems = currentIndex !== -1 && visibleItems.length > 1
