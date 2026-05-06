@@ -9,9 +9,15 @@ export const normalizeFilterValue = (value: string): string => value.trim().toLo
 
 const NAME_SORT_LOCALE_OPTIONS: Intl.CollatorOptions = { sensitivity: 'base' }
 
-export type ParsedSearchQuery = {
+export type TermClause = {
   includeTerms: string[]
-  excludeTerms: string[]
+  tagTerms: string[]
+  atTerms: string[]  // @ prefix: exact match against color, material, or size
+}
+
+export type ParsedSearchQuery = {
+  excludeTerms: string[]  // global: always applied regardless of OR group
+  orGroups: TermClause[]  // item matches if it satisfies ALL terms in ANY group (OR of ANDs)
 }
 
 export type SortCriterion = 'purchaseDate' | 'price' | 'monthlyOwnershipCost' | 'costPerUse' | 'weight'
@@ -76,20 +82,73 @@ const buildItemSearchText = (item: Item): string => {
     .join(' ')
 }
 
-export const parseSearchQuery = (value: string): ParsedSearchQuery => {
-  return value
-    .split(',')
-    .map(normalizeFilterValue)
-    .filter((term) => term !== '')
-    .reduce<ParsedSearchQuery>((parsed, term) => {
-      if (term.startsWith('-') && term.length > 1 && term[1] !== ' ') {
-        parsed.excludeTerms.push(term.slice(1))
-        return parsed
-      }
+// Canonicalize natural-language operators into , (OR) and & (AND) so the
+// parser only has to deal with two separators.
+//
+// "jacket or bag"   → "jacket,bag"
+// "jacket bag"      → "jacket,bag"       (spaces = OR)
+// "red and leather" → "red&leather"
+// "#or"             → "#or"              (prefix protects the keyword)
+// "sandor"          → "sandor"           (word-boundary guards prevent false matches)
+export const preprocessQuery = (value: string): string =>
+  value
+    .replace(/(?<![#@\w])or(?!\w)/gi, ',')   // word "or"  → OR separator
+    .replace(/(?<![#@\w])and(?!\w)/gi, '&')  // word "and" → AND separator
+    .replace(/\s*,\s*/g, ',')                 // trim spaces around existing commas
+    .replace(/\s*&\s*/g, '&')                 // trim spaces around existing ampersands
+    .replace(/\s+/g, ',')                     // remaining spaces → OR separator
+    .replace(/,+/g, ',')                      // collapse consecutive commas
+    .replace(/^,+|,+$/g, '')                  // strip leading/trailing commas
 
-      parsed.includeTerms.push(term)
-      return parsed
-    }, { includeTerms: [], excludeTerms: [] })
+// Parse a search query string into a structured form.
+//
+// Syntax:
+//   ,  or  space  or  "or"  — OR:  item must satisfy at least one group
+//   &  or  "and"            — AND: all terms in a group must match
+//   #tag                    — exact tag match,   e.g. "#vintage"
+//   @attr                   — exact match against color/size/material, e.g. "@blue", "@xl"
+//   -term                   — global exclusion (applied before OR groups), e.g. "-leather"
+//
+// Examples:
+//   "jacket bag"             → items matching "jacket" OR "bag"
+//   "red and leather"        → items matching both "red" AND "leather"
+//   "jacket, #vintage"       → items matching "jacket" OR tagged "vintage"
+//   "red @xl"                → items matching "red" OR sized XL
+//   "jacket and #vintage"    → items matching "jacket" AND tagged "vintage"
+//   "-leather jacket"        → items matching "jacket" but never containing "leather"
+export const parseSearchQuery = (value: string): ParsedSearchQuery => {
+  const excludeTerms: string[] = []
+  const orGroups: TermClause[] = []
+
+  // Each comma-separated part becomes one OR group.
+  for (const commaPart of preprocessQuery(value).split(',').map(normalizeFilterValue).filter((p) => p !== '')) {
+    const clause: TermClause = { includeTerms: [], tagTerms: [], atTerms: [] }
+
+    // Each &-separated term within the group must match (AND logic).
+    for (const andTerm of commaPart.split('&').map((t) => t.trim()).filter((t) => t !== '')) {
+      if (andTerm.startsWith('#')) {
+        // #tag — exact tag match
+        const tagValue = andTerm.slice(1).trim()
+        if (tagValue) clause.tagTerms.push(tagValue)
+      } else if (andTerm.startsWith('@')) {
+        // @attr — exact match against color, size, or material
+        const atValue = andTerm.slice(1).trim()
+        if (atValue) clause.atTerms.push(atValue)
+      } else if (andTerm.startsWith('-') && andTerm.length > 1 && andTerm[1] !== ' ') {
+        // -term — global exclusion; the leading space guard avoids "- foo" being an exclusion
+        excludeTerms.push(andTerm.slice(1))
+      } else {
+        // Plain text — substring match across all item fields
+        clause.includeTerms.push(andTerm)
+      }
+    }
+
+    if (clause.includeTerms.length > 0 || clause.tagTerms.length > 0 || clause.atTerms.length > 0) {
+      orGroups.push(clause)
+    }
+  }
+
+  return { excludeTerms, orGroups }
 }
 
 export const getHomeThumbnailScale = (size: unknown): number => {
@@ -149,27 +208,50 @@ export const filterHomeItems = (
   })
 }
 
+// Filter items against a parsed search query.
+//
+// An item passes when:
+//   1. It does NOT contain any excludeTerms in its full search text.
+//   2. It satisfies AT LEAST ONE orGroup (OR logic across groups).
+//
+// A group is satisfied when ALL of its terms match (AND logic within a group):
+//   - includeTerms: substring match anywhere in the item's combined search text
+//                   (name, description, tags, color, size, material, price, …)
+//   - tagTerms:     exact match against one of the item's tags
+//   - atTerms:      exact match against color, material, or size (including aliases)
+//
+// Examples with query "red jacket, #vintage":
+//   "Red Jacket"  + tags:[]        → passes group 1 (red ∩ jacket in text)
+//   "Denim Vest"  + tags:[vintage] → passes group 2 (#vintage exact match)
+//   "Blue Shirt"  + tags:[]        → fails both groups → excluded
 export const filterHomeItemsBySearch = (
   items: Item[],
   parsedSearchQuery: ParsedSearchQuery,
 ): Item[] => {
-  const { includeTerms, excludeTerms } = parsedSearchQuery
-  if (includeTerms.length === 0 && excludeTerms.length === 0) {
+  const { excludeTerms, orGroups } = parsedSearchQuery
+  if (excludeTerms.length === 0 && orGroups.length === 0) {
     return items
   }
 
   return items.filter((item) => {
     const itemSearchText = buildItemSearchText(item)
-    const matchesExcludedTerm = excludeTerms.some((term) => itemSearchText.includes(term))
-    if (matchesExcludedTerm) {
-      return false
-    }
 
-    if (includeTerms.length === 0) {
+    if (excludeTerms.some((term) => itemSearchText.includes(term))) return false
+    if (orGroups.length === 0) return true
+
+    const itemTags = item.tags.map(normalizeFilterValue)
+
+    return orGroups.some((clause) => {
+      if (clause.includeTerms.length > 0 && !clause.includeTerms.every((term) => itemSearchText.includes(term))) return false
+      if (clause.tagTerms.length > 0 && !clause.tagTerms.every((tag) => itemTags.includes(tag))) return false
+      if (clause.atTerms.length > 0 && !clause.atTerms.every((term) =>
+        normalizeFilterValue(item.color || '') === term
+        || normalizeFilterValue(item.material || '') === term
+        || (item.size || '').toLowerCase() === term
+        || getItemSizeSearchTerms(item.size).map(normalizeFilterValue).includes(term)
+      )) return false
       return true
-    }
-
-    return includeTerms.some((term) => itemSearchText.includes(term))
+    })
   })
 }
 

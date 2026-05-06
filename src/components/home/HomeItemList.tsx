@@ -1,5 +1,6 @@
 import React from 'react'
 import { LayoutDashboard, Table2 } from 'lucide-react'
+import { MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { ItemPhoto } from '../../db'
@@ -12,6 +13,13 @@ import HomeItemTable from './itemList/HomeItemTable'
 import HomeDashboard from './dashboard/HomeDashboard'
 import { useAppDialog } from '../../hooks/useAppDialog'
 import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group'
+import { Alert, AlertAction, AlertTitle } from '../ui/alert'
+import { Button } from '../ui/button'
+import { Badge } from '../ui/badge'
+import ItemTagChip from '../item/ItemTagChip'
+import ColorSwatch from '../item/ColorSwatch'
+import { ITEM_COLORS, type ItemColor } from '../../itemColor'
+import { ITEM_SIZES } from '../../itemSize'
 import {
   createCostPerUseById,
   createMonthlyCostById,
@@ -47,6 +55,7 @@ const HomeItemList: React.FC = () => {
   const {
     searchQuery,
     setSearchQuery,
+    setSearchOpen,
     deselectedTags,
     deselectedMaterials,
     deselectedColors,
@@ -119,6 +128,68 @@ const HomeItemList: React.FC = () => {
       <div className="mx-auto max-w-6xl space-y-4 px-4 pt-6 md:px-8">
         <HomeFiltersBox items={sourceItems} visibleItems={searchFilteredItems} />
 
+        {searchQuery && (
+          <div className="md:mx-auto md:w-1/2">
+            <Alert
+              className="cursor-pointer shadow-md"
+              onClick={() => setSearchOpen(true)}
+            >
+              <MagnifyingGlassIcon className="size-4" aria-hidden="true" />
+              <AlertTitle>
+                <span className="flex flex-wrap items-center gap-1.5">
+                  {searchQuery.split(',').flatMap((commaPart, commaIdx) => {
+                    const trimmedCommaPart = commaPart.trim()
+                    if (!trimmedCommaPart) return [] as React.ReactNode[]
+                    const nodes: React.ReactNode[] = []
+                    trimmedCommaPart.split('&').map((t) => t.trim()).filter(Boolean).forEach((term, andIdx) => {
+                      if (andIdx > 0) {
+                        nodes.push(<span key={`and-${commaIdx}-${andIdx}`} className="text-xs font-medium text-muted-foreground">&amp;</span>)
+                      }
+                      if (term.startsWith('#')) {
+                        const tag = term.slice(1).trim()
+                        if (tag) nodes.push(<ItemTagChip key={`chip-${commaIdx}-${andIdx}`} tag={tag} />)
+                      } else if (term.startsWith('@')) {
+                        const atValue = term.slice(1).trim()
+                        if (atValue) {
+                          if (ITEM_COLORS.includes(atValue as ItemColor)) {
+                            nodes.push(
+                              <span key={`chip-${commaIdx}-${andIdx}`} className="flex items-center gap-1 rounded-full border border-border bg-secondary px-2 py-0.5 text-xs font-medium">
+                                <ColorSwatch color={atValue as ItemColor} className="h-3 w-3 shrink-0" />
+                                <span className="capitalize">{atValue}</span>
+                              </span>
+                            )
+                          } else if (ITEM_SIZES.includes(atValue.toUpperCase() as typeof ITEM_SIZES[number])) {
+                            nodes.push(<Badge key={`chip-${commaIdx}-${andIdx}`} variant="secondary">{atValue.toUpperCase()}</Badge>)
+                          } else {
+                            nodes.push(<Badge key={`chip-${commaIdx}-${andIdx}`} variant="secondary" className="capitalize">{atValue}</Badge>)
+                          }
+                        }
+                      } else if (term.startsWith('-') && term.length > 1) {
+                        nodes.push(<Badge key={`chip-${commaIdx}-${andIdx}`} variant="destructive">{term}</Badge>)
+                      } else {
+                        nodes.push(<span key={`chip-${commaIdx}-${andIdx}`} className="text-sm">"{term}"</span>)
+                      }
+                    })
+                    return nodes
+                  })}
+                </span>
+              </AlertTitle>
+              <AlertAction>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-7 text-primary hover:bg-primary/10 hover:text-primary"
+                  onClick={(e) => { e.stopPropagation(); setSearchQuery('') }}
+                  aria-label="Clear search"
+                >
+                  <XMarkIcon className="size-4" aria-hidden="true" />
+                </Button>
+              </AlertAction>
+            </Alert>
+          </div>
+        )}
+
         <div className="flex items-center justify-between gap-3 px-1">
           <div className="flex items-center gap-2">
             <span data-test-id="filters-summary" className="theme-subtle-text text-sm font-medium">
@@ -190,7 +261,7 @@ const HomeItemList: React.FC = () => {
         {searchFilteredItems.length === 0 && (
           <div data-test-id="empty-state" className="theme-surface rounded-3xl border-2 border-dashed border-slate-200 py-20 text-center dark:border-slate-700">
             <p className="theme-subtle-text text-lg font-medium">
-              {parsedSearchQuery.includeTerms.length === 0 && parsedSearchQuery.excludeTerms.length === 0
+              {parsedSearchQuery.orGroups.length === 0 && parsedSearchQuery.excludeTerms.length === 0
                 ? 'No items found. Start by taking a photo!'
                 : 'No items match your current filters and search.'}
             </p>

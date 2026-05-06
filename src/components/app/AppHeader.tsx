@@ -22,11 +22,12 @@ const ThemeModeIcon = ({ themeMode }: { themeMode: ThemeMode }) => {
 const AppHeader: React.FC = () => {
   const themeMode = useUserStore((state) => state.themeMode)
   const setThemeMode = useUserStore((state) => state.setThemeMode)
-  const [isSearchOpen, setIsSearchOpen] = React.useState(false)
   const isHome = useMatch('/')
   const {
     isFiltersCollapsed,
     setFiltersCollapsed,
+    isSearchOpen,
+    setSearchOpen,
     deselectedTags,
     deselectedMaterials,
     deselectedColors,
@@ -58,7 +59,7 @@ const AppHeader: React.FC = () => {
               type="button"
               variant="outline"
               size="icon"
-              onClick={() => setIsSearchOpen(true)}
+              onClick={() => setSearchOpen(true)}
               aria-label="Search"
               title="Search"
             >
@@ -102,7 +103,7 @@ const AppHeader: React.FC = () => {
           </div>
         </div>
       </nav>
-      <AppSearchSheet open={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
+      <AppSearchSheet open={isSearchOpen} onClose={() => setSearchOpen(false)} />
     </>
   )
 }
