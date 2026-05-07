@@ -10,8 +10,9 @@ export const buildGeminiPrompt = (): string => {
 Safety rules:
 - Only analyze ordinary, non-sensitive photos of personal belongings.
 - If the image contains nudity, sexual content, graphic injury, real people as the primary subject, identity documents, payment cards, passwords, medical records, or other highly sensitive personal information, do not list any items and return {"items":[],"safetyBlock":{"reason":"sensitive_content","message":"This photo includes sensitive content or personal information. Use a photo that only shows belongings."}}.
-- If the photo is too blurry, too dark, too obstructed, or otherwise unreliable for safe inventory recognition, return {"items":[],"safetyBlock":{"reason":"low_confidence","message":"This photo is too unclear to analyze safely. Retake it with the items fully visible."}}.
+- If the photo quality is not enough unreliable for safe inventory recognition, return {"items":[],"safetyBlock":{"reason":"low_confidence","message":"This photo is too unclear to analyze safely. Retake it with the items fully visible."}}.
 - Never identify people and never transcribe sensitive text.
+
 Detect all prominent personal items in the photo.
 Use grouping rules for multi-part belongings:
 - If parts belong to one logical belonging and are located together (e.g., left/right sock, pair of shoes, pair of gloves, earbuds together), return ONE item only.
@@ -28,13 +29,13 @@ For each item, provide exactly:
   Item: Wallet
   Description: A classic bifold wallet crafted from smooth, cognac-colored leather with visible perimeter stitching and a slim profile for pocket storage."
 - category: Classify the item into exactly one category key from this list:
-${CATEGORY_PROMPT_LIST}
+  ${CATEGORY_PROMPT_LIST}
 - tags: An array of 2-5 lowercase keywords. Do not add color. Avoid synonyms.
 - color: The single lowercase most dominant color of the item. You must choose exactly one from this list: ${JSON.stringify(GEMINI_COLOR_VALUES)}.
 - material: The primary material of the item. You must choose exactly one from this list: ["plastic", "metal", "glass", "wood", "ceramic", "paper", "rubber", "leather", "denim", "cotton", "wool", "canvas", "synthetic", "mixed"]. If it does not clearly fit any, output "mixed".
 - weight: Estimate the weight of the item in kg (number).
 - size: Classify item size by approximate real-world dimensions. You must output exactly one enum from this list: ["XS", "S", "M", "L", "XL"].
-    - XS = palm-sized (keys, jewelry, watch, SD card, USB drive, ring). 
+    - XS = palm-sized (keys, jewelry, watch, SD card, USB drive, ring).
     - S = handheld (phone, wallet, mug, t-shirt, sunglasses). Minimum weight 0.1kg.
     - M = backpack-sized (laptop, shoes, hoodie, toaster, shoebox). Minimum weight 0.3kg.
     - L = two-handed lift (microwave, chair, guitar, suitcase, bike). Minimum weight 1.5kg.
