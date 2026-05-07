@@ -6,14 +6,11 @@ import { ITEM_SIZE_OPTIONS, type ItemFormData } from './itemFormSchema'
 import ItemMaterialSelectField from './ItemMaterialSelectField';
 import ColorDotSelector from './ColorDotSelector';
 import ItemPhotoField from './ItemPhotoField';
-import PresentIcon from './PresentIcon';
-import PresentToggle from './PresentToggle';
 import PurchaseDateField from './PurchaseDateField';
-import { PRESENT_LABEL } from '../../itemPresent';
+import PriceModeControl from './PriceModeControl';
 import { isItemOwnerMe, normalizeItemOwner } from '../../itemOwner';
 import { NO_STORED_IN_CONTAINER, type ItemContainerOption } from '../../itemStorageLocation';
 import { CheckboxField } from '../fields/CheckboxField';
-import { MoneyNumberField } from '../fields/MoneyNumberField';
 import { SelectField } from '../fields/SelectField';
 import { TextField } from '../fields/TextField';
 import { TwoValueToggle } from '../fields/TwoValueToggle';
@@ -51,15 +48,6 @@ type OwnerMode = 'me' | 'not-me';
 type ItemEditorFormTab = 'details' | 'photo' | 'usage' | 'storage';
 
 const getOwnerMode = (owner: string): OwnerMode => (isItemOwnerMe(owner) ? 'me' : 'not-me');
-const getNullableNumber = (value: string): number | null => {
-  if (value.trim() === '') {
-    return null;
-  }
-
-  const parsedValue = Number(value);
-  return Number.isFinite(parsedValue) ? parsedValue : null;
-};
-const getNumberInputValue = (value: number | null): string => (value === null ? '' : String(value));
 
 const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   formData,
@@ -111,13 +99,6 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
       setActiveTab('details');
     }
   }, [showPhotoTab, activeTab]);
-
-  const handlePresentToggle = (isPresent: boolean) => {
-    onChange({
-      isPresent,
-      purchasePrice: isPresent ? '0' : formData.purchasePrice,
-    });
-  };
 
   const handleOwnerModeChange = (nextOwnerMode: OwnerMode) => {
     setOwnerMode(nextOwnerMode);
@@ -288,40 +269,15 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
       {shouldShowColorInDetails && colorField}
 
       <div className="space-y-6">
-        <div>
-          <div className="mb-2 flex items-center justify-between gap-3">
-            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Price (USD)</span>
-            <PresentToggle
-              value={formData.isPresent}
-              onChange={handlePresentToggle}
-              testId={`${testIdPrefix}-present-toggle`}
-            />
-          </div>
-          {formData.isPresent ? (
-            <div
-              data-test-id={`${testIdPrefix}-present-label`}
-              className="theme-input-soft flex w-full items-center gap-3 rounded-2xl p-4 font-bold text-amber-800 dark:text-amber-200"
-            >
-              <PresentIcon className="h-5 w-5 text-amber-500 dark:text-amber-300" />
-              <span>{PRESENT_LABEL}</span>
-            </div>
-          ) : (
-            <MoneyNumberField
-              step={0.01}
-              min={0}
-              value={getNullableNumber(formData.purchasePrice)}
-              onChange={(purchasePrice) => onChange({ purchasePrice: getNumberInputValue(purchasePrice) })}
-              testId={`${testIdPrefix}-price-input`}
-            />
-          )}
-        </div>
-        <MoneyNumberField
-          label="Annual Upkeep"
-          step={1}
-          min={0}
-          value={getNullableNumber(formData.annualUpkeep)}
-          onChange={(annualUpkeep) => onChange({ annualUpkeep: getNumberInputValue(annualUpkeep) })}
-          testId={`${testIdPrefix}-annual-upkeep-input`}
+        <PriceModeControl
+          isPresent={formData.isPresent}
+          purchasePrice={formData.purchasePrice}
+          annualUpkeep={formData.annualUpkeep}
+          onIsPresent={(isPresent) => onChange({ isPresent })}
+          onPurchasePrice={(purchasePrice) => onChange({ purchasePrice })}
+          onAnnualUpkeep={(annualUpkeep) => onChange({ annualUpkeep })}
+          priceTestId={`${testIdPrefix}-price-input`}
+          upkeepTestId={`${testIdPrefix}-annual-upkeep-input`}
         />
         <div>
           <PurchaseDateField
