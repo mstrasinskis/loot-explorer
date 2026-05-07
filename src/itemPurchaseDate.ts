@@ -1,4 +1,6 @@
-export type PurchaseDateInput = 'date' | 'owned-for'
+export type PurchaseDateInput = 'unknown' | 'date' | 'owned-for'
+
+export const UNKNOWN_PURCHASE_DATE_VALUE = -1
 
 export type OwnedForPreset =
   | '0'
@@ -26,7 +28,7 @@ const shiftDate = (baseDate: Date, updater: (date: Date) => void): number => {
   return shiftedDate.getTime()
 }
 
-export const DEFAULT_PURCHASE_DATE_INPUT: PurchaseDateInput = 'owned-for'
+export const DEFAULT_PURCHASE_DATE_INPUT: PurchaseDateInput = 'unknown'
 export const LEGACY_PURCHASE_DATE_INPUT: PurchaseDateInput = 'date'
 export const DEFAULT_OWNED_FOR_PRESET: OwnedForPreset = '0'
 
@@ -107,7 +109,7 @@ export const normalizePurchaseDateInput = (
   value: unknown,
   fallback: PurchaseDateInput = LEGACY_PURCHASE_DATE_INPUT,
 ): PurchaseDateInput => {
-  if (value === 'owned-for' || value === 'date') {
+  if (value === 'unknown' || value === 'owned-for' || value === 'date') {
     return value
   }
 

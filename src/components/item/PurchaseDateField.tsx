@@ -48,6 +48,11 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
       return
     }
 
+    if (nextMode === 'unknown') {
+      onChange({ purchaseDateInput: 'unknown', purchaseDate: '' })
+      return
+    }
+
     if (nextMode === 'owned-for') {
       const nextPreset = Number.isNaN(parsedPurchaseDate)
         ? DEFAULT_OWNED_FOR_PRESET
@@ -68,14 +73,14 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Age</span>
+      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Owned since</span>
       <PurchaseDateModeSwitch
         value={purchaseDateInput}
         onChange={handleModeChange}
         testIdPrefix={testIdPrefix}
       />
 
-      {purchaseDateInput === 'owned-for' ? (
+      {purchaseDateInput === 'unknown' ? null : purchaseDateInput === 'owned-for' ? (
         <>
           <p data-test-id={`${testIdPrefix}-owned-for-label`} className="text-sm font-medium text-slate-700 dark:text-slate-100">
             {selectedFriendlyLabel}

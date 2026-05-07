@@ -2,6 +2,7 @@ import React from 'react'
 import type { Item } from '../../../db'
 import { saveItemWithPhoto } from '../../../itemStore'
 import { useAppDialog } from '../../../hooks/useAppDialog'
+import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../../itemPurchaseDate'
 import { parseDateInputValue } from '../../../utils/dateInputUtils'
 import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils'
 import { normalizeAnnualUsageFrequency } from '../../../annualUsageFrequency'
@@ -38,7 +39,7 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({ open, o
         purchasePrice: draft.isPresent ? 0 : parseFloat(draft.purchasePrice) || 0,
         annualUpkeep: normalizeAnnualUpkeep(Number(draft.annualUpkeep)),
         annualUsageFrequency: normalizeAnnualUsageFrequency(draft.annualUsageFrequency),
-        purchaseDate: parseDateInputValue(draft.purchaseDate),
+        purchaseDate: draft.purchaseDateInput === 'unknown' ? UNKNOWN_PURCHASE_DATE_VALUE : parseDateInputValue(draft.purchaseDate),
         purchaseDateInput: draft.purchaseDateInput,
       }
       await (onSave ? onSave(updatedItem, photo) : saveItemWithPhoto(updatedItem, photo))

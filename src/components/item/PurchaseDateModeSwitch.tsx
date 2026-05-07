@@ -3,7 +3,8 @@ import { cn } from '@/lib/utils'
 import type { PurchaseDateInput } from '../../itemPurchaseDate'
 
 const MODES: { value: PurchaseDateInput; label: string }[] = [
-  { value: 'owned-for', label: 'Owned For' },
+  { value: 'unknown', label: 'Unknown' },
+  { value: 'owned-for', label: 'Approximate' },
   { value: 'date', label: 'Purchase Date' },
 ]
 

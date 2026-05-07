@@ -4,6 +4,7 @@ import { normalizeItemCategory } from '../../../itemCategory'
 import { ITEM_SIZES, getItemSizeSearchTerms, type ItemSize } from '../../../itemSize'
 import { normalizeItemColor } from '../../../itemColor'
 import { PRESENT_SEARCH_TEXT } from '../../../itemPresent'
+import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../../itemPurchaseDate'
 import { calculateCostPerUse, calculateMonthlyOwnershipCost, normalizeAnnualUpkeep } from '../../../utils/itemCostUtils'
 
 export const normalizeFilterValue = (value: string): string => value.trim().toLowerCase()
@@ -244,26 +245,26 @@ export const filterHomeItemsBySearch = (
 }
 
 export const createMonthlyCostById = (items: Item[]): Map<string, number> => {
-  return new Map(
-    items.map((item) => [
-      item.id,
-      calculateMonthlyOwnershipCost(item.purchasePrice || 0, item.purchaseDate, normalizeAnnualUpkeep(item.annualUpkeep)),
-    ])
-  )
+  const result = new Map<string, number>()
+  for (const item of items) {
+    if (item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE) continue
+    result.set(item.id, calculateMonthlyOwnershipCost(item.purchasePrice || 0, item.purchaseDate, normalizeAnnualUpkeep(item.annualUpkeep)))
+  }
+  return result
 }
 
 export const createCostPerUseById = (items: Item[]): Map<string, number> => {
-  return new Map(
-    items.map((item) => [
-      item.id,
-      calculateCostPerUse(
-        item.purchasePrice || 0,
-        item.purchaseDate,
-        normalizeAnnualUpkeep(item.annualUpkeep),
-        item.annualUsageFrequency,
-      ),
-    ])
-  )
+  const result = new Map<string, number>()
+  for (const item of items) {
+    if (item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE) continue
+    result.set(item.id, calculateCostPerUse(
+      item.purchasePrice || 0,
+      item.purchaseDate,
+      normalizeAnnualUpkeep(item.annualUpkeep),
+      item.annualUsageFrequency,
+    ))
+  }
+  return result
 }
 
 export const sortHomeItems = (

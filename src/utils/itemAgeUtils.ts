@@ -1,6 +1,10 @@
+import { UNKNOWN_PURCHASE_DATE_VALUE } from '../itemPurchaseDate'
+
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 
 export const formatItemAge = (purchaseDate: number, now: number = Date.now()): string => {
+  if (purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE) return 'Unknown'
+
   const days = Math.max(0, (now - purchaseDate) / MS_PER_DAY)
 
   if (days < 30.5) {

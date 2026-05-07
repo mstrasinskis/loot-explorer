@@ -8,6 +8,7 @@ import type { Item } from '../../../db'
 import {
   DEFAULT_PURCHASE_DATE_INPUT,
   LEGACY_PURCHASE_DATE_INPUT,
+  UNKNOWN_PURCHASE_DATE_VALUE,
   normalizePurchaseDateInput,
 } from '../../../itemPurchaseDate'
 import { normalizeItemOwner } from '../../../itemOwner'
@@ -75,7 +76,7 @@ export const getNormalizedFormValues = (formData: ItemFormData) => ({
   tags: formData.tags.split(',').map((tag) => tag.trim()).filter((tag) => tag !== ''),
   color: formData.color,
   material: formData.material,
-  purchaseDate: parseDateInputValue(formData.purchaseDate),
+  purchaseDate: formData.purchaseDateInput === 'unknown' ? UNKNOWN_PURCHASE_DATE_VALUE : parseDateInputValue(formData.purchaseDate),
   purchaseDateInput: formData.purchaseDateInput,
   purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
   annualUpkeep: normalizeAnnualUpkeep(Number(formData.annualUpkeep)),
@@ -213,7 +214,7 @@ export const buildPendingItems = async (
         ...itemValues,
         id: uuidv4(),
         croppedPhoto: itemPhoto,
-        purchaseDate: Date.now(),
+        purchaseDate: UNKNOWN_PURCHASE_DATE_VALUE,
         purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
         annualUpkeep: 0,
         annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
@@ -248,8 +249,8 @@ export const toEditingFormData = (item: PendingItem): ItemFormData => ({
   tags: item.tags.join(', '),
   color: isItemColor(item.color) ? item.color : DEFAULT_ITEM_COLOR,
   material: isItemMaterial(item.material) ? item.material : 'mixed',
-  purchaseDate: toDateInputValue(item.purchaseDate),
-  purchaseDateInput: normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
+  purchaseDate: item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE ? '' : toDateInputValue(item.purchaseDate),
+  purchaseDateInput: item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE ? 'unknown' : normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
   purchasePrice: (item.purchasePrice || 0).toString(),
   annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep).toString(),
   annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),

@@ -5,7 +5,7 @@ import { DEFAULT_ANNUAL_USAGE_FREQUENCY } from '../../annualUsageFrequency'
 import { useAppDialog } from '../../hooks/useAppDialog'
 import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE } from './itemFormSchema'
 import { DEFAULT_ITEM_CATEGORY } from '../../itemCategory'
-import { DEFAULT_PURCHASE_DATE_INPUT } from '../../itemPurchaseDate'
+import { DEFAULT_PURCHASE_DATE_INPUT, UNKNOWN_PURCHASE_DATE_VALUE } from '../../itemPurchaseDate'
 import { NO_STORED_IN_CONTAINER } from '../../itemStorageLocation'
 import { saveItemWithPhoto } from '../../itemStore'
 import { normalizeItemOwner } from '../../itemOwner'
@@ -30,7 +30,7 @@ const createBlankItem = (): PendingItem => ({
   purchasePrice: 0,
   weight: undefined,
   croppedPhoto: '',
-  purchaseDate: Date.now(),
+  purchaseDate: UNKNOWN_PURCHASE_DATE_VALUE,
   purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
   annualUpkeep: 0,
   annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
