@@ -67,18 +67,16 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
   }
 
   return (
-    <div className="space-y-3">
-      <div className="space-y-2">
-        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Age</span>
-        <PurchaseDateModeSwitch
-          value={purchaseDateInput}
-          onChange={handleModeChange}
-          testIdPrefix={testIdPrefix}
-        />
-      </div>
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Age</span>
+      <PurchaseDateModeSwitch
+        value={purchaseDateInput}
+        onChange={handleModeChange}
+        testIdPrefix={testIdPrefix}
+      />
 
       {purchaseDateInput === 'owned-for' ? (
-        <div className="space-y-2">
+        <>
           <p data-test-id={`${testIdPrefix}-owned-for-label`} className="text-sm font-medium text-slate-700 dark:text-slate-100">
             {selectedFriendlyLabel}
           </p>
@@ -98,7 +96,7 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
               <span>{OWNED_FOR_PRESET_DEFINITIONS[OWNED_FOR_PRESET_DEFINITIONS.length - 1]?.buttonLabel}</span>
             </div>
           </div>
-        </div>
+        </>
       ) : (
         <TextField
           type="date"

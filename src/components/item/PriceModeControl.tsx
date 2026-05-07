@@ -56,7 +56,8 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
+      <span className="block text-sm font-medium text-slate-700 dark:text-slate-300">Price</span>
       <div className="flex overflow-hidden rounded-lg border border-input">
         {MODES.map(({ value, label, icon }) => (
           <button
@@ -78,7 +79,7 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
 
       {mode === 'price' && (
         <MoneyNumberField
-          label="Price (USD)"
+          label="USD"
           step={0.01}
           min={0}
           value={getNullableNumber(purchasePrice)}
@@ -90,7 +91,7 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
       {mode === 'upkeep' && (
         <>
           <MoneyNumberField
-            label="Price (USD)"
+            label="USD"
             step={0.01}
             min={0}
             value={getNullableNumber(purchasePrice)}

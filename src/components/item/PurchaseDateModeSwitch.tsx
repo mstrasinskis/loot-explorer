@@ -1,6 +1,11 @@
 import React from 'react'
+import { cn } from '@/lib/utils'
 import type { PurchaseDateInput } from '../../itemPurchaseDate'
-import { TwoValueToggle } from '../fields/TwoValueToggle'
+
+const MODES: { value: PurchaseDateInput; label: string }[] = [
+  { value: 'owned-for', label: 'Owned For' },
+  { value: 'date', label: 'Purchase Date' },
+]
 
 type PurchaseDateModeSwitchProps = {
   value: PurchaseDateInput
@@ -13,15 +18,24 @@ const PurchaseDateModeSwitch: React.FC<PurchaseDateModeSwitchProps> = ({
   onChange,
   testIdPrefix,
 }) => (
-  <TwoValueToggle
-    value={value}
-    onChange={onChange}
-    ariaLabel="Purchase date input mode"
-    options={[
-      { value: 'owned-for', label: 'Owned For', testId: `${testIdPrefix}-mode-owned-for` },
-      { value: 'date', label: 'Purchase Date', testId: `${testIdPrefix}-mode-date` },
-    ]}
-  />
+  <div className="flex overflow-hidden rounded-lg border border-input">
+    {MODES.map((mode) => (
+      <button
+        key={mode.value}
+        type="button"
+        data-test-id={`${testIdPrefix}-mode-${mode.value}`}
+        onClick={() => onChange(mode.value)}
+        className={cn(
+          'flex flex-1 items-center justify-center py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors',
+          value === mode.value
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-background text-muted-foreground hover:bg-muted'
+        )}
+      >
+        {mode.label}
+      </button>
+    ))}
+  </div>
 )
 
 export default PurchaseDateModeSwitch
