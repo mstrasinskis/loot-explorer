@@ -178,7 +178,7 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Router>
+      <Router unstable_useTransitions={false}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/settings" element={<SettingsWrapper />} />

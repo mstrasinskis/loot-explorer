@@ -1,7 +1,9 @@
 import React from 'react'
+import { flushSync } from 'react-dom'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeftIcon, ChevronRightIcon, PencilIcon, PhotoIcon } from '@heroicons/react/24/outline'
+import type { Item } from '../../db'
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency'
 import { calculateCostPerUse, calculateMonthlyOwnershipCost, normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
 import { formatItemAge } from '../../utils/itemAgeUtils'
@@ -24,6 +26,13 @@ import PhysicalSectionDialog from './sections/PhysicalSectionDialog'
 import PhotoEditDialog from './PhotoEditDialog'
 
 type SectionId = 'basic' | 'cost' | 'physical'
+type ItemNavigationDirection = 'prev' | 'next'
+type PreloadedItemDetail = {
+  id: string
+  item: Item | null
+  photo: string | null
+}
+
 const ITEM_DETAIL_PRESENT_PRICE_LABEL = `🎁 ${formatItemPurchasePrice(0, true)}`
 
 const PageBlock: React.FC<{ alt?: boolean; testId?: string; children: React.ReactNode }> = ({ alt, testId, children }) => (
@@ -66,10 +75,16 @@ const Field: React.FC<{ label: string; value: string; testId: string; capitalize
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const item = useLiveQuery(async () => getItemById(id || ''), [id])
-  const itemPhoto = useLiveQuery(async () => (await getItemPhoto(id || ''))?.photo ?? null, [id])
+  const [preloadedItemDetail, setPreloadedItemDetail] = React.useState<PreloadedItemDetail | null>(null)
+  const [fallbackAnimationDirection, setFallbackAnimationDirection] = React.useState<ItemNavigationDirection | null>(null)
+  const queriedItem = useLiveQuery(async () => getItemById(id || ''), [id])
+  const queriedItemPhoto = useLiveQuery(async () => getItemPhoto(id || ''), [id])
   const allItems = useLiveQuery(() => getAllItems(), [])
   const { searchQuery } = useHomeFiltersStore()
+  const matchingPreloadedItemDetail = preloadedItemDetail?.id === id ? preloadedItemDetail : null
+  const item = queriedItem === undefined && matchingPreloadedItemDetail ? matchingPreloadedItemDetail.item : queriedItem
+  const loadedItemPhoto = queriedItemPhoto === undefined ? undefined : queriedItemPhoto?.photo ?? null
+  const itemPhoto = queriedItemPhoto === undefined && matchingPreloadedItemDetail ? matchingPreloadedItemDetail.photo : loadedItemPhoto
 
   const visibleItems = React.useMemo(() => {
     if (!allItems) return []
@@ -79,17 +94,47 @@ const ItemDetail: React.FC = () => {
   const currentIndex = React.useMemo(() => visibleItems.findIndex((i) => i.id === id), [visibleItems, id])
   const canNavigateBetweenItems = currentIndex !== -1 && visibleItems.length > 1
 
+  const navigateWithItemTransition = React.useCallback(async (targetId: string, direction: ItemNavigationDirection) => {
+    const [targetItem, targetPhoto] = await Promise.all([
+      getItemById(targetId),
+      getItemPhoto(targetId),
+    ])
+
+    const nextPreloadedItemDetail = {
+      id: targetId,
+      item: targetItem,
+      photo: targetPhoto?.photo ?? null,
+    }
+    const navigateToTargetItem = () => {
+      setPreloadedItemDetail(nextPreloadedItemDetail)
+      navigate(`/item/${targetId}`)
+    }
+
+    document.documentElement.dataset.itemNavDirection = direction
+
+    if (typeof document.startViewTransition !== 'function') {
+      setFallbackAnimationDirection(direction)
+      navigateToTargetItem()
+      return
+    }
+
+    setFallbackAnimationDirection(null)
+    document.startViewTransition(() => {
+      flushSync(navigateToTargetItem)
+    })
+  }, [navigate])
+
   const goToPrevItem = React.useCallback(() => {
     if (!canNavigateBetweenItems) return
     const prev = (currentIndex - 1 + visibleItems.length) % visibleItems.length
-    navigate(`/item/${visibleItems[prev].id}`)
-  }, [canNavigateBetweenItems, currentIndex, visibleItems, navigate])
+    void navigateWithItemTransition(visibleItems[prev].id, 'prev')
+  }, [canNavigateBetweenItems, currentIndex, visibleItems, navigateWithItemTransition])
 
   const goToNextItem = React.useCallback(() => {
     if (!canNavigateBetweenItems) return
     const next = (currentIndex + 1) % visibleItems.length
-    navigate(`/item/${visibleItems[next].id}`)
-  }, [canNavigateBetweenItems, currentIndex, visibleItems, navigate])
+    void navigateWithItemTransition(visibleItems[next].id, 'next')
+  }, [canNavigateBetweenItems, currentIndex, visibleItems, navigateWithItemTransition])
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -107,6 +152,11 @@ const ItemDetail: React.FC = () => {
   const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false)
 
   const currentPhoto = itemPhoto ?? ''
+
+  React.useEffect(() => {
+    if (!matchingPreloadedItemDetail || queriedItem === undefined || queriedItemPhoto === undefined) return
+    setPreloadedItemDetail(null)
+  }, [matchingPreloadedItemDetail, queriedItem, queriedItemPhoto])
 
   React.useEffect(() => {
     if (!item) return
@@ -168,119 +218,125 @@ const ItemDetail: React.FC = () => {
         </>
       )}
 
-      {/* Basic + Physical */}
-      <PageBlock>
-        <div className="col-span-12 mt-8 md:col-span-3">
-          <div className="relative mx-auto aspect-square w-full max-w-[220px] md:max-w-full">
-            <Button
-              type="button"
-              data-test-id="item-detail-photo-button"
-              aria-label={itemPhoto ? `Open photo for ${item.name}` : `Add photo for ${item.name}`}
-              onClick={() => setIsPhotoModalOpen(true)}
-              variant="ghost"
-              className="group relative h-full w-full overflow-hidden rounded-full p-0 shadow-2xl"
+      <div
+        className="item-detail-transition"
+        data-fallback-nav-direction={fallbackAnimationDirection ?? undefined}
+        onAnimationEnd={() => setFallbackAnimationDirection(null)}
+      >
+        {/* Basic + Physical */}
+        <PageBlock>
+          <div className="col-span-12 mt-8 md:col-span-3">
+            <div className="relative mx-auto aspect-square w-full max-w-[220px] md:max-w-full">
+              <Button
+                type="button"
+                data-test-id="item-detail-photo-button"
+                aria-label={itemPhoto ? `Open photo for ${item.name}` : `Add photo for ${item.name}`}
+                onClick={() => setIsPhotoModalOpen(true)}
+                variant="ghost"
+                className="group relative h-full w-full overflow-hidden rounded-full p-0 shadow-2xl"
+              >
+                {itemPhoto ? (
+                  <img data-test-id="item-detail-photo" src={itemPhoto} alt={item.name} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
+                ) : (
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-muted text-muted-foreground transition-colors group-hover:bg-muted/70">
+                    <PhotoIcon className="h-12 w-12" aria-hidden="true" />
+                    <span className="text-xs font-black uppercase tracking-[0.24em]">Add photo</span>
+                  </div>
+                )}
+              </Button>
+            </div>
+          </div>
+
+          <div className="col-span-12 flex flex-col gap-8 md:col-span-9">
+            <ContentSection
+              title="Basic"
+              onEdit={() => setOpenSection('basic')}
+              editTestId="item-detail-edit-basic-button"
+              testId="item-detail-section-basic"
             >
-              {itemPhoto ? (
-                <img data-test-id="item-detail-photo" src={itemPhoto} alt={item.name} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
-              ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-muted text-muted-foreground transition-colors group-hover:bg-muted/70">
-                  <PhotoIcon className="h-12 w-12" aria-hidden="true" />
-                  <span className="text-xs font-black uppercase tracking-[0.24em]">Add photo</span>
+              <div className="flex flex-col gap-4">
+                <h1 data-test-id="item-detail-name" title={item.name} className="theme-heading min-w-0 line-clamp-2 text-3xl font-black leading-tight tracking-tight md:text-4xl">
+                  {item.name}
+                </h1>
+                {item.description && (
+                  <p data-test-id="item-detail-description" title={item.description} className="line-clamp-2 font-medium leading-relaxed text-slate-600 dark:text-slate-300">
+                    {item.description}
+                  </p>
+                )}
+                <div data-test-id="item-detail-tags" className="flex flex-wrap gap-2">
+                  <ItemCategoryChip category={item.category} size="xl" testId="item-detail-category" />
+                  {item.tags.map((tag) => (
+                    <ItemTagChip key={tag} tag={tag} size="xl" />
+                  ))}
                 </div>
+                {!isItemOwnerMe(item.owner) && (
+                  <Field label="Owner" value={item.owner} testId="item-detail-owner" />
+                )}
+              </div>
+            </ContentSection>
+
+            <ContentSection
+              title="Cost & Usage"
+              onEdit={() => setOpenSection('cost')}
+              editTestId="item-detail-edit-cost-button"
+              testId="item-detail-section-cost"
+            >
+              <div className="flex flex-wrap gap-x-8 gap-y-5">
+                <Field
+                  label="Estimated Price (USD)"
+                  value={item.isPresent === true ? ITEM_DETAIL_PRESENT_PRICE_LABEL : formatItemPurchasePrice(item.purchasePrice || 0, false)}
+                  testId="item-detail-price"
+                  capitalize={false}
+                />
+                {annualUpkeep > 0 && (
+                  <Field label="Annual Upkeep" value={`$${annualUpkeep.toFixed(2)}/yr`} testId="item-detail-annual-upkeep" capitalize={false} />
+                )}
+                <Field label="Age" value={formatItemAge(item.purchaseDate)} testId="item-detail-purchase-date" />
+                <Field label="Usage Frequency" value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} testId="item-detail-annual-usage-frequency" />
+              </div>
+            </ContentSection>
+
+            <ContentSection
+              title="Physical"
+              onEdit={() => setOpenSection('physical')}
+              editTestId="item-detail-edit-physical-button"
+              testId="item-detail-section-physical"
+            >
+              <div className="flex flex-wrap gap-3">
+                <ItemSizeChip itemSize={item.size} size="lg" testId="item-detail-size" />
+                <ItemWeightChip weight={item.weight} size="lg" testId="item-detail-weight" />
+                <ItemMaterialChip material={item.material} size="lg" testId="item-detail-material" />
+                <ItemColorChip color={item.color} size="lg" testId="item-detail-color-name" />
+              </div>
+            </ContentSection>
+          </div>
+        </PageBlock>
+
+        {/* Insights */}
+        <PageBlock alt testId="item-detail-section-insights">
+          <div className="hidden md:block md:col-span-3" />
+          <ContentSection title="Insights" className="col-span-12 md:col-span-9">
+            <div className="flex flex-wrap gap-x-8 gap-y-5">
+              <Field label="Cost Per Use" value={`$${costPerUse.toFixed(2)}/use`} testId="item-detail-cost-per-use" capitalize={false} />
+              {(!item.isPresent || annualUpkeep > 0) && (
+                <Field label="Monthly Ownership Cost" value={`$${monthlyOwnershipCost.toFixed(2)}/mo`} testId="item-detail-monthly-cost" capitalize={false} />
               )}
+            </div>
+          </ContentSection>
+        </PageBlock>
+
+        {/* Actions */}
+        <PageBlock testId="item-detail-section-actions">
+          <div className="col-span-12 flex flex-wrap items-center justify-center gap-3">
+            <Button type="button" onClick={handleDelete} data-test-id="delete-item-button" variant="destructive">
+              Delete
             </Button>
           </div>
-        </div>
-
-        <div className="col-span-12 flex flex-col gap-8 md:col-span-9">
-          <ContentSection
-            title="Basic"
-            onEdit={() => setOpenSection('basic')}
-            editTestId="item-detail-edit-basic-button"
-            testId="item-detail-section-basic"
-          >
-            <div className="flex flex-col gap-4">
-              <h1 data-test-id="item-detail-name" title={item.name} className="theme-heading min-w-0 line-clamp-2 text-3xl font-black leading-tight tracking-tight md:text-4xl">
-                {item.name}
-              </h1>
-              {item.description && (
-                <p data-test-id="item-detail-description" title={item.description} className="line-clamp-2 font-medium leading-relaxed text-slate-600 dark:text-slate-300">
-                  {item.description}
-                </p>
-              )}
-              <div data-test-id="item-detail-tags" className="flex flex-wrap gap-2">
-                <ItemCategoryChip category={item.category} size="xl" testId="item-detail-category" />
-                {item.tags.map((tag) => (
-                  <ItemTagChip key={tag} tag={tag} size="xl" />
-                ))}
-              </div>
-              {!isItemOwnerMe(item.owner) && (
-                <Field label="Owner" value={item.owner} testId="item-detail-owner" />
-              )}
-            </div>
-          </ContentSection>
-
-          <ContentSection
-            title="Cost & Usage"
-            onEdit={() => setOpenSection('cost')}
-            editTestId="item-detail-edit-cost-button"
-            testId="item-detail-section-cost"
-          >
-            <div className="flex flex-wrap gap-x-8 gap-y-5">
-              <Field
-                label="Estimated Price (USD)"
-                value={item.isPresent === true ? ITEM_DETAIL_PRESENT_PRICE_LABEL : formatItemPurchasePrice(item.purchasePrice || 0, false)}
-                testId="item-detail-price"
-                capitalize={false}
-              />
-              {annualUpkeep > 0 && (
-                <Field label="Annual Upkeep" value={`$${annualUpkeep.toFixed(2)}/yr`} testId="item-detail-annual-upkeep" capitalize={false} />
-              )}
-              <Field label="Age" value={formatItemAge(item.purchaseDate)} testId="item-detail-purchase-date" />
-              <Field label="Usage Frequency" value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)} testId="item-detail-annual-usage-frequency" />
-            </div>
-          </ContentSection>
-
-          <ContentSection
-            title="Physical"
-            onEdit={() => setOpenSection('physical')}
-            editTestId="item-detail-edit-physical-button"
-            testId="item-detail-section-physical"
-          >
-            <div className="flex flex-wrap gap-3">
-              <ItemSizeChip itemSize={item.size} size="lg" testId="item-detail-size" />
-              <ItemWeightChip weight={item.weight} size="lg" testId="item-detail-weight" />
-              <ItemMaterialChip material={item.material} size="lg" testId="item-detail-material" />
-              <ItemColorChip color={item.color} size="lg" testId="item-detail-color-name" />
-            </div>
-          </ContentSection>
-        </div>
-      </PageBlock>
-
-      {/* Insights */}
-      <PageBlock alt testId="item-detail-section-insights">
-        <div className="hidden md:block md:col-span-3" />
-        <ContentSection title="Insights" className="col-span-12 md:col-span-9">
-          <div className="flex flex-wrap gap-x-8 gap-y-5">
-            <Field label="Cost Per Use" value={`$${costPerUse.toFixed(2)}/use`} testId="item-detail-cost-per-use" capitalize={false} />
-            {(!item.isPresent || annualUpkeep > 0) && (
-              <Field label="Monthly Ownership Cost" value={`$${monthlyOwnershipCost.toFixed(2)}/mo`} testId="item-detail-monthly-cost" capitalize={false} />
-            )}
+          <div className="col-span-12 mt-4 text-center text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
+            Added <span data-test-id="item-detail-created" className="ml-1 normal-case tracking-normal">{new Date(item.creationTime).toLocaleDateString()}</span>
           </div>
-        </ContentSection>
-      </PageBlock>
-
-      {/* Actions */}
-      <PageBlock testId="item-detail-section-actions">
-        <div className="col-span-12 flex flex-wrap items-center justify-center gap-3">
-          <Button type="button" onClick={handleDelete} data-test-id="delete-item-button" variant="destructive">
-            Delete
-          </Button>
-        </div>
-        <div className="col-span-12 mt-4 text-center text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
-          Added <span data-test-id="item-detail-created" className="ml-1 normal-case tracking-normal">{new Date(item.creationTime).toLocaleDateString()}</span>
-        </div>
-      </PageBlock>
+        </PageBlock>
+      </div>
 
       {/* Section edit dialogs */}
       <BasicSectionDialog
