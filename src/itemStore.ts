@@ -28,6 +28,7 @@ export const createDetectedSnapshot = (item: Omit<Item, 'detected'>): ItemDetect
   color: item.color,
   material: item.material,
   weight: item.weight,
+  category: item.category,
 })
 
 const normalizeItem = (item: CompleteItemInput): Item => {

@@ -1,5 +1,6 @@
 import { normalizeAnnualUsageFrequency } from '../../../annualUsageFrequency'
 import { db, type Item, type ItemDetectedFields, type ItemPhoto } from '../../../db'
+import { normalizeItemCategory } from '../../../itemCategory'
 import { DEFAULT_ITEM_SIZE, ITEM_SIZES } from '../../../itemSize'
 import { getStoredItemOwner } from '../../../itemOwner'
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../../../itemPurchaseDate'
@@ -169,6 +170,7 @@ const normalizeImportedDetected = (value: unknown): ItemDetectedFields | null =>
     color: value.color,
     material: value.material,
     weight: value.weight,
+    category: normalizeItemCategory(value.category),
   }
 }
 

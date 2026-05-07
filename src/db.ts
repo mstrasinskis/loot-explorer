@@ -36,16 +36,11 @@ export interface Item {
   detected: ItemDetectedFields
 }
 
-export interface ItemDetectedFields {
-  name: string
-  owner: string
-  description: string
-  size: ItemSize
-  tags: string[]
-  color: string
-  material: string
-  weight?: number
-}
+// Subset of Item fields that the AI detection snapshot tracks.
+// Derived from Item so any relevant field additions stay in sync.
+type ItemDetectedFieldKeys = 'name' | 'owner' | 'description' | 'size' | 'tags' | 'color' | 'material' | 'weight' | 'category'
+
+export type ItemDetectedFields = Pick<Item, ItemDetectedFieldKeys>
 
 export interface ItemPhoto {
   itemId: string
