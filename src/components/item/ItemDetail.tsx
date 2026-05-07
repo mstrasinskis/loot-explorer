@@ -11,8 +11,6 @@ import ItemMaterialChip from './ItemMaterialChip'
 import ItemSizeChip from './ItemSizeChip'
 import ItemTagChip from './ItemTagChip'
 import ItemWeightChip from './ItemWeightChip'
-import PresentBadge from './PresentBadge'
-import ContainerBadge from './ContainerBadge'
 import { deleteItemWithPhoto, getAllItems, getItemById, getItemPhoto, saveItemWithPhoto } from '../../itemStore'
 import { useHomeFiltersStore } from '../../store'
 import { filterHomeItemsBySearch, parseSearchQuery } from '../home/itemList/homeItemListUtils'
@@ -180,15 +178,6 @@ const ItemDetail: React.FC = () => {
                 </div>
               )}
             </Button>
-            {item.isPresent && (
-              <PresentBadge testId="item-detail-present-badge" className="left-2 top-2" />
-            )}
-            {item.isContainer && (
-              <ContainerBadge
-                testId="item-detail-container-badge"
-                className={item.isPresent ? 'left-12 top-2' : 'left-2 top-2'}
-              />
-            )}
           </div>
         </div>
 
