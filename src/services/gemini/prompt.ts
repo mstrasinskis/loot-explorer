@@ -1,4 +1,9 @@
+import { ITEM_CATEGORIES } from '../../itemCategory'
 import { GEMINI_COLOR_VALUES } from './constants'
+
+const CATEGORY_PROMPT_LIST = ITEM_CATEGORIES
+  .map((c) => `  - "${c.key}" (${c.label}): ${c.prompt}`)
+  .join('\n')
 
 export const buildGeminiPrompt = (): string => {
   return `You are a precise object detection assistant for collecting user belongings.
@@ -22,7 +27,9 @@ For each item, provide exactly:
   Description: A pair of white cotton crew-length socks featuring two distinct horizontal black stripes at the ankle and reinforced black fabric at the toe and heel.
   Item: Wallet
   Description: A classic bifold wallet crafted from smooth, cognac-colored leather with visible perimeter stitching and a slim profile for pocket storage."
-- tags: An array of 2-5 lowercase keywords. Focus on category or utility. The first must be the broad category (e.g., "electronics", "apparel"). Do not add color. Avoid synonyms.
+- category: Classify the item into exactly one category key from this list:
+${CATEGORY_PROMPT_LIST}
+- tags: An array of 2-5 lowercase keywords. Do not add color. Avoid synonyms.
 - color: The single lowercase most dominant color of the item. You must choose exactly one from this list: ${JSON.stringify(GEMINI_COLOR_VALUES)}.
 - material: The primary material of the item. You must choose exactly one from this list: ["plastic", "metal", "glass", "wood", "ceramic", "paper", "rubber", "leather", "denim", "cotton", "wool", "canvas", "synthetic", "mixed"]. If it does not clearly fit any, output "mixed".
 - weight: Estimate the weight of the item in kg (number).

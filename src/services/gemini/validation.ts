@@ -1,4 +1,5 @@
 import type { ItemColor } from '../../itemColor'
+import { normalizeItemCategory } from '../../itemCategory'
 import {
   GEMINI_BLOCK_REASONS_THAT_INDICATE_SENSITIVE_CONTENT,
   GEMINI_COLOR_VALUES,
@@ -140,6 +141,7 @@ const normalizeGeminiItem = (value: unknown): GeminiDetectedItem => {
       'description',
       GEMINI_MAX_DESCRIPTION_LENGTH,
     ),
+    category: normalizeItemCategory(value.category),
     size: value.size as GeminiDetectedItem['size'],
     tags: normalizeGeminiTags(value.tags),
     color: value.color as ItemColor,

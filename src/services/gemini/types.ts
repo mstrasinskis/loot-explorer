@@ -1,9 +1,11 @@
 import type { ItemColor } from '../../itemColor'
+import type { ItemCategory } from '../../itemCategory'
 
 export interface GeminiDetectedItem {
   box_2d: [number, number, number, number]
   name: string
   description: string
+  category: ItemCategory
   size: 'XS' | 'S' | 'M' | 'L' | 'XL'
   tags: string[]
   color: ItemColor
