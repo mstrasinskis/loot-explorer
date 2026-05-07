@@ -21,6 +21,8 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({ open, o
   const { dialogNode, showAlert } = useAppDialog()
   const [draft, setDraft] = React.useState<CostUsageDraft>(() => buildCostUsageDraft(item))
   const [isSaving, setIsSaving] = React.useState(false)
+  const initialDraft = React.useMemo(() => buildCostUsageDraft(item), [item])
+  const hasChanges = JSON.stringify(draft) !== JSON.stringify(initialDraft)
 
   React.useEffect(() => {
     if (open) setDraft(buildCostUsageDraft(item))
@@ -69,7 +71,7 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({ open, o
             <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
               Cancel
             </Button>
-            <Button type="submit" data-test-id="item-cost-edit-save-button" disabled={isSaving}>
+            <Button type="submit" data-test-id="item-cost-edit-save-button" disabled={isSaving || !hasChanges}>
               Save
             </Button>
           </DialogFooter>

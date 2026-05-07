@@ -52,6 +52,8 @@ const PhysicalSectionDialog: React.FC<PhysicalSectionDialogProps> = ({ open, onC
   const { dialogNode, showAlert } = useAppDialog()
   const [draft, setDraft] = React.useState<Draft>(() => buildDraft(item))
   const [isSaving, setIsSaving] = React.useState(false)
+  const initialDraft = React.useMemo(() => buildDraft(item), [item])
+  const hasChanges = JSON.stringify(draft) !== JSON.stringify(initialDraft)
 
   React.useEffect(() => {
     if (open) setDraft(buildDraft(item))
@@ -127,7 +129,7 @@ const PhysicalSectionDialog: React.FC<PhysicalSectionDialogProps> = ({ open, onC
             <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
               Cancel
             </Button>
-            <Button type="submit" data-test-id="item-physical-edit-save-button" disabled={isSaving}>
+            <Button type="submit" data-test-id="item-physical-edit-save-button" disabled={isSaving || !hasChanges}>
               Save
             </Button>
           </DialogFooter>
