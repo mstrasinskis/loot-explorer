@@ -43,7 +43,7 @@ type CostUsageSectionFormFieldsProps = {
 
 const CostUsageSectionFormFields: React.FC<CostUsageSectionFormFieldsProps> = ({ draft, onChange, className }) => {
   return (
-    <div className={className ?? 'space-y-4'}>
+    <div className={className ?? 'flex flex-col gap-6'}>
       <PriceModeControl
         isPresent={draft.isPresent}
         purchasePrice={draft.purchasePrice}

@@ -29,12 +29,20 @@ export { ITEM_COLORS, DEFAULT_ITEM_COLOR };
 export type { ItemColor };
 
 export const ITEM_SIZE_OPTIONS: ReadonlyArray<{ value: ItemSize; label: string }> = [
-  { value: 'XS', label: `${ITEM_SIZE_DISPLAY_NAMES.XS} — Palm-sized (Keys, Jewelry, Watch, SD Card)` },
-  { value: 'S', label: `${ITEM_SIZE_DISPLAY_NAMES.S} — Handheld (Phone, T-Shirt, Mug, Wallet)` },
-  { value: 'M', label: `${ITEM_SIZE_DISPLAY_NAMES.M} — Backpack-sized (Laptop, Shoes, Hoodie, Toaster)` },
-  { value: 'L', label: `${ITEM_SIZE_DISPLAY_NAMES.L} — Two-handed lift (Microwave, Chair, Guitar, Suitcase, Bike)` },
-  { value: 'XL', label: `${ITEM_SIZE_DISPLAY_NAMES.XL} — Furniture/Oversized (Sofa, Fridge, Motorbike)` },
+  { value: 'XS', label: ITEM_SIZE_DISPLAY_NAMES.XS },
+  { value: 'S', label: ITEM_SIZE_DISPLAY_NAMES.S },
+  { value: 'M', label: ITEM_SIZE_DISPLAY_NAMES.M },
+  { value: 'L', label: ITEM_SIZE_DISPLAY_NAMES.L },
+  { value: 'XL', label: ITEM_SIZE_DISPLAY_NAMES.XL },
 ];
+
+export const ITEM_SIZE_DESCRIPTIONS: Record<ItemSize, string> = {
+  XS: 'Palm-sized (Keys, Jewelry, Watch, SD Card)',
+  S: 'Handheld (Phone, T-Shirt, Mug, Wallet)',
+  M: 'Backpack-sized (Laptop, Shoes, Hoodie, Toaster)',
+  L: 'Two-handed lift (Microwave, Chair, Guitar, Suitcase, Bike)',
+  XL: 'Furniture/Oversized (Sofa, Fridge, Motorbike)',
+};
 
 export interface ItemFormData {
   name: string;

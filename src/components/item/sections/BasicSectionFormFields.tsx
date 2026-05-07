@@ -34,7 +34,7 @@ type BasicSectionFormFieldsProps = {
 
 const BasicSectionFormFields: React.FC<BasicSectionFormFieldsProps> = ({ draft, onChange, className }) => {
   return (
-    <div className={className ?? 'space-y-4'}>
+    <div className={className ?? 'flex flex-col gap-6'}>
       <TextField
         label="Item Name"
         type="text"

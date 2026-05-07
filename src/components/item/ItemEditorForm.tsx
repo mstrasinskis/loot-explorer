@@ -2,7 +2,8 @@ import React from 'react';
 import { ChartBarIcon, CubeIcon, InformationCircleIcon, InboxArrowDownIcon, PhotoIcon } from '@heroicons/react/24/outline';
 import { normalizeAnnualUsageFrequency } from '../../annualUsageFrequency';
 import AnnualUsageFrequencyField from './AnnualUsageFrequencyField';
-import { ITEM_SIZE_OPTIONS, type ItemFormData } from './itemFormSchema'
+import { type ItemFormData } from './itemFormSchema'
+import ItemSizeRadioGroup from './ItemSizeRadioGroup';
 import ItemMaterialSelectField from './ItemMaterialSelectField';
 import ColorDotSelector from './ColorDotSelector';
 import ItemPhotoField from './ItemPhotoField';
@@ -244,14 +245,12 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
       />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="col-span-1">
-          <SelectField
-            label="Size"
+        <div className="col-span-1 space-y-2">
+          <span className="block text-sm font-medium text-slate-700 dark:text-slate-300">Size</span>
+          <ItemSizeRadioGroup
             value={formData.size}
             onChange={(size) => onChange({ size })}
-            options={ITEM_SIZE_OPTIONS}
-            placeholder="Select an approximate size..."
-            testId={`${testIdPrefix}-size-select`}
+            testIdPrefix={testIdPrefix}
           />
         </div>
         <div className="col-span-1">

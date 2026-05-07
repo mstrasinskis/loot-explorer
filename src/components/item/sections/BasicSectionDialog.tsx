@@ -73,7 +73,7 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({ open, onClose, 
         </DialogHeader>
         <form onSubmit={handleSave}>
           <div className="max-h-[60vh] overflow-y-auto">
-            <div className="space-y-4 px-1 py-2">
+            <div className="flex flex-col gap-6 px-1 py-2">
               <TextField
                 label="Item Name"
                 type="text"

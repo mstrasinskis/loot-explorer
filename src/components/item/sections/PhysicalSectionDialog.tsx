@@ -8,7 +8,6 @@ import {
   DEFAULT_ITEM_SIZE,
   ITEM_MATERIALS,
   ITEM_SIZES,
-  ITEM_SIZE_OPTIONS,
   type ItemColor,
   type ItemMaterial,
   type ItemSize,
@@ -16,7 +15,7 @@ import {
 import { RulerDimensionLine, WeightTilde, Palette, Shapes } from 'lucide-react'
 import ColorDotSelector from '../ColorDotSelector'
 import ItemMaterialSelectField from '../ItemMaterialSelectField'
-import { SelectField } from '../../fields/SelectField'
+import ItemSizeRadioGroup from '../ItemSizeRadioGroup'
 import { TextField } from '../../fields/TextField'
 import { Button } from '../../ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog'
@@ -91,15 +90,17 @@ const PhysicalSectionDialog: React.FC<PhysicalSectionDialogProps> = ({ open, onC
         </DialogHeader>
         <form onSubmit={handleSave}>
           <div className="max-h-[60vh] overflow-y-auto">
-            <div className="space-y-4 px-1 py-2">
-              <SelectField
-                label={<span className="flex items-center gap-1.5"><RulerDimensionLine className="size-3.5 shrink-0" aria-hidden="true" />Size</span>}
-                value={draft.size}
-                onChange={(size) => setDraft((d) => ({ ...d, size }))}
-                options={ITEM_SIZE_OPTIONS}
-                placeholder="Select an approximate size..."
-                testId="item-physical-edit-size-select"
-              />
+            <div className="flex flex-col gap-6 px-1 py-2">
+              <div className="space-y-2">
+                <span className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
+                  <RulerDimensionLine className="size-3.5 shrink-0" aria-hidden="true" />Size
+                </span>
+                <ItemSizeRadioGroup
+                  value={draft.size}
+                  onChange={(size) => setDraft((d) => ({ ...d, size }))}
+                  testIdPrefix="item-physical-edit"
+                />
+              </div>
               <TextField
                 label={<span className="flex items-center gap-1.5"><WeightTilde className="size-3.5 shrink-0" aria-hidden="true" />Weight (kg)</span>}
                 type="number"
