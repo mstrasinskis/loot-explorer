@@ -8,7 +8,6 @@ import { normalizeAnnualUpkeep } from "../../../utils/itemCostUtils";
 import ItemAvatar from "../../item/ItemAvatar";
 import PresentIcon from "../../item/PresentIcon";
 import ItemCategoryChip from "../../item/ItemCategoryChip";
-import ItemTagChip from "../../item/ItemTagChip";
 import {
   Table,
   TableBody,
@@ -19,7 +18,7 @@ import {
 } from "../../ui/table";
 import { formatItemAge } from "./homeItemListUtils";
 
-type SortKey = "name" | "tags" | "frequency" | "age" | "price" | "costPerUse" | "size" | "weight";
+type SortKey = "name" | "category" | "frequency" | "age" | "price" | "costPerUse" | "size" | "weight";
 type SortDir = "asc" | "desc";
 
 const SIZE_RANK: Record<string, number> = { XS: 1, S: 2, M: 3, L: 4, XL: 5 };
@@ -37,8 +36,8 @@ function sortItems(
       case "name":
         diff = a.name.localeCompare(b.name);
         break;
-      case "tags":
-        diff = a.tags.join(",").localeCompare(b.tags.join(","));
+      case "category":
+        diff = a.category.localeCompare(b.category);
         break;
       case "frequency":
         diff = (a.annualUsageFrequency ?? 0) - (b.annualUsageFrequency ?? 0);
@@ -122,7 +121,7 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
           <TableHead className="w-12" />
           <SortableHead sortKey="name" current={sortKey} dir={sortDir} onSort={handleSort}>Name</SortableHead>
           <TableHead>Description</TableHead>
-          <SortableHead sortKey="tags" current={sortKey} dir={sortDir} onSort={handleSort}>Tags</SortableHead>
+          <SortableHead sortKey="category" current={sortKey} dir={sortDir} onSort={handleSort}>Category</SortableHead>
           <SortableHead sortKey="frequency" current={sortKey} dir={sortDir} onSort={handleSort}>Usage Frequency</SortableHead>
           <SortableHead sortKey="age" current={sortKey} dir={sortDir} onSort={handleSort}>Age</SortableHead>
           <SortableHead sortKey="price" current={sortKey} dir={sortDir} onSort={handleSort}>Price</SortableHead>
@@ -156,12 +155,7 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
                 <span className="line-clamp-2 text-xs">{item.description}</span>
               </TableCell>
               <TableCell>
-                <div className="flex flex-wrap gap-1">
-                  <ItemCategoryChip category={item.category} />
-                  {item.tags.map((tag) => (
-                    <ItemTagChip key={tag} tag={tag} />
-                  ))}
-                </div>
+                <ItemCategoryChip category={item.category} />
               </TableCell>
               <TableCell className="whitespace-nowrap text-xs">
                 {getAnnualUsageFrequencyLabel(item.annualUsageFrequency)}

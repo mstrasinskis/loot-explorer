@@ -15,9 +15,10 @@ import { ToggleGroup, ToggleGroupItem } from '../ui/toggle-group'
 import { Alert, AlertAction, AlertTitle } from '../ui/alert'
 import { Button } from '../ui/button'
 import { Badge } from '../ui/badge'
-import ItemTagChip from '../item/ItemTagChip'
+import ItemCategoryChip from '../item/ItemCategoryChip'
 import ColorSwatch from '../item/ColorSwatch'
 import { ITEM_COLORS, type ItemColor } from '../../itemColor'
+import { normalizeItemCategory } from '../../itemCategory'
 import { ITEM_SIZES } from '../../itemSize'
 import {
   createCostPerUseById,
@@ -127,8 +128,8 @@ const HomeItemList: React.FC = () => {
                         nodes.push(<span key={`and-${commaIdx}-${andIdx}`} className="text-xs font-medium text-muted-foreground">&amp;</span>)
                       }
                       if (term.startsWith('#')) {
-                        const tag = term.slice(1).trim()
-                        if (tag) nodes.push(<ItemTagChip key={`chip-${commaIdx}-${andIdx}`} tag={tag} />)
+                        const categoryKey = term.slice(1).trim()
+                        if (categoryKey) nodes.push(<ItemCategoryChip key={`chip-${commaIdx}-${andIdx}`} category={normalizeItemCategory(categoryKey)} />)
                       } else if (term.startsWith('@')) {
                         const atValue = term.slice(1).trim()
                         if (atValue) {

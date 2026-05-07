@@ -14,32 +14,44 @@ import {
 import { ITEM_COLORS, type ItemColor } from '../../itemColor'
 import { ITEM_SIZES, type ItemSize } from '../../itemSize'
 import { ITEM_SIZE_DISPLAY_NAMES } from '../../labelConstants'
+import { ITEM_CATEGORIES, type ItemCategory } from '../../itemCategory'
 import { Drawer, DrawerContent, DrawerTitle } from '../ui/drawer'
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar'
 import { Badge } from '../ui/badge'
 import ColorSwatch from '../item/ColorSwatch'
-import ItemTagChip from '../item/ItemTagChip'
+import ItemCategoryChip from '../item/ItemCategoryChip'
 import type { Item } from '../../db'
+
+// ── Category suggestion helpers ──────────────────────────────────────────────
+const SORTED_CATEGORY_KEYS: ItemCategory[] = [...ITEM_CATEGORIES]
+  .sort((a, b) => {
+    if (a.key === 'other') return 1
+    if (b.key === 'other') return -1
+    return a.label.localeCompare(b.label)
+  })
+  .map((c) => c.key as ItemCategory)
+
+const CATEGORY_LABEL_MAP = new Map(ITEM_CATEGORIES.map((c) => [c.key, c.label.toLowerCase()]))
 
 // ── Suggestion types ────────────────────────────────────────────────────────
 type SuggestionAll = { type: 'all'; count: number }
-type SuggestionTagGroup = { type: 'tag-group'; tags: string[] }
+type SuggestionCategoryGroup = { type: 'category-group'; categories: ItemCategory[] }
 type SuggestionColorGroup = { type: 'color-group'; colors: ItemColor[] }
 type SuggestionSizeGroup = { type: 'size-group'; sizes: ItemSize[] }
 type SuggestionMaterialGroup = { type: 'material-group'; materials: string[] }
 type SuggestionItem = { type: 'item'; item: Item }
 
-type ChipGroup = SuggestionTagGroup | SuggestionColorGroup | SuggestionSizeGroup | SuggestionMaterialGroup
+type ChipGroup = SuggestionCategoryGroup | SuggestionColorGroup | SuggestionSizeGroup | SuggestionMaterialGroup
 
 type Suggestion = SuggestionAll | ChipGroup | SuggestionItem
 
 function isChipGroup(s: Suggestion): s is ChipGroup {
-  return s.type === 'tag-group' || s.type === 'color-group' || s.type === 'size-group' || s.type === 'material-group'
+  return s.type === 'category-group' || s.type === 'color-group' || s.type === 'size-group' || s.type === 'material-group'
 }
 
 function getGroupLength(s: ChipGroup): number {
   switch (s.type) {
-    case 'tag-group': return s.tags.length
+    case 'category-group': return s.categories.length
     case 'color-group': return s.colors.length
     case 'size-group': return s.sizes.length
     case 'material-group': return s.materials.length
@@ -48,7 +60,7 @@ function getGroupLength(s: ChipGroup): number {
 
 function getChipInsertValue(s: ChipGroup, chipIdx: number): { prefix: string; value: string } {
   switch (s.type) {
-    case 'tag-group': return { prefix: '#', value: s.tags[chipIdx] }
+    case 'category-group': return { prefix: '#', value: s.categories[chipIdx] }
     case 'color-group': return { prefix: '@', value: s.colors[chipIdx] }
     case 'size-group': return { prefix: '@', value: s.sizes[chipIdx].toLowerCase() }
     case 'material-group': return { prefix: '@', value: s.materials[chipIdx] }
@@ -58,7 +70,7 @@ function getChipInsertValue(s: ChipGroup, chipIdx: number): { prefix: string; va
 function getSuggestionKey(s: Suggestion): string {
   switch (s.type) {
     case 'all': return 'all'
-    case 'tag-group': return 'tag-group'
+    case 'category-group': return 'category-group'
     case 'color-group': return 'color-group'
     case 'size-group': return 'size-group'
     case 'material-group': return 'material-group'
@@ -136,6 +148,12 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
     return set
   }, [allItems])
 
+  const availableCategories = React.useMemo(() => {
+    const set = new Set<ItemCategory>()
+    for (const item of allItems) set.add(item.category)
+    return set
+  }, [allItems])
+
   // ── Suggestions ─────────────────────────────────────────────────────────────
   const suggestions = React.useMemo((): Suggestion[] => {
     const raw = query.trim()
@@ -149,16 +167,23 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
 
     if (matchedItems.length > 1) result.push({ type: 'all', count: matchedItems.length })
 
+    // Suggestions are driven by the last term the user is actively typing — the
+    // final AND-term in the final OR-group. Everything before it is already
+    // committed and drives the match count shown in the "all" row.
     const commaParts = trimmed.split(',')
     const lastCommaPart = commaParts[commaParts.length - 1]
     const andParts = lastCommaPart.split('&')
     const lastPart = andParts[andParts.length - 1].trim()
-    const isTagTerm = lastPart.startsWith('#')
+
+    // Detect which prefix the user typed: # → category, @ → color/size/material, - → exclusion.
+    const isTagTerm = lastPart.startsWith('#')      // "tag" name is legacy; now drives category suggestions
     const isAtTerm = lastPart.startsWith('@')
     const isExclusionTerm = lastPart.startsWith('-')
 
+    // Text after the prefix, used to filter the relevant chip group.
     const tagSearchValue = isTagTerm ? normalizeFilterValue(lastPart.slice(1).trim()) : ''
     const atSearchValue = isAtTerm ? normalizeFilterValue(lastPart.slice(1).trim()) : ''
+    // For bare terms (no prefix), the whole last part drives cross-type suggestions.
     const bareCurrentTerm = isTagTerm || isAtTerm
       ? lastPart.slice(1).trim()
       : isExclusionTerm
@@ -166,13 +191,14 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
         : lastPart
     const normalizedTerm = normalizeFilterValue(bareCurrentTerm)
 
-    const allTagValues = Array.from(
-      new Set(allItems.flatMap((item) => item.tags.map(normalizeFilterValue)).filter(Boolean))
-    ).sort()
-
     if (isTagTerm) {
-      const tags = allTagValues.filter((t) => !tagSearchValue || t.includes(tagSearchValue))
-      if (tags.length > 0) result.push({ type: 'tag-group', tags })
+      const categories = SORTED_CATEGORY_KEYS.filter((key) =>
+        availableCategories.has(key) &&
+        (!tagSearchValue ||
+          key.includes(tagSearchValue) ||
+          (CATEGORY_LABEL_MAP.get(key) ?? '').includes(tagSearchValue))
+      )
+      if (categories.length > 0) result.push({ type: 'category-group', categories })
     } else if (isAtTerm) {
       const colors = ITEM_COLORS.filter((c) => availableColors.has(c) && (!atSearchValue || c.includes(atSearchValue)))
       if (colors.length > 0) result.push({ type: 'color-group', colors })
@@ -186,8 +212,12 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
       const materials = Array.from(availableMaterials).sort().filter((m) => !atSearchValue || m.includes(atSearchValue))
       if (materials.length > 0) result.push({ type: 'material-group', materials })
     } else if (normalizedTerm) {
-      const tags = allTagValues.filter((t) => t.includes(normalizedTerm))
-      if (tags.length > 0) result.push({ type: 'tag-group', tags })
+      const categories = SORTED_CATEGORY_KEYS.filter((key) =>
+        availableCategories.has(key) &&
+        (key.includes(normalizedTerm) ||
+          (CATEGORY_LABEL_MAP.get(key) ?? '').includes(normalizedTerm))
+      )
+      if (categories.length > 0) result.push({ type: 'category-group', categories })
 
       const colors = ITEM_COLORS.filter((c) => availableColors.has(c) && c.includes(normalizedTerm))
       if (colors.length > 0) result.push({ type: 'color-group', colors })
@@ -228,7 +258,7 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
     }
 
     return result
-  }, [query, allItems, availableColors, availableSizes, availableMaterials])
+  }, [query, allItems, availableColors, availableSizes, availableMaterials, availableCategories])
 
   // ── Helpers ─────────────────────────────────────────────────────────────────
   const handleClose = React.useCallback(() => {
@@ -238,6 +268,8 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
     onClose()
   }, [onClose])
 
+  // Replaces the last AND-term in the last OR-group with the chosen chip value,
+  // leaving all preceding OR-groups and AND-terms untouched.
   const activateChip = React.useCallback((prefix: string, value: string) => {
     const commaParts = preprocessQuery(query).split(',')
     const precedingCommaParts = commaParts.slice(0, -1)
@@ -354,8 +386,8 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
   // ── Chip rendering ──────────────────────────────────────────────────────────
   const renderChip = (group: ChipGroup, chipIdx: number) => {
     switch (group.type) {
-      case 'tag-group':
-        return <ItemTagChip tag={group.tags[chipIdx]} />
+      case 'category-group':
+        return <ItemCategoryChip category={group.categories[chipIdx]} />
       case 'color-group': {
         const color = group.colors[chipIdx]
         return (
@@ -415,7 +447,7 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
               value={query}
               onChange={(e) => { setQuery(e.target.value); setSelectedIndex(-1) }}
               onKeyDown={handleInputKeyDown}
-              placeholder="Search… # tags, @ color/size/material, comma OR, -exclude"
+              placeholder="Search… # category, @ color/size/material, comma OR, -exclude"
               className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               aria-label="Search"
               autoComplete="off"

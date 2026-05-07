@@ -19,7 +19,7 @@ const HomeSearchBar: React.FC<HomeSearchBarProps> = ({ value, onChange, onClear 
         onChange={onChange}
         ariaLabel="Search items"
         testId="home-search-input"
-        placeholder="Search by name, owner, description, tags, color, material, size..."
+        placeholder="Search by name, owner, description, color, material, size..."
       />
       {value !== '' && (
         <div className="mt-2">

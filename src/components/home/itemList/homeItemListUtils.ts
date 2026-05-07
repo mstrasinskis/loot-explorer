@@ -1,5 +1,6 @@
 import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency'
 import type { Item } from '../../../db'
+import { normalizeItemCategory } from '../../../itemCategory'
 import { ITEM_SIZES, getItemSizeSearchTerms, type ItemSize } from '../../../itemSize'
 import { normalizeItemColor } from '../../../itemColor'
 import { PRESENT_SEARCH_TEXT } from '../../../itemPresent'
@@ -11,7 +12,7 @@ const NAME_SORT_LOCALE_OPTIONS: Intl.CollatorOptions = { sensitivity: 'base' }
 
 export type TermClause = {
   includeTerms: string[]
-  tagTerms: string[]
+  categoryTerms: string[]  // # prefix: exact match against item category key or label
   atTerms: string[]  // @ prefix: exact match against color, material, or size
 }
 
@@ -53,6 +54,11 @@ const compareNumbers = (left: number, right: number): number => {
 
 const isItemSize = (value: string): value is ItemSize => ITEM_SIZE_SET.has(value)
 
+// Builds the full-text index string for an item used by includeTerms substring matching.
+// Numeric fields (price, upkeep, weight) are localized so "1,200" matches the user's
+// formatted input. Category and color are handled separately via exact-match paths, but
+// are intentionally excluded here to avoid substring collisions (e.g. "home" matching
+// "household" via a plain substring hit).
 const buildItemSearchText = (item: Item): string => {
   const localizedPurchasePrice = Number.isFinite(item.purchasePrice)
     ? item.purchasePrice.toLocaleString()
@@ -105,16 +111,16 @@ export const preprocessQuery = (value: string): string =>
 // Syntax:
 //   ,  or  space  or  "or"  — OR:  item must satisfy at least one group
 //   &  or  "and"            — AND: all terms in a group must match
-//   #tag                    — exact tag match,   e.g. "#vintage"
+//   #category               — exact category match, e.g. "#electronics"
 //   @attr                   — exact match against color/size/material, e.g. "@blue", "@xl"
 //   -term                   — global exclusion (applied before OR groups), e.g. "-leather"
 //
 // Examples:
 //   "jacket bag"             → items matching "jacket" OR "bag"
 //   "red and leather"        → items matching both "red" AND "leather"
-//   "jacket, #vintage"       → items matching "jacket" OR tagged "vintage"
+//   "jacket, #electronics"   → items matching "jacket" OR in category "electronics"
 //   "red @xl"                → items matching "red" OR sized XL
-//   "jacket and #vintage"    → items matching "jacket" AND tagged "vintage"
+//   "jacket and #clothing"   → items matching "jacket" AND in category "clothing"
 //   "-leather jacket"        → items matching "jacket" but never containing "leather"
 export const parseSearchQuery = (value: string): ParsedSearchQuery => {
   const excludeTerms: string[] = []
@@ -122,14 +128,14 @@ export const parseSearchQuery = (value: string): ParsedSearchQuery => {
 
   // Each comma-separated part becomes one OR group.
   for (const commaPart of preprocessQuery(value).split(',').map(normalizeFilterValue).filter((p) => p !== '')) {
-    const clause: TermClause = { includeTerms: [], tagTerms: [], atTerms: [] }
+    const clause: TermClause = { includeTerms: [], categoryTerms: [], atTerms: [] }
 
     // Each &-separated term within the group must match (AND logic).
     for (const andTerm of commaPart.split('&').map((t) => t.trim()).filter((t) => t !== '')) {
       if (andTerm.startsWith('#')) {
-        // #tag — exact tag match
-        const tagValue = andTerm.slice(1).trim()
-        if (tagValue) clause.tagTerms.push(tagValue)
+        // #category — exact match against item category key
+        const categoryValue = andTerm.slice(1).trim()
+        if (categoryValue) clause.categoryTerms.push(categoryValue)
       } else if (andTerm.startsWith('@')) {
         // @attr — exact match against color, size, or material
         const atValue = andTerm.slice(1).trim()
@@ -143,7 +149,7 @@ export const parseSearchQuery = (value: string): ParsedSearchQuery => {
       }
     }
 
-    if (clause.includeTerms.length > 0 || clause.tagTerms.length > 0 || clause.atTerms.length > 0) {
+    if (clause.includeTerms.length > 0 || clause.categoryTerms.length > 0 || clause.atTerms.length > 0) {
       orGroups.push(clause)
     }
   }
@@ -193,15 +199,15 @@ export { formatItemAge } from '../../../utils/itemAgeUtils'
 //   2. It satisfies AT LEAST ONE orGroup (OR logic across groups).
 //
 // A group is satisfied when ALL of its terms match (AND logic within a group):
-//   - includeTerms: substring match anywhere in the item's combined search text
-//                   (name, description, tags, color, size, material, price, …)
-//   - tagTerms:     exact match against one of the item's tags
-//   - atTerms:      exact match against color, material, or size (including aliases)
+//   - includeTerms:    substring match anywhere in the item's combined search text
+//                      (name, description, tags, color, size, material, price, …)
+//   - categoryTerms:   exact match against the item's category key
+//   - atTerms:         exact match against color, material, or size (including aliases)
 //
-// Examples with query "red jacket, #vintage":
-//   "Red Jacket"  + tags:[]        → passes group 1 (red ∩ jacket in text)
-//   "Denim Vest"  + tags:[vintage] → passes group 2 (#vintage exact match)
-//   "Blue Shirt"  + tags:[]        → fails both groups → excluded
+// Examples with query "red jacket, #electronics":
+//   "Red Jacket"  + category:clothing     → passes group 1 (red ∩ jacket in text)
+//   "iPhone"      + category:electronics  → passes group 2 (#electronics exact match)
+//   "Blue Shirt"  + category:clothing     → fails both groups → excluded
 export const filterHomeItemsBySearch = (
   items: Item[],
   parsedSearchQuery: ParsedSearchQuery,
@@ -217,14 +223,18 @@ export const filterHomeItemsBySearch = (
     if (excludeTerms.some((term) => itemSearchText.includes(term))) return false
     if (orGroups.length === 0) return true
 
-    const itemTags = item.tags.map(normalizeFilterValue)
+    const itemCategory = normalizeFilterValue(normalizeItemCategory(item.category))
 
     return orGroups.some((clause) => {
       if (clause.includeTerms.length > 0 && !clause.includeTerms.every((term) => itemSearchText.includes(term))) return false
-      if (clause.tagTerms.length > 0 && !clause.tagTerms.every((tag) => itemTags.includes(tag))) return false
+      // categoryTerms uses exact key match, not substring, to prevent "#home" from
+      // accidentally matching items whose description contains the word "home".
+      if (clause.categoryTerms.length > 0 && !clause.categoryTerms.every((cat) => itemCategory === cat)) return false
       if (clause.atTerms.length > 0 && !clause.atTerms.every((term) =>
         normalizeFilterValue(item.color || '') === term
         || normalizeFilterValue(item.material || '') === term
+        // Size is tested both as its key ("xl") and its display name ("extra large")
+        // so "@extra large" and "@xl" are equivalent.
         || (item.size || '').toLowerCase() === term
         || getItemSizeSearchTerms(item.size).map(normalizeFilterValue).includes(term)
       )) return false
