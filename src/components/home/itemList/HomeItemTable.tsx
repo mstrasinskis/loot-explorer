@@ -120,7 +120,6 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
         <TableRow>
           <TableHead className="w-12" />
           <SortableHead sortKey="name" current={sortKey} dir={sortDir} onSort={handleSort}>Name</SortableHead>
-          <TableHead>Description</TableHead>
           <SortableHead sortKey="category" current={sortKey} dir={sortDir} onSort={handleSort}>Category</SortableHead>
           <SortableHead sortKey="frequency" current={sortKey} dir={sortDir} onSort={handleSort}>Usage Frequency</SortableHead>
           <SortableHead sortKey="age" current={sortKey} dir={sortDir} onSort={handleSort}>Age</SortableHead>
@@ -150,9 +149,6 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
               </TableCell>
               <TableCell className="max-w-36 font-medium">
                 <span className="block truncate">{item.name}</span>
-              </TableCell>
-              <TableCell className="max-w-48 text-muted-foreground">
-                <span className="line-clamp-2 text-xs">{item.description}</span>
               </TableCell>
               <TableCell>
                 <ItemCategoryChip category={item.category} />
