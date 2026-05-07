@@ -4,8 +4,8 @@ import { calculateItemSameness } from './itemSameness'
 const SIZE_RANK: Partial<Record<string, number>> = { XS: 0, S: 1, M: 2, L: 3, XL: 4 }
 const MAX_SIZE_RANK = 4
 
-// AnnualUsageFrequency: 1 = daily (frequent), 487 = hardly ever (infrequent)
-const MIN_AUF = 1
+// AnnualUsageFrequency: 0.25 = many times a day (frequent), 487 = hardly ever (infrequent), 0 = never
+const MIN_AUF = 0.25
 const MAX_AUF = 487
 
 const WEIGHTS = {
@@ -46,7 +46,10 @@ export const calculateDeclutterScores = (items: Item[]): ScoredItem[] => {
 
   return items
     .map((item) => {
-      const usageFrequencyScore = normalize(item.annualUsageFrequency, MIN_AUF, MAX_AUF)
+      // Never (0) = strongest declutter signal; otherwise normalize within the valid range
+      const usageFrequencyScore = item.annualUsageFrequency === 0
+        ? 1
+        : normalize(Math.min(item.annualUsageFrequency, MAX_AUF), MIN_AUF, MAX_AUF)
       const upkeepScore = normalize(item.annualUpkeep ?? 0, 0, maxUpkeep)
       const samenessScore = maxSamenessByItemId.get(item.id) ?? 0
       const purchaseDateScore = normalize(maxPurchaseDate - item.purchaseDate, 0, maxPurchaseDate - minPurchaseDate)

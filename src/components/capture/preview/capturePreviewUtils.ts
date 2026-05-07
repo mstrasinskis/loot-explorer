@@ -4,6 +4,11 @@ import {
   DEFAULT_ANNUAL_USAGE_FREQUENCY,
   normalizeAnnualUsageFrequency,
 } from '../../../annualUsageFrequency'
+import {
+  DEFAULT_USAGE_FREQUENCY_INPUT,
+  deriveUsageFrequencyInput,
+  normalizeUsageFrequencyInput,
+} from '../../../usageFrequencyInput'
 import type { Item } from '../../../db'
 import {
   DEFAULT_PURCHASE_DATE_INPUT,
@@ -81,6 +86,7 @@ export const getNormalizedFormValues = (formData: ItemFormData) => ({
   purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
   annualUpkeep: normalizeAnnualUpkeep(Number(formData.annualUpkeep)),
   annualUsageFrequency: normalizeAnnualUsageFrequency(formData.annualUsageFrequency),
+  usageFrequencyInput: normalizeUsageFrequencyInput(formData.usageFrequencyInput),
   storedIn: normalizeStoredIn(formData.storedIn),
   isContainer: normalizeIsContainer(formData.isContainer),
   isPresent: formData.isPresent,
@@ -218,6 +224,7 @@ export const buildPendingItems = async (
         purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
         annualUpkeep: 0,
         annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
+        usageFrequencyInput: DEFAULT_USAGE_FREQUENCY_INPUT,
         storedIn: NO_STORED_IN_CONTAINER,
         isContainer: false,
         isPresent: false,
@@ -230,6 +237,7 @@ export const buildPendingItems = async (
           purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
           annualUpkeep: 0,
           annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
+          usageFrequencyInput: DEFAULT_USAGE_FREQUENCY_INPUT,
           storedIn: NO_STORED_IN_CONTAINER,
           isContainer: false,
           isPresent: false,
@@ -254,6 +262,7 @@ export const toEditingFormData = (item: PendingItem): ItemFormData => ({
   purchasePrice: (item.purchasePrice || 0).toString(),
   annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep).toString(),
   annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
+  usageFrequencyInput: deriveUsageFrequencyInput(item),
   storedIn: normalizeStoredIn(item.storedIn),
   isContainer: normalizeIsContainer(item.isContainer),
   isPresent: item.isPresent === true,

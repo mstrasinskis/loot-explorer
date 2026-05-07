@@ -6,6 +6,7 @@ import { useAppDialog } from '../../hooks/useAppDialog'
 import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE } from './itemFormSchema'
 import { DEFAULT_ITEM_CATEGORY } from '../../itemCategory'
 import { DEFAULT_PURCHASE_DATE_INPUT, UNKNOWN_PURCHASE_DATE_VALUE } from '../../itemPurchaseDate'
+import { DEFAULT_USAGE_FREQUENCY_INPUT } from '../../usageFrequencyInput'
 import { NO_STORED_IN_CONTAINER } from '../../itemStorageLocation'
 import { saveItemWithPhoto } from '../../itemStore'
 import { normalizeItemOwner } from '../../itemOwner'
@@ -34,6 +35,7 @@ const createBlankItem = (): PendingItem => ({
   purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
   annualUpkeep: 0,
   annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
+  usageFrequencyInput: DEFAULT_USAGE_FREQUENCY_INPUT,
   storedIn: NO_STORED_IN_CONTAINER,
   isContainer: false,
   isPresent: false,

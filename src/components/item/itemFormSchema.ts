@@ -3,6 +3,7 @@ import { DEFAULT_ITEM_SIZE, ITEM_SIZES, type ItemSize } from '../../itemSize'
 import { DEFAULT_ITEM_COLOR, ITEM_COLORS, type ItemColor } from '../../itemColor'
 import { ITEM_SIZE_DISPLAY_NAMES } from '../../labelConstants'
 import type { PurchaseDateInput } from '../../itemPurchaseDate'
+import type { UsageFrequencyInput } from '../../usageFrequencyInput'
 
 export const ITEM_MATERIALS = [
   'plastic',
@@ -57,6 +58,7 @@ export interface ItemFormData {
   purchasePrice: string;
   annualUpkeep: string;
   annualUsageFrequency: AnnualUsageFrequency;
+  usageFrequencyInput: UsageFrequencyInput;
   storedIn: string;
   isContainer: boolean;
   isPresent: boolean;

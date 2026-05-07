@@ -257,6 +257,7 @@ export const createCostPerUseById = (items: Item[]): Map<string, number> => {
   const result = new Map<string, number>()
   for (const item of items) {
     if (item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE) continue
+    if (item.annualUsageFrequency === 0) continue
     result.set(item.id, calculateCostPerUse(
       item.purchasePrice || 0,
       item.purchaseDate,

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ChartBarIcon, CubeIcon, InformationCircleIcon, InboxArrowDownIcon, PhotoIcon } from '@heroicons/react/24/outline';
 import { normalizeAnnualUsageFrequency } from '../../annualUsageFrequency';
+import { deriveUsageFrequencyInput } from '../../usageFrequencyInput';
 import AnnualUsageFrequencyField from './AnnualUsageFrequencyField';
 import { type ItemFormData } from './itemFormSchema'
 import ItemSizeRadioGroup from './ItemSizeRadioGroup';
@@ -348,10 +349,10 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   const usageFields = (
     <div className="space-y-6">
       <AnnualUsageFrequencyField
-        value={normalizeAnnualUsageFrequency(formData.annualUsageFrequency)}
-        onChange={(annualUsageFrequency) => onChange({ annualUsageFrequency })}
+        annualUsageFrequency={normalizeAnnualUsageFrequency(formData.annualUsageFrequency)}
+        usageFrequencyInput={deriveUsageFrequencyInput(formData)}
+        onChange={(updates) => onChange(updates)}
         testIdPrefix={`${testIdPrefix}-annual-usage-frequency`}
-        control="slider"
       />
     </div>
   );

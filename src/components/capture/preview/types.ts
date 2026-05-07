@@ -1,6 +1,7 @@
 import type { AnnualUsageFrequency } from '../../../annualUsageFrequency'
 import type { Item, ItemDetectedFields } from '../../../db'
 import type { PurchaseDateInput } from '../../../itemPurchaseDate'
+import type { UsageFrequencyInput } from '../../../usageFrequencyInput'
 import type { GeminiDetectedItem } from '../../../services/gemini'
 import type { ItemSize } from '../../item/itemFormSchema'
 
@@ -14,6 +15,7 @@ export interface PendingItem extends Omit<GeminiDetectedItem, 'weight'> {
   purchaseDateInput: PurchaseDateInput
   annualUpkeep: number
   annualUsageFrequency: AnnualUsageFrequency
+  usageFrequencyInput: UsageFrequencyInput
   storedIn: string
   isContainer: boolean
   isPresent: boolean

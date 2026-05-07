@@ -1,6 +1,7 @@
 import { normalizeAnnualUsageFrequency } from '../../../annualUsageFrequency'
 import { db, type Item, type ItemDetectedFields, type ItemPhoto } from '../../../db'
 import { normalizeItemCategory } from '../../../itemCategory'
+import { deriveUsageFrequencyInput } from '../../../usageFrequencyInput'
 import { DEFAULT_ITEM_SIZE, ITEM_SIZES } from '../../../itemSize'
 import { getStoredItemOwner } from '../../../itemOwner'
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../../../itemPurchaseDate'
@@ -209,6 +210,7 @@ const normalizeImportedItems = (importedTables: Record<string, unknown[]>): Item
           : 0,
       annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
       annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
+      usageFrequencyInput: deriveUsageFrequencyInput({ annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency), usageFrequencyInput: item.usageFrequencyInput }),
       storedIn: normalizeStoredIn(item.storedIn),
       isContainer: normalizeIsContainer(item.isContainer),
       weight: typeof item.weight === 'number' ? item.weight : undefined,

@@ -1,5 +1,6 @@
 import { db, type Item, type ItemDetectedFields, type ItemPhoto } from './db'
 import { normalizeAnnualUsageFrequency } from './annualUsageFrequency'
+import { normalizeUsageFrequencyInput } from './usageFrequencyInput'
 import { normalizeItemCategory } from './itemCategory'
 import { THUMBNAIL_IMAGE_SIZE } from './constants'
 import { normalizeItemIsPresent, normalizeItemPurchasePrice } from './itemPresent'
@@ -49,6 +50,7 @@ const normalizeItem = (item: CompleteItemInput): Item => {
     purchasePrice: normalizeItemPurchasePrice(item.purchasePrice, isPresent),
     annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
     annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
+    usageFrequencyInput: normalizeUsageFrequencyInput(item.usageFrequencyInput),
     storedIn: storedIn === item.id ? NO_STORED_IN_CONTAINER : storedIn,
     isContainer: normalizeIsContainer(item.isContainer),
     category: normalizeItemCategory(item.category),

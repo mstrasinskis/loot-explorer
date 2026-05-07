@@ -67,10 +67,12 @@ export const calculateCostPerUse = (
   annualUsageFrequency: number = DEFAULT_ANNUAL_USAGE_FREQUENCY,
   now: number = Date.now(),
 ): number => {
+  const normalizedFrequency = normalizeAnnualUsageFrequency(annualUsageFrequency)
+  if (normalizedFrequency === 0) return 0
   const safePrice = Math.max(0, sanitizeFiniteNumber(purchasePrice, 0))
   const safeAnnualUpkeep = normalizeAnnualUpkeep(annualUpkeep)
   const yearsOwned = calculateYearsOwned(purchaseDate, now)
-  const annualUseCount = AVERAGE_DAYS_IN_YEAR / normalizeAnnualUsageFrequency(annualUsageFrequency)
+  const annualUseCount = AVERAGE_DAYS_IN_YEAR / normalizedFrequency
   const totalUses = Math.max(MIN_USES_FOR_COST_PER_USE, annualUseCount * yearsOwned)
 
   return (safePrice + safeAnnualUpkeep * yearsOwned) / totalUses

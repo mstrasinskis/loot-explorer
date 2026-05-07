@@ -8,6 +8,7 @@ import {
   type PurchaseDateInput,
 } from './itemPurchaseDate'
 import { type ItemCategory } from './itemCategory'
+import { normalizeUsageFrequencyInput, type UsageFrequencyInput } from './usageFrequencyInput'
 
 export interface Item {
   id: string
@@ -25,6 +26,7 @@ export interface Item {
   purchasePrice: number
   annualUpkeep: number
   annualUsageFrequency: AnnualUsageFrequency
+  usageFrequencyInput: UsageFrequencyInput
   // References another item marked as a container. Empty string means no known storage location.
   storedIn: string
   // Marks this item as a selectable storage location for other items.
@@ -147,6 +149,20 @@ db.version(13).stores({
   await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
     if (!item.category) {
       item.category = 'other'
+    }
+  })
+})
+
+db.version(14).stores({
+  items: 'id, name, creationTime, owner',
+  itemPhotos: 'itemId, updatedAt',
+  'ai-requests': '++id, timestamp, type',
+}).upgrade(async (transaction) => {
+  await transaction.table('items').toCollection().modify((item: Partial<Item>) => {
+    if (!item.usageFrequencyInput) {
+      item.usageFrequencyInput = normalizeUsageFrequencyInput(
+        item.annualUsageFrequency === 0 ? { mode: 'never' } : { mode: 'stable' }
+      )
     }
   })
 })

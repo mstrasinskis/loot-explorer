@@ -6,6 +6,7 @@ import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../../itemPurchaseDate'
 import { parseDateInputValue } from '../../../utils/dateInputUtils'
 import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils'
 import { normalizeAnnualUsageFrequency } from '../../../annualUsageFrequency'
+import { normalizeUsageFrequencyInput } from '../../../usageFrequencyInput'
 import { Button } from '../../ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../ui/dialog'
 import CostUsageSectionFormFields, { buildCostUsageDraft, type CostUsageDraft } from './CostUsageSectionFormFields'
@@ -39,6 +40,7 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({ open, o
         purchasePrice: draft.isPresent ? 0 : parseFloat(draft.purchasePrice) || 0,
         annualUpkeep: normalizeAnnualUpkeep(Number(draft.annualUpkeep)),
         annualUsageFrequency: normalizeAnnualUsageFrequency(draft.annualUsageFrequency),
+        usageFrequencyInput: normalizeUsageFrequencyInput(draft.usageFrequencyInput),
         purchaseDate: draft.purchaseDateInput === 'unknown' ? UNKNOWN_PURCHASE_DATE_VALUE : parseDateInputValue(draft.purchaseDate),
         purchaseDateInput: draft.purchaseDateInput,
       }
