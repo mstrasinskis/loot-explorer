@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Copy, Check } from "lucide-react";
 import { getAnnualUsageFrequencyLabel } from "../../../annualUsageFrequency";
 import type { Item } from "../../../db";
 import { formatItemPurchasePrice } from "../../../itemPresent";
@@ -87,6 +87,31 @@ function SortableHead({ sortKey, current, dir, onSort, children, className }: So
   );
 }
 
+function CopyCell({ item }: { item: Item }) {
+  const [copied, setCopied] = React.useState(false)
+
+  const handleCopy = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    const { thumbnail: _thumbnail, ...fields } = item
+    void navigator.clipboard.writeText(JSON.stringify(fields, null, 2)).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    })
+  }
+
+  return (
+    <TableCell onClick={(e) => e.stopPropagation()}>
+      <button
+        onClick={handleCopy}
+        className="flex items-center gap-1 rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+        title="Copy as JSON"
+      >
+        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+      </button>
+    </TableCell>
+  )
+}
+
 type HomeItemTableProps = {
   items: Item[];
   photoByItemId: ReadonlyMap<string, string>;
@@ -127,6 +152,7 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
           <SortableHead sortKey="costPerUse" current={sortKey} dir={sortDir} onSort={handleSort}>Cost / Use</SortableHead>
           <SortableHead sortKey="size" current={sortKey} dir={sortDir} onSort={handleSort}>Size</SortableHead>
           <SortableHead sortKey="weight" current={sortKey} dir={sortDir} onSort={handleSort}>Weight</SortableHead>
+          <TableHead />
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -184,6 +210,7 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
               <TableCell className="whitespace-nowrap text-xs">
                 {item.weight != null ? `${item.weight} kg` : "—"}
               </TableCell>
+              <CopyCell item={item} />
             </TableRow>
           );
         })}
