@@ -90,6 +90,17 @@ const ItemDetail: React.FC = () => {
     const next = (currentIndex + 1) % visibleItems.length
     navigate(`/item/${visibleItems[next].id}`)
   }, [canNavigateBetweenItems, currentIndex, visibleItems, navigate])
+
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [role="dialog"], [data-radix-popper-content-wrapper]')) return
+      if (e.key === 'ArrowLeft') goToPrevItem()
+      else if (e.key === 'ArrowRight') goToNextItem()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [goToPrevItem, goToNextItem])
+
   const { dialogNode, showConfirm } = useAppDialog()
 
   const [openSection, setOpenSection] = React.useState<SectionId | null>(null)
