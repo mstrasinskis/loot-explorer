@@ -2,11 +2,11 @@ import type { LucideIcon } from 'lucide-react'
 import {
   Amphora, Archive, Armchair, Bike, BookOpen, Briefcase, Cable,
   CircleHelp, Dumbbell, FishingRod, Hammer, PawPrint, ScanHeart,
-  Shirt, SprayCan, TabletSmartphone, TowelRack, Utensils, Watch,
+  Shirt, SprayCan, SportShoe, TabletSmartphone, TowelRack, Utensils, Watch,
   WashingMachine,
 } from 'lucide-react'
 import { Badge } from '../ui/badge'
-import { getItemCategoryDetails, type ItemCategory, type ItemCategoryIconName } from '../../itemCategory'
+import { ITEM_CATEGORIES, getItemCategoryDetails, type ItemCategory, type ItemCategoryIconName } from '../../itemCategory'
 
 type ChipSize = 'default' | 'lg' | 'xl'
 
@@ -42,6 +42,7 @@ const ICON_MAP: Record<ItemCategoryIconName, LucideIcon> = {
   'hammer': Hammer,
   'paw-print': PawPrint,
   'archive': Archive,
+  'sport-shoe': SportShoe,
   'circle-help': CircleHelp,
 }
 
@@ -61,5 +62,24 @@ const ItemCategoryChip: React.FC<ItemCategoryChipProps> = ({ category, size = 'd
     </Badge>
   )
 }
+
+export const CATEGORY_SELECT_OPTIONS_WITH_ICONS = [...ITEM_CATEGORIES]
+  .sort((a, b) => {
+    if (a.key === 'other') return 1
+    if (b.key === 'other') return -1
+    return a.label.localeCompare(b.label)
+  })
+  .map((c) => {
+  const Icon = ICON_MAP[c.icon]
+  return {
+    value: c.key as ItemCategory,
+    label: (
+      <span className="flex items-center gap-1.5">
+        <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+        {c.label}
+      </span>
+    ),
+  }
+})
 
 export default ItemCategoryChip

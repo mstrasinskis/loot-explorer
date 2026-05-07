@@ -1,6 +1,7 @@
 import React from 'react'
 import type { Item } from '../../../db'
-import { CATEGORY_SELECT_OPTIONS, normalizeItemCategory, type ItemCategory } from '../../../itemCategory'
+import { normalizeItemCategory, type ItemCategory } from '../../../itemCategory'
+import { CATEGORY_SELECT_OPTIONS_WITH_ICONS } from '../ItemCategoryChip'
 import { SelectField } from '../../fields/SelectField'
 import { TextField } from '../../fields/TextField'
 
@@ -54,7 +55,7 @@ const BasicSectionFormFields: React.FC<BasicSectionFormFieldsProps> = ({ draft, 
         label="Category"
         value={draft.category}
         onChange={(category) => onChange({ ...draft, category })}
-        options={CATEGORY_SELECT_OPTIONS}
+        options={CATEGORY_SELECT_OPTIONS_WITH_ICONS}
         testId="item-basic-edit-category-select"
       />
       <TextField

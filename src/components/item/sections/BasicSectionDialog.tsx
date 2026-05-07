@@ -1,6 +1,7 @@
 import React from 'react'
 import type { Item } from '../../../db'
-import { CATEGORY_SELECT_OPTIONS, normalizeItemCategory, type ItemCategory } from '../../../itemCategory'
+import { normalizeItemCategory, type ItemCategory } from '../../../itemCategory'
+import { CATEGORY_SELECT_OPTIONS_WITH_ICONS } from '../ItemCategoryChip'
 import { saveItemWithPhoto } from '../../../itemStore'
 import { useAppDialog } from '../../../hooks/useAppDialog'
 import { SelectField } from '../../fields/SelectField'
@@ -93,7 +94,7 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({ open, onClose, 
                 label="Category"
                 value={draft.category}
                 onChange={(category) => setDraft((d) => ({ ...d, category }))}
-                options={CATEGORY_SELECT_OPTIONS}
+                options={CATEGORY_SELECT_OPTIONS_WITH_ICONS}
                 testId="item-basic-edit-category-select"
               />
               <TextField
