@@ -24,6 +24,7 @@ type CompleteItemInput = Omit<Item, 'detected'> & {
 export const createDetectedSnapshot = (item: Omit<Item, 'detected'>): ItemDetectedFields => ({
   name: item.name,
   description: item.description,
+  longDescription: item.longDescription,
   size: item.size,
   tags: [...item.tags],
   color: item.color,

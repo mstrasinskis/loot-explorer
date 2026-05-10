@@ -37,6 +37,7 @@ export interface GeminiDetectedItem {
   purchasePrice: number;
   volumeEstimate?: ItemVolumeEstimate;
   orientation?: ItemOrientation;
+  longDescription?: string;
 }
 
 export interface GeminiResponse {

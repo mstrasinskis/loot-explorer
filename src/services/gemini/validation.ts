@@ -10,6 +10,7 @@ import {
   GEMINI_MATERIAL_VALUES,
   GEMINI_MAX_DESCRIPTION_LENGTH,
   GEMINI_MAX_ITEMS,
+  GEMINI_MAX_LONG_DESCRIPTION_LENGTH,
   GEMINI_MAX_NAME_LENGTH,
   GEMINI_MAX_PURCHASE_PRICE_USD,
   GEMINI_MAX_TAG_LENGTH,
@@ -199,6 +200,15 @@ const normalizeGeminiItem = (value: unknown): GeminiDetectedItem => {
     ),
     ...(volumeEstimate ? { volumeEstimate } : {}),
     ...(orientation ? { orientation } : {}),
+    ...(typeof value.longDescription === 'string' && value.longDescription.trim()
+      ? {
+          longDescription: normalizeGeminiTextField(
+            value.longDescription,
+            'longDescription',
+            GEMINI_MAX_LONG_DESCRIPTION_LENGTH,
+          ),
+        }
+      : {}),
   };
 };
 

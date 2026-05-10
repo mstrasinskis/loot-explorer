@@ -48,6 +48,7 @@ export const GEMINI_RESPONSE_JSON_SCHEMA = {
           'box_2d',
           'name',
           'description',
+          'longDescription',
           'category',
           'tags',
           'color',
@@ -67,6 +68,7 @@ export const GEMINI_RESPONSE_JSON_SCHEMA = {
           },
           name: { type: 'string' },
           description: { type: 'string' },
+          longDescription: { type: 'string' },
           category: { type: 'string', enum: GEMINI_CATEGORY_VALUES },
           size: { type: 'string', enum: GEMINI_SIZE_VALUES },
           tags: {

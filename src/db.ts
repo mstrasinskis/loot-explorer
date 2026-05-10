@@ -27,6 +27,7 @@ export interface Item {
   purchasePrice: number;
   annualUpkeep: number;
   annualUsageFrequency: AnnualUsageFrequency;
+  longDescription?: string;
   usageFrequencyInput: UsageFrequencyInput;
   // References another item marked as a container. Empty string means no known storage location.
   storedIn: string;
@@ -46,6 +47,7 @@ export interface Item {
 type ItemDetectedFieldKeys =
   | 'name'
   | 'description'
+  | 'longDescription'
   | 'size'
   | 'tags'
   | 'color'
@@ -250,5 +252,11 @@ db.version(17)
         }
       });
   });
+
+db.version(18).stores({
+  items: 'id, name, creationTime',
+  itemPhotos: 'itemId, updatedAt',
+  'ai-requests': '++id, timestamp, type',
+});
 
 export { db };
