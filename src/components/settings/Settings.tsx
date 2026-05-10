@@ -29,7 +29,7 @@ const Settings: React.FC = () => {
     <div data-test-id='settings-form-container'>
       <PageBlock >
         <div className="col-span-12 md:col-span-3">
-          <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">Configuration</h2>
+          <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">Language</h2>
         </div>
         <div className="col-span-12 md:col-span-9">
           <SettingsConfigSection />
@@ -51,7 +51,7 @@ const Settings: React.FC = () => {
 
       <PageBlock>
         <div className="col-span-12 md:col-span-3">
-          <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">AI Stats</h2>
+          <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">AI</h2>
         </div>
         <div className="col-span-12 md:col-span-9">
           <SettingsAiStatsSection refreshSignal={aiRefreshSignal} />

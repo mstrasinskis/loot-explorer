@@ -2,6 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { db, type AiRequestMeta } from '../../db'
 import { formatTokenCount } from '../../utils/formatUtils'
 import { formatCurrencty } from '../../utils/aiUtils'
+import { useUserStore } from '../../store'
+import { GEMINI_RECOGNITION_MODELS } from '../../aiModels'
+import { SelectField } from '../fields/SelectField'
+import { TextField } from '../fields/TextField'
 
 type AiStats = {
   fromTimestamp: number | null
@@ -39,6 +43,7 @@ const getRequestTokens = (tokens: AiRequestMeta['tokens']): number => {
 }
 
 const SettingsAiStatsSection: React.FC<SettingsAiStatsSectionProps> = ({ refreshSignal }) => {
+  const { secretKey, recognitionModel, setSecretKey, setRecognitionModel } = useUserStore()
   const [aiStats, setAiStats] = useState<AiStats>({
     fromTimestamp: null,
     toTimestamp: null,
@@ -97,7 +102,27 @@ const SettingsAiStatsSection: React.FC<SettingsAiStatsSectionProps> = ({ refresh
   const averageCostText = formatCurrencty(averageRequestCents)
 
   return (
-    <div data-test-id='settings-ai-section' className='space-y-3'>
+    <div data-test-id='settings-ai-section' className='space-y-4'>
+      <SelectField
+        label="Recognition Model"
+        value={recognitionModel}
+        onChange={(value) => setRecognitionModel(value as typeof recognitionModel)}
+        options={GEMINI_RECOGNITION_MODELS}
+        testId="settings-model-select"
+      />
+
+      <TextField
+        label="Gemini Secret Key"
+        type="password"
+        value={secretKey}
+        onChange={setSecretKey}
+        placeholder="Enter your API key"
+        testId="settings-secret-key-input"
+      />
+
+      <p className="theme-subtle-text pt-2 text-xs font-black uppercase tracking-widest">Statistics</p>
+
+      <div className='space-y-3'>
       {isLoading ? (
         <p className='text-sm text-slate-500 dark:text-slate-400'>Loading...</p>
       ) : aiStats.requestsCount === 0 ? (
@@ -137,6 +162,7 @@ const SettingsAiStatsSection: React.FC<SettingsAiStatsSectionProps> = ({ refresh
           {error}
         </div>
       )}
+      </div>
     </div>
   )
 }
