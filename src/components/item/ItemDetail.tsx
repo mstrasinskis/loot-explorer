@@ -12,7 +12,6 @@ import type { Item } from '../../db';
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency';
 import {
   calculateCostPerUse,
-  calculateMonthlyOwnershipCost,
   normalizeAnnualUpkeep,
 } from '../../utils/itemCostUtils';
 import { formatItemAge } from '../../utils/itemAgeUtils';
@@ -242,11 +241,6 @@ const ItemDetail: React.FC = () => {
   }
 
   const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);
-  const monthlyOwnershipCost = calculateMonthlyOwnershipCost(
-    item.purchasePrice || 0,
-    item.purchaseDate,
-    annualUpkeep,
-  );
   const costPerUse = calculateCostPerUse(
     item.purchasePrice || 0,
     item.purchaseDate,
@@ -423,14 +417,6 @@ const ItemDetail: React.FC = () => {
                 testId="item-detail-cost-per-use"
                 capitalize={false}
               />
-              {(!item.isPresent || annualUpkeep > 0) && (
-                <Field
-                  label="Monthly Ownership Cost"
-                  value={`$${monthlyOwnershipCost.toFixed(2)}/mo`}
-                  testId="item-detail-monthly-cost"
-                  capitalize={false}
-                />
-              )}
             </div>
           </ContentSection>
         </PageBlock>
