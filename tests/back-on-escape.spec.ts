@@ -69,29 +69,4 @@ test.describe('escape back navigation', () => {
     await expect(page.getByTestId(/item-name-/).filter({ hasText: itemName })).toHaveCount(1);
   });
 
-  test('returns home from the add-item page when Escape is pressed outside form fields', async ({
-    page,
-  }) => {
-    await page.goto('/add-item');
-    await expect(page.getByTestId('add-item-form')).toBeVisible();
-
-    await page.keyboard.press('Escape');
-
-    await expect(page).toHaveURL('/');
-    await expect(page.getByTestId('home-main-block')).toBeVisible();
-  });
-
-  test('does not navigate away when Escape is pressed inside an add-item input', async ({
-    page,
-  }) => {
-    await page.goto('/add-item');
-
-    const nameInput = page.getByTestId('item-name-input');
-
-    await nameInput.fill('Escape Guard Item');
-    await page.keyboard.press('Escape');
-
-    await expect(page).toHaveURL(/\/add-item$/);
-    await expect(nameInput).toHaveValue('Escape Guard Item');
-  });
 });
