@@ -26,7 +26,7 @@ src/
 ├── main.tsx                 # Entry point, mounts App, registers SW
 ├── App.tsx                  # BrowserRouter, 4 routes, QueryClientProvider
 ├── index.css                # Tailwind v4 @theme, @font-face (Inter Variable, Merriweather, clover-dot), base styles
-├── db.ts                    # Dexie schema (v14), all types (Item, ItemPhoto, AiRequestMeta), migrations
+├── db.ts                    # Dexie schema (v16), all types (Item, ItemPhoto, AiRequestMeta), migrations
 ├── store.ts                 # Zustand stores: useUserStore (persisted), useHomeFiltersStore (persisted), useCounterStore
 ├── itemStore.ts             # All IndexedDB CRUD: getItemById, getAllItems, saveItemWithPhoto, deleteItemWithPhoto, etc.
 ├── components/
@@ -68,6 +68,62 @@ tests/                       # 18+ Playwright e2e specs + tests/utils/ helpers
 2. **Write:** Form submit → `saveItemWithPhoto()` in `itemStore.ts` → Dexie transaction (items + itemPhotos tables)
 3. **Capture:** Camera → base64 → `resizeImage()` → `analyzeImage()` (Gemini API) → pending items → user edits → `saveItemWithPhoto()`
 4. **Settings/state:** Zustand `useUserStore` persisted to localStorage (secretKey, language, model, viewMode, theme, sort)
+
+### Item structure
+
+All fields are defined in `src/db.ts`. Current DB version: **16**.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `id` | `string` | UUID |
+| `creationTime` | `number` | Unix ms |
+| `lastEditedTime` | `number` | Unix ms |
+| `name` | `string` | |
+| `description` | `string` | |
+| `category` | `ItemCategory` | normalized via `normalizeItemCategory()` |
+| `tags` | `string[]` | |
+| `color` | `string` | normalized via `normalizeItemColor()` |
+| `material` | `string` | normalized via `normalizeItemMaterial()` |
+| `size` | `ItemSize` | `XS \| S \| M \| L \| XL` |
+| `weight` | `number?` | kg |
+| `orientation` | `ItemOrientation?` | `horizontal \| vertical \| diagonal-forward \| diagonal-backward \| neutral` |
+| `volumeEstimate` | `ItemVolumeEstimate?` | `{ dimensions_cm, compressibility, confidence }` |
+| `owner` | `string` | free text, user-set |
+| `isPresent` | `boolean` | gift / given away |
+| `storedIn` | `string` | id of a container item, or `''` |
+| `isContainer` | `boolean` | marks item as a selectable storage location |
+| `purchasePrice` | `number` | USD |
+| `purchaseDate` | `number` | Unix ms, or `UNKNOWN_PURCHASE_DATE_VALUE` (`-1`) |
+| `purchaseDateInput` | `PurchaseDateInput` | `'unknown' \| 'approximate' \| 'exact'` |
+| `annualUpkeep` | `number` | USD/year |
+| `annualUsageFrequency` | `AnnualUsageFrequency` | normalized number (days between uses) |
+| `usageFrequencyInput` | `UsageFrequencyInput` | input mode: stable / seasonal / never |
+| `thumbnail` | `string?` | 256 px base64; generated at save time, stored on `Item` for list display |
+| `detected` | `ItemDetectedFields` | AI snapshot frozen at capture time (see below) |
+
+### AI detection pipeline
+
+**Flow:** camera photo → `analyzeImage()` → Gemini API → `GeminiDetectedItem[]` → `buildPendingItems()` → user edits in `CaptureEditorModal` → `saveAll()` → `saveItemWithPhoto()`
+
+Key files:
+- `src/services/gemini/gemini.ts` — `analyzeImage()`: sends resized photo + prompt, parses JSON response, logs detected items to console in dev mode
+- `src/services/gemini/prompt.ts` — `buildGeminiPrompt()`: full system prompt with category list, size definitions, field descriptions
+- `src/services/gemini/schema.ts` — JSON schema passed to Gemini for constrained output
+- `src/services/gemini/validation.ts` — `normalizeGeminiItem()`: validates and cleans raw API response fields
+- `src/services/gemini/types.ts` — `GeminiDetectedItem` interface
+- `src/components/capture/preview/capturePreviewUtils.ts` — `buildPendingItems()`, `toEditingFormData()`, `getNormalizedFormValues()`
+- `src/itemStore.ts` — `createDetectedSnapshot()`: freezes AI values into `item.detected` on save
+
+**AI-detected fields** (Gemini returns these; stored in `item.detected` snapshot):
+`name`, `description`, `category`, `tags`, `color`, `material`, `size`, `weight`, `purchasePrice`, `orientation`, `volumeEstimate`
+
+**User-provided only** (not AI-detected, not in `item.detected`):
+`owner`, `purchaseDate`, `purchaseDateInput`, `annualUpkeep`, `annualUsageFrequency`, `usageFrequencyInput`, `storedIn`, `isContainer`, `isPresent`
+
+**Detected snapshot** (`item.detected: ItemDetectedFields`):
+- Frozen at first capture; updated only when user re-captures the photo
+- Drives drift indicators in `ItemDetail` (highlights fields that differ from the original AI read)
+- `ItemDetectedFieldKeys` in `db.ts` controls which fields are tracked — keep it in sync with `createDetectedSnapshot()` in `itemStore.ts`
 
 ### Key design patterns
 
