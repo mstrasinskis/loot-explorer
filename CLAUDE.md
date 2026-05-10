@@ -217,15 +217,14 @@ npx tsc --noEmit
 
 ### Never
 
+- Add/Update e2e tests
 - Modify files in `src/components/ui/` — wrap instead
 - Write Zod schemas inside UI components
 - Read or write `db.items` / `db.itemPhotos` directly from components (use `itemStore.ts`)
 - Add a backend server or any non-Gemini external service
 - Store the secretKey anywhere except localStorage via Zustand
 - Use `any` or silence TypeScript errors with `// @ts-ignore`
-- Introduce a new state library (Zustand + TanStack Query is the pattern)
-- Auto-push to git (`Do not push automatically` — from GEMINI.md)
-- Add a save button to the Language or AI settings sections (they auto-save)
+- Introduce a new state library (Zustand + TanStack Query is the pattern). Stop and ask if required.
 - Modify `shadcn/ui` components directly in `src/components/ui/`
 
 ### Common mistakes to avoid
