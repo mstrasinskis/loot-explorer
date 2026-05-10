@@ -16,7 +16,6 @@ import {
   UNKNOWN_PURCHASE_DATE_VALUE,
   normalizePurchaseDateInput,
 } from '../../../itemPurchaseDate';
-import { normalizeItemOwner } from '../../../itemOwner';
 import { getItemColorSwatchStyle, isItemColor, normalizeItemColor } from '../../../itemColor';
 import { MAX_IMAGE_SIZE } from '../../../constants';
 import { cropImage, resizeImage } from '../../../utils/imageUtils';
@@ -97,7 +96,6 @@ const normalizeBaseName = (name: string): string => {
 
 export const getNormalizedFormValues = (formData: ItemFormData) => ({
   name: formData.name,
-  owner: normalizeItemOwner(formData.owner),
   description: formData.description.trim(),
   size: formData.size,
   tags: formData.tags
@@ -159,7 +157,6 @@ export const toComparableItem = (item: PendingItem): Item => ({
   creationTime: 0,
   lastEditedTime: 0,
   name: item.name,
-  owner: item.owner,
   description: item.description,
   size: item.size,
   tags: item.tags,
@@ -240,7 +237,6 @@ export const buildPendingItems = async (
       const itemValues = {
         ...item,
         name: resolvedNames[index],
-        owner: 'me',
         description: item.description || '',
         size: normalizeItemSize(item.size),
         tags: item.tags,
@@ -286,7 +282,6 @@ export const toEditingFormData = (item: PendingItem): ItemFormData => {
   const ve = item.volumeEstimate;
   return {
     name: item.name,
-    owner: normalizeItemOwner(item.owner),
     description: item.description || '',
     size: normalizeItemSize(item.size),
     tags: item.tags.join(', '),

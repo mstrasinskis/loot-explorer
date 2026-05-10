@@ -17,7 +17,6 @@ export interface Item {
   creationTime: number;
   lastEditedTime: number;
   name: string;
-  owner: string;
   description: string;
   size: ItemSize;
   tags: string[];
@@ -46,7 +45,6 @@ export interface Item {
 // Derived from Item so any relevant field additions stay in sync.
 type ItemDetectedFieldKeys =
   | 'name'
-  | 'owner'
   | 'description'
   | 'size'
   | 'tags'
@@ -233,5 +231,24 @@ db.version(16).stores({
   itemPhotos: 'itemId, updatedAt',
   'ai-requests': '++id, timestamp, type',
 });
+
+db.version(17)
+  .stores({
+    items: 'id, name, creationTime',
+    itemPhotos: 'itemId, updatedAt',
+    'ai-requests': '++id, timestamp, type',
+  })
+  .upgrade(async (tx) => {
+    await tx
+      .table('items')
+      .toCollection()
+      .modify((item) => {
+        const record = item as Record<string, unknown>;
+        delete record.owner;
+        if (record.detected && typeof record.detected === 'object') {
+          delete (record.detected as Record<string, unknown>).owner;
+        }
+      });
+  });
 
 export { db };

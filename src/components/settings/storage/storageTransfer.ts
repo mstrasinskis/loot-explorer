@@ -3,7 +3,6 @@ import { db, type Item, type ItemDetectedFields, type ItemPhoto } from '../../..
 import { normalizeItemCategory } from '../../../itemCategory';
 import { deriveUsageFrequencyInput } from '../../../usageFrequencyInput';
 import { DEFAULT_ITEM_SIZE, ITEM_SIZES } from '../../../itemSize';
-import { getStoredItemOwner } from '../../../itemOwner';
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../../../itemPurchaseDate';
 import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
 import { normalizeIsContainer, normalizeStoredIn } from '../../../itemStorageLocation';
@@ -152,8 +151,6 @@ const normalizeImportedDetected = (value: unknown): ItemDetectedFields | null =>
 
   if (
     typeof value.name !== 'string' ||
-    typeof value.owner !== 'string' ||
-    value.owner.trim() === '' ||
     typeof value.description !== 'string' ||
     size === null ||
     !isStringArray(value.tags) ||
@@ -166,7 +163,6 @@ const normalizeImportedDetected = (value: unknown): ItemDetectedFields | null =>
 
   return {
     name: value.name,
-    owner: value.owner,
     description: value.description,
     size,
     tags: [...value.tags],
@@ -202,7 +198,6 @@ const normalizeImportedItems = (importedTables: Record<string, unknown[]>): Item
         lastEditedTime:
           typeof item.lastEditedTime === 'number' ? item.lastEditedTime : item.creationTime,
         name: typeof item.name === 'string' ? item.name : '',
-        owner: getStoredItemOwner(item.owner),
         description: typeof item.description === 'string' ? item.description : '',
         size:
           typeof item.size === 'string' && ITEM_SIZE_SET.has(item.size)

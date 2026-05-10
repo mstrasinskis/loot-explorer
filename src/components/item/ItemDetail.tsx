@@ -32,7 +32,6 @@ import {
 import { useHomeFiltersStore } from '../../store';
 import { filterHomeItemsBySearch, parseSearchQuery } from '../home/itemList/homeItemListUtils';
 import { formatItemPurchasePrice } from '../../itemPresent';
-import { isItemOwnerMe } from '../../itemOwner';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { Button } from '../ui/button';
 import BasicSectionDialog from './sections/BasicSectionDialog';
@@ -352,9 +351,6 @@ const ItemDetail: React.FC = () => {
                     <ItemTagChip key={tag} tag={tag} size="xl" />
                   ))}
                 </div>
-                {!isItemOwnerMe(item.owner) && (
-                  <Field label="Owner" value={item.owner} testId="item-detail-owner" />
-                )}
               </div>
             </ContentSection>
 

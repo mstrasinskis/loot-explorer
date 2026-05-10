@@ -10,7 +10,6 @@ import { DEFAULT_PURCHASE_DATE_INPUT, UNKNOWN_PURCHASE_DATE_VALUE } from '../../
 import { DEFAULT_USAGE_FREQUENCY_INPUT } from '../../usageFrequencyInput';
 import { NO_STORED_IN_CONTAINER } from '../../itemStorageLocation';
 import { saveItemWithPhoto } from '../../itemStore';
-import { normalizeItemOwner } from '../../itemOwner';
 import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils';
 import { normalizeAnnualUsageFrequency } from '../../annualUsageFrequency';
 import { normalizeItemSize } from '../capture/preview/capturePreviewUtils';
@@ -23,7 +22,6 @@ const createBlankItem = (): PendingItem => ({
   id: uuidv4(),
   box_2d: [0, 0, 0, 0],
   name: '',
-  owner: 'me',
   description: '',
   size: DEFAULT_ITEM_SIZE,
   tags: [],
@@ -44,7 +42,6 @@ const createBlankItem = (): PendingItem => ({
   ignored: false,
   detected: {
     name: '',
-    owner: '',
     description: '',
     size: DEFAULT_ITEM_SIZE,
     tags: [],
@@ -82,7 +79,6 @@ const AddItemForm: React.FC = () => {
           creationTime: now,
           lastEditedTime: now,
           name: item.name.trim(),
-          owner: normalizeItemOwner(item.owner),
           description: item.description.trim(),
           size: normalizeItemSize(item.size),
           tags: item.tags,

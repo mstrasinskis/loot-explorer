@@ -8,7 +8,6 @@ import { getAllItemPhotos, getAllItems, saveItemWithPhoto } from '../../itemStor
 import { analyzeImage } from '../../services/gemini';
 import { fileToDataUrl, resizeImage, rotateImage } from '../../utils/imageUtils';
 import { calculateItemSameness } from '../../utils/itemSameness';
-import { normalizeItemOwner } from '../../itemOwner';
 import type { ItemFormData } from '../item/itemFormSchema';
 import AppHeader from '../app/AppHeader';
 import CaptureEditorModal from './preview/CaptureEditorModal';
@@ -267,7 +266,6 @@ const CapturePreview: React.FC = () => {
             creationTime: now,
             lastEditedTime: now,
             name: item.name,
-            owner: normalizeItemOwner(item.owner),
             description: item.description || '',
             size: normalizeItemSize(item.size),
             tags: item.tags,

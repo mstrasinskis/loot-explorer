@@ -7,7 +7,6 @@ import type { ItemSize } from '../../item/itemFormSchema';
 
 export interface PendingItem extends Omit<GeminiDetectedItem, 'weight'> {
   id: string;
-  owner: string;
   description: string;
   size: ItemSize;
   croppedPhoto: string;

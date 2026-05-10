@@ -88,7 +88,6 @@ All fields are defined in `src/db.ts`. Current DB version: **16**.
 | `weight` | `number?` | kg |
 | `orientation` | `ItemOrientation?` | `horizontal \| vertical \| diagonal-forward \| diagonal-backward \| neutral` |
 | `volumeEstimate` | `ItemVolumeEstimate?` | `{ dimensions_cm, compressibility, confidence }` |
-| `owner` | `string` | free text, user-set |
 | `isPresent` | `boolean` | gift / given away |
 | `storedIn` | `string` | id of a container item, or `''` |
 | `isContainer` | `boolean` | marks item as a selectable storage location |
@@ -118,7 +117,7 @@ Key files:
 `name`, `description`, `category`, `tags`, `color`, `material`, `size`, `weight`, `purchasePrice`, `orientation`, `volumeEstimate`
 
 **User-provided only** (not AI-detected, not in `item.detected`):
-`owner`, `purchaseDate`, `purchaseDateInput`, `annualUpkeep`, `annualUsageFrequency`, `usageFrequencyInput`, `storedIn`, `isContainer`, `isPresent`
+`purchaseDate`, `purchaseDateInput`, `annualUpkeep`, `annualUsageFrequency`, `usageFrequencyInput`, `storedIn`, `isContainer`, `isPresent`
 
 **Detected snapshot** (`item.detected: ItemDetectedFields`):
 - Frozen at first capture; updated only when user re-captures the photo

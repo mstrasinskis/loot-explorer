@@ -17,7 +17,6 @@ import ColorDotSelector from './ColorDotSelector';
 import ItemPhotoField from './ItemPhotoField';
 import PurchaseDateField from './PurchaseDateField';
 import PriceModeControl from './PriceModeControl';
-import { isItemOwnerMe, normalizeItemOwner } from '../../itemOwner';
 import { NO_STORED_IN_CONTAINER, type ItemContainerOption } from '../../itemStorageLocation';
 import {
   VOLUME_COMPRESSIBILITY_OPTIONS,
@@ -28,7 +27,6 @@ import { ITEM_ORIENTATION_OPTIONS } from '../../itemOrientation';
 import { CheckboxField } from '../fields/CheckboxField';
 import { SelectField } from '../fields/SelectField';
 import { TextField } from '../fields/TextField';
-import { TwoValueToggle } from '../fields/TwoValueToggle';
 import { Button } from '../ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 
@@ -64,10 +62,7 @@ interface ItemEditorFormProps {
   navigationMode?: 'auto' | 'select';
 }
 
-type OwnerMode = 'me' | 'not-me';
 type ItemEditorFormTab = 'details' | 'photo' | 'usage' | 'storage';
-
-const getOwnerMode = (owner: string): OwnerMode => (isItemOwnerMe(owner) ? 'me' : 'not-me');
 
 const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   formData,
@@ -98,7 +93,6 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   const isSplitLayout = layout === 'split';
   const useSelectNavigation = navigationMode === 'select';
   const [activeTab, setActiveTab] = React.useState<ItemEditorFormTab>('details');
-  const [ownerMode, setOwnerMode] = React.useState<OwnerMode>(() => getOwnerMode(formData.owner));
   const [isStorageInfoExpanded, setIsStorageInfoExpanded] = React.useState(false);
   const resolvedFormId = formId ?? `${testIdPrefix}-form`;
   const resolvedFormTestId = formTestId ?? `${testIdPrefix}-form`;
@@ -115,23 +109,10 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   const shouldShowColorInDetails = showColorInDetails ?? !showPhotoTab;
 
   React.useEffect(() => {
-    setOwnerMode(getOwnerMode(formData.owner));
-  }, [formData.owner]);
-
-  React.useEffect(() => {
     if (!showPhotoTab && activeTab === 'photo') {
       setActiveTab('details');
     }
   }, [showPhotoTab, activeTab]);
-
-  const handleOwnerModeChange = (nextOwnerMode: OwnerMode) => {
-    setOwnerMode(nextOwnerMode);
-    if (nextOwnerMode === 'me') {
-      onChange({ owner: '' });
-    } else if (!isItemOwnerMe(formData.owner)) {
-      onChange({ owner: normalizeItemOwner(formData.owner) });
-    }
-  };
 
   const colorField = (
     <ColorDotSelector
@@ -233,29 +214,6 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
         onChange={(name) => onChange({ name })}
         testId={`${testIdPrefix}-name-input`}
       />
-
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Owner</span>
-          <TwoValueToggle
-            value={ownerMode}
-            onChange={handleOwnerModeChange}
-            ariaLabel="Owner"
-            options={[
-              { value: 'me', label: 'Me', testId: `${testIdPrefix}-owner-me-toggle` },
-              { value: 'not-me', label: 'Not me', testId: `${testIdPrefix}-owner-not-me-toggle` },
-            ]}
-          />
-        </div>
-        {ownerMode === 'not-me' && (
-          <TextField
-            type="text"
-            value={isItemOwnerMe(formData.owner) ? '' : formData.owner}
-            onChange={(owner) => onChange({ owner })}
-            testId={`${testIdPrefix}-owner-input`}
-          />
-        )}
-      </div>
 
       <TextField
         label="Description"

@@ -49,7 +49,6 @@ export const ITEM_SIZE_DESCRIPTIONS: Record<ItemSize, string> = {
 
 export interface ItemFormData {
   name: string;
-  owner: string;
   description: string;
   size: ItemSize;
   tags: string;

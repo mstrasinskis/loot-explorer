@@ -83,7 +83,6 @@ const buildItemSearchText = (item: Item): string => {
 
   return [
     item.name,
-    item.owner,
     item.description,
     ...getItemSizeSearchTerms(item.size),
     item.tags.join(' '),

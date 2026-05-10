@@ -67,7 +67,6 @@ const pendingToItem = (pending: PendingItem): Item => ({
   creationTime: 0,
   lastEditedTime: 0,
   name: pending.name,
-  owner: pending.owner,
   description: pending.description,
   size: pending.size,
   tags: pending.tags,
@@ -86,6 +85,7 @@ const pendingToItem = (pending: PendingItem): Item => ({
   volumeEstimate: pending.volumeEstimate,
   orientation: pending.orientation,
   usageFrequencyInput: pending.usageFrequencyInput,
+
   detected: pending.detected,
 });
 
