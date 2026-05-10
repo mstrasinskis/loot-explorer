@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Saccus is a local-first React SPA for tracking personal physical belongings. Users add items manually or via AI photo analysis (Gemini), see cost/usage statistics, and manage their inventory. No backend — all data lives in the browser (IndexedDB + localStorage).
+Saccus is a local-first React SPA for tracking personal physical belongings. Users add items via AI photo analysis (Gemini), see cost/usage statistics, and manage their inventory. No backend — all data lives in the browser (IndexedDB + localStorage).
 
 **Tech stack:**
 - React 19.2.4, React Router 7.14.0, TypeScript 6.0.2
@@ -24,7 +24,7 @@ Saccus is a local-first React SPA for tracking personal physical belongings. Use
 ```
 src/
 ├── main.tsx                 # Entry point, mounts App, registers SW
-├── App.tsx                  # BrowserRouter, 5 routes, QueryClientProvider
+├── App.tsx                  # BrowserRouter, 4 routes, QueryClientProvider
 ├── index.css                # Tailwind v4 @theme, @font-face (Inter Variable, Merriweather, clover-dot), base styles
 ├── db.ts                    # Dexie schema (v14), all types (Item, ItemPhoto, AiRequestMeta), migrations
 ├── store.ts                 # Zustand stores: useUserStore (persisted), useHomeFiltersStore (persisted), useCounterStore
@@ -32,7 +32,7 @@ src/
 ├── components/
 │   ├── app/                 # AppHeader, BackLinkButton, AppDialog, AppSearchSheet
 │   ├── home/                # HomeItemList (root), itemList/ (card/table/sort), filters/, dashboard/ (31 chart files)
-│   ├── item/                # AddItemForm, ItemDetail, ItemEditorForm, 30 field/section components
+│   ├── item/                # ItemDetail, ItemEditorForm, 30 field/section components
 │   │   └── sections/        # CostUsageSectionFormFields, PhotoSectionFormFields, etc.
 │   ├── capture/             # CapturePreview (photo → AI → pending items)
 │   │   └── preview/         # CaptureEditorModal, NewItemCard, capturePreviewUtils
@@ -58,7 +58,6 @@ tests/                       # 18+ Playwright e2e specs + tests/utils/ helpers
 | Path | Component | Notes |
 |------|-----------|-------|
 | `/` | HomeItemList | Main dashboard, all view modes |
-| `/add-item` | AddItemForm | Manual item creation |
 | `/item/:id` | ItemDetail | View/edit item, keyboard nav |
 | `/capture` | CapturePreview | Photo → Gemini → save |
 | `/settings` | Settings | Config, storage, AI, dev tools |
@@ -149,7 +148,7 @@ tests/                       # 18+ Playwright e2e specs + tests/utils/ helpers
 
 ### Working
 
-- Full item CRUD (manual + AI capture)
+- Full item CRUD (AI capture only — no manual add)
 - Photo capture, resize, rotate, crop
 - AI recognition via Gemini with cost tracking
 - 4 home view modes: compact, standard, dashboard, table

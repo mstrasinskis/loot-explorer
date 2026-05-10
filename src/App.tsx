@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom';
-import { ArrowUpIcon, CameraIcon, PencilSquareIcon, PlusIcon } from '@heroicons/react/24/outline';
+import { BrowserRouter as Router, Routes, Route, useNavigate } from 'react-router-dom';
+import { ArrowUpIcon, PlusIcon } from '@heroicons/react/24/outline';
 import Settings from './components/settings/Settings';
-import AddItemForm from './components/item/AddItemForm';
 import CapturePreview from './components/capture/CapturePreview';
 import ItemDetail from './components/item/ItemDetail';
 import HomeItemList from './components/home/HomeItemList';
@@ -19,7 +18,6 @@ import { Button } from './components/ui/button';
 const queryClient = new QueryClient();
 const TOP_OFFSET_TO_SHOW_CONTROLS = 24;
 const SCROLL_TOP_BUTTON_THRESHOLD = 320;
-const ADD_MENU_AUTO_COLLAPSE_MS = 10_000;
 
 const Home = () => {
   const navigate = useNavigate();
@@ -28,7 +26,6 @@ const Home = () => {
   const isOnline = useNetworkStatus();
   const [isBottomBarVisible, setIsBottomBarVisible] = useState(true);
   const [isScrollTopButtonVisible, setIsScrollTopButtonVisible] = useState(false);
-  const [isAddMenuExpanded, setIsAddMenuExpanded] = useState(false);
   const lastScrollYRef = useRef(0);
 
   useEffect(() => {
@@ -55,18 +52,6 @@ const Home = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  useEffect(() => {
-    if (!isAddMenuExpanded) {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      setIsAddMenuExpanded(false);
-    }, ADD_MENU_AUTO_COLLAPSE_MS);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [isAddMenuExpanded]);
-
   const handleStartCapture = async () => {
     try {
       // Keep capture in direct click path for mobile browser camera permissions.
@@ -75,7 +60,6 @@ const Home = () => {
 
       const sourcePhoto = await fileToDataUrl(file);
       const photoPreview = await resizeImage(sourcePhoto);
-      setIsAddMenuExpanded(false);
       navigate('/capture', { state: { photoPreview, sourcePhoto } });
     } catch (err) {
       console.error('Capture start error:', err);
@@ -107,55 +91,19 @@ const Home = () => {
       >
         <div
           data-test-id="home-add-action-bar"
-          data-expanded={isAddMenuExpanded}
-          className={`rounded-full border border-white/60 bg-white/55 p-1.5 shadow-xl shadow-slate-900/10 backdrop-blur-xl flex items-center gap-1.5 dark:border-slate-700/70 dark:bg-slate-950/55 dark:shadow-black/30 transition-all duration-300 ease-out ${
-            isAddMenuExpanded ? 'min-w-[7rem]' : 'min-w-[3.875rem]'
-          }`}
+          className="rounded-full border border-white/60 bg-white/55 p-1.5 shadow-xl shadow-slate-900/10 backdrop-blur-xl flex items-center gap-1.5 dark:border-slate-700/70 dark:bg-slate-950/55 dark:shadow-black/30"
         >
-          {isAddMenuExpanded ? (
-            <div className="flex items-center gap-1.5 motion-safe:animate-[add-actions-in_180ms_ease-out]">
-              <Button
-                onClick={handleStartCapture}
-                disabled={!isOnline}
-                title="Add by Photo"
-                aria-label="Add by Photo"
-                data-test-id="add-by-photo-button"
-                variant="default"
-                size="icon"
-                className="h-[50px] w-[50px] rounded-full"
-              >
-                <CameraIcon className="h-6 w-6" aria-hidden="true" />
-              </Button>
-              <Button
-                asChild
-                variant="secondary"
-                size="icon"
-                className="h-[50px] w-[50px] rounded-full"
-              >
-                <Link
-                  to="/add-item"
-                  data-test-id="add-manually-link"
-                  title="Add Manually"
-                  aria-label="Add Manually"
-                  onClick={() => setIsAddMenuExpanded(false)}
-                >
-                  <PencilSquareIcon className="h-6 w-6" aria-hidden="true" />
-                </Link>
-              </Button>
-            </div>
-          ) : (
-            <Button
-              type="button"
-              onClick={() => setIsAddMenuExpanded(true)}
-              data-test-id="home-add-menu-button"
-              title="Add Item"
-              aria-label="Add Item"
-              aria-expanded={isAddMenuExpanded}
-              className="h-[50px] w-[50px] bg-blue-600 hover:bg-blue-700 text-white rounded-full transition-all duration-200 active:scale-95 flex items-center justify-center shadow-sm shadow-blue-200 dark:shadow-none"
-            >
-              <PlusIcon className="h-6 w-6 transition-transform duration-300" aria-hidden="true" />
-            </Button>
-          )}
+          <Button
+            type="button"
+            onClick={handleStartCapture}
+            disabled={!isOnline}
+            data-test-id="home-add-menu-button"
+            title="Add Item"
+            aria-label="Add Item"
+            className="h-[50px] w-[50px] bg-blue-600 hover:bg-blue-700 text-white rounded-full transition-all duration-200 active:scale-95 flex items-center justify-center shadow-sm shadow-blue-200 dark:shadow-none"
+          >
+            <PlusIcon className="h-6 w-6" aria-hidden="true" />
+          </Button>
         </div>
       </div>
 
@@ -192,7 +140,6 @@ function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/settings" element={<SettingsWrapper />} />
-          <Route path="/add-item" element={<AddItemWrapper />} />
           <Route path="/capture" element={<CapturePreview />} />
           <Route path="/item/:id" element={<ItemDetailWrapper />} />
         </Routes>
@@ -208,15 +155,6 @@ const SettingsWrapper = () => (
       <BackLinkButton to="/" testId="settings-back-home-link" />
     </div>
     <Settings />
-  </div>
-);
-
-const AddItemWrapper = () => (
-  <div className="theme-page min-h-screen">
-    <AppHeader />
-    <div className="max-w-4xl mx-auto p-4 md:p-8">
-      <AddItemForm />
-    </div>
   </div>
 );
 
