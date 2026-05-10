@@ -21,7 +21,7 @@ import {
   parseGeminiResponse,
 } from './gemini/validation';
 
-export type { GeminiDetectedItem, GeminiResponse } from './gemini/types';
+export type { GeminiDetectedItem, GeminiResponse, ItemVolumeEstimate } from './gemini/types';
 
 /**
  * Service to interact with Google Gemini using the new @google/genai SDK

@@ -9,6 +9,7 @@ import {
 } from './itemPurchaseDate';
 import { type ItemCategory } from './itemCategory';
 import { normalizeUsageFrequencyInput, type UsageFrequencyInput } from './usageFrequencyInput';
+import type { ItemVolumeEstimate } from './itemVolumeEstimate';
 
 export interface Item {
   id: string;
@@ -34,6 +35,7 @@ export interface Item {
   isPresent: boolean;
   category: ItemCategory;
   weight?: number;
+  volumeEstimate?: ItemVolumeEstimate;
   thumbnail?: string;
   detected: ItemDetectedFields;
 }
@@ -216,5 +218,11 @@ db.version(14)
         }
       });
   });
+
+db.version(15).stores({
+  items: 'id, name, creationTime, owner',
+  itemPhotos: 'itemId, updatedAt',
+  'ai-requests': '++id, timestamp, type',
+});
 
 export { db };

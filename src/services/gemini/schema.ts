@@ -3,11 +3,44 @@ import { GEMINI_COLOR_VALUES, GEMINI_MATERIAL_VALUES, GEMINI_SIZE_VALUES } from 
 
 const GEMINI_CATEGORY_VALUES = ITEM_CATEGORIES.map((c) => c.key);
 
+const VOLUME_ESTIMATE_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'dimensions_cm',
+    'compressibility',
+    'confidence',
+  ],
+  properties: {
+    dimensions_cm: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['width', 'height', 'depth'],
+      properties: {
+        width: { type: 'number' },
+        height: { type: 'number' },
+        depth: { type: 'number' },
+      },
+    },
+    compressibility: { type: 'string', enum: ['high', 'medium', 'none'] },
+    confidence: { type: 'number' },
+  },
+} as const;
+
 export const GEMINI_RESPONSE_JSON_SCHEMA = {
   type: 'object',
   additionalProperties: false,
   required: ['items'],
   properties: {
+    size_reference: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['label', 'anchored'],
+      properties: {
+        label: { type: 'string' },
+        anchored: { type: 'boolean' },
+      },
+    },
     items: {
       type: 'array',
       items: {
@@ -24,6 +57,7 @@ export const GEMINI_RESPONSE_JSON_SCHEMA = {
           'weight',
           'size',
           'purchasePrice',
+          'volume_estimate',
         ],
         properties: {
           box_2d: {
@@ -46,6 +80,7 @@ export const GEMINI_RESPONSE_JSON_SCHEMA = {
           material: { type: 'string', enum: GEMINI_MATERIAL_VALUES },
           weight: { type: 'number' },
           purchasePrice: { type: 'number' },
+          volume_estimate: VOLUME_ESTIMATE_SCHEMA,
         },
       },
     },

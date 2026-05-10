@@ -13,6 +13,7 @@ import {
   normalizeIsContainer,
   normalizeStoredIn,
 } from './itemStorageLocation';
+import { normalizeItemVolumeEstimate } from './itemVolumeEstimate';
 
 const normalizePhoto = (photo: string): string => photo.trim();
 
@@ -61,6 +62,7 @@ const normalizeItem = (item: CompleteItemInput): Item => {
     storedIn: storedIn === item.id ? NO_STORED_IN_CONTAINER : storedIn,
     isContainer: normalizeIsContainer(item.isContainer),
     category: normalizeItemCategory(item.category),
+    volumeEstimate: normalizeItemVolumeEstimate(item.volumeEstimate),
   };
 };
 
