@@ -6,6 +6,7 @@ import {
   InboxArrowDownIcon,
   PhotoIcon,
 } from '@heroicons/react/24/outline';
+import { BoxIcon } from 'lucide-react';
 import { normalizeAnnualUsageFrequency } from '../../annualUsageFrequency';
 import { deriveUsageFrequencyInput } from '../../usageFrequencyInput';
 import AnnualUsageFrequencyField from './AnnualUsageFrequencyField';
@@ -18,12 +19,22 @@ import PurchaseDateField from './PurchaseDateField';
 import PriceModeControl from './PriceModeControl';
 import { isItemOwnerMe, normalizeItemOwner } from '../../itemOwner';
 import { NO_STORED_IN_CONTAINER, type ItemContainerOption } from '../../itemStorageLocation';
+import {
+  VOLUME_COMPRESSIBILITY_OPTIONS,
+  type VolumeCompressibility,
+} from '../../itemVolumeEstimate';
+
 import { CheckboxField } from '../fields/CheckboxField';
 import { SelectField } from '../fields/SelectField';
 import { TextField } from '../fields/TextField';
 import { TwoValueToggle } from '../fields/TwoValueToggle';
 import { Button } from '../ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
+
+const COMPRESSIBILITY_WITH_PLACEHOLDER = [
+  { value: '' as VolumeCompressibility | '', label: 'Select…' },
+  ...VOLUME_COMPRESSIBILITY_OPTIONS,
+] as const;
 
 interface ItemEditorFormProps {
   formData: ItemFormData;
@@ -288,6 +299,46 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
             testId={`${testIdPrefix}-weight-input`}
           />
         </div>
+      </div>
+
+      <div className="space-y-3">
+        <span className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
+          <BoxIcon className="size-3.5 shrink-0" aria-hidden="true" />
+          Dimensions & Volume
+        </span>
+        <div className="grid grid-cols-3 gap-2">
+          <TextField
+            label="Width (cm)"
+            type="number"
+            step="0.1"
+            value={formData.dimensionWidth}
+            onChange={(dimensionWidth) => onChange({ dimensionWidth })}
+            testId={`${testIdPrefix}-dimension-width`}
+          />
+          <TextField
+            label="Height (cm)"
+            type="number"
+            step="0.1"
+            value={formData.dimensionHeight}
+            onChange={(dimensionHeight) => onChange({ dimensionHeight })}
+            testId={`${testIdPrefix}-dimension-height`}
+          />
+          <TextField
+            label="Depth (cm)"
+            type="number"
+            step="0.1"
+            value={formData.dimensionDepth}
+            onChange={(dimensionDepth) => onChange({ dimensionDepth })}
+            testId={`${testIdPrefix}-dimension-depth`}
+          />
+        </div>
+        <SelectField
+          label="Compressibility"
+          value={formData.compressibility}
+          onChange={(compressibility) => onChange({ compressibility })}
+          options={COMPRESSIBILITY_WITH_PLACEHOLDER}
+          testId={`${testIdPrefix}-compressibility`}
+        />
       </div>
 
       {shouldShowColorInDetails && colorField}

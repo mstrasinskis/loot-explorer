@@ -29,6 +29,10 @@ import {
   normalizeStoredIn,
 } from '../../../itemStorageLocation';
 import {
+  normalizeItemVolumeEstimate,
+  type ItemVolumeEstimate,
+} from '../../../itemVolumeEstimate';
+import {
   DEFAULT_ITEM_COLOR,
   DEFAULT_ITEM_SIZE,
   ITEM_MATERIALS,
@@ -39,6 +43,20 @@ import {
 } from '../../item/itemFormSchema';
 import type { GeminiDetectedItem } from '../../../services/gemini';
 import type { PendingItem } from './types';
+
+const buildVolumeEstimateFromFormData = (formData: ItemFormData): ItemVolumeEstimate | undefined => {
+  const width = parseFloat(formData.dimensionWidth);
+  const height = parseFloat(formData.dimensionHeight);
+  const depth = parseFloat(formData.dimensionDepth);
+  if (!(width > 0 && height > 0 && depth > 0) || !formData.compressibility) {
+    return undefined;
+  }
+  return normalizeItemVolumeEstimate({
+    dimensionsCm: { width, height, depth },
+    compressibility: formData.compressibility,
+    confidence: formData.volumeConfidence,
+  });
+};
 
 const LIGHT_ITEM_COLORS = new Set([
   'white',
@@ -101,6 +119,7 @@ export const getNormalizedFormValues = (formData: ItemFormData) => ({
   isContainer: normalizeIsContainer(formData.isContainer),
   isPresent: formData.isPresent,
   weight: parseFloat(formData.weight) || undefined,
+  volumeEstimate: buildVolumeEstimateFromFormData(formData),
 });
 
 export const getComparableFormValues = (formData: ItemFormData) => ({
@@ -261,27 +280,35 @@ export const buildPendingItems = async (
   );
 };
 
-export const toEditingFormData = (item: PendingItem): ItemFormData => ({
-  name: item.name,
-  owner: normalizeItemOwner(item.owner),
-  description: item.description || '',
-  size: normalizeItemSize(item.size),
-  tags: item.tags.join(', '),
-  color: isItemColor(item.color) ? item.color : DEFAULT_ITEM_COLOR,
-  material: isItemMaterial(item.material) ? item.material : 'mixed',
-  purchaseDate:
-    item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE ? '' : toDateInputValue(item.purchaseDate),
-  purchaseDateInput:
-    item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE
-      ? 'unknown'
-      : normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
-  purchasePrice: (item.purchasePrice || 0).toString(),
-  annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep).toString(),
-  annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
-  usageFrequencyInput: deriveUsageFrequencyInput(item),
-  storedIn: normalizeStoredIn(item.storedIn),
-  isContainer: normalizeIsContainer(item.isContainer),
-  isPresent: item.isPresent === true,
-  weight: item.weight?.toString() || '',
-  photo: item.croppedPhoto,
-});
+export const toEditingFormData = (item: PendingItem): ItemFormData => {
+  const ve = item.volumeEstimate;
+  return {
+    name: item.name,
+    owner: normalizeItemOwner(item.owner),
+    description: item.description || '',
+    size: normalizeItemSize(item.size),
+    tags: item.tags.join(', '),
+    color: isItemColor(item.color) ? item.color : DEFAULT_ITEM_COLOR,
+    material: isItemMaterial(item.material) ? item.material : 'mixed',
+    purchaseDate:
+      item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE ? '' : toDateInputValue(item.purchaseDate),
+    purchaseDateInput:
+      item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE
+        ? 'unknown'
+        : normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
+    purchasePrice: (item.purchasePrice || 0).toString(),
+    annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep).toString(),
+    annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
+    usageFrequencyInput: deriveUsageFrequencyInput(item),
+    storedIn: normalizeStoredIn(item.storedIn),
+    isContainer: normalizeIsContainer(item.isContainer),
+    isPresent: item.isPresent === true,
+    weight: item.weight?.toString() || '',
+    photo: item.croppedPhoto,
+    dimensionWidth: ve?.dimensionsCm.width.toString() ?? '',
+    dimensionHeight: ve?.dimensionsCm.height.toString() ?? '',
+    dimensionDepth: ve?.dimensionsCm.depth.toString() ?? '',
+    compressibility: ve?.compressibility ?? '',
+    volumeConfidence: ve?.confidence ?? 0.5,
+  };
+};

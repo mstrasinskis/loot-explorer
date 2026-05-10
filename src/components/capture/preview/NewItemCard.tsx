@@ -1,8 +1,9 @@
 import React from 'react';
 import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { PhotoIcon } from '@heroicons/react/24/outline';
-import { TriangleAlertIcon } from 'lucide-react';
+import { RulerDimensionLine, TriangleAlertIcon } from 'lucide-react';
 import type { Item } from '../../../db';
+import type { ItemVolumeEstimate } from '../../../services/gemini';
 import ItemColorChip from '../../item/ItemColorChip';
 import ItemMaterialChip from '../../item/ItemMaterialChip';
 import ItemSizeChip from '../../item/ItemSizeChip';
@@ -31,9 +32,32 @@ import CostUsageSectionFormFields, {
 import type { PendingItem, SimilarExistingItem } from './types';
 import { Alert, AlertDescription, AlertTitle } from '../../ui/alert';
 import { AvatarGroup } from '../../ui/avatar';
+import { Badge } from '../../ui/badge';
 import { Button } from '../../ui/button';
 import { Card, CardContent } from '../../ui/card';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui/tooltip';
+
+const fmtNum = (n: number): string => (n % 1 === 0 ? n.toString() : parseFloat(n.toFixed(1)).toString());
+
+const VolumeEstimateDisplay: React.FC<{ estimate: ItemVolumeEstimate }> = ({ estimate }) => {
+  const { dimensionsCm: d, compressibility } = estimate;
+
+  return (
+    <div className="mt-2">
+      <div className="flex flex-wrap gap-1">
+        <Badge variant="outline" className="gap-1 px-2 py-1 text-[10px] font-semibold">
+          <RulerDimensionLine className="h-3 w-3 shrink-0" aria-hidden="true" />
+          {fmtNum(d.width)} × {fmtNum(d.height)} × {fmtNum(d.depth)} cm
+        </Badge>
+        {compressibility !== 'none' && (
+          <Badge variant="secondary" className="px-2 py-1 text-[10px] font-semibold">
+            {compressibility} compression
+          </Badge>
+        )}
+      </div>
+    </div>
+  );
+};
 
 type SectionId = 'basic' | 'physical';
 
@@ -58,6 +82,7 @@ const pendingToItem = (pending: PendingItem): Item => ({
   isPresent: pending.isPresent,
   category: pending.category,
   weight: pending.weight,
+  volumeEstimate: pending.volumeEstimate,
   detected: pending.detected,
 });
 
@@ -298,11 +323,16 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                         />
                       </div>
                     ) : (
-                      <div className="flex flex-wrap gap-2">
-                        <ItemSizeChip itemSize={item.size} />
-                        <ItemWeightChip weight={item.weight} />
-                        <ItemMaterialChip material={item.material} />
-                        <ItemColorChip color={item.color} />
+                      <div className="flex flex-col gap-2">
+                        <div className="flex flex-wrap gap-2">
+                          <ItemSizeChip itemSize={item.size} />
+                          <ItemWeightChip weight={item.weight} />
+                          <ItemMaterialChip material={item.material} />
+                          <ItemColorChip color={item.color} />
+                        </div>
+                        {item.volumeEstimate && (
+                          <VolumeEstimateDisplay estimate={item.volumeEstimate} />
+                        )}
                       </div>
                     )}
                   </ContentSection>
@@ -350,6 +380,7 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
               weight: updatedItem.weight,
               color: updatedItem.color,
               material: updatedItem.material,
+              volumeEstimate: updatedItem.volumeEstimate,
             });
           }}
         />

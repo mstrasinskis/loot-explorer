@@ -4,6 +4,7 @@ import { DEFAULT_ITEM_COLOR, ITEM_COLORS, type ItemColor } from '../../itemColor
 import { ITEM_SIZE_DISPLAY_NAMES } from '../../labelConstants';
 import type { PurchaseDateInput } from '../../itemPurchaseDate';
 import type { UsageFrequencyInput } from '../../usageFrequencyInput';
+import type { VolumeCompressibility } from '../../itemVolumeEstimate';
 
 export const ITEM_MATERIALS = [
   'plastic',
@@ -64,4 +65,10 @@ export interface ItemFormData {
   isPresent: boolean;
   weight: string;
   photo: string;
+  // Volume estimate (flat)
+  dimensionWidth: string;
+  dimensionHeight: string;
+  dimensionDepth: string;
+  compressibility: VolumeCompressibility | '';
+  volumeConfidence: number;
 }

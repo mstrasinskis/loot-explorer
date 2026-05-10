@@ -10,17 +10,29 @@ import {
   type ItemMaterial,
   type ItemSize,
 } from '../itemFormSchema';
-import { RulerDimensionLine, WeightTilde, Palette, Shapes } from 'lucide-react';
+import {
+  VOLUME_COMPRESSIBILITY_OPTIONS,
+  normalizeItemVolumeEstimate,
+  type ItemVolumeEstimate,
+  type VolumeCompressibility,
+} from '../../../itemVolumeEstimate';
+import { BoxIcon, RulerDimensionLine, WeightTilde, Palette, Shapes } from 'lucide-react';
 import ColorDotSelector from '../ColorDotSelector';
 import ItemMaterialSelectField from '../ItemMaterialSelectField';
 import ItemSizeRadioGroup from '../ItemSizeRadioGroup';
 import { TextField } from '../../fields/TextField';
+import { SelectField } from '../../fields/SelectField';
 
 export type PhysicalDraft = {
   size: ItemSize;
   weight: string;
   color: ItemColor;
   material: ItemMaterial;
+  dimensionWidth: string;
+  dimensionHeight: string;
+  dimensionDepth: string;
+  compressibility: VolumeCompressibility | '';
+  volumeConfidence: number;
 };
 
 const isItemMaterial = (value: string): value is ItemMaterial =>
@@ -30,28 +42,64 @@ const isItemSize = (value: string): value is ItemSize =>
   (ITEM_SIZES as readonly string[]).includes(value);
 
 export const buildPhysicalDraft = (
-  item: Pick<Item, 'size' | 'weight' | 'color' | 'material'>,
-): PhysicalDraft => ({
-  size: isItemSize(item.size) ? item.size : DEFAULT_ITEM_SIZE,
-  weight: item.weight?.toString() ?? '',
-  color: isItemColor(item.color) ? item.color : DEFAULT_ITEM_COLOR,
-  material: isItemMaterial(item.material) ? item.material : 'mixed',
-});
+  item: Pick<Item, 'size' | 'weight' | 'color' | 'material' | 'volumeEstimate'>,
+): PhysicalDraft => {
+  const ve = item.volumeEstimate;
+  return {
+    size: isItemSize(item.size) ? item.size : DEFAULT_ITEM_SIZE,
+    weight: item.weight?.toString() ?? '',
+    color: isItemColor(item.color) ? item.color : DEFAULT_ITEM_COLOR,
+    material: isItemMaterial(item.material) ? item.material : 'mixed',
+    dimensionWidth: ve?.dimensionsCm.width.toString() ?? '',
+    dimensionHeight: ve?.dimensionsCm.height.toString() ?? '',
+    dimensionDepth: ve?.dimensionsCm.depth.toString() ?? '',
+    compressibility: ve?.compressibility ?? '',
+    volumeConfidence: ve?.confidence ?? 0.5,
+  };
+};
 
 export const physicalDraftToUpdates = (
   draft: PhysicalDraft,
-): { size: ItemSize; weight: number | undefined; color: ItemColor; material: ItemMaterial } => ({
-  size: draft.size,
-  weight: parseFloat(draft.weight) || undefined,
-  color: draft.color,
-  material: draft.material,
-});
+): {
+  size: ItemSize;
+  weight: number | undefined;
+  color: ItemColor;
+  material: ItemMaterial;
+  volumeEstimate: ItemVolumeEstimate | undefined;
+} => {
+  const width = parseFloat(draft.dimensionWidth);
+  const height = parseFloat(draft.dimensionHeight);
+  const depth = parseFloat(draft.dimensionDepth);
+  const hasValidDimensions = width > 0 && height > 0 && depth > 0 && draft.compressibility !== '';
+
+  let volumeEstimate: ItemVolumeEstimate | undefined;
+  if (hasValidDimensions) {
+    volumeEstimate = normalizeItemVolumeEstimate({
+      dimensionsCm: { width, height, depth },
+      compressibility: draft.compressibility,
+      confidence: draft.volumeConfidence,
+    });
+  }
+
+  return {
+    size: draft.size,
+    weight: parseFloat(draft.weight) || undefined,
+    color: draft.color,
+    material: draft.material,
+    volumeEstimate,
+  };
+};
 
 type PhysicalSectionFormFieldsProps = {
   draft: PhysicalDraft;
   onChange: (draft: PhysicalDraft) => void;
   className?: string;
 };
+
+const COMPRESSIBILITY_OPTIONS_WITH_PLACEHOLDER = [
+  { value: '' as VolumeCompressibility | '', label: 'Select…' },
+  ...VOLUME_COMPRESSIBILITY_OPTIONS,
+] as const;
 
 const PhysicalSectionFormFields: React.FC<PhysicalSectionFormFieldsProps> = ({
   draft,
@@ -71,6 +119,47 @@ const PhysicalSectionFormFields: React.FC<PhysicalSectionFormFieldsProps> = ({
           testIdPrefix="item-physical-edit"
         />
       </div>
+
+      <div className="space-y-3">
+        <span className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
+          <BoxIcon className="size-3.5 shrink-0" aria-hidden="true" />
+          Dimensions & Volume
+        </span>
+        <div className="grid grid-cols-3 gap-2">
+          <TextField
+            label="Width (cm)"
+            type="number"
+            step="0.1"
+            value={draft.dimensionWidth}
+            onChange={(dimensionWidth) => onChange({ ...draft, dimensionWidth })}
+            testId="item-physical-edit-dimension-width"
+          />
+          <TextField
+            label="Height (cm)"
+            type="number"
+            step="0.1"
+            value={draft.dimensionHeight}
+            onChange={(dimensionHeight) => onChange({ ...draft, dimensionHeight })}
+            testId="item-physical-edit-dimension-height"
+          />
+          <TextField
+            label="Depth (cm)"
+            type="number"
+            step="0.1"
+            value={draft.dimensionDepth}
+            onChange={(dimensionDepth) => onChange({ ...draft, dimensionDepth })}
+            testId="item-physical-edit-dimension-depth"
+          />
+        </div>
+        <SelectField
+          label="Compressibility"
+          value={draft.compressibility}
+          onChange={(compressibility) => onChange({ ...draft, compressibility })}
+          options={COMPRESSIBILITY_OPTIONS_WITH_PLACEHOLDER}
+          testId="item-physical-edit-compressibility"
+        />
+      </div>
+
       <TextField
         label={
           <span className="flex items-center gap-1.5">
