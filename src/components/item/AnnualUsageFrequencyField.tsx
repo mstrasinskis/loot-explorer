@@ -21,6 +21,14 @@ const MODES: { value: UsageFrequencyMode; label: string }[] = [
 
 const MAX_IDX = ANNUAL_USAGE_FREQUENCY_OPTIONS.length - 1;
 const MID_IDX = Math.floor(MAX_IDX / 2);
+const MONTHLY_IDX = ANNUAL_USAGE_FREQUENCY_OPTIONS.findIndex((o) => o.label === 'Monthly') || 0;
+
+// Seasonal sliders use a remapped set: Never (0) then Monthly onwards, skipping infrequent options.
+const SEASONAL_OPTIONS = [
+  ANNUAL_USAGE_FREQUENCY_OPTIONS[0], // Never
+  ...ANNUAL_USAGE_FREQUENCY_OPTIONS.slice(MONTHLY_IDX),
+] as typeof ANNUAL_USAGE_FREQUENCY_OPTIONS;
+const SEASONAL_MAX_IDX = SEASONAL_OPTIONS.length - 1;
 
 const optionToIndex = (value: number): number => {
   const idx = ANNUAL_USAGE_FREQUENCY_OPTIONS.findIndex((o) => o.value === value);
@@ -29,6 +37,24 @@ const optionToIndex = (value: number): number => {
 
 const indexToValue = (index: number): AnnualUsageFrequency =>
   ANNUAL_USAGE_FREQUENCY_OPTIONS[index]?.value ?? 0;
+
+const seasonalOptionToIndex = (value: number): number => {
+  const idx = SEASONAL_OPTIONS.findIndex((o) => o.value === value);
+  if (idx >= 0) return idx;
+  // Values between Never and Monthly snap to Monthly (index 1 in seasonal)
+  return value === 0 ? 0 : 1;
+};
+
+const seasonalIndexToValue = (index: number): AnnualUsageFrequency =>
+  SEASONAL_OPTIONS[index]?.value ?? 0;
+
+// Clamp a stored value to the nearest valid seasonal option.
+const clampToSeasonalValue = (value: number): AnnualUsageFrequency => {
+  if (value === 0) return 0 as AnnualUsageFrequency;
+  const globalIdx = optionToIndex(value);
+  if (globalIdx < MONTHLY_IDX) return ANNUAL_USAGE_FREQUENCY_OPTIONS[MONTHLY_IDX]?.value ?? (0 as AnnualUsageFrequency);
+  return value as AnnualUsageFrequency;
+};
 
 type Props = {
   annualUsageFrequency: AnnualUsageFrequency;
@@ -61,11 +87,11 @@ const AnnualUsageFrequencyField: React.FC<Props> = ({
       return;
     }
 
-    // Switching to seasonal: pre-populate months with current stable value
+    // Switching to seasonal: pre-populate months, clamping mid-range values to Monthly
     const months: SeasonalMonths =
       mode === 'seasonal' && usageFrequencyInput.mode === 'seasonal'
-        ? usageFrequencyInput.months
-        : ([...Array(12)].map(() => annualUsageFrequency) as SeasonalMonths);
+        ? (usageFrequencyInput.months.map(clampToSeasonalValue) as SeasonalMonths)
+        : ([...Array(12)].map(() => clampToSeasonalValue(annualUsageFrequency)) as SeasonalMonths);
 
     onChange({
       annualUsageFrequency: calcAnnualFrequencyFromSeasonal(months),
@@ -80,7 +106,7 @@ const AnnualUsageFrequencyField: React.FC<Props> = ({
 
   const handleMonthSlider = (monthIndex: number, sliderIndex: number) => {
     if (usageFrequencyInput.mode !== 'seasonal') return;
-    const monthValue = indexToValue(sliderIndex);
+    const monthValue = seasonalIndexToValue(sliderIndex);
     const newMonths = [...usageFrequencyInput.months] as SeasonalMonths;
     newMonths[monthIndex] = monthValue;
     onChange({
@@ -150,17 +176,17 @@ const AnnualUsageFrequencyField: React.FC<Props> = ({
         <div className="flex flex-col gap-2">
           {MONTHS_SHORT.map((month, i) => {
             const monthValue = usageFrequencyInput.months[i] ?? 0;
-            const monthIndex = optionToIndex(monthValue);
-            const monthLabel = ANNUAL_USAGE_FREQUENCY_OPTIONS[monthIndex]?.label ?? 'Never';
+            const monthSliderIndex = seasonalOptionToIndex(monthValue);
+            const monthLabel = SEASONAL_OPTIONS[monthSliderIndex]?.label ?? 'Never';
             return (
               <div key={month} className="flex items-center gap-2">
                 <span className="w-7 shrink-0 text-xs text-muted-foreground">{month}</span>
                 <div className="flex-1">
                   <Slider
                     min={0}
-                    max={MAX_IDX}
+                    max={SEASONAL_MAX_IDX}
                     step={1}
-                    value={[monthIndex]}
+                    value={[monthSliderIndex]}
                     data-test-id={`${testIdPrefix}-month-${i}-slider`}
                     onValueChange={([index]) => handleMonthSlider(i, index ?? 0)}
                   />
