@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 
 export const BAR_HEIGHT = 28;
 export const BAR_GAP = 4;

@@ -42,6 +42,7 @@ const ItemHighestCostPerUseCard: React.FC<ItemHighestCostPerUseCardProps> = ({
       <div className="flex flex-1 flex-col justify-center gap-2">
         {top.map(({ item, costPerUse }) => (
           <button
+            type="button"
             key={item.id}
             className="flex items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-accent"
             onClick={() => navigate(`/item/${item.id}`)}

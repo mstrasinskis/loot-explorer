@@ -7,9 +7,10 @@ import {
   normalizePurchaseDateInput,
   type PurchaseDateInput,
 } from './itemPurchaseDate';
-import { type ItemCategory } from './itemCategory';
+import type { ItemCategory } from './itemCategory';
 import { normalizeUsageFrequencyInput, type UsageFrequencyInput } from './usageFrequencyInput';
 import type { ItemVolumeEstimate } from './itemVolumeEstimate';
+import type { ItemOrientation } from './itemOrientation';
 
 export interface Item {
   id: string;
@@ -36,6 +37,7 @@ export interface Item {
   category: ItemCategory;
   weight?: number;
   volumeEstimate?: ItemVolumeEstimate;
+  orientation?: ItemOrientation;
   thumbnail?: string;
   detected: ItemDetectedFields;
 }
@@ -51,7 +53,8 @@ type ItemDetectedFieldKeys =
   | 'color'
   | 'material'
   | 'weight'
-  | 'category';
+  | 'category'
+  | 'orientation';
 
 export type ItemDetectedFields = Pick<Item, ItemDetectedFieldKeys>;
 
@@ -220,6 +223,12 @@ db.version(14)
   });
 
 db.version(15).stores({
+  items: 'id, name, creationTime, owner',
+  itemPhotos: 'itemId, updatedAt',
+  'ai-requests': '++id, timestamp, type',
+});
+
+db.version(16).stores({
   items: 'id, name, creationTime, owner',
   itemPhotos: 'itemId, updatedAt',
   'ai-requests': '++id, timestamp, type',

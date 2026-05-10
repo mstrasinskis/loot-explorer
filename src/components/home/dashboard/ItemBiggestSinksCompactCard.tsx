@@ -46,6 +46,7 @@ const ItemBiggestSinksCompactCard: React.FC<ItemBiggestSinksCompactCardProps> = 
       <div className="flex flex-1 flex-col justify-center gap-2">
         {top.map(({ item, totalSpent }) => (
           <button
+            type="button"
             key={item.id}
             className="flex items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-accent"
             onClick={() => navigate(`/item/${item.id}`)}

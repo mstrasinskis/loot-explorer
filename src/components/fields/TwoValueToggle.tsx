@@ -23,13 +23,12 @@ export const TwoValueToggle = <TValue extends FieldValue | boolean>({
 }: TwoValueToggleProps<TValue>) => (
   <FieldShell {...baseProps} invalid={invalid} labelMode="legend">
     {({ descriptionId, errorId }) => (
-      <div
-        role="group"
+      <fieldset
         aria-label={ariaLabel}
         aria-invalid={invalid || undefined}
         aria-describedby={getDescribedBy(descriptionId, errorId)}
         data-test-id={testId}
-        className="flex flex-wrap gap-2"
+        className="m-0 flex flex-wrap gap-2 border-0 p-0"
       >
         {options.map((option) => {
           const isActive = Object.is(option.value, value);
@@ -52,7 +51,7 @@ export const TwoValueToggle = <TValue extends FieldValue | boolean>({
             </Button>
           );
         })}
-      </div>
+      </fieldset>
     )}
   </FieldShell>
 );

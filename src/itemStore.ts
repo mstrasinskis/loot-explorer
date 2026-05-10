@@ -14,12 +14,9 @@ import {
   normalizeStoredIn,
 } from './itemStorageLocation';
 import { normalizeItemVolumeEstimate } from './itemVolumeEstimate';
+import { normalizeItemOrientation } from './itemOrientation';
 
 const normalizePhoto = (photo: string): string => photo.trim();
-
-type ItemWriteInput = Omit<Item, 'detected'> & {
-  detected?: ItemDetectedFields;
-};
 
 type CompleteItemInput = Omit<Item, 'detected'> & {
   detected: ItemDetectedFields;
@@ -35,6 +32,7 @@ export const createDetectedSnapshot = (item: Omit<Item, 'detected'>): ItemDetect
   material: item.material,
   weight: item.weight,
   category: item.category,
+  orientation: normalizeItemOrientation(item.orientation),
 });
 
 const normalizeItem = (item: CompleteItemInput): Item => {
@@ -63,6 +61,7 @@ const normalizeItem = (item: CompleteItemInput): Item => {
     isContainer: normalizeIsContainer(item.isContainer),
     category: normalizeItemCategory(item.category),
     volumeEstimate: normalizeItemVolumeEstimate(item.volumeEstimate),
+    orientation: normalizeItemOrientation(item.orientation),
   };
 };
 
@@ -139,7 +138,7 @@ export const getAllItemPhotos = async (): Promise<ItemPhoto[]> => {
   return Promise.all(photoRecords.map((photoRecord) => ensureItemPhotoThumbnail(photoRecord)));
 };
 
-export const saveItemWithPhoto = async (item: ItemWriteInput, photo: string): Promise<void> => {
+export const saveItemWithPhoto = async (item: Item, photo: string): Promise<void> => {
   const normalizedPhoto = normalizePhoto(photo);
   const thumbnail = normalizedPhoto === '' ? undefined : await createThumbnail(normalizedPhoto);
 

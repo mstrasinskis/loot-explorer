@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { getItemColorSwatchDisplayStyle, normalizeItemColor } from '../../itemColor';
 
 interface ColorSwatchProps {
@@ -15,7 +15,6 @@ const ColorSwatch: React.FC<ColorSwatchProps> = ({ color, className = 'h-4 w-4',
     <span
       data-test-id={testId}
       title={normalizedColor}
-      aria-label={normalizedColor}
       className={`color-swatch inline-block rounded-full border ${className}`}
       style={swatchStyle}
     >

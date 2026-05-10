@@ -37,7 +37,8 @@ import { Button } from '../../ui/button';
 import { Card, CardContent } from '../../ui/card';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui/tooltip';
 
-const fmtNum = (n: number): string => (n % 1 === 0 ? n.toString() : parseFloat(n.toFixed(1)).toString());
+const fmtNum = (n: number): string =>
+  n % 1 === 0 ? n.toString() : parseFloat(n.toFixed(1)).toString();
 
 const VolumeEstimateDisplay: React.FC<{ estimate: ItemVolumeEstimate }> = ({ estimate }) => {
   const { dimensionsCm: d, compressibility } = estimate;

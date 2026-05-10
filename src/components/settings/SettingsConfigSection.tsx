@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { useUserStore } from '../../store';
 import { SelectField } from '../fields/SelectField';
 

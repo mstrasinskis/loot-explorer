@@ -47,6 +47,7 @@ const ItemAgeSpanCard: React.FC<ItemAgeSpanCardProps> = ({ items, photoByItemId 
       {/* Avatars on the same row as the line so the line is vertically centered on them */}
       <div className="flex items-center gap-3">
         <button
+          type="button"
           className="cursor-pointer shrink-0 rounded-full transition-opacity hover:opacity-80"
           onClick={() => navigate(`/item/${oldest.id}`)}
         >
@@ -63,6 +64,7 @@ const ItemAgeSpanCard: React.FC<ItemAgeSpanCardProps> = ({ items, photoByItemId 
         </div>
 
         <button
+          type="button"
           className="cursor-pointer shrink-0 rounded-full transition-opacity hover:opacity-80"
           onClick={() => navigate(`/item/${newest.id}`)}
         >

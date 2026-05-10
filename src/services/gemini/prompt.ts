@@ -1,9 +1,9 @@
-import { ITEM_CATEGORIES } from "../../itemCategory";
-import { GEMINI_COLOR_VALUES } from "./constants";
+import { ITEM_CATEGORIES } from '../../itemCategory';
+import { GEMINI_COLOR_VALUES } from './constants';
 
 const CATEGORY_PROMPT_LIST = ITEM_CATEGORIES.map(
   (c) => `  - "${c.key}" (${c.label}): ${c.prompt}`,
-).join("\n");
+).join('\n');
 
 export const buildGeminiPrompt = (): string => {
   return `You are a precise object detection assistant for collecting user belongings.
@@ -45,6 +45,7 @@ For each item, provide exactly:
     - L = two-handed lift (microwave, chair, guitar, suitcase, bike). Minimum weight 1.5kg.
     - XL = furniture/oversized (sofa, fridge, motorbike). Minimum weight 5kg.
 - purchasePrice: Estimate the approximate purchase price of the item in USD (number).
+- orientation: The orientation of the item based on its longest visible axis. Choose one: "horizontal" (longest axis runs left-right), "vertical" (longest axis runs top-bottom), "diagonal-forward" (longest axis runs bottom-left to top-right), "diagonal-backward" (longest axis runs top-left to bottom-right), "neutral" (no clear dominant axis — e.g. spherical, cubic, or overhead view).
 - volume_estimate: Physical dimensions and packing volume for moving or storage planning:
     - dimensions_cm: Estimated real-world { width, height, depth } in centimeters, calibrated against the size reference if anchored.
     - compressibility: How compressible the item is. Choose one: "high" (clothing, bedding, sleeping bags), "medium" (soft bags, plush items, stuffed goods), "none" (rigid items: electronics, furniture, appliances).

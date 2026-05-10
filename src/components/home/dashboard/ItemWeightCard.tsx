@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { WeightTilde, WashingMachine } from 'lucide-react';
 import { DashboardValue, DashboardLabel, DashboardSubValue } from './DashboardText';
 

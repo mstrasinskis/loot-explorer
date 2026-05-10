@@ -37,7 +37,12 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
   const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);
 
   return (
-    <div onClick={() => onOpen(item.id)} data-test-id={`item-card-${item.id}`}>
+    <button
+      type="button"
+      className="block w-full cursor-pointer text-left"
+      onClick={() => onOpen(item.id)}
+      data-test-id={`item-card-${item.id}`}
+    >
       {isCompactHomeView && <ItemAvatar item={item} photo={itemPhoto} />}
       {!isCompactHomeView && (
         <Card className="relative">
@@ -128,7 +133,7 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
           </CardFooter>
         </Card>
       )}
-    </div>
+    </button>
   );
 };
 

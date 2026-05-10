@@ -109,6 +109,7 @@ const CapturePreview: React.FC = () => {
     );
   }, [existingItems, existingPhotoByItemId, pendingItems]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: performAnalysis is an inline function guarded by hasStartedAnalysis ref
   useEffect(() => {
     if (photoPreview && sourcePhoto && !hasStartedAnalysis.current) {
       hasStartedAnalysis.current = true;
@@ -172,7 +173,7 @@ const CapturePreview: React.FC = () => {
     );
   };
 
-  const openEditor = (item: PendingItem) => {
+  const _openEditor = (item: PendingItem) => {
     const nextFormData = toEditingFormData(item);
     setEditingItemId(item.id);
     setEditingFormData(nextFormData);
@@ -273,11 +274,15 @@ const CapturePreview: React.FC = () => {
             color: item.color,
             material: item.material,
             weight: item.weight,
+            orientation: item.orientation,
             purchaseDate: item.purchaseDate,
             purchaseDateInput: item.purchaseDateInput,
             purchasePrice: item.isPresent ? 0 : item.purchasePrice || 0,
             annualUpkeep: item.annualUpkeep,
             annualUsageFrequency: item.annualUsageFrequency,
+            usageFrequencyInput: item.usageFrequencyInput,
+            category: item.category,
+            volumeEstimate: item.volumeEstimate,
             storedIn: item.storedIn,
             isContainer: item.isContainer,
             isPresent: item.isPresent === true,

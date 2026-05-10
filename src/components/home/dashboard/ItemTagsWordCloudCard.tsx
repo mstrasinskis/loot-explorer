@@ -4,7 +4,6 @@ import { Text } from '@visx/text';
 import { scaleLog } from '@visx/scale';
 import type { Item } from '../../../db';
 import { normalizeItemColor, ITEM_COLOR_HEX } from '../../../itemColor';
-import { DashboardLabel } from './DashboardText';
 
 const FALLBACK_WIDTH = 268;
 const FALLBACK_HEIGHT = 210;
@@ -81,7 +80,7 @@ const ItemTagsWordCloudCard: React.FC<ItemTagsWordCloudCardProps> = ({ items }) 
   return (
     <div className="flex h-full w-full flex-col rounded-2xl border border-border bg-card p-4 shadow-sm select-none">
       <div ref={sizerRef} className="relative flex-1 min-h-0 overflow-hidden">
-        <svg width={size.width} height={size.height}>
+        <svg aria-hidden="true" width={size.width} height={size.height}>
           <Wordcloud
             words={words}
             width={size.width}

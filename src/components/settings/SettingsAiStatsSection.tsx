@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import type React from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { db, type AiRequestMeta } from '../../db';
 import { formatTokenCount } from '../../utils/formatUtils';
 import { formatCurrencty } from '../../utils/aiUtils';
@@ -42,7 +43,7 @@ const getRequestTokens = (tokens: AiRequestMeta['tokens']): number => {
   return prompt + cached + output;
 };
 
-const SettingsAiStatsSection: React.FC<SettingsAiStatsSectionProps> = ({ refreshSignal }) => {
+const SettingsAiStatsSection: React.FC<SettingsAiStatsSectionProps> = (_props) => {
   const { secretKey, recognitionModel, setSecretKey, setRecognitionModel } = useUserStore();
   const [aiStats, setAiStats] = useState<AiStats>({
     fromTimestamp: null,
@@ -95,7 +96,7 @@ const SettingsAiStatsSection: React.FC<SettingsAiStatsSectionProps> = ({ refresh
 
   useEffect(() => {
     void refreshAiStats();
-  }, [refreshAiStats, refreshSignal]);
+  }, [refreshAiStats]);
 
   const averageRequestTokens =
     aiStats.requestsCount > 0 ? aiStats.totalTokens / aiStats.requestsCount : 0;

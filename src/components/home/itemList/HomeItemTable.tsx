@@ -80,6 +80,7 @@ function SortableHead({ sortKey, current, dir, onSort, children, className }: So
   return (
     <TableHead className={className}>
       <button
+        type="button"
         className="flex items-center gap-1 whitespace-nowrap hover:text-foreground transition-colors"
         onClick={() => onSort(sortKey)}
       >
@@ -107,6 +108,7 @@ function CopyCell({ item }: { item: Item }) {
   return (
     <TableCell onClick={(e) => e.stopPropagation()}>
       <button
+        type="button"
         onClick={handleCopy}
         className="flex items-center gap-1 rounded px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
         title="Copy as JSON"

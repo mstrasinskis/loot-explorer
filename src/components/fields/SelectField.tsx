@@ -62,7 +62,7 @@ export const SelectField = <TValue extends FieldValue>({
           <SelectContent>
             {options.map((option, index) => (
               <SelectItem
-                key={`${String(option.value)}-${index}`}
+                key={String(option.value)}
                 value={getItemValue(index)}
                 data-option-value={String(option.value)}
                 disabled={option.disabled}

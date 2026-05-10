@@ -106,7 +106,7 @@ const HomeItemList: React.FC = () => {
               <MagnifyingGlassIcon className="size-5" aria-hidden="true" />
               <AlertTitle>
                 <span className="flex flex-wrap items-center gap-1.5">
-                  {searchQuery.split(',').flatMap((commaPart, commaIdx) => {
+                  {searchQuery.split(',').flatMap((commaPart) => {
                     const trimmedCommaPart = commaPart.trim();
                     if (!trimmedCommaPart) return [] as React.ReactNode[];
                     const nodes: React.ReactNode[] = [];
@@ -118,7 +118,7 @@ const HomeItemList: React.FC = () => {
                         if (andIdx > 0) {
                           nodes.push(
                             <span
-                              key={`and-${commaIdx}-${andIdx}`}
+                              key={`${trimmedCommaPart}-sep-${term}`}
                               className="text-xs font-medium text-muted-foreground"
                             >
                               &amp;
@@ -130,7 +130,7 @@ const HomeItemList: React.FC = () => {
                           if (categoryKey)
                             nodes.push(
                               <ItemCategoryChip
-                                key={`chip-${commaIdx}-${andIdx}`}
+                                key={`${trimmedCommaPart}-chip-${term}`}
                                 category={normalizeItemCategory(categoryKey)}
                               />,
                             );
@@ -140,7 +140,7 @@ const HomeItemList: React.FC = () => {
                             if (ITEM_COLORS.includes(atValue as ItemColor)) {
                               nodes.push(
                                 <span
-                                  key={`chip-${commaIdx}-${andIdx}`}
+                                  key={`${trimmedCommaPart}-chip-${term}`}
                                   className="flex items-center gap-1 rounded-full border border-border bg-secondary px-2 py-0.5 text-xs font-medium"
                                 >
                                   <ColorSwatch
@@ -156,14 +156,14 @@ const HomeItemList: React.FC = () => {
                               )
                             ) {
                               nodes.push(
-                                <Badge key={`chip-${commaIdx}-${andIdx}`} variant="secondary">
+                                <Badge key={`${trimmedCommaPart}-chip-${term}`} variant="secondary">
                                   {atValue.toUpperCase()}
                                 </Badge>,
                               );
                             } else {
                               nodes.push(
                                 <Badge
-                                  key={`chip-${commaIdx}-${andIdx}`}
+                                  key={`${trimmedCommaPart}-chip-${term}`}
                                   variant="secondary"
                                   className="capitalize"
                                 >
@@ -174,13 +174,13 @@ const HomeItemList: React.FC = () => {
                           }
                         } else if (term.startsWith('-') && term.length > 1) {
                           nodes.push(
-                            <Badge key={`chip-${commaIdx}-${andIdx}`} variant="destructive">
+                            <Badge key={`${trimmedCommaPart}-chip-${term}`} variant="destructive">
                               {term}
                             </Badge>,
                           );
                         } else {
                           nodes.push(
-                            <span key={`chip-${commaIdx}-${andIdx}`} className="text-sm">
+                            <span key={`${trimmedCommaPart}-chip-${term}`} className="text-sm">
                               "{term}"
                             </span>,
                           );

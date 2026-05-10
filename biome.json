@@ -12,7 +12,7 @@
     "lineWidth": 100
   },
   "files": {
-    "includes": ["**", "!src/assets/fonts/**/*.css"]
+    "includes": ["**", "!src/assets/fonts", "!src/components/ui"]
   },
   "css": {
     "parser": {

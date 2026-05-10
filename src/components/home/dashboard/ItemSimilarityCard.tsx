@@ -53,13 +53,13 @@ const ItemSimilarityCard: React.FC<ItemSimilarityCardProps> = ({ items, photoByI
     <div className="flex h-full w-full flex-col rounded-2xl border border-border bg-card shadow-sm">
       {/* Header with nav */}
       <div className="flex items-center justify-between px-2 pt-3 pb-1">
-        <button onClick={prev} className={NAV_BUTTON_CLASS}>
+        <button type="button" onClick={prev} className={NAV_BUTTON_CLASS}>
           <ChevronLeft className="size-4" />
         </button>
         <DashboardLabel className="mt-0">
           Similar Items {safeIndex + 1} / {groups.length}
         </DashboardLabel>
-        <button onClick={next} className={NAV_BUTTON_CLASS}>
+        <button type="button" onClick={next} className={NAV_BUTTON_CLASS}>
           <ChevronRight className="size-4" />
         </button>
       </div>
@@ -72,6 +72,7 @@ const ItemSimilarityCard: React.FC<ItemSimilarityCardProps> = ({ items, photoByI
               <Tooltip key={item.id}>
                 <TooltipTrigger asChild>
                   <button
+                    type="button"
                     className="cursor-pointer rounded-full transition-opacity hover:opacity-80"
                     onClick={() => navigate(`/item/${item.id}`)}
                   >

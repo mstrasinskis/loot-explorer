@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { Van } from 'lucide-react';
 import { AspectRatio } from '../../ui/aspect-ratio';
 import { DashboardValue, DashboardLabel } from './DashboardText';

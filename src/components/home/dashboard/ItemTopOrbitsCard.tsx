@@ -69,7 +69,7 @@ const MODES: Record<Mode, ModeConfig> = {
     label: 'By Weight',
     icon: Weight,
     getScore: (item) => (item.weight != null && item.weight > 0 ? item.weight : null),
-    formatValue: (item) => `${item.weight!.toFixed(1)} kg`,
+    formatValue: (item) => `${item.weight?.toFixed(1)} kg`,
   },
   size: {
     label: 'By Size',
@@ -160,11 +160,11 @@ const ItemTopOrbitsCard: React.FC<ItemTopOrbitsCardProps> = ({ items, photoByIte
 
       {/* Mode nav */}
       <div className="flex items-center justify-between px-2 pb-1 pt-3">
-        <button onClick={prev} className={NAV_BUTTON_CLASS}>
+        <button type="button" onClick={prev} className={NAV_BUTTON_CLASS}>
           <ChevronLeft className="size-4" />
         </button>
         <span className="text-xs font-medium text-muted-foreground">{mode.label}</span>
-        <button onClick={next} className={NAV_BUTTON_CLASS}>
+        <button type="button" onClick={next} className={NAV_BUTTON_CLASS}>
           <ChevronRight className="size-4" />
         </button>
       </div>
@@ -176,7 +176,7 @@ const ItemTopOrbitsCard: React.FC<ItemTopOrbitsCardProps> = ({ items, photoByIte
           className="pointer-events-none absolute inset-0"
           width={AREA_W}
           height={AREA_H}
-          aria-hidden
+          aria-hidden="true"
         >
           {orbits.map((o) => (
             <circle
@@ -263,8 +263,9 @@ const ItemTopOrbitsCard: React.FC<ItemTopOrbitsCardProps> = ({ items, photoByIte
                       >
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <div
-                              className="cursor-pointer"
+                            <button
+                              type="button"
+                              className="cursor-pointer rounded-full"
                               onClick={() => navigate(`/item/${item.id}`)}
                             >
                               <ItemAvatar
@@ -272,7 +273,7 @@ const ItemTopOrbitsCard: React.FC<ItemTopOrbitsCardProps> = ({ items, photoByIte
                                 photo={photoByItemId?.get(item.id)}
                                 size={avatarSize}
                               />
-                            </div>
+                            </button>
                           </TooltipTrigger>
                           <TooltipContent side="top">
                             <span className="font-medium">{item.name}</span>

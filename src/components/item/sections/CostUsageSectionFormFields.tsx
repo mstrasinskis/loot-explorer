@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import type { Item } from '../../../db';
 import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
 import {

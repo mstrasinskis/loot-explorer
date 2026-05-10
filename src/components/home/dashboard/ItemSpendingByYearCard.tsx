@@ -70,6 +70,7 @@ const ItemSpendingByYearCard: React.FC<ItemSpendingByYearCardProps> = ({
     <div className="relative w-[300px] rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div className="mb-1 flex items-center justify-between">
         <button
+          type="button"
           className="rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30"
           disabled={start <= 0}
           onClick={() => setWindowStart(Math.max(0, start - 1))}
@@ -78,6 +79,7 @@ const ItemSpendingByYearCard: React.FC<ItemSpendingByYearCardProps> = ({
         </button>
         <DashboardLabel className="mt-0">Spending by Year</DashboardLabel>
         <button
+          type="button"
           className="rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground disabled:opacity-30"
           disabled={start >= maxStart}
           onClick={() => setWindowStart(Math.min(maxStart, start + 1))}
@@ -85,7 +87,13 @@ const ItemSpendingByYearCard: React.FC<ItemSpendingByYearCardProps> = ({
           <ChevronRightIcon className="size-4" />
         </button>
       </div>
-      <svg ref={svgRef} width={WIDTH} height={HEIGHT} onMouseLeave={() => setTooltip(null)}>
+      <svg
+        ref={svgRef}
+        width={WIDTH}
+        height={HEIGHT}
+        aria-hidden="true"
+        onMouseLeave={() => setTooltip(null)}
+      >
         <Group left={MARGIN.left} top={MARGIN.top}>
           <AxisLeft
             scale={yScale}
@@ -121,7 +129,7 @@ const ItemSpendingByYearCard: React.FC<ItemSpendingByYearCardProps> = ({
                 fill={BAR_COLOR}
                 rx={2}
                 onMouseEnter={(e) => {
-                  const cardRect = svgRef.current!.closest('.relative')!.getBoundingClientRect();
+                  const cardRect = svgRef.current?.closest('.relative')?.getBoundingClientRect();
                   setTooltip({
                     total: entry.total,
                     topItem: entry.topItem,

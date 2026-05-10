@@ -52,8 +52,8 @@ const ItemTagChordCard: React.FC<ItemTagChordCardProps> = ({ items }) => {
       const itemTags = (item.tags ?? []).filter((t) => idx.has(t));
       for (let i = 0; i < itemTags.length; i++) {
         for (let j = i + 1; j < itemTags.length; j++) {
-          const a = idx.get(itemTags[i])!;
-          const b = idx.get(itemTags[j])!;
+          const a = idx.get(itemTags[i]) ?? 0;
+          const b = idx.get(itemTags[j]) ?? 0;
           matrix[a][b] += 1;
           matrix[b][a] += 1;
         }
@@ -78,7 +78,13 @@ const ItemTagChordCard: React.FC<ItemTagChordCardProps> = ({ items }) => {
   return (
     <div className="relative w-[300px] rounded-2xl border border-border bg-card p-4 shadow-sm select-none">
       <DashboardLabel className="mt-0 mb-1 block text-center">Tag Relations</DashboardLabel>
-      <svg ref={svgRef} width={SIZE} height={SIZE} onMouseLeave={() => setTooltip(null)}>
+      <svg
+        ref={svgRef}
+        width={SIZE}
+        height={SIZE}
+        aria-hidden="true"
+        onMouseLeave={() => setTooltip(null)}
+      >
         <Group top={cy} left={cx}>
           <Chord matrix={matrix} padAngle={0.04} sortSubgroups={(a, b) => b.value - a.value}>
             {({ chords }) => (
@@ -119,17 +125,17 @@ const ItemTagChordCard: React.FC<ItemTagChordCardProps> = ({ items }) => {
                     </text>
                   );
                 })}
-                {chords.map((chord, i) => (
+                {chords.map((chord) => (
                   <Ribbon
-                    key={i}
+                    key={`${chord.source.index}-${chord.target.index}`}
                     chord={chord}
                     radius={INNER_RADIUS}
                     fill={tagColor(tags[chord.source.index])}
                     opacity={0.35}
                     onMouseEnter={(e) => {
-                      const cardRect = svgRef
-                        .current!.closest('.relative')!
-                        .getBoundingClientRect();
+                      const cardRect = svgRef.current
+                        ?.closest('.relative')
+                        ?.getBoundingClientRect();
                       setTooltip({
                         from: tags[chord.source.index],
                         to: tags[chord.target.index],

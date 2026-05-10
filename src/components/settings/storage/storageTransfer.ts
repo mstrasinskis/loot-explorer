@@ -8,6 +8,7 @@ import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from '../../..
 import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
 import { normalizeIsContainer, normalizeStoredIn } from '../../../itemStorageLocation';
 import { normalizeItemVolumeEstimate } from '../../../itemVolumeEstimate';
+import { normalizeItemOrientation } from '../../../itemOrientation';
 
 const ITEM_SIZE_SET: ReadonlySet<string> = new Set(ITEM_SIZES);
 const utf8Encoder = new TextEncoder();
@@ -235,6 +236,7 @@ const normalizeImportedItems = (importedTables: Record<string, unknown[]>): Item
         isContainer: normalizeIsContainer(item.isContainer),
         weight: typeof item.weight === 'number' ? item.weight : undefined,
         volumeEstimate: normalizeItemVolumeEstimate(item.volumeEstimate),
+        orientation: normalizeItemOrientation(item.orientation),
         thumbnail: typeof item.thumbnail === 'string' ? item.thumbnail : undefined,
         detected,
       },

@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import type React from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   buildUsageBarText,
   clampPercent,
@@ -17,7 +18,6 @@ type SettingsStorageSectionProps = {
 };
 
 const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
-  refreshSignal,
   onImportCompleted,
   onBusyChange,
 }) => {
@@ -45,7 +45,7 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
 
   useEffect(() => {
     void refreshDbStats();
-  }, [refreshDbStats, refreshSignal]);
+  }, [refreshDbStats]);
 
   useEffect(() => {
     onBusyChange?.(isExporting || isImporting);

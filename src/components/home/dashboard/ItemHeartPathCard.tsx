@@ -97,13 +97,13 @@ const ItemHeartPathCard: React.FC<ItemHeartPathCardProps> = ({ items, photoByIte
     computePoints(count);
     setAnimKey((k) => k + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [iconIndex]);
+  }, [computePoints, count]);
 
   // Count change: recompute only
   React.useEffect(() => {
     computePoints(count);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count]);
+  }, [count, computePoints]);
 
   const { label, icon: CurrentIcon } = ICONS[iconIndex];
   const prev = () => setIconIndex((i) => (i - 1 + ICONS.length) % ICONS.length);
@@ -121,6 +121,7 @@ const ItemHeartPathCard: React.FC<ItemHeartPathCardProps> = ({ items, photoByIte
       {/* Icon nav */}
       <div className="flex items-center justify-between px-2 pb-1 pt-3">
         <button
+          type="button"
           onClick={prev}
           className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
@@ -128,6 +129,7 @@ const ItemHeartPathCard: React.FC<ItemHeartPathCardProps> = ({ items, photoByIte
         </button>
         <span className="text-xs font-medium text-muted-foreground">{label}</span>
         <button
+          type="button"
           onClick={next}
           className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >

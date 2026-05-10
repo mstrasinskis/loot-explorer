@@ -37,13 +37,13 @@ const ItemDeclutterCard: React.FC<ItemDeclutterCardProps> = ({ items, photoByIte
     <div className="flex h-full w-full flex-col rounded-2xl border border-border bg-card shadow-sm">
       {/* Header with nav */}
       <div className="flex items-center justify-between px-2 pt-3 pb-1">
-        <button onClick={prev} className={NAV_BUTTON_CLASS}>
+        <button type="button" onClick={prev} className={NAV_BUTTON_CLASS}>
           <ChevronLeft className="size-4" />
         </button>
         <DashboardLabel className="mt-0">
           Declutter {safeIndex + 1} / {candidates.length}
         </DashboardLabel>
-        <button onClick={next} className={NAV_BUTTON_CLASS}>
+        <button type="button" onClick={next} className={NAV_BUTTON_CLASS}>
           <ChevronRight className="size-4" />
         </button>
       </div>
@@ -51,6 +51,7 @@ const ItemDeclutterCard: React.FC<ItemDeclutterCardProps> = ({ items, photoByIte
       {/* Item centered */}
       <div className="flex flex-1 items-center justify-center gap-3 px-4 py-5">
         <button
+          type="button"
           className="cursor-pointer shrink-0 rounded-full transition-opacity hover:opacity-80"
           onClick={() => navigate(`/item/${item.id}`)}
         >

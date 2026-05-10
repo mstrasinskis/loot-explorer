@@ -52,7 +52,7 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({ items, photoByItemId 
 
     const leaves: Leaf[] = validItems.map((item) => {
       const w = item.weight ?? 0;
-      const { min, max } = weightRangeBySize.get(item.size)!;
+      const { min, max } = weightRangeBySize.get(item.size) ?? { min: 0, max: 0 };
       const opacity = max === min ? 0.9 : 0.4 + (0.5 * (w - min)) / (max - min);
       return {
         item,
@@ -79,6 +79,7 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({ items, photoByItemId 
         <svg
           width={size.width}
           height={size.height}
+          aria-hidden="true"
           className="overflow-hidden rounded-lg"
           onMouseLeave={() => setTooltip(null)}
         >
@@ -96,6 +97,7 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({ items, photoByItemId 
                 const nodeWidth = node.x1 - node.x0;
                 const nodeHeight = node.y1 - node.y0;
                 return (
+                  // biome-ignore lint/a11y/useSemanticElements: SVG rect cannot be replaced by button
                   <rect
                     key={d.item.id}
                     x={node.x0}
@@ -105,10 +107,15 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({ items, photoByItemId 
                     fill={d.color}
                     opacity={d.opacity}
                     rx={5}
+                    role="button"
+                    tabIndex={0}
                     style={{ cursor: 'pointer' }}
                     onClick={() => navigate(`/item/${d.item.id}`)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') navigate(`/item/${d.item.id}`);
+                    }}
                     onMouseEnter={(e) => {
-                      const cardRect = cardRef.current!.getBoundingClientRect();
+                      const cardRect = cardRef.current?.getBoundingClientRect();
                       setTooltip({
                         item: d.item,
                         x: e.clientX - cardRect.left,

@@ -52,6 +52,7 @@ const HomeSortControls: React.FC<HomeSortControlsProps> = ({
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
+          aria-hidden="true"
           className="h-4 w-4"
         >
           {sortDirection === 'asc' ? (

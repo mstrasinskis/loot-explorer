@@ -68,5 +68,4 @@ test.describe('escape back navigation', () => {
     await expect(page).toHaveURL('/');
     await expect(page.getByTestId(/item-name-/).filter({ hasText: itemName })).toHaveCount(1);
   });
-
 });

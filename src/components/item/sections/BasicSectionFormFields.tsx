@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import type { Item } from '../../../db';
 import { normalizeItemCategory, type ItemCategory } from '../../../itemCategory';
 import { CATEGORY_SELECT_OPTIONS_WITH_ICONS } from '../ItemCategoryChip';

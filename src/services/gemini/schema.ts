@@ -1,16 +1,14 @@
 import { ITEM_CATEGORIES } from '../../itemCategory';
 import { GEMINI_COLOR_VALUES, GEMINI_MATERIAL_VALUES, GEMINI_SIZE_VALUES } from './constants';
+import { ITEM_ORIENTATIONS } from '../../itemOrientation';
 
 const GEMINI_CATEGORY_VALUES = ITEM_CATEGORIES.map((c) => c.key);
+const GEMINI_ORIENTATION_VALUES = [...ITEM_ORIENTATIONS];
 
 const VOLUME_ESTIMATE_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: [
-    'dimensions_cm',
-    'compressibility',
-    'confidence',
-  ],
+  required: ['dimensions_cm', 'compressibility', 'confidence'],
   properties: {
     dimensions_cm: {
       type: 'object',
@@ -58,6 +56,7 @@ export const GEMINI_RESPONSE_JSON_SCHEMA = {
           'size',
           'purchasePrice',
           'volume_estimate',
+          'orientation',
         ],
         properties: {
           box_2d: {
@@ -81,6 +80,7 @@ export const GEMINI_RESPONSE_JSON_SCHEMA = {
           weight: { type: 'number' },
           purchasePrice: { type: 'number' },
           volume_estimate: VOLUME_ESTIMATE_SCHEMA,
+          orientation: { type: 'string', enum: GEMINI_ORIENTATION_VALUES },
         },
       },
     },

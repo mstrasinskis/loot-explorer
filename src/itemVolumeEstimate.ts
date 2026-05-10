@@ -35,9 +35,7 @@ export const normalizeItemVolumeEstimate = (value: unknown): ItemVolumeEstimate 
   if (!compressibilityValues.includes(v.compressibility as VolumeCompressibility)) return undefined;
 
   const confidence =
-    typeof v.confidence === 'number' && v.confidence >= 0 && v.confidence <= 1
-      ? v.confidence
-      : 0.5;
+    typeof v.confidence === 'number' && v.confidence >= 0 && v.confidence <= 1 ? v.confidence : 0.5;
 
   return {
     dimensionsCm: { width, height, depth },

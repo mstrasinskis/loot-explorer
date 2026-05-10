@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import PurchaseDateModeSwitch from './PurchaseDateModeSwitch';
 import {
   DEFAULT_OWNED_FOR_PRESET,

@@ -91,6 +91,7 @@ const ItemRadialSpendCard: React.FC<ItemRadialSpendCardProps> = ({ items }) => {
       <div className="mb-1 flex items-center gap-2">
         {selectedYear !== null && (
           <button
+            type="button"
             className="rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
             onClick={() => {
               setSelectedYear(null);
@@ -107,6 +108,7 @@ const ItemRadialSpendCard: React.FC<ItemRadialSpendCardProps> = ({ items }) => {
       </div>
       <div className="flex flex-1 items-center justify-center min-h-0">
         <svg
+          aria-hidden="true"
           width="100%"
           height="100%"
           viewBox={`0 0 ${VIEWBOX} ${VIEWBOX}`}
@@ -148,7 +150,7 @@ const ItemRadialSpendCard: React.FC<ItemRadialSpendCardProps> = ({ items }) => {
                     }}
                     onMouseEnter={(e) => {
                       if (entry.total === 0) return;
-                      const cardRect = cardRef.current!.getBoundingClientRect();
+                      const cardRect = cardRef.current?.getBoundingClientRect();
                       setTooltip({
                         label: entry.label,
                         total: entry.total,

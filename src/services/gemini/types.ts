@@ -1,6 +1,7 @@
 import type { ItemColor } from '../../itemColor';
 import type { ItemCategory } from '../../itemCategory';
 import type { ItemVolumeEstimate } from '../../itemVolumeEstimate';
+import type { ItemOrientation } from '../../itemOrientation';
 
 export type { ItemVolumeEstimate };
 
@@ -35,6 +36,7 @@ export interface GeminiDetectedItem {
   weight: number;
   purchasePrice: number;
   volumeEstimate?: ItemVolumeEstimate;
+  orientation?: ItemOrientation;
 }
 
 export interface GeminiResponse {

@@ -10,7 +10,7 @@ import { BoxIcon } from 'lucide-react';
 import { normalizeAnnualUsageFrequency } from '../../annualUsageFrequency';
 import { deriveUsageFrequencyInput } from '../../usageFrequencyInput';
 import AnnualUsageFrequencyField from './AnnualUsageFrequencyField';
-import { type ItemFormData } from './itemFormSchema';
+import type { ItemFormData } from './itemFormSchema';
 import ItemSizeRadioGroup from './ItemSizeRadioGroup';
 import ItemMaterialSelectField from './ItemMaterialSelectField';
 import ColorDotSelector from './ColorDotSelector';
@@ -23,6 +23,7 @@ import {
   VOLUME_COMPRESSIBILITY_OPTIONS,
   type VolumeCompressibility,
 } from '../../itemVolumeEstimate';
+import { ITEM_ORIENTATION_OPTIONS } from '../../itemOrientation';
 
 import { CheckboxField } from '../fields/CheckboxField';
 import { SelectField } from '../fields/SelectField';
@@ -332,6 +333,13 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
             testId={`${testIdPrefix}-dimension-depth`}
           />
         </div>
+        <SelectField
+          label="Orientation"
+          value={formData.orientation}
+          onChange={(orientation) => onChange({ orientation })}
+          options={ITEM_ORIENTATION_OPTIONS}
+          testId={`${testIdPrefix}-orientation`}
+        />
         <SelectField
           label="Compressibility"
           value={formData.compressibility}

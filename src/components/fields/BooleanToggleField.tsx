@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 
 import { FieldShell } from './FieldShell';
 import { getDescribedBy } from './fieldShared';

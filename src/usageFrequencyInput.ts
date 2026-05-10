@@ -1,8 +1,4 @@
-import {
-  ANNUAL_USAGE_FREQUENCY_OPTIONS,
-  normalizeAnnualUsageFrequency,
-  type AnnualUsageFrequency,
-} from './annualUsageFrequency';
+import { ANNUAL_USAGE_FREQUENCY_OPTIONS, type AnnualUsageFrequency } from './annualUsageFrequency';
 
 export type UsageFrequencyMode = 'never' | 'stable' | 'seasonal';
 
@@ -52,13 +48,14 @@ export const calcAnnualFrequencyFromSeasonal = (months: SeasonalMonths): AnnualU
   for (let i = 0; i < 12; i++) {
     const daysPerUse = months[i];
     if (daysPerUse != null && daysPerUse > 0) {
-      totalUses += DAYS_IN_MONTH[i]! / daysPerUse;
+      totalUses += (DAYS_IN_MONTH[i] ?? 0) / daysPerUse;
     }
   }
   if (totalUses === 0) return 0 as AnnualUsageFrequency;
   const rawDaysPerUse = 365.25 / totalUses;
   // Find nearest predefined value
-  let nearest = ANNUAL_USAGE_FREQUENCY_OPTIONS[0]!;
+  let nearest =
+    ANNUAL_USAGE_FREQUENCY_OPTIONS[0] as (typeof ANNUAL_USAGE_FREQUENCY_OPTIONS)[number];
   let nearestDist = Infinity;
   for (const option of ANNUAL_USAGE_FREQUENCY_OPTIONS) {
     const dist = Math.abs(option.value - rawDaysPerUse);

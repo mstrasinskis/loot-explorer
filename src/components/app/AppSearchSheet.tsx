@@ -108,7 +108,7 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
   const navigate = useNavigate();
   const [query, setQuery] = React.useState('');
   const [selectedIndex, setSelectedIndex] = React.useState(-1);
-  const [selectedChipIndex, setSelectedChipIndex] = React.useState(0);
+  const [_selectedChipIndex, setSelectedChipIndex] = React.useState(0);
 
   const inputRef = React.useRef<HTMLInputElement>(null);
   const suggestionRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
@@ -125,7 +125,7 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
       setSelectedChipIndex(0);
       chipRefsMap.current.clear();
     }
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, activeSearchQuery]); // eslint-disable-line react-hooks/exhaustive-deps
 
   React.useEffect(() => {
     if (open) {
@@ -316,11 +316,11 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
       const newLastAnd = prefix + value;
       const newLastCommaPart =
         precedingAndParts.length > 0
-          ? precedingAndParts.join('&').trimEnd() + ' & ' + newLastAnd
+          ? `${precedingAndParts.join('&').trimEnd()} & ${newLastAnd}`
           : newLastAnd;
       setQuery(
         precedingCommaParts.length > 0
-          ? precedingCommaParts.join(',') + ', ' + newLastCommaPart
+          ? `${precedingCommaParts.join(',')}, ${newLastCommaPart}`
           : newLastCommaPart,
       );
       setSelectedIndex(-1);
@@ -556,7 +556,8 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
                             ref={(el) => {
                               if (!chipRefsMap.current.has(index))
                                 chipRefsMap.current.set(index, []);
-                              chipRefsMap.current.get(index)![chipIdx] = el;
+                              const arr = chipRefsMap.current.get(index);
+                              if (arr) arr[chipIdx] = el;
                             }}
                             type="button"
                             className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"

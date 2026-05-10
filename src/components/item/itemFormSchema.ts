@@ -1,4 +1,5 @@
 import type { AnnualUsageFrequency } from '../../annualUsageFrequency';
+import type { ItemOrientation } from '../../itemOrientation';
 import { DEFAULT_ITEM_SIZE, ITEM_SIZES, type ItemSize } from '../../itemSize';
 import { DEFAULT_ITEM_COLOR, ITEM_COLORS, type ItemColor } from '../../itemColor';
 import { ITEM_SIZE_DISPLAY_NAMES } from '../../labelConstants';
@@ -71,4 +72,5 @@ export interface ItemFormData {
   dimensionDepth: string;
   compressibility: VolumeCompressibility | '';
   volumeConfidence: number;
+  orientation: ItemOrientation;
 }

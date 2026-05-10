@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { ArrowUturnLeftIcon, ArrowUturnRightIcon } from '@heroicons/react/24/outline';
 import { Button } from '../ui/button';
 
@@ -138,9 +138,9 @@ const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
     return (
       <div className="flex h-full min-h-[320px] flex-col items-center justify-start gap-6 bg-slate-50/40 p-6 dark:bg-slate-900/40 md:p-8">
         <div className="space-y-4 text-center">
-          <label className="theme-subtle-text block text-xs font-black uppercase tracking-widest">
+          <span className="theme-subtle-text block text-xs font-black uppercase tracking-widest">
             Photo
-          </label>
+          </span>
           {photoPreview}
           {rotationButtons}
         </div>
@@ -152,9 +152,9 @@ const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
   if (layout === 'basic') {
     return (
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
+        <span className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
           Photo
-        </label>
+        </span>
         <div className="flex items-start gap-4">
           {photoPreview}
           <div className="space-y-2">
@@ -176,9 +176,9 @@ const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
 
   return (
     <div className="space-y-3">
-      <label className="theme-subtle-text block text-xs font-black uppercase tracking-widest">
+      <span className="theme-subtle-text block text-xs font-black uppercase tracking-widest">
         Photo
-      </label>
+      </span>
       <div className="flex flex-wrap items-end gap-6">
         {photoPreview}
         <div className="flex flex-col gap-2">

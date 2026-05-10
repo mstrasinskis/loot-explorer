@@ -77,7 +77,7 @@ export const getRecognitionModelRates = (
       typeof tier.maxPromptTokens !== 'number' || normalizedPromptTokens <= tier.maxPromptTokens,
   );
 
-  if (!selectedTier) throw new Error('Unknown model: ' + model);
+  if (!selectedTier) throw new Error(`Unknown model: ${model}`);
 
   return {
     inputCentsPerToken: usdPerMillionToCentsPerToken(selectedTier.inputUsdPerMillion),

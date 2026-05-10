@@ -1,5 +1,6 @@
 import type { ItemColor } from '../../itemColor';
 import { normalizeItemCategory } from '../../itemCategory';
+import { ITEM_ORIENTATIONS, type ItemOrientation } from '../../itemOrientation';
 import {
   GEMINI_BLOCK_REASONS_THAT_INDICATE_SENSITIVE_CONTENT,
   GEMINI_COLOR_VALUES,
@@ -122,9 +123,18 @@ const normalizeGeminiVolumeEstimate = (value: unknown): ItemVolumeEstimate | und
 
   const dim = value.dimensions_cm;
   if (!isRecord(dim)) return undefined;
-  const width = typeof dim.width === 'number' && dim.width >= 0 && dim.width <= MAX_DIMENSION_CM ? dim.width : undefined;
-  const height = typeof dim.height === 'number' && dim.height >= 0 && dim.height <= MAX_DIMENSION_CM ? dim.height : undefined;
-  const depth = typeof dim.depth === 'number' && dim.depth >= 0 && dim.depth <= MAX_DIMENSION_CM ? dim.depth : undefined;
+  const width =
+    typeof dim.width === 'number' && dim.width >= 0 && dim.width <= MAX_DIMENSION_CM
+      ? dim.width
+      : undefined;
+  const height =
+    typeof dim.height === 'number' && dim.height >= 0 && dim.height <= MAX_DIMENSION_CM
+      ? dim.height
+      : undefined;
+  const depth =
+    typeof dim.depth === 'number' && dim.depth >= 0 && dim.depth <= MAX_DIMENSION_CM
+      ? dim.depth
+      : undefined;
   if (width === undefined || height === undefined || depth === undefined) return undefined;
 
   const compressibility = value.compressibility as (typeof COMPRESSIBILITY_VALUES)[number];
@@ -164,6 +174,9 @@ const normalizeGeminiItem = (value: unknown): GeminiDetectedItem => {
   }
 
   const volumeEstimate = normalizeGeminiVolumeEstimate(value.volume_estimate);
+  const orientation = (ITEM_ORIENTATIONS as readonly string[]).includes(value.orientation as string)
+    ? (value.orientation as ItemOrientation)
+    : undefined;
 
   return {
     box_2d: normalizeGeminiBox(value.box_2d),
@@ -185,6 +198,7 @@ const normalizeGeminiItem = (value: unknown): GeminiDetectedItem => {
       GEMINI_MAX_PURCHASE_PRICE_USD,
     ),
     ...(volumeEstimate ? { volumeEstimate } : {}),
+    ...(orientation ? { orientation } : {}),
   };
 };
 

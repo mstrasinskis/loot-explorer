@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { DashboardValue, DashboardLabel } from './DashboardText';
 
 type ItemCountCardProps = {

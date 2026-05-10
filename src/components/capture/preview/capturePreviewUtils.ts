@@ -28,10 +28,8 @@ import {
   normalizeIsContainer,
   normalizeStoredIn,
 } from '../../../itemStorageLocation';
-import {
-  normalizeItemVolumeEstimate,
-  type ItemVolumeEstimate,
-} from '../../../itemVolumeEstimate';
+import { normalizeItemVolumeEstimate, type ItemVolumeEstimate } from '../../../itemVolumeEstimate';
+import { normalizeItemOrientation } from '../../../itemOrientation';
 import {
   DEFAULT_ITEM_COLOR,
   DEFAULT_ITEM_SIZE,
@@ -44,7 +42,9 @@ import {
 import type { GeminiDetectedItem } from '../../../services/gemini';
 import type { PendingItem } from './types';
 
-const buildVolumeEstimateFromFormData = (formData: ItemFormData): ItemVolumeEstimate | undefined => {
+const buildVolumeEstimateFromFormData = (
+  formData: ItemFormData,
+): ItemVolumeEstimate | undefined => {
   const width = parseFloat(formData.dimensionWidth);
   const height = parseFloat(formData.dimensionHeight);
   const depth = parseFloat(formData.dimensionDepth);
@@ -120,6 +120,7 @@ export const getNormalizedFormValues = (formData: ItemFormData) => ({
   isPresent: formData.isPresent,
   weight: parseFloat(formData.weight) || undefined,
   volumeEstimate: buildVolumeEstimateFromFormData(formData),
+  orientation: normalizeItemOrientation(formData.orientation),
 });
 
 export const getComparableFormValues = (formData: ItemFormData) => ({
@@ -174,6 +175,7 @@ export const toComparableItem = (item: PendingItem): Item => ({
   isPresent: item.isPresent === true,
   category: item.category,
   weight: item.weight,
+  orientation: item.orientation,
   detected: item.detected,
 });
 
@@ -310,5 +312,6 @@ export const toEditingFormData = (item: PendingItem): ItemFormData => {
     dimensionDepth: ve?.dimensionsCm.depth.toString() ?? '',
     compressibility: ve?.compressibility ?? '',
     volumeConfidence: ve?.confidence ?? 0.5,
+    orientation: normalizeItemOrientation(item.orientation) ?? 'neutral',
   };
 };

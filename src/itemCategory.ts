@@ -181,7 +181,7 @@ export const normalizeItemCategory = (value: unknown): ItemCategory => {
 };
 
 export const getItemCategoryDetails = (key: ItemCategory) =>
-  ITEM_CATEGORIES.find((c) => c.key === key)!;
+  ITEM_CATEGORIES.find((c) => c.key === key) as (typeof ITEM_CATEGORIES)[number];
 
 export const CATEGORY_SELECT_OPTIONS = ITEM_CATEGORIES.map((c) => ({
   value: c.key as ItemCategory,

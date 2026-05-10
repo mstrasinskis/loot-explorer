@@ -1,6 +1,11 @@
-import React from 'react';
+import type React from 'react';
 import type { Item } from '../../../db';
 import { isItemColor } from '../../../itemColor';
+import {
+  ITEM_ORIENTATION_OPTIONS,
+  normalizeItemOrientation,
+  type ItemOrientation,
+} from '../../../itemOrientation';
 import {
   DEFAULT_ITEM_COLOR,
   DEFAULT_ITEM_SIZE,
@@ -33,6 +38,7 @@ export type PhysicalDraft = {
   dimensionDepth: string;
   compressibility: VolumeCompressibility | '';
   volumeConfidence: number;
+  orientation: ItemOrientation;
 };
 
 const isItemMaterial = (value: string): value is ItemMaterial =>
@@ -42,7 +48,7 @@ const isItemSize = (value: string): value is ItemSize =>
   (ITEM_SIZES as readonly string[]).includes(value);
 
 export const buildPhysicalDraft = (
-  item: Pick<Item, 'size' | 'weight' | 'color' | 'material' | 'volumeEstimate'>,
+  item: Pick<Item, 'size' | 'weight' | 'color' | 'material' | 'volumeEstimate' | 'orientation'>,
 ): PhysicalDraft => {
   const ve = item.volumeEstimate;
   return {
@@ -55,6 +61,7 @@ export const buildPhysicalDraft = (
     dimensionDepth: ve?.dimensionsCm.depth.toString() ?? '',
     compressibility: ve?.compressibility ?? '',
     volumeConfidence: ve?.confidence ?? 0.5,
+    orientation: normalizeItemOrientation(item.orientation) ?? 'neutral',
   };
 };
 
@@ -66,6 +73,7 @@ export const physicalDraftToUpdates = (
   color: ItemColor;
   material: ItemMaterial;
   volumeEstimate: ItemVolumeEstimate | undefined;
+  orientation: ItemOrientation | undefined;
 } => {
   const width = parseFloat(draft.dimensionWidth);
   const height = parseFloat(draft.dimensionHeight);
@@ -87,6 +95,7 @@ export const physicalDraftToUpdates = (
     color: draft.color,
     material: draft.material,
     volumeEstimate,
+    orientation: normalizeItemOrientation(draft.orientation),
   };
 };
 
@@ -151,6 +160,13 @@ const PhysicalSectionFormFields: React.FC<PhysicalSectionFormFieldsProps> = ({
             testId="item-physical-edit-dimension-depth"
           />
         </div>
+        <SelectField
+          label="Orientation"
+          value={draft.orientation}
+          onChange={(orientation) => onChange({ ...draft, orientation })}
+          options={ITEM_ORIENTATION_OPTIONS}
+          testId="item-physical-edit-orientation-select"
+        />
         <SelectField
           label="Compressibility"
           value={draft.compressibility}
