@@ -1,48 +1,48 @@
-import { useEffect, useEffectEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useEffectEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 interface UseBackOnEscapeOptions {
-  enabled?: boolean
-  onBack?: () => void
-  to?: string
+  enabled?: boolean;
+  onBack?: () => void;
+  to?: string;
 }
 
 const isEditableElement = (element: Element | null): boolean => {
-  if (!element) return false
+  if (!element) return false;
 
   if (
     element instanceof HTMLInputElement ||
     element instanceof HTMLTextAreaElement ||
     element instanceof HTMLSelectElement
   ) {
-    return true
+    return true;
   }
 
   if (element instanceof HTMLElement && element.isContentEditable) {
-    return true
+    return true;
   }
 
-  return element.closest('[contenteditable]:not([contenteditable="false"])') !== null
-}
+  return element.closest('[contenteditable]:not([contenteditable="false"])') !== null;
+};
 
 export const useBackOnEscape = ({
   enabled = true,
   onBack,
   to = '/',
 }: UseBackOnEscapeOptions = {}) => {
-  const navigate = useNavigate()
+  const navigate = useNavigate();
 
   const handleBack = useEffectEvent(() => {
     if (onBack) {
-      onBack()
-      return
+      onBack();
+      return;
     }
 
-    navigate(to)
-  })
+    navigate(to);
+  });
 
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
@@ -55,21 +55,21 @@ export const useBackOnEscape = ({
         event.altKey ||
         event.shiftKey
       ) {
-        return
+        return;
       }
 
       if (isEditableElement(document.activeElement)) {
-        return
+        return;
       }
 
-      event.preventDefault()
-      handleBack()
-    }
+      event.preventDefault();
+      handleBack();
+    };
 
-    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('keydown', handleKeyDown);
 
     return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [enabled])
-}
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [enabled]);
+};

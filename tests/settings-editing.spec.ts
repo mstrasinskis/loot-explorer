@@ -23,7 +23,7 @@ const mockGeminiRecognition = async (page: Page, itemName: string) => {
     ],
   });
 
-  await page.route('**/generativelanguage.googleapis.com/**', async route => {
+  await page.route('**/generativelanguage.googleapis.com/**', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -76,7 +76,7 @@ const uploadPhotoViaCameraButton = async (page: Page) => {
   });
 };
 
-const getItemStoreCounts = async (page: Page) => (
+const getItemStoreCounts = async (page: Page) =>
   page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('SaccusDB');
@@ -90,17 +90,18 @@ const getItemStoreCounts = async (page: Page) => (
         const itemsRequest = transaction.objectStore('items').count();
         const itemPhotosRequest = transaction.objectStore('itemPhotos').count();
 
-        transaction.oncomplete = () => resolve({
-          items: itemsRequest.result,
-          itemPhotos: itemPhotosRequest.result,
-        });
-        transaction.onerror = () => reject(transaction.error ?? new Error('Failed to count item stores.'));
+        transaction.oncomplete = () =>
+          resolve({
+            items: itemsRequest.result,
+            itemPhotos: itemPhotosRequest.result,
+          });
+        transaction.onerror = () =>
+          reject(transaction.error ?? new Error('Failed to count item stores.'));
       });
     } finally {
       db.close();
     }
-  })
-);
+  });
 
 test.describe('settings editing flow', () => {
   test('shows indexedDB statistics section', async ({ page }) => {
@@ -109,7 +110,10 @@ test.describe('settings editing flow', () => {
     await expect(page).toHaveURL(/\/settings$/);
 
     await expect(page.getByTestId('settings-db-usage-bar')).toBeVisible();
-    await expect(page.getByTestId('settings-db-usage-bar')).toHaveAttribute('title', /IndexedDB usage:/);
+    await expect(page.getByTestId('settings-db-usage-bar')).toHaveAttribute(
+      'title',
+      /IndexedDB usage:/,
+    );
   });
 
   test('shows AI statistics block with aggregated totals and averages', async ({ page }) => {
@@ -128,7 +132,9 @@ test.describe('settings editing flow', () => {
     await expect(page).toHaveURL(/\/settings$/);
 
     await expect(page.getByTestId('settings-ai-section')).toBeVisible();
-    await expect(page.getByTestId('settings-ai-date-range')).toHaveText(/\d{4}-\d{2}-\d{2} - \d{4}-\d{2}-\d{2}/);
+    await expect(page.getByTestId('settings-ai-date-range')).toHaveText(
+      /\d{4}-\d{2}-\d{2} - \d{4}-\d{2}-\d{2}/,
+    );
     await expect(page.getByTestId('settings-ai-total-tokens')).toHaveText('15.5K tokens');
     await expect(page.getByTestId('settings-ai-total-cost')).toHaveText('0.0250 ct');
     await expect(page.getByTestId('settings-ai-average-tokens')).toHaveText('15.5K tokens');
@@ -174,7 +180,9 @@ test.describe('settings editing flow', () => {
 
     await page.getByTestId('settings-save-button').click();
     await expect(page.getByTestId('app-dialog-title')).toHaveText('Settings saved');
-    await expect(page.getByTestId('app-dialog-message')).toContainText('Your language, theme, model, and API key settings are updated.');
+    await expect(page.getByTestId('app-dialog-message')).toContainText(
+      'Your language, theme, model, and API key settings are updated.',
+    );
     await page.getByTestId('app-dialog-confirm-button').click();
     await expect(page.locator('html')).toHaveClass(/dark/);
 

@@ -9,7 +9,11 @@ import {
   OWNED_FOR_PRESET_DEFINITIONS,
   type OwnedForPreset,
 } from '../src/itemPurchaseDate';
-import { getTodayDateInputValue, parseDateInputValue, toDateInputValue } from '../src/utils/dateInputUtils';
+import {
+  getTodayDateInputValue,
+  parseDateInputValue,
+  toDateInputValue,
+} from '../src/utils/dateInputUtils';
 import { getStoredItemById } from './utils/db-utils';
 import { expectSelectValue, selectOptionByTestId } from './utils/select-utils';
 import { setSliderIndexByTestId } from './utils/slider-utils';
@@ -32,7 +36,9 @@ type MockDetectedItem = {
 };
 
 const setOwnedForPreset = async (page: Page, testId: string, preset: OwnedForPreset) => {
-  const presetIndex = OWNED_FOR_PRESET_DEFINITIONS.findIndex((presetDefinition) => presetDefinition.value === preset);
+  const presetIndex = OWNED_FOR_PRESET_DEFINITIONS.findIndex(
+    (presetDefinition) => presetDefinition.value === preset,
+  );
   if (presetIndex < 0) {
     throw new Error(`Unknown owned-for preset: ${preset}`);
   }
@@ -40,7 +46,10 @@ const setOwnedForPreset = async (page: Page, testId: string, preset: OwnedForPre
   await setSliderIndexByTestId(page, testId, presetIndex, OWNED_FOR_PRESET_DEFINITIONS.length);
 };
 
-const createMockGeminiApiBody = (responseText: string, overrides: Record<string, unknown> = {}) => ({
+const createMockGeminiApiBody = (
+  responseText: string,
+  overrides: Record<string, unknown> = {},
+) => ({
   candidates: [
     {
       content: {
@@ -61,7 +70,7 @@ const createMockGeminiApiBody = (responseText: string, overrides: Record<string,
 });
 
 const mockGeminiApiResponse = async (page: Page, responseBody: Record<string, unknown>) => {
-  await page.route('**/generativelanguage.googleapis.com/**', async route => {
+  await page.route('**/generativelanguage.googleapis.com/**', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -158,17 +167,33 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId('capture-photo-overlay')).toBeVisible();
     await expect(page.getByTestId('capture-photo-overlay-item-1')).toBeVisible();
     await expect(page.getByTestId('capture-item-index-1')).toBeVisible();
-    await expect(page.getByTestId('capture-photo-overlay-number-1')).toHaveCSS('background-color', 'rgb(15, 23, 42)');
-    await expect(page.getByTestId('capture-item-index-1')).toHaveCSS('background-color', 'rgb(15, 23, 42)');
+    await expect(page.getByTestId('capture-photo-overlay-number-1')).toHaveCSS(
+      'background-color',
+      'rgb(15, 23, 42)',
+    );
+    await expect(page.getByTestId('capture-item-index-1')).toHaveCSS(
+      'background-color',
+      'rgb(15, 23, 42)',
+    );
 
     await expect(page.getByTestId('capture-item-price-input-1')).toHaveValue('79.5');
     await expectSelectValue(page, 'capture-item-annual-usage-frequency-1-select', '487');
-    await expect(page.getByTestId('capture-item-1-purchase-date-mode-owned-for')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId('capture-item-1-purchase-date-owned-for-label')).toHaveText('Brand New');
+    await expect(page.getByTestId('capture-item-1-purchase-date-mode-owned-for')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByTestId('capture-item-1-purchase-date-owned-for-label')).toHaveText(
+      'Brand New',
+    );
     await setOwnedForPreset(page, 'capture-item-1-purchase-date-owned-for-slider', '1m');
-    await expect(page.getByTestId('capture-item-1-purchase-date-owned-for-label')).toHaveText('A month or so');
+    await expect(page.getByTestId('capture-item-1-purchase-date-owned-for-label')).toHaveText(
+      'A month or so',
+    );
     await page.getByTestId('capture-item-1-purchase-date-mode-date').click();
-    await expect(page.getByTestId('capture-item-1-purchase-date-input')).toHaveAttribute('max', getTodayDateInputValue());
+    await expect(page.getByTestId('capture-item-1-purchase-date-input')).toHaveAttribute(
+      'max',
+      getTodayDateInputValue(),
+    );
     await page.getByTestId('capture-item-price-input-1').fill('88.88');
     await selectOptionByTestId(page, 'capture-item-annual-usage-frequency-1-select', '7');
     await page.getByTestId('capture-item-1-purchase-date-input').fill('2026-04-10');
@@ -183,7 +208,10 @@ test.describe('photo add flow', () => {
     await page.getByTestId('capture-photo-overlay-number-1').click();
     await expect(page.getByTestId('capture-item-price-input-1')).toHaveValue('88.88');
     await expectSelectValue(page, 'capture-item-annual-usage-frequency-1-select', '7');
-    await expect(page.getByTestId('capture-item-1-purchase-date-mode-date')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('capture-item-1-purchase-date-mode-date')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await expect(page.getByTestId('capture-item-1-purchase-date-input')).toHaveValue('2026-04-10');
 
     await page.getByRole('heading', { name: recognizedItemName }).first().click();
@@ -195,15 +223,24 @@ test.describe('photo add flow', () => {
       getAnnualUsageFrequencyLabel(7),
     );
     await selectOptionByTestId(page, 'capture-item-edit-tab-select', 'details');
-    await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveValue('2026-04-10');
-    await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveAttribute('max', getTodayDateInputValue());
+    await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveValue(
+      '2026-04-10',
+    );
+    await expect(page.getByTestId('capture-item-edit-purchase-date-input')).toHaveAttribute(
+      'max',
+      getTodayDateInputValue(),
+    );
     await page.getByTestId('capture-item-edit-price-input').fill('91.11');
     await page.getByTestId('capture-item-edit-purchase-date-mode-owned-for').click();
     await expect(page.getByTestId('capture-item-edit-purchase-date-owned-for-label')).toHaveText(
-      getOwnedForPresetFriendlyLabel(getOwnedForPresetForPurchaseDate(parseDateInputValue('2026-04-10'))),
+      getOwnedForPresetFriendlyLabel(
+        getOwnedForPresetForPurchaseDate(parseDateInputValue('2026-04-10')),
+      ),
     );
     await setOwnedForPreset(page, 'capture-item-edit-purchase-date-owned-for-slider', '1y');
-    await expect(page.getByTestId('capture-item-edit-purchase-date-owned-for-label')).toHaveText('About a year');
+    await expect(page.getByTestId('capture-item-edit-purchase-date-owned-for-label')).toHaveText(
+      'About a year',
+    );
     await expect(page.getByTestId('capture-item-edit-save-button')).toBeEnabled();
     await page.getByTestId('capture-item-edit-save-button').click();
     await expect(page.getByTestId('capture-item-edit-form')).toHaveCount(0);
@@ -216,8 +253,12 @@ test.describe('photo add flow', () => {
     await page.getByRole('heading', { name: recognizedItemName }).first().click();
     await expect(page.getByTestId('capture-item-edit-form')).toBeVisible();
     await expect(page.getByTestId('capture-item-edit-price-input')).toHaveValue('91.11');
-    await expect(page.getByTestId('capture-item-edit-purchase-date-mode-owned-for')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId('capture-item-edit-purchase-date-owned-for-label')).toHaveText('About a year');
+    await expect(
+      page.getByTestId('capture-item-edit-purchase-date-mode-owned-for'),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('capture-item-edit-purchase-date-owned-for-label')).toHaveText(
+      'About a year',
+    );
     await page.getByTestId('capture-item-edit-present-toggle').click();
     await expect(page.getByTestId('capture-item-edit-present-label')).toHaveText('Present');
     await expect(page.getByTestId('capture-item-edit-price-input')).toHaveCount(0);
@@ -264,7 +305,9 @@ test.describe('photo add flow', () => {
     });
   });
 
-  test('shows very similar existing items below a detected item to warn about duplicates', async ({ page }) => {
+  test('shows very similar existing items below a detected item to warn about duplicates', async ({
+    page,
+  }) => {
     const existingItemName = `Duplicate Warning Backpack ${Date.now()}`;
 
     await createItemManually(page, {
@@ -352,7 +395,9 @@ test.describe('photo add flow', () => {
     await expect(page.getByRole('button', { name: /Add 0 Items/i })).toBeDisabled();
   });
 
-  test('numbers duplicate recognized names and continues from existing indexedDB names case-insensitively', async ({ page }) => {
+  test('numbers duplicate recognized names and continues from existing indexedDB names case-insensitively', async ({
+    page,
+  }) => {
     await createItemManually(page, {
       name: 'LAPTOP',
       size: DEFAULT_ITEM_SIZE,
@@ -400,17 +445,31 @@ test.describe('photo add flow', () => {
     await expect(page.getByTestId('capture-photo-overlay-item-2')).toBeVisible();
     await expect(page.getByTestId('capture-item-index-1')).toBeVisible();
     await expect(page.getByTestId('capture-item-index-2')).toBeVisible();
-    await expect(page.getByTestId('capture-photo-overlay-number-1')).toHaveCSS('background-color', 'rgb(15, 23, 42)');
-    await expect(page.getByTestId('capture-photo-overlay-number-2')).toHaveCSS('background-color', 'rgb(203, 213, 225)');
-    await expect(page.getByTestId('capture-item-index-1')).toHaveCSS('background-color', 'rgb(15, 23, 42)');
-    await expect(page.getByTestId('capture-item-index-2')).toHaveCSS('background-color', 'rgb(203, 213, 225)');
+    await expect(page.getByTestId('capture-photo-overlay-number-1')).toHaveCSS(
+      'background-color',
+      'rgb(15, 23, 42)',
+    );
+    await expect(page.getByTestId('capture-photo-overlay-number-2')).toHaveCSS(
+      'background-color',
+      'rgb(203, 213, 225)',
+    );
+    await expect(page.getByTestId('capture-item-index-1')).toHaveCSS(
+      'background-color',
+      'rgb(15, 23, 42)',
+    );
+    await expect(page.getByTestId('capture-item-index-2')).toHaveCSS(
+      'background-color',
+      'rgb(203, 213, 225)',
+    );
 
     await page.getByRole('button', { name: /Add 2 Items/i }).click();
     await expect(page).toHaveURL('/');
 
-    const savedNames = (await page.getByTestId(/item-name-/).allTextContents()).map(name => name.trim());
-    expect(savedNames.filter(name => name === 'LAPTOP')).toHaveLength(1);
-    expect(savedNames.filter(name => name === 'Laptop 2')).toHaveLength(1);
-    expect(savedNames.filter(name => name === 'Laptop 3')).toHaveLength(1);
+    const savedNames = (await page.getByTestId(/item-name-/).allTextContents()).map((name) =>
+      name.trim(),
+    );
+    expect(savedNames.filter((name) => name === 'LAPTOP')).toHaveLength(1);
+    expect(savedNames.filter((name) => name === 'Laptop 2')).toHaveLength(1);
+    expect(savedNames.filter((name) => name === 'Laptop 3')).toHaveLength(1);
   });
 });

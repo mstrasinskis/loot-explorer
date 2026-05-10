@@ -1,17 +1,16 @@
-import type { Item } from './db'
+import type { Item } from './db';
 
-export const NO_STORED_IN_CONTAINER = ''
+export const NO_STORED_IN_CONTAINER = '';
 
 export type ItemContainerOption = {
-  id: string
-  name: string
-}
+  id: string;
+  name: string;
+};
 
-export const normalizeStoredIn = (value: unknown): string => (
-  typeof value === 'string' ? value.trim() : NO_STORED_IN_CONTAINER
-)
+export const normalizeStoredIn = (value: unknown): string =>
+  typeof value === 'string' ? value.trim() : NO_STORED_IN_CONTAINER;
 
-export const normalizeIsContainer = (value: unknown): boolean => value === true
+export const normalizeIsContainer = (value: unknown): boolean => value === true;
 
 /**
  * A container is still a normal item; `isContainer` only makes it selectable as
@@ -25,6 +24,5 @@ export const createContainerOptions = (
   return items
     .filter((item) => normalizeIsContainer(item.isContainer) && item.id !== currentItemId)
     .map((item) => ({ id: item.id, name: item.name }))
-    .sort((left, right) => left.name.localeCompare(right.name))
-}
-
+    .sort((left, right) => left.name.localeCompare(right.name));
+};

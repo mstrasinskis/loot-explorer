@@ -1,36 +1,43 @@
-import React from 'react'
-import type { Item } from '../../../db'
-import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils'
-import { DashboardLabel } from './DashboardText'
+import React from 'react';
+import type { Item } from '../../../db';
+import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
+import { DashboardLabel } from './DashboardText';
 
 function formatMoney(value: number): string {
-  return `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 type Row = {
-  label: string
-  primary: string
-  secondary?: string
-}
+  label: string;
+  primary: string;
+  secondary?: string;
+};
 
 type ItemFinancialsCardProps = {
-  items: Item[]
-}
+  items: Item[];
+};
 
 const ItemFinancialsCard: React.FC<ItemFinancialsCardProps> = ({ items }) => {
   const rows = React.useMemo((): Row[] => {
-    if (items.length === 0) return []
+    if (items.length === 0) return [];
 
-    const totalPrice = items.reduce((s, item) => s + (item.purchasePrice ?? 0), 0)
-    const avgPrice = totalPrice / items.length
+    const totalPrice = items.reduce((s, item) => s + (item.purchasePrice ?? 0), 0);
+    const avgPrice = totalPrice / items.length;
 
-    const totalAnnualUpkeep = items.reduce((s, item) => s + normalizeAnnualUpkeep(item.annualUpkeep), 0)
+    const totalAnnualUpkeep = items.reduce(
+      (s, item) => s + normalizeAnnualUpkeep(item.annualUpkeep),
+      0,
+    );
 
     return [
-      { label: 'Total Price', primary: formatMoney(totalPrice), secondary: `avg ${formatMoney(avgPrice)}` },
+      {
+        label: 'Total Price',
+        primary: formatMoney(totalPrice),
+        secondary: `avg ${formatMoney(avgPrice)}`,
+      },
       { label: 'Annual Upkeep', primary: `${formatMoney(totalAnnualUpkeep)}/yr` },
-    ]
-  }, [items])
+    ];
+  }, [items]);
 
   return (
     <div className="w-[260px] rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -50,7 +57,7 @@ const ItemFinancialsCard: React.FC<ItemFinancialsCardProps> = ({ items }) => {
         ))}
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default ItemFinancialsCard
+export default ItemFinancialsCard;

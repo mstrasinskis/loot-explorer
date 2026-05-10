@@ -1,87 +1,110 @@
-import React from 'react'
-import { ArrowUturnLeftIcon, ArrowUturnRightIcon, PhotoIcon } from '@heroicons/react/24/outline'
-import { useCamera } from '../../hooks/useCamera'
-import { useAppDialog } from '../../hooks/useAppDialog'
-import { resizeImage, rotateImage } from '../../utils/imageUtils'
-import { MAX_IMAGE_SIZE } from '../../constants'
-import { Button } from '../ui/button'
-import { Dialog, DialogContent, DialogTitle } from '../ui/dialog'
+import React from 'react';
+import { ArrowUturnLeftIcon, ArrowUturnRightIcon, PhotoIcon } from '@heroicons/react/24/outline';
+import { useCamera } from '../../hooks/useCamera';
+import { useAppDialog } from '../../hooks/useAppDialog';
+import { resizeImage, rotateImage } from '../../utils/imageUtils';
+import { MAX_IMAGE_SIZE } from '../../constants';
+import { Button } from '../ui/button';
+import { Dialog, DialogContent, DialogTitle } from '../ui/dialog';
 
 type PhotoEditDialogProps = {
-  open: boolean
-  onClose: () => void
-  photo: string
-  itemName: string
-  onSave: (photo: string) => Promise<void>
-}
+  open: boolean;
+  onClose: () => void;
+  photo: string;
+  itemName: string;
+  onSave: (photo: string) => Promise<void>;
+};
 
-const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({ open, onClose, photo, itemName, onSave }) => {
-  const { capturePhoto } = useCamera()
-  const { dialogNode, showAlert } = useAppDialog()
-  const [photoDraft, setPhotoDraft] = React.useState(photo)
-  const [isProcessingPhoto, setIsProcessingPhoto] = React.useState(false)
-  const [isSaving, setIsSaving] = React.useState(false)
+const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
+  open,
+  onClose,
+  photo,
+  itemName,
+  onSave,
+}) => {
+  const { capturePhoto } = useCamera();
+  const { dialogNode, showAlert } = useAppDialog();
+  const [photoDraft, setPhotoDraft] = React.useState(photo);
+  const [isProcessingPhoto, setIsProcessingPhoto] = React.useState(false);
+  const [isSaving, setIsSaving] = React.useState(false);
 
   React.useEffect(() => {
-    if (open) setPhotoDraft(photo)
-  }, [open, photo])
+    if (open) setPhotoDraft(photo);
+  }, [open, photo]);
 
-  const hasDraftPhoto = photoDraft.trim() !== ''
-  const hasPhotoChanges = photoDraft.trim() !== photo.trim()
-  const canDismiss = !isProcessingPhoto && !isSaving
+  const hasDraftPhoto = photoDraft.trim() !== '';
+  const hasPhotoChanges = photoDraft.trim() !== photo.trim();
+  const canDismiss = !isProcessingPhoto && !isSaving;
 
   const handleClose = () => {
-    if (!canDismiss) return
-    setPhotoDraft(photo)
-    onClose()
-  }
+    if (!canDismiss) return;
+    setPhotoDraft(photo);
+    onClose();
+  };
 
   const handleCapture = async () => {
     try {
-      setIsProcessingPhoto(true)
-      const file = await capturePhoto()
+      setIsProcessingPhoto(true);
+      const file = await capturePhoto();
       if (file) {
-        const base64 = await resizeImage(file, MAX_IMAGE_SIZE)
-        setPhotoDraft(base64)
+        const base64 = await resizeImage(file, MAX_IMAGE_SIZE);
+        setPhotoDraft(base64);
       }
     } catch (error) {
-      console.error('Photo error:', error)
-      void showAlert({ title: 'Photo capture failed', message: 'The camera could not provide a photo. Please try again.', variant: 'danger' })
+      console.error('Photo error:', error);
+      void showAlert({
+        title: 'Photo capture failed',
+        message: 'The camera could not provide a photo. Please try again.',
+        variant: 'danger',
+      });
     } finally {
-      setIsProcessingPhoto(false)
+      setIsProcessingPhoto(false);
     }
-  }
+  };
 
   const handleRotate = async (quarterTurns: number) => {
-    if (!hasDraftPhoto) return
+    if (!hasDraftPhoto) return;
     try {
-      setIsProcessingPhoto(true)
-      setPhotoDraft(await rotateImage(photoDraft, quarterTurns))
+      setIsProcessingPhoto(true);
+      setPhotoDraft(await rotateImage(photoDraft, quarterTurns));
     } catch (error) {
-      console.error('Photo rotation error:', error)
-      void showAlert({ title: 'Photo rotation failed', message: 'The photo could not be rotated. Please try again.', variant: 'danger' })
+      console.error('Photo rotation error:', error);
+      void showAlert({
+        title: 'Photo rotation failed',
+        message: 'The photo could not be rotated. Please try again.',
+        variant: 'danger',
+      });
     } finally {
-      setIsProcessingPhoto(false)
+      setIsProcessingPhoto(false);
     }
-  }
+  };
 
   const handleSave = async () => {
-    if (!hasPhotoChanges) return
+    if (!hasPhotoChanges) return;
     try {
-      setIsSaving(true)
-      await onSave(photoDraft)
-      onClose()
+      setIsSaving(true);
+      await onSave(photoDraft);
+      onClose();
     } catch (error) {
-      console.error('Photo save error:', error)
-      void showAlert({ title: 'Photo update failed', message: 'The photo could not be updated. Please try again.', variant: 'danger' })
+      console.error('Photo save error:', error);
+      void showAlert({
+        title: 'Photo update failed',
+        message: 'The photo could not be updated. Please try again.',
+        variant: 'danger',
+      });
     } finally {
-      setIsSaving(false)
+      setIsSaving(false);
     }
-  }
+  };
 
   return (
     <>
-      <Dialog open={open} onOpenChange={(o) => { if (!o) handleClose() }}>
+      <Dialog
+        open={open}
+        onOpenChange={(o) => {
+          if (!o) handleClose();
+        }}
+      >
         <DialogContent aria-describedby={undefined}>
           <DialogTitle>
             <span className="sr-only">{itemName} photo</span>
@@ -112,7 +135,9 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({ open, onClose, photo,
                 <Button
                   type="button"
                   data-test-id="photo-modal-capture-button"
-                  onClick={() => { void handleCapture() }}
+                  onClick={() => {
+                    void handleCapture();
+                  }}
                   disabled={isProcessingPhoto || isSaving}
                 >
                   {hasDraftPhoto ? 'Replace Photo' : 'Add Photo'}
@@ -121,7 +146,9 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({ open, onClose, photo,
                   type="button"
                   variant="outline"
                   data-test-id="photo-modal-rotate-left-button"
-                  onClick={() => { void handleRotate(-1) }}
+                  onClick={() => {
+                    void handleRotate(-1);
+                  }}
                   disabled={!hasDraftPhoto || isProcessingPhoto || isSaving}
                 >
                   <ArrowUturnLeftIcon className="h-5 w-5" aria-hidden="true" />
@@ -130,7 +157,9 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({ open, onClose, photo,
                   type="button"
                   variant="outline"
                   data-test-id="photo-modal-rotate-right-button"
-                  onClick={() => { void handleRotate(1) }}
+                  onClick={() => {
+                    void handleRotate(1);
+                  }}
                   disabled={!hasDraftPhoto || isProcessingPhoto || isSaving}
                 >
                   <ArrowUturnRightIcon className="h-5 w-5" aria-hidden="true" />
@@ -139,7 +168,9 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({ open, onClose, photo,
               <Button
                 type="button"
                 data-test-id="photo-modal-save-button"
-                onClick={() => { void handleSave() }}
+                onClick={() => {
+                  void handleSave();
+                }}
                 disabled={!hasPhotoChanges || isProcessingPhoto || isSaving}
               >
                 Save Photo
@@ -150,7 +181,7 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({ open, onClose, photo,
       </Dialog>
       {dialogNode}
     </>
-  )
-}
+  );
+};
 
-export default PhotoEditDialog
+export default PhotoEditDialog;

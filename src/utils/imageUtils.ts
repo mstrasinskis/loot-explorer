@@ -29,7 +29,7 @@ export const fileToDataUrl = (file: File | Blob): Promise<string> => fileToDataU
  */
 export const resizeImage = async (
   source: File | Blob | string,
-  maxSize: number = MAX_IMAGE_SIZE
+  maxSize: number = MAX_IMAGE_SIZE,
 ): Promise<string> => {
   const dataUrl = typeof source === 'string' ? source : await fileToDataUrlInternal(source);
   const img = await loadImageFromDataUrl(dataUrl);
@@ -66,46 +66,43 @@ export const resizeImage = async (
  * Rotates a base64 image by 90-degree turns.
  * Positive quarter turns rotate clockwise, negative rotate counterclockwise.
  */
-export const rotateImage = async (
-  source: string,
-  quarterTurns: number
-): Promise<string> => {
-  const normalizedQuarterTurns = ((quarterTurns % 4) + 4) % 4
+export const rotateImage = async (source: string, quarterTurns: number): Promise<string> => {
+  const normalizedQuarterTurns = ((quarterTurns % 4) + 4) % 4;
   if (normalizedQuarterTurns === 0) {
-    return source
+    return source;
   }
 
-  const img = await loadImageFromDataUrl(source)
-  const canvas = document.createElement('canvas')
-  const isQuarterRotation = normalizedQuarterTurns % 2 === 1
-  canvas.width = isQuarterRotation ? img.height : img.width
-  canvas.height = isQuarterRotation ? img.width : img.height
+  const img = await loadImageFromDataUrl(source);
+  const canvas = document.createElement('canvas');
+  const isQuarterRotation = normalizedQuarterTurns % 2 === 1;
+  canvas.width = isQuarterRotation ? img.height : img.width;
+  canvas.height = isQuarterRotation ? img.width : img.height;
 
-  const ctx = canvas.getContext('2d')
+  const ctx = canvas.getContext('2d');
   if (!ctx) {
-    throw new Error('Failed to get canvas context')
+    throw new Error('Failed to get canvas context');
   }
 
   switch (normalizedQuarterTurns) {
     case 1:
-      ctx.translate(canvas.width, 0)
-      ctx.rotate(Math.PI / 2)
-      break
+      ctx.translate(canvas.width, 0);
+      ctx.rotate(Math.PI / 2);
+      break;
     case 2:
-      ctx.translate(canvas.width, canvas.height)
-      ctx.rotate(Math.PI)
-      break
+      ctx.translate(canvas.width, canvas.height);
+      ctx.rotate(Math.PI);
+      break;
     case 3:
-      ctx.translate(0, canvas.height)
-      ctx.rotate((Math.PI * 3) / 2)
-      break
+      ctx.translate(0, canvas.height);
+      ctx.rotate((Math.PI * 3) / 2);
+      break;
     default:
-      break
+      break;
   }
 
-  ctx.drawImage(img, 0, 0)
-  return canvas.toDataURL('image/jpeg', 0.8)
-}
+  ctx.drawImage(img, 0, 0);
+  return canvas.toDataURL('image/jpeg', 0.8);
+};
 
 /**
  * Crops an image based on normalized 0-1000 coordinates [ymin, xmin, ymax, xmax].
@@ -115,9 +112,9 @@ export const rotateImage = async (
  * @param extraPaddingPercent - Percentage of the max dimension to add as padding to all sides (default: 10)
  */
 export const cropImage = (
-  base64: string, 
+  base64: string,
   box_2d: [number, number, number, number] | [[number, number, number, number]],
-  extraPaddingPercent: number = 20
+  extraPaddingPercent: number = 20,
 ): Promise<string> => {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -125,8 +122,10 @@ export const cropImage = (
     img.onload = () => {
       // Solves  the issue when the model returns a wrapped array.
       // TODO: normalize the response sooner
-      const [ymin, xmin, ymax, xmax] = Array.isArray(box_2d[0]) ? (box_2d[0] as [number, number, number, number]) : box_2d as [number, number, number, number];
-      
+      const [ymin, xmin, ymax, xmax] = Array.isArray(box_2d[0])
+        ? (box_2d[0] as [number, number, number, number])
+        : (box_2d as [number, number, number, number]);
+
       const origLeft = (xmin / 1000) * img.width;
       const origTop = (ymin / 1000) * img.height;
       const origWidth = ((xmax - xmin) / 1000) * img.width;
@@ -135,12 +134,12 @@ export const cropImage = (
       // Keep the detected item centered in a square crop.
       const maxSide = Math.max(origWidth, origHeight);
       const padding = maxSide * (extraPaddingPercent / 100);
-      const targetSize = maxSide + (padding * 2);
+      const targetSize = maxSide + padding * 2;
 
-      const centerX = origLeft + (origWidth / 2);
-      const centerY = origTop + (origHeight / 2);
-      const rawCropLeft = centerX - (targetSize / 2);
-      const rawCropTop = centerY - (targetSize / 2);
+      const centerX = origLeft + origWidth / 2;
+      const centerY = origTop + origHeight / 2;
+      const rawCropLeft = centerX - targetSize / 2;
+      const rawCropTop = centerY - targetSize / 2;
       const rawCropRight = rawCropLeft + targetSize;
       const rawCropBottom = rawCropTop + targetSize;
 
@@ -163,15 +162,15 @@ export const cropImage = (
 
       // Fill the expanded canvas with mirrored duplicates of the original image.
       // This compensates missing space when the object is close to the image edges.
-      const minTileX = Math.floor((-extendLeft) / img.width);
+      const minTileX = Math.floor(-extendLeft / img.width);
       const maxTileX = Math.ceil((expandedCanvas.width - extendLeft) / img.width) - 1;
-      const minTileY = Math.floor((-extendTop) / img.height);
+      const minTileY = Math.floor(-extendTop / img.height);
       const maxTileY = Math.ceil((expandedCanvas.height - extendTop) / img.height) - 1;
 
       for (let tileY = minTileY; tileY <= maxTileY; tileY++) {
         for (let tileX = minTileX; tileX <= maxTileX; tileX++) {
-          const drawX = extendLeft + (tileX * img.width);
-          const drawY = extendTop + (tileY * img.height);
+          const drawX = extendLeft + tileX * img.width;
+          const drawY = extendTop + tileY * img.height;
           const flipX = Math.abs(tileX) % 2 === 1;
           const flipY = Math.abs(tileY) % 2 === 1;
 
@@ -208,7 +207,7 @@ export const cropImage = (
         0,
         0,
         outputSize,
-        outputSize
+        outputSize,
       );
       resolve(canvas.toDataURL('image/jpeg', 0.8));
     };

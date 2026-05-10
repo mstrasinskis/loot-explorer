@@ -1,13 +1,13 @@
-import type React from 'react'
-import { XIcon } from 'lucide-react'
-import { TextField } from '../../fields/TextField'
-import { Button } from '../../ui/button'
+import type React from 'react';
+import { XIcon } from 'lucide-react';
+import { TextField } from '../../fields/TextField';
+import { Button } from '../../ui/button';
 
 type HomeSearchBarProps = {
-  value: string
-  onChange: (value: string) => void
-  onClear: () => void
-}
+  value: string;
+  onChange: (value: string) => void;
+  onClear: () => void;
+};
 
 const HomeSearchBar: React.FC<HomeSearchBarProps> = ({ value, onChange, onClear }) => {
   return (
@@ -36,7 +36,7 @@ const HomeSearchBar: React.FC<HomeSearchBarProps> = ({ value, onChange, onClear 
         </div>
       )}
     </div>
-  )
-}
+  );
+};
 
-export default HomeSearchBar
+export default HomeSearchBar;

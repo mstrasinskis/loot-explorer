@@ -1,38 +1,41 @@
-import React from 'react'
-import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/react/24/outline'
-import { PhotoIcon } from '@heroicons/react/24/outline'
-import { TriangleAlertIcon } from 'lucide-react'
-import type { Item } from '../../../db'
-import ItemColorChip from '../../item/ItemColorChip'
-import ItemMaterialChip from '../../item/ItemMaterialChip'
-import ItemSizeChip from '../../item/ItemSizeChip'
-import ItemCategoryChip from '../../item/ItemCategoryChip'
-import ItemTagChip from '../../item/ItemTagChip'
-import ItemWeightChip from '../../item/ItemWeightChip'
-import PresentBadge from '../../item/PresentBadge'
-import ItemAvatar from '../../item/ItemAvatar'
-import BasicSectionDialog from '../../item/sections/BasicSectionDialog'
-import PhysicalSectionDialog from '../../item/sections/PhysicalSectionDialog'
-import PhotoEditDialog from '../../item/PhotoEditDialog'
+import React from 'react';
+import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { PhotoIcon } from '@heroicons/react/24/outline';
+import { TriangleAlertIcon } from 'lucide-react';
+import type { Item } from '../../../db';
+import ItemColorChip from '../../item/ItemColorChip';
+import ItemMaterialChip from '../../item/ItemMaterialChip';
+import ItemSizeChip from '../../item/ItemSizeChip';
+import ItemCategoryChip from '../../item/ItemCategoryChip';
+import ItemTagChip from '../../item/ItemTagChip';
+import ItemWeightChip from '../../item/ItemWeightChip';
+import PresentBadge from '../../item/PresentBadge';
+import ItemAvatar from '../../item/ItemAvatar';
+import BasicSectionDialog from '../../item/sections/BasicSectionDialog';
+import PhysicalSectionDialog from '../../item/sections/PhysicalSectionDialog';
+import PhotoEditDialog from '../../item/PhotoEditDialog';
 import BasicSectionFormFields, {
   buildBasicDraft,
   basicDraftToUpdates,
   type BasicDraft,
-} from '../../item/sections/BasicSectionFormFields'
+} from '../../item/sections/BasicSectionFormFields';
 import PhysicalSectionFormFields, {
   buildPhysicalDraft,
   physicalDraftToUpdates,
   type PhysicalDraft,
-} from '../../item/sections/PhysicalSectionFormFields'
-import CostUsageSectionFormFields, { buildCostUsageDraft, costUsageDraftToUpdates } from '../../item/sections/CostUsageSectionFormFields'
-import type { PendingItem, SimilarExistingItem } from './types'
-import { Alert, AlertDescription, AlertTitle } from '../../ui/alert'
-import { AvatarGroup } from '../../ui/avatar'
-import { Button } from '../../ui/button'
-import { Card, CardContent } from '../../ui/card'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui/tooltip'
+} from '../../item/sections/PhysicalSectionFormFields';
+import CostUsageSectionFormFields, {
+  buildCostUsageDraft,
+  costUsageDraftToUpdates,
+} from '../../item/sections/CostUsageSectionFormFields';
+import type { PendingItem, SimilarExistingItem } from './types';
+import { Alert, AlertDescription, AlertTitle } from '../../ui/alert';
+import { AvatarGroup } from '../../ui/avatar';
+import { Button } from '../../ui/button';
+import { Card, CardContent } from '../../ui/card';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui/tooltip';
 
-type SectionId = 'basic' | 'physical'
+type SectionId = 'basic' | 'physical';
 
 const pendingToItem = (pending: PendingItem): Item => ({
   id: pending.id,
@@ -56,18 +59,24 @@ const pendingToItem = (pending: PendingItem): Item => ({
   category: pending.category,
   weight: pending.weight,
   detected: pending.detected,
-})
+});
 
 const ContentSection: React.FC<{
-  title: string
-  onEdit?: () => void
-  children: React.ReactNode
+  title: string;
+  onEdit?: () => void;
+  children: React.ReactNode;
 }> = ({ title, onEdit, children }) => (
   <div>
     <div className="mb-1.5 flex items-center justify-between">
       <h4 className="theme-subtle-text text-[9px] font-black uppercase tracking-widest">{title}</h4>
       {onEdit && (
-        <Button type="button" variant="ghost" size="sm" onClick={onEdit} className="h-6 gap-1 px-2 text-xs">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onEdit}
+          className="h-6 gap-1 px-2 text-xs"
+        >
           <PencilIcon className="h-3 w-3" aria-hidden="true" />
           <span>Edit</span>
         </Button>
@@ -75,17 +84,17 @@ const ContentSection: React.FC<{
     </div>
     {children}
   </div>
-)
+);
 
 type NewItemCardProps = {
-  item: PendingItem
-  index: number
-  similarItems: SimilarExistingItem[]
-  inlineSections?: ReadonlyArray<'basic' | 'cost' | 'physical'>
-  showIgnoreButton?: boolean
-  onToggleIgnore?: (id: string) => void
-  onUpdateItem: (id: string, updates: Partial<PendingItem>) => void
-}
+  item: PendingItem;
+  index: number;
+  similarItems: SimilarExistingItem[];
+  inlineSections?: ReadonlyArray<'basic' | 'cost' | 'physical'>;
+  showIgnoreButton?: boolean;
+  onToggleIgnore?: (id: string) => void;
+  onUpdateItem: (id: string, updates: Partial<PendingItem>) => void;
+};
 
 const NewItemCard: React.FC<NewItemCardProps> = ({
   item,
@@ -96,30 +105,34 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
   onToggleIgnore,
   onUpdateItem,
 }) => {
-  const [openSection, setOpenSection] = React.useState<SectionId | null>(null)
-  const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false)
-  const [costDraft, setCostDraft] = React.useState(() => buildCostUsageDraft(pendingToItem(item)))
-  const [basicDraft, setBasicDraft] = React.useState<BasicDraft>(() => buildBasicDraft(pendingToItem(item)))
-  const [physicalDraft, setPhysicalDraft] = React.useState<PhysicalDraft>(() => buildPhysicalDraft(pendingToItem(item)))
+  const [openSection, setOpenSection] = React.useState<SectionId | null>(null);
+  const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false);
+  const [costDraft, setCostDraft] = React.useState(() => buildCostUsageDraft(pendingToItem(item)));
+  const [basicDraft, setBasicDraft] = React.useState<BasicDraft>(() =>
+    buildBasicDraft(pendingToItem(item)),
+  );
+  const [physicalDraft, setPhysicalDraft] = React.useState<PhysicalDraft>(() =>
+    buildPhysicalDraft(pendingToItem(item)),
+  );
 
   const handleCostChange = (draft: ReturnType<typeof buildCostUsageDraft>) => {
-    setCostDraft(draft)
-    onUpdateItem(item.id, costUsageDraftToUpdates(draft))
-  }
+    setCostDraft(draft);
+    onUpdateItem(item.id, costUsageDraftToUpdates(draft));
+  };
 
   const handleBasicChange = (draft: BasicDraft) => {
-    setBasicDraft(draft)
-    onUpdateItem(item.id, basicDraftToUpdates(draft))
-  }
+    setBasicDraft(draft);
+    onUpdateItem(item.id, basicDraftToUpdates(draft));
+  };
 
   const handlePhysicalChange = (draft: PhysicalDraft) => {
-    setPhysicalDraft(draft)
-    onUpdateItem(item.id, physicalDraftToUpdates(draft))
-  }
+    setPhysicalDraft(draft);
+    onUpdateItem(item.id, physicalDraftToUpdates(draft));
+  };
 
-  const isBasicInline = inlineSections.includes('basic')
-  const isPhysicalInline = inlineSections.includes('physical')
-  const hasPhoto = item.croppedPhoto.trim() !== ''
+  const isBasicInline = inlineSections.includes('basic');
+  const isPhysicalInline = inlineSections.includes('physical');
+  const hasPhoto = item.croppedPhoto.trim() !== '';
 
   return (
     <>
@@ -135,9 +148,15 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                 onClick={() => onToggleIgnore?.(item.id)}
               >
                 {item.ignored ? (
-                  <><CheckIcon className="h-3.5 w-3.5" />Keep</>
+                  <>
+                    <CheckIcon className="h-3.5 w-3.5" />
+                    Keep
+                  </>
                 ) : (
-                  <><XMarkIcon className="h-3.5 w-3.5" />Ignore</>
+                  <>
+                    <XMarkIcon className="h-3.5 w-3.5" />
+                    Ignore
+                  </>
                 )}
               </Button>
             </div>
@@ -156,12 +175,20 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                     {similarItems.map((similarItem, similarIndex) => (
                       <Tooltip key={similarItem.item.id}>
                         <TooltipTrigger asChild>
-                          <span data-test-id={`capture-item-similar-row-${index + 1}-${similarIndex + 1}`}>
-                            <ItemAvatar item={similarItem.item} photo={similarItem.photo ?? undefined} size="xl" />
+                          <span
+                            data-test-id={`capture-item-similar-row-${index + 1}-${similarIndex + 1}`}
+                          >
+                            <ItemAvatar
+                              item={similarItem.item}
+                              photo={similarItem.photo ?? undefined}
+                              size="xl"
+                            />
                           </span>
                         </TooltipTrigger>
                         <TooltipContent>
-                          <span data-test-id={`capture-item-similar-name-${index + 1}-${similarIndex + 1}`}>
+                          <span
+                            data-test-id={`capture-item-similar-name-${index + 1}-${similarIndex + 1}`}
+                          >
                             {similarItem.item.name}
                           </span>
                         </TooltipContent>
@@ -173,7 +200,9 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
             </Alert>
           )}
 
-          <div className={`flex flex-col items-center gap-4 md:gap-6 sm:flex-row sm:items-start transition-all duration-300 ${item.ignored ? 'opacity-40 grayscale' : ''}`}>
+          <div
+            className={`flex flex-col items-center gap-4 md:gap-6 sm:flex-row sm:items-start transition-all duration-300 ${item.ignored ? 'opacity-40 grayscale' : ''}`}
+          >
             {/* Photo */}
             <div className="relative shrink-0">
               <button
@@ -183,7 +212,11 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                 className={`group relative flex items-center justify-center size-[100px] md:size-[120px] md:mt-3 overflow-hidden rounded-full shadow-2xl focus:outline-none ${!hasPhoto ? 'border-2 border-dashed border-border bg-muted' : ''}`}
               >
                 {hasPhoto ? (
-                  <img src={item.croppedPhoto} alt={item.name} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
+                  <img
+                    src={item.croppedPhoto}
+                    alt={item.name}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                  />
                 ) : (
                   <div className="flex flex-col items-center justify-center gap-1 text-muted-foreground">
                     <PhotoIcon className="h-7 w-7" aria-hidden="true" />
@@ -192,7 +225,10 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                 )}
               </button>
               {item.isPresent && (
-                <PresentBadge testId={`capture-item-present-badge-${index + 1}`} className="left-1 top-1" />
+                <PresentBadge
+                  testId={`capture-item-present-badge-${index + 1}`}
+                  className="left-1 top-1"
+                />
               )}
             </div>
 
@@ -205,15 +241,23 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
               >
                 {isBasicInline ? (
                   <div className="rounded-2xl border border-border bg-muted/40 shadow p-3">
-                    <BasicSectionFormFields draft={basicDraft} onChange={handleBasicChange} className="space-y-3" />
+                    <BasicSectionFormFields
+                      draft={basicDraft}
+                      onChange={handleBasicChange}
+                      className="space-y-3"
+                    />
                   </div>
                 ) : (
                   <div className="flex flex-col gap-1.5">
-                    <h3 className={`theme-heading font-black text-xl leading-tight tracking-tight ${item.ignored ? 'line-through' : ''}`}>
+                    <h3
+                      className={`theme-heading font-black text-xl leading-tight tracking-tight ${item.ignored ? 'line-through' : ''}`}
+                    >
                       {item.name}
                     </h3>
                     {item.description && (
-                      <p className={`line-clamp-2 text-xs leading-snug text-slate-600 dark:text-slate-300 ${item.ignored ? 'line-through' : ''}`}>
+                      <p
+                        className={`line-clamp-2 text-xs leading-snug text-slate-600 dark:text-slate-300 ${item.ignored ? 'line-through' : ''}`}
+                      >
                         {item.description}
                       </p>
                     )}
@@ -247,7 +291,11 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                   >
                     {isPhysicalInline ? (
                       <div className="rounded-2xl border border-border bg-muted/40 shadow p-3">
-                        <PhysicalSectionFormFields draft={physicalDraft} onChange={handlePhysicalChange} className="space-y-3" />
+                        <PhysicalSectionFormFields
+                          draft={physicalDraft}
+                          onChange={handlePhysicalChange}
+                          className="space-y-3"
+                        />
                       </div>
                     ) : (
                       <div className="flex flex-wrap gap-2">
@@ -262,7 +310,6 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
               )}
             </div>
           </div>
-
         </CardContent>
       </Card>
 
@@ -271,7 +318,9 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
         onClose={() => setIsPhotoModalOpen(false)}
         photo={item.croppedPhoto}
         itemName={item.name}
-        onSave={async (photo) => { onUpdateItem(item.id, { croppedPhoto: photo }) }}
+        onSave={async (photo) => {
+          onUpdateItem(item.id, { croppedPhoto: photo });
+        }}
       />
       {!isBasicInline && (
         <BasicSectionDialog
@@ -285,7 +334,7 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
               description: updatedItem.description,
               category: updatedItem.category,
               tags: updatedItem.tags,
-            })
+            });
           }}
         />
       )}
@@ -301,12 +350,12 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
               weight: updatedItem.weight,
               color: updatedItem.color,
               material: updatedItem.material,
-            })
+            });
           }}
         />
       )}
     </>
-  )
-}
+  );
+};
 
-export default NewItemCard
+export default NewItemCard;

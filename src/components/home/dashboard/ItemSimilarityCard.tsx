@@ -1,46 +1,53 @@
-import React from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
-import type { Item } from '../../../db'
-import { findSimilarItemGroups } from '../../../utils/itemSameness'
-import ItemAvatar from '../../item/ItemAvatar'
-import { AvatarGroup, AvatarGroupCount } from '../../ui/avatar'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui/tooltip'
-import { DashboardLabel } from './DashboardText'
+import React from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import type { Item } from '../../../db';
+import { findSimilarItemGroups } from '../../../utils/itemSameness';
+import ItemAvatar from '../../item/ItemAvatar';
+import { AvatarGroup, AvatarGroupCount } from '../../ui/avatar';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui/tooltip';
+import { DashboardLabel } from './DashboardText';
 
-const SIMILARITY_THRESHOLD = 0.7
-const MAX_ITEMS_PER_GROUP = 25
-const MAX_GROUPS = 15
-const MAX_ITEMS = 30
-const MAX_VISIBLE = 3   // show up to 3 avatars, rest collapsed into +N
+const SIMILARITY_THRESHOLD = 0.7;
+const MAX_ITEMS_PER_GROUP = 25;
+const MAX_GROUPS = 15;
+const MAX_ITEMS = 30;
+const MAX_VISIBLE = 3; // show up to 3 avatars, rest collapsed into +N
 
 const NAV_BUTTON_CLASS =
-  'rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
+  'rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground';
 
 type ItemSimilarityCardProps = {
-  items: Item[]
-  photoByItemId: ReadonlyMap<string, string>
-}
+  items: Item[];
+  photoByItemId: ReadonlyMap<string, string>;
+};
 
 const ItemSimilarityCard: React.FC<ItemSimilarityCardProps> = ({ items, photoByItemId }) => {
-  const navigate = useNavigate()
-  const [index, setIndex] = React.useState(0)
+  const navigate = useNavigate();
+  const [index, setIndex] = React.useState(0);
 
   const groups = React.useMemo(
-    () => findSimilarItemGroups(items, SIMILARITY_THRESHOLD, MAX_GROUPS, MAX_ITEMS_PER_GROUP, MAX_ITEMS),
+    () =>
+      findSimilarItemGroups(
+        items,
+        SIMILARITY_THRESHOLD,
+        MAX_GROUPS,
+        MAX_ITEMS_PER_GROUP,
+        MAX_ITEMS,
+      ),
     [items],
-  )
+  );
 
-  if (groups.length === 0) return null
+  if (groups.length === 0) return null;
 
   // Clamp index in case groups shrink after a filter change.
-  const safeIndex = Math.min(index, groups.length - 1)
-  const group = groups[safeIndex]
-  const visible = group.slice(0, MAX_VISIBLE)
-  const overflow = group.length - visible.length
+  const safeIndex = Math.min(index, groups.length - 1);
+  const group = groups[safeIndex];
+  const visible = group.slice(0, MAX_VISIBLE);
+  const overflow = group.length - visible.length;
 
-  const prev = () => setIndex(i => (i - 1 + groups.length) % groups.length)
-  const next = () => setIndex(i => (i + 1) % groups.length)
+  const prev = () => setIndex((i) => (i - 1 + groups.length) % groups.length);
+  const next = () => setIndex((i) => (i + 1) % groups.length);
 
   return (
     <div className="flex h-full w-full flex-col rounded-2xl border border-border bg-card shadow-sm">
@@ -61,7 +68,7 @@ const ItemSimilarityCard: React.FC<ItemSimilarityCardProps> = ({ items, photoByI
       <div className="flex flex-1 items-center justify-center px-4 py-5">
         <TooltipProvider>
           <AvatarGroup>
-            {visible.map(item => (
+            {visible.map((item) => (
               <Tooltip key={item.id}>
                 <TooltipTrigger asChild>
                   <button
@@ -81,7 +88,7 @@ const ItemSimilarityCard: React.FC<ItemSimilarityCardProps> = ({ items, photoByI
                 </TooltipTrigger>
                 <TooltipContent>
                   <div className="flex flex-col gap-0.5">
-                    {group.slice(MAX_VISIBLE).map(item => (
+                    {group.slice(MAX_VISIBLE).map((item) => (
                       <span key={item.id}>{item.name}</span>
                     ))}
                   </div>
@@ -92,7 +99,7 @@ const ItemSimilarityCard: React.FC<ItemSimilarityCardProps> = ({ items, photoByI
         </TooltipProvider>
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default ItemSimilarityCard
+export default ItemSimilarityCard;

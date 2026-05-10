@@ -1,39 +1,37 @@
-import React from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
-import type { Item } from '../../../db'
-import { calculateDeclutterScores } from '../../../utils/itemDeclutter'
-import ItemAvatar from '../../item/ItemAvatar'
-import { DashboardLabel } from './DashboardText'
+import React from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import type { Item } from '../../../db';
+import { calculateDeclutterScores } from '../../../utils/itemDeclutter';
+import ItemAvatar from '../../item/ItemAvatar';
+import { DashboardLabel } from './DashboardText';
 
-const TOP_N = 9
-const NAME_MAX = 18
+const TOP_N = 9;
+const NAME_MAX = 18;
 
 const NAV_BUTTON_CLASS =
-  'rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
+  'rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground';
 
 type ItemDeclutterCardProps = {
-  items: Item[]
-  photoByItemId: ReadonlyMap<string, string>
-}
+  items: Item[];
+  photoByItemId: ReadonlyMap<string, string>;
+};
 
 const ItemDeclutterCard: React.FC<ItemDeclutterCardProps> = ({ items, photoByItemId }) => {
-  const navigate = useNavigate()
-  const [index, setIndex] = React.useState(0)
+  const navigate = useNavigate();
+  const [index, setIndex] = React.useState(0);
 
-  const candidates = React.useMemo(
-    () => calculateDeclutterScores(items).slice(0, TOP_N),
-    [items]
-  )
+  const candidates = React.useMemo(() => calculateDeclutterScores(items).slice(0, TOP_N), [items]);
 
-  if (candidates.length === 0) return null
+  if (candidates.length === 0) return null;
 
-  const safeIndex = Math.min(index, candidates.length - 1)
-  const { item } = candidates[safeIndex]
-  const truncatedName = item.name.length > NAME_MAX ? `${item.name.slice(0, NAME_MAX)}…` : item.name
+  const safeIndex = Math.min(index, candidates.length - 1);
+  const { item } = candidates[safeIndex];
+  const truncatedName =
+    item.name.length > NAME_MAX ? `${item.name.slice(0, NAME_MAX)}…` : item.name;
 
-  const prev = () => setIndex(i => (i - 1 + candidates.length) % candidates.length)
-  const next = () => setIndex(i => (i + 1) % candidates.length)
+  const prev = () => setIndex((i) => (i - 1 + candidates.length) % candidates.length);
+  const next = () => setIndex((i) => (i + 1) % candidates.length);
 
   return (
     <div className="flex h-full w-full flex-col rounded-2xl border border-border bg-card shadow-sm">
@@ -61,7 +59,7 @@ const ItemDeclutterCard: React.FC<ItemDeclutterCardProps> = ({ items, photoByIte
         <span className="text-sm font-medium text-foreground">{truncatedName}</span>
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default ItemDeclutterCard
+export default ItemDeclutterCard;

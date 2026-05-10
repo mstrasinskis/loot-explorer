@@ -1,4 +1,4 @@
-import type { ItemSize } from '../itemSize'
+import type { ItemSize } from '../itemSize';
 
 const SIZE_VOLUME_LITERS: Record<ItemSize, number> = {
   XS: 0.2,
@@ -6,10 +6,10 @@ const SIZE_VOLUME_LITERS: Record<ItemSize, number> = {
   M: 25,
   L: 100,
   XL: 250,
-}
+};
 
-export const getItemVolumeLiters = (size: ItemSize): number => SIZE_VOLUME_LITERS[size]
+export const getItemVolumeLiters = (size: ItemSize): number => SIZE_VOLUME_LITERS[size];
 
-const VAN_LITERS = 12_000
+const VAN_LITERS = 12_000;
 
-export const litersToVans = (liters: number): number => liters / VAN_LITERS
+export const litersToVans = (liters: number): number => liters / VAN_LITERS;

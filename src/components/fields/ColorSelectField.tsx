@@ -1,22 +1,22 @@
-import React from 'react'
-import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
+import React from 'react';
+import * as RadioGroupPrimitive from '@radix-ui/react-radio-group';
 
-import { getDescribedBy } from './fieldShared'
-import type { FieldBaseProps, FieldValue } from './types'
-import { RadioGroup } from '../ui/radio-group'
-import { Button } from '../ui/button'
+import { getDescribedBy } from './fieldShared';
+import type { FieldBaseProps, FieldValue } from './types';
+import { RadioGroup } from '../ui/radio-group';
+import { Button } from '../ui/button';
 
 export type ColorSelectFieldProps<TColor extends FieldValue> = FieldBaseProps & {
-  value: TColor
-  onChange: (value: TColor) => void
-  options: readonly TColor[]
-  getOptionLabel?: (value: TColor) => string
-  getOptionTestIdPart?: (value: TColor) => string
-  renderOption: (value: TColor) => React.ReactNode
-  testIdPrefix: string
-}
+  value: TColor;
+  onChange: (value: TColor) => void;
+  options: readonly TColor[];
+  getOptionLabel?: (value: TColor) => string;
+  getOptionTestIdPart?: (value: TColor) => string;
+  renderOption: (value: TColor) => React.ReactNode;
+  testIdPrefix: string;
+};
 
-export const ColorSelectField = <TColor extends FieldValue,>({
+export const ColorSelectField = <TColor extends FieldValue>({
   id,
   label,
   description,
@@ -33,12 +33,12 @@ export const ColorSelectField = <TColor extends FieldValue,>({
   readOnly,
   required,
 }: ColorSelectFieldProps<TColor>) => {
-  const generatedName = React.useId()
-  const fieldId = id ?? generatedName
-  const descriptionId = description ? `${fieldId}-description` : undefined
-  const errorId = invalid && errorMessage ? `${fieldId}-error` : undefined
-  const selectedOptionIndex = options.findIndex((option) => Object.is(option, value))
-  const getItemValue = (index: number) => `option-${index}`
+  const generatedName = React.useId();
+  const fieldId = id ?? generatedName;
+  const descriptionId = description ? `${fieldId}-description` : undefined;
+  const errorId = invalid && errorMessage ? `${fieldId}-error` : undefined;
+  const selectedOptionIndex = options.findIndex((option) => Object.is(option, value));
+  const getItemValue = (index: number) => `option-${index}`;
 
   return (
     <fieldset
@@ -48,7 +48,9 @@ export const ColorSelectField = <TColor extends FieldValue,>({
       disabled={disabled}
       className="space-y-2"
     >
-      {label && <legend className="text-sm font-medium text-slate-700 dark:text-slate-300">{label}</legend>}
+      {label && (
+        <legend className="text-sm font-medium text-slate-700 dark:text-slate-300">{label}</legend>
+      )}
       <RadioGroup
         value={selectedOptionIndex >= 0 ? getItemValue(selectedOptionIndex) : ''}
         disabled={disabled}
@@ -57,35 +59,36 @@ export const ColorSelectField = <TColor extends FieldValue,>({
         className="flex flex-wrap"
         onValueChange={(selectedValue) => {
           if (readOnly) {
-            return
+            return;
           }
 
-          const selectedOption = options.find((_, index) => getItemValue(index) === selectedValue)
+          const selectedOption = options.find((_, index) => getItemValue(index) === selectedValue);
           if (selectedOption) {
-            onChange(selectedOption)
+            onChange(selectedOption);
           }
         }}
       >
         {options.map((option, index) => {
-          const selected = Object.is(option, value)
-          const itemValue = getItemValue(index)
+          const selected = Object.is(option, value);
+          const itemValue = getItemValue(index);
           return (
             <RadioGroupPrimitive.Item key={String(option)} value={itemValue} asChild>
-              <Button type="button"
+              <Button
+                type="button"
                 variant={selected ? 'secondary' : 'outline'}
                 size="icon"
                 title={getOptionLabel(option)}
                 data-test-id={`${testIdPrefix}-color-option-${getOptionTestIdPart(option)}`}
                 onClick={() => {
                   if (!readOnly) {
-                    onChange(option)
+                    onChange(option);
                   }
                 }}
               >
                 {renderOption(option)}
               </Button>
             </RadioGroupPrimitive.Item>
-          )
+          );
         })}
       </RadioGroup>
       {description && (
@@ -99,5 +102,5 @@ export const ColorSelectField = <TColor extends FieldValue,>({
         </p>
       )}
     </fieldset>
-  )
-}
+  );
+};

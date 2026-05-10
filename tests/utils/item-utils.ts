@@ -6,7 +6,11 @@ import {
   type AnnualUsageFrequency,
 } from '../../src/annualUsageFrequency';
 import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../../src/itemSize';
-import { OWNED_FOR_PRESET_DEFINITIONS, type OwnedForPreset, type PurchaseDateInput } from '../../src/itemPurchaseDate';
+import {
+  OWNED_FOR_PRESET_DEFINITIONS,
+  type OwnedForPreset,
+  type PurchaseDateInput,
+} from '../../src/itemPurchaseDate';
 import { selectOptionByTestId } from './select-utils';
 import { setSliderIndexByTestId } from './slider-utils';
 
@@ -31,31 +35,41 @@ export type ItemInput = {
   expectedHomeViewMode?: 'standard' | 'compact';
 };
 
-const toTestIdPart = (value: string): string => (
-  value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
-);
+const toTestIdPart = (value: string): string =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
 
-const setOwnedForPreset = async (page: Page, testId: string, preset: OwnedForPreset): Promise<void> => {
-  const presetIndex = OWNED_FOR_PRESET_DEFINITIONS.findIndex((presetDefinition) => presetDefinition.value === preset)
+const setOwnedForPreset = async (
+  page: Page,
+  testId: string,
+  preset: OwnedForPreset,
+): Promise<void> => {
+  const presetIndex = OWNED_FOR_PRESET_DEFINITIONS.findIndex(
+    (presetDefinition) => presetDefinition.value === preset,
+  );
   if (presetIndex < 0) {
-    throw new Error(`Unknown owned-for preset: ${preset}`)
+    throw new Error(`Unknown owned-for preset: ${preset}`);
   }
 
-  await setSliderIndexByTestId(page, testId, presetIndex, OWNED_FOR_PRESET_DEFINITIONS.length)
-}
+  await setSliderIndexByTestId(page, testId, presetIndex, OWNED_FOR_PRESET_DEFINITIONS.length);
+};
 
 export const setAnnualUsageFrequency = async (
   page: Page,
   testId: string,
   annualUsageFrequency: AnnualUsageFrequency,
 ): Promise<void> => {
-  const optionIndex = ANNUAL_USAGE_FREQUENCY_OPTIONS.findIndex((option) => option.value === annualUsageFrequency)
+  const optionIndex = ANNUAL_USAGE_FREQUENCY_OPTIONS.findIndex(
+    (option) => option.value === annualUsageFrequency,
+  );
   if (optionIndex < 0) {
-    throw new Error(`Unknown annual usage frequency: ${annualUsageFrequency}`)
+    throw new Error(`Unknown annual usage frequency: ${annualUsageFrequency}`);
   }
 
-  await setSliderIndexByTestId(page, testId, optionIndex, ANNUAL_USAGE_FREQUENCY_OPTIONS.length)
-}
+  await setSliderIndexByTestId(page, testId, optionIndex, ANNUAL_USAGE_FREQUENCY_OPTIONS.length);
+};
 
 export const createItemManually = async (page: Page, item: ItemInput): Promise<string> => {
   const expectedHomeViewMode = item.expectedHomeViewMode ?? 'standard';
@@ -104,7 +118,11 @@ export const createItemManually = async (page: Page, item: ItemInput): Promise<s
   await page.getByTestId(`item-color-option-${toTestIdPart(item.color)}`).click();
   if (item.annualUsageFrequency !== undefined) {
     await page.getByTestId('item-usage-tab').click();
-    await setAnnualUsageFrequency(page, 'item-annual-usage-frequency-slider', item.annualUsageFrequency);
+    await setAnnualUsageFrequency(
+      page,
+      'item-annual-usage-frequency-slider',
+      item.annualUsageFrequency,
+    );
   }
   if (item.storedIn !== undefined) {
     await page.getByTestId('item-storage-tab').click();
@@ -113,7 +131,10 @@ export const createItemManually = async (page: Page, item: ItemInput): Promise<s
   if (item.isContainer) {
     await page.getByTestId('item-storage-tab').click();
     await page.getByTestId('item-is-container-checkbox').click();
-    await expect(page.getByTestId('item-is-container-checkbox')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('item-is-container-checkbox')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
   }
   await page.getByTestId('save-item-button').click();
 
@@ -137,7 +158,10 @@ export const createItemManually = async (page: Page, item: ItemInput): Promise<s
   }
 
   if (expectedHomeViewMode === 'compact') {
-    await expect(page.getByTestId('home-item-list')).toHaveAttribute('data-home-view-mode', 'compact');
+    await expect(page.getByTestId('home-item-list')).toHaveAttribute(
+      'data-home-view-mode',
+      'compact',
+    );
     await expect(page.getByTestId(`item-size-${itemId}`)).toHaveCount(0);
     await expect(page.getByTestId(`item-price-${itemId}`)).toHaveCount(0);
     await expect(page.getByTestId(`item-weight-${itemId}`)).toHaveCount(0);
@@ -145,13 +169,19 @@ export const createItemManually = async (page: Page, item: ItemInput): Promise<s
     return itemId;
   }
 
-  await expect(page.getByTestId(`item-size-${itemId}`)).toHaveText(getItemSizeDisplayName(item.size ?? DEFAULT_ITEM_SIZE));
+  await expect(page.getByTestId(`item-size-${itemId}`)).toHaveText(
+    getItemSizeDisplayName(item.size ?? DEFAULT_ITEM_SIZE),
+  );
   if (item.isPresent) {
     await expect(page.getByTestId(`item-price-${itemId}`)).toHaveText('Present');
   } else {
-    await expect(page.getByTestId(`item-price-${itemId}`)).toHaveText(`$${Number(item.purchasePrice).toFixed(2)}`);
+    await expect(page.getByTestId(`item-price-${itemId}`)).toHaveText(
+      `$${Number(item.purchasePrice).toFixed(2)}`,
+    );
   }
   await expect(page.getByTestId(`item-weight-${itemId}`)).toHaveText(`${Number(item.weight)} kg`);
-  await expect(page.getByTestId(`item-annual-usage-frequency-${itemId}`)).toHaveText(expectedAnnualUsageFrequencyLabel);
+  await expect(page.getByTestId(`item-annual-usage-frequency-${itemId}`)).toHaveText(
+    expectedAnnualUsageFrequencyLabel,
+  );
   return itemId;
 };

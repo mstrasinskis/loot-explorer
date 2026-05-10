@@ -1,9 +1,9 @@
-import { ITEM_CATEGORIES } from '../../itemCategory'
-import { GEMINI_COLOR_VALUES } from './constants'
+import { ITEM_CATEGORIES } from '../../itemCategory';
+import { GEMINI_COLOR_VALUES } from './constants';
 
-const CATEGORY_PROMPT_LIST = ITEM_CATEGORIES
-  .map((c) => `  - "${c.key}" (${c.label}): ${c.prompt}`)
-  .join('\n')
+const CATEGORY_PROMPT_LIST = ITEM_CATEGORIES.map(
+  (c) => `  - "${c.key}" (${c.label}): ${c.prompt}`,
+).join('\n');
 
 export const buildGeminiPrompt = (): string => {
   return `You are a precise object detection assistant for collecting user belongings.
@@ -40,5 +40,5 @@ For each item, provide exactly:
     - M = backpack-sized (laptop, shoes, hoodie, toaster, shoebox). Minimum weight 0.3kg.
     - L = two-handed lift (microwave, chair, guitar, suitcase, bike). Minimum weight 1.5kg.
     - XL = furniture/oversized (sofa, fridge, motorbike). Minimum weight 5kg.
-- purchasePrice: Estimate the approximate purchase price of the item in USD (number).`
-}
+- purchasePrice: Estimate the approximate purchase price of the item in USD (number).`;
+};

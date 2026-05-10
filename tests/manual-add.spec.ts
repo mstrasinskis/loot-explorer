@@ -1,10 +1,26 @@
 import { expect, test } from '@playwright/test';
-import { DEFAULT_ANNUAL_USAGE_FREQUENCY, getAnnualUsageFrequencyLabel } from '../src/annualUsageFrequency';
+import {
+  DEFAULT_ANNUAL_USAGE_FREQUENCY,
+  getAnnualUsageFrequencyLabel,
+} from '../src/annualUsageFrequency';
 import { createItemManually, ItemInput } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE } from '../src/itemSize';
-import { getPurchaseDateTimestampForOwnedForPreset, OWNED_FOR_PRESET_DEFINITIONS } from '../src/itemPurchaseDate';
-import { getTodayDateInputValue, parseDateInputValue, toDateInputValue } from '../src/utils/dateInputUtils';
-import { getStoredItemById, getStoredItemPhotoById, putItemPhotoRecord, putStoredItem, waitForSaccusDbStores } from './utils/db-utils';
+import {
+  getPurchaseDateTimestampForOwnedForPreset,
+  OWNED_FOR_PRESET_DEFINITIONS,
+} from '../src/itemPurchaseDate';
+import {
+  getTodayDateInputValue,
+  parseDateInputValue,
+  toDateInputValue,
+} from '../src/utils/dateInputUtils';
+import {
+  getStoredItemById,
+  getStoredItemPhotoById,
+  putItemPhotoRecord,
+  putStoredItem,
+  waitForSaccusDbStores,
+} from './utils/db-utils';
 import { expectNaturalImageSize, uploadRotatablePhoto } from './utils/photo-utils';
 import { selectOptionByTestId } from './utils/select-utils';
 import { setSliderIndexByTestId } from './utils/slider-utils';
@@ -20,8 +36,14 @@ const manualItem: ItemInput = {
   weight: '1.25',
 };
 
-const setOwnedForPreset = async (page: import('@playwright/test').Page, testId: string, preset: string) => {
-  const presetIndex = OWNED_FOR_PRESET_DEFINITIONS.findIndex((presetDefinition) => presetDefinition.value === preset);
+const setOwnedForPreset = async (
+  page: import('@playwright/test').Page,
+  testId: string,
+  preset: string,
+) => {
+  const presetIndex = OWNED_FOR_PRESET_DEFINITIONS.findIndex(
+    (presetDefinition) => presetDefinition.value === preset,
+  );
   if (presetIndex < 0) {
     throw new Error(`Unknown owned-for preset: ${preset}`);
   }
@@ -50,7 +72,9 @@ test.describe('manual add flows', () => {
 
     await expect(page).toHaveURL('/');
     await expect(page.getByTestId('empty-state')).toBeVisible();
-    await expect(page.getByTestId(/item-name-/).filter({ hasText: manualItem.name })).toHaveCount(0);
+    await expect(page.getByTestId(/item-name-/).filter({ hasText: manualItem.name })).toHaveCount(
+      0,
+    );
   });
 
   test('collapses the add actions after 10 seconds of inactivity', async ({ page }) => {
@@ -103,7 +127,10 @@ test.describe('manual add flows', () => {
     await page.getByTestId('add-manually-link').click();
     await expect(page.getByTestId('item-owner-me-toggle')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('item-owner-input')).toHaveCount(0);
-    await expect(page.getByTestId('item-purchase-date-mode-owned-for')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('item-purchase-date-mode-owned-for')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await expect(page.getByTestId('item-purchase-date-owned-for-label')).toHaveText('Brand New');
     await page.getByTestId('item-usage-tab').click();
     await expect(page.getByTestId('item-annual-usage-frequency-label')).toHaveText(
@@ -114,7 +141,10 @@ test.describe('manual add flows', () => {
     await expect(page.getByTestId('item-purchase-date-input')).toHaveCount(0);
 
     await page.getByTestId('item-purchase-date-mode-date').click();
-    await expect(page.getByTestId('item-purchase-date-input')).toHaveAttribute('max', getTodayDateInputValue());
+    await expect(page.getByTestId('item-purchase-date-input')).toHaveAttribute(
+      'max',
+      getTodayDateInputValue(),
+    );
     await page.goto('/');
 
     const itemId = await createItemManually(page, manualItem);
@@ -128,7 +158,7 @@ test.describe('manual add flows', () => {
       owner: 'me',
       description: '',
       size: DEFAULT_ITEM_SIZE,
-      tags: manualItem.tags.split(',').map(tag => tag.trim()),
+      tags: manualItem.tags.split(',').map((tag) => tag.trim()),
       color: manualItem.color,
       material: manualItem.material,
       weight: Number(manualItem.weight),
@@ -141,7 +171,9 @@ test.describe('manual add flows', () => {
     );
   });
 
-  test('defaults new items to owned-for mode and stores the selected age preset', async ({ page }) => {
+  test('defaults new items to owned-for mode and stores the selected age preset', async ({
+    page,
+  }) => {
     const ownedForItem: ItemInput = {
       ...manualItem,
       name: `Owned For Jacket ${Date.now()}`,
@@ -151,7 +183,10 @@ test.describe('manual add flows', () => {
 
     await page.getByTestId('home-add-menu-button').click();
     await page.getByTestId('add-manually-link').click();
-    await expect(page.getByTestId('item-purchase-date-mode-owned-for')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('item-purchase-date-mode-owned-for')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await expect(page.getByTestId('item-purchase-date-owned-for-label')).toHaveText('Brand New');
     await setOwnedForPreset(page, 'item-purchase-date-owned-for-slider', '1w');
     await expect(page.getByTestId('item-purchase-date-owned-for-label')).toHaveText('A week or so');
@@ -207,7 +242,8 @@ test.describe('manual add flows', () => {
   test('hydrates missing thumbnail fields for existing item photo records', async ({ page }) => {
     const now = Date.now();
     const itemId = `thumbnail-migration-${now}`;
-    const photo = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MCIgaGVpZ2h0PSIzMCI+PHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjMwIiBmaWxsPSIjMTIzNDU2IiAvPjwvc3ZnPg==';
+    const photo =
+      'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MCIgaGVpZ2h0PSIzMCI+PHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjMwIiBmaWxsPSIjMTIzNDU2IiAvPjwvc3ZnPg==';
 
     await waitForSaccusDbStores(page);
     await putStoredItem(page, {
@@ -247,11 +283,16 @@ test.describe('manual add flows', () => {
     await expect(page.getByTestId(`item-card-${itemId}`)).toBeVisible();
 
     let storedThumbnail: string | null = null;
-    await expect.poll(async () => {
-      const storedPhoto = await getStoredItemPhotoById(page, itemId);
-      storedThumbnail = typeof storedPhoto?.thumbnail === 'string' ? storedPhoto.thumbnail : null;
-      return storedThumbnail;
-    }).not.toBeNull();
-    await expect(page.getByTestId(`item-thumbnail-${itemId}`)).toHaveAttribute('src', storedThumbnail as string);
+    await expect
+      .poll(async () => {
+        const storedPhoto = await getStoredItemPhotoById(page, itemId);
+        storedThumbnail = typeof storedPhoto?.thumbnail === 'string' ? storedPhoto.thumbnail : null;
+        return storedThumbnail;
+      })
+      .not.toBeNull();
+    await expect(page.getByTestId(`item-thumbnail-${itemId}`)).toHaveAttribute(
+      'src',
+      storedThumbnail as string,
+    );
   });
 });

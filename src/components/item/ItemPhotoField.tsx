@@ -1,32 +1,32 @@
-import React from 'react'
-import { ArrowUturnLeftIcon, ArrowUturnRightIcon } from '@heroicons/react/24/outline'
-import { Button } from '../ui/button'
+import React from 'react';
+import { ArrowUturnLeftIcon, ArrowUturnRightIcon } from '@heroicons/react/24/outline';
+import { Button } from '../ui/button';
 
-type ItemPhotoFieldLayout = 'basic' | 'stacked' | 'split'
+type ItemPhotoFieldLayout = 'basic' | 'stacked' | 'split';
 
 type ItemPhotoFieldProps = {
-  photo: string
-  isProcessingPhoto: boolean
-  onCapturePhoto: () => Promise<void> | void
-  onRotateLeft: () => Promise<void> | void
-  onRotateRight: () => Promise<void> | void
-  captureButtonLabel?: string
-  captureButtonTestId: string
-  previewTestId: string
-  rotateLeftButtonTestId: string
-  rotateRightButtonTestId: string
-  layout?: ItemPhotoFieldLayout
-  footer?: React.ReactNode
-}
+  photo: string;
+  isProcessingPhoto: boolean;
+  onCapturePhoto: () => Promise<void> | void;
+  onRotateLeft: () => Promise<void> | void;
+  onRotateRight: () => Promise<void> | void;
+  captureButtonLabel?: string;
+  captureButtonTestId: string;
+  previewTestId: string;
+  rotateLeftButtonTestId: string;
+  rotateRightButtonTestId: string;
+  layout?: ItemPhotoFieldLayout;
+  footer?: React.ReactNode;
+};
 
 type RotationButtonProps = {
-  directionLabel: string
-  testId: string
-  disabled: boolean
-  onClick: () => Promise<void> | void
-  variant?: 'basic' | 'soft'
-  direction: 'left' | 'right'
-}
+  directionLabel: string;
+  testId: string;
+  disabled: boolean;
+  onClick: () => Promise<void> | void;
+  variant?: 'basic' | 'soft';
+  direction: 'left' | 'right';
+};
 
 const RotationButton: React.FC<RotationButtonProps> = ({
   directionLabel,
@@ -35,20 +35,22 @@ const RotationButton: React.FC<RotationButtonProps> = ({
   onClick,
   direction,
 }) => (
-  <Button type="button"
+  <Button
+    type="button"
     variant="outline"
     onClick={onClick}
     disabled={disabled}
     data-test-id={testId}
     aria-label={directionLabel}
-    title={directionLabel}>
+    title={directionLabel}
+  >
     {direction === 'left' ? (
       <ArrowUturnLeftIcon className="h-4 w-4" aria-hidden="true" />
     ) : (
       <ArrowUturnRightIcon className="h-4 w-4" aria-hidden="true" />
     )}
   </Button>
-)
+);
 
 const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
   photo,
@@ -64,7 +66,7 @@ const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
   layout = 'stacked',
   footer,
 }) => {
-  const hasPhoto = photo.trim() !== ''
+  const hasPhoto = photo.trim() !== '';
   const rotationButtons = (
     <div className={`flex flex-wrap gap-2 ${layout === 'split' ? 'justify-center' : ''}`}>
       <RotationButton
@@ -84,7 +86,7 @@ const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
         direction="right"
       />
     </div>
-  )
+  );
 
   const photoPreview = (
     <div
@@ -104,14 +106,22 @@ const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
           className="h-full w-full object-cover transition-transform group-hover:scale-110"
         />
       ) : (
-        <span className={layout === 'split' ? 'text-6xl' : layout === 'stacked' ? 'text-4xl' : 'text-2xl'}>📷</span>
+        <span
+          className={
+            layout === 'split' ? 'text-6xl' : layout === 'stacked' ? 'text-4xl' : 'text-2xl'
+          }
+        >
+          📷
+        </span>
       )}
       {layout === 'split' && !isProcessingPhoto && (
         <div className="absolute inset-0 flex items-center justify-center">
-          <Button type="button"
+          <Button
+            type="button"
             onClick={onCapturePhoto}
             data-test-id={captureButtonTestId}
-            variant="secondary">
+            variant="secondary"
+          >
             {captureButtonLabel ?? (hasPhoto ? 'Replace' : 'Add Photo')}
           </Button>
         </div>
@@ -122,64 +132,70 @@ const ItemPhotoField: React.FC<ItemPhotoFieldProps> = ({
         </div>
       )}
     </div>
-  )
+  );
 
   if (layout === 'split') {
     return (
       <div className="flex h-full min-h-[320px] flex-col items-center justify-start gap-6 bg-slate-50/40 p-6 dark:bg-slate-900/40 md:p-8">
         <div className="space-y-4 text-center">
-          <label className="theme-subtle-text block text-xs font-black uppercase tracking-widest">Photo</label>
+          <label className="theme-subtle-text block text-xs font-black uppercase tracking-widest">
+            Photo
+          </label>
           {photoPreview}
           {rotationButtons}
         </div>
-        {footer && (
-          <div className="w-full max-w-[420px] p-4">
-            {footer}
-          </div>
-        )}
+        {footer && <div className="w-full max-w-[420px] p-4">{footer}</div>}
       </div>
-    )
+    );
   }
 
   if (layout === 'basic') {
     return (
       <div className="space-y-2">
-        <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Photo</label>
+        <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">
+          Photo
+        </label>
         <div className="flex items-start gap-4">
           {photoPreview}
           <div className="space-y-2">
-            <Button type="button"
+            <Button
+              type="button"
               onClick={onCapturePhoto}
               disabled={isProcessingPhoto}
               data-test-id={captureButtonTestId}
-              variant="default">
+              variant="default"
+            >
               {captureButtonLabel ?? (hasPhoto ? 'Retake Photo' : 'Capture Photo')}
             </Button>
             {rotationButtons}
           </div>
         </div>
       </div>
-    )
+    );
   }
 
   return (
     <div className="space-y-3">
-      <label className="theme-subtle-text block text-xs font-black uppercase tracking-widest">Photo</label>
+      <label className="theme-subtle-text block text-xs font-black uppercase tracking-widest">
+        Photo
+      </label>
       <div className="flex flex-wrap items-end gap-6">
         {photoPreview}
         <div className="flex flex-col gap-2">
-          <Button type="button"
+          <Button
+            type="button"
             onClick={onCapturePhoto}
             disabled={isProcessingPhoto}
             data-test-id={captureButtonTestId}
-            variant="default">
+            variant="default"
+          >
             {captureButtonLabel ?? (hasPhoto ? 'Replace' : 'Add Photo')}
           </Button>
           {rotationButtons}
         </div>
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default ItemPhotoField
+export default ItemPhotoField;

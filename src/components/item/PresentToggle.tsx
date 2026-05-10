@@ -1,13 +1,13 @@
-import React from 'react'
-import { BooleanToggleField } from '../fields/BooleanToggleField'
+import React from 'react';
+import { BooleanToggleField } from '../fields/BooleanToggleField';
 
 interface PresentToggleProps {
-  value: boolean
-  onChange: (value: boolean) => void
-  testId: string
-  label?: string
-  disabled?: boolean
-  readOnly?: boolean
+  value: boolean;
+  onChange: (value: boolean) => void;
+  testId: string;
+  label?: string;
+  disabled?: boolean;
+  readOnly?: boolean;
 }
 
 const PresentToggle: React.FC<PresentToggleProps> = ({
@@ -33,10 +33,12 @@ const PresentToggle: React.FC<PresentToggleProps> = ({
         testId={testId}
         disabled={disabled}
         readOnly={readOnly}
-        labelContent={<span className="text-[10px] font-bold uppercase tracking-[0.18em]">{label}</span>}
+        labelContent={
+          <span className="text-[10px] font-bold uppercase tracking-[0.18em]">{label}</span>
+        }
       />
     </div>
-  )
-}
+  );
+};
 
-export default PresentToggle
+export default PresentToggle;

@@ -1,6 +1,6 @@
-export type PurchaseDateInput = 'unknown' | 'date' | 'owned-for'
+export type PurchaseDateInput = 'unknown' | 'date' | 'owned-for';
 
-export const UNKNOWN_PURCHASE_DATE_VALUE = -1
+export const UNKNOWN_PURCHASE_DATE_VALUE = -1;
 
 export type OwnedForPreset =
   | '0'
@@ -13,24 +13,24 @@ export type OwnedForPreset =
   | '5y'
   | '10y'
   | '15y'
-  | '25+y'
+  | '25+y';
 
 type OwnedForPresetDefinition = {
-  value: OwnedForPreset
-  buttonLabel: string
-  friendlyLabel: string
-  getTimestamp: (now: Date) => number
-}
+  value: OwnedForPreset;
+  buttonLabel: string;
+  friendlyLabel: string;
+  getTimestamp: (now: Date) => number;
+};
 
 const shiftDate = (baseDate: Date, updater: (date: Date) => void): number => {
-  const shiftedDate = new Date(baseDate)
-  updater(shiftedDate)
-  return shiftedDate.getTime()
-}
+  const shiftedDate = new Date(baseDate);
+  updater(shiftedDate);
+  return shiftedDate.getTime();
+};
 
-export const DEFAULT_PURCHASE_DATE_INPUT: PurchaseDateInput = 'unknown'
-export const LEGACY_PURCHASE_DATE_INPUT: PurchaseDateInput = 'date'
-export const DEFAULT_OWNED_FOR_PRESET: OwnedForPreset = '0'
+export const DEFAULT_PURCHASE_DATE_INPUT: PurchaseDateInput = 'unknown';
+export const LEGACY_PURCHASE_DATE_INPUT: PurchaseDateInput = 'date';
+export const DEFAULT_OWNED_FOR_PRESET: OwnedForPreset = '0';
 
 export const OWNED_FOR_PRESET_DEFINITIONS: ReadonlyArray<OwnedForPresetDefinition> = [
   {
@@ -99,70 +99,75 @@ export const OWNED_FOR_PRESET_DEFINITIONS: ReadonlyArray<OwnedForPresetDefinitio
     friendlyLabel: '25+ years (Vintage)',
     getTimestamp: (now) => shiftDate(now, (date) => date.setFullYear(date.getFullYear() - 25)),
   },
-] as const
+] as const;
 
 const OWNED_FOR_PRESET_DEFINITION_BY_VALUE = new Map(
-  OWNED_FOR_PRESET_DEFINITIONS.map((definition) => [definition.value, definition])
-)
+  OWNED_FOR_PRESET_DEFINITIONS.map((definition) => [definition.value, definition]),
+);
 
 export const normalizePurchaseDateInput = (
   value: unknown,
   fallback: PurchaseDateInput = LEGACY_PURCHASE_DATE_INPUT,
 ): PurchaseDateInput => {
   if (value === 'unknown' || value === 'owned-for' || value === 'date') {
-    return value
+    return value;
   }
 
-  return fallback
-}
+  return fallback;
+};
 
 const normalizeNow = (now: number | Date): Date => {
   if (now instanceof Date) {
-    return new Date(now.getTime())
+    return new Date(now.getTime());
   }
 
-  return new Date(now)
-}
+  return new Date(now);
+};
 
-export const getOwnedForPresetFriendlyLabel = (preset: OwnedForPreset): string => (
-  OWNED_FOR_PRESET_DEFINITION_BY_VALUE.get(preset)?.friendlyLabel ?? OWNED_FOR_PRESET_DEFINITION_BY_VALUE.get(DEFAULT_OWNED_FOR_PRESET)?.friendlyLabel ?? 'Brand New'
-)
+export const getOwnedForPresetFriendlyLabel = (preset: OwnedForPreset): string =>
+  OWNED_FOR_PRESET_DEFINITION_BY_VALUE.get(preset)?.friendlyLabel ??
+  OWNED_FOR_PRESET_DEFINITION_BY_VALUE.get(DEFAULT_OWNED_FOR_PRESET)?.friendlyLabel ??
+  'Brand New';
 
 export const getPurchaseDateTimestampForOwnedForPreset = (
   preset: OwnedForPreset,
   now: number | Date = Date.now(),
 ): number => {
-  const normalizedNow = normalizeNow(now)
-  const definition = OWNED_FOR_PRESET_DEFINITION_BY_VALUE.get(preset)
+  const normalizedNow = normalizeNow(now);
+  const definition = OWNED_FOR_PRESET_DEFINITION_BY_VALUE.get(preset);
 
   if (!definition) {
-    return OWNED_FOR_PRESET_DEFINITION_BY_VALUE.get(DEFAULT_OWNED_FOR_PRESET)?.getTimestamp(normalizedNow) ?? normalizedNow.getTime()
+    return (
+      OWNED_FOR_PRESET_DEFINITION_BY_VALUE.get(DEFAULT_OWNED_FOR_PRESET)?.getTimestamp(
+        normalizedNow,
+      ) ?? normalizedNow.getTime()
+    );
   }
 
-  return definition.getTimestamp(normalizedNow)
-}
+  return definition.getTimestamp(normalizedNow);
+};
 
 export const getOwnedForPresetForPurchaseDate = (
   purchaseDate: number,
   now: number | Date = Date.now(),
 ): OwnedForPreset => {
-  const normalizedNow = normalizeNow(now)
-  const matchingDefinition = OWNED_FOR_PRESET_DEFINITION_BY_VALUE.get('25+y')
+  const normalizedNow = normalizeNow(now);
+  const matchingDefinition = OWNED_FOR_PRESET_DEFINITION_BY_VALUE.get('25+y');
 
   if (matchingDefinition && purchaseDate <= matchingDefinition.getTimestamp(normalizedNow)) {
-    return matchingDefinition.value
+    return matchingDefinition.value;
   }
 
-  let closestPreset: OwnedForPreset = DEFAULT_OWNED_FOR_PRESET
-  let closestDistance = Number.POSITIVE_INFINITY
+  let closestPreset: OwnedForPreset = DEFAULT_OWNED_FOR_PRESET;
+  let closestDistance = Number.POSITIVE_INFINITY;
 
   for (const definition of OWNED_FOR_PRESET_DEFINITIONS) {
-    const distance = Math.abs(definition.getTimestamp(normalizedNow) - purchaseDate)
+    const distance = Math.abs(definition.getTimestamp(normalizedNow) - purchaseDate);
     if (distance < closestDistance) {
-      closestDistance = distance
-      closestPreset = definition.value
+      closestDistance = distance;
+      closestPreset = definition.value;
     }
   }
 
-  return closestPreset
-}
+  return closestPreset;
+};

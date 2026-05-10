@@ -1,18 +1,21 @@
-import React from 'react'
-import AppDialog, { type AppDialogOptions, type AppDialogState } from '../components/app/AppDialog'
+import React from 'react';
+import AppDialog, { type AppDialogOptions, type AppDialogState } from '../components/app/AppDialog';
 
 export const useAppDialog = () => {
-  const [dialogState, setDialogState] = React.useState<AppDialogState | null>(null)
+  const [dialogState, setDialogState] = React.useState<AppDialogState | null>(null);
 
-  const closeDialog = React.useCallback((confirmed: boolean) => {
-    const currentDialogState = dialogState
-    if (!currentDialogState) {
-      return
-    }
+  const closeDialog = React.useCallback(
+    (confirmed: boolean) => {
+      const currentDialogState = dialogState;
+      if (!currentDialogState) {
+        return;
+      }
 
-    setDialogState(null)
-    currentDialogState.resolve(confirmed)
-  }, [dialogState])
+      setDialogState(null);
+      currentDialogState.resolve(confirmed);
+    },
+    [dialogState],
+  );
 
   const showAlert = React.useCallback((options: AppDialogOptions) => {
     return new Promise<void>((resolve) => {
@@ -22,9 +25,9 @@ export const useAppDialog = () => {
         confirmLabel: options.confirmLabel ?? 'OK',
         variant: options.variant ?? 'info',
         resolve: () => resolve(),
-      })
-    })
-  }, [])
+      });
+    });
+  }, []);
 
   const showConfirm = React.useCallback((options: AppDialogOptions) => {
     return new Promise<boolean>((resolve) => {
@@ -35,9 +38,9 @@ export const useAppDialog = () => {
         cancelLabel: options.cancelLabel ?? 'Cancel',
         variant: options.variant ?? 'warning',
         resolve,
-      })
-    })
-  }, [])
+      });
+    });
+  }, []);
 
   const dialogNode = dialogState ? (
     <AppDialog
@@ -45,8 +48,7 @@ export const useAppDialog = () => {
       onCancel={() => closeDialog(false)}
       onConfirm={() => closeDialog(true)}
     />
-  ) : null
+  ) : null;
 
-  return { dialogNode, showAlert, showConfirm }
-}
-
+  return { dialogNode, showAlert, showConfirm };
+};

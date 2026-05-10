@@ -1,40 +1,44 @@
-import React from 'react'
-import { useNavigate } from 'react-router-dom'
-import type { Item } from '../../../db'
-import { normalizeAnnualUpkeep, calculateMonthsOwned } from '../../../utils/itemCostUtils'
-import ItemAvatar from '../../item/ItemAvatar'
-import { DashboardLabel } from './DashboardText'
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import type { Item } from '../../../db';
+import { normalizeAnnualUpkeep, calculateMonthsOwned } from '../../../utils/itemCostUtils';
+import ItemAvatar from '../../item/ItemAvatar';
+import { DashboardLabel } from './DashboardText';
 
-const TOP_N = 3
+const TOP_N = 3;
 
 const fmt = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
   notation: 'compact',
   maximumFractionDigits: 1,
-})
+});
 
 type ItemBiggestSinksCompactCardProps = {
-  items: Item[]
-  photoByItemId: ReadonlyMap<string, string>
-}
+  items: Item[];
+  photoByItemId: ReadonlyMap<string, string>;
+};
 
-const ItemBiggestSinksCompactCard: React.FC<ItemBiggestSinksCompactCardProps> = ({ items, photoByItemId }) => {
-  const navigate = useNavigate()
+const ItemBiggestSinksCompactCard: React.FC<ItemBiggestSinksCompactCardProps> = ({
+  items,
+  photoByItemId,
+}) => {
+  const navigate = useNavigate();
 
   const top = React.useMemo(() => {
     return items
-      .map(item => {
-        const yearsOwned = Math.max(0, calculateMonthsOwned(item.purchaseDate) / 12)
-        const totalSpent = (item.purchasePrice ?? 0) + normalizeAnnualUpkeep(item.annualUpkeep) * yearsOwned
-        return { item, totalSpent }
+      .map((item) => {
+        const yearsOwned = Math.max(0, calculateMonthsOwned(item.purchaseDate) / 12);
+        const totalSpent =
+          (item.purchasePrice ?? 0) + normalizeAnnualUpkeep(item.annualUpkeep) * yearsOwned;
+        return { item, totalSpent };
       })
-      .filter(e => e.totalSpent > 0)
+      .filter((e) => e.totalSpent > 0)
       .sort((a, b) => b.totalSpent - a.totalSpent)
-      .slice(0, TOP_N)
-  }, [items])
+      .slice(0, TOP_N);
+  }, [items]);
 
-  if (top.length === 0) return null
+  if (top.length === 0) return null;
 
   return (
     <div className="flex h-full w-full flex-col rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -55,7 +59,7 @@ const ItemBiggestSinksCompactCard: React.FC<ItemBiggestSinksCompactCardProps> = 
         ))}
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default ItemBiggestSinksCompactCard
+export default ItemBiggestSinksCompactCard;

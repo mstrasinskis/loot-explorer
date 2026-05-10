@@ -1,63 +1,70 @@
-import React from 'react'
-import { Bar } from '@visx/shape'
-import { Group } from '@visx/group'
-import { AxisBottom, AxisLeft } from '@visx/axis'
-import { scaleBand, scaleLinear } from '@visx/scale'
-import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
-import type { Item } from '../../../db'
-import ItemAvatar from '../../item/ItemAvatar'
-import { DashboardLabel } from './DashboardText'
+import React from 'react';
+import { Bar } from '@visx/shape';
+import { Group } from '@visx/group';
+import { AxisBottom, AxisLeft } from '@visx/axis';
+import { scaleBand, scaleLinear } from '@visx/scale';
+import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
+import type { Item } from '../../../db';
+import ItemAvatar from '../../item/ItemAvatar';
+import { DashboardLabel } from './DashboardText';
 
-const WIDTH = 300
-const HEIGHT = 190
-const MARGIN = { top: 20, right: 20, bottom: 24, left: 40 }
-const WINDOW = 5
-const BAR_COLOR = 'hsl(var(--chart-1))'
+const WIDTH = 300;
+const HEIGHT = 190;
+const MARGIN = { top: 20, right: 20, bottom: 24, left: 40 };
+const WINDOW = 5;
+const BAR_COLOR = 'hsl(var(--chart-1))';
 
-type YearEntry = { year: string; total: number; topItem: Item }
-type Tooltip = { total: number; topItem: Item; x: number; y: number }
+type YearEntry = { year: string; total: number; topItem: Item };
+type Tooltip = { total: number; topItem: Item; x: number; y: number };
 
-const fmt = (v: number) =>
-  `$${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v.toFixed(0)}`
+const fmt = (v: number) => `$${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v.toFixed(0)}`;
 
 type ItemSpendingByYearCardProps = {
-  items: Item[]
-  photoByItemId: ReadonlyMap<string, string>
-}
+  items: Item[];
+  photoByItemId: ReadonlyMap<string, string>;
+};
 
-const ItemSpendingByYearCard: React.FC<ItemSpendingByYearCardProps> = ({ items, photoByItemId }) => {
-  const [windowStart, setWindowStart] = React.useState<number | null>(null)
-  const [tooltip, setTooltip] = React.useState<Tooltip | null>(null)
-  const svgRef = React.useRef<SVGSVGElement>(null)
+const ItemSpendingByYearCard: React.FC<ItemSpendingByYearCardProps> = ({
+  items,
+  photoByItemId,
+}) => {
+  const [windowStart, setWindowStart] = React.useState<number | null>(null);
+  const [tooltip, setTooltip] = React.useState<Tooltip | null>(null);
+  const svgRef = React.useRef<SVGSVGElement>(null);
 
   const allData = React.useMemo((): YearEntry[] => {
-    const byYear = new Map<number, { total: number; topItem: Item }>()
+    const byYear = new Map<number, { total: number; topItem: Item }>();
     for (const item of items) {
-      if (!item.purchasePrice || !item.purchaseDate) continue
-      const year = new Date(item.purchaseDate).getFullYear()
-      const prev = byYear.get(year)
+      if (!item.purchasePrice || !item.purchaseDate) continue;
+      const year = new Date(item.purchaseDate).getFullYear();
+      const prev = byYear.get(year);
       byYear.set(year, {
         total: (prev?.total ?? 0) + item.purchasePrice,
-        topItem: !prev || item.purchasePrice > (prev.topItem.purchasePrice ?? 0) ? item : prev.topItem,
-      })
+        topItem:
+          !prev || item.purchasePrice > (prev.topItem.purchasePrice ?? 0) ? item : prev.topItem,
+      });
     }
     return Array.from(byYear.entries())
       .sort(([a], [b]) => a - b)
-      .map(([year, { total, topItem }]) => ({ year: String(year), total, topItem }))
-  }, [items])
+      .map(([year, { total, topItem }]) => ({ year: String(year), total, topItem }));
+  }, [items]);
 
-  if (allData.length === 0) return null
+  if (allData.length === 0) return null;
 
-  const maxStart = Math.max(0, allData.length - WINDOW)
-  const start = windowStart ?? maxStart
-  const chartData = allData.slice(start, start + WINDOW)
+  const maxStart = Math.max(0, allData.length - WINDOW);
+  const start = windowStart ?? maxStart;
+  const chartData = allData.slice(start, start + WINDOW);
 
-  const innerWidth  = WIDTH  - MARGIN.left - MARGIN.right
-  const innerHeight = HEIGHT - MARGIN.top  - MARGIN.bottom
+  const innerWidth = WIDTH - MARGIN.left - MARGIN.right;
+  const innerHeight = HEIGHT - MARGIN.top - MARGIN.bottom;
 
-  const windowMax = Math.max(...chartData.map((d) => d.total), 1)
-  const yScale = scaleLinear({ domain: [0, windowMax], range: [innerHeight, 0], nice: true })
-  const xScale = scaleBand({ domain: chartData.map((d) => d.year), range: [0, innerWidth], padding: 0.3 })
+  const windowMax = Math.max(...chartData.map((d) => d.total), 1);
+  const yScale = scaleLinear({ domain: [0, windowMax], range: [innerHeight, 0], nice: true });
+  const xScale = scaleBand({
+    domain: chartData.map((d) => d.year),
+    range: [0, innerWidth],
+    padding: 0.3,
+  });
 
   return (
     <div className="relative w-[300px] rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -84,14 +91,26 @@ const ItemSpendingByYearCard: React.FC<ItemSpendingByYearCardProps> = ({ items, 
             scale={yScale}
             numTicks={4}
             tickFormat={(v) => fmt(Number(v))}
-            tickLabelProps={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', textAnchor: 'end', dx: -4 }}
+            tickLabelProps={{
+              fontSize: 10,
+              fill: 'hsl(var(--muted-foreground))',
+              textAnchor: 'end',
+              dx: -4,
+            }}
             hideTicks
             hideAxisLine
           />
-          <line x1={0} x2={innerWidth} y1={innerHeight} y2={innerHeight} stroke="hsl(var(--border))" strokeWidth={1} />
+          <line
+            x1={0}
+            x2={innerWidth}
+            y1={innerHeight}
+            y2={innerHeight}
+            stroke="hsl(var(--border))"
+            strokeWidth={1}
+          />
           {chartData.map((entry) => {
-            const barHeight = innerHeight - yScale(entry.total)
-            const x = xScale(entry.year) ?? 0
+            const barHeight = innerHeight - yScale(entry.total);
+            const x = xScale(entry.year) ?? 0;
             return (
               <Bar
                 key={entry.year}
@@ -102,16 +121,25 @@ const ItemSpendingByYearCard: React.FC<ItemSpendingByYearCardProps> = ({ items, 
                 fill={BAR_COLOR}
                 rx={2}
                 onMouseEnter={(e) => {
-                  const cardRect = svgRef.current!.closest('.relative')!.getBoundingClientRect()
-                  setTooltip({ total: entry.total, topItem: entry.topItem, x: e.clientX - cardRect.left, y: e.clientY - cardRect.top })
+                  const cardRect = svgRef.current!.closest('.relative')!.getBoundingClientRect();
+                  setTooltip({
+                    total: entry.total,
+                    topItem: entry.topItem,
+                    x: e.clientX - cardRect.left,
+                    y: e.clientY - cardRect.top,
+                  });
                 }}
               />
-            )
+            );
           })}
           <AxisBottom
             top={innerHeight}
             scale={xScale}
-            tickLabelProps={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', textAnchor: 'middle' }}
+            tickLabelProps={{
+              fontSize: 10,
+              fill: 'hsl(var(--muted-foreground))',
+              textAnchor: 'middle',
+            }}
             hideTicks
             hideAxisLine
           />
@@ -124,9 +152,15 @@ const ItemSpendingByYearCard: React.FC<ItemSpendingByYearCardProps> = ({ items, 
         >
           <span className="font-semibold">Total: {fmt(tooltip.total)}</span>
           <div className="flex items-center gap-1.5">
-            <ItemAvatar item={tooltip.topItem} photo={photoByItemId.get(tooltip.topItem.id)} size="sm" />
+            <ItemAvatar
+              item={tooltip.topItem}
+              photo={photoByItemId.get(tooltip.topItem.id)}
+              size="sm"
+            />
             <span className="text-muted-foreground">
-              {tooltip.topItem.name.length > 7 ? `${tooltip.topItem.name.slice(0, 7)}…` : tooltip.topItem.name}
+              {tooltip.topItem.name.length > 7
+                ? `${tooltip.topItem.name.slice(0, 7)}…`
+                : tooltip.topItem.name}
               <span className="ml-1 font-mono font-medium text-foreground">
                 {((tooltip.topItem.purchasePrice / tooltip.total) * 100).toFixed(0)}%
               </span>
@@ -135,7 +169,7 @@ const ItemSpendingByYearCard: React.FC<ItemSpendingByYearCardProps> = ({ items, 
         </div>
       )}
     </div>
-  )
-}
+  );
+};
 
-export default ItemSpendingByYearCard
+export default ItemSpendingByYearCard;

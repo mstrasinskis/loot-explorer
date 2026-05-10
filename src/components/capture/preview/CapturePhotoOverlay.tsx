@@ -1,18 +1,18 @@
-import type React from 'react'
-import { CheckIcon, XMarkIcon } from '@heroicons/react/24/solid'
-import { TriangleAlertIcon } from 'lucide-react'
-import { formatCurrencty } from '../../../utils/aiUtils'
-import { getDetectionBoxStyle } from './capturePreviewUtils'
-import type { PendingItem } from './types'
+import type React from 'react';
+import { CheckIcon, XMarkIcon } from '@heroicons/react/24/solid';
+import { TriangleAlertIcon } from 'lucide-react';
+import { formatCurrencty } from '../../../utils/aiUtils';
+import { getDetectionBoxStyle } from './capturePreviewUtils';
+import type { PendingItem } from './types';
 
 type CapturePhotoOverlayProps = {
-  photoPreview: string
-  pendingItems: PendingItem[]
-  similarItemIds: ReadonlySet<string>
-  totalTokens: number
-  totalCostCents: number
-  onScrollToItem: (id: string) => void
-}
+  photoPreview: string;
+  pendingItems: PendingItem[];
+  similarItemIds: ReadonlySet<string>;
+  totalTokens: number;
+  totalCostCents: number;
+  onScrollToItem: (id: string) => void;
+};
 
 const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
   photoPreview,
@@ -24,7 +24,11 @@ const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
 }) => {
   return (
     <div className="relative rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-slate-900 w-fit max-w-full mx-auto">
-      <img src={photoPreview} alt="Original" className="block max-h-screen max-w-full w-auto h-auto" />
+      <img
+        src={photoPreview}
+        alt="Original"
+        className="block max-h-screen max-w-full w-auto h-auto"
+      />
       <div className="absolute inset-0" data-test-id="capture-photo-overlay">
         {pendingItems.map((item, index) => (
           <button
@@ -33,8 +37,8 @@ const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
             data-test-id={`capture-photo-overlay-item-${index + 1}`}
             aria-label={`Scroll to item ${index + 1}`}
             onClick={(event) => {
-              event.stopPropagation()
-              onScrollToItem(item.id)
+              event.stopPropagation();
+              onScrollToItem(item.id);
             }}
             className="pointer-events-auto absolute flex items-center justify-center rounded-sm border-2 border-dashed border-white/40 bg-black/5 transition-opacity active:opacity-70"
             style={getDetectionBoxStyle(item.box_2d)}
@@ -54,7 +58,7 @@ const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
         <div data-test-id="capture-total-cost">Price: {formatCurrencty(totalCostCents)}</div>
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default CapturePhotoOverlay
+export default CapturePhotoOverlay;

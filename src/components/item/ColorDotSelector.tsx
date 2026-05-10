@@ -1,13 +1,18 @@
-import React from 'react'
-import { ITEM_COLORS, normalizeItemColor, toColorTestIdPart, type ItemColor } from '../../itemColor'
-import ColorSwatch from './ColorSwatch'
-import { ColorSelectField } from '../fields/ColorSelectField'
+import React from 'react';
+import {
+  ITEM_COLORS,
+  normalizeItemColor,
+  toColorTestIdPart,
+  type ItemColor,
+} from '../../itemColor';
+import ColorSwatch from './ColorSwatch';
+import { ColorSelectField } from '../fields/ColorSelectField';
 
 interface ColorDotSelectorProps {
-  label?: React.ReactNode
-  value: ItemColor
-  onChange: (color: ItemColor) => void
-  testIdPrefix: string
+  label?: React.ReactNode;
+  value: ItemColor;
+  onChange: (color: ItemColor) => void;
+  testIdPrefix: string;
 }
 
 const ColorDotSelector: React.FC<ColorDotSelectorProps> = ({
@@ -16,7 +21,7 @@ const ColorDotSelector: React.FC<ColorDotSelectorProps> = ({
   onChange,
   testIdPrefix,
 }) => {
-  const selectedColor = normalizeItemColor(value)
+  const selectedColor = normalizeItemColor(value);
 
   return (
     <ColorSelectField
@@ -28,7 +33,7 @@ const ColorDotSelector: React.FC<ColorDotSelectorProps> = ({
       testIdPrefix={testIdPrefix}
       renderOption={(color) => <ColorSwatch color={color} className="h-6 w-6" />}
     />
-  )
-}
+  );
+};
 
-export default ColorDotSelector
+export default ColorDotSelector;

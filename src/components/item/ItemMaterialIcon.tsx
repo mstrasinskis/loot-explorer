@@ -1,4 +1,4 @@
-import type React from 'react'
+import type React from 'react';
 import {
   Amphora,
   Balloon,
@@ -12,7 +12,7 @@ import {
   Trees,
   Vegan,
   type LucideProps,
-} from 'lucide-react'
+} from 'lucide-react';
 
 const MATERIAL_ICON_MAP: Record<string, React.FC<LucideProps>> = {
   canvas: Spool,
@@ -29,15 +29,15 @@ const MATERIAL_ICON_MAP: Record<string, React.FC<LucideProps>> = {
   synthetic: Hexagon,
   wood: Trees,
   wool: Spool,
-}
+};
 
 type ItemMaterialIconProps = LucideProps & {
-  material: string
-}
+  material: string;
+};
 
 const ItemMaterialIcon: React.FC<ItemMaterialIconProps> = ({ material, ...props }) => {
-  const Icon = MATERIAL_ICON_MAP[material.toLowerCase()] ?? Shapes
-  return <Icon {...props} />
-}
+  const Icon = MATERIAL_ICON_MAP[material.toLowerCase()] ?? Shapes;
+  return <Icon {...props} />;
+};
 
-export default ItemMaterialIcon
+export default ItemMaterialIcon;

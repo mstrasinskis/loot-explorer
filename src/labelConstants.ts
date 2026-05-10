@@ -4,4 +4,4 @@ export const ITEM_SIZE_DISPLAY_NAMES = {
   M: 'Medium',
   L: 'Large',
   XL: 'Massive',
-} as const
+} as const;

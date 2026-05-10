@@ -1,14 +1,14 @@
-import type React from 'react'
-import { SelectField } from '../../fields/SelectField'
-import { Button } from '../../ui/button'
-import type { SortCriterion, SortDirection } from './homeItemListUtils'
+import type React from 'react';
+import { SelectField } from '../../fields/SelectField';
+import { Button } from '../../ui/button';
+import type { SortCriterion, SortDirection } from './homeItemListUtils';
 
 type HomeSortControlsProps = {
-  sortCriterion: SortCriterion
-  sortDirection: SortDirection
-  onSortCriterionChange: (value: SortCriterion) => void
-  onSortDirectionChange: (value: SortDirection) => void
-}
+  sortCriterion: SortCriterion;
+  sortDirection: SortDirection;
+  onSortCriterionChange: (value: SortCriterion) => void;
+  onSortDirectionChange: (value: SortDirection) => void;
+};
 
 const HomeSortControls: React.FC<HomeSortControlsProps> = ({
   sortCriterion,
@@ -35,13 +35,15 @@ const HomeSortControls: React.FC<HomeSortControlsProps> = ({
         />
       </div>
 
-      <Button type="button"
+      <Button
+        type="button"
         variant="outline"
         size="icon"
         data-test-id="home-sort-direction-toggle"
         data-sort-direction={sortDirection}
         aria-label={`Sort direction: ${sortDirection === 'asc' ? 'ascending' : 'descending'}`}
-        onClick={() => onSortDirectionChange(sortDirection === 'asc' ? 'desc' : 'asc')}>
+        onClick={() => onSortDirectionChange(sortDirection === 'asc' ? 'desc' : 'asc')}
+      >
         <svg
           xmlns="http://www.w3.org/2000/svg"
           viewBox="0 0 24 24"
@@ -52,11 +54,15 @@ const HomeSortControls: React.FC<HomeSortControlsProps> = ({
           strokeLinejoin="round"
           className="h-4 w-4"
         >
-          {sortDirection === 'asc' ? <path d="m12 5-5 5m5-5 5 5M12 5v14" /> : <path d="m12 19-5-5m5 5 5-5M12 19V5" />}
+          {sortDirection === 'asc' ? (
+            <path d="m12 5-5 5m5-5 5 5M12 5v14" />
+          ) : (
+            <path d="m12 19-5-5m5 5 5-5M12 19V5" />
+          )}
         </svg>
       </Button>
     </div>
-  )
-}
+  );
+};
 
-export default HomeSortControls
+export default HomeSortControls;

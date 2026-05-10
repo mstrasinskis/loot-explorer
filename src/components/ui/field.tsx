@@ -1,6 +1,6 @@
-import * as React from 'react'
-import { cn } from '@/lib/utils'
-import { Label } from './label'
+import * as React from 'react';
+import { cn } from '@/lib/utils';
+import { Label } from './label';
 
 function Field({
   className,
@@ -13,21 +13,17 @@ function Field({
       className={cn(
         'flex gap-3',
         orientation === 'horizontal' ? 'flex-row items-start' : 'flex-col',
-        className
+        className,
       )}
       {...props}
     />
-  )
+  );
 }
 
 function FieldContent({ className, ...props }: React.ComponentProps<'div'>) {
   return (
-    <div
-      data-slot="field-content"
-      className={cn('flex flex-col gap-0.5', className)}
-      {...props}
-    />
-  )
+    <div data-slot="field-content" className={cn('flex flex-col gap-0.5', className)} {...props} />
+  );
 }
 
 function FieldLabel({ className, ...props }: React.ComponentProps<typeof Label>) {
@@ -37,7 +33,7 @@ function FieldLabel({ className, ...props }: React.ComponentProps<typeof Label>)
       className={cn('font-medium leading-none', className)}
       {...props}
     />
-  )
+  );
 }
 
 function FieldDescription({ className, ...props }: React.ComponentProps<'p'>) {
@@ -47,7 +43,7 @@ function FieldDescription({ className, ...props }: React.ComponentProps<'p'>) {
       className={cn('text-xs text-muted-foreground', className)}
       {...props}
     />
-  )
+  );
 }
 
-export { Field, FieldContent, FieldLabel, FieldDescription }
+export { Field, FieldContent, FieldLabel, FieldDescription };

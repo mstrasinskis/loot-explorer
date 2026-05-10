@@ -11,8 +11,8 @@ export const useCamera = () => {
       const input = document.createElement('input');
       input.type = 'file';
       input.accept = 'image/*';
-      
-      // 'environment' forces the rear camera and typically 
+
+      // 'environment' forces the rear camera and typically
       // bypasses the "Photo Library/Take Photo" menu on iOS/Android,
       // going straight to the camera app.
       input.capture = 'environment';
@@ -28,7 +28,7 @@ export const useCamera = () => {
         resolve(null);
       };
 
-      // In case the browser doesn't support the capture attribute 
+      // In case the browser doesn't support the capture attribute
       // and fails to open anything (rare on modern mobile)
       try {
         input.click();

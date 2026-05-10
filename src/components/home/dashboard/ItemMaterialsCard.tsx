@@ -1,14 +1,14 @@
-import React from 'react'
-import { Label, Pie, PieChart } from 'recharts'
-import type { Item } from '../../../db'
-import type { ItemMaterial } from '../../item/itemFormSchema'
+import React from 'react';
+import { Label, Pie, PieChart } from 'recharts';
+import type { Item } from '../../../db';
+import type { ItemMaterial } from '../../item/itemFormSchema';
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
-} from '../../ui/chart'
-import ItemMaterialIcon from '../../item/ItemMaterialIcon'
+} from '../../ui/chart';
+import ItemMaterialIcon from '../../item/ItemMaterialIcon';
 
 const MATERIAL_LABELS: Record<ItemMaterial, string> = {
   canvas: 'Canvas',
@@ -25,42 +25,43 @@ const MATERIAL_LABELS: Record<ItemMaterial, string> = {
   synthetic: 'Synthetic',
   wood: 'Wood',
   wool: 'Wool',
-}
+};
 
 type ItemMaterialsCardProps = {
-  items: Item[]
-}
+  items: Item[];
+};
 
 const ItemMaterialsCard: React.FC<ItemMaterialsCardProps> = ({ items }) => {
   const chartData = React.useMemo(() => {
-    const counts = new Map<string, number>()
+    const counts = new Map<string, number>();
     for (const item of items) {
       if (item.material) {
-        counts.set(item.material, (counts.get(item.material) ?? 0) + 1)
+        counts.set(item.material, (counts.get(item.material) ?? 0) + 1);
       }
     }
     const sorted = Array.from(counts.entries())
       .filter(([, count]) => count > 0)
-      .sort((a, b) => b[1] - a[1])
-    const total = sorted.reduce((s, [, c]) => s + c, 0)
-    const threshold = total * 0.03
-    const main: typeof sorted = []
-    let otherCount = 0
+      .sort((a, b) => b[1] - a[1]);
+    const total = sorted.reduce((s, [, c]) => s + c, 0);
+    const threshold = total * 0.03;
+    const main: typeof sorted = [];
+    let otherCount = 0;
     for (const entry of sorted) {
-      if (entry[1] >= threshold) main.push(entry)
-      else otherCount += entry[1]
+      if (entry[1] >= threshold) main.push(entry);
+      else otherCount += entry[1];
     }
     const result = main.map(([material, count]) => ({
       material,
       count,
       fill: `var(--color-${material})`,
-    }))
-    if (otherCount > 0) result.push({ material: 'other', count: otherCount, fill: 'var(--color-other)' })
-    return result
-  }, [items])
+    }));
+    if (otherCount > 0)
+      result.push({ material: 'other', count: otherCount, fill: 'var(--color-other)' });
+    return result;
+  }, [items]);
 
   const chartConfig = React.useMemo((): ChartConfig => {
-    const mainEntries = chartData.filter((d) => d.material !== 'other')
+    const mainEntries = chartData.filter((d) => d.material !== 'other');
     return Object.fromEntries([
       ...mainEntries.map(({ material }, index) => [
         material,
@@ -71,8 +72,8 @@ const ItemMaterialsCard: React.FC<ItemMaterialsCardProps> = ({ items }) => {
         },
       ]),
       ['other', { label: 'Other', color: 'hsl(0, 0%, 85%)' }],
-    ])
-  }, [chartData])
+    ]);
+  }, [chartData]);
 
   return (
     <div className="w-[260px] rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -86,13 +87,17 @@ const ItemMaterialsCard: React.FC<ItemMaterialsCardProps> = ({ items }) => {
             outerRadius={78}
             paddingAngle={2}
           >
-            <Label value="Materials" position="center" style={{ fontSize: 12, fontWeight: 500, fill: 'hsl(var(--muted-foreground))' }} />
+            <Label
+              value="Materials"
+              position="center"
+              style={{ fontSize: 12, fontWeight: 500, fill: 'hsl(var(--muted-foreground))' }}
+            />
           </Pie>
           <ChartTooltip content={<ChartTooltipContent nameKey="material" hideLabel />} />
         </PieChart>
       </ChartContainer>
     </div>
-  )
-}
+  );
+};
 
-export default ItemMaterialsCard
+export default ItemMaterialsCard;

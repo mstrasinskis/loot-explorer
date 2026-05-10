@@ -1,11 +1,11 @@
-import React from 'react'
-import PresentIcon from './PresentIcon'
-import { Badge } from '../ui/badge'
-import { cn } from '../../utils/cn'
+import React from 'react';
+import PresentIcon from './PresentIcon';
+import { Badge } from '../ui/badge';
+import { cn } from '../../utils/cn';
 
 interface PresentBadgeProps {
-  testId?: string
-  className?: string
+  testId?: string;
+  className?: string;
 }
 
 const PresentBadge: React.FC<PresentBadgeProps> = ({ testId, className = '' }) => {
@@ -21,7 +21,7 @@ const PresentBadge: React.FC<PresentBadgeProps> = ({ testId, className = '' }) =
         <PresentIcon className="h-4 w-4" />
       </Badge>
     </div>
-  )
-}
+  );
+};
 
-export default PresentBadge
+export default PresentBadge;

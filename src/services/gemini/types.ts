@@ -1,14 +1,14 @@
-import type { ItemColor } from '../../itemColor'
-import type { ItemCategory } from '../../itemCategory'
+import type { ItemColor } from '../../itemColor';
+import type { ItemCategory } from '../../itemCategory';
 
 export interface GeminiDetectedItem {
-  box_2d: [number, number, number, number]
-  name: string
-  description: string
-  category: ItemCategory
-  size: 'XS' | 'S' | 'M' | 'L' | 'XL'
-  tags: string[]
-  color: ItemColor
+  box_2d: [number, number, number, number];
+  name: string;
+  description: string;
+  category: ItemCategory;
+  size: 'XS' | 'S' | 'M' | 'L' | 'XL';
+  tags: string[];
+  color: ItemColor;
   material:
     | 'plastic'
     | 'metal'
@@ -23,23 +23,23 @@ export interface GeminiDetectedItem {
     | 'wool'
     | 'canvas'
     | 'synthetic'
-    | 'mixed'
-  weight: number
-  purchasePrice: number
+    | 'mixed';
+  weight: number;
+  purchasePrice: number;
 }
 
 export interface GeminiResponse {
-  items: GeminiDetectedItem[]
-  totalTokenCount: number
-  totalCents: number
+  items: GeminiDetectedItem[];
+  totalTokenCount: number;
+  totalCents: number;
 }
 
 export interface GeminiSafetyBlock {
-  reason: 'sensitive_content' | 'low_confidence' | 'unsupported_content'
-  message?: string
+  reason: 'sensitive_content' | 'low_confidence' | 'unsupported_content';
+  message?: string;
 }
 
 export interface GeminiModelResponse {
-  items: GeminiDetectedItem[]
-  safetyBlock?: GeminiSafetyBlock
+  items: GeminiDetectedItem[];
+  safetyBlock?: GeminiSafetyBlock;
 }

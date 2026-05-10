@@ -1,16 +1,16 @@
-import { FieldShell } from './FieldShell'
-import { getDescribedBy } from './fieldShared'
-import type { FieldBaseProps, FieldValue, ToggleOption } from './types'
-import { Button } from '../ui/button'
+import { FieldShell } from './FieldShell';
+import { getDescribedBy } from './fieldShared';
+import type { FieldBaseProps, FieldValue, ToggleOption } from './types';
+import { Button } from '../ui/button';
 
 export type TwoValueToggleProps<TValue extends FieldValue | boolean> = FieldBaseProps & {
-  value: TValue
-  onChange: (value: TValue) => void
-  options: readonly [ToggleOption<TValue>, ToggleOption<TValue>]
-  ariaLabel?: string
-}
+  value: TValue;
+  onChange: (value: TValue) => void;
+  options: readonly [ToggleOption<TValue>, ToggleOption<TValue>];
+  ariaLabel?: string;
+};
 
-export const TwoValueToggle = <TValue extends FieldValue | boolean,>({
+export const TwoValueToggle = <TValue extends FieldValue | boolean>({
   value,
   onChange,
   options,
@@ -32,9 +32,10 @@ export const TwoValueToggle = <TValue extends FieldValue | boolean,>({
         className="flex flex-wrap gap-2"
       >
         {options.map((option) => {
-          const isActive = Object.is(option.value, value)
+          const isActive = Object.is(option.value, value);
           return (
-            <Button key={String(option.value)}
+            <Button
+              key={String(option.value)}
               type="button"
               variant={isActive ? 'secondary' : 'outline'}
               size="sm"
@@ -43,15 +44,15 @@ export const TwoValueToggle = <TValue extends FieldValue | boolean,>({
               disabled={disabled}
               onClick={() => {
                 if (!readOnly) {
-                  onChange(option.value)
+                  onChange(option.value);
                 }
               }}
             >
               {option.label}
             </Button>
-          )
+          );
         })}
       </div>
     )}
   </FieldShell>
-)
+);

@@ -1,9 +1,15 @@
 import React from 'react';
-import { ChartBarIcon, CubeIcon, InformationCircleIcon, InboxArrowDownIcon, PhotoIcon } from '@heroicons/react/24/outline';
+import {
+  ChartBarIcon,
+  CubeIcon,
+  InformationCircleIcon,
+  InboxArrowDownIcon,
+  PhotoIcon,
+} from '@heroicons/react/24/outline';
 import { normalizeAnnualUsageFrequency } from '../../annualUsageFrequency';
 import { deriveUsageFrequencyInput } from '../../usageFrequencyInput';
 import AnnualUsageFrequencyField from './AnnualUsageFrequencyField';
-import { type ItemFormData } from './itemFormSchema'
+import { type ItemFormData } from './itemFormSchema';
 import ItemSizeRadioGroup from './ItemSizeRadioGroup';
 import ItemMaterialSelectField from './ItemMaterialSelectField';
 import ColorDotSelector from './ColorDotSelector';
@@ -87,9 +93,13 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   const resolvedSubmitButtonTestId = submitButtonTestId ?? `${testIdPrefix}-save-button`;
   const resolvedCaptureButtonTestId = captureButtonTestId ?? `${testIdPrefix}-photo-button`;
   const resolvedPreviewTestId = previewTestId ?? `${testIdPrefix}-photo-preview`;
-  const resolvedRotateLeftButtonTestId = rotateLeftButtonTestId ?? `${testIdPrefix}-rotate-left-button`;
-  const resolvedRotateRightButtonTestId = rotateRightButtonTestId ?? `${testIdPrefix}-rotate-right-button`;
-  const hasSelectedContainerOption = containerOptions.some((containerOption) => containerOption.id === formData.storedIn);
+  const resolvedRotateLeftButtonTestId =
+    rotateLeftButtonTestId ?? `${testIdPrefix}-rotate-left-button`;
+  const resolvedRotateRightButtonTestId =
+    rotateRightButtonTestId ?? `${testIdPrefix}-rotate-right-button`;
+  const hasSelectedContainerOption = containerOptions.some(
+    (containerOption) => containerOption.id === formData.storedIn,
+  );
   const shouldShowColorInDetails = showColorInDetails ?? !showPhotoTab;
 
   React.useEffect(() => {
@@ -115,7 +125,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
     <ColorDotSelector
       label="Color"
       value={formData.color}
-      onChange={color => onChange({ color })}
+      onChange={(color) => onChange({ color })}
       testIdPrefix={testIdPrefix}
     />
   );
@@ -137,19 +147,33 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
   );
 
   const tabOptions: Array<{ value: ItemEditorFormTab; label: string; icon: React.ReactNode }> = [
-    { value: 'details', label: 'Details', icon: <CubeIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> },
+    {
+      value: 'details',
+      label: 'Details',
+      icon: <CubeIcon className="h-4 w-4 shrink-0" aria-hidden="true" />,
+    },
     ...(showPhotoTab
-      ? [{ value: 'photo' as const, label: 'Photo', icon: <PhotoIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> }]
+      ? [
+          {
+            value: 'photo' as const,
+            label: 'Photo',
+            icon: <PhotoIcon className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          },
+        ]
       : []),
-    { value: 'usage', label: 'Usage', icon: <ChartBarIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> },
-    { value: 'storage', label: 'Storage', icon: <InboxArrowDownIcon className="h-4 w-4 shrink-0" aria-hidden="true" /> },
+    {
+      value: 'usage',
+      label: 'Usage',
+      icon: <ChartBarIcon className="h-4 w-4 shrink-0" aria-hidden="true" />,
+    },
+    {
+      value: 'storage',
+      label: 'Storage',
+      icon: <InboxArrowDownIcon className="h-4 w-4 shrink-0" aria-hidden="true" />,
+    },
   ];
 
-  const tabButton = (
-    tab: ItemEditorFormTab,
-    label: string,
-    icon: React.ReactNode,
-  ) => (
+  const tabButton = (tab: ItemEditorFormTab, label: string, icon: React.ReactNode) => (
     <TabsTrigger value={tab} data-test-id={`${testIdPrefix}-${tab}-tab`}>
       <span className="flex min-w-0 items-center gap-2">
         {icon}
@@ -295,16 +319,21 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
     <>
       <div className="flex items-start justify-between gap-4">
         <div className="flex min-w-0 items-center gap-2">
-          <InboxArrowDownIcon className="h-5 w-5 shrink-0 text-sky-600 dark:text-sky-300" aria-hidden="true" />
+          <InboxArrowDownIcon
+            className="h-5 w-5 shrink-0 text-sky-600 dark:text-sky-300"
+            aria-hidden="true"
+          />
           <h2 className="theme-heading text-sm font-black uppercase tracking-widest">Storage</h2>
         </div>
-        <Button type="button"
+        <Button
+          type="button"
           variant="ghost"
           size="icon"
           data-test-id={`${testIdPrefix}-storage-info-toggle`}
           aria-expanded={isStorageInfoExpanded}
           aria-label="Show storage help"
-          onClick={() => setIsStorageInfoExpanded((isExpanded) => !isExpanded)}>
+          onClick={() => setIsStorageInfoExpanded((isExpanded) => !isExpanded)}
+        >
           <InformationCircleIcon className="h-5 w-5" aria-hidden="true" />
         </Button>
       </div>
@@ -314,7 +343,9 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
           data-test-id={`${testIdPrefix}-storage-info-description`}
           className="rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm font-medium leading-relaxed text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-100"
         >
-          Mark an item as a container when it can hold other things, then set other items as stored in that container. This keeps track of where items are placed so they are easier to find later.
+          Mark an item as a container when it can hold other things, then set other items as stored
+          in that container. This keeps track of where items are placed so they are easier to find
+          later.
         </p>
       )}
 
@@ -379,18 +410,15 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
     </>
   );
 
-  const actions = (
-    (showSubmitButton || secondaryAction) && (
-      <div className={`pt-2 ${secondaryAction ? 'flex gap-3' : ''}`}>
-        {showSubmitButton && (
-          <Button type="submit"
-            data-test-id={resolvedSubmitButtonTestId}>
-            {submitLabel}
-          </Button>
-        )}
-        {secondaryAction}
-      </div>
-    )
+  const actions = (showSubmitButton || secondaryAction) && (
+    <div className={`pt-2 ${secondaryAction ? 'flex gap-3' : ''}`}>
+      {showSubmitButton && (
+        <Button type="submit" data-test-id={resolvedSubmitButtonTestId}>
+          {submitLabel}
+        </Button>
+      )}
+      {secondaryAction}
+    </div>
   );
 
   return (
@@ -418,10 +446,7 @@ const ItemEditorForm: React.FC<ItemEditorFormProps> = ({
           </Tabs>
         </div>
       ) : (
-        <Tabs
-          value={activeTab}
-          onValueChange={(value) => setActiveTab(value as ItemEditorFormTab)}
-        >
+        <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as ItemEditorFormTab)}>
           <div className="space-y-6">
             {tabList}
             {tabPanels}

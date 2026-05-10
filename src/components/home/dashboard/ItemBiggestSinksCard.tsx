@@ -1,70 +1,72 @@
-import React from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Bar, BarChart, Cell, LabelList, XAxis, YAxis } from 'recharts'
-import type { Item } from '../../../db'
-import { normalizeAnnualUpkeep, calculateMonthsOwned } from '../../../utils/itemCostUtils'
-import {
-  ChartContainer,
-  ChartTooltip,
-  type ChartConfig,
-} from '../../ui/chart'
-import { DashboardLabel } from './DashboardText'
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Bar, BarChart, Cell, LabelList, XAxis, YAxis } from 'recharts';
+import type { Item } from '../../../db';
+import { normalizeAnnualUpkeep, calculateMonthsOwned } from '../../../utils/itemCostUtils';
+import { ChartContainer, ChartTooltip, type ChartConfig } from '../../ui/chart';
+import { DashboardLabel } from './DashboardText';
 
-const AVATAR_R = 12
-const BAR_COLOR = 'hsl(var(--foreground))'
+const AVATAR_R = 12;
+const BAR_COLOR = 'hsl(var(--foreground))';
 
 type SinkEntry = {
-  id: string
-  name: string
-  totalSpent: number
-  purchasePrice: number
-  upkeepTotal: number
-  yearsOwned: number
-}
+  id: string;
+  name: string;
+  totalSpent: number;
+  purchasePrice: number;
+  upkeepTotal: number;
+  yearsOwned: number;
+};
 
 const CHART_CONFIG: ChartConfig = {
   totalSpent: { label: 'Total Spent', color: BAR_COLOR },
-}
+};
 
 type TooltipPayloadEntry = {
-  payload?: SinkEntry
-}
+  payload?: SinkEntry;
+};
 
-const CustomTooltip: React.FC<{ active?: boolean; payload?: TooltipPayloadEntry[] }> = ({ active, payload }) => {
-  if (!active || !payload?.length) return null
-  const d = payload[0].payload
-  if (!d) return null
+const CustomTooltip: React.FC<{ active?: boolean; payload?: TooltipPayloadEntry[] }> = ({
+  active,
+  payload,
+}) => {
+  if (!active || !payload?.length) return null;
+  const d = payload[0].payload;
+  if (!d) return null;
   return (
     <div className="grid min-w-36 gap-1 rounded-xl bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-lg ring-1 ring-foreground/5">
       <span className="font-semibold">{d.name}</span>
       <span className="text-muted-foreground">
-        Total: <span className="font-mono font-medium text-foreground">${d.totalSpent.toFixed(2)}</span>
+        Total:{' '}
+        <span className="font-mono font-medium text-foreground">${d.totalSpent.toFixed(2)}</span>
       </span>
       <span className="text-muted-foreground">
-        Purchase: <span className="font-mono font-medium text-foreground">${d.purchasePrice.toFixed(2)}</span>
+        Purchase:{' '}
+        <span className="font-mono font-medium text-foreground">${d.purchasePrice.toFixed(2)}</span>
       </span>
       {d.upkeepTotal > 0 && (
         <span className="text-muted-foreground">
-          Upkeep: <span className="font-mono font-medium text-foreground">${d.upkeepTotal.toFixed(2)}</span>
-          {' '}over {d.yearsOwned.toFixed(1)}yr
+          Upkeep:{' '}
+          <span className="font-mono font-medium text-foreground">${d.upkeepTotal.toFixed(2)}</span>{' '}
+          over {d.yearsOwned.toFixed(1)}yr
         </span>
       )}
     </div>
-  )
-}
+  );
+};
 
 type ItemBiggestSinksCardProps = {
-  items: Item[]
-  photoByItemId: ReadonlyMap<string, string>
-}
+  items: Item[];
+  photoByItemId: ReadonlyMap<string, string>;
+};
 
 const ItemBiggestSinksCard: React.FC<ItemBiggestSinksCardProps> = ({ items, photoByItemId }) => {
-  const navigate = useNavigate()
+  const navigate = useNavigate();
   const chartData = React.useMemo<SinkEntry[]>(() => {
     return items
       .map((item) => {
-        const yearsOwned = Math.max(0, calculateMonthsOwned(item.purchaseDate) / 12)
-        const upkeepTotal = normalizeAnnualUpkeep(item.annualUpkeep) * yearsOwned
+        const yearsOwned = Math.max(0, calculateMonthsOwned(item.purchaseDate) / 12);
+        const upkeepTotal = normalizeAnnualUpkeep(item.annualUpkeep) * yearsOwned;
         return {
           id: item.id,
           name: item.name,
@@ -72,25 +74,25 @@ const ItemBiggestSinksCard: React.FC<ItemBiggestSinksCardProps> = ({ items, phot
           purchasePrice: item.purchasePrice ?? 0,
           upkeepTotal,
           yearsOwned,
-        }
+        };
       })
       .sort((a, b) => b.totalSpent - a.totalSpent)
-      .slice(0, 5)
-  }, [items])
+      .slice(0, 5);
+  }, [items]);
 
   const yDomainMin = React.useMemo(() => {
-    const min = chartData.at(-1)?.totalSpent ?? 1
-    return Math.max(0.01, min / 2)
-  }, [chartData])
+    const min = chartData.at(-1)?.totalSpent ?? 1;
+    return Math.max(0.01, min / 2);
+  }, [chartData]);
 
   const renderAvatarLabel = React.useCallback(
     (props: { x?: number; y?: number; width?: number; value?: string }) => {
-      const { x = 0, y = 0, width = 0, value } = props
-      if (!value) return null
-      const photo = photoByItemId.get(value)
-      const cx = x + width / 2
-      const cy = y - AVATAR_R - 4
-      const clipId = `sink-clip-${value}`
+      const { x = 0, y = 0, width = 0, value } = props;
+      if (!value) return null;
+      const photo = photoByItemId.get(value);
+      const cx = x + width / 2;
+      const cy = y - AVATAR_R - 4;
+      const clipId = `sink-clip-${value}`;
       return (
         <g key={value}>
           <defs>
@@ -112,10 +114,10 @@ const ItemBiggestSinksCard: React.FC<ItemBiggestSinksCardProps> = ({ items, phot
             <circle cx={cx} cy={cy} r={AVATAR_R} fill="hsl(var(--muted))" />
           )}
         </g>
-      )
+      );
     },
-    [photoByItemId]
-  )
+    [photoByItemId],
+  );
 
   return (
     <div className="w-[300px] rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -138,7 +140,12 @@ const ItemBiggestSinksCard: React.FC<ItemBiggestSinksCardProps> = ({ items, phot
             width={38}
           />
           <ChartTooltip content={<CustomTooltip />} cursor={{ fill: 'hsl(var(--muted)/0.4)' }} />
-          <Bar dataKey="totalSpent" radius={[4, 4, 0, 0]} cursor="pointer" onClick={(data: SinkEntry) => navigate(`/item/${data.id}`)}>
+          <Bar
+            dataKey="totalSpent"
+            radius={[4, 4, 0, 0]}
+            cursor="pointer"
+            onClick={(data: SinkEntry) => navigate(`/item/${data.id}`)}
+          >
             {chartData.map((entry) => (
               <Cell key={entry.id} fill={BAR_COLOR} />
             ))}
@@ -147,7 +154,7 @@ const ItemBiggestSinksCard: React.FC<ItemBiggestSinksCardProps> = ({ items, phot
         </BarChart>
       </ChartContainer>
     </div>
-  )
-}
+  );
+};
 
-export default ItemBiggestSinksCard
+export default ItemBiggestSinksCard;

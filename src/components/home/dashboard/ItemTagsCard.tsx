@@ -1,48 +1,48 @@
-import React from 'react'
-import { Bar, BarChart, LabelList, XAxis, YAxis } from 'recharts'
-import type { Item } from '../../../db'
+import React from 'react';
+import { Bar, BarChart, LabelList, XAxis, YAxis } from 'recharts';
+import type { Item } from '../../../db';
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
-} from '../../ui/chart'
-import { DashboardLabel } from './DashboardText'
+} from '../../ui/chart';
+import { DashboardLabel } from './DashboardText';
 
-const TOP_N = 8
-const BAR_COLOR = 'hsl(var(--chart-1))'
+const TOP_N = 8;
+const BAR_COLOR = 'hsl(var(--chart-1))';
 
-type TagEntry = { tag: string; count: number }
+type TagEntry = { tag: string; count: number };
 
 type ItemTagsCardProps = {
-  items: Item[]
-}
+  items: Item[];
+};
 
 const CHART_CONFIG: ChartConfig = {
   count: { label: 'Items', color: BAR_COLOR },
-}
+};
 
 const ItemTagsCard: React.FC<ItemTagsCardProps> = ({ items }) => {
   const chartData = React.useMemo((): TagEntry[] => {
-    const counts = new Map<string, number>()
+    const counts = new Map<string, number>();
     for (const item of items) {
       for (const tag of item.tags ?? []) {
-        if (tag) counts.set(tag, (counts.get(tag) ?? 0) + 1)
+        if (tag) counts.set(tag, (counts.get(tag) ?? 0) + 1);
       }
     }
     return Array.from(counts.entries())
       .filter(([, count]) => count > 0)
       .sort((a, b) => b[1] - a[1])
       .slice(0, TOP_N)
-      .map(([tag, count]) => ({ tag, count }))
-  }, [items])
+      .map(([tag, count]) => ({ tag, count }));
+  }, [items]);
 
   const yDomainMin = React.useMemo(() => {
-    const min = chartData.at(-1)?.count ?? 1
-    return Math.max(0.01, min / 2)
-  }, [chartData])
+    const min = chartData.at(-1)?.count ?? 1;
+    return Math.max(0.01, min / 2);
+  }, [chartData]);
 
-  if (chartData.length === 0) return null
+  if (chartData.length === 0) return null;
 
   return (
     <div className="w-[300px] rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -69,13 +69,13 @@ const ItemTagsCard: React.FC<ItemTagsCardProps> = ({ items }) => {
               dataKey="tag"
               position="right"
               style={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
-              formatter={(v: string) => v.length > 10 ? `${v.slice(0, 9)}…` : v}
+              formatter={(v: string) => (v.length > 10 ? `${v.slice(0, 9)}…` : v)}
             />
           </Bar>
         </BarChart>
       </ChartContainer>
     </div>
-  )
-}
+  );
+};
 
-export default ItemTagsCard
+export default ItemTagsCard;

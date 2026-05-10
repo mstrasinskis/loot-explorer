@@ -1,14 +1,14 @@
-import React from 'react'
+import React from 'react';
 
-import { getDescribedBy } from './fieldShared'
-import type { FieldBaseProps } from './types'
-import { Checkbox } from '../ui/checkbox'
-import { Label } from '../ui/label'
+import { getDescribedBy } from './fieldShared';
+import type { FieldBaseProps } from './types';
+import { Checkbox } from '../ui/checkbox';
+import { Label } from '../ui/label';
 
 export type CheckboxFieldProps = FieldBaseProps & {
-  value: boolean
-  onChange: (value: boolean) => void
-}
+  value: boolean;
+  onChange: (value: boolean) => void;
+};
 
 export const CheckboxField: React.FC<CheckboxFieldProps> = ({
   value,
@@ -24,9 +24,9 @@ export const CheckboxField: React.FC<CheckboxFieldProps> = ({
   description,
   errorMessage,
 }) => {
-  const generatedId = React.useId()
-  const descriptionId = description ? `${generatedId}-description` : undefined
-  const errorId = invalid && errorMessage ? `${generatedId}-error` : undefined
+  const generatedId = React.useId();
+  const descriptionId = description ? `${generatedId}-description` : undefined;
+  const errorId = invalid && errorMessage ? `${generatedId}-error` : undefined;
 
   return (
     <div className="space-y-2">
@@ -44,7 +44,7 @@ export const CheckboxField: React.FC<CheckboxFieldProps> = ({
             onBlur={onBlur}
             onCheckedChange={(checked) => {
               if (!readOnly) {
-                onChange(checked === true)
+                onChange(checked === true);
               }
             }}
           />
@@ -62,5 +62,5 @@ export const CheckboxField: React.FC<CheckboxFieldProps> = ({
         </p>
       )}
     </div>
-  )
-}
+  );
+};

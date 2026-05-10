@@ -3,12 +3,11 @@ export const HOME_ITEM_VIEW_MODES = [
   { value: 'standard', label: 'Standard' },
   { value: 'dashboard', label: 'Dashboard' },
   { value: 'table', label: 'Table' },
-] as const
+] as const;
 
-export type HomeItemViewMode = typeof HOME_ITEM_VIEW_MODES[number]['value']
+export type HomeItemViewMode = (typeof HOME_ITEM_VIEW_MODES)[number]['value'];
 
-export const DEFAULT_HOME_ITEM_VIEW_MODE: HomeItemViewMode = 'standard'
+export const DEFAULT_HOME_ITEM_VIEW_MODE: HomeItemViewMode = 'standard';
 
-export const resolveHomeItemViewMode = (
-  viewMode: HomeItemViewMode | 'auto'
-): HomeItemViewMode => (viewMode === 'auto' ? DEFAULT_HOME_ITEM_VIEW_MODE : viewMode)
+export const resolveHomeItemViewMode = (viewMode: HomeItemViewMode | 'auto'): HomeItemViewMode =>
+  viewMode === 'auto' ? DEFAULT_HOME_ITEM_VIEW_MODE : viewMode;

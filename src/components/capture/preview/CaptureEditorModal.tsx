@@ -1,24 +1,24 @@
-import type React from 'react'
-import type { ItemFormData } from '../../item/itemFormSchema'
-import type { ItemContainerOption } from '../../../itemStorageLocation'
-import BackLinkButton from '../../app/BackLinkButton'
-import ItemEditorForm from '../../item/ItemEditorForm'
-import { Button } from '../../ui/button'
-import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog'
+import type React from 'react';
+import type { ItemFormData } from '../../item/itemFormSchema';
+import type { ItemContainerOption } from '../../../itemStorageLocation';
+import BackLinkButton from '../../app/BackLinkButton';
+import ItemEditorForm from '../../item/ItemEditorForm';
+import { Button } from '../../ui/button';
+import { Dialog, DialogContent, DialogTitle } from '../../ui/dialog';
 
 type CaptureEditorModalProps = {
-  editingFormData: ItemFormData | null
-  isEditorHydrated: boolean
-  hasEditorChanges: boolean
-  isEditingPhoto: boolean
-  containerOptions: ItemContainerOption[]
-  onClose: () => void
-  onChange: (updates: Partial<ItemFormData>) => void
-  onCapturePhoto: () => Promise<void> | void
-  onRotatePhotoLeft: () => Promise<void> | void
-  onRotatePhotoRight: () => Promise<void> | void
-  onSubmit: (event: React.FormEvent) => void
-}
+  editingFormData: ItemFormData | null;
+  isEditorHydrated: boolean;
+  hasEditorChanges: boolean;
+  isEditingPhoto: boolean;
+  containerOptions: ItemContainerOption[];
+  onClose: () => void;
+  onChange: (updates: Partial<ItemFormData>) => void;
+  onCapturePhoto: () => Promise<void> | void;
+  onRotatePhotoLeft: () => Promise<void> | void;
+  onRotatePhotoRight: () => Promise<void> | void;
+  onSubmit: (event: React.FormEvent) => void;
+};
 
 const CaptureEditorModal: React.FC<CaptureEditorModalProps> = ({
   editingFormData,
@@ -34,7 +34,7 @@ const CaptureEditorModal: React.FC<CaptureEditorModalProps> = ({
   onSubmit,
 }) => {
   if (!editingFormData) {
-    return null
+    return null;
   }
 
   return (
@@ -42,7 +42,7 @@ const CaptureEditorModal: React.FC<CaptureEditorModalProps> = ({
       open
       onOpenChange={(open) => {
         if (!open) {
-          onClose()
+          onClose();
         }
       }}
     >
@@ -83,7 +83,7 @@ const CaptureEditorModal: React.FC<CaptureEditorModalProps> = ({
         </div>
       </DialogContent>
     </Dialog>
-  )
-}
+  );
+};
 
-export default CaptureEditorModal
+export default CaptureEditorModal;

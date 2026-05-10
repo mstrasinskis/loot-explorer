@@ -234,3 +234,7 @@ npx tsc --noEmit
 - Using `annualUsageFrequency === 0` (Never) in cost-per-use — skip those items
 - Letting `storedIn === item.id` through (self-reference); `normalizeStoredIn` prevents it
 - Skipping `item.detected` update on field additions — `createDetectedSnapshot()` must stay in sync with `ItemDetectedFieldKeys`
+
+## Git Guidelines
+- Use clear, descriptive commit messages.
+- **Commit Format:** Only include a summary and a detailed description of the work performed.

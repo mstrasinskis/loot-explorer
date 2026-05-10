@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from 'zod';
 
 export const settingsConfigSchema = z.object({
   language: z.enum(['en', 'lv', 'ru']),
@@ -9,6 +9,6 @@ export const settingsConfigSchema = z.object({
     'gemini-2.5-flash',
   ]),
   secretKey: z.string(),
-})
+});
 
-export type SettingsConfigFormValues = z.infer<typeof settingsConfigSchema>
+export type SettingsConfigFormValues = z.infer<typeof settingsConfigSchema>;

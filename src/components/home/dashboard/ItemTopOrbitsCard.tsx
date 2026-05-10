@@ -1,139 +1,139 @@
-import React from 'react'
-import { useNavigate } from 'react-router-dom'
-import { DollarSign, Weight, Maximize2, ChevronLeft, ChevronRight } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
-import type { Item } from '../../../db'
-import { isItemSize } from '../../../itemSize'
-import type { ItemSize } from '../../../itemSize'
-import ItemAvatar from '../../item/ItemAvatar'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui/tooltip'
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { DollarSign, Weight, Maximize2, ChevronLeft, ChevronRight } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import type { Item } from '../../../db';
+import { isItemSize } from '../../../itemSize';
+import type { ItemSize } from '../../../itemSize';
+import ItemAvatar from '../../item/ItemAvatar';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui/tooltip';
 
 // === Card layout ===
-const CARD_W = 420
-const AREA_W = 420
-const AREA_H = 420
-const CX = 210                  // orbit center x
-const CY = 215                  // orbit center y (slightly below geometric center to leave room above)
+const CARD_W = 420;
+const AREA_W = 420;
+const AREA_H = 420;
+const CX = 210; // orbit center x
+const CY = 215; // orbit center y (slightly below geometric center to leave room above)
 
 // === Orbit configuration ===
 // Fixed slices: top 3 on innermost, next 5 on second, next 7 on outermost (15 total).
-const ORBIT_SLICES = [3, 5, 7] as const
-const MAX_TOTAL_ITEMS = ORBIT_SLICES.reduce((a, b) => a + b, 0)
+const ORBIT_SLICES = [3, 5, 7] as const;
+const MAX_TOTAL_ITEMS = ORBIT_SLICES.reduce((a, b) => a + b, 0);
 
 // Orbit radii from innermost (best) → outermost (worst).
-const ORBIT_RADII = [Math.round(AREA_W / 8), Math.round(AREA_W / 4), Math.round(AREA_W / 2.5)]
+const ORBIT_RADII = [Math.round(AREA_W / 8), Math.round(AREA_W / 4), Math.round(AREA_W / 2.5)];
 
 // Kepler-like periods (T ∝ r^1.5) so inner orbits move faster than outer ones.
-const ORBIT_PERIODS = ORBIT_RADII.map(r => +(50 * (r / ORBIT_RADII[0]) ** 1.5).toFixed(1))
+const ORBIT_PERIODS = ORBIT_RADII.map((r) => +(50 * (r / ORBIT_RADII[0]) ** 1.5).toFixed(1));
 
 // === Visuals ===
-const CENTER_DIAMETER = 44      // outer disc that holds the mode icon
-const CENTER_ICON_SIZE = 20     // lucide icon size inside the disc
+const CENTER_DIAMETER = 44; // outer disc that holds the mode icon
+const CENTER_ICON_SIZE = 20; // lucide icon size inside the disc
 // Avatar size decreases per orbit: innermost (best) is largest.
 // Sizes: lg = 40px, md = 48px, sm = 24px → halves used for centering.
-const ORBIT_AVATAR_SIZES = ['lg', 'md', 'sm'] as const
-const ORBIT_AVATAR_HALVES = [20, 24, 12] as const  // lg=40/2, md=48/2, sm=24/2
-const RING_STROKE = 'var(--border)'
-const RING_STROKE_WIDTH = 1
-const RING_DASH = '4 6'         // dasharray for orbit path
-const RING_OPACITY = 1//0.7
+const ORBIT_AVATAR_SIZES = ['lg', 'md', 'sm'] as const;
+const ORBIT_AVATAR_HALVES = [20, 24, 12] as const; // lg=40/2, md=48/2, sm=24/2
+const RING_STROKE = 'var(--border)';
+const RING_STROKE_WIDTH = 1;
+const RING_DASH = '4 6'; // dasharray for orbit path
+const RING_OPACITY = 1; //0.7
 
 // === Animation ===
-const APPEAR_DURATION_S = 0.35
-const APPEAR_STAGGER_MS = 60
+const APPEAR_DURATION_S = 0.35;
+const APPEAR_STAGGER_MS = 60;
 
 // === Modes ===
-const SIZE_RANK: Record<ItemSize, number> = { XS: 1, S: 2, M: 3, L: 4, XL: 5 }
+const SIZE_RANK: Record<ItemSize, number> = { XS: 1, S: 2, M: 3, L: 4, XL: 5 };
 
-type Mode = 'price' | 'weight' | 'size'
+type Mode = 'price' | 'weight' | 'size';
 
 type ModeConfig = {
-  label: string
-  icon: LucideIcon
+  label: string;
+  icon: LucideIcon;
   // Returns null when the item can't be ranked in this mode (e.g. no weight set).
-  getScore: (item: Item) => number | null
-  formatValue: (item: Item) => string
-}
+  getScore: (item: Item) => number | null;
+  formatValue: (item: Item) => string;
+};
 
 const MODES: Record<Mode, ModeConfig> = {
   price: {
     label: 'By Price',
     icon: DollarSign,
-    getScore: (item) => item.purchasePrice > 0 ? item.purchasePrice : null,
+    getScore: (item) => (item.purchasePrice > 0 ? item.purchasePrice : null),
     formatValue: (item) => {
-      const v = item.purchasePrice
-      return v >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${v}`
+      const v = item.purchasePrice;
+      return v >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${v}`;
     },
   },
   weight: {
     label: 'By Weight',
     icon: Weight,
-    getScore: (item) => (item.weight != null && item.weight > 0) ? item.weight : null,
+    getScore: (item) => (item.weight != null && item.weight > 0 ? item.weight : null),
     formatValue: (item) => `${item.weight!.toFixed(1)} kg`,
   },
   size: {
     label: 'By Size',
     icon: Maximize2,
-    getScore: (item) => isItemSize(item.size) ? SIZE_RANK[item.size] : null,
+    getScore: (item) => (isItemSize(item.size) ? SIZE_RANK[item.size] : null),
     formatValue: (item) => item.size,
   },
-}
+};
 
-const MODE_KEYS: Mode[] = ['price', 'weight', 'size']
+const MODE_KEYS: Mode[] = ['price', 'weight', 'size'];
 
 // === Reusable element classNames (kept out of the template for readability) ===
 const NAV_BUTTON_CLASS =
-  'rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground'
+  'rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground';
 
 // === Types ===
 type OrbitGroup = {
-  orbitIndex: number
-  radius: number
-  period: number
-  items: { item: Item; value: string }[]
-}
+  orbitIndex: number;
+  radius: number;
+  period: number;
+  items: { item: Item; value: string }[];
+};
 
 type ItemTopOrbitsCardProps = {
-  items: Item[]
-  photoByItemId?: ReadonlyMap<string, string>
-}
+  items: Item[];
+  photoByItemId?: ReadonlyMap<string, string>;
+};
 
 const ItemTopOrbitsCard: React.FC<ItemTopOrbitsCardProps> = ({ items, photoByItemId }) => {
-  const navigate = useNavigate()
-  const [modeIndex, setModeIndex] = React.useState(0)
+  const navigate = useNavigate();
+  const [modeIndex, setModeIndex] = React.useState(0);
 
   const orbits = React.useMemo<OrbitGroup[]>(() => {
-    const { getScore, formatValue } = MODES[MODE_KEYS[modeIndex]]
+    const { getScore, formatValue } = MODES[MODE_KEYS[modeIndex]];
     const ranked = items
-      .map(item => ({ item, score: getScore(item) }))
+      .map((item) => ({ item, score: getScore(item) }))
       .filter((x): x is { item: Item; score: number } => x.score !== null)
       .sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name))
-      .slice(0, MAX_TOTAL_ITEMS)
+      .slice(0, MAX_TOTAL_ITEMS);
 
-    if (ranked.length === 0) return []
+    if (ranked.length === 0) return [];
 
     // Slice into fixed-size groups: top 3 → orbit 0, next 5 → orbit 1, next 7 → orbit 2.
-    let cursor = 0
+    let cursor = 0;
     return ORBIT_SLICES.map((size, orbitIndex) => {
-      const group = ranked.slice(cursor, cursor + size)
-      cursor += size
+      const group = ranked.slice(cursor, cursor + size);
+      cursor += size;
       return {
         orbitIndex,
         radius: ORBIT_RADII[orbitIndex],
         period: ORBIT_PERIODS[orbitIndex],
         items: group.map(({ item }) => ({ item, value: formatValue(item) })),
-      }
-    }).filter(o => o.items.length > 0)
-  }, [items, modeIndex])
+      };
+    }).filter((o) => o.items.length > 0);
+  }, [items, modeIndex]);
 
-  const mode = MODES[MODE_KEYS[modeIndex]]
-  const ModeIcon = mode.icon
-  const prev = () => setModeIndex(i => (i - 1 + MODE_KEYS.length) % MODE_KEYS.length)
-  const next = () => setModeIndex(i => (i + 1) % MODE_KEYS.length)
+  const mode = MODES[MODE_KEYS[modeIndex]];
+  const ModeIcon = mode.icon;
+  const prev = () => setModeIndex((i) => (i - 1 + MODE_KEYS.length) % MODE_KEYS.length);
+  const next = () => setModeIndex((i) => (i + 1) % MODE_KEYS.length);
 
   // Linear index across all orbits — used to stagger the appear animation
   // so items pop in one after another (innermost first).
-  let globalIndex = 0
+  let globalIndex = 0;
 
   return (
     <div
@@ -171,10 +171,14 @@ const ItemTopOrbitsCard: React.FC<ItemTopOrbitsCardProps> = ({ items, photoByIte
 
       {/* Orbit area */}
       <div className="relative shrink-0" style={{ width: AREA_W, height: AREA_H }}>
-
         {/* Dashed orbit rings — one per active orbit. */}
-        <svg className="pointer-events-none absolute inset-0" width={AREA_W} height={AREA_H} aria-hidden>
-          {orbits.map(o => (
+        <svg
+          className="pointer-events-none absolute inset-0"
+          width={AREA_W}
+          height={AREA_H}
+          aria-hidden
+        >
+          {orbits.map((o) => (
             <circle
               key={o.orbitIndex}
               cx={CX}
@@ -206,10 +210,10 @@ const ItemTopOrbitsCard: React.FC<ItemTopOrbitsCardProps> = ({ items, photoByIte
             Key includes modeIndex so the whole subtree remounts on mode change —
             this resets all spin/counter animations to phase 0 in sync. */}
         <TooltipProvider>
-          {orbits.map(o => {
-            const r = o.radius
-            const period = `${o.period}s`
-            const count = o.items.length
+          {orbits.map((o) => {
+            const r = o.radius;
+            const period = `${o.period}s`;
+            const count = o.items.length;
 
             return (
               <div
@@ -225,17 +229,17 @@ const ItemTopOrbitsCard: React.FC<ItemTopOrbitsCardProps> = ({ items, photoByIte
                 }}
               >
                 {o.items.map(({ item, value }, i) => {
-                  const avatarSize = ORBIT_AVATAR_SIZES[o.orbitIndex]
-                  const avatarHalf = ORBIT_AVATAR_HALVES[o.orbitIndex]
+                  const avatarSize = ORBIT_AVATAR_SIZES[o.orbitIndex];
+                  const avatarHalf = ORBIT_AVATAR_HALVES[o.orbitIndex];
                   // Evenly spaced angles around the orbit. Item 0 starts at 12 o'clock.
-                  const theta = (2 * Math.PI * i) / count
+                  const theta = (2 * Math.PI * i) / count;
                   // Local position inside the (unrotated) pivot:
                   //   x = r * sin(θ),  y = -r * cos(θ)
                   // Subtract avatarHalf so the avatar is positioned by its center.
-                  const localX = r * Math.sin(theta) - avatarHalf
-                  const localY = -r * Math.cos(theta) - avatarHalf
-                  const appearDelay = `${globalIndex * APPEAR_STAGGER_MS}ms`
-                  globalIndex++
+                  const localX = r * Math.sin(theta) - avatarHalf;
+                  const localY = -r * Math.cos(theta) - avatarHalf;
+                  const appearDelay = `${globalIndex * APPEAR_STAGGER_MS}ms`;
+                  globalIndex++;
 
                   return (
                     <div
@@ -259,8 +263,15 @@ const ItemTopOrbitsCard: React.FC<ItemTopOrbitsCardProps> = ({ items, photoByIte
                       >
                         <Tooltip>
                           <TooltipTrigger asChild>
-                            <div className="cursor-pointer" onClick={() => navigate(`/item/${item.id}`)}>
-                              <ItemAvatar item={item} photo={photoByItemId?.get(item.id)} size={avatarSize} />
+                            <div
+                              className="cursor-pointer"
+                              onClick={() => navigate(`/item/${item.id}`)}
+                            >
+                              <ItemAvatar
+                                item={item}
+                                photo={photoByItemId?.get(item.id)}
+                                size={avatarSize}
+                              />
                             </div>
                           </TooltipTrigger>
                           <TooltipContent side="top">
@@ -271,15 +282,15 @@ const ItemTopOrbitsCard: React.FC<ItemTopOrbitsCardProps> = ({ items, photoByIte
                         </Tooltip>
                       </div>
                     </div>
-                  )
+                  );
                 })}
               </div>
-            )
+            );
           })}
         </TooltipProvider>
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default ItemTopOrbitsCard
+export default ItemTopOrbitsCard;

@@ -1,25 +1,26 @@
-import React from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Copy, Check } from "lucide-react";
-import { getAnnualUsageFrequencyLabel } from "../../../annualUsageFrequency";
-import type { Item } from "../../../db";
-import { formatItemPurchasePrice } from "../../../itemPresent";
-import { isItemSize, getItemSizeDisplayName } from "../../../itemSize";
-import { normalizeAnnualUpkeep } from "../../../utils/itemCostUtils";
-import ItemAvatar from "../../item/ItemAvatar";
-import PresentIcon from "../../item/PresentIcon";
-import ItemCategoryChip from "../../item/ItemCategoryChip";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "../../ui/table";
-import { formatItemAge } from "./homeItemListUtils";
+import React from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Copy, Check } from 'lucide-react';
+import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency';
+import type { Item } from '../../../db';
+import { formatItemPurchasePrice } from '../../../itemPresent';
+import { isItemSize, getItemSizeDisplayName } from '../../../itemSize';
+import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
+import ItemAvatar from '../../item/ItemAvatar';
+import PresentIcon from '../../item/PresentIcon';
+import ItemCategoryChip from '../../item/ItemCategoryChip';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../ui/table';
+import { formatItemAge } from './homeItemListUtils';
 
-type SortKey = "name" | "category" | "frequency" | "age" | "price" | "costPerUse" | "size" | "weight";
-type SortDir = "asc" | "desc";
+type SortKey =
+  | 'name'
+  | 'category'
+  | 'frequency'
+  | 'age'
+  | 'price'
+  | 'costPerUse'
+  | 'size'
+  | 'weight';
+type SortDir = 'asc' | 'desc';
 
 const SIZE_RANK: Record<string, number> = { XS: 1, S: 2, M: 3, L: 4, XL: 5 };
 
@@ -29,32 +30,34 @@ function sortItems(
   key: SortKey,
   dir: SortDir,
 ): Item[] {
-  const mul = dir === "asc" ? 1 : -1;
+  const mul = dir === 'asc' ? 1 : -1;
   return [...items].sort((a, b) => {
     let diff = 0;
     switch (key) {
-      case "name":
+      case 'name':
         diff = a.name.localeCompare(b.name);
         break;
-      case "category":
+      case 'category':
         diff = a.category.localeCompare(b.category);
         break;
-      case "frequency":
+      case 'frequency':
         diff = (a.annualUsageFrequency ?? 0) - (b.annualUsageFrequency ?? 0);
         break;
-      case "age":
+      case 'age':
         diff = (a.purchaseDate ?? 0) - (b.purchaseDate ?? 0);
         break;
-      case "price":
+      case 'price':
         diff = (a.purchasePrice ?? 0) - (b.purchasePrice ?? 0);
         break;
-      case "costPerUse":
+      case 'costPerUse':
         diff = (costPerUseById.get(a.id) ?? 0) - (costPerUseById.get(b.id) ?? 0);
         break;
-      case "size":
-        diff = (isItemSize(a.size) ? SIZE_RANK[a.size] : 0) - (isItemSize(b.size) ? SIZE_RANK[b.size] : 0);
+      case 'size':
+        diff =
+          (isItemSize(a.size) ? SIZE_RANK[a.size] : 0) -
+          (isItemSize(b.size) ? SIZE_RANK[b.size] : 0);
         break;
-      case "weight":
+      case 'weight':
         diff = (a.weight ?? 0) - (b.weight ?? 0);
         break;
     }
@@ -73,7 +76,7 @@ type SortableHeadProps = {
 
 function SortableHead({ sortKey, current, dir, onSort, children, className }: SortableHeadProps) {
   const active = current === sortKey;
-  const Icon = active ? (dir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
+  const Icon = active ? (dir === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown;
   return (
     <TableHead className={className}>
       <button
@@ -81,23 +84,25 @@ function SortableHead({ sortKey, current, dir, onSort, children, className }: So
         onClick={() => onSort(sortKey)}
       >
         {children}
-        <Icon className={`size-3 shrink-0 ${active ? "text-foreground" : "text-muted-foreground/50"}`} />
+        <Icon
+          className={`size-3 shrink-0 ${active ? 'text-foreground' : 'text-muted-foreground/50'}`}
+        />
       </button>
     </TableHead>
   );
 }
 
 function CopyCell({ item }: { item: Item }) {
-  const [copied, setCopied] = React.useState(false)
+  const [copied, setCopied] = React.useState(false);
 
   const handleCopy = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    const { thumbnail: _thumbnail, ...fields } = item
+    e.stopPropagation();
+    const { thumbnail: _thumbnail, ...fields } = item;
     void navigator.clipboard.writeText(JSON.stringify(fields, null, 2)).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    })
-  }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
 
   return (
     <TableCell onClick={(e) => e.stopPropagation()}>
@@ -109,7 +114,7 @@ function CopyCell({ item }: { item: Item }) {
         {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
       </button>
     </TableCell>
-  )
+  );
 }
 
 type HomeItemTableProps = {
@@ -126,14 +131,14 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
   onOpen,
 }) => {
   const [sortKey, setSortKey] = React.useState<SortKey | null>(null);
-  const [sortDir, setSortDir] = React.useState<SortDir>("asc");
+  const [sortDir, setSortDir] = React.useState<SortDir>('asc');
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
-      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
     } else {
       setSortKey(key);
-      setSortDir("asc");
+      setSortDir('asc');
     }
   };
 
@@ -144,14 +149,30 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
       <TableHeader>
         <TableRow>
           <TableHead className="w-12" />
-          <SortableHead sortKey="name" current={sortKey} dir={sortDir} onSort={handleSort}>Name</SortableHead>
-          <SortableHead sortKey="category" current={sortKey} dir={sortDir} onSort={handleSort}>Category</SortableHead>
-          <SortableHead sortKey="frequency" current={sortKey} dir={sortDir} onSort={handleSort}>Usage Frequency</SortableHead>
-          <SortableHead sortKey="age" current={sortKey} dir={sortDir} onSort={handleSort}>Age</SortableHead>
-          <SortableHead sortKey="price" current={sortKey} dir={sortDir} onSort={handleSort}>Price</SortableHead>
-          <SortableHead sortKey="costPerUse" current={sortKey} dir={sortDir} onSort={handleSort}>Cost / Use</SortableHead>
-          <SortableHead sortKey="size" current={sortKey} dir={sortDir} onSort={handleSort}>Size</SortableHead>
-          <SortableHead sortKey="weight" current={sortKey} dir={sortDir} onSort={handleSort}>Weight</SortableHead>
+          <SortableHead sortKey="name" current={sortKey} dir={sortDir} onSort={handleSort}>
+            Name
+          </SortableHead>
+          <SortableHead sortKey="category" current={sortKey} dir={sortDir} onSort={handleSort}>
+            Category
+          </SortableHead>
+          <SortableHead sortKey="frequency" current={sortKey} dir={sortDir} onSort={handleSort}>
+            Usage Frequency
+          </SortableHead>
+          <SortableHead sortKey="age" current={sortKey} dir={sortDir} onSort={handleSort}>
+            Age
+          </SortableHead>
+          <SortableHead sortKey="price" current={sortKey} dir={sortDir} onSort={handleSort}>
+            Price
+          </SortableHead>
+          <SortableHead sortKey="costPerUse" current={sortKey} dir={sortDir} onSort={handleSort}>
+            Cost / Use
+          </SortableHead>
+          <SortableHead sortKey="size" current={sortKey} dir={sortDir} onSort={handleSort}>
+            Size
+          </SortableHead>
+          <SortableHead sortKey="weight" current={sortKey} dir={sortDir} onSort={handleSort}>
+            Weight
+          </SortableHead>
           <TableHead />
         </TableRow>
       </TableHeader>
@@ -199,16 +220,17 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
                 ) : (
                   <span data-test-id={`item-table-price-${item.id}`}>{priceLabel}</span>
                 )}
-                {upkeepLabel && <><br /><span className="text-muted-foreground">{upkeepLabel}</span></>}
+                {upkeepLabel && (
+                  <>
+                    <br />
+                    <span className="text-muted-foreground">{upkeepLabel}</span>
+                  </>
+                )}
               </TableCell>
+              <TableCell className="whitespace-nowrap text-xs">${costPerUse.toFixed(2)}</TableCell>
+              <TableCell className="text-xs">{getItemSizeDisplayName(item.size)}</TableCell>
               <TableCell className="whitespace-nowrap text-xs">
-                ${costPerUse.toFixed(2)}
-              </TableCell>
-              <TableCell className="text-xs">
-                {getItemSizeDisplayName(item.size)}
-              </TableCell>
-              <TableCell className="whitespace-nowrap text-xs">
-                {item.weight != null ? `${item.weight} kg` : "—"}
+                {item.weight != null ? `${item.weight} kg` : '—'}
               </TableCell>
               <CopyCell item={item} />
             </TableRow>

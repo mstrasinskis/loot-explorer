@@ -1,8 +1,13 @@
-import { expect, test, type Page } from '@playwright/test'
-import { DEFAULT_ITEM_SIZE } from '../src/itemSize'
-import { putStoredItem, waitForSaccusDbStores } from './utils/db-utils'
+import { expect, test, type Page } from '@playwright/test';
+import { DEFAULT_ITEM_SIZE } from '../src/itemSize';
+import { putStoredItem, waitForSaccusDbStores } from './utils/db-utils';
 
-const createStoredNavigationItem = async (page: Page, id: string, name: string, creationTime: number): Promise<void> => {
+const createStoredNavigationItem = async (
+  page: Page,
+  id: string,
+  name: string,
+  creationTime: number,
+): Promise<void> => {
   await putStoredItem(page, {
     id,
     creationTime,
@@ -33,39 +38,39 @@ const createStoredNavigationItem = async (page: Page, id: string, name: string, 
       material: 'cotton',
       weight: 0.8,
     },
-  })
-}
+  });
+};
 
 test.describe('item detail navigation', () => {
   test('moves between items with transition direction state', async ({ page }) => {
-    const now = Date.now()
+    const now = Date.now();
     const firstItem = {
       id: `nav-first-${now}`,
       name: `Navigation First ${now}`,
-    }
+    };
     const secondItem = {
       id: `nav-second-${now}`,
       name: `Navigation Second ${now}`,
-    }
+    };
 
-    await page.goto('/')
-    await waitForSaccusDbStores(page)
-    await createStoredNavigationItem(page, firstItem.id, firstItem.name, now)
-    await createStoredNavigationItem(page, secondItem.id, secondItem.name, now + 1)
+    await page.goto('/');
+    await waitForSaccusDbStores(page);
+    await createStoredNavigationItem(page, firstItem.id, firstItem.name, now);
+    await createStoredNavigationItem(page, secondItem.id, secondItem.name, now + 1);
 
-    await page.goto(`/item/${firstItem.id}`)
-    await expect(page.getByTestId('item-detail-name')).toHaveText(firstItem.name)
+    await page.goto(`/item/${firstItem.id}`);
+    await expect(page.getByTestId('item-detail-name')).toHaveText(firstItem.name);
 
-    await page.getByTestId('item-detail-next-button').click()
+    await page.getByTestId('item-detail-next-button').click();
 
-    await expect(page).toHaveURL(new RegExp(`/item/${secondItem.id}$`))
-    await expect(page.getByTestId('item-detail-name')).toHaveText(secondItem.name)
-    await expect(page.locator(':root')).toHaveAttribute('data-item-nav-direction', 'next')
+    await expect(page).toHaveURL(new RegExp(`/item/${secondItem.id}$`));
+    await expect(page.getByTestId('item-detail-name')).toHaveText(secondItem.name);
+    await expect(page.locator(':root')).toHaveAttribute('data-item-nav-direction', 'next');
 
-    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft');
 
-    await expect(page).toHaveURL(new RegExp(`/item/${firstItem.id}$`))
-    await expect(page.getByTestId('item-detail-name')).toHaveText(firstItem.name)
-    await expect(page.locator(':root')).toHaveAttribute('data-item-nav-direction', 'prev')
-  })
-})
+    await expect(page).toHaveURL(new RegExp(`/item/${firstItem.id}$`));
+    await expect(page.getByTestId('item-detail-name')).toHaveText(firstItem.name);
+    await expect(page.locator(':root')).toHaveAttribute('data-item-nav-direction', 'prev');
+  });
+});

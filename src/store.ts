@@ -1,25 +1,25 @@
-import { create } from 'zustand'
-import { persist, createJSONStorage } from 'zustand/middleware'
-import { DEFAULT_RECOGNITION_MODEL, type RecognitionModel } from './aiModels'
-import { DEFAULT_HOME_ITEM_VIEW_MODE, type HomeItemViewMode } from './homeItemViewMode'
-import type { SortCriterion, SortDirection } from './components/home/itemList/homeItemListUtils'
-import { DEFAULT_THEME_MODE, type ThemeMode } from './themeMode'
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { DEFAULT_RECOGNITION_MODEL, type RecognitionModel } from './aiModels';
+import { DEFAULT_HOME_ITEM_VIEW_MODE, type HomeItemViewMode } from './homeItemViewMode';
+import type { SortCriterion, SortDirection } from './components/home/itemList/homeItemListUtils';
+import { DEFAULT_THEME_MODE, type ThemeMode } from './themeMode';
 
 interface UserState {
-  language: string
-  secretKey: string
-  recognitionModel: RecognitionModel
-  homeItemViewMode: HomeItemViewMode
-  themeMode: ThemeMode
-  homeSortCriterion: SortCriterion
-  homeSortDirection: SortDirection
-  setLanguage: (language: string) => void
-  setSecretKey: (secretKey: string) => void
-  setRecognitionModel: (recognitionModel: RecognitionModel) => void
-  setHomeItemViewMode: (viewMode: HomeItemViewMode) => void
-  setThemeMode: (themeMode: ThemeMode) => void
-  setHomeSortCriterion: (criterion: SortCriterion) => void
-  setHomeSortDirection: (direction: SortDirection) => void
+  language: string;
+  secretKey: string;
+  recognitionModel: RecognitionModel;
+  homeItemViewMode: HomeItemViewMode;
+  themeMode: ThemeMode;
+  homeSortCriterion: SortCriterion;
+  homeSortDirection: SortDirection;
+  setLanguage: (language: string) => void;
+  setSecretKey: (secretKey: string) => void;
+  setRecognitionModel: (recognitionModel: RecognitionModel) => void;
+  setHomeItemViewMode: (viewMode: HomeItemViewMode) => void;
+  setThemeMode: (themeMode: ThemeMode) => void;
+  setHomeSortCriterion: (criterion: SortCriterion) => void;
+  setHomeSortDirection: (direction: SortDirection) => void;
 }
 
 export const useUserStore = create<UserState>()(
@@ -45,35 +45,37 @@ export const useUserStore = create<UserState>()(
       version: 2,
       storage: createJSONStorage(() => localStorage),
       migrate: (persistedState) => {
-        const state = persistedState as Partial<UserState> | undefined
-        const rawHomeItemViewMode = (persistedState as { homeItemViewMode?: unknown } | undefined)?.homeItemViewMode
+        const state = persistedState as Partial<UserState> | undefined;
+        const rawHomeItemViewMode = (persistedState as { homeItemViewMode?: unknown } | undefined)
+          ?.homeItemViewMode;
 
         return {
           ...state,
-          homeItemViewMode: rawHomeItemViewMode === 'auto'
-            ? DEFAULT_HOME_ITEM_VIEW_MODE
-            : state?.homeItemViewMode ?? DEFAULT_HOME_ITEM_VIEW_MODE,
-        }
+          homeItemViewMode:
+            rawHomeItemViewMode === 'auto'
+              ? DEFAULT_HOME_ITEM_VIEW_MODE
+              : (state?.homeItemViewMode ?? DEFAULT_HOME_ITEM_VIEW_MODE),
+        };
       },
-    }
-  )
-)
+    },
+  ),
+);
 
 interface CounterState {
-  count: number
-  inc: () => void
+  count: number;
+  inc: () => void;
 }
 
 export const useCounterStore = create<CounterState>((set) => ({
   count: 0,
   inc: () => set((state) => ({ count: state.count + 1 })),
-}))
+}));
 
 interface HomeFiltersState {
-  isSearchOpen: boolean
-  searchQuery: string
-  setSearchOpen: (open: boolean) => void
-  setSearchQuery: (query: string) => void
+  isSearchOpen: boolean;
+  searchQuery: string;
+  setSearchOpen: (open: boolean) => void;
+  setSearchQuery: (query: string) => void;
 }
 
 export const useHomeFiltersStore = create<HomeFiltersState>()(
@@ -90,6 +92,6 @@ export const useHomeFiltersStore = create<HomeFiltersState>()(
       partialize: (state) => ({
         searchQuery: state.searchQuery,
       }),
-    }
-  )
-)
+    },
+  ),
+);

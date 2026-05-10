@@ -1,13 +1,13 @@
-import React from "react";
-import { useNavigate } from "react-router-dom";
-import { Treemap, hierarchy } from "@visx/hierarchy";
-import { treemapBinary } from "@visx/hierarchy";
-import type { Item } from "../../../db";
-import { isItemSize } from "../../../itemSize";
-import { getItemVolumeLiters } from "../../../utils/itemVolume";
-import { normalizeItemColor, ITEM_COLOR_HEX } from "../../../itemColor";
-import ItemAvatar from "../../item/ItemAvatar";
-import { DashboardLabel } from "./DashboardText";
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Treemap, hierarchy } from '@visx/hierarchy';
+import { treemapBinary } from '@visx/hierarchy';
+import type { Item } from '../../../db';
+import { isItemSize } from '../../../itemSize';
+import { getItemVolumeLiters } from '../../../utils/itemVolume';
+import { normalizeItemColor, ITEM_COLOR_HEX } from '../../../itemColor';
+import ItemAvatar from '../../item/ItemAvatar';
+import { DashboardLabel } from './DashboardText';
 
 const FALLBACK_WIDTH = 620;
 const FALLBACK_HEIGHT = 280;
@@ -22,10 +22,7 @@ type ItemTreemapCardProps = {
   photoByItemId: ReadonlyMap<string, string>;
 };
 
-const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({
-  items,
-  photoByItemId,
-}) => {
+const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({ items, photoByItemId }) => {
   const navigate = useNavigate();
   const cardRef = React.useRef<HTMLDivElement>(null);
   const sizerRef = React.useRef<HTMLDivElement>(null);
@@ -44,39 +41,40 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({
   }, []);
 
   const root = React.useMemo(() => {
-    const validItems = items.filter((item) => isItemSize(item.size))
+    const validItems = items.filter((item) => isItemSize(item.size));
 
-    const weightRangeBySize = new Map<string, { min: number; max: number }>()
+    const weightRangeBySize = new Map<string, { min: number; max: number }>();
     for (const item of validItems) {
-      const w = item.weight ?? 0
-      const r = weightRangeBySize.get(item.size) ?? { min: w, max: w }
-      weightRangeBySize.set(item.size, { min: Math.min(r.min, w), max: Math.max(r.max, w) })
+      const w = item.weight ?? 0;
+      const r = weightRangeBySize.get(item.size) ?? { min: w, max: w };
+      weightRangeBySize.set(item.size, { min: Math.min(r.min, w), max: Math.max(r.max, w) });
     }
 
     const leaves: Leaf[] = validItems.map((item) => {
-      const w = item.weight ?? 0
-      const { min, max } = weightRangeBySize.get(item.size)!
-      const opacity = max === min ? .90 : 0.4 + 0.5 * (w - min) / (max - min)
+      const w = item.weight ?? 0;
+      const { min, max } = weightRangeBySize.get(item.size)!;
+      const opacity = max === min ? 0.9 : 0.4 + (0.5 * (w - min)) / (max - min);
       return {
         item,
         size: Math.sqrt(getItemVolumeLiters(item.size)),
         color: ITEM_COLOR_HEX[normalizeItemColor(item.color)],
         opacity,
-      }
+      };
     });
 
     return hierarchy<RootDatum | Leaf>({ children: leaves })
-      .sum((d) => ("size" in d ? d.size : 0))
+      .sum((d) => ('size' in d ? d.size : 0))
       .sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
   }, [items]);
 
   if (items.length === 0) return null;
 
   return (
-    <div ref={cardRef} className="relative flex h-full w-full flex-col rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <DashboardLabel className="mt-0 mb-2 block text-center">
-        Items
-      </DashboardLabel>
+    <div
+      ref={cardRef}
+      className="relative flex h-full w-full flex-col rounded-2xl border border-border bg-card p-4 shadow-sm"
+    >
+      <DashboardLabel className="mt-0 mb-2 block text-center">Items</DashboardLabel>
       <div ref={sizerRef} className="relative flex-1 min-h-0 overflow-hidden">
         <svg
           width={size.width}
@@ -107,7 +105,7 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({
                     fill={d.color}
                     opacity={d.opacity}
                     rx={5}
-                    style={{ cursor: "pointer" }}
+                    style={{ cursor: 'pointer' }}
                     onClick={() => navigate(`/item/${d.item.id}`)}
                     onMouseEnter={(e) => {
                       const cardRect = cardRef.current!.getBoundingClientRect();
@@ -129,11 +127,7 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({
           className="pointer-events-none absolute z-10 flex items-center gap-2 rounded-xl bg-popover px-2.5 py-1.5 text-xs font-semibold text-popover-foreground shadow-lg ring-1 ring-foreground/5"
           style={{ left: tooltip.x + 12, top: tooltip.y - 36 }}
         >
-          <ItemAvatar
-            item={tooltip.item}
-            photo={photoByItemId.get(tooltip.item.id)}
-            size="lg"
-          />
+          <ItemAvatar item={tooltip.item} photo={photoByItemId.get(tooltip.item.id)} size="lg" />
           {tooltip.item.name}
         </div>
       )}

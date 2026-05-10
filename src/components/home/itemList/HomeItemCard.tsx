@@ -1,20 +1,20 @@
-import type React from "react";
-import { getAnnualUsageFrequencyLabel } from "../../../annualUsageFrequency";
-import type { Item } from "../../../db";
-import { formatItemPurchasePrice } from "../../../itemPresent";
-import ColorSwatch from "../../item/ColorSwatch";
-import ItemDetailChip from "../../item/ItemDetailChip";
-import ItemMaterialChip from "../../item/ItemMaterialChip";
-import ItemSizeChip from "../../item/ItemSizeChip";
-import ItemCategoryChip from "../../item/ItemCategoryChip";
-import ItemTagChip from "../../item/ItemTagChip";
-import ItemWeightChip from "../../item/ItemWeightChip";
-import PresentBadge from "../../item/PresentBadge";
-import ContainerBadge from "../../item/ContainerBadge";
-import ItemAvatar from "../../item/ItemAvatar";
-import { formatItemAge } from "./homeItemListUtils";
-import { normalizeAnnualUpkeep } from "../../../utils/itemCostUtils";
-import { Card, CardContent, CardFooter, CardHeader } from "../../ui/card";
+import type React from 'react';
+import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency';
+import type { Item } from '../../../db';
+import { formatItemPurchasePrice } from '../../../itemPresent';
+import ColorSwatch from '../../item/ColorSwatch';
+import ItemDetailChip from '../../item/ItemDetailChip';
+import ItemMaterialChip from '../../item/ItemMaterialChip';
+import ItemSizeChip from '../../item/ItemSizeChip';
+import ItemCategoryChip from '../../item/ItemCategoryChip';
+import ItemTagChip from '../../item/ItemTagChip';
+import ItemWeightChip from '../../item/ItemWeightChip';
+import PresentBadge from '../../item/PresentBadge';
+import ContainerBadge from '../../item/ContainerBadge';
+import ItemAvatar from '../../item/ItemAvatar';
+import { formatItemAge } from './homeItemListUtils';
+import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
+import { Card, CardContent, CardFooter, CardHeader } from '../../ui/card';
 
 type HomeItemCardProps = {
   item: Item;
@@ -38,9 +38,7 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
 
   return (
     <div onClick={() => onOpen(item.id)} data-test-id={`item-card-${item.id}`}>
-      {isCompactHomeView && (
-        <ItemAvatar item={item} photo={itemPhoto} />
-      )}
+      {isCompactHomeView && <ItemAvatar item={item} photo={itemPhoto} />}
       {!isCompactHomeView && (
         <Card className="relative">
           {itemPhoto ? (
@@ -102,10 +100,7 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
                   data-test-id={`item-price-${item.id}`}
                   className="text-slate-600 dark:text-slate-300"
                 >
-                  {formatItemPurchasePrice(
-                    item.purchasePrice || 0,
-                    item.isPresent === true,
-                  )}
+                  {formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)}
                 </span>
                 {(!item.isPresent || annualUpkeep > 0) && (
                   <span
@@ -127,12 +122,8 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
           <CardFooter>
             {/*Status Icons*/}
             <div data-test-id={`status-icons`}>
-              {item.isPresent && (
-                <PresentBadge testId={`item-present-badge-${item.id}`} />
-              )}
-              {item.isContainer && (
-                <ContainerBadge testId={`item-container-badge-${item.id}`} />
-              )}
+              {item.isPresent && <PresentBadge testId={`item-present-badge-${item.id}`} />}
+              {item.isContainer && <ContainerBadge testId={`item-container-badge-${item.id}`} />}
             </div>
           </CardFooter>
         </Card>

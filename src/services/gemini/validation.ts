@@ -1,5 +1,5 @@
-import type { ItemColor } from '../../itemColor'
-import { normalizeItemCategory } from '../../itemCategory'
+import type { ItemColor } from '../../itemColor';
+import { normalizeItemCategory } from '../../itemCategory';
 import {
   GEMINI_BLOCK_REASONS_THAT_INDICATE_SENSITIVE_CONTENT,
   GEMINI_COLOR_VALUES,
@@ -15,90 +15,82 @@ import {
   GEMINI_MAX_WEIGHT_KG,
   GEMINI_SENSITIVE_IMAGE_ERROR_MESSAGE,
   GEMINI_SIZE_VALUES,
-} from './constants'
-import type {
-  GeminiDetectedItem,
-  GeminiModelResponse,
-  GeminiSafetyBlock,
-} from './types'
+} from './constants';
+import type { GeminiDetectedItem, GeminiModelResponse, GeminiSafetyBlock } from './types';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export const getBase64ByteLength = (base64: string): number => {
-  const sanitizedBase64 = base64.trim()
-  const padding = sanitizedBase64.endsWith('==')
-    ? 2
-    : sanitizedBase64.endsWith('=')
-      ? 1
-      : 0
+  const sanitizedBase64 = base64.trim();
+  const padding = sanitizedBase64.endsWith('==') ? 2 : sanitizedBase64.endsWith('=') ? 1 : 0;
 
-  return Math.max(0, Math.floor((sanitizedBase64.length * 3) / 4) - padding)
-}
+  return Math.max(0, Math.floor((sanitizedBase64.length * 3) / 4) - padding);
+};
 
-const normalizeGeminiTextField = (
-  value: unknown,
-  fieldName: string,
-  maxLength: number,
-): string => {
+const normalizeGeminiTextField = (value: unknown, fieldName: string, maxLength: number): string => {
   if (typeof value !== 'string') {
-    throw new Error(`${fieldName} must be a string.`)
+    throw new Error(`${fieldName} must be a string.`);
   }
 
-  const normalizedValue = value.trim().replace(/\s+/g, ' ')
+  const normalizedValue = value.trim().replace(/\s+/g, ' ');
   if (!normalizedValue) {
-    throw new Error(`${fieldName} is required.`)
+    throw new Error(`${fieldName} is required.`);
   }
 
   if (normalizedValue.length > maxLength) {
-    throw new Error(`${fieldName} is too long.`)
+    throw new Error(`${fieldName} is too long.`);
   }
 
-  return normalizedValue
-}
+  return normalizedValue;
+};
 
 const normalizeGeminiBox = (value: unknown): [number, number, number, number] => {
   if (!Array.isArray(value) || value.length !== 4) {
-    throw new Error('box_2d must be an array of four numbers.')
+    throw new Error('box_2d must be an array of four numbers.');
   }
 
-  const [ymin, xmin, ymax, xmax] = value
-  const coordinates = [ymin, xmin, ymax, xmax]
+  const [ymin, xmin, ymax, xmax] = value;
+  const coordinates = [ymin, xmin, ymax, xmax];
 
-  if (!coordinates.every((coordinate) => typeof coordinate === 'number' && Number.isFinite(coordinate))) {
-    throw new Error('box_2d must contain finite numbers.')
+  if (
+    !coordinates.every(
+      (coordinate) => typeof coordinate === 'number' && Number.isFinite(coordinate),
+    )
+  ) {
+    throw new Error('box_2d must contain finite numbers.');
   }
 
   if (!coordinates.every((coordinate) => coordinate >= 0 && coordinate <= 1000)) {
-    throw new Error('box_2d must stay within the 0-1000 range.')
+    throw new Error('box_2d must stay within the 0-1000 range.');
   }
 
   if (ymax <= ymin || xmax <= xmin) {
-    throw new Error('box_2d coordinates must describe a positive area.')
+    throw new Error('box_2d coordinates must describe a positive area.');
   }
 
   if (ymax - ymin < 8 || xmax - xmin < 8) {
-    throw new Error('box_2d is too small to trust.')
+    throw new Error('box_2d is too small to trust.');
   }
 
-  return [ymin, xmin, ymax, xmax]
-}
+  return [ymin, xmin, ymax, xmax];
+};
 
 const normalizeGeminiTags = (value: unknown): string[] => {
   if (!Array.isArray(value)) {
-    throw new Error('tags must be an array.')
+    throw new Error('tags must be an array.');
   }
 
   const normalizedTags = value.map((tag) =>
     normalizeGeminiTextField(tag, 'tag', GEMINI_MAX_TAG_LENGTH).toLowerCase(),
-  )
+  );
 
   if (normalizedTags.length < 2 || normalizedTags.length > 5) {
-    throw new Error('tags must contain between 2 and 5 values.')
+    throw new Error('tags must contain between 2 and 5 values.');
   }
 
-  return Array.from(new Set(normalizedTags))
-}
+  return Array.from(new Set(normalizedTags));
+};
 
 const normalizeGeminiNumberField = (
   value: unknown,
@@ -106,31 +98,31 @@ const normalizeGeminiNumberField = (
   maxValue: number,
 ): number => {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new Error(`${fieldName} must be a finite number.`)
+    throw new Error(`${fieldName} must be a finite number.`);
   }
 
   if (value < 0 || value > maxValue) {
-    throw new Error(`${fieldName} is outside the supported range.`)
+    throw new Error(`${fieldName} is outside the supported range.`);
   }
 
-  return value
-}
+  return value;
+};
 
 const normalizeGeminiItem = (value: unknown): GeminiDetectedItem => {
   if (!isRecord(value)) {
-    throw new Error('Each detected item must be an object.')
+    throw new Error('Each detected item must be an object.');
   }
 
   if (!GEMINI_SIZE_VALUES.includes(value.size as (typeof GEMINI_SIZE_VALUES)[number])) {
-    throw new Error('size is invalid.')
+    throw new Error('size is invalid.');
   }
 
   if (!GEMINI_COLOR_VALUES.includes(value.color as ItemColor)) {
-    throw new Error('color is invalid.')
+    throw new Error('color is invalid.');
   }
 
   if (!GEMINI_MATERIAL_VALUES.includes(value.material as (typeof GEMINI_MATERIAL_VALUES)[number])) {
-    throw new Error('material is invalid.')
+    throw new Error('material is invalid.');
   }
 
   return {
@@ -152,68 +144,68 @@ const normalizeGeminiItem = (value: unknown): GeminiDetectedItem => {
       'purchasePrice',
       GEMINI_MAX_PURCHASE_PRICE_USD,
     ),
-  }
-}
+  };
+};
 
 export const getSafetyBlockMessage = (safetyBlock: GeminiSafetyBlock): string => {
   if (safetyBlock.reason === 'low_confidence') {
-    return GEMINI_LOW_CONFIDENCE_ERROR_MESSAGE
+    return GEMINI_LOW_CONFIDENCE_ERROR_MESSAGE;
   }
 
   if (safetyBlock.reason === 'unsupported_content') {
-    return GEMINI_INVALID_RESPONSE_ERROR_MESSAGE
+    return GEMINI_INVALID_RESPONSE_ERROR_MESSAGE;
   }
 
-  return GEMINI_SENSITIVE_IMAGE_ERROR_MESSAGE
-}
+  return GEMINI_SENSITIVE_IMAGE_ERROR_MESSAGE;
+};
 
 export const getPromptFeedbackSafetyMessage = (promptFeedback: unknown): string | null => {
   if (!isRecord(promptFeedback) || typeof promptFeedback.blockReason !== 'string') {
-    return null
+    return null;
   }
 
   if (!GEMINI_BLOCK_REASONS_THAT_INDICATE_SENSITIVE_CONTENT.has(promptFeedback.blockReason)) {
-    return null
+    return null;
   }
 
-  return GEMINI_SENSITIVE_IMAGE_ERROR_MESSAGE
-}
+  return GEMINI_SENSITIVE_IMAGE_ERROR_MESSAGE;
+};
 
 export const getCandidateSafetyMessage = (candidates: unknown): string | null => {
   if (!Array.isArray(candidates)) {
-    return null
+    return null;
   }
 
   for (const candidate of candidates) {
     if (!isRecord(candidate) || typeof candidate.finishReason !== 'string') {
-      continue
+      continue;
     }
 
     if (GEMINI_FINISH_REASONS_THAT_INDICATE_SENSITIVE_CONTENT.has(candidate.finishReason)) {
-      return GEMINI_SENSITIVE_IMAGE_ERROR_MESSAGE
+      return GEMINI_SENSITIVE_IMAGE_ERROR_MESSAGE;
     }
   }
 
-  return null
-}
+  return null;
+};
 
 export const parseGeminiResponse = (value: unknown): GeminiModelResponse => {
   if (!isRecord(value)) {
-    throw new Error('Gemini response must be an object.')
+    throw new Error('Gemini response must be an object.');
   }
 
   if (!Array.isArray(value.items)) {
-    throw new Error('Gemini response must contain an items array.')
+    throw new Error('Gemini response must contain an items array.');
   }
 
   if (value.items.length > GEMINI_MAX_ITEMS) {
-    throw new Error('Gemini returned too many detected items.')
+    throw new Error('Gemini returned too many detected items.');
   }
 
-  let safetyBlock: GeminiSafetyBlock | undefined
+  let safetyBlock: GeminiSafetyBlock | undefined;
   if (value.safetyBlock !== undefined) {
     if (!isRecord(value.safetyBlock)) {
-      throw new Error('safetyBlock must be an object.')
+      throw new Error('safetyBlock must be an object.');
     }
 
     if (
@@ -221,20 +213,18 @@ export const parseGeminiResponse = (value: unknown): GeminiModelResponse => {
       value.safetyBlock.reason !== 'low_confidence' &&
       value.safetyBlock.reason !== 'unsupported_content'
     ) {
-      throw new Error('safetyBlock reason is invalid.')
+      throw new Error('safetyBlock reason is invalid.');
     }
 
     safetyBlock = {
       reason: value.safetyBlock.reason,
       message:
-        typeof value.safetyBlock.message === 'string'
-          ? value.safetyBlock.message
-          : undefined,
-    }
+        typeof value.safetyBlock.message === 'string' ? value.safetyBlock.message : undefined,
+    };
   }
 
   return {
     items: value.items.map((item) => normalizeGeminiItem(item)),
     safetyBlock,
-  }
-}
+  };
+};

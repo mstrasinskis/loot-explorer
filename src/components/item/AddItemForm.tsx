@@ -1,22 +1,22 @@
-import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { v4 as uuidv4 } from 'uuid'
-import { DEFAULT_ANNUAL_USAGE_FREQUENCY } from '../../annualUsageFrequency'
-import { useAppDialog } from '../../hooks/useAppDialog'
-import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE } from './itemFormSchema'
-import { DEFAULT_ITEM_CATEGORY } from '../../itemCategory'
-import { DEFAULT_PURCHASE_DATE_INPUT, UNKNOWN_PURCHASE_DATE_VALUE } from '../../itemPurchaseDate'
-import { DEFAULT_USAGE_FREQUENCY_INPUT } from '../../usageFrequencyInput'
-import { NO_STORED_IN_CONTAINER } from '../../itemStorageLocation'
-import { saveItemWithPhoto } from '../../itemStore'
-import { normalizeItemOwner } from '../../itemOwner'
-import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils'
-import { normalizeAnnualUsageFrequency } from '../../annualUsageFrequency'
-import { normalizeItemSize } from '../capture/preview/capturePreviewUtils'
-import { normalizeStoredIn, normalizeIsContainer } from '../../itemStorageLocation'
-import NewItemCard from '../capture/preview/NewItemCard'
-import type { PendingItem } from '../capture/preview/types'
-import { Button } from '../ui/button'
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { v4 as uuidv4 } from 'uuid';
+import { DEFAULT_ANNUAL_USAGE_FREQUENCY } from '../../annualUsageFrequency';
+import { useAppDialog } from '../../hooks/useAppDialog';
+import { DEFAULT_ITEM_COLOR, DEFAULT_ITEM_SIZE } from './itemFormSchema';
+import { DEFAULT_ITEM_CATEGORY } from '../../itemCategory';
+import { DEFAULT_PURCHASE_DATE_INPUT, UNKNOWN_PURCHASE_DATE_VALUE } from '../../itemPurchaseDate';
+import { DEFAULT_USAGE_FREQUENCY_INPUT } from '../../usageFrequencyInput';
+import { NO_STORED_IN_CONTAINER } from '../../itemStorageLocation';
+import { saveItemWithPhoto } from '../../itemStore';
+import { normalizeItemOwner } from '../../itemOwner';
+import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils';
+import { normalizeAnnualUsageFrequency } from '../../annualUsageFrequency';
+import { normalizeItemSize } from '../capture/preview/capturePreviewUtils';
+import { normalizeStoredIn, normalizeIsContainer } from '../../itemStorageLocation';
+import NewItemCard from '../capture/preview/NewItemCard';
+import type { PendingItem } from '../capture/preview/types';
+import { Button } from '../ui/button';
 
 const createBlankItem = (): PendingItem => ({
   id: uuidv4(),
@@ -52,16 +52,16 @@ const createBlankItem = (): PendingItem => ({
     weight: undefined,
     category: DEFAULT_ITEM_CATEGORY,
   },
-})
+});
 
 const AddItemForm: React.FC = () => {
-  const navigate = useNavigate()
-  const { dialogNode, showAlert } = useAppDialog()
-  const [item, setItem] = useState<PendingItem>(createBlankItem)
+  const navigate = useNavigate();
+  const { dialogNode, showAlert } = useAppDialog();
+  const [item, setItem] = useState<PendingItem>(createBlankItem);
 
   const handleUpdateItem = (_id: string, updates: Partial<PendingItem>) => {
-    setItem((prev) => ({ ...prev, ...updates }))
-  }
+    setItem((prev) => ({ ...prev, ...updates }));
+  };
 
   const handleSave = async () => {
     if (!item.name.trim()) {
@@ -69,51 +69,56 @@ const AddItemForm: React.FC = () => {
         title: 'Name is required',
         message: 'Add a name before saving this item.',
         variant: 'warning',
-      })
-      return
+      });
+      return;
     }
 
     try {
-      const now = Date.now()
-      await saveItemWithPhoto({
-        id: item.id,
-        creationTime: now,
-        lastEditedTime: now,
-        name: item.name.trim(),
-        owner: normalizeItemOwner(item.owner),
-        description: item.description.trim(),
-        size: normalizeItemSize(item.size),
-        tags: item.tags,
-        color: item.color,
-        material: item.material,
-        purchaseDate: item.purchaseDate,
-        purchaseDateInput: item.purchaseDateInput,
-        purchasePrice: item.isPresent ? 0 : item.purchasePrice || 0,
-        annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
-        annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
-        storedIn: normalizeStoredIn(item.storedIn),
-        isContainer: normalizeIsContainer(item.isContainer),
-        isPresent: item.isPresent === true,
-        category: item.category,
-        weight: item.weight,
-        detected: item.detected,
-      }, item.croppedPhoto)
-      navigate('/')
+      const now = Date.now();
+      await saveItemWithPhoto(
+        {
+          id: item.id,
+          creationTime: now,
+          lastEditedTime: now,
+          name: item.name.trim(),
+          owner: normalizeItemOwner(item.owner),
+          description: item.description.trim(),
+          size: normalizeItemSize(item.size),
+          tags: item.tags,
+          color: item.color,
+          material: item.material,
+          purchaseDate: item.purchaseDate,
+          purchaseDateInput: item.purchaseDateInput,
+          purchasePrice: item.isPresent ? 0 : item.purchasePrice || 0,
+          annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
+          annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
+          storedIn: normalizeStoredIn(item.storedIn),
+          isContainer: normalizeIsContainer(item.isContainer),
+          isPresent: item.isPresent === true,
+          category: item.category,
+          weight: item.weight,
+          detected: item.detected,
+        },
+        item.croppedPhoto,
+      );
+      navigate('/');
     } catch (error) {
-      console.error('Save error:', error)
+      console.error('Save error:', error);
       void showAlert({
         title: 'Save failed',
         message: 'The item could not be saved. Please try again.',
         variant: 'danger',
-      })
+      });
     }
-  }
+  };
 
   return (
     <div data-test-id="add-item-form-container" className="theme-page min-h-screen pb-12">
       <div className="max-w-6xl mx-auto space-y-8 p-4 md:p-8">
         <div className="relative flex items-center justify-center">
-          <h2 className="theme-heading text-xl md:text-4xl font-bold tracking-tight truncate">Add New Item</h2>
+          <h2 className="theme-heading text-xl md:text-4xl font-bold tracking-tight truncate">
+            Add New Item
+          </h2>
           <Button
             type="button"
             variant="secondary"
@@ -137,7 +142,9 @@ const AddItemForm: React.FC = () => {
         <div className="flex justify-center pt-2">
           <Button
             type="button"
-            onClick={() => { void handleSave() }}
+            onClick={() => {
+              void handleSave();
+            }}
             variant="default"
             size="lg"
             data-test-id="save-item-button"
@@ -148,7 +155,7 @@ const AddItemForm: React.FC = () => {
       </div>
       {dialogNode}
     </div>
-  )
-}
+  );
+};
 
-export default AddItemForm
+export default AddItemForm;

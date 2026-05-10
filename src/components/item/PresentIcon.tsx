@@ -1,6 +1,6 @@
-import React from 'react'
+import React from 'react';
 
-type PresentIconProps = React.SVGProps<SVGSVGElement>
+type PresentIconProps = React.SVGProps<SVGSVGElement>;
 
 const PresentIcon: React.FC<PresentIconProps> = (props) => (
   <svg
@@ -19,6 +19,6 @@ const PresentIcon: React.FC<PresentIconProps> = (props) => (
     <path d="M12 6H8.75a1.75 1.75 0 1 1 0-3.5c1.8 0 3.25 1.45 3.25 3.5Z" />
     <path d="M12 6h3.25a1.75 1.75 0 1 0 0-3.5C13.45 2.5 12 3.95 12 6Z" />
   </svg>
-)
+);
 
-export default PresentIcon
+export default PresentIcon;

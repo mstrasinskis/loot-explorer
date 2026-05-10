@@ -1,29 +1,33 @@
-import type React from 'react'
-import { v4 as uuidv4 } from 'uuid'
+import type React from 'react';
+import { v4 as uuidv4 } from 'uuid';
 import {
   DEFAULT_ANNUAL_USAGE_FREQUENCY,
   normalizeAnnualUsageFrequency,
-} from '../../../annualUsageFrequency'
+} from '../../../annualUsageFrequency';
 import {
   DEFAULT_USAGE_FREQUENCY_INPUT,
   deriveUsageFrequencyInput,
   normalizeUsageFrequencyInput,
-} from '../../../usageFrequencyInput'
-import type { Item } from '../../../db'
+} from '../../../usageFrequencyInput';
+import type { Item } from '../../../db';
 import {
   DEFAULT_PURCHASE_DATE_INPUT,
   LEGACY_PURCHASE_DATE_INPUT,
   UNKNOWN_PURCHASE_DATE_VALUE,
   normalizePurchaseDateInput,
-} from '../../../itemPurchaseDate'
-import { normalizeItemOwner } from '../../../itemOwner'
-import { getItemColorSwatchStyle, isItemColor, normalizeItemColor } from '../../../itemColor'
-import { MAX_IMAGE_SIZE } from '../../../constants'
-import { cropImage, resizeImage } from '../../../utils/imageUtils'
-import { createDetectedSnapshot, getAllItems } from '../../../itemStore'
-import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputUtils'
-import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils'
-import { NO_STORED_IN_CONTAINER, normalizeIsContainer, normalizeStoredIn } from '../../../itemStorageLocation'
+} from '../../../itemPurchaseDate';
+import { normalizeItemOwner } from '../../../itemOwner';
+import { getItemColorSwatchStyle, isItemColor, normalizeItemColor } from '../../../itemColor';
+import { MAX_IMAGE_SIZE } from '../../../constants';
+import { cropImage, resizeImage } from '../../../utils/imageUtils';
+import { createDetectedSnapshot, getAllItems } from '../../../itemStore';
+import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputUtils';
+import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
+import {
+  NO_STORED_IN_CONTAINER,
+  normalizeIsContainer,
+  normalizeStoredIn,
+} from '../../../itemStorageLocation';
 import {
   DEFAULT_ITEM_COLOR,
   DEFAULT_ITEM_SIZE,
@@ -32,9 +36,9 @@ import {
   type ItemFormData,
   type ItemMaterial,
   type ItemSize,
-} from '../../item/itemFormSchema'
-import type { GeminiDetectedItem } from '../../../services/gemini'
-import type { PendingItem } from './types'
+} from '../../item/itemFormSchema';
+import type { GeminiDetectedItem } from '../../../services/gemini';
+import type { PendingItem } from './types';
 
 const LIGHT_ITEM_COLORS = new Set([
   'white',
@@ -45,43 +49,49 @@ const LIGHT_ITEM_COLORS = new Set([
   'transparent',
   'black and white',
   'multicolor',
-])
+]);
 
-export const ITEM_BADGE_CORNER_TRANSLATE = 'translate(-23%, -23%)'
-export const CAPTURE_SIMILAR_ITEM_THRESHOLD = 0.65
-export const CAPTURE_SIMILAR_ITEM_LIMIT = 3
+export const ITEM_BADGE_CORNER_TRANSLATE = 'translate(-23%, -23%)';
+export const CAPTURE_SIMILAR_ITEM_THRESHOLD = 0.65;
+export const CAPTURE_SIMILAR_ITEM_LIMIT = 3;
 
 export const isItemMaterial = (value: string): value is ItemMaterial => {
-  return (ITEM_MATERIALS as readonly string[]).includes(value)
-}
+  return (ITEM_MATERIALS as readonly string[]).includes(value);
+};
 
 const isCaptureItemSize = (value: string): value is ItemSize => {
-  return (ITEM_SIZES as readonly string[]).includes(value)
-}
+  return (ITEM_SIZES as readonly string[]).includes(value);
+};
 
 export const normalizeItemSize = (value: unknown): ItemSize => {
-  if (typeof value !== 'string') return DEFAULT_ITEM_SIZE
+  if (typeof value !== 'string') return DEFAULT_ITEM_SIZE;
 
-  const upperCaseValue = value.toUpperCase()
-  if (!isCaptureItemSize(upperCaseValue)) return DEFAULT_ITEM_SIZE
+  const upperCaseValue = value.toUpperCase();
+  if (!isCaptureItemSize(upperCaseValue)) return DEFAULT_ITEM_SIZE;
 
-  return upperCaseValue
-}
+  return upperCaseValue;
+};
 
 const normalizeBaseName = (name: string): string => {
-  const normalized = name.trim().replace(/\s+/g, ' ')
-  return normalized || 'item'
-}
+  const normalized = name.trim().replace(/\s+/g, ' ');
+  return normalized || 'item';
+};
 
 export const getNormalizedFormValues = (formData: ItemFormData) => ({
   name: formData.name,
   owner: normalizeItemOwner(formData.owner),
   description: formData.description.trim(),
   size: formData.size,
-  tags: formData.tags.split(',').map((tag) => tag.trim()).filter((tag) => tag !== ''),
+  tags: formData.tags
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter((tag) => tag !== ''),
   color: formData.color,
   material: formData.material,
-  purchaseDate: formData.purchaseDateInput === 'unknown' ? UNKNOWN_PURCHASE_DATE_VALUE : parseDateInputValue(formData.purchaseDate),
+  purchaseDate:
+    formData.purchaseDateInput === 'unknown'
+      ? UNKNOWN_PURCHASE_DATE_VALUE
+      : parseDateInputValue(formData.purchaseDate),
   purchaseDateInput: formData.purchaseDateInput,
   purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
   annualUpkeep: normalizeAnnualUpkeep(Number(formData.annualUpkeep)),
@@ -91,36 +101,38 @@ export const getNormalizedFormValues = (formData: ItemFormData) => ({
   isContainer: normalizeIsContainer(formData.isContainer),
   isPresent: formData.isPresent,
   weight: parseFloat(formData.weight) || undefined,
-})
+});
 
 export const getComparableFormValues = (formData: ItemFormData) => ({
   ...getNormalizedFormValues(formData),
   photo: formData.photo.trim(),
-})
+});
 
-const clampPercent = (value: number): number => Math.max(0, Math.min(100, value))
+const clampPercent = (value: number): number => Math.max(0, Math.min(100, value));
 
-export const getDetectionBoxStyle = (box_2d: [number, number, number, number]): React.CSSProperties => {
-  const [ymin, xmin, ymax, xmax] = box_2d
+export const getDetectionBoxStyle = (
+  box_2d: [number, number, number, number],
+): React.CSSProperties => {
+  const [ymin, xmin, ymax, xmax] = box_2d;
 
   return {
     top: `${clampPercent(ymin / 10)}%`,
     left: `${clampPercent(xmin / 10)}%`,
     width: `${clampPercent((xmax - xmin) / 10)}%`,
     height: `${clampPercent((ymax - ymin) / 10)}%`,
-  }
-}
+  };
+};
 
 export const getItemIndexBadgeStyle = (color: unknown): React.CSSProperties => {
-  const normalizedColor = normalizeItemColor(color)
-  const isLightColor = LIGHT_ITEM_COLORS.has(normalizedColor)
+  const normalizedColor = normalizeItemColor(color);
+  const isLightColor = LIGHT_ITEM_COLORS.has(normalizedColor);
 
   return {
     ...getItemColorSwatchStyle(normalizedColor),
     color: isLightColor ? '#0f172a' : '#ffffff',
     textShadow: isLightColor ? '0 1px 1px rgba(255,255,255,0.9)' : '0 1px 1px rgba(0,0,0,0.35)',
-  }
-}
+  };
+};
 
 export const toComparableItem = (item: PendingItem): Item => ({
   id: item.id,
@@ -144,66 +156,66 @@ export const toComparableItem = (item: PendingItem): Item => ({
   category: item.category,
   weight: item.weight,
   detected: item.detected,
-})
+});
 
 const resolveDetectedItemNames = (
   detectedItems: GeminiDetectedItem[],
   existingItems: Item[],
 ): string[] => {
   const existingNames = new Set(
-    existingItems.map((existingItem) => normalizeBaseName(existingItem.name).toLowerCase())
-  )
-  const takenNames = new Set(existingNames)
-  const groupedIndexes = new Map<string, number[]>()
-  const canonicalNames = new Map<string, string>()
+    existingItems.map((existingItem) => normalizeBaseName(existingItem.name).toLowerCase()),
+  );
+  const takenNames = new Set(existingNames);
+  const groupedIndexes = new Map<string, number[]>();
+  const canonicalNames = new Map<string, string>();
 
   for (let index = 0; index < detectedItems.length; index += 1) {
-    const baseName = normalizeBaseName(detectedItems[index].name)
-    const key = baseName.toLowerCase()
-    if (!groupedIndexes.has(key)) groupedIndexes.set(key, [])
-    groupedIndexes.get(key)?.push(index)
-    if (!canonicalNames.has(key)) canonicalNames.set(key, baseName)
+    const baseName = normalizeBaseName(detectedItems[index].name);
+    const key = baseName.toLowerCase();
+    if (!groupedIndexes.has(key)) groupedIndexes.set(key, []);
+    groupedIndexes.get(key)?.push(index);
+    if (!canonicalNames.has(key)) canonicalNames.set(key, baseName);
   }
 
-  const resolvedNames = Array.from({ length: detectedItems.length }, () => 'item')
+  const resolvedNames = Array.from({ length: detectedItems.length }, () => 'item');
   for (const [key, indexes] of groupedIndexes.entries()) {
-    const baseName = canonicalNames.get(key) || 'item'
-    const hasExistingBaseName = existingNames.has(key)
-    const needsSuffixes = indexes.length > 1 || hasExistingBaseName
+    const baseName = canonicalNames.get(key) || 'item';
+    const hasExistingBaseName = existingNames.has(key);
+    const needsSuffixes = indexes.length > 1 || hasExistingBaseName;
 
     if (!needsSuffixes) {
-      resolvedNames[indexes[0]] = baseName
-      takenNames.add(baseName.toLowerCase())
-      continue
+      resolvedNames[indexes[0]] = baseName;
+      takenNames.add(baseName.toLowerCase());
+      continue;
     }
 
-    let suffix = hasExistingBaseName ? 2 : 1
+    let suffix = hasExistingBaseName ? 2 : 1;
     for (const itemIndex of indexes) {
-      let candidate = `${baseName} ${suffix}`
+      let candidate = `${baseName} ${suffix}`;
       while (takenNames.has(candidate.toLowerCase())) {
-        suffix += 1
-        candidate = `${baseName} ${suffix}`
+        suffix += 1;
+        candidate = `${baseName} ${suffix}`;
       }
-      resolvedNames[itemIndex] = candidate
-      takenNames.add(candidate.toLowerCase())
-      suffix += 1
+      resolvedNames[itemIndex] = candidate;
+      takenNames.add(candidate.toLowerCase());
+      suffix += 1;
     }
   }
 
-  return resolvedNames
-}
+  return resolvedNames;
+};
 
 export const buildPendingItems = async (
   detectedItems: GeminiDetectedItem[],
   originalPhoto: string,
 ): Promise<PendingItem[]> => {
-  const existingItems = await getAllItems()
-  const resolvedNames = resolveDetectedItemNames(detectedItems, existingItems)
+  const existingItems = await getAllItems();
+  const resolvedNames = resolveDetectedItemNames(detectedItems, existingItems);
 
   return Promise.all(
     detectedItems.map(async (item, index) => {
-      const croppedPhoto = await cropImage(originalPhoto, item.box_2d)
-      const itemPhoto = await resizeImage(croppedPhoto, MAX_IMAGE_SIZE)
+      const croppedPhoto = await cropImage(originalPhoto, item.box_2d);
+      const itemPhoto = await resizeImage(croppedPhoto, MAX_IMAGE_SIZE);
       const itemValues = {
         ...item,
         name: resolvedNames[index],
@@ -214,7 +226,7 @@ export const buildPendingItems = async (
         color: item.color,
         material: item.material,
         weight: item.weight,
-      }
+      };
 
       return {
         ...itemValues,
@@ -244,10 +256,10 @@ export const buildPendingItems = async (
           thumbnail: undefined,
           ...itemValues,
         }),
-      }
-    })
-  )
-}
+      };
+    }),
+  );
+};
 
 export const toEditingFormData = (item: PendingItem): ItemFormData => ({
   name: item.name,
@@ -257,8 +269,12 @@ export const toEditingFormData = (item: PendingItem): ItemFormData => ({
   tags: item.tags.join(', '),
   color: isItemColor(item.color) ? item.color : DEFAULT_ITEM_COLOR,
   material: isItemMaterial(item.material) ? item.material : 'mixed',
-  purchaseDate: item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE ? '' : toDateInputValue(item.purchaseDate),
-  purchaseDateInput: item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE ? 'unknown' : normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
+  purchaseDate:
+    item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE ? '' : toDateInputValue(item.purchaseDate),
+  purchaseDateInput:
+    item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE
+      ? 'unknown'
+      : normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
   purchasePrice: (item.purchasePrice || 0).toString(),
   annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep).toString(),
   annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
@@ -268,4 +284,4 @@ export const toEditingFormData = (item: PendingItem): ItemFormData => ({
   isPresent: item.isPresent === true,
   weight: item.weight?.toString() || '',
   photo: item.croppedPhoto,
-})
+});

@@ -1,33 +1,33 @@
-import React from 'react'
-import { Gift } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { MoneyNumberField } from '../fields/MoneyNumberField'
-import { getNullableNumber, getNumberInputValue } from './sections/sectionEditUtils'
+import React from 'react';
+import { Gift } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { MoneyNumberField } from '../fields/MoneyNumberField';
+import { getNullableNumber, getNumberInputValue } from './sections/sectionEditUtils';
 
-export type PriceMode = 'present' | 'price' | 'upkeep'
+export type PriceMode = 'present' | 'price' | 'upkeep';
 
 export const deriveInitialPriceMode = (isPresent: boolean, annualUpkeep: string): PriceMode => {
-  if (isPresent) return 'present'
-  if ((parseFloat(annualUpkeep) || 0) > 0) return 'upkeep'
-  return 'price'
-}
+  if (isPresent) return 'present';
+  if ((parseFloat(annualUpkeep) || 0) > 0) return 'upkeep';
+  return 'price';
+};
 
 const MODES: { value: PriceMode; label: string; icon?: React.ReactNode }[] = [
   { value: 'present', label: 'Present', icon: <Gift className="size-3 shrink-0" /> },
   { value: 'price', label: 'Price' },
   { value: 'upkeep', label: 'Upkeep' },
-]
+];
 
 type PriceModeControlProps = {
-  isPresent: boolean
-  purchasePrice: string
-  annualUpkeep: string
-  onIsPresent: (value: boolean) => void
-  onPurchasePrice: (value: string) => void
-  onAnnualUpkeep: (value: string) => void
-  priceTestId?: string
-  upkeepTestId?: string
-}
+  isPresent: boolean;
+  purchasePrice: string;
+  annualUpkeep: string;
+  onIsPresent: (value: boolean) => void;
+  onPurchasePrice: (value: string) => void;
+  onAnnualUpkeep: (value: string) => void;
+  priceTestId?: string;
+  upkeepTestId?: string;
+};
 
 const PriceModeControl: React.FC<PriceModeControlProps> = ({
   isPresent,
@@ -40,20 +40,20 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
   upkeepTestId,
 }) => {
   const [mode, setMode] = React.useState<PriceMode>(() =>
-    deriveInitialPriceMode(isPresent, annualUpkeep)
-  )
+    deriveInitialPriceMode(isPresent, annualUpkeep),
+  );
 
   const handleModeChange = (next: PriceMode) => {
-    setMode(next)
+    setMode(next);
     if (next === 'present') {
-      onIsPresent(true)
+      onIsPresent(true);
     } else {
-      onIsPresent(false)
+      onIsPresent(false);
       if (next === 'price') {
-        onAnnualUpkeep('0')
+        onAnnualUpkeep('0');
       }
     }
-  }
+  };
 
   return (
     <div className="space-y-2">
@@ -68,7 +68,7 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
               'flex flex-1 items-center justify-center gap-1.5 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors',
               mode === value
                 ? 'bg-primary text-primary-foreground'
-                : 'bg-background text-muted-foreground hover:bg-muted'
+                : 'bg-background text-muted-foreground hover:bg-muted',
             )}
           >
             {icon}
@@ -109,7 +109,7 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
         </>
       )}
     </div>
-  )
-}
+  );
+};
 
-export default PriceModeControl
+export default PriceModeControl;

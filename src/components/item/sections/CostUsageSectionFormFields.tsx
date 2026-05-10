@@ -1,26 +1,37 @@
-import React from 'react'
-import type { Item } from '../../../db'
-import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils'
-import { normalizeAnnualUsageFrequency, type AnnualUsageFrequency } from '../../../annualUsageFrequency'
-import { LEGACY_PURCHASE_DATE_INPUT, UNKNOWN_PURCHASE_DATE_VALUE, normalizePurchaseDateInput } from '../../../itemPurchaseDate'
-import { deriveUsageFrequencyInput, normalizeUsageFrequencyInput, type UsageFrequencyInput } from '../../../usageFrequencyInput'
-import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputUtils'
-import PurchaseDateField from '../PurchaseDateField'
-import AnnualUsageFrequencyField from '../AnnualUsageFrequencyField'
-import PriceModeControl from '../PriceModeControl'
+import React from 'react';
+import type { Item } from '../../../db';
+import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
+import {
+  normalizeAnnualUsageFrequency,
+  type AnnualUsageFrequency,
+} from '../../../annualUsageFrequency';
+import {
+  LEGACY_PURCHASE_DATE_INPUT,
+  UNKNOWN_PURCHASE_DATE_VALUE,
+  normalizePurchaseDateInput,
+} from '../../../itemPurchaseDate';
+import {
+  deriveUsageFrequencyInput,
+  normalizeUsageFrequencyInput,
+  type UsageFrequencyInput,
+} from '../../../usageFrequencyInput';
+import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputUtils';
+import PurchaseDateField from '../PurchaseDateField';
+import AnnualUsageFrequencyField from '../AnnualUsageFrequencyField';
+import PriceModeControl from '../PriceModeControl';
 
 export type CostUsageDraft = {
-  isPresent: boolean
-  purchasePrice: string
-  annualUpkeep: string
-  annualUsageFrequency: AnnualUsageFrequency
-  usageFrequencyInput: UsageFrequencyInput
-  purchaseDate: string
-  purchaseDateInput: ReturnType<typeof normalizePurchaseDateInput>
-}
+  isPresent: boolean;
+  purchasePrice: string;
+  annualUpkeep: string;
+  annualUsageFrequency: AnnualUsageFrequency;
+  usageFrequencyInput: UsageFrequencyInput;
+  purchaseDate: string;
+  purchaseDateInput: ReturnType<typeof normalizePurchaseDateInput>;
+};
 
 export const buildCostUsageDraft = (item: Item): CostUsageDraft => {
-  const isUnknown = item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE
+  const isUnknown = item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE;
   return {
     isPresent: item.isPresent === true,
     purchasePrice: item.purchasePrice.toString(),
@@ -28,9 +39,11 @@ export const buildCostUsageDraft = (item: Item): CostUsageDraft => {
     annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
     usageFrequencyInput: deriveUsageFrequencyInput(item),
     purchaseDate: isUnknown ? '' : toDateInputValue(item.purchaseDate),
-    purchaseDateInput: isUnknown ? 'unknown' : normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
-  }
-}
+    purchaseDateInput: isUnknown
+      ? 'unknown'
+      : normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
+  };
+};
 
 export const costUsageDraftToUpdates = (draft: CostUsageDraft): Partial<Item> => ({
   isPresent: draft.isPresent,
@@ -38,17 +51,24 @@ export const costUsageDraftToUpdates = (draft: CostUsageDraft): Partial<Item> =>
   annualUpkeep: normalizeAnnualUpkeep(Number(draft.annualUpkeep)),
   annualUsageFrequency: normalizeAnnualUsageFrequency(draft.annualUsageFrequency),
   usageFrequencyInput: normalizeUsageFrequencyInput(draft.usageFrequencyInput),
-  purchaseDate: draft.purchaseDateInput === 'unknown' ? UNKNOWN_PURCHASE_DATE_VALUE : parseDateInputValue(draft.purchaseDate),
+  purchaseDate:
+    draft.purchaseDateInput === 'unknown'
+      ? UNKNOWN_PURCHASE_DATE_VALUE
+      : parseDateInputValue(draft.purchaseDate),
   purchaseDateInput: draft.purchaseDateInput,
-})
+});
 
 type CostUsageSectionFormFieldsProps = {
-  draft: CostUsageDraft
-  onChange: (draft: CostUsageDraft) => void
-  className?: string
-}
+  draft: CostUsageDraft;
+  onChange: (draft: CostUsageDraft) => void;
+  className?: string;
+};
 
-const CostUsageSectionFormFields: React.FC<CostUsageSectionFormFieldsProps> = ({ draft, onChange, className }) => {
+const CostUsageSectionFormFields: React.FC<CostUsageSectionFormFieldsProps> = ({
+  draft,
+  onChange,
+  className,
+}) => {
   return (
     <div className={className ?? 'flex flex-col gap-6'}>
       <PriceModeControl
@@ -74,7 +94,7 @@ const CostUsageSectionFormFields: React.FC<CostUsageSectionFormFieldsProps> = ({
         testIdPrefix="item-cost-edit-annual-usage-frequency"
       />
     </div>
-  )
-}
+  );
+};
 
-export default CostUsageSectionFormFields
+export default CostUsageSectionFormFields;

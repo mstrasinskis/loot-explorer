@@ -4,12 +4,20 @@ import { createItemManually } from './utils/item-utils';
 import { setAnnualUsageFrequency } from './utils/item-utils';
 import { DEFAULT_ITEM_SIZE, getItemSizeDisplayName } from '../src/itemSize';
 import { expectNaturalImageSize, uploadRotatablePhoto } from './utils/photo-utils';
-import { getStoredItemById, getStoredItemPhotoById, putItemPhotoRecord, putStoredItem, waitForSaccusDbStores } from './utils/db-utils';
+import {
+  getStoredItemById,
+  getStoredItemPhotoById,
+  putItemPhotoRecord,
+  putStoredItem,
+  waitForSaccusDbStores,
+} from './utils/db-utils';
 import { expectSelectValue, selectOptionByTestId } from './utils/select-utils';
 
-const toTestIdPart = (value: string): string => (
-  value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
-);
+const toTestIdPart = (value: string): string =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
 
 const createSvgDataUrl = (width: number, height: number, color: string): string => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="${color}" /></svg>`;
@@ -18,7 +26,10 @@ const createSvgDataUrl = (width: number, height: number, color: string): string 
 
 const fillOwnerAsNotMe = async (page: Page, testIdPrefix: string, owner: string): Promise<void> => {
   await page.getByTestId(`${testIdPrefix}-owner-not-me-toggle`).click();
-  await expect(page.getByTestId(`${testIdPrefix}-owner-not-me-toggle`)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId(`${testIdPrefix}-owner-not-me-toggle`)).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await page.getByTestId(`${testIdPrefix}-owner-input`).fill(owner);
 };
 
@@ -55,7 +66,10 @@ test.describe('item management flows', () => {
 
     const itemId = await createItemManually(page, initial);
 
-    await page.getByTestId(/item-name-/).filter({ hasText: initial.name }).click();
+    await page
+      .getByTestId(/item-name-/)
+      .filter({ hasText: initial.name })
+      .click();
     await expect(page.getByTestId('item-detail-page')).toBeVisible();
     await page.getByTestId('edit-item-link').click();
 
@@ -74,19 +88,29 @@ test.describe('item management flows', () => {
     await page.getByTestId('edit-item-weight-input').fill(edited.weight);
     await page.getByTestId(`edit-item-color-option-${toTestIdPart(edited.color)}`).click();
     await page.getByTestId('edit-item-usage-tab').click();
-    await setAnnualUsageFrequency(page, 'edit-item-annual-usage-frequency-slider', edited.annualUsageFrequency);
+    await setAnnualUsageFrequency(
+      page,
+      'edit-item-annual-usage-frequency-slider',
+      edited.annualUsageFrequency,
+    );
     await page.getByTestId('edit-item-save-button').click();
 
     await expect(page).toHaveURL(/\/item\//);
     await expect(page.getByTestId('item-detail-name')).toHaveText(edited.name);
     await expect(page.getByTestId('item-detail-tags')).toContainText('urban');
     await expect(page.getByTestId('item-detail-color')).toHaveAttribute('aria-label', edited.color);
-    await expect(page.getByTestId('item-detail-size')).toHaveText(getItemSizeDisplayName(edited.size));
+    await expect(page.getByTestId('item-detail-size')).toHaveText(
+      getItemSizeDisplayName(edited.size),
+    );
     await expect(page.getByTestId('item-detail-owner')).toHaveText(edited.owner);
     await expect(page.getByTestId('item-detail-material')).toHaveText(edited.material);
     await expect(page.getByTestId('item-detail-weight')).toHaveText(`${Number(edited.weight)} kg`);
-    await expect(page.getByTestId('item-detail-price')).toHaveText(`$${Number(edited.purchasePrice).toFixed(2)}`);
-    await expect(page.getByTestId('item-detail-annual-upkeep')).toHaveText(`$${Number(edited.annualUpkeep).toFixed(2)}/yr`);
+    await expect(page.getByTestId('item-detail-price')).toHaveText(
+      `$${Number(edited.purchasePrice).toFixed(2)}`,
+    );
+    await expect(page.getByTestId('item-detail-annual-upkeep')).toHaveText(
+      `$${Number(edited.annualUpkeep).toFixed(2)}/yr`,
+    );
     await expect(page.getByTestId('item-detail-annual-usage-frequency')).toHaveText(
       getAnnualUsageFrequencyLabel(edited.annualUsageFrequency),
     );
@@ -96,11 +120,16 @@ test.describe('item management flows', () => {
     expect(storedEditedItem?.annualUsageFrequency).toBe(edited.annualUsageFrequency);
 
     await page.getByTestId('edit-item-link').click();
-    await expect(page.getByTestId('edit-item-owner-not-me-toggle')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('edit-item-owner-not-me-toggle')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await expect(page.getByTestId('edit-item-owner-input')).toHaveValue(edited.owner);
     await expect(page.getByTestId('edit-item-description-input')).toHaveValue(edited.description);
     await expectSelectValue(page, 'edit-item-size-select', edited.size);
-    await expect(page.getByTestId('edit-item-annual-upkeep-input')).toHaveValue(edited.annualUpkeep);
+    await expect(page.getByTestId('edit-item-annual-upkeep-input')).toHaveValue(
+      edited.annualUpkeep,
+    );
     await page.getByTestId('edit-item-usage-tab').click();
     await expect(page.getByTestId('edit-item-annual-usage-frequency-label')).toHaveText(
       getAnnualUsageFrequencyLabel(edited.annualUsageFrequency),
@@ -141,7 +170,10 @@ test.describe('item management flows', () => {
 
     await createItemManually(page, initial);
 
-    await page.getByTestId(/item-name-/).filter({ hasText: initial.name }).click();
+    await page
+      .getByTestId(/item-name-/)
+      .filter({ hasText: initial.name })
+      .click();
     await expect(page.getByTestId('item-detail-page')).toBeVisible();
     await page.getByTestId('edit-item-link').click();
 
@@ -161,12 +193,19 @@ test.describe('item management flows', () => {
     await expect(page).toHaveURL(/\/item\//);
     await expect(page.getByTestId('item-detail-name')).toHaveText(initial.name);
     await expect(page.getByTestId('item-detail-tags')).toContainText('electronics');
-    await expect(page.getByTestId('item-detail-color')).toHaveAttribute('aria-label', initial.color);
-    await expect(page.getByTestId('item-detail-size')).toHaveText(getItemSizeDisplayName(initial.size));
+    await expect(page.getByTestId('item-detail-color')).toHaveAttribute(
+      'aria-label',
+      initial.color,
+    );
+    await expect(page.getByTestId('item-detail-size')).toHaveText(
+      getItemSizeDisplayName(initial.size),
+    );
     await expect(page.getByTestId('item-detail-owner')).toHaveCount(0);
     await expect(page.getByTestId('item-detail-material')).toHaveText(initial.material);
     await expect(page.getByTestId('item-detail-weight')).toHaveText(`${Number(initial.weight)} kg`);
-    await expect(page.getByTestId('item-detail-price')).toHaveText(`$${Number(initial.purchasePrice).toFixed(2)}`);
+    await expect(page.getByTestId('item-detail-price')).toHaveText(
+      `$${Number(initial.purchasePrice).toFixed(2)}`,
+    );
 
     await page.goto('/');
     await expect(page.getByTestId(/item-name-/).filter({ hasText: initial.name })).toHaveCount(1);
@@ -212,7 +251,10 @@ test.describe('item management flows', () => {
     await page.getByTestId(`item-card-${itemId}`).click();
     await expect(page.getByTestId('item-detail-owner')).toHaveCount(0);
     await page.getByTestId('edit-item-link').click();
-    await expect(page.getByTestId('edit-item-owner-me-toggle')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('edit-item-owner-me-toggle')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await expect(page.getByTestId('edit-item-owner-input')).toHaveCount(0);
 
     await page.getByTestId('edit-item-name-input').fill(`${itemName} Updated`);
@@ -253,10 +295,17 @@ test.describe('item management flows', () => {
     await createItemManually(page, itemToDelete);
     await createItemManually(page, itemToKeep);
 
-    await expect(page.getByTestId(/item-name-/).filter({ hasText: itemToDelete.name })).toHaveCount(1);
-    await expect(page.getByTestId(/item-name-/).filter({ hasText: itemToKeep.name })).toHaveCount(1);
+    await expect(page.getByTestId(/item-name-/).filter({ hasText: itemToDelete.name })).toHaveCount(
+      1,
+    );
+    await expect(page.getByTestId(/item-name-/).filter({ hasText: itemToKeep.name })).toHaveCount(
+      1,
+    );
 
-    await page.getByTestId(/item-name-/).filter({ hasText: itemToDelete.name }).click();
+    await page
+      .getByTestId(/item-name-/)
+      .filter({ hasText: itemToDelete.name })
+      .click();
     await expect(page.getByTestId('item-detail-page')).toBeVisible();
 
     await page.getByTestId('delete-item-button').click();
@@ -264,8 +313,12 @@ test.describe('item management flows', () => {
     await page.getByTestId('app-dialog-confirm-button').click();
 
     await expect(page).toHaveURL('/');
-    await expect(page.getByTestId(/item-name-/).filter({ hasText: itemToDelete.name })).toHaveCount(0);
-    await expect(page.getByTestId(/item-name-/).filter({ hasText: itemToKeep.name })).toHaveCount(1);
+    await expect(page.getByTestId(/item-name-/).filter({ hasText: itemToDelete.name })).toHaveCount(
+      0,
+    );
+    await expect(page.getByTestId(/item-name-/).filter({ hasText: itemToKeep.name })).toHaveCount(
+      1,
+    );
   });
 
   test('marks an edited item as a present and zeroes the stored price', async ({ page }) => {
@@ -334,7 +387,10 @@ test.describe('item management flows', () => {
 
     await page.getByTestId('item-detail-just-used-button').click();
     storedItem = await getStoredItemById(page, itemId);
-    expect((storedItem?.usageHistory as unknown[][]).map((entry) => entry[1])).toEqual(['pause', 'single-use']);
+    expect((storedItem?.usageHistory as unknown[][]).map((entry) => entry[1])).toEqual([
+      'pause',
+      'single-use',
+    ]);
 
     await page.getByTestId('back-to-collection-link').click();
     await expect(page.getByTestId(`item-paused-overlay-${itemId}`)).toBeVisible();
@@ -342,7 +398,11 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId(`item-paused-overlay-${itemId}`)).toHaveCount(0);
 
     storedItem = await getStoredItemById(page, itemId);
-    expect((storedItem?.usageHistory as unknown[][]).map((entry) => entry[1])).toEqual(['pause', 'single-use', 'resume']);
+    expect((storedItem?.usageHistory as unknown[][]).map((entry) => entry[1])).toEqual([
+      'pause',
+      'single-use',
+      'resume',
+    ]);
 
     await page.getByTestId(`item-card-${itemId}`).click();
     await page.getByTestId('edit-item-link').click();
@@ -360,7 +420,9 @@ test.describe('item management flows', () => {
     expect(storedItem?.usageHistory).toEqual([]);
   });
 
-  test.skip('regenerates the thumbnail when the detail photo modal changes or rotates a photo', async ({ page }) => {
+  test.skip('regenerates the thumbnail when the detail photo modal changes or rotates a photo', async ({
+    page,
+  }) => {
     const item = {
       name: `Rotate Edit Target ${Date.now()}`,
       owner: 'me',
@@ -462,7 +524,9 @@ test.describe('item management flows', () => {
     await expect(page.getByTestId('item-detail-photo')).toHaveAttribute('src', photo);
   });
 
-  test.skip('opens the detail photo in a modal and closes it without leaving the page', async ({ page }) => {
+  test.skip('opens the detail photo in a modal and closes it without leaving the page', async ({
+    page,
+  }) => {
     const now = Date.now();
     const itemId = `photo-modal-${now}`;
     const photo = createSvgDataUrl(80, 40, '#0f766e');

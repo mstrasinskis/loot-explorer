@@ -1,32 +1,31 @@
-import React from 'react'
+import React from 'react';
 
-import { FieldShell } from './FieldShell'
-import { getDescribedBy } from './fieldShared'
-import type { FieldBaseProps } from './types'
-import { Input } from '../ui/input'
+import { FieldShell } from './FieldShell';
+import { getDescribedBy } from './fieldShared';
+import type { FieldBaseProps } from './types';
+import { Input } from '../ui/input';
 
-const formatMoneyValue = (value: number | null): string => (
-  value === null || !Number.isFinite(value) ? '' : String(value)
-)
+const formatMoneyValue = (value: number | null): string =>
+  value === null || !Number.isFinite(value) ? '' : String(value);
 
 const parseMoneyValue = (value: string): number | null | undefined => {
-  const trimmedValue = value.trim()
+  const trimmedValue = value.trim();
   if (trimmedValue === '') {
-    return null
+    return null;
   }
 
-  const parsedValue = Number(trimmedValue.replace(',', '.'))
-  return Number.isFinite(parsedValue) ? parsedValue : undefined
-}
+  const parsedValue = Number(trimmedValue.replace(',', '.'));
+  return Number.isFinite(parsedValue) ? parsedValue : undefined;
+};
 
 export type MoneyNumberFieldProps = FieldBaseProps & {
-  value: number | null
-  onChange: (value: number | null) => void
-  placeholder?: string
-  min?: number
-  max?: number
-  step?: number
-}
+  value: number | null;
+  onChange: (value: number | null) => void;
+  placeholder?: string;
+  min?: number;
+  max?: number;
+  step?: number;
+};
 
 export const MoneyNumberField: React.FC<MoneyNumberFieldProps> = ({
   value,
@@ -44,14 +43,14 @@ export const MoneyNumberField: React.FC<MoneyNumberFieldProps> = ({
   invalid,
   ...baseProps
 }) => {
-  const [draftValue, setDraftValue] = React.useState(() => formatMoneyValue(value))
-  const isFocusedRef = React.useRef(false)
+  const [draftValue, setDraftValue] = React.useState(() => formatMoneyValue(value));
+  const isFocusedRef = React.useRef(false);
 
   React.useEffect(() => {
     if (!isFocusedRef.current) {
-      setDraftValue(formatMoneyValue(value))
+      setDraftValue(formatMoneyValue(value));
     }
-  }, [value])
+  }, [value]);
 
   return (
     <FieldShell {...baseProps} invalid={invalid}>
@@ -70,31 +69,34 @@ export const MoneyNumberField: React.FC<MoneyNumberFieldProps> = ({
           aria-describedby={getDescribedBy(descriptionId, errorId)}
           data-test-id={testId}
           onFocus={() => {
-            isFocusedRef.current = true
+            isFocusedRef.current = true;
           }}
           onBlur={() => {
-            isFocusedRef.current = false
-            const parsedValue = parseMoneyValue(draftValue)
-            setDraftValue(parsedValue === undefined ? formatMoneyValue(value) : formatMoneyValue(parsedValue))
-            onBlur?.()
+            isFocusedRef.current = false;
+            const parsedValue = parseMoneyValue(draftValue);
+            setDraftValue(
+              parsedValue === undefined ? formatMoneyValue(value) : formatMoneyValue(parsedValue),
+            );
+            onBlur?.();
           }}
           onChange={(event) => {
-            const nextDraft = event.currentTarget.value
-            setDraftValue(nextDraft)
+            const nextDraft = event.currentTarget.value;
+            setDraftValue(nextDraft);
 
-            const parsedValue = parseMoneyValue(nextDraft)
+            const parsedValue = parseMoneyValue(nextDraft);
             if (parsedValue === undefined) {
-              return
+              return;
             }
 
-            const clampedValue = parsedValue === null
-              ? null
-              : Math.min(max ?? parsedValue, Math.max(min ?? parsedValue, parsedValue))
-            onChange(clampedValue)
+            const clampedValue =
+              parsedValue === null
+                ? null
+                : Math.min(max ?? parsedValue, Math.max(min ?? parsedValue, parsedValue));
+            onChange(clampedValue);
           }}
           step={step}
         />
       )}
     </FieldShell>
-  )
-}
+  );
+};

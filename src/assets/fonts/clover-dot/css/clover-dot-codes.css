@@ -1,2 +1,3 @@
-
-.icon-clover-dot:before { content: '\2e'; } /* '.' */
+.icon-clover-dot:before {
+  content: "\2e";
+} /* '.' */

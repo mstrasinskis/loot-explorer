@@ -1,38 +1,49 @@
-import React from 'react'
-import type { Item } from '../../../db'
-import { normalizeItemCategory, type ItemCategory } from '../../../itemCategory'
-import { CATEGORY_SELECT_OPTIONS_WITH_ICONS } from '../ItemCategoryChip'
-import { SelectField } from '../../fields/SelectField'
-import { TextField } from '../../fields/TextField'
+import React from 'react';
+import type { Item } from '../../../db';
+import { normalizeItemCategory, type ItemCategory } from '../../../itemCategory';
+import { CATEGORY_SELECT_OPTIONS_WITH_ICONS } from '../ItemCategoryChip';
+import { SelectField } from '../../fields/SelectField';
+import { TextField } from '../../fields/TextField';
 
 export type BasicDraft = {
-  name: string
-  description: string
-  category: ItemCategory
-  tags: string
-}
+  name: string;
+  description: string;
+  category: ItemCategory;
+  tags: string;
+};
 
-export const buildBasicDraft = (item: Pick<Item, 'name' | 'description' | 'tags' | 'category'>): BasicDraft => ({
+export const buildBasicDraft = (
+  item: Pick<Item, 'name' | 'description' | 'tags' | 'category'>,
+): BasicDraft => ({
   name: item.name,
   description: item.description ?? '',
   category: normalizeItemCategory(item.category),
   tags: item.tags.join(', '),
-})
+});
 
-export const basicDraftToUpdates = (draft: BasicDraft): { name: string; description: string; category: ItemCategory; tags: string[] } => ({
+export const basicDraftToUpdates = (
+  draft: BasicDraft,
+): { name: string; description: string; category: ItemCategory; tags: string[] } => ({
   name: draft.name,
   description: draft.description.trim(),
   category: draft.category,
-  tags: draft.tags.split(',').map((t) => t.trim()).filter((t) => t !== ''),
-})
+  tags: draft.tags
+    .split(',')
+    .map((t) => t.trim())
+    .filter((t) => t !== ''),
+});
 
 type BasicSectionFormFieldsProps = {
-  draft: BasicDraft
-  onChange: (draft: BasicDraft) => void
-  className?: string
-}
+  draft: BasicDraft;
+  onChange: (draft: BasicDraft) => void;
+  className?: string;
+};
 
-const BasicSectionFormFields: React.FC<BasicSectionFormFieldsProps> = ({ draft, onChange, className }) => {
+const BasicSectionFormFields: React.FC<BasicSectionFormFieldsProps> = ({
+  draft,
+  onChange,
+  className,
+}) => {
   return (
     <div className={className ?? 'flex flex-col gap-6'}>
       <TextField
@@ -66,7 +77,7 @@ const BasicSectionFormFields: React.FC<BasicSectionFormFieldsProps> = ({ draft, 
         testId="item-basic-edit-tags-input"
       />
     </div>
-  )
-}
+  );
+};
 
-export default BasicSectionFormFields
+export default BasicSectionFormFields;

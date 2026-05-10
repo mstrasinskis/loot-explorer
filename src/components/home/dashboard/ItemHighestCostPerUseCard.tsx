@@ -1,37 +1,40 @@
-import React from 'react'
-import { useNavigate } from 'react-router-dom'
-import type { Item } from '../../../db'
-import { createCostPerUseById } from '../itemList/homeItemListUtils'
-import ItemAvatar from '../../item/ItemAvatar'
-import { DashboardLabel } from './DashboardText'
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import type { Item } from '../../../db';
+import { createCostPerUseById } from '../itemList/homeItemListUtils';
+import ItemAvatar from '../../item/ItemAvatar';
+import { DashboardLabel } from './DashboardText';
 
-const TOP_N = 3
+const TOP_N = 3;
 
 const fmt = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
   notation: 'compact',
   maximumFractionDigits: 1,
-})
+});
 
 type ItemHighestCostPerUseCardProps = {
-  items: Item[]
-  photoByItemId: ReadonlyMap<string, string>
-}
+  items: Item[];
+  photoByItemId: ReadonlyMap<string, string>;
+};
 
-const ItemHighestCostPerUseCard: React.FC<ItemHighestCostPerUseCardProps> = ({ items, photoByItemId }) => {
-  const navigate = useNavigate()
+const ItemHighestCostPerUseCard: React.FC<ItemHighestCostPerUseCardProps> = ({
+  items,
+  photoByItemId,
+}) => {
+  const navigate = useNavigate();
 
   const top = React.useMemo(() => {
-    const costPerUseById = createCostPerUseById(items)
+    const costPerUseById = createCostPerUseById(items);
     return items
-      .map(item => ({ item, costPerUse: costPerUseById.get(item.id) ?? 0 }))
-      .filter(e => e.costPerUse > 0)
+      .map((item) => ({ item, costPerUse: costPerUseById.get(item.id) ?? 0 }))
+      .filter((e) => e.costPerUse > 0)
       .sort((a, b) => b.costPerUse - a.costPerUse)
-      .slice(0, TOP_N)
-  }, [items])
+      .slice(0, TOP_N);
+  }, [items]);
 
-  if (top.length === 0) return null
+  if (top.length === 0) return null;
 
   return (
     <div className="flex h-full w-full flex-col rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -52,7 +55,7 @@ const ItemHighestCostPerUseCard: React.FC<ItemHighestCostPerUseCardProps> = ({ i
         ))}
       </div>
     </div>
-  )
-}
+  );
+};
 
-export default ItemHighestCostPerUseCard
+export default ItemHighestCostPerUseCard;

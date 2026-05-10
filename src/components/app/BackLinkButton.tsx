@@ -22,22 +22,15 @@ const BackLinkButton: React.FC<BackLinkButtonProps> = ({ to, onClick, testId }) 
 
   if (onClick) {
     return (
-      <Button type="button"
-        onClick={onClick}
-        data-test-id={testId}
-        variant="ghost">
+      <Button type="button" onClick={onClick} data-test-id={testId} variant="ghost">
         {content}
       </Button>
     );
   }
 
   return (
-    <Button asChild
-      variant="ghost">
-      <Link
-        to={to || '/'}
-        data-test-id={testId}
-      >
+    <Button asChild variant="ghost">
+      <Link to={to || '/'} data-test-id={testId}>
         {content}
       </Link>
     </Button>

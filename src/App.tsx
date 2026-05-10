@@ -1,95 +1,95 @@
-import { useEffect, useRef, useState } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom'
-import { ArrowUpIcon, CameraIcon, PencilSquareIcon, PlusIcon } from '@heroicons/react/24/outline'
-import Settings from './components/settings/Settings'
-import AddItemForm from './components/item/AddItemForm'
-import CapturePreview from './components/capture/CapturePreview'
-import ItemDetail from './components/item/ItemDetail'
-import HomeItemList from './components/home/HomeItemList'
-import AppHeader from './components/app/AppHeader'
-import BackLinkButton from './components/app/BackLinkButton'
-import { useAppDialog } from './hooks/useAppDialog'
-import { useCamera } from './hooks/useCamera'
-import { useNetworkStatus } from './hooks/useNetworkStatus'
-import { useThemeController } from './hooks/useThemeController'
-import { fileToDataUrl, resizeImage } from './utils/imageUtils'
-import { Button } from './components/ui/button'
+import { useEffect, useRef, useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter as Router, Routes, Route, Link, useNavigate } from 'react-router-dom';
+import { ArrowUpIcon, CameraIcon, PencilSquareIcon, PlusIcon } from '@heroicons/react/24/outline';
+import Settings from './components/settings/Settings';
+import AddItemForm from './components/item/AddItemForm';
+import CapturePreview from './components/capture/CapturePreview';
+import ItemDetail from './components/item/ItemDetail';
+import HomeItemList from './components/home/HomeItemList';
+import AppHeader from './components/app/AppHeader';
+import BackLinkButton from './components/app/BackLinkButton';
+import { useAppDialog } from './hooks/useAppDialog';
+import { useCamera } from './hooks/useCamera';
+import { useNetworkStatus } from './hooks/useNetworkStatus';
+import { useThemeController } from './hooks/useThemeController';
+import { fileToDataUrl, resizeImage } from './utils/imageUtils';
+import { Button } from './components/ui/button';
 
-const queryClient = new QueryClient()
-const TOP_OFFSET_TO_SHOW_CONTROLS = 24
-const SCROLL_TOP_BUTTON_THRESHOLD = 320
-const ADD_MENU_AUTO_COLLAPSE_MS = 10_000
+const queryClient = new QueryClient();
+const TOP_OFFSET_TO_SHOW_CONTROLS = 24;
+const SCROLL_TOP_BUTTON_THRESHOLD = 320;
+const ADD_MENU_AUTO_COLLAPSE_MS = 10_000;
 
 const Home = () => {
-  const navigate = useNavigate()
-  const { capturePhoto } = useCamera()
-  const { dialogNode, showAlert } = useAppDialog()
-  const isOnline = useNetworkStatus()
-  const [isBottomBarVisible, setIsBottomBarVisible] = useState(true)
-  const [isScrollTopButtonVisible, setIsScrollTopButtonVisible] = useState(false)
-  const [isAddMenuExpanded, setIsAddMenuExpanded] = useState(false)
-  const lastScrollYRef = useRef(0)
+  const navigate = useNavigate();
+  const { capturePhoto } = useCamera();
+  const { dialogNode, showAlert } = useAppDialog();
+  const isOnline = useNetworkStatus();
+  const [isBottomBarVisible, setIsBottomBarVisible] = useState(true);
+  const [isScrollTopButtonVisible, setIsScrollTopButtonVisible] = useState(false);
+  const [isAddMenuExpanded, setIsAddMenuExpanded] = useState(false);
+  const lastScrollYRef = useRef(0);
 
   useEffect(() => {
     const handleScroll = () => {
-      const currentScrollY = window.scrollY || 0
-      const previousScrollY = lastScrollYRef.current
+      const currentScrollY = window.scrollY || 0;
+      const previousScrollY = lastScrollYRef.current;
 
-      setIsScrollTopButtonVisible(currentScrollY > SCROLL_TOP_BUTTON_THRESHOLD)
+      setIsScrollTopButtonVisible(currentScrollY > SCROLL_TOP_BUTTON_THRESHOLD);
 
       if (currentScrollY <= TOP_OFFSET_TO_SHOW_CONTROLS) {
-        setIsBottomBarVisible(true)
+        setIsBottomBarVisible(true);
       } else if (currentScrollY < previousScrollY) {
-        setIsBottomBarVisible(true)
+        setIsBottomBarVisible(true);
       } else if (currentScrollY > previousScrollY) {
-        setIsBottomBarVisible(false)
+        setIsBottomBarVisible(false);
       }
 
-      lastScrollYRef.current = currentScrollY
-    }
+      lastScrollYRef.current = currentScrollY;
+    };
 
-    lastScrollYRef.current = window.scrollY || 0
-    setIsScrollTopButtonVisible(lastScrollYRef.current > SCROLL_TOP_BUTTON_THRESHOLD)
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
+    lastScrollYRef.current = window.scrollY || 0;
+    setIsScrollTopButtonVisible(lastScrollYRef.current > SCROLL_TOP_BUTTON_THRESHOLD);
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   useEffect(() => {
     if (!isAddMenuExpanded) {
-      return
+      return;
     }
 
     const timeoutId = window.setTimeout(() => {
-      setIsAddMenuExpanded(false)
-    }, ADD_MENU_AUTO_COLLAPSE_MS)
+      setIsAddMenuExpanded(false);
+    }, ADD_MENU_AUTO_COLLAPSE_MS);
 
-    return () => window.clearTimeout(timeoutId)
-  }, [isAddMenuExpanded])
+    return () => window.clearTimeout(timeoutId);
+  }, [isAddMenuExpanded]);
 
   const handleStartCapture = async () => {
     try {
       // Keep capture in direct click path for mobile browser camera permissions.
-      const file = await capturePhoto()
-      if (!file) return
+      const file = await capturePhoto();
+      if (!file) return;
 
-      const sourcePhoto = await fileToDataUrl(file)
-      const photoPreview = await resizeImage(sourcePhoto)
-      setIsAddMenuExpanded(false)
-      navigate('/capture', { state: { photoPreview, sourcePhoto } })
+      const sourcePhoto = await fileToDataUrl(file);
+      const photoPreview = await resizeImage(sourcePhoto);
+      setIsAddMenuExpanded(false);
+      navigate('/capture', { state: { photoPreview, sourcePhoto } });
     } catch (err) {
-      console.error('Capture start error:', err)
+      console.error('Capture start error:', err);
       void showAlert({
         title: 'Photo capture failed',
         message: 'The camera could not provide a photo. Please try again.',
         variant: 'danger',
-      })
+      });
     }
-  }
+  };
 
   const handleScrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
     <div data-test-id="home-main-block" className="theme-page min-h-screen pb-24">
@@ -114,18 +114,24 @@ const Home = () => {
         >
           {isAddMenuExpanded ? (
             <div className="flex items-center gap-1.5 motion-safe:animate-[add-actions-in_180ms_ease-out]">
-              <Button onClick={handleStartCapture}
+              <Button
+                onClick={handleStartCapture}
                 disabled={!isOnline}
                 title="Add by Photo"
                 aria-label="Add by Photo"
                 data-test-id="add-by-photo-button"
-                variant="default" size="icon"
-                className="h-[50px] w-[50px] rounded-full">
+                variant="default"
+                size="icon"
+                className="h-[50px] w-[50px] rounded-full"
+              >
                 <CameraIcon className="h-6 w-6" aria-hidden="true" />
               </Button>
-              <Button asChild
-                variant="secondary" size="icon"
-                className="h-[50px] w-[50px] rounded-full">
+              <Button
+                asChild
+                variant="secondary"
+                size="icon"
+                className="h-[50px] w-[50px] rounded-full"
+              >
                 <Link
                   to="/add-item"
                   data-test-id="add-manually-link"
@@ -138,7 +144,8 @@ const Home = () => {
               </Button>
             </div>
           ) : (
-            <Button type="button"
+            <Button
+              type="button"
               onClick={() => setIsAddMenuExpanded(true)}
               data-test-id="home-add-menu-button"
               title="Add Item"
@@ -159,22 +166,25 @@ const Home = () => {
             : 'translate-y-3 opacity-0 pointer-events-none'
         }`}
       >
-        <Button type="button"
+        <Button
+          type="button"
           onClick={handleScrollToTop}
           data-test-id="home-scroll-top-button"
           aria-label="Scroll to top"
           title="Scroll to top"
-          variant="outline" size="icon">
+          variant="outline"
+          size="icon"
+        >
           <ArrowUpIcon className="h-4 w-4" aria-hidden="true" />
         </Button>
       </div>
       {dialogNode}
     </div>
-  )
-}
+  );
+};
 
 function App() {
-  useThemeController()
+  useThemeController();
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -188,7 +198,7 @@ function App() {
         </Routes>
       </Router>
     </QueryClientProvider>
-  )
+  );
 }
 
 const SettingsWrapper = () => (
@@ -199,7 +209,7 @@ const SettingsWrapper = () => (
     </div>
     <Settings />
   </div>
-)
+);
 
 const AddItemWrapper = () => (
   <div className="theme-page min-h-screen">
@@ -208,7 +218,7 @@ const AddItemWrapper = () => (
       <AddItemForm />
     </div>
   </div>
-)
+);
 
 const ItemDetailWrapper = () => (
   <div className="theme-page min-h-screen">
@@ -218,6 +228,6 @@ const ItemDetailWrapper = () => (
     </div>
     <ItemDetail />
   </div>
-)
+);
 
-export default App
+export default App;

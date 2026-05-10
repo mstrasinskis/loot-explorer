@@ -1,15 +1,15 @@
-import React from 'react'
-import { useUserStore } from '../../store'
-import { SelectField } from '../fields/SelectField'
+import React from 'react';
+import { useUserStore } from '../../store';
+import { SelectField } from '../fields/SelectField';
 
 const LANGUAGE_OPTIONS = [
   { value: 'en' as const, label: 'English' },
   { value: 'lv' as const, label: 'Latvian' },
   { value: 'ru' as const, label: 'Russian' },
-]
+];
 
 const SettingsConfigSection: React.FC = () => {
-  const { language, setLanguage } = useUserStore()
+  const { language, setLanguage } = useUserStore();
 
   return (
     <div data-test-id="settings-form" className="space-y-4">
@@ -20,10 +20,8 @@ const SettingsConfigSection: React.FC = () => {
         options={LANGUAGE_OPTIONS}
         testId="settings-language-select"
       />
-
-
     </div>
-  )
-}
+  );
+};
 
-export default SettingsConfigSection
+export default SettingsConfigSection;

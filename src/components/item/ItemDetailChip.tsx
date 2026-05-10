@@ -1,10 +1,10 @@
-import type React from 'react'
-import { Badge } from '../ui/badge'
+import type React from 'react';
+import { Badge } from '../ui/badge';
 
 type ItemDetailChipProps = {
-  label: string
-  testId?: string
-}
+  label: string;
+  testId?: string;
+};
 
 const ItemDetailChip: React.FC<ItemDetailChipProps> = ({ label, testId }) => (
   <Badge
@@ -14,6 +14,6 @@ const ItemDetailChip: React.FC<ItemDetailChipProps> = ({ label, testId }) => (
   >
     {label}
   </Badge>
-)
+);
 
-export default ItemDetailChip
+export default ItemDetailChip;

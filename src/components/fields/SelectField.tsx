@@ -1,25 +1,19 @@
-import type { ReactNode } from 'react'
+import type { ReactNode } from 'react';
 
-import { FieldShell } from './FieldShell'
-import { getDescribedBy } from './fieldShared'
-import type { FieldBaseProps, FieldValue, SelectFieldOption } from './types'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../ui/select'
+import { FieldShell } from './FieldShell';
+import { getDescribedBy } from './fieldShared';
+import type { FieldBaseProps, FieldValue, SelectFieldOption } from './types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 export type SelectFieldProps<TValue extends FieldValue> = FieldBaseProps & {
-  value: TValue
-  onChange: (value: TValue) => void
-  options: readonly SelectFieldOption<TValue>[]
-  placeholder?: ReactNode
-  ariaLabel?: string
-}
+  value: TValue;
+  onChange: (value: TValue) => void;
+  options: readonly SelectFieldOption<TValue>[];
+  placeholder?: ReactNode;
+  ariaLabel?: string;
+};
 
-export const SelectField = <TValue extends FieldValue,>({
+export const SelectField = <TValue extends FieldValue>({
   value,
   onChange,
   options,
@@ -34,8 +28,8 @@ export const SelectField = <TValue extends FieldValue,>({
   invalid,
   ...baseProps
 }: SelectFieldProps<TValue>) => {
-  const selectedOptionIndex = options.findIndex((option) => String(option.value) === String(value))
-  const getItemValue = (index: number) => `option-${index}`
+  const selectedOptionIndex = options.findIndex((option) => String(option.value) === String(value));
+  const getItemValue = (index: number) => `option-${index}`;
 
   return (
     <FieldShell {...baseProps} invalid={invalid}>
@@ -45,9 +39,11 @@ export const SelectField = <TValue extends FieldValue,>({
           disabled={disabled || readOnly}
           required={required}
           onValueChange={(selectedValue) => {
-            const selectedOption = options.find((_, index) => getItemValue(index) === selectedValue)
+            const selectedOption = options.find(
+              (_, index) => getItemValue(index) === selectedValue,
+            );
             if (selectedOption) {
-              onChange(selectedOption.value)
+              onChange(selectedOption.value);
             }
           }}
         >
@@ -78,5 +74,5 @@ export const SelectField = <TValue extends FieldValue,>({
         </Select>
       )}
     </FieldShell>
-  )
-}
+  );
+};

@@ -1,10 +1,10 @@
-import React from 'react'
-import { DashboardValue, DashboardLabel } from './DashboardText'
+import React from 'react';
+import { DashboardValue, DashboardLabel } from './DashboardText';
 
 type ItemCountCardProps = {
-  visibleCount: number
-  totalCount: number
-}
+  visibleCount: number;
+  totalCount: number;
+};
 
 const ItemCountCard: React.FC<ItemCountCardProps> = ({ visibleCount, totalCount }) => {
   return (
@@ -12,7 +12,7 @@ const ItemCountCard: React.FC<ItemCountCardProps> = ({ visibleCount, totalCount 
       <DashboardValue>{visibleCount}</DashboardValue>
       <DashboardLabel>of {totalCount} items</DashboardLabel>
     </div>
-  )
-}
+  );
+};
 
-export default ItemCountCard
+export default ItemCountCard;

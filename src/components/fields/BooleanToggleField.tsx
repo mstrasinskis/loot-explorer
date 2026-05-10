@@ -1,17 +1,17 @@
-import React from 'react'
+import React from 'react';
 
-import { FieldShell } from './FieldShell'
-import { getDescribedBy } from './fieldShared'
-import type { FieldBaseProps } from './types'
-import { Label } from '../ui/label'
-import { Switch } from '../ui/switch'
+import { FieldShell } from './FieldShell';
+import { getDescribedBy } from './fieldShared';
+import type { FieldBaseProps } from './types';
+import { Label } from '../ui/label';
+import { Switch } from '../ui/switch';
 
 export type BooleanToggleFieldProps = FieldBaseProps & {
-  value: boolean
-  onChange: (value: boolean) => void
-  ariaLabel?: string
-  labelContent?: React.ReactNode
-}
+  value: boolean;
+  onChange: (value: boolean) => void;
+  ariaLabel?: string;
+  labelContent?: React.ReactNode;
+};
 
 export const BooleanToggleField: React.FC<BooleanToggleFieldProps> = ({
   value,
@@ -42,7 +42,7 @@ export const BooleanToggleField: React.FC<BooleanToggleFieldProps> = ({
             disabled={disabled}
             onCheckedChange={(checked) => {
               if (!readOnly) {
-                onChange(checked)
+                onChange(checked);
               }
             }}
           />
@@ -51,4 +51,4 @@ export const BooleanToggleField: React.FC<BooleanToggleFieldProps> = ({
       </Label>
     )}
   </FieldShell>
-)
+);
