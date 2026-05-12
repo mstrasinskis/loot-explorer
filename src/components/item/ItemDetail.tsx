@@ -10,10 +10,7 @@ import {
 } from '@heroicons/react/24/outline';
 import type { Item } from '../../db';
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency';
-import {
-  calculateCostPerUse,
-  normalizeAnnualUpkeep,
-} from '../../utils/itemCostUtils';
+import { calculateCostPerUse, normalizeAnnualUpkeep } from '../../utils/itemCostUtils';
 import { formatItemAge } from '../../utils/itemAgeUtils';
 import ItemCategoryChip from './ItemCategoryChip';
 import ItemColorChip from './ItemColorChip';
@@ -119,7 +116,7 @@ const ItemDetail: React.FC = () => {
       ? matchingPreloadedItemDetail.item
       : queriedItem;
 
-  console.log("item", item);
+  console.log('item', item);
   const loadedItemPhoto =
     queriedItemPhoto === undefined ? undefined : (queriedItemPhoto?.photo ?? null);
   const itemPhoto =

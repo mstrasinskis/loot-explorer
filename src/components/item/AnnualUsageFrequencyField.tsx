@@ -52,7 +52,8 @@ const seasonalIndexToValue = (index: number): AnnualUsageFrequency =>
 const clampToSeasonalValue = (value: number): AnnualUsageFrequency => {
   if (value === 0) return 0 as AnnualUsageFrequency;
   const globalIdx = optionToIndex(value);
-  if (globalIdx < MONTHLY_IDX) return ANNUAL_USAGE_FREQUENCY_OPTIONS[MONTHLY_IDX]?.value ?? (0 as AnnualUsageFrequency);
+  if (globalIdx < MONTHLY_IDX)
+    return ANNUAL_USAGE_FREQUENCY_OPTIONS[MONTHLY_IDX]?.value ?? (0 as AnnualUsageFrequency);
   return value as AnnualUsageFrequency;
 };
 

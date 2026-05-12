@@ -168,15 +168,27 @@ const normalizeGeminiItem = (value: unknown): GeminiDetectedItem => {
   return {
     box_2d: normalizeGeminiBox(value.box_2d),
     name: normalizeGeminiTextField(value.name, 'name', GEMINI_MAX_NAME_LENGTH),
-    description: normalizeGeminiTextField(value.description, 'description', GEMINI_MAX_DESCRIPTION_LENGTH),
-    longDescription: normalizeGeminiTextField(value.longDescription, 'longDescription', GEMINI_MAX_LONG_DESCRIPTION_LENGTH),
+    description: normalizeGeminiTextField(
+      value.description,
+      'description',
+      GEMINI_MAX_DESCRIPTION_LENGTH,
+    ),
+    longDescription: normalizeGeminiTextField(
+      value.longDescription,
+      'longDescription',
+      GEMINI_MAX_LONG_DESCRIPTION_LENGTH,
+    ),
     category: normalizeItemCategory(value.category),
     size: value.size as GeminiDetectedItem['size'],
     tags: normalizeGeminiTags(value.tags),
     color: value.color as ItemColor,
     material: value.material as GeminiDetectedItem['material'],
     weight: normalizeGeminiNumberField(value.weight, 'weight', GEMINI_MAX_WEIGHT_KG),
-    purchasePrice: normalizeGeminiNumberField(value.purchasePrice, 'purchasePrice', GEMINI_MAX_PURCHASE_PRICE_USD),
+    purchasePrice: normalizeGeminiNumberField(
+      value.purchasePrice,
+      'purchasePrice',
+      GEMINI_MAX_PURCHASE_PRICE_USD,
+    ),
     volumeEstimate: normalizeGeminiVolumeEstimate(value.volume_estimate),
     orientation: value.orientation as ItemOrientation,
   };
