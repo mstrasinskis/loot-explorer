@@ -123,19 +123,7 @@ export const analyzeImage = async (base64Image: string): Promise<GeminiResponse>
 
     if (import.meta.env.DEV) {
       console.group(`[Gemini] ${parsedResponse.items.length} item(s) detected — ${selectedModel}`);
-      console.table(
-        parsedResponse.items.map((item) => ({
-          name: item.name,
-          category: item.category,
-          size: item.size,
-          color: item.color,
-          material: item.material,
-          orientation: item.orientation ?? '—',
-          'weight (kg)': item.weight,
-          'price ($)': item.purchasePrice,
-          tags: item.tags.join(', '),
-        })),
-      );
+      console.table(parsedResponse.items);
       console.groupEnd();
     }
 
