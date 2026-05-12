@@ -1,11 +1,7 @@
 import type React from 'react';
 import type { Item } from '../../../db';
 import { isItemColor } from '../../../itemColor';
-import {
-  ITEM_ORIENTATION_OPTIONS,
-  normalizeItemOrientation,
-  type ItemOrientation,
-} from '../../../itemOrientation';
+import { normalizeItemOrientation, type ItemOrientation } from '../../../itemOrientation';
 import {
   DEFAULT_ITEM_COLOR,
   DEFAULT_ITEM_SIZE,
@@ -16,7 +12,6 @@ import {
   type ItemSize,
 } from '../itemFormSchema';
 import {
-  VOLUME_COMPRESSIBILITY_OPTIONS,
   normalizeItemVolumeEstimate,
   type ItemVolumeEstimate,
   type VolumeCompressibility,
@@ -26,7 +21,6 @@ import ColorDotSelector from '../ColorDotSelector';
 import ItemMaterialSelectField from '../ItemMaterialSelectField';
 import ItemSizeRadioGroup from '../ItemSizeRadioGroup';
 import { TextField } from '../../fields/TextField';
-import { SelectField } from '../../fields/SelectField';
 
 export type PhysicalDraft = {
   size: ItemSize;
@@ -105,11 +99,6 @@ type PhysicalSectionFormFieldsProps = {
   className?: string;
 };
 
-const COMPRESSIBILITY_OPTIONS_WITH_PLACEHOLDER = [
-  { value: '' as VolumeCompressibility | '', label: 'Select…' },
-  ...VOLUME_COMPRESSIBILITY_OPTIONS,
-] as const;
-
 const PhysicalSectionFormFields: React.FC<PhysicalSectionFormFieldsProps> = ({
   draft,
   onChange,
@@ -160,20 +149,6 @@ const PhysicalSectionFormFields: React.FC<PhysicalSectionFormFieldsProps> = ({
             testId="item-physical-edit-dimension-depth"
           />
         </div>
-        <SelectField
-          label="Orientation"
-          value={draft.orientation}
-          onChange={(orientation) => onChange({ ...draft, orientation })}
-          options={ITEM_ORIENTATION_OPTIONS}
-          testId="item-physical-edit-orientation-select"
-        />
-        <SelectField
-          label="Compressibility"
-          value={draft.compressibility}
-          onChange={(compressibility) => onChange({ ...draft, compressibility })}
-          options={COMPRESSIBILITY_OPTIONS_WITH_PLACEHOLDER}
-          testId="item-physical-edit-compressibility"
-        />
       </div>
 
       <TextField
