@@ -4,12 +4,9 @@ import { isItemColor } from '../../../itemColor';
 import { normalizeItemOrientation, type ItemOrientation } from '../../../itemOrientation';
 import {
   DEFAULT_ITEM_COLOR,
-  DEFAULT_ITEM_SIZE,
   ITEM_MATERIALS,
-  ITEM_SIZES,
   type ItemColor,
   type ItemMaterial,
-  type ItemSize,
 } from '../itemFormSchema';
 import {
   DEFAULT_VOLUME_ESTIMATE,
@@ -18,14 +15,12 @@ import {
   type ItemVolumeEstimate,
   type VolumeCompressibility,
 } from '../../../itemVolumeEstimate';
-import { BoxIcon, RulerDimensionLine, WeightTilde, Palette, Shapes } from 'lucide-react';
+import { BoxIcon, WeightTilde, Palette, Shapes } from 'lucide-react';
 import ColorDotSelector from '../ColorDotSelector';
 import ItemMaterialSelectField from '../ItemMaterialSelectField';
-import ItemSizeRadioGroup from '../ItemSizeRadioGroup';
 import { TextField } from '../../fields/TextField';
 
 export type PhysicalDraft = {
-  size: ItemSize;
   weight: string;
   color: ItemColor;
   material: ItemMaterial;
@@ -40,15 +35,11 @@ export type PhysicalDraft = {
 const isItemMaterial = (value: string): value is ItemMaterial =>
   (ITEM_MATERIALS as readonly string[]).includes(value);
 
-const isItemSize = (value: string): value is ItemSize =>
-  (ITEM_SIZES as readonly string[]).includes(value);
-
 export const buildPhysicalDraft = (
-  item: Pick<Item, 'size' | 'weight' | 'color' | 'material' | 'volumeEstimate' | 'orientation'>,
+  item: Pick<Item, 'weight' | 'color' | 'material' | 'volumeEstimate' | 'orientation'>,
 ): PhysicalDraft => {
   const ve = item.volumeEstimate;
   return {
-    size: isItemSize(item.size) ? item.size : DEFAULT_ITEM_SIZE,
     weight: item.weight > 0 ? item.weight.toString() : '',
     color: isItemColor(item.color) ? item.color : DEFAULT_ITEM_COLOR,
     material: isItemMaterial(item.material) ? item.material : 'mixed',
@@ -64,7 +55,6 @@ export const buildPhysicalDraft = (
 export const physicalDraftToUpdates = (
   draft: PhysicalDraft,
 ): {
-  size: ItemSize;
   weight: number;
   color: ItemColor;
   material: ItemMaterial;
@@ -85,7 +75,6 @@ export const physicalDraftToUpdates = (
     : DEFAULT_VOLUME_ESTIMATE;
 
   return {
-    size: draft.size,
     weight: parseFloat(draft.weight) || 0,
     color: draft.color,
     material: draft.material,
@@ -107,18 +96,6 @@ const PhysicalSectionFormFields: React.FC<PhysicalSectionFormFieldsProps> = ({
 }) => {
   return (
     <div className={className ?? 'flex flex-col gap-6'}>
-      <div className="space-y-2">
-        <span className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
-          <RulerDimensionLine className="size-3.5 shrink-0" aria-hidden="true" />
-          Size
-        </span>
-        <ItemSizeRadioGroup
-          value={draft.size}
-          onChange={(size) => onChange({ ...draft, size })}
-          testIdPrefix="item-physical-edit"
-        />
-      </div>
-
       <div className="space-y-3">
         <span className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
           <BoxIcon className="size-3.5 shrink-0" aria-hidden="true" />
