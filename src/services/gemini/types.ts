@@ -5,15 +5,11 @@ import type { ItemOrientation } from '../../itemOrientation';
 
 export type { ItemVolumeEstimate };
 
-export interface GeminiSizeReference {
-  label: string;
-  anchored: boolean;
-}
-
 export interface GeminiDetectedItem {
   box_2d: [number, number, number, number];
   name: string;
   description: string;
+  longDescription: string;
   category: ItemCategory;
   size: 'XS' | 'S' | 'M' | 'L' | 'XL';
   tags: string[];
@@ -35,9 +31,8 @@ export interface GeminiDetectedItem {
     | 'mixed';
   weight: number;
   purchasePrice: number;
-  volumeEstimate?: ItemVolumeEstimate;
-  orientation?: ItemOrientation;
-  longDescription?: string;
+  volumeEstimate: ItemVolumeEstimate;
+  orientation: ItemOrientation;
 }
 
 export interface GeminiResponse {
@@ -54,5 +49,4 @@ export interface GeminiSafetyBlock {
 export interface GeminiModelResponse {
   items: GeminiDetectedItem[];
   safetyBlock?: GeminiSafetyBlock;
-  sizeReference?: GeminiSizeReference;
 }

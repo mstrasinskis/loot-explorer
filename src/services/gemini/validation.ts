@@ -19,12 +19,7 @@ import {
   GEMINI_SIZE_VALUES,
 } from './constants';
 import type { ItemVolumeEstimate } from '../../itemVolumeEstimate';
-import type {
-  GeminiDetectedItem,
-  GeminiModelResponse,
-  GeminiSafetyBlock,
-  GeminiSizeReference,
-} from './types';
+import type { GeminiDetectedItem, GeminiModelResponse, GeminiSafetyBlock } from './types';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -119,11 +114,12 @@ const normalizeGeminiNumberField = (
 const COMPRESSIBILITY_VALUES = ['high', 'medium', 'none'] as const;
 const MAX_DIMENSION_CM = 500;
 
-const normalizeGeminiVolumeEstimate = (value: unknown): ItemVolumeEstimate | undefined => {
-  if (!isRecord(value)) return undefined;
+const normalizeGeminiVolumeEstimate = (value: unknown): ItemVolumeEstimate => {
+  if (!isRecord(value)) throw new Error('volume_estimate must be an object.');
 
   const dim = value.dimensions_cm;
-  if (!isRecord(dim)) return undefined;
+  if (!isRecord(dim)) throw new Error('volume_estimate.dimensions_cm must be an object.');
+
   const width =
     typeof dim.width === 'number' && dim.width >= 0 && dim.width <= MAX_DIMENSION_CM
       ? dim.width
@@ -136,79 +132,53 @@ const normalizeGeminiVolumeEstimate = (value: unknown): ItemVolumeEstimate | und
     typeof dim.depth === 'number' && dim.depth >= 0 && dim.depth <= MAX_DIMENSION_CM
       ? dim.depth
       : undefined;
-  if (width === undefined || height === undefined || depth === undefined) return undefined;
+  if (width === undefined || height === undefined || depth === undefined) {
+    throw new Error('volume_estimate.dimensions_cm contains invalid values.');
+  }
 
   const compressibility = value.compressibility as (typeof COMPRESSIBILITY_VALUES)[number];
-  if (!COMPRESSIBILITY_VALUES.includes(compressibility)) return undefined;
+  if (!COMPRESSIBILITY_VALUES.includes(compressibility)) {
+    throw new Error('volume_estimate.compressibility is invalid.');
+  }
 
   const confidence = value.confidence;
-  if (typeof confidence !== 'number' || confidence < 0 || confidence > 1) return undefined;
+  if (typeof confidence !== 'number' || confidence < 0 || confidence > 1) {
+    throw new Error('volume_estimate.confidence must be a number between 0 and 1.');
+  }
 
-  return {
-    dimensionsCm: { width, height, depth },
-    compressibility,
-    confidence,
-  };
-};
-
-const normalizeGeminiSizeReference = (value: unknown): GeminiSizeReference | undefined => {
-  if (!isRecord(value)) return undefined;
-  if (typeof value.label !== 'string' || typeof value.anchored !== 'boolean') return undefined;
-  return { label: value.label.trim(), anchored: value.anchored };
+  return { dimensionsCm: { width, height, depth }, compressibility, confidence };
 };
 
 const normalizeGeminiItem = (value: unknown): GeminiDetectedItem => {
-  if (!isRecord(value)) {
-    throw new Error('Each detected item must be an object.');
-  }
+  if (!isRecord(value)) throw new Error('Each detected item must be an object.');
 
   if (!GEMINI_SIZE_VALUES.includes(value.size as (typeof GEMINI_SIZE_VALUES)[number])) {
     throw new Error('size is invalid.');
   }
-
   if (!GEMINI_COLOR_VALUES.includes(value.color as ItemColor)) {
     throw new Error('color is invalid.');
   }
-
   if (!GEMINI_MATERIAL_VALUES.includes(value.material as (typeof GEMINI_MATERIAL_VALUES)[number])) {
     throw new Error('material is invalid.');
   }
-
-  const volumeEstimate = normalizeGeminiVolumeEstimate(value.volume_estimate);
-  const orientation = (ITEM_ORIENTATIONS as readonly string[]).includes(value.orientation as string)
-    ? (value.orientation as ItemOrientation)
-    : undefined;
+  if (!(ITEM_ORIENTATIONS as readonly string[]).includes(value.orientation as string)) {
+    throw new Error('orientation is invalid.');
+  }
 
   return {
     box_2d: normalizeGeminiBox(value.box_2d),
     name: normalizeGeminiTextField(value.name, 'name', GEMINI_MAX_NAME_LENGTH),
-    description: normalizeGeminiTextField(
-      value.description,
-      'description',
-      GEMINI_MAX_DESCRIPTION_LENGTH,
-    ),
+    description: normalizeGeminiTextField(value.description, 'description', GEMINI_MAX_DESCRIPTION_LENGTH),
+    longDescription: normalizeGeminiTextField(value.longDescription, 'longDescription', GEMINI_MAX_LONG_DESCRIPTION_LENGTH),
     category: normalizeItemCategory(value.category),
     size: value.size as GeminiDetectedItem['size'],
     tags: normalizeGeminiTags(value.tags),
     color: value.color as ItemColor,
     material: value.material as GeminiDetectedItem['material'],
     weight: normalizeGeminiNumberField(value.weight, 'weight', GEMINI_MAX_WEIGHT_KG),
-    purchasePrice: normalizeGeminiNumberField(
-      value.purchasePrice,
-      'purchasePrice',
-      GEMINI_MAX_PURCHASE_PRICE_USD,
-    ),
-    ...(volumeEstimate ? { volumeEstimate } : {}),
-    ...(orientation ? { orientation } : {}),
-    ...(typeof value.longDescription === 'string' && value.longDescription.trim()
-      ? {
-          longDescription: normalizeGeminiTextField(
-            value.longDescription,
-            'longDescription',
-            GEMINI_MAX_LONG_DESCRIPTION_LENGTH,
-          ),
-        }
-      : {}),
+    purchasePrice: normalizeGeminiNumberField(value.purchasePrice, 'purchasePrice', GEMINI_MAX_PURCHASE_PRICE_USD),
+    volumeEstimate: normalizeGeminiVolumeEstimate(value.volume_estimate),
+    orientation: value.orientation as ItemOrientation,
   };
 };
 
@@ -288,11 +258,8 @@ export const parseGeminiResponse = (value: unknown): GeminiModelResponse => {
     };
   }
 
-  const sizeReference = normalizeGeminiSizeReference(value.size_reference);
-
   return {
     items: value.items.map((item) => normalizeGeminiItem(item)),
     safetyBlock,
-    ...(sizeReference ? { sizeReference } : {}),
   };
 };

@@ -30,15 +30,6 @@ export const GEMINI_RESPONSE_JSON_SCHEMA = {
   additionalProperties: false,
   required: ['items'],
   properties: {
-    size_reference: {
-      type: 'object',
-      additionalProperties: false,
-      required: ['label', 'anchored'],
-      properties: {
-        label: { type: 'string' },
-        anchored: { type: 'boolean' },
-      },
-    },
     items: {
       type: 'array',
       items: {

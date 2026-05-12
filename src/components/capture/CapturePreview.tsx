@@ -267,6 +267,7 @@ const CapturePreview: React.FC = () => {
             lastEditedTime: now,
             name: item.name,
             description: item.description || '',
+            longDescription: item.longDescription,
             size: normalizeItemSize(item.size),
             tags: item.tags,
             color: item.color,

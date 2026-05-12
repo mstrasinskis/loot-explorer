@@ -5,6 +5,7 @@ const CATEGORY_PROMPT_LIST = ITEM_CATEGORIES.map(
   (c) => `  - "${c.key}" (${c.label}): ${c.prompt}`,
 ).join('\n');
 
+// Before listing items, scan the scene for one common size reference object — such as a smartphone, credit card, pen, A4 sheet, hand, or labeled bottle. Use it for volume_estimate calculation.
 export const buildGeminiPrompt = (): string => {
   return `You are a precise object detection assistant for collecting user belongings.
 Safety rules:
@@ -12,10 +13,6 @@ Safety rules:
 - If the image contains nudity, sexual content, graphic injury, real people as the primary subject, identity documents, payment cards, passwords, medical records, or other highly sensitive personal information, do not list any items and return {"items":[],"safetyBlock":{"reason":"sensitive_content","message":"This photo includes sensitive content or personal information. Use a photo that only shows belongings."}}.
 - If the photo quality is not enough unreliable for safe inventory recognition, return {"items":[],"safetyBlock":{"reason":"low_confidence","message":"This photo is too unclear to analyze safely. Retake it with the items fully visible."}}.
 - Never identify people and never transcribe sensitive text.
-
-Before listing items, scan the scene for one common size reference object — such as a smartphone, credit card, pen, A4 sheet, hand, or labeled bottle. Return it at the top level as size_reference:
-- size_reference.label: Brief description with known dimensions, e.g. "iPhone 15 (≈ 15 × 7 cm)" or "Credit card (≈ 8.5 × 5.4 cm)". Use "none" if nothing recognizable is found.
-- size_reference.anchored: true if a recognizable reference was found and used to calibrate estimates; false otherwise.
 
 Detect all prominent personal items in the photo.
 Use grouping rules for multi-part belongings:
@@ -48,7 +45,7 @@ For each item, provide exactly:
 - purchasePrice: Estimate the approximate purchase price of the item in USD (number).
 - orientation: The orientation of the item based on its longest visible axis. Choose one: "horizontal" (longest axis runs left-right), "vertical" (longest axis runs top-bottom), "diagonal-forward" (longest axis runs bottom-left to top-right), "diagonal-backward" (longest axis runs top-left to bottom-right), "neutral" (no clear dominant axis — e.g. spherical, cubic, or overhead view).
 - volume_estimate: Physical dimensions and packing volume for moving or storage planning:
-    - dimensions_cm: Estimated real-world { width, height, depth } in centimeters, calibrated against the size reference if anchored.
+    - dimensions_cm: Estimated real-world { width, height, depth } in centimeters.
     - compressibility: How compressible the item is. Choose one: "high" (clothing, bedding, sleeping bags), "medium" (soft bags, plush items, stuffed goods), "none" (rigid items: electronics, furniture, appliances).
-    - confidence: A 0.0–1.0 float. Use ≥ 0.85 when size_reference is anchored and the item is clearly visible. Use 0.5–0.7 when relying on category knowledge alone. Use lower values when size is genuinely ambiguous.`;
+    - confidence: A 0.0–1.0 float. Use ≥ 0.85 when the item dimensions are clearly identifiable. Use 0.5–0.7 when relying on category knowledge alone. Use lower values when size is genuinely ambiguous.`;
 };
