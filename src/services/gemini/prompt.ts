@@ -34,7 +34,7 @@ For each item, provide exactly:
   ${CATEGORY_PROMPT_LIST}
 - tags: An array of 2-5 lowercase keywords. Do not add color. Avoid synonyms.
 - color: The single lowercase most dominant color of the item. You must choose exactly one from this list: ${JSON.stringify(GEMINI_COLOR_VALUES)}.
-- material: The primary material of the item. You must choose exactly one from this list: ["plastic", "metal", "glass", "wood", "ceramic", "paper", "rubber", "leather", "denim", "cotton", "wool", "canvas", "synthetic", "mixed"]. If it does not clearly fit any, output "mixed".
+- material: The primary material of the item. You must choose exactly one from this list: ["plastic", "metal", "glass", "wood", "ceramic", "paper", "rubber", "leather", "cotton", "wool", "canvas", "synthetic", "mixed"]. If it does not clearly fit any, output "mixed".
 - weight: Estimate the weight of the item in kg (number).
 - size: Classify item size by approximate real-world dimensions. You must output exactly one enum from this list: ["XS", "S", "M", "L", "XL"].
     - XS = palm-sized (keys, jewelry, watch, SD card, USB drive, ring).

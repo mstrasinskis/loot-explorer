@@ -11,7 +11,6 @@ export const GEMINI_MATERIAL_VALUES = [
   'paper',
   'rubber',
   'leather',
-  'denim',
   'cotton',
   'wool',
   'canvas',

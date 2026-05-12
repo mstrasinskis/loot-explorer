@@ -15,7 +15,6 @@ const MATERIAL_LABELS: Record<ItemMaterial, string> = {
   canvas: 'Canvas',
   ceramic: 'Ceramic',
   cotton: 'Cotton',
-  denim: 'Denim',
   glass: 'Glass',
   leather: 'Leather',
   metal: 'Metal',

@@ -16,7 +16,6 @@ export const ITEM_MATERIALS = [
   'paper',
   'rubber',
   'leather',
-  'denim',
   'cotton',
   'wool',
   'canvas',

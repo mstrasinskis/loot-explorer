@@ -18,7 +18,6 @@ const MATERIAL_ICON_MAP: Record<string, React.FC<LucideProps>> = {
   canvas: Spool,
   ceramic: Amphora,
   cotton: Spool,
-  denim: Spool,
   glass: MirrorRectangular,
   leather: Vegan,
   metal: InspectionPanel,

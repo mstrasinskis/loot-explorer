@@ -23,7 +23,6 @@ export interface GeminiDetectedItem {
     | 'paper'
     | 'rubber'
     | 'leather'
-    | 'denim'
     | 'cotton'
     | 'wool'
     | 'canvas'
