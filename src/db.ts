@@ -35,7 +35,7 @@ export interface Item {
   isContainer: boolean;
   isPresent: boolean;
   category: ItemCategory;
-  weight?: number;
+  weight: number;
   volumeEstimate: ItemVolumeEstimate;
   orientation: ItemOrientation;
   thumbnail?: string;
@@ -289,6 +289,23 @@ db.version(20)
       .modify((item: Partial<Item>) => {
         if (!item.orientation) {
           item.orientation = DEFAULT_ORIENTATION;
+        }
+      });
+  });
+
+db.version(21)
+  .stores({
+    items: 'id, name, creationTime',
+    itemPhotos: 'itemId, updatedAt',
+    'ai-requests': '++id, timestamp, type',
+  })
+  .upgrade(async (transaction) => {
+    await transaction
+      .table('items')
+      .toCollection()
+      .modify((item: Partial<Item>) => {
+        if (typeof item.weight !== 'number') {
+          item.weight = 0;
         }
       });
   });

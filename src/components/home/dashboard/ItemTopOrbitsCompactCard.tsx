@@ -53,8 +53,8 @@ const MODES: Record<Mode, ModeConfig> = {
   weight: {
     label: 'By Weight',
     icon: Weight,
-    getScore: (item) => (item.weight != null && item.weight > 0 ? item.weight : null),
-    formatValue: (item) => `${item.weight?.toFixed(1)} kg`,
+    getScore: (item) => (item.weight > 0 ? item.weight : null),
+    formatValue: (item) => `${item.weight.toFixed(1)} kg`,
   },
   size: {
     label: 'By Size',

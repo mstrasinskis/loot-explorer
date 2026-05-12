@@ -229,7 +229,7 @@ const normalizeImportedItems = (importedTables: Record<string, unknown[]>): Item
         category: normalizeItemCategory(item.category),
         storedIn: normalizeStoredIn(item.storedIn),
         isContainer: normalizeIsContainer(item.isContainer),
-        weight: typeof item.weight === 'number' ? item.weight : undefined,
+        weight: typeof item.weight === 'number' ? item.weight : 0,
         volumeEstimate: normalizeItemVolumeEstimate(item.volumeEstimate),
         orientation: normalizeItemOrientation(item.orientation),
         thumbnail: typeof item.thumbnail === 'string' ? item.thumbnail : undefined,

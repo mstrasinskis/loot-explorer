@@ -58,7 +58,7 @@ function sortItems(
           (isItemSize(b.size) ? SIZE_RANK[b.size] : 0);
         break;
       case 'weight':
-        diff = (a.weight ?? 0) - (b.weight ?? 0);
+        diff = a.weight - b.weight;
         break;
     }
     return diff * mul;
@@ -232,7 +232,7 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
               <TableCell className="whitespace-nowrap text-xs">${costPerUse.toFixed(2)}</TableCell>
               <TableCell className="text-xs">{getItemSizeDisplayName(item.size)}</TableCell>
               <TableCell className="whitespace-nowrap text-xs">
-                {item.weight != null ? `${item.weight} kg` : '—'}
+                {item.weight > 0 ? `${item.weight} kg` : '—'}
               </TableCell>
               <CopyCell item={item} />
             </TableRow>

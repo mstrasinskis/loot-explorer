@@ -73,10 +73,7 @@ const buildItemSearchText = (item: Item): string => {
   const localizedPurchasePrice = Number.isFinite(item.purchasePrice)
     ? item.purchasePrice.toLocaleString()
     : '';
-  const localizedWeight =
-    typeof item.weight === 'number' && Number.isFinite(item.weight)
-      ? item.weight.toLocaleString()
-      : '';
+  const localizedWeight = item.weight > 0 ? item.weight.toLocaleString() : '';
   const localizedAnnualUpkeep = Number.isFinite(item.annualUpkeep)
     ? item.annualUpkeep.toLocaleString()
     : '';
@@ -325,13 +322,13 @@ export const sortHomeItems = (
     const rightCostPerUse = costPerUseById.get(right.id) ?? 0;
 
     const leftWeight =
-      typeof left.weight === 'number' && Number.isFinite(left.weight)
+      left.weight > 0
         ? left.weight
         : sortDirection === 'asc'
           ? Number.POSITIVE_INFINITY
           : Number.NEGATIVE_INFINITY;
     const rightWeight =
-      typeof right.weight === 'number' && Number.isFinite(right.weight)
+      right.weight > 0
         ? right.weight
         : sortDirection === 'asc'
           ? Number.POSITIVE_INFINITY

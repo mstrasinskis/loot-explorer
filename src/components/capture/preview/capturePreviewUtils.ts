@@ -119,7 +119,7 @@ export const getNormalizedFormValues = (formData: ItemFormData) => ({
   storedIn: normalizeStoredIn(formData.storedIn),
   isContainer: normalizeIsContainer(formData.isContainer),
   isPresent: formData.isPresent,
-  weight: parseFloat(formData.weight) || undefined,
+  weight: parseFloat(formData.weight) || 0,
   volumeEstimate: buildVolumeEstimateFromFormData(formData),
   orientation: normalizeItemOrientation(formData.orientation),
 });
@@ -303,7 +303,7 @@ export const toEditingFormData = (item: PendingItem): ItemFormData => {
     storedIn: normalizeStoredIn(item.storedIn),
     isContainer: normalizeIsContainer(item.isContainer),
     isPresent: item.isPresent === true,
-    weight: item.weight?.toString() || '',
+    weight: item.weight > 0 ? item.weight.toString() : '',
     photo: item.croppedPhoto,
     dimensionWidth: hasVolumeDimensions(ve) ? ve.dimensionsCm.width.toString() : '',
     dimensionHeight: hasVolumeDimensions(ve) ? ve.dimensionsCm.height.toString() : '',

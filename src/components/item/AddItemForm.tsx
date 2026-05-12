@@ -47,7 +47,7 @@ const createBlankItem = (): PendingItem => ({
     tags: [],
     color: DEFAULT_ITEM_COLOR,
     material: 'mixed',
-    weight: undefined,
+    weight: 0,
     category: DEFAULT_ITEM_CATEGORY,
   },
 });

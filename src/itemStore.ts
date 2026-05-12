@@ -58,6 +58,7 @@ const normalizeItem = (item: CompleteItemInput): Item => {
     storedIn: storedIn === item.id ? NO_STORED_IN_CONTAINER : storedIn,
     isContainer: normalizeIsContainer(item.isContainer),
     category: normalizeItemCategory(item.category),
+    weight: typeof item.weight === 'number' ? item.weight : 0,
     volumeEstimate: normalizeItemVolumeEstimate(item.volumeEstimate),
     orientation: normalizeItemOrientation(item.orientation),
   };

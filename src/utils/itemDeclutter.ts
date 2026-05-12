@@ -31,7 +31,7 @@ export const calculateDeclutterScores = (items: Item[]): ScoredItem[] => {
   const maxPurchaseDate = items.reduce((m, i) => Math.max(m, i.purchaseDate), -Infinity);
   const minCreationTime = items.reduce((m, i) => Math.min(m, i.creationTime), Infinity);
   const maxCreationTime = items.reduce((m, i) => Math.max(m, i.creationTime), -Infinity);
-  const maxWeight = items.reduce((m, i) => Math.max(m, i.weight ?? 0), 0);
+  const maxWeight = items.reduce((m, i) => Math.max(m, i.weight), 0);
 
   const maxSamenessByItemId = new Map<string, number>();
   for (let i = 0; i < items.length; i++) {
@@ -63,7 +63,7 @@ export const calculateDeclutterScores = (items: Item[]): ScoredItem[] => {
         0,
         maxCreationTime - minCreationTime,
       );
-      const weightScore = normalize(item.weight ?? 0, 0, maxWeight);
+      const weightScore = normalize(item.weight, 0, maxWeight);
       const sizeScore = (SIZE_RANK[item.size] ?? 2) / MAX_SIZE_RANK;
 
       const score =

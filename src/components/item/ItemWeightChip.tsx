@@ -19,7 +19,7 @@ type ItemWeightChipProps = {
 const ItemWeightChip: React.FC<ItemWeightChipProps> = ({ weight, size = 'default', testId }) => (
   <Badge variant="outline" data-test-id={testId} className={sizeClass[size]}>
     <WeightTilde className="shrink-0" aria-hidden="true" />
-    {weight != null ? `${weight} kg` : 'N/A'}
+    {weight != null && weight > 0 ? `${weight} kg` : 'N/A'}
   </Badge>
 );
 

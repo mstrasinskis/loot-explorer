@@ -45,13 +45,13 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({ items, photoByItemId 
 
     const weightRangeBySize = new Map<string, { min: number; max: number }>();
     for (const item of validItems) {
-      const w = item.weight ?? 0;
+      const w = item.weight;
       const r = weightRangeBySize.get(item.size) ?? { min: w, max: w };
       weightRangeBySize.set(item.size, { min: Math.min(r.min, w), max: Math.max(r.max, w) });
     }
 
     const leaves: Leaf[] = validItems.map((item) => {
-      const w = item.weight ?? 0;
+      const w = item.weight;
       const { min, max } = weightRangeBySize.get(item.size) ?? { min: 0, max: 0 };
       const opacity = max === min ? 0.9 : 0.4 + (0.5 * (w - min)) / (max - min);
       return {

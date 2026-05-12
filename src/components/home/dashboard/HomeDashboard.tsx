@@ -26,7 +26,7 @@ const HomeDashboard: React.FC<HomeDashboardProps> = ({
   photoByItemId,
 }) => {
   const totalWeightKg = React.useMemo(
-    () => visibleItems.reduce((sum, item) => sum + (item.weight ?? 0), 0),
+    () => visibleItems.reduce((sum, item) => sum + item.weight, 0),
     [visibleItems],
   );
 

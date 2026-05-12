@@ -49,7 +49,7 @@ export const buildPhysicalDraft = (
   const ve = item.volumeEstimate;
   return {
     size: isItemSize(item.size) ? item.size : DEFAULT_ITEM_SIZE,
-    weight: item.weight?.toString() ?? '',
+    weight: item.weight > 0 ? item.weight.toString() : '',
     color: isItemColor(item.color) ? item.color : DEFAULT_ITEM_COLOR,
     material: isItemMaterial(item.material) ? item.material : 'mixed',
     dimensionWidth: hasVolumeDimensions(ve) ? ve.dimensionsCm.width.toString() : '',
@@ -65,7 +65,7 @@ export const physicalDraftToUpdates = (
   draft: PhysicalDraft,
 ): {
   size: ItemSize;
-  weight: number | undefined;
+  weight: number;
   color: ItemColor;
   material: ItemMaterial;
   volumeEstimate: ItemVolumeEstimate;
@@ -86,7 +86,7 @@ export const physicalDraftToUpdates = (
 
   return {
     size: draft.size,
-    weight: parseFloat(draft.weight) || undefined,
+    weight: parseFloat(draft.weight) || 0,
     color: draft.color,
     material: draft.material,
     volumeEstimate,
