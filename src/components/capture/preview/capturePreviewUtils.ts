@@ -310,6 +310,6 @@ export const toEditingFormData = (item: PendingItem): ItemFormData => {
     dimensionDepth: hasVolumeDimensions(ve) ? ve.dimensionsCm.depth.toString() : '',
     compressibility: hasVolumeDimensions(ve) ? ve.compressibility : '',
     volumeConfidence: hasVolumeDimensions(ve) ? ve.confidence : 0.5,
-    orientation: normalizeItemOrientation(item.orientation) ?? 'neutral',
+    orientation: normalizeItemOrientation(item.orientation),
   };
 };

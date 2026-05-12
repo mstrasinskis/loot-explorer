@@ -57,7 +57,7 @@ export const buildPhysicalDraft = (
     dimensionDepth: hasVolumeDimensions(ve) ? ve.dimensionsCm.depth.toString() : '',
     compressibility: hasVolumeDimensions(ve) ? ve.compressibility : '',
     volumeConfidence: hasVolumeDimensions(ve) ? ve.confidence : 0.5,
-    orientation: normalizeItemOrientation(item.orientation) ?? 'neutral',
+    orientation: normalizeItemOrientation(item.orientation),
   };
 };
 
@@ -69,7 +69,7 @@ export const physicalDraftToUpdates = (
   color: ItemColor;
   material: ItemMaterial;
   volumeEstimate: ItemVolumeEstimate;
-  orientation: ItemOrientation | undefined;
+  orientation: ItemOrientation;
 } => {
   const width = parseFloat(draft.dimensionWidth);
   const height = parseFloat(draft.dimensionHeight);

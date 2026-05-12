@@ -16,17 +16,19 @@ export const ITEM_ORIENTATION_OPTIONS: ReadonlyArray<{ value: ItemOrientation; l
   { value: 'neutral', label: 'Neutral' },
 ];
 
-export const normalizeItemOrientation = (value: unknown): ItemOrientation | undefined => {
-  if (typeof value !== 'string') return undefined;
+export const DEFAULT_ORIENTATION: ItemOrientation = 'neutral';
+
+export const normalizeItemOrientation = (value: unknown): ItemOrientation => {
+  if (typeof value !== 'string') return DEFAULT_ORIENTATION;
   return (ITEM_ORIENTATIONS as readonly string[]).includes(value)
     ? (value as ItemOrientation)
-    : undefined;
+    : DEFAULT_ORIENTATION;
 };
 
 export const rotateOrientation = (
-  orientation: ItemOrientation | undefined,
+  orientation: ItemOrientation,
   quarterTurns: number,
-): ItemOrientation | undefined => {
+): ItemOrientation => {
   const normalized = ((quarterTurns % 4) + 4) % 4;
   if (normalized === 0 || normalized === 2) return orientation;
   switch (orientation) {

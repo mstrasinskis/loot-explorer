@@ -10,7 +10,7 @@ import {
 import type { ItemCategory } from './itemCategory';
 import { normalizeUsageFrequencyInput, type UsageFrequencyInput } from './usageFrequencyInput';
 import { DEFAULT_VOLUME_ESTIMATE, type ItemVolumeEstimate } from './itemVolumeEstimate';
-import type { ItemOrientation } from './itemOrientation';
+import { DEFAULT_ORIENTATION, type ItemOrientation } from './itemOrientation';
 
 export interface Item {
   id: string;
@@ -37,7 +37,7 @@ export interface Item {
   category: ItemCategory;
   weight?: number;
   volumeEstimate: ItemVolumeEstimate;
-  orientation?: ItemOrientation;
+  orientation: ItemOrientation;
   thumbnail?: string;
   detected: ItemDetectedFields;
 }
@@ -272,6 +272,23 @@ db.version(19)
       .modify((item: Partial<Item>) => {
         if (!item.volumeEstimate) {
           item.volumeEstimate = DEFAULT_VOLUME_ESTIMATE;
+        }
+      });
+  });
+
+db.version(20)
+  .stores({
+    items: 'id, name, creationTime',
+    itemPhotos: 'itemId, updatedAt',
+    'ai-requests': '++id, timestamp, type',
+  })
+  .upgrade(async (transaction) => {
+    await transaction
+      .table('items')
+      .toCollection()
+      .modify((item: Partial<Item>) => {
+        if (!item.orientation) {
+          item.orientation = DEFAULT_ORIENTATION;
         }
       });
   });
