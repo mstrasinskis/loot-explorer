@@ -16,6 +16,7 @@ import BasicSectionDialog from '../../item/sections/BasicSectionDialog';
 import PhysicalSectionDialog from '../../item/sections/PhysicalSectionDialog';
 import PhotoEditDialog from '../../item/PhotoEditDialog';
 import { rotateOrientation } from '../../../itemOrientation';
+import { hasVolumeDimensions } from '../../../itemVolumeEstimate';
 import BasicSectionFormFields, {
   buildBasicDraft,
   basicDraftToUpdates,
@@ -334,7 +335,7 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                           <ItemMaterialChip material={item.material} />
                           <ItemColorChip color={item.color} />
                         </div>
-                        {item.volumeEstimate && (
+                        {hasVolumeDimensions(item.volumeEstimate) && (
                           <VolumeEstimateDisplay estimate={item.volumeEstimate} />
                         )}
                       </div>

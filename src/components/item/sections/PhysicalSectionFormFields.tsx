@@ -12,6 +12,8 @@ import {
   type ItemSize,
 } from '../itemFormSchema';
 import {
+  DEFAULT_VOLUME_ESTIMATE,
+  hasVolumeDimensions,
   normalizeItemVolumeEstimate,
   type ItemVolumeEstimate,
   type VolumeCompressibility,
@@ -50,11 +52,11 @@ export const buildPhysicalDraft = (
     weight: item.weight?.toString() ?? '',
     color: isItemColor(item.color) ? item.color : DEFAULT_ITEM_COLOR,
     material: isItemMaterial(item.material) ? item.material : 'mixed',
-    dimensionWidth: ve?.dimensionsCm.width.toString() ?? '',
-    dimensionHeight: ve?.dimensionsCm.height.toString() ?? '',
-    dimensionDepth: ve?.dimensionsCm.depth.toString() ?? '',
-    compressibility: ve?.compressibility ?? '',
-    volumeConfidence: ve?.confidence ?? 0.5,
+    dimensionWidth: hasVolumeDimensions(ve) ? ve.dimensionsCm.width.toString() : '',
+    dimensionHeight: hasVolumeDimensions(ve) ? ve.dimensionsCm.height.toString() : '',
+    dimensionDepth: hasVolumeDimensions(ve) ? ve.dimensionsCm.depth.toString() : '',
+    compressibility: hasVolumeDimensions(ve) ? ve.compressibility : '',
+    volumeConfidence: hasVolumeDimensions(ve) ? ve.confidence : 0.5,
     orientation: normalizeItemOrientation(item.orientation) ?? 'neutral',
   };
 };
@@ -66,7 +68,7 @@ export const physicalDraftToUpdates = (
   weight: number | undefined;
   color: ItemColor;
   material: ItemMaterial;
-  volumeEstimate: ItemVolumeEstimate | undefined;
+  volumeEstimate: ItemVolumeEstimate;
   orientation: ItemOrientation | undefined;
 } => {
   const width = parseFloat(draft.dimensionWidth);
@@ -74,14 +76,13 @@ export const physicalDraftToUpdates = (
   const depth = parseFloat(draft.dimensionDepth);
   const hasValidDimensions = width > 0 && height > 0 && depth > 0 && draft.compressibility !== '';
 
-  let volumeEstimate: ItemVolumeEstimate | undefined;
-  if (hasValidDimensions) {
-    volumeEstimate = normalizeItemVolumeEstimate({
-      dimensionsCm: { width, height, depth },
-      compressibility: draft.compressibility,
-      confidence: draft.volumeConfidence,
-    });
-  }
+  const volumeEstimate = hasValidDimensions
+    ? normalizeItemVolumeEstimate({
+        dimensionsCm: { width, height, depth },
+        compressibility: draft.compressibility,
+        confidence: draft.volumeConfidence,
+      })
+    : DEFAULT_VOLUME_ESTIMATE;
 
   return {
     size: draft.size,

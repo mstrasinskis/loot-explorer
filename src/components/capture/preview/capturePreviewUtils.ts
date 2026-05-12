@@ -27,7 +27,12 @@ import {
   normalizeIsContainer,
   normalizeStoredIn,
 } from '../../../itemStorageLocation';
-import { normalizeItemVolumeEstimate, type ItemVolumeEstimate } from '../../../itemVolumeEstimate';
+import {
+  DEFAULT_VOLUME_ESTIMATE,
+  hasVolumeDimensions,
+  normalizeItemVolumeEstimate,
+  type ItemVolumeEstimate,
+} from '../../../itemVolumeEstimate';
 import { normalizeItemOrientation } from '../../../itemOrientation';
 import {
   DEFAULT_ITEM_COLOR,
@@ -41,14 +46,12 @@ import {
 import type { GeminiDetectedItem } from '../../../services/gemini';
 import type { PendingItem } from './types';
 
-const buildVolumeEstimateFromFormData = (
-  formData: ItemFormData,
-): ItemVolumeEstimate | undefined => {
+const buildVolumeEstimateFromFormData = (formData: ItemFormData): ItemVolumeEstimate => {
   const width = parseFloat(formData.dimensionWidth);
   const height = parseFloat(formData.dimensionHeight);
   const depth = parseFloat(formData.dimensionDepth);
   if (!(width > 0 && height > 0 && depth > 0) || !formData.compressibility) {
-    return undefined;
+    return DEFAULT_VOLUME_ESTIMATE;
   }
   return normalizeItemVolumeEstimate({
     dimensionsCm: { width, height, depth },
@@ -302,11 +305,11 @@ export const toEditingFormData = (item: PendingItem): ItemFormData => {
     isPresent: item.isPresent === true,
     weight: item.weight?.toString() || '',
     photo: item.croppedPhoto,
-    dimensionWidth: ve?.dimensionsCm.width.toString() ?? '',
-    dimensionHeight: ve?.dimensionsCm.height.toString() ?? '',
-    dimensionDepth: ve?.dimensionsCm.depth.toString() ?? '',
-    compressibility: ve?.compressibility ?? '',
-    volumeConfidence: ve?.confidence ?? 0.5,
+    dimensionWidth: hasVolumeDimensions(ve) ? ve.dimensionsCm.width.toString() : '',
+    dimensionHeight: hasVolumeDimensions(ve) ? ve.dimensionsCm.height.toString() : '',
+    dimensionDepth: hasVolumeDimensions(ve) ? ve.dimensionsCm.depth.toString() : '',
+    compressibility: hasVolumeDimensions(ve) ? ve.compressibility : '',
+    volumeConfidence: hasVolumeDimensions(ve) ? ve.confidence : 0.5,
     orientation: normalizeItemOrientation(item.orientation) ?? 'neutral',
   };
 };
