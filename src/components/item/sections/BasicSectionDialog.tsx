@@ -21,14 +21,12 @@ type Draft = {
   name: string;
   description: string;
   category: ItemCategory;
-  tags: string;
 };
 
 const buildDraft = (item: Item): Draft => ({
   name: item.name,
   description: item.description ?? '',
   category: normalizeItemCategory(item.category),
-  tags: item.tags.join(', '),
 });
 
 const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({
@@ -57,10 +55,6 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({
         name: draft.name,
         description: draft.description.trim(),
         category: draft.category,
-        tags: draft.tags
-          .split(',')
-          .map((t) => t.trim())
-          .filter((t) => t !== ''),
       };
       await (onSave ? onSave(updatedItem, photo) : saveItemWithPhoto(updatedItem, photo));
       onClose();
@@ -116,13 +110,6 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({
                 onChange={(category) => setDraft((d) => ({ ...d, category }))}
                 options={CATEGORY_SELECT_OPTIONS_WITH_ICONS}
                 testId="item-basic-edit-category-select"
-              />
-              <TextField
-                label="Tags (comma separated)"
-                type="text"
-                value={draft.tags}
-                onChange={(tags) => setDraft((d) => ({ ...d, tags }))}
-                testId="item-basic-edit-tags-input"
               />
             </div>
           </div>
