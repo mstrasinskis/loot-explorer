@@ -15,7 +15,7 @@ import { formatItemAge } from '../../utils/itemAgeUtils';
 import ItemCategoryChip from './ItemCategoryChip';
 import ItemColorChip from './ItemColorChip';
 import ItemMaterialChip from './ItemMaterialChip';
-import ItemSizeChip from './ItemSizeChip';
+import ItemDimensionsChip from './ItemDimensionsChip';
 import ItemTagChip from './ItemTagChip';
 import ItemWeightChip from './ItemWeightChip';
 import {
@@ -393,7 +393,11 @@ const ItemDetail: React.FC = () => {
               testId="item-detail-section-physical"
             >
               <div className="flex flex-wrap gap-3">
-                <ItemSizeChip itemSize={item.size} size="lg" testId="item-detail-size" />
+                <ItemDimensionsChip
+                  volumeEstimate={item.volumeEstimate}
+                  size="lg"
+                  testId="item-detail-size"
+                />
                 <ItemWeightChip weight={item.weight} size="lg" testId="item-detail-weight" />
                 <ItemMaterialChip
                   material={item.material}
