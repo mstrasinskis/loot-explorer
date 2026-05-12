@@ -16,7 +16,6 @@ import ItemCategoryChip from './ItemCategoryChip';
 import ItemColorChip from './ItemColorChip';
 import ItemMaterialChip from './ItemMaterialChip';
 import ItemDimensionsChip from './ItemDimensionsChip';
-import ItemTagChip from './ItemTagChip';
 import ItemWeightChip from './ItemWeightChip';
 import {
   deleteItemWithPhoto,
@@ -341,9 +340,6 @@ const ItemDetail: React.FC = () => {
                     size="xl"
                     testId="item-detail-category"
                   />
-                  {item.tags.map((tag) => (
-                    <ItemTagChip key={tag} tag={tag} size="xl" />
-                  ))}
                 </div>
               </div>
             </ContentSection>
