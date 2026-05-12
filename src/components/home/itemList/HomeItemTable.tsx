@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Copy, Check } from 'lucide-react';
 import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency';
 import type { Item } from '../../../db';
 import { formatItemPurchasePrice } from '../../../itemPresent';
-import { isItemSize, getItemSizeDisplayName } from '../../../itemSize';
+import { hasVolumeDimensions } from '../../../itemVolumeEstimate';
 import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
 import ItemAvatar from '../../item/ItemAvatar';
 import PresentIcon from '../../item/PresentIcon';
@@ -22,7 +22,18 @@ type SortKey =
   | 'weight';
 type SortDir = 'asc' | 'desc';
 
-const SIZE_RANK: Record<string, number> = { XS: 1, S: 2, M: 3, L: 4, XL: 5 };
+const itemVolume = (item: Item) => {
+  const { width, height, depth } = item.volumeEstimate.dimensionsCm;
+  return width * height * depth;
+};
+
+const fmtDim = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
+const formatDimensions = (item: Item): string => {
+  if (!hasVolumeDimensions(item.volumeEstimate)) return '—';
+  const { width, height, depth } = item.volumeEstimate.dimensionsCm;
+  return `${fmtDim(width)}×${fmtDim(height)}×${fmtDim(depth)}`;
+};
 
 function sortItems(
   items: Item[],
@@ -53,9 +64,7 @@ function sortItems(
         diff = (costPerUseById.get(a.id) ?? 0) - (costPerUseById.get(b.id) ?? 0);
         break;
       case 'size':
-        diff =
-          (isItemSize(a.size) ? SIZE_RANK[a.size] : 0) -
-          (isItemSize(b.size) ? SIZE_RANK[b.size] : 0);
+        diff = itemVolume(a) - itemVolume(b);
         break;
       case 'weight':
         diff = a.weight - b.weight;
@@ -230,7 +239,7 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
                 )}
               </TableCell>
               <TableCell className="whitespace-nowrap text-xs">${costPerUse.toFixed(2)}</TableCell>
-              <TableCell className="text-xs">{getItemSizeDisplayName(item.size)}</TableCell>
+              <TableCell className="whitespace-nowrap text-xs">{formatDimensions(item)}</TableCell>
               <TableCell className="whitespace-nowrap text-xs">
                 {item.weight > 0 ? `${item.weight} kg` : '—'}
               </TableCell>
