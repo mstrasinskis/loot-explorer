@@ -12,7 +12,7 @@ type PhotoEditDialogProps = {
   onClose: () => void;
   photo: string;
   itemName: string;
-  onSave: (photo: string) => Promise<void>;
+  onSave: (photo: string, totalQuarterTurns: number) => Promise<void>;
 };
 
 const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
@@ -27,9 +27,13 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
   const [photoDraft, setPhotoDraft] = React.useState(photo);
   const [isProcessingPhoto, setIsProcessingPhoto] = React.useState(false);
   const [isSaving, setIsSaving] = React.useState(false);
+  const [totalQuarterTurns, setTotalQuarterTurns] = React.useState(0);
 
   React.useEffect(() => {
-    if (open) setPhotoDraft(photo);
+    if (open) {
+      setPhotoDraft(photo);
+      setTotalQuarterTurns(0);
+    }
   }, [open, photo]);
 
   const hasDraftPhoto = photoDraft.trim() !== '';
@@ -67,6 +71,7 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
     try {
       setIsProcessingPhoto(true);
       setPhotoDraft(await rotateImage(photoDraft, quarterTurns));
+      setTotalQuarterTurns((prev) => prev + quarterTurns);
     } catch (error) {
       console.error('Photo rotation error:', error);
       void showAlert({
@@ -83,7 +88,7 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
     if (!hasPhotoChanges) return;
     try {
       setIsSaving(true);
-      await onSave(photoDraft);
+      await onSave(photoDraft, totalQuarterTurns);
       onClose();
     } catch (error) {
       console.error('Photo save error:', error);

@@ -22,3 +22,23 @@ export const normalizeItemOrientation = (value: unknown): ItemOrientation | unde
     ? (value as ItemOrientation)
     : undefined;
 };
+
+export const rotateOrientation = (
+  orientation: ItemOrientation | undefined,
+  quarterTurns: number,
+): ItemOrientation | undefined => {
+  const normalized = ((quarterTurns % 4) + 4) % 4;
+  if (normalized === 0 || normalized === 2) return orientation;
+  switch (orientation) {
+    case 'horizontal':
+      return 'vertical';
+    case 'vertical':
+      return 'horizontal';
+    case 'diagonal-forward':
+      return 'diagonal-backward';
+    case 'diagonal-backward':
+      return 'diagonal-forward';
+    default:
+      return orientation;
+  }
+};

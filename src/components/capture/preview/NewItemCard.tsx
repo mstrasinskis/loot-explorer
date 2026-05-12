@@ -15,6 +15,7 @@ import ItemAvatar from '../../item/ItemAvatar';
 import BasicSectionDialog from '../../item/sections/BasicSectionDialog';
 import PhysicalSectionDialog from '../../item/sections/PhysicalSectionDialog';
 import PhotoEditDialog from '../../item/PhotoEditDialog';
+import { rotateOrientation } from '../../../itemOrientation';
 import BasicSectionFormFields, {
   buildBasicDraft,
   basicDraftToUpdates,
@@ -351,8 +352,11 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
         onClose={() => setIsPhotoModalOpen(false)}
         photo={item.croppedPhoto}
         itemName={item.name}
-        onSave={async (photo) => {
-          onUpdateItem(item.id, { croppedPhoto: photo });
+        onSave={async (photo, totalQuarterTurns) => {
+          onUpdateItem(item.id, {
+            croppedPhoto: photo,
+            orientation: rotateOrientation(item.orientation, totalQuarterTurns),
+          });
         }}
       />
       {!isBasicInline && (

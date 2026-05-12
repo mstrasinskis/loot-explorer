@@ -29,6 +29,7 @@ import {
   toComparableItem,
   toEditingFormData,
 } from './preview/capturePreviewUtils';
+import { rotateOrientation } from '../../itemOrientation';
 import type { CaptureLocationState, PendingItem, SimilarExistingItem } from './preview/types';
 import { Button } from '../ui/button';
 
@@ -217,7 +218,13 @@ const CapturePreview: React.FC = () => {
       setIsEditingPhoto(true);
       const rotatedPhoto = await rotateImage(editingFormData.photo, quarterTurns);
       setEditingFormData((previousData) =>
-        previousData ? { ...previousData, photo: rotatedPhoto } : previousData,
+        previousData
+          ? {
+              ...previousData,
+              photo: rotatedPhoto,
+              orientation: rotateOrientation(previousData.orientation, quarterTurns),
+            }
+          : previousData,
       );
     } catch (error) {
       console.error('Photo rotation error:', error);
