@@ -228,7 +228,7 @@ const ItemTopOrbitsCompactCard: React.FC<ItemTopOrbitsCompactCardProps> = ({
                             <button
                               type="button"
                               className="cursor-pointer rounded-full"
-                              onClick={() => navigate(`/item/${item.id}`)}
+                              onClick={() => navigate(`/inventory/item/${item.id}`)}
                             >
                               <ItemAvatar
                                 item={item}

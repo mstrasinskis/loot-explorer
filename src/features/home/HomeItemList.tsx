@@ -260,7 +260,7 @@ const HomeItemList: React.FC = () => {
             items={searchFilteredItems}
             photoByItemId={photoByItemId}
             costPerUseById={costPerUseById}
-            onOpen={(id) => navigate(`/item/${id}`)}
+            onOpen={(id) => navigate(`/inventory/item/${id}`)}
           />
         ) : resolvedHomeItemViewMode === 'dashboard' ? (
           <HomeDashboard
@@ -284,7 +284,7 @@ const HomeItemList: React.FC = () => {
                 isCompactHomeView={isCompactHomeView}
                 monthlyOwnershipCost={monthlyCostById.get(item.id) ?? 0}
                 costPerUse={costPerUseById.get(item.id) ?? 0}
-                onOpen={(id) => navigate(`/item/${id}`)}
+                onOpen={(id) => navigate(`/inventory/item/${id}`)}
                 onDelete={(id) => {
                   void confirmDeleteItem(id);
                 }}

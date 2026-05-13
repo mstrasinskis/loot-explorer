@@ -49,7 +49,7 @@ const ItemAgeSpanCard: React.FC<ItemAgeSpanCardProps> = ({ items, photoByItemId 
         <button
           type="button"
           className="cursor-pointer shrink-0 rounded-full transition-opacity hover:opacity-80"
-          onClick={() => navigate(`/item/${oldest.id}`)}
+          onClick={() => navigate(`/inventory/item/${oldest.id}`)}
         >
           <ItemAvatar item={oldest} photo={photoByItemId?.get(oldest.id)} size="lg" />
         </button>
@@ -66,7 +66,7 @@ const ItemAgeSpanCard: React.FC<ItemAgeSpanCardProps> = ({ items, photoByItemId 
         <button
           type="button"
           className="cursor-pointer shrink-0 rounded-full transition-opacity hover:opacity-80"
-          onClick={() => navigate(`/item/${newest.id}`)}
+          onClick={() => navigate(`/inventory/item/${newest.id}`)}
         >
           <ItemAvatar item={newest} photo={photoByItemId?.get(newest.id)} size="lg" />
         </button>

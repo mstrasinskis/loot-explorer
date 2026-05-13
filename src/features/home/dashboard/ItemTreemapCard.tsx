@@ -110,9 +110,9 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({ items, photoByItemId 
                     role="button"
                     tabIndex={0}
                     style={{ cursor: 'pointer' }}
-                    onClick={() => navigate(`/item/${d.item.id}`)}
+                    onClick={() => navigate(`/inventory/item/${d.item.id}`)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') navigate(`/item/${d.item.id}`);
+                      if (e.key === 'Enter' || e.key === ' ') navigate(`/inventory/item/${d.item.id}`);
                     }}
                     onMouseEnter={(e) => {
                       const cardRect = cardRef.current?.getBoundingClientRect();

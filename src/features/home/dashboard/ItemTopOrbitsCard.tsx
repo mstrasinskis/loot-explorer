@@ -266,7 +266,7 @@ const ItemTopOrbitsCard: React.FC<ItemTopOrbitsCardProps> = ({ items, photoByIte
                             <button
                               type="button"
                               className="cursor-pointer rounded-full"
-                              onClick={() => navigate(`/item/${item.id}`)}
+                              onClick={() => navigate(`/inventory/item/${item.id}`)}
                             >
                               <ItemAvatar
                                 item={item}

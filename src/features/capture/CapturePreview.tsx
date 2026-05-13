@@ -297,7 +297,7 @@ const CapturePreview: React.FC = () => {
           item.croppedPhoto,
         );
       }
-      navigate('/');
+      navigate('/inventory');
     } catch (error) {
       console.error('Save error:', error);
       void showAlert({
@@ -319,7 +319,7 @@ const CapturePreview: React.FC = () => {
           onOpenCamera={() => {
             void handleManualCapture();
           }}
-          onCancel={() => navigate('/')}
+          onCancel={() => navigate('/inventory')}
         />
         {dialogNode}
       </>
@@ -342,7 +342,7 @@ const CapturePreview: React.FC = () => {
           <h2 className="theme-heading text-xl md:text-4xl font-bold tracking-tight">
             Capture New Items
           </h2>
-          <Button variant="secondary" onClick={() => navigate('/')} className="absolute right-0">
+          <Button variant="secondary" onClick={() => navigate('/inventory')} className="absolute right-0">
             Cancel
           </Button>
         </div>

@@ -367,7 +367,7 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
           break;
         }
         case 'item':
-          navigate(`/item/${suggestion.item.id}`);
+          navigate(`/inventory/item/${suggestion.item.id}`);
           break;
         default:
           return;

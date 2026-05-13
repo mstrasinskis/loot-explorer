@@ -155,7 +155,7 @@ const ItemDetail: React.FC = () => {
       };
       const navigateToTargetItem = () => {
         setPreloadedItemDetail(nextPreloadedItemDetail);
-        navigate(`/item/${targetId}`);
+        navigate(`/inventory/item/${targetId}`);
       };
 
       document.documentElement.dataset.itemNavDirection = direction;
@@ -241,7 +241,7 @@ const ItemDetail: React.FC = () => {
     });
     if (!shouldDelete) return;
     await deleteItemWithPhoto(id || '');
-    navigate('/');
+    navigate('/inventory');
   };
 
   if (item === undefined || itemPhoto === undefined) {

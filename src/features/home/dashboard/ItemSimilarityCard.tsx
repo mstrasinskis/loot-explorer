@@ -74,7 +74,7 @@ const ItemSimilarityCard: React.FC<ItemSimilarityCardProps> = ({ items, photoByI
                   <button
                     type="button"
                     className="cursor-pointer rounded-full transition-opacity hover:opacity-80"
-                    onClick={() => navigate(`/item/${item.id}`)}
+                    onClick={() => navigate(`/inventory/item/${item.id}`)}
                   >
                     <ItemAvatar item={item} photo={photoByItemId.get(item.id)} size="lg" />
                   </button>

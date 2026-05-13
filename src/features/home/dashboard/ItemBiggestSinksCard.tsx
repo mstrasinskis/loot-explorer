@@ -144,7 +144,7 @@ const ItemBiggestSinksCard: React.FC<ItemBiggestSinksCardProps> = ({ items, phot
             dataKey="totalSpent"
             radius={[4, 4, 0, 0]}
             cursor="pointer"
-            onClick={(data: SinkEntry) => navigate(`/item/${data.id}`)}
+            onClick={(data: SinkEntry) => navigate(`/inventory/item/${data.id}`)}
           >
             {chartData.map((entry) => (
               <Cell key={entry.id} fill={BAR_COLOR} />

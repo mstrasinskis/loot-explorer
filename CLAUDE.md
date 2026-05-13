@@ -104,10 +104,10 @@ tests/                       # 18+ Playwright e2e specs + tests/utils/ helpers
 |------|---------------|-----------------|
 | `/` | `pages/HomePage` | Navigation hub — links to Inventory, Quests, Skills |
 | `/inventory` | `pages/InventoryPage` | `features/home` (item list, search, view modes, camera FAB) |
+| `/inventory/capture` | _(none — direct)_ | `features/capture` |
+| `/inventory/item/:id` | `pages/ItemPage` | `features/inventory` |
 | `/quests` | `pages/QuestsPage` | _(placeholder — future feature)_ |
 | `/skills` | `pages/SkillsPage` | _(placeholder — future feature)_ |
-| `/item/:id` | `pages/ItemPage` | `features/inventory` |
-| `/capture` | _(none — direct)_ | `features/capture` |
 | `/settings` | `pages/SettingsPage` | `features/settings` |
 
 ### Data flow

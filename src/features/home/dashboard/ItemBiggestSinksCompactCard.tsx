@@ -49,7 +49,7 @@ const ItemBiggestSinksCompactCard: React.FC<ItemBiggestSinksCompactCardProps> = 
             type="button"
             key={item.id}
             className="flex items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-accent"
-            onClick={() => navigate(`/item/${item.id}`)}
+            onClick={() => navigate(`/inventory/item/${item.id}`)}
           >
             <ItemAvatar item={item} photo={photoByItemId.get(item.id)} />
             <div className="flex min-w-0 flex-1 flex-col">

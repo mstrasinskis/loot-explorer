@@ -53,7 +53,7 @@ export default function InventoryPage() {
 
       const sourcePhoto = await fileToDataUrl(file);
       const photoPreview = await resizeImage(sourcePhoto);
-      navigate('/capture', { state: { photoPreview, sourcePhoto } });
+      navigate('/inventory/capture', { state: { photoPreview, sourcePhoto } });
     } catch (err) {
       console.error('Capture start error:', err);
       void showAlert({
