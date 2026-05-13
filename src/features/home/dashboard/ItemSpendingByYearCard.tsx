@@ -5,6 +5,8 @@ import { AxisBottom, AxisLeft } from '@visx/axis';
 import { scaleBand, scaleLinear } from '@visx/scale';
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 import type { Item } from '../../../db';
+import { formatUsdAsMoney } from '../../../utils/moneyUtils';
+import { useUserStore } from '../../../store';
 import ItemAvatar from '../../inventory/ItemAvatar';
 import { DashboardLabel } from './DashboardText';
 
@@ -17,8 +19,6 @@ const BAR_COLOR = 'hsl(var(--chart-1))';
 type YearEntry = { year: string; total: number; topItem: Item };
 type Tooltip = { total: number; topItem: Item; x: number; y: number };
 
-const fmt = (v: number) => `$${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v.toFixed(0)}`;
-
 type ItemSpendingByYearCardProps = {
   items: Item[];
   photoByItemId: ReadonlyMap<string, string>;
@@ -28,6 +28,7 @@ const ItemSpendingByYearCard: React.FC<ItemSpendingByYearCardProps> = ({
   items,
   photoByItemId,
 }) => {
+  const rate = useUserStore((s) => s.moneyConversionRate);
   const [windowStart, setWindowStart] = React.useState<number | null>(null);
   const [tooltip, setTooltip] = React.useState<Tooltip | null>(null);
   const svgRef = React.useRef<SVGSVGElement>(null);
@@ -98,7 +99,7 @@ const ItemSpendingByYearCard: React.FC<ItemSpendingByYearCardProps> = ({
           <AxisLeft
             scale={yScale}
             numTicks={4}
-            tickFormat={(v) => fmt(Number(v))}
+            tickFormat={(v) => formatUsdAsMoney(Number(v), rate)}
             tickLabelProps={{
               fontSize: 10,
               fill: 'hsl(var(--muted-foreground))',
@@ -158,7 +159,7 @@ const ItemSpendingByYearCard: React.FC<ItemSpendingByYearCardProps> = ({
           className="pointer-events-none absolute z-10 grid gap-1.5 rounded-xl bg-popover px-2.5 py-2 text-xs text-popover-foreground shadow-lg ring-1 ring-foreground/5"
           style={{ left: tooltip.x + 10, top: tooltip.y - 72 }}
         >
-          <span className="font-semibold">Total: {fmt(tooltip.total)}</span>
+          <span className="font-semibold">Total: {formatUsdAsMoney(tooltip.total, rate)}</span>
           <div className="flex items-center gap-1.5">
             <ItemAvatar
               item={tooltip.topItem}

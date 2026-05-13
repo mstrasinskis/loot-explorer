@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { Bar, BarChart, Cell, LabelList, XAxis, YAxis } from 'recharts';
 import type { Item } from '../../../db';
 import { normalizeAnnualUpkeep, calculateMonthsOwned } from '../../../utils/itemCostUtils';
+import { formatUsdAsMoney } from '../../../utils/moneyUtils';
+import { useUserStore } from '../../../store';
 import { ChartContainer, ChartTooltip, type ChartConfig } from '../../../components/ui/chart';
 import { DashboardLabel } from './DashboardText';
 import { routes } from '../../../routes';
@@ -31,6 +33,7 @@ const CustomTooltip: React.FC<{ active?: boolean; payload?: TooltipPayloadEntry[
   active,
   payload,
 }) => {
+  const rate = useUserStore((s) => s.moneyConversionRate);
   if (!active || !payload?.length) return null;
   const d = payload[0].payload;
   if (!d) return null;
@@ -39,16 +42,16 @@ const CustomTooltip: React.FC<{ active?: boolean; payload?: TooltipPayloadEntry[
       <span className="font-semibold">{d.name}</span>
       <span className="text-muted-foreground">
         Total:{' '}
-        <span className="font-mono font-medium text-foreground">${d.totalSpent.toFixed(2)}</span>
+        <span className="font-mono font-medium text-foreground">{formatUsdAsMoney(d.totalSpent, rate)}</span>
       </span>
       <span className="text-muted-foreground">
         Purchase:{' '}
-        <span className="font-mono font-medium text-foreground">${d.purchasePrice.toFixed(2)}</span>
+        <span className="font-mono font-medium text-foreground">{formatUsdAsMoney(d.purchasePrice, rate)}</span>
       </span>
       {d.upkeepTotal > 0 && (
         <span className="text-muted-foreground">
           Upkeep:{' '}
-          <span className="font-mono font-medium text-foreground">${d.upkeepTotal.toFixed(2)}</span>{' '}
+          <span className="font-mono font-medium text-foreground">{formatUsdAsMoney(d.upkeepTotal, rate)}</span>{' '}
           over {d.yearsOwned.toFixed(1)}yr
         </span>
       )}
@@ -63,6 +66,7 @@ type ItemBiggestSinksCardProps = {
 
 const ItemBiggestSinksCard: React.FC<ItemBiggestSinksCardProps> = ({ items, photoByItemId }) => {
   const navigate = useNavigate();
+  const rate = useUserStore((s) => s.moneyConversionRate);
   const chartData = React.useMemo<SinkEntry[]>(() => {
     return items
       .map((item) => {
@@ -136,7 +140,7 @@ const ItemBiggestSinksCard: React.FC<ItemBiggestSinksCardProps> = ({ items, phot
             allowDataOverflow
             tickLine={false}
             axisLine={false}
-            tickFormatter={(v: number) => `$${v}`}
+            tickFormatter={(v: number) => formatUsdAsMoney(v, rate)}
             tick={{ fontSize: 10 }}
             width={38}
           />

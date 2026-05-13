@@ -2,19 +2,15 @@ import React from 'react';
 import type { Item } from '../../../db';
 import { createCostPerUseById } from '../itemList/homeItemListUtils';
 import { DashboardValue, DashboardLabel } from './DashboardText';
-
-const fmt = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  notation: 'compact',
-  maximumFractionDigits: 1,
-});
+import { formatUsdAsMoney } from '../../../utils/moneyUtils';
+import { useUserStore } from '../../../store';
 
 type ItemCostPerUseCardProps = {
   items: Item[];
 };
 
 const ItemCostPerUseCard: React.FC<ItemCostPerUseCardProps> = ({ items }) => {
+  const rate = useUserStore((s) => s.moneyConversionRate);
   const avgCostPerUse = React.useMemo(() => {
     if (items.length === 0) return 0;
     const costPerUseById = createCostPerUseById(items);
@@ -25,7 +21,7 @@ const ItemCostPerUseCard: React.FC<ItemCostPerUseCardProps> = ({ items }) => {
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <DashboardValue>{fmt.format(avgCostPerUse)}</DashboardValue>
+      <DashboardValue>{formatUsdAsMoney(avgCostPerUse, rate)}</DashboardValue>
       <DashboardLabel>avg cost / use</DashboardLabel>
     </div>
   );

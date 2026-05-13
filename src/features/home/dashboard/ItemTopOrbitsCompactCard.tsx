@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { DollarSign, Weight, Maximize2, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Item } from '../../../db';
+import { formatUsdAsMoney } from '../../../utils/moneyUtils';
+import { useUserStore } from '../../../store';
 import { isItemSize } from '../../../itemSize';
 import type { ItemSize } from '../../../itemSize';
 import ItemAvatar from '../../inventory/ItemAvatar';
@@ -43,7 +45,7 @@ type ModeConfig = {
   label: string;
   icon: LucideIcon;
   getScore: (item: Item) => number | null;
-  formatValue: (item: Item) => string;
+  formatValue: (item: Item, rate: number) => string;
 };
 
 const MODES: Record<Mode, ModeConfig> = {
@@ -51,10 +53,7 @@ const MODES: Record<Mode, ModeConfig> = {
     label: 'By Price',
     icon: DollarSign,
     getScore: (item) => (item.purchasePrice > 0 ? item.purchasePrice : null),
-    formatValue: (item) => {
-      const v = item.purchasePrice;
-      return v >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${v}`;
-    },
+    formatValue: (item, rate) => formatUsdAsMoney(item.purchasePrice, rate),
   },
   weight: {
     label: 'By Weight',
@@ -92,6 +91,7 @@ const ItemTopOrbitsCompactCard: React.FC<ItemTopOrbitsCompactCardProps> = ({
   photoByItemId,
 }) => {
   const navigate = useNavigate();
+  const rate = useUserStore((s) => s.moneyConversionRate);
   const [modeIndex, setModeIndex] = React.useState(0);
 
   const orbits = React.useMemo<OrbitGroup[]>(() => {
@@ -112,10 +112,10 @@ const ItemTopOrbitsCompactCard: React.FC<ItemTopOrbitsCompactCardProps> = ({
         orbitIndex,
         radius: ORBIT_RADII[orbitIndex],
         period: ORBIT_PERIODS[orbitIndex],
-        items: group.map(({ item }) => ({ item, value: formatValue(item) })),
+        items: group.map(({ item }) => ({ item, value: formatValue(item, rate) })),
       };
     }).filter((o) => o.items.length > 0);
-  }, [items, modeIndex]);
+  }, [items, modeIndex, rate]);
 
   const mode = MODES[MODE_KEYS[modeIndex]];
   const ModeIcon = mode.icon;

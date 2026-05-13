@@ -2,9 +2,9 @@ import React from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, Copy, Check } from 'lucide-react';
 import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency';
 import type { Item } from '../../../db';
-import { formatItemPurchasePrice } from '../../../itemPresent';
 import { formatVolumeDimensions, hasVolumeDimensions } from '../../../itemVolumeEstimate';
 import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
+import { formatUsdAsMoney } from '../../../utils/moneyUtils';
 import ItemAvatar from '../../inventory/ItemAvatar';
 import PresentIcon from '../../inventory/PresentIcon';
 import ItemCategoryChip from '../../inventory/ItemCategoryChip';
@@ -17,6 +17,7 @@ import {
   TableRow,
 } from '../../../components/ui/table';
 import { formatItemAge } from './homeItemListUtils';
+import { useUserStore } from '../../../store';
 
 type SortKey =
   | 'name'
@@ -147,6 +148,7 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
   costPerUseById,
   onOpen,
 }) => {
+  const rate = useUserStore((s) => s.moneyConversionRate);
   const [sortKey, setSortKey] = React.useState<SortKey | null>(null);
   const [sortDir, setSortDir] = React.useState<SortDir>('asc');
 
@@ -200,8 +202,11 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
         {sortedItems.map((item) => {
           const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);
           const isPresent = item.isPresent === true;
-          const priceLabel = formatItemPurchasePrice(item.purchasePrice || 0, false);
-          const upkeepLabel = annualUpkeep > 0 ? `(upkeep $${annualUpkeep.toFixed(0)})` : null;
+          const priceLabel = formatUsdAsMoney(item.purchasePrice || 0, rate);
+          const upkeepLabel =
+            annualUpkeep > 0
+              ? `(upkeep ${formatUsdAsMoney(annualUpkeep, rate)}/yr)`
+              : null;
           const costPerUse = costPerUseById.get(item.id) ?? 0;
 
           return (
@@ -247,7 +252,7 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
                   </>
                 )}
               </TableCell>
-              <TableCell className="whitespace-nowrap text-xs">${costPerUse.toFixed(2)}</TableCell>
+              <TableCell className="whitespace-nowrap text-xs">{formatUsdAsMoney(costPerUse, rate)}/use</TableCell>
               <TableCell className="whitespace-nowrap text-xs">{formatDimensions(item)}</TableCell>
               <TableCell className="whitespace-nowrap text-xs">
                 {item.weight > 0 ? `${item.weight} kg` : '—'}

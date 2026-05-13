@@ -3,6 +3,7 @@ import { Gift } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MoneyNumberField } from '../../components/fields/MoneyNumberField';
 import { getNullableNumber, getNumberInputValue } from './sections/sectionEditUtils';
+import MoneyIcon from '../../components/MoneyIcon';
 
 export type PriceMode = 'present' | 'price' | 'upkeep';
 
@@ -79,7 +80,7 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
 
       {mode === 'price' && (
         <MoneyNumberField
-          label="USD"
+          label={<MoneyIcon />}
           step={0.01}
           min={0}
           value={getNullableNumber(purchasePrice)}
@@ -91,7 +92,7 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
       {mode === 'upkeep' && (
         <>
           <MoneyNumberField
-            label="USD"
+            label={<MoneyIcon />}
             step={0.01}
             min={0}
             value={getNullableNumber(purchasePrice)}
@@ -99,7 +100,7 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
             testId={priceTestId}
           />
           <MoneyNumberField
-            label="Annual Upkeep (USD)"
+            label={<span className="inline-flex items-center gap-1">Annual Upkeep <MoneyIcon /></span>}
             step={1}
             min={0}
             value={getNullableNumber(annualUpkeep)}

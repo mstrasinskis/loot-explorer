@@ -4,6 +4,8 @@ import { Group } from '@visx/group';
 import { scaleBand, scaleLog } from '@visx/scale';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import type { Item } from '../../../db';
+import { formatUsdAsMoney } from '../../../utils/moneyUtils';
+import { useUserStore } from '../../../store';
 import { DashboardLabel } from './DashboardText';
 
 const VIEWBOX = 300;
@@ -29,8 +31,6 @@ const MONTH_NAMES = [
   'Dec',
 ];
 
-const fmt = (v: number) => `$${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v.toFixed(0)}`;
-
 type Entry = { key: string; label: string; total: number };
 type Tooltip = { label: string; total: number; x: number; y: number };
 
@@ -39,6 +39,7 @@ type ItemRadialSpendCardProps = {
 };
 
 const ItemRadialSpendCard: React.FC<ItemRadialSpendCardProps> = ({ items }) => {
+  const rate = useUserStore((s) => s.moneyConversionRate);
   const [selectedYear, setSelectedYear] = React.useState<number | null>(null);
   const [tooltip, setTooltip] = React.useState<Tooltip | null>(null);
   const cardRef = React.useRef<HTMLDivElement>(null);
@@ -182,7 +183,7 @@ const ItemRadialSpendCard: React.FC<ItemRadialSpendCardProps> = ({ items }) => {
           style={{ left: tooltip.x + 10, top: tooltip.y - 44 }}
         >
           <span className="font-semibold">{tooltip.label}</span>
-          <span className="font-mono text-muted-foreground">{fmt(tooltip.total)}</span>
+          <span className="font-mono text-muted-foreground">{formatUsdAsMoney(tooltip.total, rate)}</span>
         </div>
       )}
     </div>

@@ -1,7 +1,7 @@
 import type React from 'react';
 import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency';
 import type { Item } from '../../../db';
-import { formatItemPurchasePrice } from '../../../itemPresent';
+import { PRESENT_LABEL } from '../../../itemPresent';
 import ColorSwatch from '../../inventory/ColorSwatch';
 import ItemDetailChip from '../../inventory/ItemDetailChip';
 import ItemMaterialChip from '../../inventory/ItemMaterialChip';
@@ -15,6 +15,8 @@ import ItemAvatar from '../../inventory/ItemAvatar';
 import { formatItemAge } from './homeItemListUtils';
 import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
 import { Card, CardContent, CardFooter, CardHeader } from '../../../components/ui/card';
+import { MoneyAmount } from '../../../components/MoneyIcon';
+import { useUserStore } from '../../../store';
 
 type HomeItemCardProps = {
   item: Item;
@@ -35,6 +37,7 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
   onOpen,
 }) => {
   const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);
+  const rate = useUserStore((s) => s.moneyConversionRate);
 
   return (
     <button
@@ -105,21 +108,25 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
                   data-test-id={`item-price-${item.id}`}
                   className="text-slate-600 dark:text-slate-300"
                 >
-                  {formatItemPurchasePrice(item.purchasePrice || 0, item.isPresent === true)}
+                  {item.isPresent === true ? (
+                    PRESENT_LABEL
+                  ) : (
+                    <MoneyAmount usd={item.purchasePrice || 0} rate={rate} />
+                  )}
                 </span>
                 {(!item.isPresent || annualUpkeep > 0) && (
                   <span
                     data-test-id={`item-monthly-cost-${item.id}`}
                     className="text-slate-600 dark:text-slate-300"
                   >
-                    ${monthlyOwnershipCost.toFixed(2)}/mo
+                    <MoneyAmount usd={monthlyOwnershipCost} rate={rate} suffix="/mo" />
                   </span>
                 )}
                 <span
                   data-test-id={`item-cost-per-use-${item.id}`}
                   className="text-slate-600 dark:text-slate-300"
                 >
-                  ${costPerUse.toFixed(2)}/use
+                  <MoneyAmount usd={costPerUse} rate={rate} suffix="/use" />
                 </span>
               </div>
             </div>

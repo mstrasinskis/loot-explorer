@@ -2,18 +2,13 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Item } from '../../../db';
 import { normalizeAnnualUpkeep, calculateMonthsOwned } from '../../../utils/itemCostUtils';
+import { formatUsdAsMoney } from '../../../utils/moneyUtils';
 import ItemAvatar from '../../inventory/ItemAvatar';
 import { DashboardLabel } from './DashboardText';
 import { routes } from '../../../routes';
+import { useUserStore } from '../../../store';
 
 const TOP_N = 3;
-
-const fmt = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  notation: 'compact',
-  maximumFractionDigits: 1,
-});
 
 type ItemBiggestSinksCompactCardProps = {
   items: Item[];
@@ -25,6 +20,7 @@ const ItemBiggestSinksCompactCard: React.FC<ItemBiggestSinksCompactCardProps> = 
   photoByItemId,
 }) => {
   const navigate = useNavigate();
+  const rate = useUserStore((s) => s.moneyConversionRate);
 
   const top = React.useMemo(() => {
     return items
@@ -55,7 +51,7 @@ const ItemBiggestSinksCompactCard: React.FC<ItemBiggestSinksCompactCardProps> = 
             <ItemAvatar item={item} photo={photoByItemId.get(item.id)} />
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-sm font-medium text-foreground">{item.name}</span>
-              <span className="text-xs text-muted-foreground">{fmt.format(totalSpent)} total</span>
+              <span className="text-xs text-muted-foreground">{formatUsdAsMoney(totalSpent, rate)} total</span>
             </div>
           </button>
         ))}

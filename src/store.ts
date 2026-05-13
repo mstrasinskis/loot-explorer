@@ -4,6 +4,7 @@ import { DEFAULT_RECOGNITION_MODEL, type RecognitionModel } from './aiModels';
 import { DEFAULT_HOME_ITEM_VIEW_MODE, type HomeItemViewMode } from './homeItemViewMode';
 import type { SortCriterion, SortDirection } from './features/home';
 import { DEFAULT_THEME_MODE, type ThemeMode } from './themeMode';
+import { DEFAULT_MONEY_CONVERSION_RATE } from './utils/moneyUtils';
 
 interface UserState {
   language: string;
@@ -13,6 +14,7 @@ interface UserState {
   themeMode: ThemeMode;
   homeSortCriterion: SortCriterion;
   homeSortDirection: SortDirection;
+  moneyConversionRate: number;
   setLanguage: (language: string) => void;
   setSecretKey: (secretKey: string) => void;
   setRecognitionModel: (recognitionModel: RecognitionModel) => void;
@@ -20,6 +22,7 @@ interface UserState {
   setThemeMode: (themeMode: ThemeMode) => void;
   setHomeSortCriterion: (criterion: SortCriterion) => void;
   setHomeSortDirection: (direction: SortDirection) => void;
+  setMoneyConversionRate: (rate: number) => void;
 }
 
 export const useUserStore = create<UserState>()(
@@ -32,6 +35,7 @@ export const useUserStore = create<UserState>()(
       themeMode: DEFAULT_THEME_MODE,
       homeSortCriterion: 'purchaseDate',
       homeSortDirection: 'desc',
+      moneyConversionRate: DEFAULT_MONEY_CONVERSION_RATE,
       setLanguage: (language) => set({ language }),
       setSecretKey: (secretKey) => set({ secretKey }),
       setRecognitionModel: (recognitionModel) => set({ recognitionModel }),
@@ -39,10 +43,11 @@ export const useUserStore = create<UserState>()(
       setThemeMode: (themeMode) => set({ themeMode }),
       setHomeSortCriterion: (homeSortCriterion) => set({ homeSortCriterion }),
       setHomeSortDirection: (homeSortDirection) => set({ homeSortDirection }),
+      setMoneyConversionRate: (moneyConversionRate) => set({ moneyConversionRate }),
     }),
     {
       name: 'user-storage',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => localStorage),
       migrate: (persistedState) => {
         const state = persistedState as Partial<UserState> | undefined;
@@ -55,6 +60,7 @@ export const useUserStore = create<UserState>()(
             rawHomeItemViewMode === 'auto'
               ? DEFAULT_HOME_ITEM_VIEW_MODE
               : (state?.homeItemViewMode ?? DEFAULT_HOME_ITEM_VIEW_MODE),
+          moneyConversionRate: state?.moneyConversionRate ?? DEFAULT_MONEY_CONVERSION_RATE,
         };
       },
     },

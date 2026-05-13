@@ -29,8 +29,9 @@ import {
 } from '../../itemStore';
 import { useHomeFiltersStore } from '../../store';
 import { filterHomeItemsBySearch, parseSearchQuery } from '../home/itemList/homeItemListUtils';
-import { formatItemPurchasePrice } from '../../itemPresent';
 import { useAppDialog } from '../../hooks/useAppDialog';
+import { formatUsdAsMoney } from '../../utils/moneyUtils';
+import { useUserStore } from '../../store';
 import { Button } from '../../components/ui/button';
 import BasicSectionDialog from './sections/BasicSectionDialog';
 import CostUsageSectionDialog from './sections/CostUsageSectionDialog';
@@ -47,7 +48,7 @@ type PreloadedItemDetail = {
   photo: string | null;
 };
 
-const ITEM_DETAIL_PRESENT_PRICE_LABEL = `🎁 ${formatItemPurchasePrice(0, true)}`;
+const ITEM_DETAIL_PRESENT_PRICE_LABEL = '🎁 Present';
 
 const PageBlock: React.FC<{ alt?: boolean; testId?: string; children: React.ReactNode }> = ({
   alt,
@@ -83,7 +84,7 @@ const ContentSection: React.FC<{
   </div>
 );
 
-const Field: React.FC<{ label: string; value: string; testId: string; capitalize?: boolean }> = ({
+const Field: React.FC<{ label: React.ReactNode; value: React.ReactNode; testId: string; capitalize?: boolean }> = ({
   label,
   value,
   testId,
@@ -97,7 +98,7 @@ const Field: React.FC<{ label: string; value: string; testId: string; capitalize
       data-test-id={testId}
       className={`theme-heading font-bold md:text-2xl ${capitalize ? 'capitalize' : ''}`}
     >
-      {value || 'N/A'}
+      {value ?? 'N/A'}
     </p>
   </div>
 );
@@ -114,6 +115,7 @@ const ItemDetail: React.FC = () => {
   const queriedItemPhoto = useLiveQuery(async () => getItemPhoto(id || ''), [id]);
   const allItems = useLiveQuery(() => getAllItems(), []);
   const { searchQuery, isGraveyardMode } = useHomeFiltersStore();
+  const rate = useUserStore((s) => s.moneyConversionRate);
   const matchingPreloadedItemDetail = preloadedItemDetail?.id === id ? preloadedItemDetail : null;
   const item =
     queriedItem === undefined && matchingPreloadedItemDetail
@@ -367,11 +369,11 @@ const ItemDetail: React.FC = () => {
             >
               <div className="flex flex-wrap gap-x-8 gap-y-5">
                 <Field
-                  label="Estimated Price (USD)"
+                  label="Estimated Price"
                   value={
                     item.isPresent === true
                       ? ITEM_DETAIL_PRESENT_PRICE_LABEL
-                      : formatItemPurchasePrice(item.purchasePrice || 0, false)
+                      : formatUsdAsMoney(item.purchasePrice || 0, rate)
                   }
                   testId="item-detail-price"
                   capitalize={false}
@@ -379,7 +381,7 @@ const ItemDetail: React.FC = () => {
                 {annualUpkeep > 0 && (
                   <Field
                     label="Annual Upkeep"
-                    value={`$${annualUpkeep.toFixed(2)}/yr`}
+                    value={`${formatUsdAsMoney(annualUpkeep, rate)}/yr`}
                     testId="item-detail-annual-upkeep"
                     capitalize={false}
                   />
@@ -428,7 +430,7 @@ const ItemDetail: React.FC = () => {
             <div className="flex flex-wrap gap-x-8 gap-y-5">
               <Field
                 label="Cost Per Use"
-                value={`$${costPerUse.toFixed(2)}/use`}
+                value={`${formatUsdAsMoney(costPerUse, rate)}/use`}
                 testId="item-detail-cost-per-use"
                 capitalize={false}
               />

@@ -1,11 +1,9 @@
 import React from 'react';
 import type { Item } from '../../../db';
 import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
+import { formatUsdAsMoney } from '../../../utils/moneyUtils';
+import { useUserStore } from '../../../store';
 import { DashboardLabel } from './DashboardText';
-
-function formatMoney(value: number): string {
-  return `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
 
 type Row = {
   label: string;
@@ -18,6 +16,7 @@ type ItemFinancialsCardProps = {
 };
 
 const ItemFinancialsCard: React.FC<ItemFinancialsCardProps> = ({ items }) => {
+  const rate = useUserStore((s) => s.moneyConversionRate);
   const rows = React.useMemo((): Row[] => {
     if (items.length === 0) return [];
 
@@ -32,12 +31,12 @@ const ItemFinancialsCard: React.FC<ItemFinancialsCardProps> = ({ items }) => {
     return [
       {
         label: 'Total Price',
-        primary: formatMoney(totalPrice),
-        secondary: `avg ${formatMoney(avgPrice)}`,
+        primary: formatUsdAsMoney(totalPrice, rate),
+        secondary: `avg ${formatUsdAsMoney(avgPrice, rate)}`,
       },
-      { label: 'Annual Upkeep', primary: `${formatMoney(totalAnnualUpkeep)}/yr` },
+      { label: 'Annual Upkeep', primary: `${formatUsdAsMoney(totalAnnualUpkeep, rate)}/yr` },
     ];
-  }, [items]);
+  }, [items, rate]);
 
   return (
     <div className="w-[260px] rounded-2xl border border-border bg-card p-4 shadow-sm">
