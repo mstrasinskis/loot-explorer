@@ -1,7 +1,11 @@
 import type React from 'react';
 import { RulerDimensionLine } from 'lucide-react';
 import { Badge } from '../ui/badge';
-import { fmtDim, hasVolumeDimensions, type ItemVolumeEstimate } from '../../itemVolumeEstimate';
+import {
+  formatVolumeDimensions,
+  hasVolumeDimensions,
+  type ItemVolumeEstimate,
+} from '../../itemVolumeEstimate';
 
 type ChipSize = 'default' | 'lg' | 'xl';
 
@@ -23,7 +27,7 @@ const ItemDimensionsChip: React.FC<ItemDimensionsChipProps> = ({
   testId,
 }) => {
   const label = hasVolumeDimensions(volumeEstimate)
-    ? `${fmtDim(volumeEstimate.dimensionsCm.width)}×${fmtDim(volumeEstimate.dimensionsCm.height)}×${fmtDim(volumeEstimate.dimensionsCm.depth)} cm`
+    ? `${formatVolumeDimensions(volumeEstimate)} cm`
     : '—';
 
   return (

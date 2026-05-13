@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Copy, Check } from 'lucide-react';
 import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency';
 import type { Item } from '../../../db';
 import { formatItemPurchasePrice } from '../../../itemPresent';
-import { fmtDim, hasVolumeDimensions } from '../../../itemVolumeEstimate';
+import { formatVolumeDimensions, hasVolumeDimensions } from '../../../itemVolumeEstimate';
 import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
 import ItemAvatar from '../../item/ItemAvatar';
 import PresentIcon from '../../item/PresentIcon';
@@ -27,11 +27,8 @@ const itemVolume = (item: Item) => {
   return width * height * depth;
 };
 
-const formatDimensions = (item: Item): string => {
-  if (!hasVolumeDimensions(item.volumeEstimate)) return '—';
-  const { width, height, depth } = item.volumeEstimate.dimensionsCm;
-  return `${fmtDim(width)}×${fmtDim(height)}×${fmtDim(depth)}`;
-};
+const formatDimensions = (item: Item): string =>
+  hasVolumeDimensions(item.volumeEstimate) ? formatVolumeDimensions(item.volumeEstimate) : '—';
 
 function sortItems(
   items: Item[],
@@ -104,19 +101,14 @@ function CopyCell({ item }: { item: Item }) {
   const [copied, setCopied] = React.useState(false);
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  React.useEffect(
-    () => () => {
-      if (timerRef.current !== null) clearTimeout(timerRef.current);
-    },
-    [],
-  );
+  React.useEffect(() => () => clearTimeout(timerRef.current ?? undefined), []);
 
   const handleCopy = (e: React.MouseEvent) => {
     e.stopPropagation();
     const { thumbnail: _thumbnail, ...fields } = item;
     void navigator.clipboard.writeText(JSON.stringify(fields, null, 2)).then(() => {
       setCopied(true);
-      if (timerRef.current !== null) clearTimeout(timerRef.current);
+      clearTimeout(timerRef.current ?? undefined);
       timerRef.current = setTimeout(() => setCopied(false), 1500);
     });
   };

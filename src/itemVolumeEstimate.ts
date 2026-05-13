@@ -19,11 +19,16 @@ export const VOLUME_COMPRESSIBILITY_OPTIONS: ReadonlyArray<{
   { value: 'high', label: 'Highly compressible (clothing, bedding)' },
 ];
 
-export const fmtDim = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+const fmtDim = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export const hasVolumeDimensions = (ve: ItemVolumeEstimate): boolean => {
   const { width, height, depth } = ve.dimensionsCm;
   return width > 0 && height > 0 && depth > 0;
+};
+
+export const formatVolumeDimensions = (ve: ItemVolumeEstimate): string => {
+  const { width, height, depth } = ve.dimensionsCm;
+  return `${fmtDim(width)}×${fmtDim(height)}×${fmtDim(depth)}`;
 };
 
 export const DEFAULT_VOLUME_ESTIMATE: ItemVolumeEstimate = {
