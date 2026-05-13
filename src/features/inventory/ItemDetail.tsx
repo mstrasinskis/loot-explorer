@@ -30,7 +30,7 @@ import {
 import { useHomeFiltersStore } from '../../store';
 import { filterHomeItemsBySearch, parseSearchQuery } from '../home/itemList/homeItemListUtils';
 import { useAppDialog } from '../../hooks/useAppDialog';
-import { formatUsdAsMoney } from '../../utils/moneyUtils';
+import { MoneyAmount } from '../../components/MoneyIcon';
 import { useUserStore } from '../../store';
 import { Button } from '../../components/ui/button';
 import BasicSectionDialog from './sections/BasicSectionDialog';
@@ -371,9 +371,11 @@ const ItemDetail: React.FC = () => {
                 <Field
                   label="Estimated Price"
                   value={
-                    item.isPresent === true
-                      ? ITEM_DETAIL_PRESENT_PRICE_LABEL
-                      : formatUsdAsMoney(item.purchasePrice || 0, rate)
+                    item.isPresent === true ? (
+                      ITEM_DETAIL_PRESENT_PRICE_LABEL
+                    ) : (
+                      <MoneyAmount usd={item.purchasePrice || 0} rate={rate} />
+                    )
                   }
                   testId="item-detail-price"
                   capitalize={false}
@@ -381,7 +383,7 @@ const ItemDetail: React.FC = () => {
                 {annualUpkeep > 0 && (
                   <Field
                     label="Annual Upkeep"
-                    value={`${formatUsdAsMoney(annualUpkeep, rate)}/yr`}
+                    value={<MoneyAmount usd={annualUpkeep} rate={rate} suffix="/yr" />}
                     testId="item-detail-annual-upkeep"
                     capitalize={false}
                   />
@@ -430,7 +432,7 @@ const ItemDetail: React.FC = () => {
             <div className="flex flex-wrap gap-x-8 gap-y-5">
               <Field
                 label="Cost Per Use"
-                value={`${formatUsdAsMoney(costPerUse, rate)}/use`}
+                value={<MoneyAmount usd={costPerUse} rate={rate} suffix="/use" />}
                 testId="item-detail-cost-per-use"
                 capitalize={false}
               />

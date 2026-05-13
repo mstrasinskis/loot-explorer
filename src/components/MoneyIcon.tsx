@@ -6,7 +6,7 @@ import { formatUsdAsMoney } from '../utils/moneyUtils';
 type MoneyIconProps = { className?: string };
 
 const MoneyIcon: React.FC<MoneyIconProps> = ({ className }) => (
-  <Coins className={cn('h-3 w-3 shrink-0', className)} aria-hidden="true" />
+  <Coins className={cn('h-4 w-4 shrink-0', className)} aria-hidden="true" />
 );
 
 export type MoneyAmountProps = {
