@@ -260,6 +260,7 @@ export const buildPendingItems = async (
         storedIn: NO_STORED_IN_CONTAINER,
         isContainer: false,
         isPresent: false,
+        isDead: false,
         ignored: false,
         detected: createDetectedSnapshot({
           id: '',
@@ -273,6 +274,7 @@ export const buildPendingItems = async (
           storedIn: NO_STORED_IN_CONTAINER,
           isContainer: false,
           isPresent: false,
+          isDead: false,
           thumbnail: undefined,
           ...itemValues,
         }),

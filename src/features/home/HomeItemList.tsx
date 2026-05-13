@@ -41,8 +41,11 @@ const HomeItemList: React.FC = () => {
 
     return getItemPhotosByItemIds(itemIds);
   }, [itemIdsKey]);
-  const sourceItems = React.useMemo(() => items ?? [], [items]);
-  const { searchQuery, setSearchQuery, setSearchOpen } = useHomeFiltersStore();
+  const { searchQuery, setSearchQuery, setSearchOpen, isGraveyardMode } = useHomeFiltersStore();
+  const sourceItems = React.useMemo(() => {
+    const all = items ?? [];
+    return all.filter((item) => (isGraveyardMode ? item.isDead === true : item.isDead !== true));
+  }, [items, isGraveyardMode]);
   const homeItemViewMode = useUserStore((state) => state.homeItemViewMode);
   const setHomeItemViewMode = useUserStore((state) => state.setHomeItemViewMode);
   const resolvedHomeItemViewMode = React.useMemo(

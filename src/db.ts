@@ -30,6 +30,7 @@ export interface Item {
   // Marks this item as a selectable storage location for other items.
   isContainer: boolean;
   isPresent: boolean;
+  isDead: boolean;
   category: ItemCategory;
   weight: number;
   volumeEstimate: ItemVolumeEstimate;
@@ -78,7 +79,7 @@ const db = new Dexie('SaccusDB') as Dexie & {
   'ai-requests': EntityTable<AiRequestMeta, 'id'>;
 };
 
-db.version(21).stores({
+db.version(22).stores({
   items: 'id, name, creationTime',
   itemPhotos: 'itemId, updatedAt',
   'ai-requests': '++id, timestamp, type',

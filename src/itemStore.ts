@@ -57,6 +57,7 @@ const normalizeItem = (item: CompleteItemInput): Item => {
     usageFrequencyInput: normalizeUsageFrequencyInput(item.usageFrequencyInput),
     storedIn: storedIn === item.id ? NO_STORED_IN_CONTAINER : storedIn,
     isContainer: normalizeIsContainer(item.isContainer),
+    isDead: item.isDead === true,
     category: normalizeItemCategory(item.category),
     weight: typeof item.weight === 'number' ? item.weight : 0,
     volumeEstimate: normalizeItemVolumeEstimate(item.volumeEstimate),
@@ -178,6 +179,14 @@ export const deleteItemWithPhoto = async (itemId: string): Promise<void> => {
     await db.items.delete(itemId);
     await db.itemPhotos.delete(itemId);
   });
+};
+
+export const retireItem = async (itemId: string): Promise<void> => {
+  await db.items.update(itemId, { isDead: true, lastEditedTime: Date.now() });
+};
+
+export const resurrectItem = async (itemId: string): Promise<void> => {
+  await db.items.update(itemId, { isDead: false, lastEditedTime: Date.now() });
 };
 
 export const clearAllItemData = async (): Promise<void> => {

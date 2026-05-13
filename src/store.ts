@@ -74,8 +74,10 @@ export const useCounterStore = create<CounterState>((set) => ({
 interface HomeFiltersState {
   isSearchOpen: boolean;
   searchQuery: string;
+  isGraveyardMode: boolean;
   setSearchOpen: (open: boolean) => void;
   setSearchQuery: (query: string) => void;
+  setGraveyardMode: (enabled: boolean) => void;
 }
 
 export const useHomeFiltersStore = create<HomeFiltersState>()(
@@ -83,8 +85,10 @@ export const useHomeFiltersStore = create<HomeFiltersState>()(
     (set) => ({
       isSearchOpen: false,
       searchQuery: '',
+      isGraveyardMode: false,
       setSearchOpen: (isSearchOpen) => set({ isSearchOpen }),
       setSearchQuery: (searchQuery) => set({ searchQuery }),
+      setGraveyardMode: (isGraveyardMode) => set({ isGraveyardMode }),
     }),
     {
       name: 'home-filters-storage',
