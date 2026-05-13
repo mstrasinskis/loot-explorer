@@ -363,7 +363,7 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
         case 'all': {
           const isAllQuery = normalizeFilterValue(query.trim()) === 'all';
           setSearchQuery(isAllQuery ? '' : query.trim());
-          navigate('/');
+          navigate('/inventory');
           break;
         }
         case 'item':

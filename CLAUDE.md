@@ -42,7 +42,10 @@ src/
 ├── itemStore.ts             # All IndexedDB CRUD: getItemById, getAllItems, saveItemWithPhoto, etc.
 │
 ├── pages/                   # Thin route-level components — assemble features + app shell
-│   ├── HomePage.tsx         # / — scroll detection, camera FAB, assembles HomeItemList
+│   ├── HomePage.tsx         # / — navigation hub with links to Inventory, Quests, Skills
+│   ├── InventoryPage.tsx    # /inventory — scroll detection, camera FAB, assembles HomeItemList
+│   ├── QuestsPage.tsx       # /quests — placeholder
+│   ├── SkillsPage.tsx       # /skills — placeholder
 │   ├── ItemPage.tsx         # /item/:id — wraps ItemDetail with AppHeader/BackLink
 │   ├── SettingsPage.tsx     # /settings — wraps Settings with AppHeader/BackLink
 │   └── (CapturePreview is standalone, no wrapper needed)
@@ -99,7 +102,10 @@ tests/                       # 18+ Playwright e2e specs + tests/utils/ helpers
 
 | Path | Page component | Feature rendered |
 |------|---------------|-----------------|
-| `/` | `pages/HomePage` | `features/home` |
+| `/` | `pages/HomePage` | Navigation hub — links to Inventory, Quests, Skills |
+| `/inventory` | `pages/InventoryPage` | `features/home` (item list, search, view modes, camera FAB) |
+| `/quests` | `pages/QuestsPage` | _(placeholder — future feature)_ |
+| `/skills` | `pages/SkillsPage` | _(placeholder — future feature)_ |
 | `/item/:id` | `pages/ItemPage` | `features/inventory` |
 | `/capture` | _(none — direct)_ | `features/capture` |
 | `/settings` | `pages/SettingsPage` | `features/settings` |
