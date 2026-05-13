@@ -37,7 +37,7 @@ src/
 ├── main.tsx                 # Entry point, mounts App, registers SW
 ├── App.tsx                  # BrowserRouter, 4 routes, QueryClientProvider
 ├── index.css                # Tailwind v4 @theme, @font-face, base styles
-├── db.ts                    # Dexie schema (v16), all types (Item, ItemPhoto, AiRequestMeta), migrations
+├── db.ts                    # Dexie schema (v22), all types (Item, ItemPhoto, AiRequestMeta), migrations
 ├── store.ts                 # Zustand stores: useUserStore, useHomeFiltersStore, useCounterStore
 ├── itemStore.ts             # All IndexedDB CRUD: getItemById, getAllItems, saveItemWithPhoto, etc.
 │
@@ -115,11 +115,11 @@ tests/                       # 18+ Playwright e2e specs + tests/utils/ helpers
 1. **Read:** Component → `useLiveQuery` (dexie-react-hooks) or TanStack Query → `itemStore.ts` → Dexie → IndexedDB
 2. **Write:** Form submit → `saveItemWithPhoto()` in `itemStore.ts` → Dexie transaction (items + itemPhotos tables)
 3. **Capture:** Camera → base64 → `resizeImage()` → `analyzeImage()` (Gemini API) → pending items → user edits → `saveItemWithPhoto()`
-4. **Settings/state:** Zustand `useUserStore` persisted to localStorage (secretKey, language, model, viewMode, theme, sort)
+4. **Settings/state:** Zustand `useUserStore` persisted to localStorage (secretKey, language, model, viewMode, theme, sort, moneyConversionRate)
 
 ### Item structure
 
-All fields are defined in `src/db.ts`. Current DB version: **16**.
+All fields are defined in `src/db.ts`. Current DB version: **22**.
 
 | Field | Type | Notes |
 |-------|------|-------|
@@ -128,14 +128,15 @@ All fields are defined in `src/db.ts`. Current DB version: **16**.
 | `lastEditedTime` | `number` | Unix ms |
 | `name` | `string` | |
 | `description` | `string` | |
+| `longDescription` | `string?` | extended AI-generated text; rarely populated |
 | `category` | `ItemCategory` | normalized via `normalizeItemCategory()` |
 | `tags` | `string[]` | |
 | `color` | `string` | normalized via `normalizeItemColor()` |
 | `material` | `string` | normalized via `normalizeItemMaterial()` |
 | `size` | `ItemSize` | `XS \| S \| M \| L \| XL` |
-| `weight` | `number?` | kg |
-| `orientation` | `ItemOrientation?` | `horizontal \| vertical \| diagonal-forward \| diagonal-backward \| neutral` |
-| `volumeEstimate` | `ItemVolumeEstimate?` | `{ dimensions_cm, compressibility, confidence }` |
+| `weight` | `number` | kg |
+| `orientation` | `ItemOrientation` | `horizontal \| vertical \| diagonal-forward \| diagonal-backward \| neutral` |
+| `volumeEstimate` | `ItemVolumeEstimate` | `{ dimensions_cm, compressibility, confidence }` |
 | `isPresent` | `boolean` | gift / given away |
 | `isDead` | `boolean` | retired from collection (graveyard mode); hidden from normal view |
 | `storedIn` | `string` | id of a container item, or `''` |
@@ -163,7 +164,7 @@ Key files:
 - `src/itemStore.ts` — `createDetectedSnapshot()`: freezes AI values into `item.detected` on save
 
 **AI-detected fields** (Gemini returns these; stored in `item.detected` snapshot):
-`name`, `description`, `category`, `tags`, `color`, `material`, `size`, `weight`, `purchasePrice`, `orientation`, `volumeEstimate`
+`name`, `description`, `longDescription`, `category`, `tags`, `color`, `material`, `size`, `weight`, `orientation`
 
 **User-provided only** (not AI-detected, not in `item.detected`):
 `purchaseDate`, `purchaseDateInput`, `annualUpkeep`, `annualUsageFrequency`, `usageFrequencyInput`, `storedIn`, `isContainer`, `isPresent`
@@ -243,9 +244,22 @@ Key files:
 
 ### Storage
 
-- **IndexedDB (Dexie):** Items, item photos, AI request logs — all local
-- **localStorage (Zustand persist):** User settings (secretKey, language, model, theme, sort, view mode, search query)
-- **No backend, no sync, no auth**
+No backend, no sync, no auth. All data is local to the browser.
+
+**IndexedDB — `SaccusDB` (Dexie, version 22)**
+
+| Table | Key | Indexes | Contents |
+|-------|-----|---------|----------|
+| `items` | `id` | `name`, `creationTime` | All item fields (see Item structure above) |
+| `itemPhotos` | `itemId` | `updatedAt` | Full-resolution base64 photo per item |
+| `ai-requests` | `++id` (auto) | `timestamp`, `type` | Per-request AI usage log (model, tokens, cents) |
+
+**localStorage (Zustand persist)**
+
+| Key | Zustand version | Persisted fields |
+|-----|-----------------|-----------------|
+| `user-storage` | 3 | `language`, `secretKey`, `recognitionModel`, `homeItemViewMode`, `themeMode`, `homeSortCriterion`, `homeSortDirection`, `moneyConversionRate` |
+| `home-filters-storage` | — | `searchQuery` only (`isSearchOpen` and `isGraveyardMode` are ephemeral, reset on reload) |
 
 ---
 
