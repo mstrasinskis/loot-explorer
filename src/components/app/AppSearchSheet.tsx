@@ -10,7 +10,7 @@ import {
   normalizeFilterValue,
   parseSearchQuery,
   preprocessQuery,
-} from '../home/itemList/homeItemListUtils';
+} from '../../features/home/itemList/homeItemListUtils';
 import { ITEM_COLORS, type ItemColor } from '../../itemColor';
 import { ITEM_SIZES, type ItemSize } from '../../itemSize';
 import { ITEM_SIZE_DISPLAY_NAMES } from '../../labelConstants';
@@ -18,8 +18,8 @@ import { ITEM_CATEGORIES, type ItemCategory } from '../../itemCategory';
 import { Drawer, DrawerContent, DrawerTitle } from '../ui/drawer';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { Badge } from '../ui/badge';
-import ColorSwatch from '../item/ColorSwatch';
-import ItemCategoryChip from '../item/ItemCategoryChip';
+import ColorSwatch from '../../features/inventory/ColorSwatch';
+import ItemCategoryChip from '../../features/inventory/ItemCategoryChip';
 import type { Item } from '../../db';
 
 // ── Category suggestion helpers ──────────────────────────────────────────────

@@ -19,48 +19,90 @@ Saccus is a local-first React SPA for tracking personal physical belongings. Use
 
 ## Architecture
 
+### Design approach
+
+Feature-based / Domain-Driven Design. Features own their components, services, and local utils. Domain-layer files (`db.ts`, `store.ts`, `itemStore.ts`, domain value-objects) stay at `src/` root because they are shared cross-cutting foundations — moving them into a single feature would invert the dependency direction.
+
+**Architectural decisions:**
+- `src/features/[name]/index.ts` is the public API of each feature — import from the barrel, not from deep paths, unless inside the same feature.
+- `src/pages/` contains thin route-level components that assemble features and app-shell components.
+- `src/components/` contains only truly generic, reusable UI: `app/` (header/shell), `fields/` (generic form fields), `ui/` (shadcn primitives).
+- Domain files at root (`itemCategory.ts`, `itemColor.ts`, `db.ts`, `store.ts`, etc.) are shared by multiple features and imported directly — they do not belong to any single feature.
+- Features may reference each other's barrels (`../inventory`, `../capture`) when there is a genuine cross-feature dependency.
+
 ### Directory structure
 
 ```
 src/
 ├── main.tsx                 # Entry point, mounts App, registers SW
 ├── App.tsx                  # BrowserRouter, 4 routes, QueryClientProvider
-├── index.css                # Tailwind v4 @theme, @font-face (Inter Variable, Merriweather, clover-dot), base styles
+├── index.css                # Tailwind v4 @theme, @font-face, base styles
 ├── db.ts                    # Dexie schema (v16), all types (Item, ItemPhoto, AiRequestMeta), migrations
-├── store.ts                 # Zustand stores: useUserStore (persisted), useHomeFiltersStore (persisted), useCounterStore
-├── itemStore.ts             # All IndexedDB CRUD: getItemById, getAllItems, saveItemWithPhoto, deleteItemWithPhoto, etc.
+├── store.ts                 # Zustand stores: useUserStore, useHomeFiltersStore, useCounterStore
+├── itemStore.ts             # All IndexedDB CRUD: getItemById, getAllItems, saveItemWithPhoto, etc.
+│
+├── pages/                   # Thin route-level components — assemble features + app shell
+│   ├── HomePage.tsx         # / — scroll detection, camera FAB, assembles HomeItemList
+│   ├── ItemPage.tsx         # /item/:id — wraps ItemDetail with AppHeader/BackLink
+│   ├── SettingsPage.tsx     # /settings — wraps Settings with AppHeader/BackLink
+│   └── (CapturePreview is standalone, no wrapper needed)
+│
+├── features/
+│   ├── capture/             # Photo capture → AI analysis → pending items
+│   │   ├── index.ts         # Public API: CapturePreview (default), PendingItem, capturePreviewUtils
+│   │   ├── CapturePreview.tsx
+│   │   ├── CameraTest.tsx
+│   │   ├── preview/         # CaptureEditorModal, NewItemCard, capturePreviewUtils, types
+│   │   └── services/
+│   │       ├── gemini.ts    # analyzeImage() — Gemini API client
+│   │       └── gemini/      # constants, prompt, schema, types, validation
+│   │
+│   ├── inventory/           # Item viewing, editing, field components
+│   │   ├── index.ts         # Public API: ItemDetail (default), chips, ItemAvatar, ItemFormData
+│   │   ├── ItemDetail.tsx
+│   │   ├── ItemEditorForm.tsx
+│   │   ├── itemFormSchema.ts
+│   │   ├── [30 item field/chip components]
+│   │   └── sections/        # BasicSection*, CostUsageSection*, PhysicalSection*, sectionEditUtils
+│   │
+│   ├── home/                # Inventory list, search/sort, statistics dashboard
+│   │   ├── index.ts         # Public API: HomeItemList (default), SortCriterion, SortDirection
+│   │   ├── HomeItemList.tsx
+│   │   ├── itemList/        # HomeItemCard, HomeItemTable, HomeSearchBar, HomeSortControls,
+│   │   │                    # homeItemListUtils, useIsCompactViewport
+│   │   └── dashboard/       # 31 chart/stat card components
+│   │
+│   └── settings/            # App settings
+│       ├── index.ts         # Public API: Settings (default)
+│       ├── Settings.tsx
+│       ├── [SettingsAiStatsSection, SettingsConfigSection, SettingsDevTools, SettingsStorageSection]
+│       ├── settingsConfigSchema.ts
+│       └── storage/         # storageTransfer.ts (import/export logic)
+│
 ├── components/
 │   ├── app/                 # AppHeader, BackLinkButton, AppDialog, AppSearchSheet
-│   ├── home/                # HomeItemList (root), itemList/ (card/table/sort), filters/, dashboard/ (31 chart files)
-│   ├── item/                # ItemDetail, ItemEditorForm, 30 field/section components
-│   │   └── sections/        # CostUsageSectionFormFields, PhotoSectionFormFields, etc.
-│   ├── capture/             # CapturePreview (photo → AI → pending items)
-│   │   └── preview/         # CaptureEditorModal, NewItemCard, capturePreviewUtils
-│   ├── settings/            # Settings.tsx, SettingsConfigSection, SettingsStorageSection, SettingsAiStatsSection, SettingsDevTools
-│   │   └── storage/         # storageTransfer.ts (import/export logic)
 │   ├── fields/              # Reusable form fields (SelectField, TextField, SliderField, etc.)
 │   └── ui/                  # shadcn/ui primitives — DO NOT MODIFY DIRECTLY
+│
 ├── hooks/                   # useAppDialog, useBackOnEscape, useCamera, useNetworkStatus, useThemeController
-├── services/
-│   └── gemini/              # gemini.ts (analyzeImage), schema.ts, prompt.ts, validation.ts, types.ts, constants.ts
 ├── utils/                   # imageUtils, itemCostUtils, itemDeclutter, itemSameness, itemAgeUtils, formatUtils, aiUtils
 ├── assets/fonts/            # Inter Variable, Merriweather (variable TTF), clover-dot (woff2/woff/ttf)
-└── [domain files]           # itemCategory.ts, itemColor.ts, itemSize.ts, itemOwner.ts, itemPresent.ts,
+└── [domain files]           # itemCategory.ts, itemColor.ts, itemSize.ts, itemPresent.ts,
                              # itemPurchaseDate.ts, itemStorageLocation.ts, usageFrequencyInput.ts,
                              # annualUsageFrequency.ts, aiModels.ts, homeItemViewMode.ts, themeMode.ts,
-                             # constants.ts, labelConstants.ts
+                             # itemOrientation.ts, itemVolumeEstimate.ts, constants.ts, labelConstants.ts
 
 tests/                       # 18+ Playwright e2e specs + tests/utils/ helpers
 ```
 
 ### Routes
 
-| Path | Component | Notes |
-|------|-----------|-------|
-| `/` | HomeItemList | Main dashboard, all view modes |
-| `/item/:id` | ItemDetail | View/edit item, keyboard nav |
-| `/capture` | CapturePreview | Photo → Gemini → save |
-| `/settings` | Settings | Config, storage, AI, dev tools |
+| Path | Page component | Feature rendered |
+|------|---------------|-----------------|
+| `/` | `pages/HomePage` | `features/home` |
+| `/item/:id` | `pages/ItemPage` | `features/inventory` |
+| `/capture` | _(none — direct)_ | `features/capture` |
+| `/settings` | `pages/SettingsPage` | `features/settings` |
 
 ### Data flow
 
@@ -105,12 +147,12 @@ All fields are defined in `src/db.ts`. Current DB version: **16**.
 **Flow:** camera photo → `analyzeImage()` → Gemini API → `GeminiDetectedItem[]` → `buildPendingItems()` → user edits in `CaptureEditorModal` → `saveAll()` → `saveItemWithPhoto()`
 
 Key files:
-- `src/services/gemini/gemini.ts` — `analyzeImage()`: sends resized photo + prompt, parses JSON response, logs detected items to console in dev mode
-- `src/services/gemini/prompt.ts` — `buildGeminiPrompt()`: full system prompt with category list, size definitions, field descriptions
-- `src/services/gemini/schema.ts` — JSON schema passed to Gemini for constrained output
-- `src/services/gemini/validation.ts` — `normalizeGeminiItem()`: validates and cleans raw API response fields
-- `src/services/gemini/types.ts` — `GeminiDetectedItem` interface
-- `src/components/capture/preview/capturePreviewUtils.ts` — `buildPendingItems()`, `toEditingFormData()`, `getNormalizedFormValues()`
+- `src/features/capture/services/gemini.ts` — `analyzeImage()`: sends resized photo + prompt, parses JSON response, logs detected items to console in dev mode
+- `src/features/capture/services/gemini/prompt.ts` — `buildGeminiPrompt()`: full system prompt with category list, size definitions, field descriptions
+- `src/features/capture/services/gemini/schema.ts` — JSON schema passed to Gemini for constrained output
+- `src/features/capture/services/gemini/validation.ts` — `normalizeGeminiItem()`: validates and cleans raw API response fields
+- `src/features/capture/services/gemini/types.ts` — `GeminiDetectedItem` interface
+- `src/features/capture/preview/capturePreviewUtils.ts` — `buildPendingItems()`, `toEditingFormData()`, `getNormalizedFormValues()`
 - `src/itemStore.ts` — `createDetectedSnapshot()`: freezes AI values into `item.detected` on save
 
 **AI-detected fields** (Gemini returns these; stored in `item.detected` snapshot):
@@ -158,13 +200,13 @@ Key files:
 2. **`src/itemStore.ts`:** Add to `createDetectedSnapshot()` if AI-detectable; add to `normalizeItem()` with a normalizer
 3. **Domain file:** Create `src/item<Field>.ts` with normalize function, constants, type
 4. **`src/itemStore.ts`** (`normalizeItem`): call the new normalizer
-5. **Form schema:** `src/components/item/itemFormSchema.ts` — add field + Zod shape
-6. **UI field component:** `src/components/item/` — build field with `onChange(value)` API
+5. **Form schema:** `src/features/inventory/itemFormSchema.ts` — add field + Zod shape
+6. **UI field component:** `src/features/inventory/` — build field with `onChange(value)` API
 7. **`ItemEditorForm.tsx`:** Wire into form
 8. **`CostUsageSectionFormFields.tsx` or relevant section:** Add to draft type + `buildDraft()` + `draftToUpdates()`
-9. **`capturePreviewUtils.ts`:** Add to `getNormalizedFormValues()` and `toEditingFormData()`
-10. **`storageTransfer.ts`:** Add to import/export normalization
-11. **`homeItemListUtils.ts`:** Add to search index if searchable, to sort if sortable
+9. **`capturePreviewUtils.ts`:** `src/features/capture/preview/capturePreviewUtils.ts` — add to `getNormalizedFormValues()` and `toEditingFormData()`
+10. **`storageTransfer.ts`:** `src/features/settings/storage/storageTransfer.ts` — add to import/export normalization
+11. **`homeItemListUtils.ts`:** `src/features/home/itemList/homeItemListUtils.ts` — add to search index if searchable, to sort if sortable
 12. **Tests:** Add Playwright coverage if user-facing
 
 ### Adding a new settings field
@@ -179,7 +221,7 @@ Key files:
 
 ### Gemini API
 
-- **Used for:** Photo recognition (`src/services/gemini/gemini.ts`)
+- **Used for:** Photo recognition (`src/features/capture/services/gemini.ts`)
 - **Model:** Configurable, default `gemini-3.1-flash-lite-preview`; options in `src/aiModels.ts`
 - **Key storage:** `useUserStore.secretKey` → localStorage only, never leaves browser
 - **Cost tracking:** Every request logged to `db['ai-requests']` table with tokens + cents
