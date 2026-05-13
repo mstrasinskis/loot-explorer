@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Copy, Check } from 'lucide-react';
 import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency';
 import type { Item } from '../../../db';
 import { formatItemPurchasePrice } from '../../../itemPresent';
-import { hasVolumeDimensions } from '../../../itemVolumeEstimate';
+import { fmtDim, hasVolumeDimensions } from '../../../itemVolumeEstimate';
 import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
 import ItemAvatar from '../../item/ItemAvatar';
 import PresentIcon from '../../item/PresentIcon';
@@ -26,8 +26,6 @@ const itemVolume = (item: Item) => {
   const { width, height, depth } = item.volumeEstimate.dimensionsCm;
   return width * height * depth;
 };
-
-const fmtDim = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 const formatDimensions = (item: Item): string => {
   if (!hasVolumeDimensions(item.volumeEstimate)) return '—';
@@ -104,13 +102,22 @@ function SortableHead({ sortKey, current, dir, onSort, children, className }: So
 
 function CopyCell({ item }: { item: Item }) {
   const [copied, setCopied] = React.useState(false);
+  const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  React.useEffect(
+    () => () => {
+      if (timerRef.current !== null) clearTimeout(timerRef.current);
+    },
+    [],
+  );
 
   const handleCopy = (e: React.MouseEvent) => {
     e.stopPropagation();
     const { thumbnail: _thumbnail, ...fields } = item;
     void navigator.clipboard.writeText(JSON.stringify(fields, null, 2)).then(() => {
       setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
+      if (timerRef.current !== null) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setCopied(false), 1500);
     });
   };
 
@@ -153,7 +160,10 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
     }
   };
 
-  const sortedItems = sortKey ? sortItems(items, costPerUseById, sortKey, sortDir) : items;
+  const sortedItems = React.useMemo(
+    () => (sortKey ? sortItems(items, costPerUseById, sortKey, sortDir) : items),
+    [items, costPerUseById, sortKey, sortDir],
+  );
 
   return (
     <Table>

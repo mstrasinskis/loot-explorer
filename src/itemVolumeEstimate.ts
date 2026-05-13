@@ -19,6 +19,8 @@ export const VOLUME_COMPRESSIBILITY_OPTIONS: ReadonlyArray<{
   { value: 'high', label: 'Highly compressible (clothing, bedding)' },
 ];
 
+export const fmtDim = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+
 export const hasVolumeDimensions = (ve: ItemVolumeEstimate): boolean => {
   const { width, height, depth } = ve.dimensionsCm;
   return width > 0 && height > 0 && depth > 0;

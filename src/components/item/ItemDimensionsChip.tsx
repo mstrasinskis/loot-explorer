@@ -1,7 +1,7 @@
 import type React from 'react';
 import { RulerDimensionLine } from 'lucide-react';
 import { Badge } from '../ui/badge';
-import { hasVolumeDimensions, type ItemVolumeEstimate } from '../../itemVolumeEstimate';
+import { fmtDim, hasVolumeDimensions, type ItemVolumeEstimate } from '../../itemVolumeEstimate';
 
 type ChipSize = 'default' | 'lg' | 'xl';
 
@@ -10,8 +10,6 @@ const sizeClass: Record<ChipSize, string> = {
   lg: 'h-auto max-w-full gap-1.5 px-2.5 py-1.5 text-xs font-semibold [&>svg]:size-3.5!',
   xl: 'h-auto max-w-full gap-2 px-3 py-2 text-sm font-semibold [&>svg]:size-4!',
 };
-
-const fmtDim = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 type ItemDimensionsChipProps = {
   volumeEstimate: ItemVolumeEstimate;
