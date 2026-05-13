@@ -7,6 +7,7 @@ import { isItemSize } from '../../../itemSize';
 import type { ItemSize } from '../../../itemSize';
 import ItemAvatar from '../../inventory/ItemAvatar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../../components/ui/tooltip';
+import { routes } from '../../../routes';
 
 const AREA_W = 300;
 const AREA_H = 290;
@@ -228,7 +229,7 @@ const ItemTopOrbitsCompactCard: React.FC<ItemTopOrbitsCompactCardProps> = ({
                             <button
                               type="button"
                               className="cursor-pointer rounded-full"
-                              onClick={() => navigate(`/inventory/item/${item.id}`)}
+                              onClick={() => navigate(routes.inventoryItem(item.id))}
                             >
                               <ItemAvatar
                                 item={item}

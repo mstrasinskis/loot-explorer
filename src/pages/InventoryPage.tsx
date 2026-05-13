@@ -8,6 +8,7 @@ import { useCamera } from '../hooks/useCamera';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
 import { fileToDataUrl, resizeImage } from '../utils/imageUtils';
 import { Button } from '../components/ui/button';
+import { routes } from '../routes';
 
 const TOP_OFFSET_TO_SHOW_CONTROLS = 24;
 const SCROLL_TOP_BUTTON_THRESHOLD = 320;
@@ -53,7 +54,7 @@ export default function InventoryPage() {
 
       const sourcePhoto = await fileToDataUrl(file);
       const photoPreview = await resizeImage(sourcePhoto);
-      navigate('/inventory/capture', { state: { photoPreview, sourcePhoto } });
+      navigate(routes.inventoryCapture, { state: { photoPreview, sourcePhoto } });
     } catch (err) {
       console.error('Capture start error:', err);
       void showAlert({

@@ -1,24 +1,25 @@
 import { Link } from 'react-router-dom';
 import { Package, ScrollText, Sparkles } from 'lucide-react';
 import AppHeader from '../components/app/AppHeader';
+import { routes } from '../routes';
 
 const SECTIONS = [
   {
-    to: '/inventory',
+    to: routes.inventory,
     icon: Package,
     label: 'Inventory',
     description: 'Track and manage your physical belongings',
     testId: 'home-nav-inventory',
   },
   {
-    to: '/quests',
+    to: routes.quests,
     icon: ScrollText,
     label: 'Quests',
     description: 'Coming soon',
     testId: 'home-nav-quests',
   },
   {
-    to: '/skills',
+    to: routes.skills,
     icon: Sparkles,
     label: 'Skills',
     description: 'Coming soon',

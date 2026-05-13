@@ -32,6 +32,7 @@ import {
 import { rotateOrientation } from '../../itemOrientation';
 import type { CaptureLocationState, PendingItem, SimilarExistingItem } from './preview/types';
 import { Button } from '../../components/ui/button';
+import { routes } from '../../routes';
 
 const CapturePreview: React.FC = () => {
   const navigate = useNavigate();
@@ -297,7 +298,7 @@ const CapturePreview: React.FC = () => {
           item.croppedPhoto,
         );
       }
-      navigate('/inventory');
+      navigate(routes.inventory);
     } catch (error) {
       console.error('Save error:', error);
       void showAlert({
@@ -319,7 +320,7 @@ const CapturePreview: React.FC = () => {
           onOpenCamera={() => {
             void handleManualCapture();
           }}
-          onCancel={() => navigate('/inventory')}
+          onCancel={() => navigate(routes.inventory)}
         />
         {dialogNode}
       </>
@@ -342,7 +343,7 @@ const CapturePreview: React.FC = () => {
           <h2 className="theme-heading text-xl md:text-4xl font-bold tracking-tight">
             Capture New Items
           </h2>
-          <Button variant="secondary" onClick={() => navigate('/inventory')} className="absolute right-0">
+          <Button variant="secondary" onClick={() => navigate(routes.inventory)} className="absolute right-0">
             Cancel
           </Button>
         </div>

@@ -5,6 +5,7 @@ import { useCamera } from '../../hooks/useCamera';
 import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { Button } from '../../components/ui/button';
+import { routes } from '../../routes';
 
 const CameraTest: React.FC = () => {
   const navigate = useNavigate();
@@ -22,7 +23,7 @@ const CameraTest: React.FC = () => {
       if (file) {
         const sourcePhoto = await fileToDataUrl(file);
         const photoPreview = await resizeImage(sourcePhoto);
-        navigate('/inventory/capture', { state: { photoPreview, sourcePhoto } });
+        navigate(routes.inventoryCapture, { state: { photoPreview, sourcePhoto } });
       }
     } catch (err) {
       console.error('Capture start error:', err);

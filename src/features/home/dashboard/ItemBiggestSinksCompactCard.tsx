@@ -4,6 +4,7 @@ import type { Item } from '../../../db';
 import { normalizeAnnualUpkeep, calculateMonthsOwned } from '../../../utils/itemCostUtils';
 import ItemAvatar from '../../inventory/ItemAvatar';
 import { DashboardLabel } from './DashboardText';
+import { routes } from '../../../routes';
 
 const TOP_N = 3;
 
@@ -49,7 +50,7 @@ const ItemBiggestSinksCompactCard: React.FC<ItemBiggestSinksCompactCardProps> = 
             type="button"
             key={item.id}
             className="flex items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-accent"
-            onClick={() => navigate(`/inventory/item/${item.id}`)}
+            onClick={() => navigate(routes.inventoryItem(item.id))}
           >
             <ItemAvatar item={item} photo={photoByItemId.get(item.id)} />
             <div className="flex min-w-0 flex-1 flex-col">

@@ -5,6 +5,7 @@ import type { Item } from '../../../db';
 import { normalizeAnnualUpkeep, calculateMonthsOwned } from '../../../utils/itemCostUtils';
 import { ChartContainer, ChartTooltip, type ChartConfig } from '../../../components/ui/chart';
 import { DashboardLabel } from './DashboardText';
+import { routes } from '../../../routes';
 
 const AVATAR_R = 12;
 const BAR_COLOR = 'hsl(var(--foreground))';
@@ -144,7 +145,7 @@ const ItemBiggestSinksCard: React.FC<ItemBiggestSinksCardProps> = ({ items, phot
             dataKey="totalSpent"
             radius={[4, 4, 0, 0]}
             cursor="pointer"
-            onClick={(data: SinkEntry) => navigate(`/inventory/item/${data.id}`)}
+            onClick={(data: SinkEntry) => navigate(routes.inventoryItem(data.id))}
           >
             {chartData.map((entry) => (
               <Cell key={entry.id} fill={BAR_COLOR} />

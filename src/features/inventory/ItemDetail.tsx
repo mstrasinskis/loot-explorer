@@ -37,6 +37,7 @@ import CostUsageSectionDialog from './sections/CostUsageSectionDialog';
 import PhysicalSectionDialog from './sections/PhysicalSectionDialog';
 import PhotoEditDialog from './PhotoEditDialog';
 import { rotateOrientation } from '../../itemOrientation';
+import { routes } from '../../routes';
 
 type SectionId = 'basic' | 'cost' | 'physical';
 type ItemNavigationDirection = 'prev' | 'next';
@@ -155,7 +156,7 @@ const ItemDetail: React.FC = () => {
       };
       const navigateToTargetItem = () => {
         setPreloadedItemDetail(nextPreloadedItemDetail);
-        navigate(`/inventory/item/${targetId}`);
+        navigate(routes.inventoryItem(targetId));
       };
 
       document.documentElement.dataset.itemNavDirection = direction;
@@ -241,7 +242,7 @@ const ItemDetail: React.FC = () => {
     });
     if (!shouldDelete) return;
     await deleteItemWithPhoto(id || '');
-    navigate('/inventory');
+    navigate(routes.inventory);
   };
 
   if (item === undefined || itemPhoto === undefined) {

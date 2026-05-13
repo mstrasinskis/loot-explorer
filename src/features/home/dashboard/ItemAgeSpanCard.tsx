@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import type { Item } from '../../../db';
 import ItemAvatar from '../../inventory/ItemAvatar';
 import { DashboardLabel } from './DashboardText';
+import { routes } from '../../../routes';
 
 type ItemAgeSpanCardProps = {
   items: Item[];
@@ -49,7 +50,7 @@ const ItemAgeSpanCard: React.FC<ItemAgeSpanCardProps> = ({ items, photoByItemId 
         <button
           type="button"
           className="cursor-pointer shrink-0 rounded-full transition-opacity hover:opacity-80"
-          onClick={() => navigate(`/inventory/item/${oldest.id}`)}
+          onClick={() => navigate(routes.inventoryItem(oldest.id))}
         >
           <ItemAvatar item={oldest} photo={photoByItemId?.get(oldest.id)} size="lg" />
         </button>
@@ -66,7 +67,7 @@ const ItemAgeSpanCard: React.FC<ItemAgeSpanCardProps> = ({ items, photoByItemId 
         <button
           type="button"
           className="cursor-pointer shrink-0 rounded-full transition-opacity hover:opacity-80"
-          onClick={() => navigate(`/inventory/item/${newest.id}`)}
+          onClick={() => navigate(routes.inventoryItem(newest.id))}
         >
           <ItemAvatar item={newest} photo={photoByItemId?.get(newest.id)} size="lg" />
         </button>

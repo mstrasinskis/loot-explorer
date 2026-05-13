@@ -5,6 +5,7 @@ import type { Item } from '../../../db';
 import { calculateDeclutterScores } from '../../../utils/itemDeclutter';
 import ItemAvatar from '../../inventory/ItemAvatar';
 import { DashboardLabel } from './DashboardText';
+import { routes } from '../../../routes';
 
 const TOP_N = 9;
 const NAME_MAX = 18;
@@ -53,7 +54,7 @@ const ItemDeclutterCard: React.FC<ItemDeclutterCardProps> = ({ items, photoByIte
         <button
           type="button"
           className="cursor-pointer shrink-0 rounded-full transition-opacity hover:opacity-80"
-          onClick={() => navigate(`/inventory/item/${item.id}`)}
+          onClick={() => navigate(routes.inventoryItem(item.id))}
         >
           <ItemAvatar item={item} photo={photoByItemId.get(item.id)} size="lg" />
         </button>

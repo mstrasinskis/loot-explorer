@@ -7,6 +7,7 @@ import ItemAvatar from '../../inventory/ItemAvatar';
 import { AvatarGroup, AvatarGroupCount } from '../../../components/ui/avatar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../../components/ui/tooltip';
 import { DashboardLabel } from './DashboardText';
+import { routes } from '../../../routes';
 
 const SIMILARITY_THRESHOLD = 0.7;
 const MAX_ITEMS_PER_GROUP = 25;
@@ -74,7 +75,7 @@ const ItemSimilarityCard: React.FC<ItemSimilarityCardProps> = ({ items, photoByI
                   <button
                     type="button"
                     className="cursor-pointer rounded-full transition-opacity hover:opacity-80"
-                    onClick={() => navigate(`/inventory/item/${item.id}`)}
+                    onClick={() => navigate(routes.inventoryItem(item.id))}
                   >
                     <ItemAvatar item={item} photo={photoByItemId.get(item.id)} size="lg" />
                   </button>

@@ -10,6 +10,7 @@ import {
 import { Shovel } from 'lucide-react';
 import { useHomeFiltersStore, useUserStore } from '../../store';
 import type { ThemeMode } from '../../themeMode';
+import { routes } from '../../routes';
 import { Button } from '../ui/button';
 import { Toggle } from '../ui/toggle';
 import AppSearchSheet from './AppSearchSheet';
@@ -59,7 +60,7 @@ const AppHeader: React.FC = () => {
         )}
         <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-8">
           <Link
-            to="/"
+            to={routes.home}
             className={
               isGraveyardMode
                 ? 'text-2xl font-black tracking-tight text-[#D4A574] md:text-3xl'
@@ -103,7 +104,7 @@ const AppHeader: React.FC = () => {
             <Button asChild variant="outline" size="icon">
               <Link
                 data-test-id="settings-link"
-                to="/settings"
+                to={routes.settings}
                 title="Settings"
                 aria-label="Settings"
               >

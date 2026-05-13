@@ -27,6 +27,7 @@ import {
   getVisibleItemsLabel,
   parseSearchQuery,
 } from './itemList/homeItemListUtils';
+import { routes } from '../../routes';
 
 const HomeItemList: React.FC = () => {
   const navigate = useNavigate();
@@ -260,7 +261,7 @@ const HomeItemList: React.FC = () => {
             items={searchFilteredItems}
             photoByItemId={photoByItemId}
             costPerUseById={costPerUseById}
-            onOpen={(id) => navigate(`/inventory/item/${id}`)}
+            onOpen={(id) => navigate(routes.inventoryItem(id))}
           />
         ) : resolvedHomeItemViewMode === 'dashboard' ? (
           <HomeDashboard
@@ -284,7 +285,7 @@ const HomeItemList: React.FC = () => {
                 isCompactHomeView={isCompactHomeView}
                 monthlyOwnershipCost={monthlyCostById.get(item.id) ?? 0}
                 costPerUse={costPerUseById.get(item.id) ?? 0}
-                onOpen={(id) => navigate(`/inventory/item/${id}`)}
+                onOpen={(id) => navigate(routes.inventoryItem(id))}
                 onDelete={(id) => {
                   void confirmDeleteItem(id);
                 }}

@@ -21,6 +21,7 @@ import { Badge } from '../ui/badge';
 import ColorSwatch from '../../features/inventory/ColorSwatch';
 import ItemCategoryChip from '../../features/inventory/ItemCategoryChip';
 import type { Item } from '../../db';
+import { routes } from '../../routes';
 
 // ── Category suggestion helpers ──────────────────────────────────────────────
 const SORTED_CATEGORY_KEYS: ItemCategory[] = [...ITEM_CATEGORIES]
@@ -363,11 +364,11 @@ const AppSearchSheet: React.FC<AppSearchSheetProps> = ({ open, onClose }) => {
         case 'all': {
           const isAllQuery = normalizeFilterValue(query.trim()) === 'all';
           setSearchQuery(isAllQuery ? '' : query.trim());
-          navigate('/inventory');
+          navigate(routes.inventory);
           break;
         }
         case 'item':
-          navigate(`/inventory/item/${suggestion.item.id}`);
+          navigate(routes.inventoryItem(suggestion.item.id));
           break;
         default:
           return;

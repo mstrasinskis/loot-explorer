@@ -8,6 +8,7 @@ import { getItemVolumeLiters } from '../../../utils/itemVolume';
 import { normalizeItemColor, ITEM_COLOR_HEX } from '../../../itemColor';
 import ItemAvatar from '../../inventory/ItemAvatar';
 import { DashboardLabel } from './DashboardText';
+import { routes } from '../../../routes';
 
 const FALLBACK_WIDTH = 620;
 const FALLBACK_HEIGHT = 280;
@@ -110,9 +111,9 @@ const ItemTreemapCard: React.FC<ItemTreemapCardProps> = ({ items, photoByItemId 
                     role="button"
                     tabIndex={0}
                     style={{ cursor: 'pointer' }}
-                    onClick={() => navigate(`/inventory/item/${d.item.id}`)}
+                    onClick={() => navigate(routes.inventoryItem(d.item.id))}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') navigate(`/inventory/item/${d.item.id}`);
+                      if (e.key === 'Enter' || e.key === ' ') navigate(routes.inventoryItem(d.item.id));
                     }}
                     onMouseEnter={(e) => {
                       const cardRect = cardRef.current?.getBoundingClientRect();
