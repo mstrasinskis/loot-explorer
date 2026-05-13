@@ -6,7 +6,12 @@ import type { Item } from '../../../db';
 import { isItemSize } from '../../../itemSize';
 import type { ItemSize } from '../../../itemSize';
 import ItemAvatar from '../../inventory/ItemAvatar';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../../components/ui/tooltip';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '../../../components/ui/tooltip';
 import { routes } from '../../../routes';
 
 const AREA_W = 300;

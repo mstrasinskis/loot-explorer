@@ -8,7 +8,14 @@ import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
 import ItemAvatar from '../../inventory/ItemAvatar';
 import PresentIcon from '../../inventory/PresentIcon';
 import ItemCategoryChip from '../../inventory/ItemCategoryChip';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../../components/ui/table';
 import { formatItemAge } from './homeItemListUtils';
 
 type SortKey =

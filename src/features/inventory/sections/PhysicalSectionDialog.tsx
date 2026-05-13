@@ -3,7 +3,13 @@ import type { Item } from '../../../db';
 import { saveItemWithPhoto } from '../../../itemStore';
 import { useAppDialog } from '../../../hooks/useAppDialog';
 import { Button } from '../../../components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../../../components/ui/dialog';
 import PhysicalSectionFormFields, {
   buildPhysicalDraft,
   physicalDraftToUpdates,

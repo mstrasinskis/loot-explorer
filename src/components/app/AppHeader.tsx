@@ -15,6 +15,8 @@ import { Button } from '../ui/button';
 import { Toggle } from '../ui/toggle';
 import AppSearchSheet from './AppSearchSheet';
 
+const GRAVEYARD_BG_SHOVEL_KEYS = Array.from({ length: 14 }, (_, i) => i);
+
 const THEME_MODE_ORDER: ThemeMode[] = ['system', 'light', 'dark'];
 const THEME_MODE_LABEL: Record<ThemeMode, string> = {
   system: 'System',
@@ -53,8 +55,8 @@ const AppHeader: React.FC = () => {
             className="pointer-events-none absolute inset-0 flex items-center justify-around opacity-[0.07]"
             aria-hidden="true"
           >
-            {Array.from({ length: 14 }).map((_, i) => (
-              <Shovel key={i} className="-rotate-45 h-8 w-8 text-amber-100" />
+            {GRAVEYARD_BG_SHOVEL_KEYS.map((n) => (
+              <Shovel key={n} className="-rotate-45 h-8 w-8 text-amber-100" />
             ))}
           </div>
         )}

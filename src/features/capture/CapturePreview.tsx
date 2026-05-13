@@ -343,7 +343,11 @@ const CapturePreview: React.FC = () => {
           <h2 className="theme-heading text-xl md:text-4xl font-bold tracking-tight">
             Capture New Items
           </h2>
-          <Button variant="secondary" onClick={() => navigate(routes.inventory)} className="absolute right-0">
+          <Button
+            variant="secondary"
+            onClick={() => navigate(routes.inventory)}
+            className="absolute right-0"
+          >
             Cancel
           </Button>
         </div>

@@ -2,7 +2,13 @@ import type React from 'react';
 import { FieldShell } from '../../components/fields/FieldShell';
 import { getDescribedBy } from '../../components/fields/fieldShared';
 import type { FieldBaseProps } from '../../components/fields/types';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/ui/select';
 import { ITEM_MATERIALS, type ItemMaterial } from './itemFormSchema';
 import ItemMaterialIcon from './ItemMaterialIcon';
 
