@@ -1,4 +1,7 @@
 import React from 'react';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import type { Item } from '../../../db';
 import { normalizeItemCategory, type ItemCategory } from '../../../itemCategory';
 import { CATEGORY_SELECT_OPTIONS_WITH_ICONS } from '../ItemCategoryChip';
@@ -15,6 +18,20 @@ import {
   DialogTitle,
 } from '../../../components/ui/dialog';
 
+const basicSectionSchema = z.object({
+  name: z.string().min(1, 'Name is required'),
+  description: z.string(),
+  category: z.custom<ItemCategory>(),
+});
+
+type BasicSectionFormValues = z.infer<typeof basicSectionSchema>;
+
+const buildDefaultValues = (item: Item): BasicSectionFormValues => ({
+  name: item.name,
+  description: item.description ?? '',
+  category: normalizeItemCategory(item.category),
+});
+
 type BasicSectionDialogProps = {
   open: boolean;
   onClose: () => void;
@@ -22,18 +39,6 @@ type BasicSectionDialogProps = {
   photo: string;
   onSave?: (item: Item, photo: string) => Promise<void>;
 };
-
-type Draft = {
-  name: string;
-  description: string;
-  category: ItemCategory;
-};
-
-const buildDraft = (item: Item): Draft => ({
-  name: item.name,
-  description: item.description ?? '',
-  category: normalizeItemCategory(item.category),
-});
 
 const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({
   open,
@@ -43,24 +48,23 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({
   onSave,
 }) => {
   const { dialogNode, showAlert } = useAppDialog();
-  const [draft, setDraft] = React.useState<Draft>(() => buildDraft(item));
-  const [isSaving, setIsSaving] = React.useState(false);
-  const initialDraft = React.useMemo(() => buildDraft(item), [item]);
-  const hasChanges = JSON.stringify(draft) !== JSON.stringify(initialDraft);
+
+  const form = useForm<BasicSectionFormValues>({
+    resolver: zodResolver(basicSectionSchema),
+    defaultValues: buildDefaultValues(item),
+  });
 
   React.useEffect(() => {
-    if (open) setDraft(buildDraft(item));
-  }, [open, item]);
+    if (open) form.reset(buildDefaultValues(item));
+  }, [open, item]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onSubmit = form.handleSubmit(async (values) => {
     try {
-      setIsSaving(true);
-      const updatedItem = {
+      const updatedItem: Item = {
         ...item,
-        name: draft.name,
-        description: draft.description.trim(),
-        category: draft.category,
+        name: values.name,
+        description: values.description.trim(),
+        category: values.category,
       };
       await (onSave ? onSave(updatedItem, photo) : saveItemWithPhoto(updatedItem, photo));
       onClose();
@@ -71,18 +75,13 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({
         message: 'The item could not be updated. Please try again.',
         variant: 'danger',
       });
-    } finally {
-      setIsSaving(false);
     }
-  };
+  });
+
+  const { isSubmitting, isDirty } = form.formState;
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-    >
+    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogContent
         aria-describedby={undefined}
         data-test-id="item-basic-edit-dialog"
@@ -91,42 +90,64 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({
         <DialogHeader>
           <DialogTitle>Edit basic info</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSave}>
+        <form onSubmit={onSubmit}>
           <div className="max-h-[60vh] overflow-y-auto">
             <div className="flex flex-col gap-6 px-1 py-2">
-              <TextField
-                label="Item Name"
-                type="text"
-                required
-                value={draft.name}
-                onChange={(name) => setDraft((d) => ({ ...d, name }))}
-                testId="item-basic-edit-name-input"
+              <Controller
+                control={form.control}
+                name="name"
+                render={({ field, fieldState }) => (
+                  <TextField
+                    label="Item Name"
+                    type="text"
+                    required
+                    value={field.value}
+                    onChange={(v) => field.onChange(v)}
+                    onBlur={field.onBlur}
+                    invalid={!!fieldState.error}
+                    errorMessage={fieldState.error?.message}
+                    testId="item-basic-edit-name-input"
+                  />
+                )}
               />
-              <TextField
-                label="Description"
-                value={draft.description}
-                onChange={(description) => setDraft((d) => ({ ...d, description }))}
-                testId="item-basic-edit-description-input"
-                multiline
-                rows={4}
+              <Controller
+                control={form.control}
+                name="description"
+                render={({ field }) => (
+                  <TextField
+                    label="Description"
+                    value={field.value}
+                    onChange={(v) => field.onChange(v)}
+                    onBlur={field.onBlur}
+                    testId="item-basic-edit-description-input"
+                    multiline
+                    rows={4}
+                  />
+                )}
               />
-              <SelectField
-                label="Category"
-                value={draft.category}
-                onChange={(category) => setDraft((d) => ({ ...d, category }))}
-                options={CATEGORY_SELECT_OPTIONS_WITH_ICONS}
-                testId="item-basic-edit-category-select"
+              <Controller
+                control={form.control}
+                name="category"
+                render={({ field }) => (
+                  <SelectField
+                    label="Category"
+                    value={field.value}
+                    onChange={(v) => field.onChange(v)}
+                    options={CATEGORY_SELECT_OPTIONS_WITH_ICONS}
+                    testId="item-basic-edit-category-select"
+                  />
+                )}
               />
             </div>
           </div>
           <DialogFooter className="mt-4">
-            <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
               Cancel
             </Button>
             <Button
               type="submit"
               data-test-id="item-basic-edit-save-button"
-              disabled={isSaving || !hasChanges}
+              disabled={isSubmitting || !isDirty}
             >
               Save
             </Button>
