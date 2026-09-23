@@ -1,5 +1,5 @@
 import { OpenRouter } from '@openrouter/sdk';
-import { DEFAULT_RECOGNITION_MODEL } from '../../../aiModels';
+import { DEFAULT_RECOGNITION_MODEL, supportsRecognitionTemperature } from '../../../aiModels';
 import { db } from '../../../db';
 import { useUserStore } from '../../../store';
 import {
@@ -89,7 +89,7 @@ export const analyzeImage = async (base64Image: string): Promise<RecognitionResp
             schema: RECOGNITION_RESPONSE_JSON_SCHEMA,
           },
         },
-        temperature: 0.1,
+        ...(supportsRecognitionTemperature(selectedModel) ? { temperature: 0 } : {}),
       },
     });
 

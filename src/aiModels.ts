@@ -41,6 +41,29 @@ export const RECOGNITION_MODELS = RECOGNITION_MODEL_IDS.map((model) => ({
 
 const recognitionModelIds = new Set<string>(RECOGNITION_MODEL_IDS);
 
+const recognitionModelsWithTemperature = new Set<RecognitionModel>([
+  'deepseek/deepseek-v4.1-flash',
+  'google/gemini-3.8-flash',
+  'google/gemini-3.7-flash',
+  'google/gemini-3.5-flash-lite',
+  'x-ai/grok-4.5',
+  'google/gemini-3.1-flash-image',
+  'google/gemma-4-31b-it',
+  'anthropic/claude-haiku-4.5',
+  'google/gemini-2.5-flash-image',
+  'google/gemini-2.5-flash-lite',
+  'google/gemini-2.5-flash',
+  'openai/gpt-4.1-mini',
+  'openai/gpt-4.1-nano',
+  'openai/gpt-4o-2024-11-20',
+  'openai/gpt-4o-mini',
+  'openai/gpt-4o',
+]);
+
 export const isRecognitionModel = (value: unknown): value is RecognitionModel => {
   return typeof value === 'string' && recognitionModelIds.has(value);
+};
+
+export const supportsRecognitionTemperature = (model: RecognitionModel): boolean => {
+  return recognitionModelsWithTemperature.has(model);
 };
