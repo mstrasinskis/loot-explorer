@@ -50,7 +50,8 @@ After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, becau
 - [ADR-0001](adr/0001-monorepo-layout.md): monorepo with `frontend/` and `backend/`
 - [ADR-0002](adr/0002-recognition-on-backend.md): recognition runs on the backend with a server-owned OpenRouter key
 - [ADR-0003](adr/0003-single-recognition-model.md): a single recognition model, chosen by evaluation
-- [ADR-0004](adr/0004-agents-md.md): `AGENTS.md` is the single source of agent instructions
+- [ADR-0004](adr/0004-agents-md.md): `AGENTS.md` is the single source of agent instructions (superseded by ADR-0010)
 - [ADR-0005](adr/0005-langchain-without-langgraph.md): LangChain for search and the assistant, with LangGraph only inside LangChain
 - [ADR-0006](adr/0006-token-accounts.md): accounts are anonymous tokens with no personal data
 - [ADR-0007](adr/0007-postgres-pgvector.md): Postgres with pgvector for the catalog and search, reachable only from the backend
+- [ADR-0010](adr/0010-agents-md-files.md): agent instructions live in `AGENTS.md` files, as many as the code needs

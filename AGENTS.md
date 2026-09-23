@@ -1,6 +1,6 @@
 # AGENTS.md — Saccus
 
-Instructions for coding agents working in this repository. This is the only instruction file: `CLAUDE.md` imports it, and `.gemini/settings.json` points Gemini CLI to it. Edit this file, never the shims.
+Instructions for coding agents working in this repository. Agent instructions live in `AGENTS.md` files, as many as the code needs ([ADR-0010](docs/adr/0010-agents-md-files.md)). This root file holds the rules for the whole repository. Each `AGENTS.md` has a `CLAUDE.md` shim that only imports it, and `.gemini/settings.json` points Gemini CLI to these files. Edit the `AGENTS.md` files, never the shims.
 
 ## Project
 

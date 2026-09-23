@@ -9,7 +9,7 @@
 | [course.md](course.md) | Course requirements, where the plan covers them, deliberate deviations | A sprint's requirements arrive or change |
 | [prd.md](prd.md) | Original product requirements (partly superseded; see the notes inside) | Rarely |
 
-Agent instructions live in [`AGENTS.md`](../AGENTS.md) at the repository root.
+Agent instructions live in `AGENTS.md` files, starting with [the one at the repository root](../AGENTS.md) ([ADR-0010](adr/0010-agents-md-files.md)).
 
 ## Conventions
 
