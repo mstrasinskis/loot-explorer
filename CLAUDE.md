@@ -256,7 +256,7 @@ No backend, no sync, no auth. All data is local to the browser.
 
 | Key | Zustand version | Persisted fields |
 |-----|-----------------|-----------------|
-| `user-storage` | 7 | `openRouterApiKey`, `recognitionModel`, `homeItemViewMode`, `homeSortCriterion`, `homeSortDirection`, `moneyConversionRate` |
+| `user-storage` | 8 | `openRouterApiKey`, `recognitionModel`, `homeItemViewMode`, `homeSortCriterion`, `homeSortDirection`, `moneyConversionRate` |
 
 ---
 

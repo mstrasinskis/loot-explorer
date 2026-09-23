@@ -42,7 +42,7 @@ export const useUserStore = create<UserState>()(
     }),
     {
       name: 'user-storage',
-      version: 7,
+      version: 8,
       storage: createJSONStorage(() => localStorage),
       migrate: (persistedState) => {
         const state = {
