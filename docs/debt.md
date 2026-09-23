@@ -1,0 +1,56 @@
+# Debt
+
+This file lists provisional decisions and known gaps that must not be forgotten. Each entry says what it blocks and how to resolve it.
+
+- Add an entry when a decision is taken provisionally, or when a known gap is accepted for now.
+- When an entry is resolved, record the outcome where it belongs, usually in an ADR or a stage plan, and delete the entry.
+- Stage 6 cannot finish while an entry blocks the release.
+
+| Entry | Blocks |
+|-------|--------|
+| [Privacy and legal terms (D3)](#privacy-and-legal-terms-d3) | The release: any deployment beyond the author's machine |
+| [Weather data for commercial use](#weather-data-for-commercial-use) | Any commercial use |
+| [Provisional embedding model (D4)](#provisional-embedding-model-d4) | Nothing. Revisit it with the chat model (D6). |
+
+## Privacy and legal terms (D3)
+
+- **Blocks:** the release. Nothing is deployed beyond the author's machine until this entry is resolved. That covers the Stage 3b limits for a non-local deployment and the Stage 6 deployment.
+- **Why it is open:**
+  - The PRD kept all data in the browser "to avoid legal issues".
+  - From Stage 3a the server stores catalogs and their photos ([ADR-0008](adr/0008-server-catalog.md)).
+  - Token accounts hold no names or emails, but the data is pseudonymous rather than anonymous ([ADR-0006](adr/0006-token-accounts.md)).
+- **To resolve:** write an ADR that covers:
+  - what is stored, and for how long
+  - how deletion works, including in backups
+  - who operates the service, and where the data and its backups live
+  - which third parties receive data: OpenRouter and the model providers behind it, and Open-Meteo ([ADR-0009](adr/0009-open-meteo-weather.md))
+- **Until then:** demos use synthetic data only.
+
+## Weather data for commercial use
+
+- **Blocks:** any commercial use of Saccus, such as subscriptions, ads or a paid offering.
+- **Why:** Open-Meteo's free API is for non-commercial use only ([ADR-0009](adr/0009-open-meteo-weather.md)).
+- **To resolve:** before any commercial use, a new ADR switches to one of these:
+  - a paid Open-Meteo plan. Its API key follows the rules for secrets in `AGENTS.md`.
+  - a self-hosted Open-Meteo server, which is licensed under AGPLv3
+  - another provider
+
+## Provisional embedding model (D4)
+
+- **Blocks:** nothing. The author wants to revisit it together with the chat model (D6 in the [roadmap](roadmap.md)).
+- **Decision for now:** `voyageai/voyage-4-lite` through OpenRouter, chosen on 2026-09-24 without an evaluation.
+  - OpenRouter listed it at $0.02 per million input tokens. It was released in July 2026.
+  - It supports 2048, 1024, 512 and 256 dimensions. OpenRouter lists no request parameters for it, so the model's default dimension applies.
+  - The first Stage 4 call confirms that dimension, which fixes the `vector(n)` column. Above 2,000 dimensions, an HNSW index would need `halfvec` ([ADR-0007](adr/0007-postgres-pgvector.md)).
+- **Why it is debt:**
+  - The choice was not measured.
+  - It is not the most common default either. That default is `openai/text-embedding-3-small`, which costs the same, has 1536 dimensions and is older.
+- **To resolve:**
+  - Run the Stage 4 eval with `voyageai/voyage-4-lite`, with `openai/text-embedding-3-small` as the common baseline and optionally with one stronger model.
+  - Compare search recall and MRR per query class, knowledge-base recall, and the duplicate check's precision and recall.
+  - Record the choice in the Stage 4 plan.
+- **Cost of a switch:**
+  - a migration changes the column's dimension
+  - every item and knowledge-base chunk is embedded again
+  - the duplicate threshold is calibrated again
+- **Worth trying:** a multimodal model, such as `google/gemini-embedding-2`, can embed photos as well as text. That might help the duplicate check tell similar items apart.

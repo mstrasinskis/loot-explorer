@@ -20,6 +20,7 @@ Until Stage 1 lands, the facts below describe the code as it is today.
 | [docs/plans/](docs/plans/) | One plan per stage. Work on a stage follows its plan. |
 | [docs/adr/](docs/adr/) | Accepted decisions. They override `docs/prd.md` and older notes. |
 | [docs/backlog.md](docs/backlog.md) | Unscheduled work, such as manual item entry |
+| [docs/debt.md](docs/debt.md) | Provisional decisions and release blockers |
 | [docs/course.md](docs/course.md) | Course requirements and where the plan covers them |
 
 ## Commands

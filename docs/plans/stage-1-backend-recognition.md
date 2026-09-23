@@ -1,6 +1,6 @@
 # Stage 1 — Recognition on FastAPI
 
-**Status:** Planned · **Depends on:** — · **Decisions:** [ADR-0001](../adr/0001-monorepo-layout.md), [ADR-0002](../adr/0002-recognition-on-backend.md), [ADR-0003](../adr/0003-single-recognition-model.md)
+**Status:** In progress · **Depends on:** — · **Decisions:** [ADR-0001](../adr/0001-monorepo-layout.md), [ADR-0002](../adr/0002-recognition-on-backend.md), [ADR-0003](../adr/0003-single-recognition-model.md)
 
 ## Goal
 
@@ -251,7 +251,7 @@ Port the TypeScript behavior exactly, quirks included. Improvements go in later,
   - bind to `127.0.0.1`
   - CORS allowlist
   - the `X-Requested-With` requirement
-  - a credit limit on the OpenRouter key, set manually in the OpenRouter dashboard
+  - a small prepaid balance on the OpenRouter key, which bounds what a bug or a leak can spend. The author decided on 2026-09-24 that no separate credit limit is needed.
 - **Public deployment** is blocked until access control and usage limits exist (Stage 3b and Stage 6).
 
 ## 1.4 Connect the frontend

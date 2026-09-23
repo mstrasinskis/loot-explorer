@@ -1,6 +1,6 @@
 # Stage 3 — Accounts and catalog storage on the server
 
-**Status:** Proposal · **Depends on:** Stage 1; D1, D2 (3a); D3 (3b) in the [roadmap](../roadmap.md) · **Decisions:** [ADR-0006](../adr/0006-token-accounts.md), [ADR-0007](../adr/0007-postgres-pgvector.md)
+**Status:** Proposal · **Depends on:** Stage 1; D3 (3b) in the [roadmap](../roadmap.md) · **Decisions:** [ADR-0006](../adr/0006-token-accounts.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0008](../adr/0008-server-catalog.md)
 
 ## Goal
 
@@ -36,7 +36,7 @@ There are no users or stored catalogs yet, so nothing is migrated from browsers.
   - `PUT` and `GET /api/items/{id}/photo`. The frontend fetches the photo with the token and shows it through a blob URL.
   - The contract is published through OpenAPI and generated types, as in Stage 1.
 - **Photos:**
-  - Stored photos are the confirmed crops, with thumbnails generated server-side. Original capture photos are not kept (D2).
+  - Stored photos are the confirmed crops, with thumbnails generated server-side. Original capture photos are not kept ([ADR-0008](../adr/0008-server-catalog.md)).
   - Full photos are files under `backend/data/` (gitignored), never database columns. One module handles all photo file access, so a later move to object storage stays local.
   - Thumbnails may live in the item row, because the list returns them inline.
   - Deleting an item deletes its files.
@@ -44,7 +44,7 @@ There are no users or stored catalogs yet, so nothing is migrated from browsers.
   - A synthetic catalog of about 50 items, a few with photos, lives in `backend/seed/`.
   - A CLI command loads it into a new account and prints that account's token.
   - Stage 4 evaluates search against it.
-- **Frontend** (assuming D1 = the server is the source of truth):
+- **Frontend** (the server is the source of truth, [ADR-0008](../adr/0008-server-catalog.md)):
   - **First launch:** a start screen offers "Create a new catalog" and "I have a token".
   - **After creation:** the app shows the token, explains that it cannot be recovered, and offers to copy it. The token field is a password field, so browsers and password managers can save it.
   - **Token storage:** the token lives in `useUserStore`, which needs a settings version bump with a migration.
@@ -88,7 +88,7 @@ There are no users or stored catalogs yet, so nothing is migrated from browsers.
   - recognition requests per account per day
   - a daily spending budget for the server-owned OpenRouter key
   - exceeded limits return 429
-- **Privacy (D3):** write the ADR before any non-local deployment. The data is pseudonymous rather than anonymous ([ADR-0006](../adr/0006-token-accounts.md)).
+- **Privacy (D3):** write the ADR before any non-local deployment. The data is pseudonymous rather than anonymous ([ADR-0006](../adr/0006-token-accounts.md)). D3 is a release blocker in [debt.md](../debt.md).
 
 ## Acceptance criteria
 

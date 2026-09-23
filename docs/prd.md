@@ -10,7 +10,7 @@ To help users manage with fewer belongings.
 ##1.3 Brief Description
 This is a web application with no classic backend processing or server storage. The server only returns static content, and all data is stored locally in the browser's storage.
 
-> **Superseded (AI calls):** recognition and all other AI calls go through a FastAPI backend ([ADR-0002](adr/0002-recognition-on-backend.md)). Catalog storage stays in the browser until Stage 3 decisions D1–D3 ([roadmap](roadmap.md)).
+> **Superseded:** recognition and all other AI calls go through a FastAPI backend ([ADR-0002](adr/0002-recognition-on-backend.md)). From Stage 3a the catalog and its photos live on the server ([ADR-0008](adr/0008-server-catalog.md)).
 
 The app allows users to:
 * Enter and store ideally all items they own.
@@ -31,7 +31,7 @@ The Proof of Concept is complete, confirming that items can be recognized from p
 #3. What is included in the MVP
 The goal of the first version is to allow users to create and edit their item list. The primary focus is on adding items via photo, as this is the most critical feature. All functionality must be covered by manually run E2E tests.
 1. **Add items by photo** — the main use case where one photo generates 0-to-many items. Users can review a list of found items, choose to add/ignore them, and edit titles, descriptions, dates, and prices.
-2. **Store items in local browser memory** (using IndexedDB due to heavy photo data).
+2. **Store items in local browser memory** (using IndexedDB due to heavy photo data). *(Superseded from Stage 3a: the server holds the catalog; see [ADR-0008](adr/0008-server-catalog.md).)*
 3. **Manually add items**. *(Removed in `61bd2fb`; tracked in the [backlog](backlog.md).)*
 4. **View all items** (this will act as the temporary main screen).
 5. **View single item details**.
@@ -47,7 +47,7 @@ The goal of the first version is to allow users to create and edit their item li
 > **Superseded:**
 > - The OpenRouter key lives only on the backend, never in the browser ([ADR-0002](adr/0002-recognition-on-backend.md)).
 > - Production uses one recognition model, set in backend configuration and chosen by evaluation. There is no user-selectable model ([ADR-0003](adr/0003-single-recognition-model.md)).
-> - The legal and privacy position for any server-side storage is open decision D3 in the [roadmap](roadmap.md).
+> - From Stage 3a the catalog is stored on the server, not in the browser ([ADR-0008](adr/0008-server-catalog.md)). The legal and privacy position is decision D3, a release blocker in [debt.md](debt.md).
 > - "No user accounts" is replaced by anonymous accounts. An account is a random token, with no email, name or password ([ADR-0006](adr/0006-token-accounts.md)).
 * **Core Stack:** React, TypeScript, TanStack Query, Zustand.
 * **Frontend/Build Stack:** Vite and React Router (ensuring a static SPA).
