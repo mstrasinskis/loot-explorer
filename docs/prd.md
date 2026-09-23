@@ -1,5 +1,7 @@
 💰 Saccus PRD
 
+> **Document status (2026-09-23):** this PRD records the original product intent. Where it conflicts with an ADR, the ADR wins. Every superseded statement below carries a note. For current direction, see [roadmap.md](roadmap.md).
+
 #1. Introduction
 ##1.1 Project Name
 saccus (working title; alternatives: Lessory, Lessventory, Unventory, clutteromon).
@@ -7,10 +9,13 @@ saccus (working title; alternatives: Lessory, Lessventory, Unventory, clutteromo
 To help users manage with fewer belongings.
 ##1.3 Brief Description
 This is a web application with no classic backend processing or server storage. The server only returns static content, and all data is stored locally in the browser's storage.
+
+> **Superseded (AI calls):** recognition and all other AI calls go through a FastAPI backend ([ADR-0002](adr/0002-recognition-on-backend.md)). Catalog storage stays in the browser until Stage 3 decisions D1–D3 ([roadmap](roadmap.md)).
+
 The app allows users to:
 * Enter and store ideally all items they own.
 * Add items via images (single or multiple items per image), with the app auto-generating titles and descriptions.
-* Search for items by description (e.g., "red sweater").
+* Search for items by description (e.g., "red sweater"). *(Not built yet; planned as [Stage 4](plans/stage-4-search.md).)*
 * Calculate the monthly ownership cost for each item.
 * View general statistics: total number of items, total value (excluding outliers like apartments), and average item cost.
 * View top favorite items based on a "love" parameter, using monthly cost as a tie-breaker.
@@ -27,7 +32,7 @@ The Proof of Concept is complete, confirming that items can be recognized from p
 The goal of the first version is to allow users to create and edit their item list. The primary focus is on adding items via photo, as this is the most critical feature. All functionality must be covered by manually run E2E tests.
 1. **Add items by photo** — the main use case where one photo generates 0-to-many items. Users can review a list of found items, choose to add/ignore them, and edit titles, descriptions, dates, and prices.
 2. **Store items in local browser memory** (using IndexedDB due to heavy photo data).
-3. **Manually add items**.
+3. **Manually add items**. *(Removed in `61bd2fb`; tracked in the [backlog](backlog.md).)*
 4. **View all items** (this will act as the temporary main screen).
 5. **View single item details**.
 6. **Edit a single item** (title, description, date, price).
@@ -38,6 +43,11 @@ The goal of the first version is to allow users to create and edit their item li
 * **API Integration:** Use OpenRouter with a configurable model; default to `google/gemini-3.5-flash-lite`.
 * API Secret Keys must be stored strictly locally.
 * No user accounts.
+
+> **Superseded:**
+> - The OpenRouter key lives only on the backend, never in the browser ([ADR-0002](adr/0002-recognition-on-backend.md)).
+> - Production uses one recognition model, set in backend configuration and chosen by evaluation. There is no user-selectable model ([ADR-0003](adr/0003-single-recognition-model.md)).
+> - The legal and privacy position for any server-side storage is open decision D3 in the [roadmap](roadmap.md).
 * **Core Stack:** React, TypeScript, TanStack Query, Zustand.
 * **Frontend/Build Stack:** Vite and React Router (ensuring a static SPA).
 * **Database Wrapper:** `Dexie.js` (or `idb`) to wrap IndexedDB for reliable photo and item storage.
@@ -64,7 +74,7 @@ The goal of the first version is to allow users to create and edit their item li
 #7. Data and Entities
 * **User:** 
   * Language.
-  * OpenRouter API key.
+  * OpenRouter API key. *(Superseded: the key is server-owned; see [ADR-0002](adr/0002-recognition-on-backend.md).)*
 * **Item:** 
   * Fields have "manual", "auto", and "ui" prefixes/postfixes to manage user overrides versus AI generation.
   * `Id`: uuid.

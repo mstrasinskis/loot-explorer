@@ -27,3 +27,8 @@ dist-ssr
 playwright-report
 test-results
 demo
+
+# Secrets
+.env
+.env.*
+!.env.example

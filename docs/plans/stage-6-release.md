@@ -1,0 +1,36 @@
+# Stage 6 — Release and demonstration
+
+**Status:** Proposal · **Depends on:** Stages 1–5
+
+## Goal
+
+Deliver a reproducible end-to-end experience: photo upload, review, catalog, search and the assistant.
+
+## Scope
+
+- **User journey review.** Go through manual entry (if the [backlog](../backlog.md) item is done by then), recognition correction, confirmation, editing, deletion, search and the assistant.
+- **Regression checks:**
+  - backend `pytest`
+  - frontend build and lint, and the Playwright specs the stage plans allow
+  - the recognition eval (Stage 2) and the search eval (Stage 4)
+- **Deployment**, if D0 requires one:
+  - One origin: a reverse proxy serves `frontend/dist` and routes `/api/*` to FastAPI.
+  - HTTPS, and secrets from the host environment.
+  - Backups of the SQLite database and photo directory.
+  - Logs, and the Stage 3b limits.
+  - Deployment is not allowed until access control and limits exist.
+- **Documentation:**
+  - setup and environment variables
+  - an architecture overview
+  - API contracts (the committed OpenAPI)
+  - a demo script
+  - known limitations and deferred features
+  - quality results from the evals
+- **Review material:** copy `frontend/` and/or `backend/` from a fresh clone, so no local `.env` travels along, together with their docs and synthetic fixtures.
+
+## Acceptance criteria
+
+- A new checkout can be installed and run from the documentation alone.
+- The main journey works end to end, with clear failure handling.
+- The demos are reproducible without personal inventory data or committed credentials.
+- Known limitations, quality results and deferred features are documented.

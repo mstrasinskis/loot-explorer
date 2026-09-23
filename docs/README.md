@@ -1,0 +1,19 @@
+# Documentation
+
+| Path | Contents | Update when |
+|------|----------|-------------|
+| [roadmap.md](roadmap.md) | Stages, their status and dependencies, open decisions | A stage starts or finishes, or a decision is made |
+| [plans/](plans/) | One implementation plan per stage | Before and during that stage |
+| [adr/](adr/) | Architecture Decision Records | A decision with lasting consequences is made |
+| [backlog.md](backlog.md) | Work not scheduled into any stage | Any time |
+| [prd.md](prd.md) | Original product requirements (partly superseded; see the notes inside) | Rarely |
+
+Agent instructions live in [`AGENTS.md`](../AGENTS.md) at the repository root.
+
+## Conventions
+
+- **Plan status:** `Proposal` (direction agreed, details open), `Planned` (ready to implement), `In progress`, `Done`. A plan is detailed only once its stage is next. Later stages stay short on purpose.
+- **Changing a plan:** edit the plan itself and keep the roadmap table in sync. When a plan and the code disagree, the code wins, and the plan must be corrected.
+- **ADRs:** use Nygard format (Status, Context, Decision, Consequences) with sequential numbers. Never rewrite an accepted ADR. Supersede it with a new one and mark the old one `Superseded by ADR-NNNN`.
+- **Backlog:** each entry says why it matters and where to start. When an entry moves into a stage plan, delete it from the backlog.
+- **Secrets:** never put credentials in any document, including examples. Use placeholders such as `OPENROUTER_API_KEY=`.
