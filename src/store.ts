@@ -7,21 +7,18 @@ import {
   type HomeItemViewMode,
 } from './homeItemViewMode';
 import type { SortCriterion, SortDirection } from './features/home';
-import { DEFAULT_THEME_MODE, type ThemeMode } from './themeMode';
 import { DEFAULT_MONEY_CONVERSION_RATE } from './utils/moneyUtils';
 
 interface UserState {
   secretKey: string;
   recognitionModel: RecognitionModel;
   homeItemViewMode: HomeItemViewMode;
-  themeMode: ThemeMode;
   homeSortCriterion: SortCriterion;
   homeSortDirection: SortDirection;
   moneyConversionRate: number;
   setSecretKey: (secretKey: string) => void;
   setRecognitionModel: (recognitionModel: RecognitionModel) => void;
   setHomeItemViewMode: (viewMode: HomeItemViewMode) => void;
-  setThemeMode: (themeMode: ThemeMode) => void;
   setHomeSortCriterion: (criterion: SortCriterion) => void;
   setHomeSortDirection: (direction: SortDirection) => void;
   setMoneyConversionRate: (rate: number) => void;
@@ -33,27 +30,28 @@ export const useUserStore = create<UserState>()(
       secretKey: '',
       recognitionModel: DEFAULT_RECOGNITION_MODEL,
       homeItemViewMode: DEFAULT_HOME_ITEM_VIEW_MODE,
-      themeMode: DEFAULT_THEME_MODE,
       homeSortCriterion: 'purchaseDate',
       homeSortDirection: 'desc',
       moneyConversionRate: DEFAULT_MONEY_CONVERSION_RATE,
       setSecretKey: (secretKey) => set({ secretKey }),
       setRecognitionModel: (recognitionModel) => set({ recognitionModel }),
       setHomeItemViewMode: (homeItemViewMode) => set({ homeItemViewMode }),
-      setThemeMode: (themeMode) => set({ themeMode }),
       setHomeSortCriterion: (homeSortCriterion) => set({ homeSortCriterion }),
       setHomeSortDirection: (homeSortDirection) => set({ homeSortDirection }),
       setMoneyConversionRate: (moneyConversionRate) => set({ moneyConversionRate }),
     }),
     {
       name: 'user-storage',
-      version: 5,
+      version: 6,
       storage: createJSONStorage(() => localStorage),
       migrate: (persistedState) => {
         const state = {
-          ...(persistedState as (Partial<UserState> & { language?: unknown }) | undefined),
+          ...(persistedState as
+            | (Partial<UserState> & { language?: unknown; themeMode?: unknown })
+            | undefined),
         };
         delete state.language;
+        delete state.themeMode;
         const rawHomeItemViewMode = (persistedState as { homeItemViewMode?: unknown } | undefined)
           ?.homeItemViewMode;
 

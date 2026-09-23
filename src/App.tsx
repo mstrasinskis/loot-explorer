@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { useThemeController } from './hooks/useThemeController';
 import { routes } from './routes';
 import HomePage from './pages/HomePage';
 import InventoryPage from './pages/InventoryPage';
@@ -11,8 +10,6 @@ import CapturePreview from './features/capture';
 const queryClient = new QueryClient();
 
 function App() {
-  useThemeController();
-
   return (
     <QueryClientProvider client={queryClient}>
       <Router unstable_useTransitions={false}>

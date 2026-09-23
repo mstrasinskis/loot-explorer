@@ -87,12 +87,12 @@ src/
 │   ├── fields/              # Reusable form fields (SelectField, TextField, SliderField, etc.)
 │   └── ui/                  # shadcn/ui primitives — DO NOT MODIFY DIRECTLY
 │
-├── hooks/                   # useAppDialog, useBackOnEscape, useCamera, useNetworkStatus, useThemeController
+├── hooks/                   # useAppDialog, useBackOnEscape, useCamera, useNetworkStatus
 ├── utils/                   # imageUtils, itemCostUtils, itemDeclutter, itemSameness, itemAgeUtils, formatUtils, aiUtils
 ├── assets/fonts/            # Inter Variable, Merriweather (variable TTF), clover-dot (woff2/woff/ttf)
 └── [domain files]           # itemCategory.ts, itemColor.ts, itemSize.ts, itemPresent.ts,
                              # itemPurchaseDate.ts, itemStorageLocation.ts, usageFrequencyInput.ts,
-                             # annualUsageFrequency.ts, aiModels.ts, homeItemViewMode.ts, themeMode.ts,
+                             # annualUsageFrequency.ts, aiModels.ts, homeItemViewMode.ts,
                              # itemOrientation.ts, itemVolumeEstimate.ts, constants.ts, labelConstants.ts
 
 tests/                       # 18+ Playwright e2e specs + tests/utils/ helpers
@@ -256,7 +256,7 @@ No backend, no sync, no auth. All data is local to the browser.
 
 | Key | Zustand version | Persisted fields |
 |-----|-----------------|-----------------|
-| `user-storage` | 3 | `language`, `secretKey`, `recognitionModel`, `homeItemViewMode`, `themeMode`, `homeSortCriterion`, `homeSortDirection`, `moneyConversionRate` |
+| `user-storage` | 6 | `secretKey`, `recognitionModel`, `homeItemViewMode`, `homeSortCriterion`, `homeSortDirection`, `moneyConversionRate` |
 
 ---
 
@@ -275,7 +275,7 @@ No backend, no sync, no auth. All data is local to the browser.
 - Container/storage location linking
 - Declutter scoring algorithm
 - Import/export (JSON)
-- Dark mode, theme system
+- Fixed dark theme
 - Keyboard navigation on item detail
 - Service worker (offline support)
 - Playwright e2e suite (18+ specs)
