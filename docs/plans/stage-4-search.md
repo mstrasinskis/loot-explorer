@@ -74,7 +74,7 @@ Finally, the stage moves the capture screen's duplicate check onto the item embe
      - Tests use a small fixture library and fake embeddings.
    - **Search:** `PGVectorStore` with `HybridSearchConfig`, which fuses full-text and vector search with Reciprocal Rank Fusion. Each result carries its document title and section, so answers can cite them.
 6. **Duplicate check at capture:**
-   - **Today:** the capture review compares each recognized item with every stored item, in the browser, using `calculateItemSameness()` in `src/utils/itemSameness.ts`.
+   - **Today:** the capture review compares each recognized item with every stored item, in the browser, using `calculateItemSameness()` in `frontend/src/utils/itemSameness.ts`.
      - The score is a weighted word overlap on name, tags and description, plus comparisons of material, size and weight. The threshold is fixed at 0.65.
      - It misses paraphrases, synonyms and other languages, and it needs the whole catalog in the browser.
    - **Replacement:** the backend embeds each recognized item with the item 2 template and searches the account's catalog.
@@ -102,7 +102,7 @@ Finally, the stage moves the capture screen's duplicate check onto the item embe
    - A search bar on `/inventory`. Results open the item cards.
    - The capture review keeps its "Similar Items Detected" warning, now fed by the API.
      - It asks again, debounced, when the user edits a field the template uses.
-     - Delete `src/utils/itemSameness.ts`. Its `findSimilarItemGroups()` has no callers today.
+     - Delete `frontend/src/utils/itemSameness.ts`. Its `findSimilarItemGroups()` has no callers today.
    - The knowledge base has no endpoint. The Stage 5 assistant is its only user, and the eval calls its retriever directly.
 
 ## Acceptance criteria

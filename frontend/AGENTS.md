@@ -1,0 +1,114 @@
+# AGENTS.md — frontend
+
+Rules for the React app in `frontend/`. The [root AGENTS.md](../AGENTS.md) holds the rules for the whole repository, and this file never repeats them.
+
+## Commands
+
+Run these in `frontend/`.
+
+```bash
+npm run dev            # Vite dev server on :5173
+npm run dev-host       # same, exposed on the local network (phone camera testing)
+npm run build          # tsc -b + vite build
+npx tsc -b             # type check only
+npm run lint           # biome check .
+npm run format         # biome format --write .
+npm run test:e2e -- <spec> -g "<test name>"   # Playwright, Chromium only
+```
+
+Use `npx tsc -b` for type checks. `npx tsc --noEmit` checks nothing here, because `tsconfig.json` is a solution file with `"files": []`.
+
+## Stack
+
+- **App:** React 19, React Router 7, TypeScript 6 (strict), Vite 8, Biome 2
+- **State and data:**
+  - Zustand 5 for persisted settings
+  - Dexie 4 with `dexie-react-hooks` for the catalog
+  - TanStack Query 5 (only its provider is mounted so far)
+- **Forms:** React Hook Form with Zod 4
+- **UI:** shadcn/ui on Radix, Tailwind CSS 4, Lucide and Heroicons
+- **AI:** `@openrouter/sdk` (removed in Stage 1)
+- **Tests:** Playwright
+
+## Code map
+
+- `src/App.tsx`, `src/routes.ts`: the routes are
+  - `/`: hub
+  - `/inventory`: item list
+  - `/inventory/capture`: photo → AI → review
+  - `/inventory/item/:id`: detail and editing
+  - `/settings`
+- `src/pages/`: thin route components.
+- `src/features/{capture,inventory,home,settings}/`: each feature's `index.ts` is its public API. Import other features through their barrel, not through deep paths.
+- `src/components/app/`: app shell. `src/components/fields/`: reusable form fields. `src/components/ui/`: shadcn primitives.
+- `src/db.ts`: the Dexie schema (v23) and the types `Item`, `ItemPhoto` and `AiRequestMeta`.
+- `src/itemStore.ts`: every catalog read and write, and item normalization.
+- `src/store.ts`: `useUserStore`, persisted as `user-storage` (v8). It has no `partialize`, so all state is persisted.
+- `src/item*.ts`, `src/annualUsageFrequency.ts`, `src/usageFrequencyInput.ts`: domain types, constants and normalizers.
+- `src/features/capture/services/`: the OpenRouter client and the recognition prompt, schema and validation. Stage 1 moves these to the backend.
+- `src/utils/imageUtils.ts`: resize, rotate and crop.
+- `public/service-worker.js`: offline caching of the app shell.
+
+For anything not listed here, read the code rather than old notes.
+
+## Data rules
+
+- **No direct table access from UI code.** Read and write through `itemStore.ts`. Every item write goes through `saveItemWithPhoto()`, which:
+  - normalizes the item
+  - generates the 256 px thumbnail
+  - writes `items` and `itemPhotos` in one transaction
+- **Photos:** full photos live in `itemPhotos`. Lists use `item.thumbnail`, and detail views load the full photo. When you change photo behavior, check both paths.
+- **Canvas work:** use `imageUtils.ts`. Never duplicate canvas logic in components.
+- **Normalization:** normalize on read and on write with the domain helpers, such as `normalizeItemCategory`, `normalizeAnnualUsageFrequency`, `normalizeStoredIn` and the cost and date utilities, not with inline checks.
+- **`item.detected`** is the AI snapshot frozen at capture by `createDetectedSnapshot()`. Keep that function in sync with `ItemDetectedFieldKeys` in `db.ts`.
+- **Versioned persistence:**
+  - Changing `Item` needs a Dexie version bump with an upgrade.
+  - Changing persisted settings needs a `useUserStore` version bump with a migration.
+- **Pitfalls:**
+  - `purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE` (`-1`) means the date is unknown. Check for it before any date math.
+  - `annualUsageFrequency === 0` means the item is never used. Skip such items in cost-per-use.
+  - `storedIn` must never equal the item's own ID.
+
+**Adding or changing an item field** means updating the whole path, in this order:
+
+1. `db.ts`: the type and a migration
+2. `itemStore.ts`: `normalizeItem`, and `createDetectedSnapshot` if the field is AI-detected
+3. the domain file
+4. `features/inventory/itemFormSchema.ts`
+5. the field component and `ItemEditorForm.tsx`
+6. the matching `sections/*FormFields.tsx` draft helpers
+7. `capturePreviewUtils.ts`: `getNormalizedFormValues` and `toEditingFormData`
+8. `settings/storage/storageTransfer.ts`: import and export
+9. `home/itemList/homeItemListUtils.ts`, if the field is sortable
+
+## UI rules
+
+- Keep the existing visual language, a fixed dark theme.
+- shadcn/ui is the base for UI primitives. **Never edit `src/components/ui/`.** Wrap components instead.
+- **Reusable field components** are controlled and value-based: `value` plus `onChange(value)`.
+  - Their public props never expose DOM event or element types. Refs and events stay internal.
+  - Parsing and formatting of typed inputs, such as money, stay separate from the typed value contract.
+- Zod schemas live in schema files, never in UI components. Fields may receive `invalid` and `errorMessage` for presentation only.
+- Give every new user-visible interactive element a stable kebab-case `data-test-id`.
+
+## Tests
+
+- **Do not add or update Playwright specs unless the active stage plan asks for them.** The Stage 1 plan asks for one.
+- **Writing specs:**
+  - Interact through visible controls and `data-test-id`. Playwright's `testIdAttribute` is set to `data-test-id`.
+  - Reuse the helpers in `tests/utils/`.
+  - Run the targeted spec. Broaden the run when you touch shared editor, storage, routing, image or IndexedDB code.
+- **Current state:**
+  - There are no specs yet.
+  - `tests/utils/` is stale; see the backlog.
+  - `tests/assets/` holds the synthetic demo photos.
+
+## Code rules
+
+- Do not use `any` or `@ts-ignore`. Fix the underlying cause.
+- Do not add another state library beyond Zustand and TanStack Query without asking first.
+- **Naming:**
+  - PascalCase for component files
+  - camelCase for utility and domain files
+  - a `use` prefix for hooks
+  - SCREAMING_SNAKE_CASE for top-level constants

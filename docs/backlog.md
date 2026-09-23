@@ -7,7 +7,7 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 ### Manual item entry
 
 - **Why:** the PRD lists it as MVP item 3. Photo capture is currently the only way to add an item, and some belongings cannot practically be photographed.
-- **History:** commit `d17e7df` added a manual form and route. Commit `61bd2fb` removed it, and the "+" button went straight to capture. The form, `src/features/inventory/AddItemForm.tsx`, is still in the tree but nothing uses it. It builds a blank `PendingItem` and renders `NewItemCard`, so it may be a starting point after it is checked against the current editor.
+- **History:** commit `d17e7df` added a manual form and route. Commit `61bd2fb` removed it, and the "+" button went straight to capture. The form, `frontend/src/features/inventory/AddItemForm.tsx`, is still in the tree but nothing uses it. It builds a blank `PendingItem` and renders `NewItemCard`, so it may be a starting point after it is checked against the current editor.
 - **Writing items:**
   - Before Stage 3, save through `saveItemWithPhoto()`. An empty photo string is supported and simply stores no photo.
   - After Stage 3, save through the catalog API.
@@ -48,15 +48,15 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 
 ## Tests
 
-- **Stale Playwright helpers.** `tests/utils/` has no spec that uses it, and `db-utils.ts` still types the removed `owner` and `usageHistory` fields. When the Stage 1 spec is written, keep only the helpers it needs, update them, and delete the rest.
+- **Stale Playwright helpers.** `frontend/tests/utils/` has no spec that uses it, and `db-utils.ts` still types the removed `owner` and `usageHistory` fields. When the Stage 1 spec is written, keep only the helpers it needs, update them, and delete the rest.
 
 ## Dead code and cleanup
 
-- `useCounterStore` in `src/store.ts` is unused example code.
+- `useCounterStore` in `frontend/src/store.ts` is unused example code.
 - `AddItemForm.tsx`: reuse it or delete it once the manual-entry decision is made.
-- `recharts` is used only by `src/components/ui/chart.tsx`, which nothing imports. Remove both. Deleting an unused generated shadcn component is allowed. Editing one is not.
-- `src/assets/hero.png` and `src/assets/vite.svg` are Vite template leftovers that nothing references.
-- There are two `cn` helpers. `src/lib/utils.ts` is the shadcn alias and has 29 importers. `src/utils/cn.ts` has 3. Switch those three to `@/lib/utils` and delete `src/utils/cn.ts`.
+- `recharts` is used only by `frontend/src/components/ui/chart.tsx`, which nothing imports. Remove both. Deleting an unused generated shadcn component is allowed. Editing one is not.
+- `frontend/src/assets/hero.png` and `frontend/src/assets/vite.svg` are Vite template leftovers that nothing references.
+- There are two `cn` helpers. `frontend/src/lib/utils.ts` is the shadcn alias and has 29 importers. `frontend/src/utils/cn.ts` has 3. Switch those three to `@/lib/utils` and delete `frontend/src/utils/cn.ts`.
 - The `<title>` in `index.html` is still `saccus-app`.
 
 ## Deployment
