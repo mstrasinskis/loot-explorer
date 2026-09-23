@@ -1,6 +1,6 @@
 # Saccus backend
 
-The FastAPI app for Saccus. Every call to an AI provider will go through it. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moves photo recognition here from the browser. So far the app serves only a health check.
+The FastAPI app for Saccus. Every call to an AI provider will go through it. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moves photo recognition here from the browser. It serves a health check and `POST /api/recognize`.
 
 ## Setup
 
@@ -35,6 +35,30 @@ uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --relo
 `http://127.0.0.1:8000/api/health` returns `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API. In development, the frontend's Vite server proxies `/api` to this address.
 
 Bind the server only to `127.0.0.1`. The API has no access control yet, so anyone who can reach it can spend the OpenRouter credits.
+
+## API
+
+`openapi.json` is the API contract. While the server runs, `http://127.0.0.1:8000/docs` shows it.
+
+- `GET /api/health` returns `{"status": "ok"}`.
+- `POST /api/recognize` takes a photo in the multipart field `image` and returns the detected items with the usage that OpenRouter billed. It requires the header `X-Requested-With: saccus`.
+- Every error response has the shape `{"error": {"code": "...", "message": "..."}, "usage": null}`, where `usage` is set when the provider billed the request. Section 1.2 of the [Stage 1 plan](../docs/plans/stage-1-backend-recognition.md) lists the codes.
+
+To try recognition by hand, which calls the model and spends credits:
+
+```bash
+curl -H 'X-Requested-With: saccus' -F image=@../frontend/tests/assets/demo-small-stuff-01.jpg http://127.0.0.1:8000/api/recognize
+```
+
+After changing the API, rewrite the contract and commit it. A test fails while the committed file is stale.
+
+```bash
+uv run python -m app.openapi_export
+```
+
+## Logs
+
+The server logs one JSON line per request, with a request ID that the response also returns in the `X-Request-ID` header. A recognition request adds the model, the image size, the upstream status, the token counts, the cost, the output length and the error code. The log never holds the API key, the image or the model output.
 
 ## Tests and checks
 

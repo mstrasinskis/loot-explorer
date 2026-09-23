@@ -13,6 +13,7 @@ uv run pytest            # all tests, offline
 uv run pytest tests/test_config.py -k cors   # one file or test
 uv run ruff check        # lint
 uv run ruff format       # format; add --check to verify only
+uv run python -m app.openapi_export   # rewrite openapi.json after an API change
 ```
 
 ## Stack
@@ -26,7 +27,9 @@ uv run ruff format       # format; add --check to verify only
 
 ## Code map
 
-- `app/main.py`: `create_app()`, the application factory, with CORS and the routes. uvicorn calls it through `--factory`. There is no module-level app, so imports have no side effects.
+- `app/main.py`: `create_app()`, the application factory, with CORS, the error handlers, the request log and the routes. uvicorn calls it through `--factory`. There is no module-level app, so imports have no side effects.
+- `app/responses.py`: `AsciiJSONResponse`, JSON with every non-ASCII character escaped.
+- `app/openapi_export.py`: writes `openapi.json`, the committed API contract that the frontend generates its types from.
 - `app/config.py`: `Settings`, read from the environment and `backend/.env`.
 - `app/recognition/`: photo recognition, ported from the TypeScript code in `frontend/`.
   - `constants.py`: the enums and limits
@@ -34,8 +37,12 @@ uv run ruff format       # format; add --check to verify only
   - `validation.py`: `parse_recognition_response()`, which checks and normalizes the model output
   - `js_compat.py`: JavaScript's whitespace, string lengths, numbers and `JSON.parse()`, which parity needs
   - `model_catalog.py`: the known models, and whether each accepts `temperature`. `RECOGNITION_MODEL` must be one of them.
+  - `schemas.py`: the API models, the error codes and their HTTP statuses
+  - `service.py`: `recognize_image()`, the OpenRouter call, with usage and the error mapping
+  - `router.py`: `POST /api/recognize` and the upload checks
 - `tests/conftest.py`: the fixtures, including `make_settings` and `client`.
 - `tests/golden.py`: `load_golden()`, which reads a golden fixture.
+- `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/fixtures/golden/`: the outputs of the old TypeScript recognition code, which the parity tests compare against. Its README describes the formats. Never edit these files by hand, except for the `backend` annotations that the README describes.
 
 ## Rules
@@ -48,6 +55,9 @@ uv run ruff format       # format; add --check to verify only
 - **Recognition parity:** the port keeps the TypeScript behavior, quirks included, and `tests/test_recognition_parity.py` pins it.
   - Never fix a quirk in passing. A deliberate change is its own commit, and it lists the golden cases it changes in the test, because the fixtures are never edited.
   - On model output, use the `js_compat.py` helpers instead of `str.strip()`, `len()`, `\s` or `json.loads()`.
+- **API contract:** after changing a route or an API model, run `uv run python -m app.openapi_export` and commit `openapi.json` with the change. `tests/test_openapi.py` fails while the file is stale.
+- **Errors:** raise `RecognitionError` with a code from `ErrorCode`, so the response has the `{error: {code, message}, usage}` shape. A new code needs its status in `ERROR_STATUS`. `message` is for developers and must hold no secret: redact anything that comes from upstream.
+- **Logging:** add fields to the request log line through `request.state.log_fields`. Never log the API key, the `Authorization` header, image bytes or base64 data, or the model output. Log the output's length instead.
 - **From Stage 3a:** tests run against a real Postgres container, never SQLite.
 - **From Stage 4:** search and the assistant use LangChain, with `ChatOpenRouter` as the chat model ([ADR-0005](../docs/adr/0005-langchain-without-langgraph.md)).
   - Never import `langgraph`. LangChain's agents run on it internally, and that is fine. Graphs, interrupts and checkpointers are out of scope.

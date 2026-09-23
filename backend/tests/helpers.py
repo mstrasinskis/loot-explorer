@@ -1,0 +1,80 @@
+"""Helpers for tests of POST /api/recognize, which mock OpenRouter with respx."""
+
+import json
+from typing import Any
+
+import httpx
+from fastapi.testclient import TestClient
+
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+CLIENT_HEADERS = {"X-Requested-With": "saccus"}
+
+# Only the magic bytes matter. The backend never decodes the image.
+PNG_BYTES = b"\x89PNG\r\n\x1a\n" + bytes(24)
+JPEG_BYTES = b"\xff\xd8\xff\xe0" + bytes(24)
+
+USAGE = {"prompt_tokens": 1850, "completion_tokens": 420, "total_tokens": 2270, "cost": 0.000321}
+
+ITEM_OUTPUT: dict[str, Any] = {
+    "box_2d": [120, 80, 640, 410],
+    "name": "Canvas tote bag",
+    "description": "A beige canvas tote bag.",
+    "longDescription": "A beige canvas tote bag with two long shoulder straps.",
+    "category": "bags",
+    "tags": ["tote", "shopping"],
+    "color": "beige",
+    "material": "canvas",
+    "weight": 0.3,
+    "size": "M",
+    "purchasePrice": 25,
+    "volume_estimate": {
+        "dimensions_cm": {"width": 40, "height": 42, "depth": 10},
+        "compressibility": "high",
+        "confidence": 0.7,
+    },
+    "orientation": "vertical",
+}
+
+
+def post_image(
+    client: TestClient,
+    content: bytes = PNG_BYTES,
+    *,
+    content_type: str = "image/png",
+    headers: dict[str, str] = CLIENT_HEADERS,
+) -> httpx.Response:
+    return client.post(
+        "/api/recognize",
+        files={"image": ("photo", content, content_type)},
+        headers=headers,
+    )
+
+
+def completion(
+    content: object,
+    *,
+    usage: object = USAGE,
+    finish_reason: str = "stop",
+    refusal: str | None = None,
+) -> dict[str, Any]:
+    """An OpenRouter chat completion. A dict or list `content` is sent as JSON text."""
+    text = content if isinstance(content, str) or content is None else json.dumps(content)
+    body: dict[str, Any] = {
+        "id": "gen-test",
+        "object": "chat.completion",
+        "model": "google/gemini-3.5-flash-lite",
+        "choices": [
+            {
+                "index": 0,
+                "finish_reason": finish_reason,
+                "message": {"role": "assistant", "content": text, "refusal": refusal},
+            }
+        ],
+    }
+    if usage is not None:
+        body["usage"] = usage
+    return body
+
+
+def model_output(*items: dict[str, Any], safety_block: object = None) -> dict[str, Any]:
+    return {"items": list(items), "safetyBlock": safety_block}

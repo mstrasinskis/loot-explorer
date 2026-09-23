@@ -6,7 +6,7 @@ validation cases pin its behavior. Numbers come back as floats, the doubles Java
 
 import math
 from dataclasses import dataclass
-from typing import TypedDict, TypeGuard
+from typing import TypeGuard
 
 from app.recognition.constants import (
     BOX_SCALE,
@@ -29,45 +29,10 @@ from app.recognition.constants import (
     ORIENTATIONS,
     SAFETY_REASONS,
     SIZES,
-    Category,
-    Color,
-    Compressibility,
-    Material,
-    Orientation,
     SafetyReason,
-    Size,
 )
 from app.recognition.js_compat import collapse_js_whitespace, js_number, js_trim, utf16_length
-
-
-class DimensionsCm(TypedDict):
-    width: float
-    height: float
-    depth: float
-
-
-class VolumeEstimate(TypedDict):
-    dimensionsCm: DimensionsCm
-    compressibility: Compressibility
-    confidence: float
-
-
-class DetectedItem(TypedDict):
-    """One item, with the keys of the API response and the TypeScript `DetectedItem`."""
-
-    box_2d: list[float]
-    name: str
-    description: str
-    longDescription: str
-    category: Category
-    size: Size
-    tags: list[str]
-    color: Color
-    material: Material
-    weight: float
-    purchasePrice: float
-    volumeEstimate: VolumeEstimate
-    orientation: Orientation
+from app.recognition.schemas import DetectedItem, DimensionsCm, VolumeEstimate
 
 
 @dataclass(frozen=True)
@@ -115,7 +80,7 @@ def _normalize_text(value: object, field_name: str, max_length: int) -> str:
     return normalized
 
 
-def _normalize_box(value: object) -> list[float]:
+def _normalize_box(value: object) -> tuple[float, float, float, float]:
     if not isinstance(value, list) or len(value) != 4:
         raise InvalidModelOutputError("box_2d must be an array of four numbers.")
     coordinates: list[float] = []
@@ -135,7 +100,7 @@ def _normalize_box(value: object) -> list[float]:
         raise InvalidModelOutputError("box_2d coordinates must describe a positive area.")
     if ymax - ymin < MIN_BOX_SIDE or xmax - xmin < MIN_BOX_SIDE:
         raise InvalidModelOutputError("box_2d is too small to trust.")
-    return [ymin, xmin, ymax, xmax]
+    return (ymin, xmin, ymax, xmax)
 
 
 def _normalize_tags(value: object) -> list[str]:
@@ -184,11 +149,11 @@ def _normalize_volume_estimate(value: object) -> VolumeEstimate:
         raise InvalidModelOutputError(
             "volume_estimate.confidence must be a number between 0 and 1."
         )
-    return {
-        "dimensionsCm": {"width": width, "height": height, "depth": depth},
-        "compressibility": compressibility,
-        "confidence": confidence,
-    }
+    return VolumeEstimate(
+        dimensions_cm=DimensionsCm(width=width, height=height, depth=depth),
+        compressibility=compressibility,
+        confidence=confidence,
+    )
 
 
 def _normalize_item(value: object) -> DetectedItem:
@@ -196,34 +161,35 @@ def _normalize_item(value: object) -> DetectedItem:
         raise InvalidModelOutputError("Each detected item must be an object.")
 
     # The enum fields come first, then the other fields in the order TypeScript built the
-    # item, so an item with several problems fails with the same message.
+    # item, so an item with several problems fails with the same message. Keyword arguments
+    # are evaluated in order.
     size = _enum_value(value.get("size"), SIZES, "size is invalid.")
     color = _enum_value(value.get("color"), COLORS, "color is invalid.")
     material = _enum_value(value.get("material"), MATERIALS, "material is invalid.")
     orientation = _enum_value(value.get("orientation"), ORIENTATIONS, "orientation is invalid.")
 
-    return {
-        "box_2d": _normalize_box(value.get("box_2d")),
-        "name": _normalize_text(value.get("name"), "name", MAX_NAME_LENGTH),
-        "description": _normalize_text(
+    return DetectedItem(
+        box_2d=_normalize_box(value.get("box_2d")),
+        name=_normalize_text(value.get("name"), "name", MAX_NAME_LENGTH),
+        description=_normalize_text(
             value.get("description"), "description", MAX_DESCRIPTION_LENGTH
         ),
-        "longDescription": _normalize_text(
+        long_description=_normalize_text(
             value.get("longDescription"), "longDescription", MAX_LONG_DESCRIPTION_LENGTH
         ),
         # Unknown categories become the default one instead of failing.
-        "category": _find_option(value.get("category"), CATEGORIES) or DEFAULT_CATEGORY,
-        "size": size,
-        "tags": _normalize_tags(value.get("tags")),
-        "color": color,
-        "material": material,
-        "weight": _normalize_number(value.get("weight"), "weight", MAX_WEIGHT_KG),
-        "purchasePrice": _normalize_number(
+        category=_find_option(value.get("category"), CATEGORIES) or DEFAULT_CATEGORY,
+        size=size,
+        tags=_normalize_tags(value.get("tags")),
+        color=color,
+        material=material,
+        weight=_normalize_number(value.get("weight"), "weight", MAX_WEIGHT_KG),
+        purchase_price=_normalize_number(
             value.get("purchasePrice"), "purchasePrice", MAX_PURCHASE_PRICE_USD
         ),
-        "volumeEstimate": _normalize_volume_estimate(value.get("volume_estimate")),
-        "orientation": orientation,
-    }
+        volume_estimate=_normalize_volume_estimate(value.get("volume_estimate")),
+        orientation=orientation,
+    )
 
 
 def parse_recognition_response(value: object) -> RecognitionOutput:

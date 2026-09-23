@@ -1,0 +1,528 @@
+{
+  "components": {
+    "schemas": {
+      "Body_recognize": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "description": "The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "Body_recognize",
+        "type": "object"
+      },
+      "DetectedItem": {
+        "properties": {
+          "box_2d": {
+            "description": "[ymin, xmin, ymax, xmax] on a 0-1000 scale",
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Box 2D",
+            "type": "array"
+          },
+          "category": {
+            "enum": [
+              "accessories",
+              "bags",
+              "cable",
+              "care",
+              "cleaning",
+              "clothing",
+              "electronics",
+              "footwear",
+              "furniture",
+              "hobbies",
+              "home",
+              "kitchen",
+              "mobility",
+              "paper",
+              "pets",
+              "sports",
+              "storage",
+              "textiles",
+              "tools",
+              "other"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "color": {
+            "enum": [
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "blue",
+              "purple",
+              "pink",
+              "brown",
+              "navy",
+              "olive",
+              "maroon",
+              "black",
+              "white",
+              "gray",
+              "beige",
+              "silver",
+              "gold",
+              "rose gold",
+              "transparent",
+              "black and white",
+              "multicolor"
+            ],
+            "title": "Color",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "longDescription": {
+            "title": "Longdescription",
+            "type": "string"
+          },
+          "material": {
+            "enum": [
+              "plastic",
+              "metal",
+              "glass",
+              "wood",
+              "ceramic",
+              "paper",
+              "rubber",
+              "leather",
+              "cotton",
+              "wool",
+              "canvas",
+              "synthetic",
+              "mixed"
+            ],
+            "title": "Material",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "orientation": {
+            "enum": [
+              "horizontal",
+              "vertical",
+              "diagonal-forward",
+              "diagonal-backward",
+              "neutral"
+            ],
+            "title": "Orientation",
+            "type": "string"
+          },
+          "purchasePrice": {
+            "description": "US dollars",
+            "title": "Purchaseprice",
+            "type": "number"
+          },
+          "size": {
+            "enum": [
+              "XS",
+              "S",
+              "M",
+              "L",
+              "XL"
+            ],
+            "title": "Size",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "volumeEstimate": {
+            "$ref": "#/components/schemas/VolumeEstimate"
+          },
+          "weight": {
+            "description": "Kilograms",
+            "title": "Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "box_2d",
+          "name",
+          "description",
+          "longDescription",
+          "category",
+          "size",
+          "tags",
+          "color",
+          "material",
+          "weight",
+          "purchasePrice",
+          "volumeEstimate",
+          "orientation"
+        ],
+        "title": "DetectedItem",
+        "type": "object"
+      },
+      "DimensionsCm": {
+        "properties": {
+          "depth": {
+            "title": "Depth",
+            "type": "number"
+          },
+          "height": {
+            "title": "Height",
+            "type": "number"
+          },
+          "width": {
+            "title": "Width",
+            "type": "number"
+          }
+        },
+        "required": [
+          "width",
+          "height",
+          "depth"
+        ],
+        "title": "DimensionsCm",
+        "type": "object"
+      },
+      "ErrorDetail": {
+        "properties": {
+          "code": {
+            "enum": [
+              "invalid_request",
+              "forbidden",
+              "unsupported_image",
+              "image_too_large",
+              "sensitive_content",
+              "low_confidence",
+              "unsupported_content",
+              "invalid_model_output",
+              "provider_error",
+              "provider_timeout",
+              "not_configured"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "description": "For developers. The frontend picks the user-facing text by code.",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorDetail",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null unless the provider billed the request"
+          }
+        },
+        "required": [
+          "error",
+          "usage"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "const": "ok",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "RecognizeResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DetectedItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the provider reported no usage"
+          }
+        },
+        "required": [
+          "items",
+          "usage"
+        ],
+        "title": "RecognizeResponse",
+        "type": "object"
+      },
+      "Usage": {
+        "description": "What the provider billed for the request.",
+        "properties": {
+          "completionTokens": {
+            "title": "Completiontokens",
+            "type": "integer"
+          },
+          "costCents": {
+            "description": "US cents, rounded to six decimals",
+            "title": "Costcents",
+            "type": "number"
+          },
+          "model": {
+            "description": "The configured recognition model",
+            "title": "Model",
+            "type": "string"
+          },
+          "promptTokens": {
+            "title": "Prompttokens",
+            "type": "integer"
+          },
+          "totalTokens": {
+            "title": "Totaltokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "promptTokens",
+          "completionTokens",
+          "totalTokens",
+          "costCents"
+        ],
+        "title": "Usage",
+        "type": "object"
+      },
+      "VolumeEstimate": {
+        "properties": {
+          "compressibility": {
+            "enum": [
+              "high",
+              "medium",
+              "none"
+            ],
+            "title": "Compressibility",
+            "type": "string"
+          },
+          "confidence": {
+            "description": "From 0 to 1",
+            "title": "Confidence",
+            "type": "number"
+          },
+          "dimensionsCm": {
+            "$ref": "#/components/schemas/DimensionsCm"
+          }
+        },
+        "required": [
+          "dimensionsCm",
+          "compressibility",
+          "confidence"
+        ],
+        "title": "VolumeEstimate",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Saccus API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/api/recognize": {
+      "post": {
+        "description": "Recognize the belongings in a photo.",
+        "operationId": "recognize",
+        "parameters": [
+          {
+            "description": "Must be `saccus`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `saccus`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_recognize"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognizeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "image_too_large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unsupported_image"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "sensitive_content, low_confidence, unsupported_content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_model_output, provider_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_configured"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "provider_timeout"
+          }
+        },
+        "summary": "Recognize"
+      }
+    }
+  }
+}

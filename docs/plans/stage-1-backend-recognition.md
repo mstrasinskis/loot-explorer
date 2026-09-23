@@ -51,9 +51,10 @@ loot/
 └── backend/
     ├── AGENTS.md  CLAUDE.md
     ├── app/
-    │   ├── main.py               # app factory, CORS, routers, error handlers
+    │   ├── main.py               # app factory, CORS, routers, error handlers, request log
     │   ├── config.py             # pydantic-settings
     │   ├── openapi_export.py     # writes openapi.json
+    │   ├── responses.py          # JSON responses with non-ASCII characters escaped
     │   └── recognition/
     │       ├── constants.py      # enums and limits        ← recognition/constants.ts, itemCategory.ts
     │       ├── prompt.py         # build_recognition_prompt ← recognition/prompt.ts
@@ -114,7 +115,7 @@ The file is named `model_catalog.py` rather than `models.py`. In a FastAPI proje
 **Request:**
 - Body: `multipart/form-data` with one field, `image`, holding the photo the frontend has already resized.
 - There is no model parameter. The backend always uses `RECOGNITION_MODEL` ([ADR-0003](../adr/0003-single-recognition-model.md)).
-- Required header: `X-Requested-With: saccus`. It makes the request non-simple, so the browser must send a preflight, which the CORS allowlist blocks. Other sites the developer visits therefore cannot spend credits by sending form posts to `127.0.0.1:8000`. Requests without the header get 403.
+- Required header: `X-Requested-With: saccus`. It makes the request non-simple, so the browser must send a preflight, which the CORS allowlist blocks. Other sites the developer visits therefore cannot spend credits by sending form posts to `127.0.0.1:8000`. Requests without the header get 403 `forbidden`.
 
 **Response `200`:**
 
@@ -168,17 +169,21 @@ The file is named `model_catalog.py` rather than `models.py`. In a FastAPI proje
 | `code` | HTTP | When | Billed |
 |--------|------|------|--------|
 | `invalid_request` | 400 | Missing or empty `image` field, malformed multipart | no |
+| `forbidden` | 403 | Missing or wrong `X-Requested-With` header | no |
 | `unsupported_image` | 415 | Magic bytes are not JPEG, PNG, WebP or GIF. The client-declared type is ignored. | no |
 | `image_too_large` | 413 | Upload exceeds `MAX_UPLOAD_BYTES` | no |
 | `sensitive_content` | 422 | `safetyBlock.reason = sensitive_content`, a `refusal`, or `finish_reason = content_filter` | yes |
 | `low_confidence` | 422 | `safetyBlock.reason = low_confidence` | yes |
 | `unsupported_content` | 422 | `safetyBlock.reason = unsupported_content` | yes |
 | `invalid_model_output` | 502 | Empty output, output that is not JSON, or output that fails validation | yes |
-| `provider_error` | 502 | OpenRouter non-2xx, network failure, or no choices | if reported |
+| `provider_error` | 502 | OpenRouter non-2xx, an unreadable OpenRouter response, network failure, or no choices | if reported |
 | `provider_timeout` | 504 | Exceeded `OPENROUTER_TIMEOUT_SECONDS` | unknown (`null`) |
 | `not_configured` | 503 | `OPENROUTER_API_KEY` is missing | no |
 
-The backend replaces FastAPI's default validation handler, so every error, including the 400, uses the shape above.
+The backend replaces FastAPI's default validation handler, so every error, including the 400, uses the shape above. Routing errors, such as 404 and 405, keep FastAPI's default `{"detail": ...}` body.
+
+- For `provider_error` after a non-2xx response, `message` includes OpenRouter's own error message, with the key replaced by `<api key>` and cut to 300 characters.
+- Responses escape every non-ASCII character as `\uXXXX`. Model output can hold unpaired surrogates, which JavaScript strings allow and UTF-8 cannot encode, and escaped they reach the browser unchanged.
 
 ### Contract mechanics
 
