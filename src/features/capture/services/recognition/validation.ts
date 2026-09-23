@@ -55,8 +55,7 @@ const normalizeRecognitionBox = (value: unknown): [number, number, number, numbe
     throw new Error('box_2d must be an array of four numbers.');
   }
 
-  const [ymin, xmin, ymax, xmax] = value;
-  const coordinates = [ymin, xmin, ymax, xmax];
+  const coordinates = value;
 
   if (
     !coordinates.every(
@@ -70,7 +69,13 @@ const normalizeRecognitionBox = (value: unknown): [number, number, number, numbe
     throw new Error('box_2d must stay within the 0-1000 range.');
   }
 
-  if (ymax <= ymin || xmax <= xmin) {
+  const [firstY, firstX, secondY, secondX] = coordinates as [number, number, number, number];
+  const ymin = Math.min(firstY, secondY);
+  const xmin = Math.min(firstX, secondX);
+  const ymax = Math.max(firstY, secondY);
+  const xmax = Math.max(firstX, secondX);
+
+  if (ymax === ymin || xmax === xmin) {
     throw new Error('box_2d coordinates must describe a positive area.');
   }
 

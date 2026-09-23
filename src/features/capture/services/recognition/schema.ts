@@ -57,6 +57,8 @@ export const RECOGNITION_RESPONSE_JSON_SCHEMA = {
         properties: {
           box_2d: {
             type: 'array',
+            description:
+              'Bounding box corners [ymin, xmin, ymax, xmax] on a normalized 0-1000 scale; ymax must exceed ymin and xmax must exceed xmin.',
             items: { type: 'number' },
             minItems: 4,
             maxItems: 4,

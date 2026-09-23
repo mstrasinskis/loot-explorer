@@ -22,7 +22,7 @@ Use grouping rules for multi-part belongings:
 - Use a single grouped name (for example "socks" instead of two "sock" items) and one box_2d covering the full grouped area.
 
 For each item, provide exactly:
-- box_2d: The bounding box as [ymin, xmin, ymax, xmax]. Use exactly the 0 to 1000 normalized scale.
+- box_2d: The bounding box as [ymin, xmin, ymax, xmax]. Use exactly the 0 to 1000 normalized scale. Always ensure ymax > ymin and xmax > xmin. The last two values are absolute corner coordinates, not width and height.
 - name: A title for the object. Identify the brand or model only if it is clearly visible.
 - longDescription: Provide a comprehensive description in 3-6 sentences. This must include: a physical description of the item's visual characteristics, any distinct physical traits, damages, or unique design elements, AND common use cases, applications, or scenarios where this item would be utilized.
 - description: One sentence describing this object instance for a user inventory.
