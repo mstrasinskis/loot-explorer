@@ -76,13 +76,3 @@ export const useCounterStore = create<CounterState>((set) => ({
   count: 0,
   inc: () => set((state) => ({ count: state.count + 1 })),
 }));
-
-interface HomeFiltersState {
-  isGraveyardMode: boolean;
-  setGraveyardMode: (enabled: boolean) => void;
-}
-
-export const useHomeFiltersStore = create<HomeFiltersState>((set) => ({
-  isGraveyardMode: false,
-  setGraveyardMode: (isGraveyardMode) => set({ isGraveyardMode }),
-}));

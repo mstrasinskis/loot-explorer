@@ -1,14 +1,10 @@
 import type React from 'react';
 import { Link } from 'react-router-dom';
 import { Cog6ToothIcon, ComputerDesktopIcon, MoonIcon, SunIcon } from '@heroicons/react/24/outline';
-import { Shovel } from 'lucide-react';
-import { useHomeFiltersStore, useUserStore } from '../../store';
+import { useUserStore } from '../../store';
 import type { ThemeMode } from '../../themeMode';
 import { routes } from '../../routes';
 import { Button } from '../ui/button';
-import { Toggle } from '../ui/toggle';
-
-const GRAVEYARD_BG_SHOVEL_KEYS = Array.from({ length: 14 }, (_, i) => i);
 
 const THEME_MODE_ORDER: ThemeMode[] = ['system', 'light', 'dark'];
 const THEME_MODE_LABEL: Record<ThemeMode, string> = {
@@ -26,7 +22,6 @@ const ThemeModeIcon = ({ themeMode }: { themeMode: ThemeMode }) => {
 const AppHeader: React.FC = () => {
   const themeMode = useUserStore((state) => state.themeMode);
   const setThemeMode = useUserStore((state) => state.setThemeMode);
-  const { isGraveyardMode, setGraveyardMode } = useHomeFiltersStore();
 
   const handleCycleThemeMode = () => {
     const currentIdx = THEME_MODE_ORDER.indexOf(themeMode);
@@ -36,45 +31,16 @@ const AppHeader: React.FC = () => {
   return (
     <nav
       data-test-id="app-header"
-      className={
-        isGraveyardMode
-          ? 'relative w-full overflow-hidden border-b border-[#5C3A1E] bg-[#2C1A0E] transition-colors'
-          : 'relative w-full overflow-hidden border-b border-border bg-card transition-colors'
-      }
+      className="w-full border-b border-border bg-card transition-colors"
     >
-      {isGraveyardMode && (
-        <div
-          className="pointer-events-none absolute inset-0 flex items-center justify-around opacity-[0.07]"
-          aria-hidden="true"
-        >
-          {GRAVEYARD_BG_SHOVEL_KEYS.map((n) => (
-            <Shovel key={n} className="-rotate-45 h-8 w-8 text-amber-100" />
-          ))}
-        </div>
-      )}
-      <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-8">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-8">
         <Link
           to={routes.home}
-          className={
-            isGraveyardMode
-              ? 'text-2xl font-black tracking-tight text-[#D4A574] md:text-3xl'
-              : 'theme-heading text-2xl font-black tracking-tight md:text-3xl'
-          }
+          className="theme-heading text-2xl font-black tracking-tight md:text-3xl"
         >
           Saccus
         </Link>
         <div className="flex items-center gap-2">
-          <Toggle
-            pressed={isGraveyardMode}
-            onPressedChange={setGraveyardMode}
-            variant="outline"
-            size="icon"
-            aria-label={isGraveyardMode ? 'Leave the Graveyard!' : 'To the Graveyard!'}
-            title={isGraveyardMode ? 'Leave the Graveyard!' : 'To the Graveyard!'}
-            data-test-id="graveyard-mode-toggle"
-          >
-            <Shovel className="h-4 w-4" aria-hidden="true" />
-          </Toggle>
           <Button
             type="button"
             onClick={handleCycleThemeMode}

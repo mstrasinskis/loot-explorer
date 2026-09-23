@@ -3,7 +3,7 @@ import { Table2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { ItemPhoto } from '../../db';
-import { useHomeFiltersStore, useUserStore } from '../../store';
+import { useUserStore } from '../../store';
 import { deleteItemWithPhoto, getAllItems, getItemPhotosByItemIds } from '../../itemStore';
 import { resolveHomeItemViewMode } from '../../homeItemViewMode';
 import HomeItemCard from './itemList/HomeItemCard';
@@ -26,11 +26,7 @@ const HomeItemList: React.FC = () => {
 
     return getItemPhotosByItemIds(itemIds);
   }, [itemIdsKey]);
-  const isGraveyardMode = useHomeFiltersStore((state) => state.isGraveyardMode);
-  const visibleItems = React.useMemo(() => {
-    const all = items ?? [];
-    return all.filter((item) => (isGraveyardMode ? item.isDead === true : item.isDead !== true));
-  }, [items, isGraveyardMode]);
+  const visibleItems = React.useMemo(() => items ?? [], [items]);
   const homeItemViewMode = useUserStore((state) => state.homeItemViewMode);
   const setHomeItemViewMode = useUserStore((state) => state.setHomeItemViewMode);
   const resolvedHomeItemViewMode = React.useMemo(

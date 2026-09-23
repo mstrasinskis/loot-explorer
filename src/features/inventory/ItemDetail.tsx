@@ -8,7 +8,6 @@ import {
   PencilIcon,
   PhotoIcon,
 } from '@heroicons/react/24/outline';
-import { Shovel } from 'lucide-react';
 import type { Item } from '../../db';
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency';
 import { calculateCostPerUse, normalizeAnnualUpkeep } from '../../utils/itemCostUtils';
@@ -23,11 +22,8 @@ import {
   getAllItems,
   getItemById,
   getItemPhoto,
-  retireItem,
-  resurrectItem,
   saveItemWithPhoto,
 } from '../../itemStore';
-import { useHomeFiltersStore } from '../../store';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { MoneyAmount } from '../../components/MoneyIcon';
 import { useUserStore } from '../../store';
@@ -113,7 +109,6 @@ const ItemDetail: React.FC = () => {
   const queriedItem = useLiveQuery(async () => getItemById(id || ''), [id]);
   const queriedItemPhoto = useLiveQuery(async () => getItemPhoto(id || ''), [id]);
   const allItems = useLiveQuery(() => getAllItems(), []);
-  const isGraveyardMode = useHomeFiltersStore((state) => state.isGraveyardMode);
   const rate = useUserStore((s) => s.moneyConversionRate);
   const matchingPreloadedItemDetail = preloadedItemDetail?.id === id ? preloadedItemDetail : null;
   const item =
@@ -129,12 +124,7 @@ const ItemDetail: React.FC = () => {
       ? matchingPreloadedItemDetail.photo
       : loadedItemPhoto;
 
-  const visibleItems = React.useMemo(() => {
-    if (!allItems) return [];
-    return allItems.filter((i) =>
-      isGraveyardMode ? i.isDead === true : i.isDead !== true,
-    );
-  }, [allItems, isGraveyardMode]);
+  const visibleItems = React.useMemo(() => allItems ?? [], [allItems]);
 
   const currentIndex = React.useMemo(
     () => visibleItems.findIndex((i) => i.id === id),
@@ -224,14 +214,6 @@ const ItemDetail: React.FC = () => {
       document.title = previousTitle;
     };
   }, [item]);
-
-  const handleRetire = async () => {
-    await retireItem(id || '');
-  };
-
-  const handleResurrect = async () => {
-    await resurrectItem(id || '');
-  };
 
   const handleDelete = async () => {
     const shouldDelete = await showConfirm({
@@ -456,36 +438,14 @@ const ItemDetail: React.FC = () => {
         {/* Actions */}
         <PageBlock testId="item-detail-section-actions">
           <div className="col-span-12 flex flex-wrap items-center justify-center gap-3">
-            {item.isDead ? (
-              <>
-                <Button
-                  type="button"
-                  onClick={handleResurrect}
-                  data-test-id="resurrect-item-button"
-                  variant="default"
-                >
-                  ✦ Resurrect
-                </Button>
-                <Button
-                  type="button"
-                  onClick={handleDelete}
-                  data-test-id="delete-item-button"
-                  variant="destructive"
-                >
-                  Delete
-                </Button>
-              </>
-            ) : (
-              <Button
-                type="button"
-                onClick={handleRetire}
-                data-test-id="retire-item-button"
-                variant="destructive"
-              >
-                <Shovel className="h-4 w-4" aria-hidden="true" />
-                Retire
-              </Button>
-            )}
+            <Button
+              type="button"
+              onClick={handleDelete}
+              data-test-id="delete-item-button"
+              variant="destructive"
+            >
+              Delete
+            </Button>
           </div>
           <div className="col-span-12 mt-4 text-center text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
             Added{' '}

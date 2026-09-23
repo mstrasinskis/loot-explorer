@@ -37,8 +37,8 @@ src/
 ├── main.tsx                 # Entry point, mounts App, registers SW
 ├── App.tsx                  # BrowserRouter, 4 routes, QueryClientProvider
 ├── index.css                # Tailwind v4 @theme, @font-face, base styles
-├── db.ts                    # Dexie schema (v22), all types (Item, ItemPhoto, AiRequestMeta), migrations
-├── store.ts                 # Zustand stores: useUserStore, useHomeFiltersStore, useCounterStore
+├── db.ts                    # Dexie schema (v23), all types (Item, ItemPhoto, AiRequestMeta), migrations
+├── store.ts                 # Zustand stores: useUserStore, useCounterStore
 ├── itemStore.ts             # All IndexedDB CRUD: getItemById, getAllItems, saveItemWithPhoto, etc.
 │
 ├── pages/                   # Thin route-level components — assemble features + app shell
@@ -119,7 +119,7 @@ tests/                       # 18+ Playwright e2e specs + tests/utils/ helpers
 
 ### Item structure
 
-All fields are defined in `src/db.ts`. Current DB version: **22**.
+All fields are defined in `src/db.ts`. Current DB version: **23**.
 
 | Field | Type | Notes |
 |-------|------|-------|
@@ -138,7 +138,6 @@ All fields are defined in `src/db.ts`. Current DB version: **22**.
 | `orientation` | `ItemOrientation` | `horizontal \| vertical \| diagonal-forward \| diagonal-backward \| neutral` |
 | `volumeEstimate` | `ItemVolumeEstimate` | `{ dimensions_cm, compressibility, confidence }` |
 | `isPresent` | `boolean` | gift / given away |
-| `isDead` | `boolean` | retired from collection (graveyard mode); hidden from normal view |
 | `storedIn` | `string` | id of a container item, or `''` |
 | `isContainer` | `boolean` | marks item as a selectable storage location |
 | `purchasePrice` | `number` | USD |
@@ -181,7 +180,6 @@ Key files:
 - **Thumbnail split:** Full photo in `itemPhotos` table; `item.thumbnail` holds a 256px base64 for list cards. Generated via `resizeImage()` at save time.
 - **Field components:** All reusable fields use `onChange(value: string)` — never `onChange(event)`. DOM events are internal to the component.
 - **View modes:** `homeItemViewMode` in Zustand: `compact` | `standard` | `dashboard` | `table`.
-- **Graveyard mode:** `isGraveyardMode` in `useHomeFiltersStore` (not persisted, resets on reload). When on, only `isDead === true` items are shown; the header switches to an earth-brown theme with a shovel background.
 
 ---
 
@@ -246,7 +244,7 @@ Key files:
 
 No backend, no sync, no auth. All data is local to the browser.
 
-**IndexedDB — `SaccusDB` (Dexie, version 22)**
+**IndexedDB — `SaccusDB` (Dexie, version 23)**
 
 | Table | Key | Indexes | Contents |
 |-------|-----|---------|----------|
@@ -259,7 +257,6 @@ No backend, no sync, no auth. All data is local to the browser.
 | Key | Zustand version | Persisted fields |
 |-----|-----------------|-----------------|
 | `user-storage` | 3 | `language`, `secretKey`, `recognitionModel`, `homeItemViewMode`, `themeMode`, `homeSortCriterion`, `homeSortDirection`, `moneyConversionRate` |
-| `home-filters-storage` | — | `searchQuery` only (`isSearchOpen` and `isGraveyardMode` are ephemeral, reset on reload) |
 
 ---
 
@@ -278,7 +275,6 @@ No backend, no sync, no auth. All data is local to the browser.
 - Container/storage location linking
 - Declutter scoring algorithm
 - Import/export (JSON)
-- Graveyard mode: retire items (mark `isDead=true`) without deleting; toggle via shovel button in header
 - Dark mode, theme system
 - Keyboard navigation on item detail
 - Service worker (offline support)
