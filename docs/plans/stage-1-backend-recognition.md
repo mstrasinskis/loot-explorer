@@ -198,6 +198,7 @@ The backend replaces FastAPI's default validation handler, so every error, inclu
   - A test fails if the committed file differs from `app.openapi()`.
 - **Frontend types:**
   - `openapi-typescript` (a devDependency) generates `frontend/src/api/schema.gen.ts` from `../backend/openapi.json` via `npm run api:types`.
+  - openapi-typescript 7 declares a peer dependency on TypeScript 5. An `overrides` entry in `package.json` gives it the project's TypeScript 6 instead.
   - The generated file is committed, so the frontend builds without `backend/`. Only regeneration needs the monorepo.
 - **Enums:**
   - The backend owns the recognition enums: category, color, material, size, orientation and compressibility.

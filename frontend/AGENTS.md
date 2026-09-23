@@ -13,6 +13,7 @@ npm run build          # tsc -b + vite build
 npx tsc -b             # type check only
 npm run lint           # biome check .
 npm run format         # biome format --write .
+npm run api:types      # regenerate src/api/schema.gen.ts from ../backend/openapi.json
 npm run test:e2e -- <spec> -g "<test name>"   # Playwright, Chromium only
 ```
 
@@ -30,6 +31,7 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 - **Forms:** React Hook Form with Zod 4
 - **UI:** shadcn/ui on Radix, Tailwind CSS 4, Lucide and Heroicons
 - **AI:** `@openrouter/sdk` (removed in Stage 1)
+- **API types:** openapi-typescript. It declares a peer dependency on TypeScript 5, so `overrides` in `package.json` gives it the project's TypeScript 6. Remove the override once a release accepts TypeScript 6.
 - **Tests:** Playwright
 
 ## Code map
@@ -48,6 +50,9 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 - `src/store.ts`: `useUserStore`, persisted as `user-storage` (v8). It has no `partialize`, so all state is persisted.
 - `src/item*.ts`, `src/annualUsageFrequency.ts`, `src/usageFrequencyInput.ts`: domain types, constants and normalizers.
 - `src/features/capture/services/`: the OpenRouter client and the recognition prompt, schema and validation. Stage 1 moves these to the backend.
+- `src/api/`: the backend API.
+  - `schema.gen.ts`: the types generated from `../backend/openapi.json`. Never edit it by hand. Biome skips it.
+  - `contractChecks.ts`: type-level checks that the API's recognition enums equal the frontend's own unions, so a drift fails `tsc`.
 - `src/utils/imageUtils.ts`: resize, rotate and crop.
 - `public/service-worker.js`: offline caching of the app shell.
 
@@ -104,6 +109,11 @@ For anything not listed here, read the code rather than old notes.
   - There are no specs yet.
   - `tests/utils/` is stale; see the backlog.
   - `tests/assets/` holds the synthetic demo photos.
+
+## API rules
+
+- The API types come only from `src/api/schema.gen.ts`. When `../backend/openapi.json` changes, run `npm run api:types` and commit the regenerated file with the change.
+- The generated file is committed, so a copy of `frontend/` builds without `backend/`.
 
 ## Code rules
 

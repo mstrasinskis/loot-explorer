@@ -9,6 +9,7 @@
     "build": "tsc -b && vite build",
     "lint": "biome check .",
     "format": "biome format --write .",
+    "api:types": "openapi-typescript ../backend/openapi.json -o src/api/schema.gen.ts",
     "test:e2e": "playwright test",
     "preview": "vite preview"
   },
@@ -61,9 +62,15 @@
     "@types/uuid": "^10.0.0",
     "@vitejs/plugin-react": "^6.0.1",
     "autoprefixer": "^10.4.27",
+    "openapi-typescript": "^7.13.0",
     "postcss": "^8.5.9",
     "tailwindcss": "^4.2.2",
     "typescript": "~6.0.2",
     "vite": "^8.0.4"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
   }
 }

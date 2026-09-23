@@ -22,6 +22,7 @@ The dev server runs on http://localhost:5173 and proxies `/api` to the Saccus ba
 | `npm run build` | Type check with `tsc -b`, then a production build into `dist/` |
 | `npm run lint` | Biome lint and format check |
 | `npm run format` | Apply Biome formatting |
+| `npm run api:types` | Regenerate `src/api/schema.gen.ts` from `../backend/openapi.json`. It needs the whole repository. |
 | `npm run test:e2e` | Playwright tests in Chromium |
 | `npm run preview` | Serve the production build |
 

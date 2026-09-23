@@ -55,7 +55,7 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
 - **Recognition parity:** the port keeps the TypeScript behavior, quirks included, and `tests/test_recognition_parity.py` pins it.
   - Never fix a quirk in passing. A deliberate change is its own commit, and it lists the golden cases it changes in the test, because the fixtures are never edited.
   - On model output, use the `js_compat.py` helpers instead of `str.strip()`, `len()`, `\s` or `json.loads()`.
-- **API contract:** after changing a route or an API model, run `uv run python -m app.openapi_export` and commit `openapi.json` with the change. `tests/test_openapi.py` fails while the file is stale.
+- **API contract:** after changing a route or an API model, run `uv run python -m app.openapi_export` and commit `openapi.json` with the change. `tests/test_openapi.py` fails while the file is stale. Then run `npm run api:types` in `../frontend/`, and commit the regenerated types in the same change.
 - **Errors:** raise `RecognitionError` with a code from `ErrorCode`, so the response has the `{error: {code, message}, usage}` shape. A new code needs its status in `ERROR_STATUS`. `message` is for developers and must hold no secret: redact anything that comes from upstream.
 - **Logging:** add fields to the request log line through `request.state.log_fields`. Never log the API key, the `Authorization` header, image bytes or base64 data, or the model output. Log the output's length instead.
 - **From Stage 3a:** tests run against a real Postgres container, never SQLite.
