@@ -31,7 +31,7 @@ const Settings: React.FC = () => {
       <PageBlock>
         <div className="col-span-12 md:col-span-3">
           <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">
-            Language
+            Currency
           </h2>
         </div>
         <div className="col-span-12 md:col-span-9">

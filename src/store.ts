@@ -11,7 +11,6 @@ import { DEFAULT_THEME_MODE, type ThemeMode } from './themeMode';
 import { DEFAULT_MONEY_CONVERSION_RATE } from './utils/moneyUtils';
 
 interface UserState {
-  language: string;
   secretKey: string;
   recognitionModel: RecognitionModel;
   homeItemViewMode: HomeItemViewMode;
@@ -19,7 +18,6 @@ interface UserState {
   homeSortCriterion: SortCriterion;
   homeSortDirection: SortDirection;
   moneyConversionRate: number;
-  setLanguage: (language: string) => void;
   setSecretKey: (secretKey: string) => void;
   setRecognitionModel: (recognitionModel: RecognitionModel) => void;
   setHomeItemViewMode: (viewMode: HomeItemViewMode) => void;
@@ -32,7 +30,6 @@ interface UserState {
 export const useUserStore = create<UserState>()(
   persist(
     (set) => ({
-      language: 'en',
       secretKey: '',
       recognitionModel: DEFAULT_RECOGNITION_MODEL,
       homeItemViewMode: DEFAULT_HOME_ITEM_VIEW_MODE,
@@ -40,7 +37,6 @@ export const useUserStore = create<UserState>()(
       homeSortCriterion: 'purchaseDate',
       homeSortDirection: 'desc',
       moneyConversionRate: DEFAULT_MONEY_CONVERSION_RATE,
-      setLanguage: (language) => set({ language }),
       setSecretKey: (secretKey) => set({ secretKey }),
       setRecognitionModel: (recognitionModel) => set({ recognitionModel }),
       setHomeItemViewMode: (homeItemViewMode) => set({ homeItemViewMode }),
@@ -51,10 +47,13 @@ export const useUserStore = create<UserState>()(
     }),
     {
       name: 'user-storage',
-      version: 4,
+      version: 5,
       storage: createJSONStorage(() => localStorage),
       migrate: (persistedState) => {
-        const state = persistedState as Partial<UserState> | undefined;
+        const state = {
+          ...(persistedState as (Partial<UserState> & { language?: unknown }) | undefined),
+        };
+        delete state.language;
         const rawHomeItemViewMode = (persistedState as { homeItemViewMode?: unknown } | undefined)
           ?.homeItemViewMode;
 
