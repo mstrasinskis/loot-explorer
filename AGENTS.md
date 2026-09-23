@@ -7,10 +7,10 @@ Instructions for coding agents working in this repository. Agent instructions li
 Saccus is a personal inventory. The user photographs their belongings, AI recognizes them, the user reviews and saves them, and the app tracks ownership cost and usage. It is a non-commercial project, built primarily for its author.
 
 - **Today:**
-  - The app is a React SPA in `frontend/`.
+  - The app is a React SPA in `frontend/`. The FastAPI app in `backend/` serves only a health check so far.
   - The catalog lives in the browser, in IndexedDB via Dexie. Settings live in `localStorage`.
   - The browser calls OpenRouter directly, using a key entered in Settings.
-- **In progress:** [Stage 1](docs/plans/stage-1-backend-recognition.md) adds a FastAPI `backend/` and moves recognition and the OpenRouter key to it.
+- **In progress:** [Stage 1](docs/plans/stage-1-backend-recognition.md) moves recognition and the OpenRouter key to the backend.
 
 | Document | Purpose |
 |----------|---------|
@@ -24,25 +24,20 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
 ## Layout
 
 - `frontend/`: the React app. [frontend/AGENTS.md](frontend/AGENTS.md) has its commands, code map and rules.
+- `backend/`: the FastAPI app. [backend/AGENTS.md](backend/AGENTS.md) has its commands, code map and rules.
 - `docs/`: the roadmap, stage plans, ADRs, backlog, debt register and course notes.
 - `.agents/skills/` and `skills-lock.json`: installed agent skills, such as shadcn.
 - `.claude/settings.json` and `.gemini/settings.json`: settings for the agent tools.
 
 Each application can be installed, run and tested from a copy of its own directory ([ADR-0001](docs/adr/0001-monorepo-layout.md)). Paths in a nested `AGENTS.md` are relative to its directory.
 
-## Backend direction (Stage 1 onward)
+## Architecture
 
-- Python and FastAPI live in `backend/`. `backend/AGENTS.md` will hold the details once it exists.
 - Every AI provider call goes through the backend. The frontend never contacts OpenRouter and never sees a key ([ADR-0002](docs/adr/0002-recognition-on-backend.md)).
 - From Stage 3a, an account is an anonymous token sent as `Authorization: Bearer`. Every endpoint requires it except account creation and the health check ([ADR-0006](docs/adr/0006-token-accounts.md)).
 - From Stage 3a, the catalog lives in Postgres with pgvector ([ADR-0007](docs/adr/0007-postgres-pgvector.md)).
   - Only the backend connects to the database. The frontend calls only our API, never a database or a provider's SDK or API, such as `@supabase/supabase-js`.
-  - Backend tests run against a real Postgres container, never SQLite.
 - There is one recognition model, set by `RECOGNITION_MODEL`. Neither the API nor the UI offers model selection ([ADR-0003](docs/adr/0003-single-recognition-model.md)).
-- Search and the assistant use LangChain, with `ChatOpenRouter` as the chat model ([ADR-0005](docs/adr/0005-langchain-without-langgraph.md)).
-  - Never import `langgraph`. LangChain's agents run on it internally, and that is fine. Graphs, interrupts and checkpointers are out of scope.
-  - Recognition stays a direct `httpx` call.
-  - LangSmith tracing stays off.
 - The API contract is `backend/openapi.json`. Frontend API types are generated from it.
 - Adding any new external service requires an ADR.
 

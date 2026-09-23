@@ -11,14 +11,14 @@ npm ci
 npm run dev
 ```
 
-The dev server runs on http://localhost:5173.
+The dev server runs on http://localhost:5173 and proxies `/api` to the Saccus backend at http://127.0.0.1:8000.
 
 ## Scripts
 
 | Script | Purpose |
 |--------|---------|
 | `npm run dev` | Vite dev server |
-| `npm run dev-host` | The same, exposed on the local network, for testing the camera on a phone |
+| `npm run dev-host` | The same, exposed on the local network, for testing the camera on a phone. It exposes the `/api` proxy too, so use it only on a trusted network. |
 | `npm run build` | Type check with `tsc -b`, then a production build into `dist/` |
 | `npm run lint` | Biome lint and format check |
 | `npm run format` | Apply Biome formatting |

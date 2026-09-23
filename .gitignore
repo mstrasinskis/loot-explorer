@@ -1,5 +1,5 @@
-# Rules for the whole repository. The frontend keeps its own rules in
-# frontend/.gitignore, so a copy of that directory works on its own.
+# Rules for the whole repository. Each application keeps its own rules in its
+# .gitignore, so a copy of its directory works on its own.
 
 # Logs
 logs

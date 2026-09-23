@@ -9,6 +9,7 @@ It is a non-commercial project, built primarily for its author, and also the aut
 | Directory | Contents |
 |-----------|----------|
 | [frontend/](frontend/) | The React app: capture, review, the item catalog and settings |
+| [backend/](backend/) | The FastAPI app. It will own every AI provider call. So far it serves a health check. |
 | [docs/](docs/) | The roadmap, stage plans, decisions (ADRs), backlog and debt register |
 
 Each application can be installed, run and tested from a copy of its own directory.
@@ -23,6 +24,15 @@ npm run dev
 ```
 
 The app runs on http://localhost:5173. [frontend/README.md](frontend/README.md) lists the other scripts.
+
+The backend needs [uv](https://docs.astral.sh/uv/). In `backend/`:
+
+```bash
+uv sync
+uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
+```
+
+The Vite dev server proxies `/api` to the backend. [backend/README.md](backend/README.md) covers configuration, including the OpenRouter key, and tests.
 
 ## Documentation
 

@@ -101,8 +101,8 @@ The file is named `model_catalog.py` rather than `models.py`. In a FastAPI proje
      | `MAX_UPLOAD_BYTES` | `8388608` | Same as the frontend's `RECOGNITION_MAX_IMAGE_BYTES`. |
      | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated list. |
 
-   - `.env.example` lists every variable, with the key left empty. **`backend/.env` already exists locally and holds the real key. Do not overwrite it, print it or commit it.**
-   - Run the app with `uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload`.
+   - `.env.example` lists every variable, with every value empty. Empty values fall back to the defaults (`env_ignore_empty`), so a plain copy works. **`backend/.env` already exists locally and holds the real key. Do not overwrite it, print it or commit it.**
+   - Run the app with `uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload`. The factory replaces a module-level `app`, so importing `app.main` reads no settings, and tests never read `backend/.env`.
    - Vite dev proxy: `server.proxy['/api'] = 'http://127.0.0.1:8000'`. The frontend uses relative `/api/...` URLs by default. `VITE_API_BASE_URL` overrides that when the API is not proxied.
    - `npm run dev-host` exposes the proxy, and so the server-owned key, to the local network. Use it only on a trusted network.
 

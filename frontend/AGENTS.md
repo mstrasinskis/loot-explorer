@@ -18,6 +18,8 @@ npm run test:e2e -- <spec> -g "<test name>"   # Playwright, Chromium only
 
 Use `npx tsc -b` for type checks. `npx tsc --noEmit` checks nothing here, because `tsconfig.json` is a solution file with `"files": []`.
 
+The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm run dev-host` exposes that proxy, and with it the backend's OpenRouter credits, to the local network. Use it only on a trusted network.
+
 ## Stack
 
 - **App:** React 19, React Router 7, TypeScript 6 (strict), Vite 8, Biome 2

@@ -1,0 +1,44 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+ENV_FILE = BACKEND_DIR / ".env"
+
+
+class Settings(BaseSettings):
+    """Configuration from environment variables and `backend/.env`.
+
+    Environment variables win over the file. Empty values count as unset, so a
+    copy of `.env.example` falls back to the defaults below.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=ENV_FILE,
+        env_file_encoding="utf-8",
+        env_ignore_empty=True,
+        extra="ignore",
+    )
+
+    openrouter_api_key: SecretStr | None = None
+    recognition_model: str = "google/gemini-3.5-flash-lite"
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    openrouter_timeout_seconds: float = Field(default=60, gt=0)
+    # Same limit as the frontend's RECOGNITION_MAX_IMAGE_BYTES.
+    max_upload_bytes: int = Field(default=8 * 1024 * 1024, gt=0)
+    cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+
+    @field_validator("cors_allowed_origins", mode="before")
+    @classmethod
+    def split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
