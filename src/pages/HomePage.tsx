@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Package, ScrollText, Sparkles } from 'lucide-react';
+import { Package } from 'lucide-react';
 import AppHeader from '../components/app/AppHeader';
 import { routes } from '../routes';
 
@@ -11,20 +11,6 @@ const SECTIONS = [
     description: 'Track and manage your physical belongings',
     testId: 'home-nav-inventory',
   },
-  {
-    to: routes.quests,
-    icon: ScrollText,
-    label: 'Quests',
-    description: 'Coming soon',
-    testId: 'home-nav-quests',
-  },
-  {
-    to: routes.skills,
-    icon: Sparkles,
-    label: 'Skills',
-    description: 'Coming soon',
-    testId: 'home-nav-skills',
-  },
 ] as const;
 
 export default function HomePage() {
@@ -32,7 +18,7 @@ export default function HomePage() {
     <div className="theme-page min-h-screen">
       <AppHeader />
       <main className="mx-auto max-w-6xl px-4 py-12 md:px-8">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4">
           {SECTIONS.map(({ to, icon: Icon, label, description, testId }) => (
             <Link
               key={to}

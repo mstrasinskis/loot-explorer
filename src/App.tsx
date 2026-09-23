@@ -4,8 +4,6 @@ import { useThemeController } from './hooks/useThemeController';
 import { routes } from './routes';
 import HomePage from './pages/HomePage';
 import InventoryPage from './pages/InventoryPage';
-import QuestsPage from './pages/QuestsPage';
-import SkillsPage from './pages/SkillsPage';
 import ItemPage from './pages/ItemPage';
 import SettingsPage from './pages/SettingsPage';
 import CapturePreview from './features/capture';
@@ -23,8 +21,6 @@ function App() {
           <Route path={routes.inventory} element={<InventoryPage />} />
           <Route path={routes.inventoryCapture} element={<CapturePreview />} />
           <Route path={routes.inventoryItem(':id')} element={<ItemPage />} />
-          <Route path={routes.quests} element={<QuestsPage />} />
-          <Route path={routes.skills} element={<SkillsPage />} />
           <Route path={routes.settings} element={<SettingsPage />} />
         </Routes>
       </Router>
