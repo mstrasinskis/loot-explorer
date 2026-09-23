@@ -61,7 +61,7 @@ const PhysicalSectionDialog: React.FC<PhysicalSectionDialogProps> = ({
 
   React.useEffect(() => {
     if (open) form.reset(buildPhysicalDraft(item));
-  }, [open, item]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, item, form.reset]);
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {

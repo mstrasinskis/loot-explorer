@@ -56,7 +56,7 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({
 
   React.useEffect(() => {
     if (open) form.reset(buildDefaultValues(item));
-  }, [open, item]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, item, form.reset]);
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {

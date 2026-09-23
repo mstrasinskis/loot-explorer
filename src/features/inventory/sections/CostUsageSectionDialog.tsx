@@ -61,7 +61,7 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({
 
   React.useEffect(() => {
     if (open) form.reset(buildCostUsageDraft(item));
-  }, [open, item]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, item, form.reset]);
 
   const { watch, setValue } = form;
   const { isSubmitting, isDirty } = form.formState;
