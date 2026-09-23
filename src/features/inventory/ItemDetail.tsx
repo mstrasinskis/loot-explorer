@@ -28,7 +28,6 @@ import {
   saveItemWithPhoto,
 } from '../../itemStore';
 import { useHomeFiltersStore } from '../../store';
-import { filterHomeItemsBySearch, parseSearchQuery } from '../home/itemList/homeItemListUtils';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { MoneyAmount } from '../../components/MoneyIcon';
 import { useUserStore } from '../../store';
@@ -114,7 +113,7 @@ const ItemDetail: React.FC = () => {
   const queriedItem = useLiveQuery(async () => getItemById(id || ''), [id]);
   const queriedItemPhoto = useLiveQuery(async () => getItemPhoto(id || ''), [id]);
   const allItems = useLiveQuery(() => getAllItems(), []);
-  const { searchQuery, isGraveyardMode } = useHomeFiltersStore();
+  const isGraveyardMode = useHomeFiltersStore((state) => state.isGraveyardMode);
   const rate = useUserStore((s) => s.moneyConversionRate);
   const matchingPreloadedItemDetail = preloadedItemDetail?.id === id ? preloadedItemDetail : null;
   const item =
@@ -132,11 +131,10 @@ const ItemDetail: React.FC = () => {
 
   const visibleItems = React.useMemo(() => {
     if (!allItems) return [];
-    const deadFiltered = allItems.filter((i) =>
+    return allItems.filter((i) =>
       isGraveyardMode ? i.isDead === true : i.isDead !== true,
     );
-    return filterHomeItemsBySearch(deadFiltered, parseSearchQuery(searchQuery));
-  }, [allItems, searchQuery, isGraveyardMode]);
+  }, [allItems, isGraveyardMode]);
 
   const currentIndex = React.useMemo(
     () => visibleItems.findIndex((i) => i.id === id),

@@ -24,16 +24,3 @@ export const getItemSizeDisplayName = (value: unknown): string => {
 
   return ITEM_SIZE_DISPLAY_NAMES[normalizedValue];
 };
-
-export const getItemSizeSearchTerms = (value: unknown): string[] => {
-  if (typeof value !== 'string') {
-    return [];
-  }
-
-  const normalizedValue = value.toUpperCase();
-  if (!isItemSize(normalizedValue)) {
-    return [value];
-  }
-
-  return [normalizedValue, ITEM_SIZE_DISPLAY_NAMES[normalizedValue]];
-};

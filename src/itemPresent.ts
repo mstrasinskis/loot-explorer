@@ -1,5 +1,4 @@
 export const PRESENT_LABEL = 'Present';
-export const PRESENT_SEARCH_TEXT = 'present';
 
 const sanitizeFiniteNumber = (value: number, fallback: number): number =>
   Number.isFinite(value) ? value : fallback;
