@@ -86,7 +86,7 @@ const ItemTagChordCard: React.FC<ItemTagChordCardProps> = ({ items }) => {
         onMouseLeave={() => setTooltip(null)}
       >
         <Group top={cy} left={cx}>
-          <Chord matrix={matrix} padAngle={0.04} sortSubgroups={(a, b) => b.value - a.value}>
+          <Chord matrix={matrix} padAngle={0.04} sortSubgroups={(a, b) => b - a}>
             {({ chords }) => (
               <g>
                 {chords.groups.map((group) => (
