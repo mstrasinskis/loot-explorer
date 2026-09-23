@@ -27,6 +27,20 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 - **Why:** the Stage 5 assistant is stateless ([ADR-0005](adr/0005-langchain-without-langgraph.md)). A conversation that survives a reload, or a step that waits for the user's approval, needs server-side state.
 - **Where to start:** the draft design used a LangGraph graph with an `interrupt` for clarification, a SQLite checkpointer, and the endpoints `POST /api/assistant/threads` and `POST /api/assistant/threads/{id}/messages`. Using it means writing an ADR that supersedes ADR-0005. With the catalog in Postgres ([ADR-0007](adr/0007-postgres-pgvector.md)), the Postgres checkpointer (`langgraph-checkpoint-postgres`) would replace the SQLite one.
 
+### More assistant tools
+
+- **Why:** the course asks for at least three tools ([course.md](course.md)). Stage 5 meets that with `search_catalog`, `search_knowledge_base` and `get_weather`. Further tools are decided once those work.
+- **Candidates:**
+  - an ownership-cost calculation, per use and per year. It must handle an unknown purchase date (`-1`) and never-used items (`annualUsageFrequency === 0`).
+  - catalog statistics, such as counts by category and location, and rarely used items
+- **Where to start:** after Stage 5. Like the Stage 5 tools, a new tool only reads, and its account comes from the request.
+
+### Multi-language search and assistant
+
+- **Why:** the catalog and the knowledge base are English only for now (D4 in the [roadmap](roadmap.md)).
+- **Why not now:** good quality needs a multilingual embedding model, a full-text configuration per language, the knowledge base in each language or cross-lingual retrieval, and eval queries in each language.
+- **Where to start:** revisit D4. Add queries in the new language to the Stage 4 eval before changing anything else.
+
 ## Recognition (after Stage 1 parity)
 
 - **Tag count is checked before deduplication.** In `validation.ts` (and in the Python port) the 2–5 tag rule is checked before duplicates are removed, so an item can end up with a single tag. Either deduplicate first and then check the count, or loosen the lower bound. Update the golden validation cases in the same commit.

@@ -2,6 +2,8 @@
 
 Saccus is a personal inventory. It recognizes belongings in photos, lets the user review and save them, and will later add natural-language search and AI-assisted recommendations. The app started as a browser-only SPA. This roadmap moves AI calls, and later the catalog, to a Python FastAPI backend in the same repository.
 
+Saccus is also the author's course project. [course.md](course.md) lists the course requirements and where the plan covers them.
+
 This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split into this roadmap, the [stage plans](plans/), the [ADRs](adr/) and the [backlog](backlog.md) on 2026-09-23. Stage numbers changed in the split. Recognition evaluation is now Stage 2, so the draft's Stages 2–5 are now Stages 3–6. The draft's LangGraph workflow became a LangChain agent ([ADR-0005](adr/0005-langchain-without-langgraph.md)).
 
 ## Principles
@@ -26,8 +28,8 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 | 2 | Recognition evaluation and model choice | Planned | 1 | [stage-2-recognition-eval.md](plans/stage-2-recognition-eval.md) |
 | 3a | Accounts and catalog storage: token accounts, Postgres, item model, CRUD API, seed data | Proposal | 1, D1, D2 | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
 | 3b | Catalog storage: backup, account management, limits | Proposal | 3a, D3 | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
-| 4 | Natural-language search and duplicate check (LangChain) | Proposal | 3a, D4 | [stage-4-search.md](plans/stage-4-search.md) |
-| 5 | Assistant with tools (LangChain agent) | Proposal | 4, D5 | [stage-5-assistant.md](plans/stage-5-assistant.md) |
+| 4 | Hybrid search, knowledge base and duplicate check (LangChain) | Proposal | 3a, D4 | [stage-4-search.md](plans/stage-4-search.md) |
+| 5 | Assistant chat with tools (LangChain agent) | Proposal | 4, D5 | [stage-5-assistant.md](plans/stage-5-assistant.md) |
 | 6 | Release and demonstration | Proposal | 1–5 | [stage-6-release.md](plans/stage-6-release.md) |
 
 After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, because search is developed against seed data.
@@ -36,11 +38,11 @@ After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, becau
 
 | ID | Question | Decide before | Recommendation |
 |----|----------|---------------|----------------|
-| D0 | What does the course require for the LangChain deliverables? This covers required components, format, deadlines and whether a deployment is expected. | End of Stage 1 | Write the requirements into Stage 4–6 plans and re-scope them. If the course requires LangGraph itself, supersede ADR-0005. |
+| D0 | When is the course deliverable due, and which stages must it include? | End of Stage 1 | The chat needs Stages 1, 3a, 4 and 5 ([course.md](course.md)). Stage 2, Stage 3b and the duplicate check can move to the next sprint. |
 | D1 | After Stage 3, is the server or IndexedDB the source of truth for the catalog? | Start of 3a | The server. No catalogs exist yet, so nothing is migrated, and IndexedDB goes away. No offline writes, because a sync engine is out of scope. |
 | D2 | Are confirmed item photos stored on the server or kept only in the browser? | Start of 3a | Store confirmed crops and thumbnails on the server, since search results and the assistant need them. Do not keep original photos by default. |
 | D3 | What are the privacy and legal terms for server-side storage? The PRD kept all data client-side "to avoid legal issues". | Before any non-local deployment (3b) | Write an ADR covering what is stored, retention, deletion, the operator and backups. Token accounts hold no names or emails, but the data is pseudonymous rather than anonymous. Public demos use synthetic data only. |
-| D4 | Which embedding provider and model, and which languages? | Start of Stage 4 | Use OpenRouter embeddings if they meet the language and quality needs, so there is a single provider. Otherwise, record the second provider or local model in an ADR. The model's dimension fixes the pgvector column, and an HNSW index supports at most 2,000 dimensions ([ADR-0007](adr/0007-postgres-pgvector.md)). |
+| D4 | Which embedding provider and model? | Start of Stage 4 | Use OpenRouter embeddings if they meet the quality needs, so there is a single provider. Otherwise, record the second provider or local model in an ADR. The model's dimension fixes the pgvector column, and an HNSW index supports at most 2,000 dimensions ([ADR-0007](adr/0007-postgres-pgvector.md)). The catalog and the knowledge base are English only for now. Multi-language support is in the [backlog](backlog.md). |
 | D5 | Which weather data provider? | Start of Stage 5 | Open-Meteo: it needs no API key and is free for non-commercial use. Record it in an ADR. |
 
 ## Decided

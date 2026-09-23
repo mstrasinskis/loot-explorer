@@ -13,7 +13,7 @@ Deliver a reproducible end-to-end experience: photo upload, review, catalog, sea
   - backend `pytest`
   - frontend build and lint, and the Playwright specs the stage plans allow
   - the recognition eval (Stage 2) and the search eval (Stage 4)
-- **Deployment**, if D0 requires one:
+- **Deployment**, if one is needed. The course does not require it ([course.md](../course.md)). A deployment includes:
   - One origin: a reverse proxy serves `frontend/dist` and routes `/api/*` to FastAPI.
   - HTTPS, and secrets from the host environment.
   - A Content Security Policy that allows only the app's own scripts, because the account token sits in `localStorage` ([ADR-0006](../adr/0006-token-accounts.md)).

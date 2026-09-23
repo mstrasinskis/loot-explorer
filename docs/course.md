@@ -1,0 +1,54 @@
+# Course deliverables
+
+Saccus is also the author's course project. The current sprint's lab is its first deliverable. The next sprint improves it, and it then becomes the final course project. This file restates the course requirements in our own words, maps them to the plan and records deliberate deviations.
+
+Update it when a sprint's requirements arrive or change.
+
+## Current sprint
+
+**Deadline:** not known yet (D0 in the [roadmap](roadmap.md)).
+
+The course requires neither LangGraph nor a deployment. [ADR-0005](adr/0005-langchain-without-langgraph.md) therefore stands, and the Stage 6 deployment stays optional.
+
+### Required
+
+| Requirement | Where | How |
+|-------------|-------|-----|
+| RAG over a domain knowledge base, with chunking and embedding similarity search | [Stage 4](plans/stage-4-search.md), items 4–5 | A library of advice on belongings, written for the repository and chunked by Markdown section. Hybrid search over it and over the catalog. |
+| At least three domain tools | [Stage 5](plans/stage-5-assistant.md) | `search_catalog`, `search_knowledge_base` and `get_weather`. Further tools are decided once these work. |
+| A focused domain, with domain prompts and answers | Stages 1 and 5 | The recognition prompt, and the assistant's system prompt and structured answer |
+| Security that fits the domain | Stages 1, 3 and 5 | The server-held key ([ADR-0002](adr/0002-recognition-on-backend.md)), token accounts with per-account scoping ([ADR-0006](adr/0006-token-accounts.md)), read-only tools, prompt-injection rules and the grounding check |
+| LangChain with OpenRouter | Stages 4 and 5 | `ChatOpenRouter` ([ADR-0005](adr/0005-langchain-without-langgraph.md)). Recognition stays a direct `httpx` call. |
+| Error handling and input validation | Stages 1, 4 and 5 | Error mapping, explicit tool errors, call limits, Pydantic and Zod, conversation caps |
+| A web UI that shows sources, tool results and progress for long operations | [Stage 5](plans/stage-5-assistant.md), UI | A chat page in the React frontend |
+
+### Deviations
+
+Decided by the author on 2026-09-23:
+
+- **UI framework:** the course names Streamlit or Next.js. The project keeps its React frontend.
+- **SDK:** the course mentions an OpenAI-compatible SDK. `ChatOpenRouter` uses OpenRouter's own SDK. The wording is treated as non-binding.
+- **Multi-model support**, an optional task, is not offered. Each purpose has one configured model ([ADR-0003](adr/0003-single-recognition-model.md)).
+- **Multi-language support**, an optional task, is not planned now; see the [backlog](backlog.md).
+
+### Optional tasks
+
+Top marks need at least two medium and one hard optional task. The plan already contains these candidates:
+
+- **Medium:**
+  - user accounts and personalization: the Stage 3a token accounts
+  - token usage and cost: Stages 4 and 5 record them, and the UI would have to show them
+  - rate limiting and key management: the Stage 3b limits and token rotation
+- **Hard:**
+  - hybrid search: Stage 4
+  - RAG evaluation: the Stage 4 eval. Its comparison of retrieval and chunking settings may also count as A/B testing of RAG strategies.
+
+### Assessment
+
+The review covers:
+
+- understanding of RAG, tool calling, code organization, error scenarios and edge cases
+- a working chat with a relevant knowledge base and security
+- reflection on known problems and possible improvements
+
+The sprint deliverable therefore needs some Stage 6 documentation early: the architecture overview, the eval results and the known limitations. It also needs a short explanation of the RAG pipeline, the tools and the error scenarios.

@@ -6,6 +6,7 @@
 | [plans/](plans/) | One implementation plan per stage | Before and during that stage |
 | [adr/](adr/) | Architecture Decision Records | A decision with lasting consequences is made |
 | [backlog.md](backlog.md) | Work not scheduled into any stage | Any time |
+| [course.md](course.md) | Course requirements, where the plan covers them, deliberate deviations | A sprint's requirements arrive or change |
 | [prd.md](prd.md) | Original product requirements (partly superseded; see the notes inside) | Rarely |
 
 Agent instructions live in [`AGENTS.md`](../AGENTS.md) at the repository root.
