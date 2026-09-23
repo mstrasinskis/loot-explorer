@@ -100,7 +100,11 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
             testId={priceTestId}
           />
           <MoneyNumberField
-            label={<span className="inline-flex items-center gap-1">Annual Upkeep <MoneyIcon /></span>}
+            label={
+              <span className="inline-flex items-center gap-1">
+                Annual Upkeep <MoneyIcon />
+              </span>
+            }
             step={1}
             min={0}
             value={getNullableNumber(annualUpkeep)}

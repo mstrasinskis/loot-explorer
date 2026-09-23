@@ -204,9 +204,7 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
           const isPresent = item.isPresent === true;
           const priceLabel = formatUsdAsMoney(item.purchasePrice || 0, rate);
           const upkeepLabel =
-            annualUpkeep > 0
-              ? `(upkeep ${formatUsdAsMoney(annualUpkeep, rate)}/yr)`
-              : null;
+            annualUpkeep > 0 ? `(upkeep ${formatUsdAsMoney(annualUpkeep, rate)}/yr)` : null;
           const costPerUse = costPerUseById.get(item.id) ?? 0;
 
           return (
@@ -252,7 +250,9 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
                   </>
                 )}
               </TableCell>
-              <TableCell className="whitespace-nowrap text-xs">{formatUsdAsMoney(costPerUse, rate)}/use</TableCell>
+              <TableCell className="whitespace-nowrap text-xs">
+                {formatUsdAsMoney(costPerUse, rate)}/use
+              </TableCell>
               <TableCell className="whitespace-nowrap text-xs">{formatDimensions(item)}</TableCell>
               <TableCell className="whitespace-nowrap text-xs">
                 {item.weight > 0 ? `${item.weight} kg` : '—'}

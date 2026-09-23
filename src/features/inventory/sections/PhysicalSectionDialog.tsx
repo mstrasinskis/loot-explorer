@@ -21,10 +21,7 @@ import ColorDotSelector from '../ColorDotSelector';
 import ItemMaterialSelectField from '../ItemMaterialSelectField';
 import { BoxIcon, WeightTilde, Palette, Shapes } from 'lucide-react';
 import type { ItemMaterial } from '../itemFormSchema';
-import {
-  buildPhysicalDraft,
-  physicalDraftToUpdates,
-} from './PhysicalSectionFormFields';
+import { buildPhysicalDraft, physicalDraftToUpdates } from './PhysicalSectionFormFields';
 
 const physicalSectionSchema = z.object({
   weight: z.string(),
@@ -86,7 +83,12 @@ const PhysicalSectionDialog: React.FC<PhysicalSectionDialogProps> = ({
   const { isSubmitting, isDirty } = form.formState;
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
       <DialogContent
         aria-describedby={undefined}
         data-test-id="item-physical-edit-dialog"

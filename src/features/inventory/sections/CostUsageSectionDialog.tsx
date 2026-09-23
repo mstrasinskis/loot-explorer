@@ -19,7 +19,11 @@ import {
 import PriceModeControl from '../PriceModeControl';
 import PurchaseDateField from '../PurchaseDateField';
 import AnnualUsageFrequencyField from '../AnnualUsageFrequencyField';
-import { buildCostUsageDraft, costUsageDraftToUpdates, type CostUsageDraft } from './CostUsageSectionFormFields';
+import {
+  buildCostUsageDraft,
+  costUsageDraftToUpdates,
+  type CostUsageDraft,
+} from './CostUsageSectionFormFields';
 
 const costUsageSectionSchema = z.object({
   isPresent: z.boolean(),
@@ -88,7 +92,12 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({
   });
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
       <DialogContent
         aria-describedby={undefined}
         data-test-id="item-cost-edit-dialog"

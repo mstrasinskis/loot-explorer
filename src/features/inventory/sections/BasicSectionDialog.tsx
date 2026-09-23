@@ -81,7 +81,12 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({
   const { isSubmitting, isDirty } = form.formState;
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
       <DialogContent
         aria-describedby={undefined}
         data-test-id="item-basic-edit-dialog"

@@ -79,12 +79,12 @@ const ContentSection: React.FC<{
   </div>
 );
 
-const Field: React.FC<{ label: React.ReactNode; value: React.ReactNode; testId: string; capitalize?: boolean }> = ({
-  label,
-  value,
-  testId,
-  capitalize = true,
-}) => (
+const Field: React.FC<{
+  label: React.ReactNode;
+  value: React.ReactNode;
+  testId: string;
+  capitalize?: boolean;
+}> = ({ label, value, testId, capitalize = true }) => (
   <div className="space-y-1">
     <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">
       {label}
