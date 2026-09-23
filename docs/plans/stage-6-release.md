@@ -8,7 +8,7 @@ Deliver a reproducible end-to-end experience: photo upload, review, catalog, sea
 
 ## Scope
 
-- **User journey review.** Go through manual entry (if the [backlog](../backlog.md) item is done by then), recognition correction, confirmation, editing, deletion, search and the assistant.
+- **User journey review.** Go through manual entry (if the [backlog](../backlog.md) item is done by then), recognition correction, duplicate warnings, confirmation, editing, deletion, search and the assistant.
 - **Regression checks:**
   - backend `pytest`
   - frontend build and lint, and the Playwright specs the stage plans allow

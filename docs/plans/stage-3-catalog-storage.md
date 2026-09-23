@@ -4,9 +4,9 @@
 
 ## Goal
 
-Make confirmed inventory items available to server-side search (Stage 4) and to the assistant (Stage 5), without losing existing local catalogs. Each catalog belongs to an anonymous token account.
+Move the catalog to the server, so that search (Stage 4) and the assistant (Stage 5) can use it. Each catalog belongs to an anonymous token account.
 
-The stage has two parts. 3a builds accounts, the storage and the API against seed data. 3b brings in real local catalogs and adds the protections a non-local deployment needs.
+There are no users or stored catalogs yet, so nothing is migrated from browsers. The stage has two parts. 3a builds accounts, the storage and the API against seed data. 3b adds backups, account management and the protections a non-local deployment needs.
 
 ## 3a — Accounts, item model, CRUD API, seed data
 
@@ -26,7 +26,7 @@ The stage has two parts. 3a builds accounts, the storage and the API against see
 - **Item model:**
   - It mirrors `Item` in `frontend/src/db.ts`, with the same field names and stable UUIDs, and `detected` as a JSON column.
   - Every item has an `account_id` from the first migration.
-  - A JSON `extra` column keeps imported fields the server does not model yet.
+  - Item IDs are unique within an account, not globally. A backup can then be restored into a new account while the old account still exists.
 - **Normalization:**
   - The backend validates and normalizes on write, as `normalizeItem()` does in the frontend.
   - Port the domain normalizers with golden fixtures, the same way Stage 1 ported recognition validation.
@@ -55,17 +55,24 @@ The stage has two parts. 3a builds accounts, the storage and the API against see
     - `itemStore.ts` keeps its function signatures and calls the API instead of Dexie.
     - Reads move from `useLiveQuery` to TanStack Query.
     - Switch in steps: the read path, then writes, then photos.
+    - No stored catalogs exist yet, so nothing is migrated from IndexedDB. After the switch, delete the Dexie catalog code and its dependencies, including the IndexedDB export and import in Settings → Storage.
+    - Until 3b brings export and import back through the API, the operator's `pg_dump` is the only backup.
   - **Guardrail:** the frontend talks only to our API. A Biome `noRestrictedImports` rule forbids `@supabase/*` imports ([ADR-0007](../adr/0007-postgres-pgvector.md)).
 - **Tests:**
   - Account A cannot read or change account B's items, or fetch its photos.
   - Unknown and malformed tokens get 401.
   - No token appears in the captured logs.
 
-## 3b — Local catalog migration, account management, limits
+## 3b — Backup, account management, limits
 
-- **Migration:** reuse the existing gzip JSON export (`schemaVersion: 2`) as the import format.
-  - `POST /api/import` imports into the current account. It is idempotent by item ID and reports how many items were created, updated and skipped.
-  - Settings → Storage gets an "Upload local catalog to server" action.
+- **Backup (export and import):** with no local catalogs to migrate, import exists only to restore backups. It stays for two reasons:
+  - The export is the only recovery for a lost token ([ADR-0006](../adr/0006-token-accounts.md)).
+  - It gives users a copy of their data (D3).
+
+  The endpoints:
+  - `GET /api/export` returns the account's catalog, photos included, in the existing gzip JSON format (`schemaVersion: 2`). It never includes the token.
+  - `POST /api/import` restores a file into the current account. It is idempotent by item ID and reports how many items were created, updated and skipped.
+  - Settings → Storage offers export and import again, now through the API.
   - Items and photos must survive a round trip byte for byte.
 - **Account management:**
   - **Token rotation:** `POST /api/accounts/me/token` issues a new token, and the old one stops working at once. Rotation is the answer to a leaked token.
@@ -86,7 +93,7 @@ The stage has two parts. 3a builds accounts, the storage and the API against see
 ## Acceptance criteria
 
 - Entering the token on another device, or after clearing browser storage, brings back all confirmed items and their photos.
-- A local catalog migrates into an account with all records and photos, and repeating the import changes nothing.
+- An export restores into a new account with all records and photos, while the old account still exists. Repeating the import changes nothing.
 - Editing or deleting an item updates its record, files and, from Stage 4 on, its search index consistently.
 - One account's token cannot reach another account's records or images.
 - No token appears in any URL or log line.
