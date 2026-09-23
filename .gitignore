@@ -1,16 +1,9 @@
+# Rules for the whole repository. The frontend keeps its own rules in
+# frontend/.gitignore, so a copy of that directory works on its own.
+
 # Logs
 logs
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
-node_modules
-dist
-dist-ssr
-*.local
 
 # Editor directories and files
 .vscode/*
@@ -23,9 +16,7 @@ dist-ssr
 *.sln
 *.sw?
 
-# Tests
-playwright-report
-test-results
+# Local demo material
 demo
 
 # Secrets
