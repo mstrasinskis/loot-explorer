@@ -1,5 +1,4 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { RecognitionModel } from './aiModels';
 import type { AnnualUsageFrequency } from './annualUsageFrequency';
 import type { ItemSize } from './itemSize';
 import type { PurchaseDateInput } from './itemPurchaseDate';
@@ -65,7 +64,7 @@ export interface AiRequestMeta {
   id?: number;
   timestamp: number;
   type: 'recognition';
-  model: RecognitionModel;
+  model: string;
   requestSize: number;
   response: string;
   tokens: Record<string, unknown> | null;

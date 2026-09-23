@@ -21,7 +21,7 @@ The app allows users to:
 Primarily built for the author as a non-commercial product, but ultimately designed so anyone with a smartphone can easily catalog their belongings by taking photos.
 
 #2. PoC (Completed)
-The Proof of Concept is complete, confirming that items can be recognized from photos using an AI vision API. (Note: Switched to Gemini API).
+The Proof of Concept is complete, confirming that items can be recognized from photos using an AI vision API. The app now accesses recognition models through OpenRouter.
 
 #3. What is included in the MVP
 The goal of the first version is to allow users to create and edit their item list. The primary focus is on adding items via photo, as this is the most critical feature. All functionality must be covered by manually run E2E tests.
@@ -35,7 +35,7 @@ The goal of the first version is to allow users to create and edit their item li
 
 #4. Technical Details
 * All data is stored on the client side; the server only serves static files to avoid legal issues.
-* **API Integration:** Use the `gemini-3.1-flash-lite-preview` API.
+* **API Integration:** Use OpenRouter with a configurable model; default to `google/gemini-3.5-flash-lite`.
 * API Secret Keys must be stored strictly locally.
 * No user accounts.
 * **Core Stack:** React, TypeScript, TanStack Query, Zustand.
@@ -57,14 +57,14 @@ The goal of the first version is to allow users to create and edit their item li
 2. Opens the device camera. If unsupported, display a standard **alert** modal.
 3. User takes a photo.
 4. Resize the photo to a maximum of 1000x1000px to optimize it.
-5. Send the optimized photo to the Gemini Vision API to recognize items and return their bounding boxes.
+5. Send the optimized photo through OpenRouter to recognize items and return their bounding boxes.
 6. Present a list of found items to the user. Each item shows a label, an image cropped by the bounding box, and an "Ignore" button.
 7. The user can adjust details and click "Insert" at the bottom of the list to save.
 
 #7. Data and Entities
 * **User:** 
   * Language.
-  * Secret Key (Gemini API key).
+  * OpenRouter API key.
 * **Item:** 
   * Fields have "manual", "auto", and "ui" prefixes/postfixes to manage user overrides versus AI generation.
   * `Id`: uuid.

@@ -1,7 +1,7 @@
 import type React from 'react';
 import { CheckIcon, XMarkIcon } from '@heroicons/react/24/solid';
 import { TriangleAlertIcon } from 'lucide-react';
-import { formatCurrencty } from '../../../utils/aiUtils';
+import { formatAiCost } from '../../../utils/aiUtils';
 import { getDetectionBoxStyle } from './capturePreviewUtils';
 import type { PendingItem } from './types';
 
@@ -55,7 +55,7 @@ const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
       </div>
       <div className="absolute bottom-4 left-4 bg-black/40 backdrop-blur-md px-4 py-2 rounded-full text-white text-[8px] uppercase tracking-widest">
         <div>Tokens used: {totalTokens}</div>
-        <div data-test-id="capture-total-cost">Price: {formatCurrencty(totalCostCents)}</div>
+        <div data-test-id="capture-total-cost">Price: {formatAiCost(totalCostCents)}</div>
       </div>
     </div>
   );

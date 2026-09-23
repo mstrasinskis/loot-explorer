@@ -43,7 +43,7 @@ import {
   type ItemMaterial,
   type ItemSize,
 } from '../../inventory/itemFormSchema';
-import type { GeminiDetectedItem } from '../services/gemini';
+import type { DetectedItem } from '../services/openRouter';
 import type { PendingItem } from './types';
 
 const buildVolumeEstimateFromFormData = (formData: ItemFormData): ItemVolumeEstimate => {
@@ -180,7 +180,7 @@ export const toComparableItem = (item: PendingItem): Item => ({
 });
 
 const resolveDetectedItemNames = (
-  detectedItems: GeminiDetectedItem[],
+  detectedItems: DetectedItem[],
   existingItems: Item[],
 ): string[] => {
   const existingNames = new Set(
@@ -227,7 +227,7 @@ const resolveDetectedItemNames = (
 };
 
 export const buildPendingItems = async (
-  detectedItems: GeminiDetectedItem[],
+  detectedItems: DetectedItem[],
   originalPhoto: string,
 ): Promise<PendingItem[]> => {
   const existingItems = await getAllItems();

@@ -3,7 +3,7 @@ import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { PhotoIcon } from '@heroicons/react/24/outline';
 import { RulerDimensionLine, TriangleAlertIcon } from 'lucide-react';
 import type { Item } from '../../../db';
-import type { ItemVolumeEstimate } from '../services/gemini';
+import type { ItemVolumeEstimate } from '../services/openRouter';
 import ItemColorChip from '../../inventory/ItemColorChip';
 import ItemMaterialChip from '../../inventory/ItemMaterialChip';
 import ItemSizeChip from '../../inventory/ItemSizeChip';

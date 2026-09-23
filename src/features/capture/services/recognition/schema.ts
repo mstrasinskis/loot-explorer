@@ -1,9 +1,13 @@
 import { ITEM_CATEGORIES } from '../../../../itemCategory';
-import { GEMINI_COLOR_VALUES, GEMINI_MATERIAL_VALUES, GEMINI_SIZE_VALUES } from './constants';
+import {
+  RECOGNITION_COLOR_VALUES,
+  RECOGNITION_MATERIAL_VALUES,
+  RECOGNITION_SIZE_VALUES,
+} from './constants';
 import { ITEM_ORIENTATIONS } from '../../../../itemOrientation';
 
-const GEMINI_CATEGORY_VALUES = ITEM_CATEGORIES.map((c) => c.key);
-const GEMINI_ORIENTATION_VALUES = [...ITEM_ORIENTATIONS];
+const RECOGNITION_CATEGORY_VALUES = ITEM_CATEGORIES.map((c) => c.key);
+const RECOGNITION_ORIENTATION_VALUES = [...ITEM_ORIENTATIONS];
 
 const VOLUME_ESTIMATE_SCHEMA = {
   type: 'object',
@@ -25,10 +29,10 @@ const VOLUME_ESTIMATE_SCHEMA = {
   },
 } as const;
 
-export const GEMINI_RESPONSE_JSON_SCHEMA = {
+export const RECOGNITION_RESPONSE_JSON_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['items'],
+  required: ['items', 'safetyBlock'],
   properties: {
     items: {
       type: 'array',
@@ -60,34 +64,39 @@ export const GEMINI_RESPONSE_JSON_SCHEMA = {
           name: { type: 'string' },
           description: { type: 'string' },
           longDescription: { type: 'string' },
-          category: { type: 'string', enum: GEMINI_CATEGORY_VALUES },
-          size: { type: 'string', enum: GEMINI_SIZE_VALUES },
+          category: { type: 'string', enum: RECOGNITION_CATEGORY_VALUES },
+          size: { type: 'string', enum: RECOGNITION_SIZE_VALUES },
           tags: {
             type: 'array',
             items: { type: 'string' },
             minItems: 2,
             maxItems: 5,
           },
-          color: { type: 'string', enum: GEMINI_COLOR_VALUES },
-          material: { type: 'string', enum: GEMINI_MATERIAL_VALUES },
+          color: { type: 'string', enum: RECOGNITION_COLOR_VALUES },
+          material: { type: 'string', enum: RECOGNITION_MATERIAL_VALUES },
           weight: { type: 'number' },
           purchasePrice: { type: 'number' },
           volume_estimate: VOLUME_ESTIMATE_SCHEMA,
-          orientation: { type: 'string', enum: GEMINI_ORIENTATION_VALUES },
+          orientation: { type: 'string', enum: RECOGNITION_ORIENTATION_VALUES },
         },
       },
     },
     safetyBlock: {
-      type: 'object',
-      additionalProperties: false,
-      required: ['reason'],
-      properties: {
-        reason: {
-          type: 'string',
-          enum: ['sensitive_content', 'low_confidence', 'unsupported_content'],
+      anyOf: [
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['reason', 'message'],
+          properties: {
+            reason: {
+              type: 'string',
+              enum: ['sensitive_content', 'low_confidence', 'unsupported_content'],
+            },
+            message: { type: 'string' },
+          },
         },
-        message: { type: 'string' },
-      },
+        { type: 'null' },
+      ],
     },
   },
 } as const;

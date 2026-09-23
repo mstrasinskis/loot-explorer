@@ -108,7 +108,7 @@ export const rotateImage = async (source: string, quarterTurns: number): Promise
  * Crops an image based on normalized 0-1000 coordinates [ymin, xmin, ymax, xmax].
  * Ensures the output is always a square by expanding the smaller dimension.
  * @param base64 - Original image base64
- * @param box_2d - Normalized coordinates from Gemini
+ * @param box_2d - Normalized coordinates from the recognition model
  * @param extraPaddingPercent - Percentage of the max dimension to add as padding to all sides (default: 10)
  */
 export const cropImage = (

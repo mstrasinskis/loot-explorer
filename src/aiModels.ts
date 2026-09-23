@@ -1,87 +1,57 @@
-export const DEFAULT_RECOGNITION_MODEL = 'gemini-3.1-flash-lite-preview' as const;
+export const DEFAULT_RECOGNITION_MODEL = 'google/gemini-3.5-flash-lite' as const;
 
-export const GEMINI_RECOGNITION_MODELS = [
-  { value: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro Preview' },
-  { value: 'gemini-3.1-flash-lite-preview', label: 'Gemini 3.1 Flash-Lite Preview' },
-  { value: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview' },
-  { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
+export const RECOGNITION_MODEL_IDS = [
+  'openai/gpt-6-luna',
+  'deepseek/deepseek-v4.1-flash',
+  'google/gemini-3.8-flash',
+  'google/gemini-3.7-flash',
+  'deepseek/deepseek-v4-pro-0813',
+  'deepseek/deepseek-v4-flash-0731',
+  'google/gemini-3.5-flash-lite',
+  'openai/gpt-5.6-luna',
+  'openai/gpt-5.6-terra',
+  'openai/gpt-5.6-sol',
+  'x-ai/grok-4.5',
+  'google/gemini-3.1-flash-image',
+  'z-ai/glm-5.2',
+  'openai/gpt-5.5',
+  'deepseek/deepseek-v4-pro',
+  'deepseek/deepseek-v4-flash',
+  'anthropic/claude-opus-4.7',
+  'google/gemma-4-31b-it',
+  'minimax/minimax-m2.7',
+  'openai/gpt-5.4-nano',
+  'openai/gpt-5.4-mini',
+  'openai/gpt-5.4',
+  'openai/gpt-audio',
+  'openai/gpt-audio-mini',
+  'openai/gpt-5.2-codex',
+  'openai/gpt-5.2',
+  'anthropic/claude-haiku-4.5',
+  'google/gemini-2.5-flash-image',
+  'openai/gpt-5-mini',
+  'openai/gpt-5-nano',
+  'google/gemini-2.5-flash-lite',
+  'google/gemini-2.5-flash',
+  'openai/gpt-4.1-mini',
+  'openai/gpt-4.1-nano',
+  'perplexity/sonar-deep-research',
+  'openai/gpt-4o-2024-11-20',
+  'openai/gpt-4o-mini',
+  'openai/gpt-4o',
+  'anthropic/claude-3-haiku',
+  'openai/gpt-3.5-turbo',
 ] as const;
 
-export type RecognitionModel = (typeof GEMINI_RECOGNITION_MODELS)[number]['value'];
+export type RecognitionModel = (typeof RECOGNITION_MODEL_IDS)[number];
 
-type ModelRateTier = {
-  maxPromptTokens?: number;
-  inputUsdPerMillion: number;
-  cacheUsdPerMillion: number;
-  outputUsdPerMillion: number;
-};
+export const RECOGNITION_MODELS = RECOGNITION_MODEL_IDS.map((model) => ({
+  value: model,
+  label: model,
+}));
 
-type TokenCostRates = {
-  inputCentsPerToken: number;
-  cacheCentsPerToken: number;
-  outputCentsPerToken: number;
-};
+const recognitionModelIds = new Set<string>(RECOGNITION_MODEL_IDS);
 
-const MODEL_RATE_TIERS: Record<RecognitionModel, ModelRateTier[]> = {
-  'gemini-3.1-pro-preview': [
-    {
-      maxPromptTokens: 200_000,
-      inputUsdPerMillion: 2.0,
-      cacheUsdPerMillion: 0.2,
-      outputUsdPerMillion: 12.0,
-    },
-    {
-      inputUsdPerMillion: 4.0,
-      cacheUsdPerMillion: 0.4,
-      outputUsdPerMillion: 18.0,
-    },
-  ],
-  'gemini-3.1-flash-lite-preview': [
-    {
-      inputUsdPerMillion: 0.25,
-      cacheUsdPerMillion: 0.025,
-      outputUsdPerMillion: 1.5,
-    },
-  ],
-  'gemini-3-flash-preview': [
-    {
-      inputUsdPerMillion: 0.5,
-      cacheUsdPerMillion: 0.05,
-      outputUsdPerMillion: 3.0,
-    },
-  ],
-  'gemini-2.5-flash': [
-    {
-      inputUsdPerMillion: 0.3,
-      cacheUsdPerMillion: 0.03,
-      outputUsdPerMillion: 2.5,
-    },
-  ],
-};
-
-const usdPerMillionToCentsPerToken = (usdPerMillion: number): number => {
-  return (usdPerMillion * 100) / 1_000_000;
-};
-
-export const getRecognitionModelRates = (
-  model: RecognitionModel,
-  promptTokenCount: number,
-): TokenCostRates => {
-  const tiers = MODEL_RATE_TIERS[model];
-  const normalizedPromptTokens = Number.isFinite(promptTokenCount)
-    ? Math.max(0, promptTokenCount)
-    : 0;
-
-  const selectedTier = tiers.find(
-    (tier) =>
-      typeof tier.maxPromptTokens !== 'number' || normalizedPromptTokens <= tier.maxPromptTokens,
-  );
-
-  if (!selectedTier) throw new Error(`Unknown model: ${model}`);
-
-  return {
-    inputCentsPerToken: usdPerMillionToCentsPerToken(selectedTier.inputUsdPerMillion),
-    cacheCentsPerToken: usdPerMillionToCentsPerToken(selectedTier.cacheUsdPerMillion),
-    outputCentsPerToken: usdPerMillionToCentsPerToken(selectedTier.outputUsdPerMillion),
-  };
+export const isRecognitionModel = (value: unknown): value is RecognitionModel => {
+  return typeof value === 'string' && recognitionModelIds.has(value);
 };

@@ -5,7 +5,7 @@ import type { ItemOrientation } from '../../../../itemOrientation';
 
 export type { ItemVolumeEstimate };
 
-export interface GeminiDetectedItem {
+export interface DetectedItem {
   box_2d: [number, number, number, number];
   name: string;
   description: string;
@@ -34,18 +34,18 @@ export interface GeminiDetectedItem {
   orientation: ItemOrientation;
 }
 
-export interface GeminiResponse {
-  items: GeminiDetectedItem[];
+export interface RecognitionResponse {
+  items: DetectedItem[];
   totalTokenCount: number;
   totalCents: number;
 }
 
-export interface GeminiSafetyBlock {
+export interface RecognitionSafetyBlock {
   reason: 'sensitive_content' | 'low_confidence' | 'unsupported_content';
   message?: string;
 }
 
-export interface GeminiModelResponse {
-  items: GeminiDetectedItem[];
-  safetyBlock?: GeminiSafetyBlock;
+export interface RecognitionModelResponse {
+  items: DetectedItem[];
+  safetyBlock?: RecognitionSafetyBlock;
 }

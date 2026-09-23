@@ -2,9 +2,9 @@ import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { db, type AiRequestMeta } from '../../db';
 import { formatTokenCount } from '../../utils/formatUtils';
-import { formatCurrencty } from '../../utils/aiUtils';
+import { formatAiCost } from '../../utils/aiUtils';
 import { useUserStore } from '../../store';
-import { GEMINI_RECOGNITION_MODELS } from '../../aiModels';
+import { RECOGNITION_MODELS } from '../../aiModels';
 import { SelectField } from '../../components/fields/SelectField';
 import { TextField } from '../../components/fields/TextField';
 
@@ -34,6 +34,9 @@ const getFiniteNumber = (value: unknown): number => {
 const getRequestTokens = (tokens: AiRequestMeta['tokens']): number => {
   if (!tokens) return 0;
 
+  const openRouterTotal = getFiniteNumber(tokens.totalTokens);
+  if (openRouterTotal > 0) return openRouterTotal;
+
   const total = getFiniteNumber(tokens.totalTokenCount);
   if (total > 0) return total;
 
@@ -44,7 +47,8 @@ const getRequestTokens = (tokens: AiRequestMeta['tokens']): number => {
 };
 
 const SettingsAiStatsSection: React.FC<SettingsAiStatsSectionProps> = (_props) => {
-  const { secretKey, recognitionModel, setSecretKey, setRecognitionModel } = useUserStore();
+  const { openRouterApiKey, recognitionModel, setOpenRouterApiKey, setRecognitionModel } =
+    useUserStore();
   const [aiStats, setAiStats] = useState<AiStats>({
     fromTimestamp: null,
     toTimestamp: null,
@@ -104,9 +108,9 @@ const SettingsAiStatsSection: React.FC<SettingsAiStatsSectionProps> = (_props) =
     aiStats.requestsCount > 0 ? aiStats.totalCents / aiStats.requestsCount : 0;
   const dateRangeText = `${formatDate(aiStats.fromTimestamp ?? 0)} - ${formatDate(aiStats.toTimestamp ?? 0)}`;
   const totalTokensText = formatTokenCount(aiStats.totalTokens);
-  const totalCostText = formatCurrencty(aiStats.totalCents);
+  const totalCostText = formatAiCost(aiStats.totalCents);
   const averageTokensText = formatTokenCount(averageRequestTokens);
-  const averageCostText = formatCurrencty(averageRequestCents);
+  const averageCostText = formatAiCost(averageRequestCents);
 
   return (
     <div data-test-id="settings-ai-section" className="space-y-4">
@@ -114,16 +118,16 @@ const SettingsAiStatsSection: React.FC<SettingsAiStatsSectionProps> = (_props) =
         label="Recognition Model"
         value={recognitionModel}
         onChange={(value) => setRecognitionModel(value as typeof recognitionModel)}
-        options={GEMINI_RECOGNITION_MODELS}
+        options={RECOGNITION_MODELS}
         testId="settings-model-select"
       />
 
       <TextField
-        label="Gemini Secret Key"
+        label="OpenRouter API Key"
         type="password"
-        value={secretKey}
-        onChange={setSecretKey}
-        placeholder="Enter your API key"
+        value={openRouterApiKey}
+        onChange={setOpenRouterApiKey}
+        placeholder="Enter your OpenRouter API key"
         testId="settings-secret-key-input"
       />
 

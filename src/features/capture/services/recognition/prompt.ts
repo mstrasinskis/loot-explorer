@@ -1,18 +1,19 @@
 import { ITEM_CATEGORIES } from '../../../../itemCategory';
-import { GEMINI_COLOR_VALUES } from './constants';
+import { RECOGNITION_COLOR_VALUES } from './constants';
 
 const CATEGORY_PROMPT_LIST = ITEM_CATEGORIES.map(
   (c) => `  - "${c.key}" (${c.label}): ${c.prompt}`,
 ).join('\n');
 
 // Before listing items, scan the scene for one common size reference object — such as a smartphone, credit card, pen, A4 sheet, hand, or labeled bottle. Use it for volume_estimate calculation.
-export const buildGeminiPrompt = (): string => {
+export const buildRecognitionPrompt = (): string => {
   return `You are a precise object detection assistant for collecting user belongings.
 Safety rules:
 - Only analyze ordinary, non-sensitive photos of personal belongings.
 - If the image contains nudity, sexual content, graphic injury, real people as the primary subject, identity documents, payment cards, passwords, medical records, or other highly sensitive personal information, do not list any items and return {"items":[],"safetyBlock":{"reason":"sensitive_content","message":"This photo includes sensitive content or personal information. Use a photo that only shows belongings."}}.
 - If the photo quality is not enough unreliable for safe inventory recognition, return {"items":[],"safetyBlock":{"reason":"low_confidence","message":"This photo is too unclear to analyze safely. Retake it with the items fully visible."}}.
 - Never identify people and never transcribe sensitive text.
+- For a normal result, return "safetyBlock": null.
 
 Detect all prominent personal items in the photo.
 Use grouping rules for multi-part belongings:
@@ -33,7 +34,7 @@ For each item, provide exactly:
 - category: Classify the item into exactly one category key from this list:
   ${CATEGORY_PROMPT_LIST}
 - tags: An array of 2-5 lowercase keywords. Do not add color. Avoid synonyms.
-- color: The single lowercase most dominant color of the item. You must choose exactly one from this list: ${JSON.stringify(GEMINI_COLOR_VALUES)}.
+- color: The single lowercase most dominant color of the item. You must choose exactly one from this list: ${JSON.stringify(RECOGNITION_COLOR_VALUES)}.
 - material: The primary material of the item. You must choose exactly one from this list: ["plastic", "metal", "glass", "wood", "ceramic", "paper", "rubber", "leather", "cotton", "wool", "canvas", "synthetic", "mixed"]. If it does not clearly fit any, output "mixed".
 - weight: Estimate the weight of the item in kg (number).
 - size: Classify item size by approximate real-world dimensions. You must output exactly one enum from this list: ["XS", "S", "M", "L", "XL"].
@@ -47,5 +48,7 @@ For each item, provide exactly:
 - volume_estimate: Physical dimensions and packing volume for moving or storage planning:
     - dimensions_cm: Estimated real-world { width, height, depth } in centimeters.
     - compressibility: How compressible the item is. Choose one: "high" (clothing, bedding, sleeping bags), "medium" (soft bags, plush items, stuffed goods), "none" (rigid items: electronics, furniture, appliances).
-    - confidence: A 0.0–1.0 float. Use ≥ 0.85 when the item dimensions are clearly identifiable. Use 0.5–0.7 when relying on category knowledge alone. Use lower values when size is genuinely ambiguous.`;
+    - confidence: A 0.0–1.0 float. Use ≥ 0.85 when the item dimensions are clearly identifiable. Use 0.5–0.7 when relying on category knowledge alone. Use lower values when size is genuinely ambiguous.
+
+Return one JSON object matching the requested schema, with no markdown or surrounding text.`;
 };

@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Saccus is a local-first React SPA for tracking personal physical belongings. Users add items via AI photo analysis (Gemini), see cost/usage statistics, and manage their inventory. No backend — all data lives in the browser (IndexedDB + localStorage).
+Saccus is a local-first React SPA for tracking personal physical belongings. Users add items via AI photo analysis through OpenRouter, see cost/usage statistics, and manage their inventory. No backend — app data lives in the browser (IndexedDB + localStorage).
 
 **Tech stack:**
 - React 19.2.4, React Router 7.14.0, TypeScript 6.0.2
@@ -11,7 +11,7 @@ Saccus is a local-first React SPA for tracking personal physical belongings. Use
 - Dexie 4.4.2 / dexie-react-hooks (IndexedDB), localStorage for settings
 - shadcn/ui + Radix UI primitives, Tailwind CSS 4.2.2, Lucide + Heroicons
 - React Hook Form 7.74.0 + Zod 4.3.6 (forms/validation)
-- @google/genai 1.49.0 (Gemini API — only external service)
+- @openrouter/sdk 1.3.20 (OpenRouter API — only external service)
 - Visx (charts in dashboard view)
 - Playwright 1.59.1 (e2e tests, Chromium only)
 
@@ -57,8 +57,8 @@ src/
 │   │   ├── CameraTest.tsx
 │   │   ├── preview/         # CaptureEditorModal, NewItemCard, capturePreviewUtils, types
 │   │   └── services/
-│   │       ├── gemini.ts    # analyzeImage() — Gemini API client
-│   │       └── gemini/      # constants, prompt, schema, types, validation
+│   │       ├── openRouter.ts # analyzeImage() — OpenRouter API client
+│   │       └── recognition/ # constants, prompt, schema, types, validation
 │   │
 │   ├── inventory/           # Item viewing, editing, field components
 │   │   ├── index.ts         # Public API: ItemDetail (default), chips, ItemAvatar, ItemFormData
@@ -114,8 +114,8 @@ tests/                       # 18+ Playwright e2e specs + tests/utils/ helpers
 
 1. **Read:** Component → `useLiveQuery` (dexie-react-hooks) or TanStack Query → `itemStore.ts` → Dexie → IndexedDB
 2. **Write:** Form submit → `saveItemWithPhoto()` in `itemStore.ts` → Dexie transaction (items + itemPhotos tables)
-3. **Capture:** Camera → base64 → `resizeImage()` → `analyzeImage()` (Gemini API) → pending items → user edits → `saveItemWithPhoto()`
-4. **Settings/state:** Zustand `useUserStore` persisted to localStorage (secretKey, language, model, viewMode, theme, sort, moneyConversionRate)
+3. **Capture:** Camera → base64 → `resizeImage()` → `analyzeImage()` (OpenRouter API) → pending items → user edits → `saveItemWithPhoto()`
+4. **Settings/state:** Zustand `useUserStore` persisted to localStorage (OpenRouter API key, model, viewMode, sort, moneyConversionRate)
 
 ### Item structure
 
@@ -151,18 +151,18 @@ All fields are defined in `src/db.ts`. Current DB version: **23**.
 
 ### AI detection pipeline
 
-**Flow:** camera photo → `analyzeImage()` → Gemini API → `GeminiDetectedItem[]` → `buildPendingItems()` → user edits in `CaptureEditorModal` → `saveAll()` → `saveItemWithPhoto()`
+**Flow:** camera photo → `analyzeImage()` → OpenRouter API → `DetectedItem[]` → `buildPendingItems()` → user edits in `CaptureEditorModal` → `saveAll()` → `saveItemWithPhoto()`
 
 Key files:
-- `src/features/capture/services/gemini.ts` — `analyzeImage()`: sends resized photo + prompt, parses JSON response, logs detected items to console in dev mode
-- `src/features/capture/services/gemini/prompt.ts` — `buildGeminiPrompt()`: full system prompt with category list, size definitions, field descriptions
-- `src/features/capture/services/gemini/schema.ts` — JSON schema passed to Gemini for constrained output
-- `src/features/capture/services/gemini/validation.ts` — `normalizeGeminiItem()`: validates and cleans raw API response fields
-- `src/features/capture/services/gemini/types.ts` — `GeminiDetectedItem` interface
+- `src/features/capture/services/openRouter.ts` — `analyzeImage()`: sends the resized photo and prompt through OpenRouter, parses the JSON response, and records actual usage
+- `src/features/capture/services/recognition/prompt.ts` — `buildRecognitionPrompt()`: full prompt with category list, size definitions, and field descriptions
+- `src/features/capture/services/recognition/schema.ts` — provider-neutral JSON schema for constrained output
+- `src/features/capture/services/recognition/validation.ts` — validates and cleans raw API response fields
+- `src/features/capture/services/recognition/types.ts` — provider-neutral response types
 - `src/features/capture/preview/capturePreviewUtils.ts` — `buildPendingItems()`, `toEditingFormData()`, `getNormalizedFormValues()`
 - `src/itemStore.ts` — `createDetectedSnapshot()`: freezes AI values into `item.detected` on save
 
-**AI-detected fields** (Gemini returns these; stored in `item.detected` snapshot):
+**AI-detected fields** (stored in `item.detected` snapshot):
 `name`, `description`, `longDescription`, `category`, `tags`, `color`, `material`, `size`, `weight`, `orientation`
 
 **User-provided only** (not AI-detected, not in `item.detected`):
@@ -226,13 +226,13 @@ Key files:
 
 ## External Dependencies & Integrations
 
-### Gemini API
+### OpenRouter API
 
-- **Used for:** Photo recognition (`src/features/capture/services/gemini.ts`)
-- **Model:** Configurable, default `gemini-3.1-flash-lite-preview`; options in `src/aiModels.ts`
-- **Key storage:** `useUserStore.secretKey` → localStorage only, never leaves browser
-- **Cost tracking:** Every request logged to `db['ai-requests']` table with tokens + cents
-- **Image limits:** JPEG/PNG/WebP/HEIC, max 20MB, resized to 1024px before upload
+- **Used for:** Photo recognition (`src/features/capture/services/openRouter.ts`)
+- **Model:** Configurable, default `google/gemini-3.5-flash-lite`; options in `src/aiModels.ts`
+- **Key storage:** `useUserStore.openRouterApiKey` → localStorage; sent directly from the browser to OpenRouter
+- **Cost tracking:** Every request is logged to `db['ai-requests']` with OpenRouter token usage and the actual USD cost
+- **Image limits:** JPEG/PNG/WebP/GIF, max 8MB, resized to 1024px before upload
 
 ### Fonts (local, no CDN)
 
@@ -256,7 +256,7 @@ No backend, no sync, no auth. All data is local to the browser.
 
 | Key | Zustand version | Persisted fields |
 |-----|-----------------|-----------------|
-| `user-storage` | 6 | `secretKey`, `recognitionModel`, `homeItemViewMode`, `homeSortCriterion`, `homeSortDirection`, `moneyConversionRate` |
+| `user-storage` | 7 | `openRouterApiKey`, `recognitionModel`, `homeItemViewMode`, `homeSortCriterion`, `homeSortDirection`, `moneyConversionRate` |
 
 ---
 
@@ -290,10 +290,10 @@ No backend, no sync, no auth. All data is local to the browser.
 
 ### Known issues / TODOs
 
-- `GEMINI.md` references OpenAI API (legacy, now uses Gemini exclusively)
+- Some older product notes may still describe a single-provider AI integration.
 - `useCounterStore` in `store.ts` is unused example code
 - No WOFF2 for Inter/Merriweather (only TTF served locally)
-- No backend; secretKey exposed in localStorage (by design for v1)
+- No backend; the OpenRouter API key is stored in localStorage (by design for v1)
 
 ---
 
@@ -336,8 +336,8 @@ npx tsc --noEmit
 - Modify files in `src/components/ui/` — wrap instead
 - Write Zod schemas inside UI components
 - Read or write `db.items` / `db.itemPhotos` directly from components (use `itemStore.ts`)
-- Add a backend server or any non-Gemini external service
-- Store the secretKey anywhere except localStorage via Zustand
+- Add a backend server or any external service besides OpenRouter
+- Store the OpenRouter API key anywhere except localStorage via Zustand
 - Use `any` or silence TypeScript errors with `// @ts-ignore`
 - Introduce a new state library (Zustand + TanStack Query is the pattern). Stop and ask if required.
 - Modify `shadcn/ui` components directly in `src/components/ui/`

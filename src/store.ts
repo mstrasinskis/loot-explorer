@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { DEFAULT_RECOGNITION_MODEL, type RecognitionModel } from './aiModels';
+import { DEFAULT_RECOGNITION_MODEL, isRecognitionModel, type RecognitionModel } from './aiModels';
 import {
   DEFAULT_HOME_ITEM_VIEW_MODE,
   resolveHomeItemViewMode,
@@ -10,13 +10,13 @@ import type { SortCriterion, SortDirection } from './features/home';
 import { DEFAULT_MONEY_CONVERSION_RATE } from './utils/moneyUtils';
 
 interface UserState {
-  secretKey: string;
+  openRouterApiKey: string;
   recognitionModel: RecognitionModel;
   homeItemViewMode: HomeItemViewMode;
   homeSortCriterion: SortCriterion;
   homeSortDirection: SortDirection;
   moneyConversionRate: number;
-  setSecretKey: (secretKey: string) => void;
+  setOpenRouterApiKey: (openRouterApiKey: string) => void;
   setRecognitionModel: (recognitionModel: RecognitionModel) => void;
   setHomeItemViewMode: (viewMode: HomeItemViewMode) => void;
   setHomeSortCriterion: (criterion: SortCriterion) => void;
@@ -27,13 +27,13 @@ interface UserState {
 export const useUserStore = create<UserState>()(
   persist(
     (set) => ({
-      secretKey: '',
+      openRouterApiKey: '',
       recognitionModel: DEFAULT_RECOGNITION_MODEL,
       homeItemViewMode: DEFAULT_HOME_ITEM_VIEW_MODE,
       homeSortCriterion: 'purchaseDate',
       homeSortDirection: 'desc',
       moneyConversionRate: DEFAULT_MONEY_CONVERSION_RATE,
-      setSecretKey: (secretKey) => set({ secretKey }),
+      setOpenRouterApiKey: (openRouterApiKey) => set({ openRouterApiKey }),
       setRecognitionModel: (recognitionModel) => set({ recognitionModel }),
       setHomeItemViewMode: (homeItemViewMode) => set({ homeItemViewMode }),
       setHomeSortCriterion: (homeSortCriterion) => set({ homeSortCriterion }),
@@ -42,21 +42,31 @@ export const useUserStore = create<UserState>()(
     }),
     {
       name: 'user-storage',
-      version: 6,
+      version: 7,
       storage: createJSONStorage(() => localStorage),
       migrate: (persistedState) => {
         const state = {
           ...(persistedState as
-            | (Partial<UserState> & { language?: unknown; themeMode?: unknown })
+            | (Partial<UserState> & {
+                language?: unknown;
+                themeMode?: unknown;
+                secretKey?: unknown;
+              })
             | undefined),
         };
         delete state.language;
         delete state.themeMode;
+        delete state.secretKey;
         const rawHomeItemViewMode = (persistedState as { homeItemViewMode?: unknown } | undefined)
           ?.homeItemViewMode;
 
         return {
           ...state,
+          openRouterApiKey:
+            typeof state.openRouterApiKey === 'string' ? state.openRouterApiKey : '',
+          recognitionModel: isRecognitionModel(state.recognitionModel)
+            ? state.recognitionModel
+            : DEFAULT_RECOGNITION_MODEL,
           homeItemViewMode: resolveHomeItemViewMode(rawHomeItemViewMode),
           moneyConversionRate: state?.moneyConversionRate ?? DEFAULT_MONEY_CONVERSION_RATE,
         };
