@@ -5,6 +5,8 @@ from typing import Annotated
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from app.recognition.model_catalog import DEFAULT_RECOGNITION_MODEL, RECOGNITION_MODELS
+
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 ENV_FILE = BACKEND_DIR / ".env"
 
@@ -24,12 +26,20 @@ class Settings(BaseSettings):
     )
 
     openrouter_api_key: SecretStr | None = None
-    recognition_model: str = "google/gemini-3.5-flash-lite"
+    recognition_model: str = DEFAULT_RECOGNITION_MODEL
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_timeout_seconds: float = Field(default=60, gt=0)
     # Same limit as the frontend's RECOGNITION_MAX_IMAGE_BYTES.
     max_upload_bytes: int = Field(default=8 * 1024 * 1024, gt=0)
     cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+
+    @field_validator("recognition_model")
+    @classmethod
+    def check_known_model(cls, value: str) -> str:
+        # Fails at startup rather than on the first recognition request.
+        if value not in RECOGNITION_MODELS:
+            raise ValueError("must be a model listed in app/recognition/model_catalog.py")
+        return value
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod

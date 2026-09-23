@@ -59,6 +59,7 @@ loot/
     │       ├── prompt.py         # build_recognition_prompt ← recognition/prompt.ts
     │       ├── output_schema.py  # static model-facing JSON schema ← recognition/schema.ts
     │       ├── validation.py     # parse and normalize model output ← recognition/validation.ts
+    │       ├── js_compat.py      # JavaScript string, number and JSON behavior, for parity
     │       ├── model_catalog.py  # known models, temperature support ← aiModels.ts
     │       ├── schemas.py        # Pydantic API models
     │       ├── service.py        # OpenRouter call, usage, error mapping

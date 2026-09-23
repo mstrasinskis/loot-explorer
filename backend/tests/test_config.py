@@ -2,6 +2,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from app import config
 from app.config import Settings
@@ -62,6 +63,11 @@ def test_environment_wins_over_env_file(tmp_path: Path, monkeypatch: pytest.Monk
     settings = Settings(_env_file=env_file)
 
     assert settings.recognition_model == "openai/gpt-5-nano"
+
+
+def test_unknown_recognition_model_is_rejected(make_settings: Callable[..., Settings]) -> None:
+    with pytest.raises(ValidationError, match="must be a model listed"):
+        make_settings(recognition_model="openai/not-a-model")
 
 
 def test_api_key_is_kept_secret(make_settings: Callable[..., Settings]) -> None:
