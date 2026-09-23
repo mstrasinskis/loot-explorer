@@ -21,6 +21,7 @@ Answer queries such as "Show me my trousers" or "Find something similar to these
    - Embed when an item is created, or updated in a field the template uses.
    - Delete the embedding when the item is deleted.
    - A backfill CLI re-embeds everything.
+   - Every index entry carries the account ID, and every search filters by it.
    - The vector store is chosen at the start of the stage (for example sqlite-vec next to the SQLite catalog, Chroma, or pgvector) and recorded in an ADR.
 4. **Retrieval with LangChain:**
    - Parse structured filters (category, color, material, container) with the chat model's `with_structured_output`. The target is a Pydantic model whose allowed values come from the domain lists.

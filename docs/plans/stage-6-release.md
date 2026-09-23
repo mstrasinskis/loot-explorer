@@ -16,6 +16,7 @@ Deliver a reproducible end-to-end experience: photo upload, review, catalog, sea
 - **Deployment**, if D0 requires one:
   - One origin: a reverse proxy serves `frontend/dist` and routes `/api/*` to FastAPI.
   - HTTPS, and secrets from the host environment.
+  - A Content Security Policy that allows only the app's own scripts, because the account token sits in `localStorage` ([ADR-0006](../adr/0006-token-accounts.md)).
   - Backups of the SQLite database and photo directory.
   - Logs, and the Stage 3b limits.
   - Deployment is not allowed until access control and limits exist.

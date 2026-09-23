@@ -27,7 +27,7 @@ The assistant is a LangChain tool-calling agent. The application does not use La
   - The server keeps no threads and no checkpointer. Streaming is optional.
 - **Grounding check:** after the agent finishes, the backend keeps only item IDs that meet both conditions:
   - `search_catalog` returned them during this request.
-  - They exist in the user's catalog.
+  - They belong to the requesting account.
 
   It logs every ID it drops.
 - **Failure handling:**

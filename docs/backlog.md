@@ -14,6 +14,14 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 - **Open question:** `saveItemWithPhoto()` falls back to `createDetectedSnapshot(item)` when a new item has no `detected` value. For a manual item that would record the user's own values as "AI-detected". Decide whether manual items get no snapshot at all.
 - **Tests:** when a plan schedules this work, it should allow a Playwright spec for the flow. The removed coverage from `d4b01ae` is a reference.
 
+### Account recovery
+
+- **Why:** an account is only a token ([ADR-0006](adr/0006-token-accounts.md)). Losing it loses the catalog unless the user kept an export.
+- **Options:**
+  - an optional passkey (WebAuthn) as a second way to sign in
+  - an optional recovery email, at the cost of anonymity
+- **Where to start:** any option needs an ADR that extends or supersedes ADR-0006.
+
 ### Durable assistant conversations (LangGraph)
 
 - **Why:** the Stage 5 assistant is stateless ([ADR-0005](adr/0005-langchain-without-langgraph.md)). A conversation that survives a reload, or a step that waits for the user's approval, needs server-side state.

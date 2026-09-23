@@ -8,6 +8,7 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 
 - **One repository, two applications.** `frontend/` and `backend/` can each be installed, run and tested from a copy of their own directory. Review works by copying a directory. There is no export tooling and no separate submission architecture ([ADR-0001](adr/0001-monorepo-layout.md)).
 - **The backend owns every AI call.** OpenRouter is the only AI provider. Its key stays on the server and never reaches the browser or the repository ([ADR-0002](adr/0002-recognition-on-backend.md)).
+- **Accounts without personal data.** An account is a random token, like a Mullvad account number. The token never appears in a URL or a log ([ADR-0006](adr/0006-token-accounts.md)).
 - **One recognition model in production.** The backend configures it. Candidate models are compared only in the evaluation harness ([ADR-0003](adr/0003-single-recognition-model.md)).
 - **LangChain for search and the assistant.** Application code never imports LangGraph. LangChain's agents run on LangGraph internally, and that is acceptable. Recognition stays a direct OpenRouter call ([ADR-0005](adr/0005-langchain-without-langgraph.md)).
 - **The backend's OpenAPI schema is the API contract.** The frontend generates types from it and commits them.
@@ -22,8 +23,8 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 |---|-------|--------|------------|------|
 | 1 | Recognition on FastAPI | Planned | — | [stage-1-backend-recognition.md](plans/stage-1-backend-recognition.md) |
 | 2 | Recognition evaluation and model choice | Planned | 1 | [stage-2-recognition-eval.md](plans/stage-2-recognition-eval.md) |
-| 3a | Catalog storage: item model, CRUD API, seed data | Proposal | 1, D1, D2 | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
-| 3b | Catalog storage: IndexedDB migration, access tokens, limits | Proposal | 3a, D3 | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
+| 3a | Accounts and catalog storage: token accounts, item model, CRUD API, seed data | Proposal | 1, D1, D2 | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
+| 3b | Catalog storage: IndexedDB migration, account management, limits | Proposal | 3a, D3 | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
 | 4 | Natural-language search (LangChain) | Proposal | 3a, D4 | [stage-4-search.md](plans/stage-4-search.md) |
 | 5 | Assistant with tools (LangChain agent) | Proposal | 4, D5 | [stage-5-assistant.md](plans/stage-5-assistant.md) |
 | 6 | Release and demonstration | Proposal | 1–5 | [stage-6-release.md](plans/stage-6-release.md) |
@@ -37,7 +38,7 @@ After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, becau
 | D0 | What does the course require for the LangChain deliverables? This covers required components, format, deadlines and whether a deployment is expected. | End of Stage 1 | Write the requirements into Stage 4–6 plans and re-scope them. If the course requires LangGraph itself, supersede ADR-0005. |
 | D1 | After Stage 3, is the server or IndexedDB the source of truth for the catalog? | Start of 3a | The server. IndexedDB becomes a read cache or goes away. No offline writes, because a sync engine is out of scope. |
 | D2 | Are confirmed item photos stored on the server or kept only in the browser? | Start of 3a | Store confirmed crops and thumbnails on the server, since search results and the assistant need them. Do not keep original photos by default. |
-| D3 | What are the privacy and legal terms for server-side storage? The PRD kept all data client-side "to avoid legal issues". | Before any non-local deployment (3b) | Write an ADR covering what is stored, retention, deletion, the operator and backups. Public demos use synthetic data only. |
+| D3 | What are the privacy and legal terms for server-side storage? The PRD kept all data client-side "to avoid legal issues". | Before any non-local deployment (3b) | Write an ADR covering what is stored, retention, deletion, the operator and backups. Token accounts hold no names or emails, but the data is pseudonymous rather than anonymous. Public demos use synthetic data only. |
 | D4 | Which embedding provider and model, and which languages? | Start of Stage 4 | Use OpenRouter embeddings if they meet the language and quality needs, so there is a single provider. Otherwise, record the second provider or local model in an ADR. |
 | D5 | Which weather data provider? | Start of Stage 5 | Open-Meteo: it needs no API key and is free for non-commercial use. Record it in an ADR. |
 
@@ -48,3 +49,4 @@ After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, becau
 - [ADR-0003](adr/0003-single-recognition-model.md): a single recognition model, chosen by evaluation
 - [ADR-0004](adr/0004-agents-md.md): `AGENTS.md` is the single source of agent instructions
 - [ADR-0005](adr/0005-langchain-without-langgraph.md): LangChain for search and the assistant, with LangGraph only inside LangChain
+- [ADR-0006](adr/0006-token-accounts.md): accounts are anonymous tokens with no personal data

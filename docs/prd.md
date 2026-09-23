@@ -48,6 +48,7 @@ The goal of the first version is to allow users to create and edit their item li
 > - The OpenRouter key lives only on the backend, never in the browser ([ADR-0002](adr/0002-recognition-on-backend.md)).
 > - Production uses one recognition model, set in backend configuration and chosen by evaluation. There is no user-selectable model ([ADR-0003](adr/0003-single-recognition-model.md)).
 > - The legal and privacy position for any server-side storage is open decision D3 in the [roadmap](roadmap.md).
+> - "No user accounts" is replaced by anonymous accounts. An account is a random token, with no email, name or password ([ADR-0006](adr/0006-token-accounts.md)).
 * **Core Stack:** React, TypeScript, TanStack Query, Zustand.
 * **Frontend/Build Stack:** Vite and React Router (ensuring a static SPA).
 * **Database Wrapper:** `Dexie.js` (or `idb`) to wrap IndexedDB for reliable photo and item storage.
