@@ -29,6 +29,7 @@ uv run ruff format       # format; add --check to verify only
 - `app/main.py`: `create_app()`, the application factory, with CORS and the routes. uvicorn calls it through `--factory`. There is no module-level app, so imports have no side effects.
 - `app/config.py`: `Settings`, read from the environment and `backend/.env`.
 - `tests/conftest.py`: the fixtures, including `make_settings` and `client`.
+- `tests/fixtures/golden/`: the outputs of the old TypeScript recognition code, which the parity tests compare against. Its README describes the formats. Never edit these files by hand, except for the `backend` annotations that the README describes.
 
 ## Rules
 

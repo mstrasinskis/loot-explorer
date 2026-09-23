@@ -209,9 +209,14 @@ Port the TypeScript behavior exactly, quirks included. Improvements go in later,
 | Fixture | Source | Python test asserts |
 |---------|--------|---------------------|
 | `prompt.txt` | `buildRecognitionPrompt()` | `build_recognition_prompt()` is byte-identical |
-| `output_schema.json` | `RECOGNITION_RESPONSE_JSON_SCHEMA` | `OUTPUT_SCHEMA` is equal |
+| `output_schema.json` | `RECOGNITION_RESPONSE_JSON_SCHEMA` | `OUTPUT_SCHEMA` is equal, key order included |
 | `request_body.json` | The SDK's actual HTTP request body, captured with a stub fetcher, image replaced by a placeholder | The service builds the same body |
+| `request_headers.json` | The SDK's request method, URL and headers, key replaced by a placeholder | The service sends the same headers |
+| `model_catalog.json` | `aiModels.ts`: the default model and each model's temperature flag | `model_catalog.py` has the same models and flags |
 | `validation_cases.json` | `parseRecognitionResponse()` run on crafted inputs | The same normalized output, or a failure, for each case |
+| `service_cases.json` | `analyzeImage()` run on canned OpenRouter responses, plus a hand-written expected backend response | `POST /api/recognize` returns the expected status, code and usage, and the same items |
+
+The fixtures' [README](../../backend/tests/fixtures/golden/README.md) describes the formats, the deliberate differences and what the fixtures do not cover.
 
 **Validation cases cover:**
 - reversed corners, which are normalized with min/max
@@ -226,7 +231,14 @@ Port the TypeScript behavior exactly, quirks included. Improvements go in later,
 - more than 24 items
 - one invalid item failing the whole response
 - a missing or `null` `safetyBlock`, and each safety reason
-- ```` ```json ```` fences stripped before parsing
+- JSON that JavaScript parses differently from Python: `NaN` and `Infinity` literals, `1e400`, huge integers and duplicate keys
+
+**Service cases cover:**
+- ```` ```json ```` and bare fences stripped before parsing, including fence markers inside strings
+- content given as parts, a refusal, and `finish_reason` values `content_filter` and `length`
+- each safety reason, and a safety block next to items
+- a missing `usage`, a `null` cost, and the rounding of `costCents`
+- OpenRouter 4XX responses, no choices, and 200 responses whose body is not JSON
 
 ### OpenRouter call (`service.py`)
 
