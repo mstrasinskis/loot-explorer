@@ -9,6 +9,8 @@ import { DEFAULT_ITEM_CATEGORY } from '../../itemCategory';
 import { DEFAULT_PURCHASE_DATE_INPUT, UNKNOWN_PURCHASE_DATE_VALUE } from '../../itemPurchaseDate';
 import { DEFAULT_USAGE_FREQUENCY_INPUT } from '../../usageFrequencyInput';
 import { NO_STORED_IN_CONTAINER } from '../../itemStorageLocation';
+import { DEFAULT_ORIENTATION } from '../../itemOrientation';
+import { DEFAULT_VOLUME_ESTIMATE } from '../../itemVolumeEstimate';
 import { saveItemWithPhoto } from '../../itemStore';
 import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils';
 import { normalizeAnnualUsageFrequency } from '../../annualUsageFrequency';
@@ -23,12 +25,15 @@ const createBlankItem = (): PendingItem => ({
   box_2d: [0, 0, 0, 0],
   name: '',
   description: '',
+  longDescription: '',
   size: DEFAULT_ITEM_SIZE,
   tags: [],
   color: DEFAULT_ITEM_COLOR,
   material: 'mixed',
   purchasePrice: 0,
-  weight: undefined,
+  weight: 0,
+  volumeEstimate: DEFAULT_VOLUME_ESTIMATE,
+  orientation: DEFAULT_ORIENTATION,
   croppedPhoto: '',
   purchaseDate: UNKNOWN_PURCHASE_DATE_VALUE,
   purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
@@ -49,6 +54,7 @@ const createBlankItem = (): PendingItem => ({
     material: 'mixed',
     weight: 0,
     category: DEFAULT_ITEM_CATEGORY,
+    orientation: DEFAULT_ORIENTATION,
   },
 });
 
@@ -89,11 +95,14 @@ const AddItemForm: React.FC = () => {
           purchasePrice: item.isPresent ? 0 : item.purchasePrice || 0,
           annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
           annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
+          usageFrequencyInput: item.usageFrequencyInput,
           storedIn: normalizeStoredIn(item.storedIn),
           isContainer: normalizeIsContainer(item.isContainer),
           isPresent: item.isPresent === true,
           category: item.category,
           weight: item.weight,
+          volumeEstimate: item.volumeEstimate,
+          orientation: item.orientation,
           detected: item.detected,
         },
         item.croppedPhoto,

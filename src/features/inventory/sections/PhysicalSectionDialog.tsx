@@ -45,7 +45,7 @@ type PhysicalSectionDialogProps = {
   onClose: () => void;
   item: Item;
   photo: string;
-  onSave?: (item: Item, photo: string) => Promise<void>;
+  onSave?: (item: Item & ReturnType<typeof physicalDraftToUpdates>, photo: string) => Promise<void>;
 };
 
 const PhysicalSectionDialog: React.FC<PhysicalSectionDialogProps> = ({

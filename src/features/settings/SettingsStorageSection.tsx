@@ -147,7 +147,7 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
           onClick={handleStartImport}
           disabled={isImporting || isExporting}
           data-test-id="settings-import-button"
-          variant="second"
+          variant="secondary"
         >
           {isImporting ? 'Importing...' : 'Import'}
         </Button>

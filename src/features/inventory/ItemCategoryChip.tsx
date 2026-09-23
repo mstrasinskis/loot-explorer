@@ -20,7 +20,6 @@ import {
   TowelRack,
   Utensils,
   Watch,
-  WashingMachine,
 } from 'lucide-react';
 import { Badge } from '../../components/ui/badge';
 import {
@@ -51,7 +50,6 @@ const ICON_MAP: Record<ItemCategoryIconName, LucideIcon> = {
   'tablet-smartphone': TabletSmartphone,
   cable: Cable,
   utensils: Utensils,
-  'washing-machine': WashingMachine,
   armchair: Armchair,
   amphora: Amphora,
   'towel-rack': TowelRack,

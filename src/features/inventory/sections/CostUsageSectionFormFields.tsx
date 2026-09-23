@@ -45,7 +45,18 @@ export const buildCostUsageDraft = (item: Item): CostUsageDraft => {
   };
 };
 
-export const costUsageDraftToUpdates = (draft: CostUsageDraft): Partial<Item> => ({
+export const costUsageDraftToUpdates = (
+  draft: CostUsageDraft,
+): Pick<
+  Item,
+  | 'isPresent'
+  | 'purchasePrice'
+  | 'annualUpkeep'
+  | 'annualUsageFrequency'
+  | 'usageFrequencyInput'
+  | 'purchaseDate'
+  | 'purchaseDateInput'
+> => ({
   isPresent: draft.isPresent,
   purchasePrice: draft.isPresent ? 0 : parseFloat(draft.purchasePrice) || 0,
   annualUpkeep: normalizeAnnualUpkeep(Number(draft.annualUpkeep)),

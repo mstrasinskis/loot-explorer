@@ -168,8 +168,9 @@ const normalizeImportedDetected = (value: unknown): ItemDetectedFields | null =>
     tags: [...value.tags],
     color: value.color,
     material: value.material,
-    weight: value.weight,
+    weight: value.weight ?? 0,
     category: normalizeItemCategory(value.category),
+    orientation: normalizeItemOrientation(value.orientation),
   };
 };
 

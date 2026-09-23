@@ -12,7 +12,7 @@ const queryClient = new QueryClient();
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <Router unstable_useTransitions={false}>
+      <Router useTransitions={false}>
         <Routes>
           <Route path={routes.home} element={<HomePage />} />
           <Route path={routes.inventory} element={<InventoryPage />} />

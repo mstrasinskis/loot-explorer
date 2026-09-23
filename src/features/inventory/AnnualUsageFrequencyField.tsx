@@ -24,10 +24,10 @@ const MID_IDX = Math.floor(MAX_IDX / 2);
 const MONTHLY_IDX = ANNUAL_USAGE_FREQUENCY_OPTIONS.findIndex((o) => o.label === 'Monthly') || 0;
 
 // Seasonal sliders use a remapped set: Never (0) then Monthly onwards, skipping infrequent options.
-const SEASONAL_OPTIONS = [
+const SEASONAL_OPTIONS: ReadonlyArray<(typeof ANNUAL_USAGE_FREQUENCY_OPTIONS)[number]> = [
   ANNUAL_USAGE_FREQUENCY_OPTIONS[0], // Never
   ...ANNUAL_USAGE_FREQUENCY_OPTIONS.slice(MONTHLY_IDX),
-] as typeof ANNUAL_USAGE_FREQUENCY_OPTIONS;
+];
 const SEASONAL_MAX_IDX = SEASONAL_OPTIONS.length - 1;
 
 const optionToIndex = (value: number): number => {

@@ -5,7 +5,7 @@ import type { UsageFrequencyInput } from '../../../usageFrequencyInput';
 import type { DetectedItem } from '../services/openRouter';
 import type { ItemSize } from '../../inventory/itemFormSchema';
 
-export interface PendingItem extends Omit<DetectedItem, 'weight'> {
+export interface PendingItem extends DetectedItem {
   id: string;
   description: string;
   size: ItemSize;
@@ -19,7 +19,6 @@ export interface PendingItem extends Omit<DetectedItem, 'weight'> {
   isContainer: boolean;
   isPresent: boolean;
   ignored: boolean;
-  weight?: number;
   detected: ItemDetectedFields;
 }
 

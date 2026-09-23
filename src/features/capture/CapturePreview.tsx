@@ -27,7 +27,6 @@ import {
   getNormalizedFormValues,
   normalizeItemSize,
   toComparableItem,
-  toEditingFormData,
 } from './preview/capturePreviewUtils';
 import { rotateOrientation } from '../../itemOrientation';
 import type { CaptureLocationState, PendingItem, SimilarExistingItem } from './preview/types';
@@ -172,13 +171,6 @@ const CapturePreview: React.FC = () => {
     setPendingItems((previousItems) =>
       previousItems.map((item) => (item.id === id ? { ...item, ...updates } : item)),
     );
-  };
-
-  const _openEditor = (item: PendingItem) => {
-    const nextFormData = toEditingFormData(item);
-    setEditingItemId(item.id);
-    setEditingFormData(nextFormData);
-    setEditingInitialFormData(nextFormData);
   };
 
   const closeEditor = () => {

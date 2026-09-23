@@ -170,11 +170,13 @@ export const toComparableItem = (item: PendingItem): Item => ({
   purchasePrice: item.purchasePrice || 0,
   annualUpkeep: item.annualUpkeep,
   annualUsageFrequency: item.annualUsageFrequency,
+  usageFrequencyInput: item.usageFrequencyInput,
   storedIn: item.storedIn,
   isContainer: item.isContainer,
   isPresent: item.isPresent === true,
   category: item.category,
   weight: item.weight,
+  volumeEstimate: item.volumeEstimate,
   orientation: item.orientation,
   detected: item.detected,
 });
