@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutDashboard, Table2 } from 'lucide-react';
+import { Table2 } from 'lucide-react';
 import { MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -9,9 +9,8 @@ import { deleteItemWithPhoto, getAllItems, getItemPhotosByItemIds } from '../../
 import { resolveHomeItemViewMode } from '../../homeItemViewMode';
 import HomeItemCard from './itemList/HomeItemCard';
 import HomeItemTable from './itemList/HomeItemTable';
-import HomeDashboard from './dashboard/HomeDashboard';
 import { useAppDialog } from '../../hooks/useAppDialog';
-import { ToggleGroup, ToggleGroupItem } from '../../components/ui/toggle-group';
+import { Toggle } from '../../components/ui/toggle';
 import { Alert, AlertAction, AlertTitle } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
@@ -224,35 +223,19 @@ const HomeItemList: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2">
-            <ToggleGroup
-              type="single"
+            <Toggle
               data-test-id="home-view-mode-toggle"
-              value={resolvedHomeItemViewMode}
-              onValueChange={(value) => {
-                if (value)
-                  setHomeItemViewMode(value as 'compact' | 'standard' | 'dashboard' | 'table');
+              pressed={resolvedHomeItemViewMode === 'table'}
+              onPressedChange={(pressed) => {
+                setHomeItemViewMode(pressed ? 'table' : 'standard');
               }}
               variant="outline"
               size="sm"
-              className="rounded-4xl border border-border overflow-hidden"
+              aria-label="Toggle table view"
             >
-              <ToggleGroupItem
-                value="dashboard"
-                aria-label="Dashboard view"
-                className="rounded-none border-0 border-r border-border px-3 gap-1.5"
-              >
-                <LayoutDashboard className="size-4" />
-                <span className="hidden md:inline text-xs font-semibold">Dashboard</span>
-              </ToggleGroupItem>
-              <ToggleGroupItem
-                value="table"
-                aria-label="Table view"
-                className="rounded-none border-0 px-3 gap-1.5"
-              >
-                <Table2 className="size-4" />
-                <span className="hidden md:inline text-xs font-semibold">Table</span>
-              </ToggleGroupItem>
-            </ToggleGroup>
+              <Table2 aria-hidden="true" />
+              <span className="hidden text-xs font-semibold md:inline">Table</span>
+            </Toggle>
           </div>
         </div>
 
@@ -262,12 +245,6 @@ const HomeItemList: React.FC = () => {
             photoByItemId={photoByItemId}
             costPerUseById={costPerUseById}
             onOpen={(id) => navigate(routes.inventoryItem(id))}
-          />
-        ) : resolvedHomeItemViewMode === 'dashboard' ? (
-          <HomeDashboard
-            visibleItems={searchFilteredItems}
-            totalCount={totalItemsCount}
-            photoByItemId={photoByItemId}
           />
         ) : (
           <div

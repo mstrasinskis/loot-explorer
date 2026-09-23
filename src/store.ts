@@ -1,7 +1,11 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { DEFAULT_RECOGNITION_MODEL, type RecognitionModel } from './aiModels';
-import { DEFAULT_HOME_ITEM_VIEW_MODE, type HomeItemViewMode } from './homeItemViewMode';
+import {
+  DEFAULT_HOME_ITEM_VIEW_MODE,
+  resolveHomeItemViewMode,
+  type HomeItemViewMode,
+} from './homeItemViewMode';
 import type { SortCriterion, SortDirection } from './features/home';
 import { DEFAULT_THEME_MODE, type ThemeMode } from './themeMode';
 import { DEFAULT_MONEY_CONVERSION_RATE } from './utils/moneyUtils';
@@ -47,7 +51,7 @@ export const useUserStore = create<UserState>()(
     }),
     {
       name: 'user-storage',
-      version: 3,
+      version: 4,
       storage: createJSONStorage(() => localStorage),
       migrate: (persistedState) => {
         const state = persistedState as Partial<UserState> | undefined;
@@ -56,10 +60,7 @@ export const useUserStore = create<UserState>()(
 
         return {
           ...state,
-          homeItemViewMode:
-            rawHomeItemViewMode === 'auto'
-              ? DEFAULT_HOME_ITEM_VIEW_MODE
-              : (state?.homeItemViewMode ?? DEFAULT_HOME_ITEM_VIEW_MODE),
+          homeItemViewMode: resolveHomeItemViewMode(rawHomeItemViewMode),
           moneyConversionRate: state?.moneyConversionRate ?? DEFAULT_MONEY_CONVERSION_RATE,
         };
       },
