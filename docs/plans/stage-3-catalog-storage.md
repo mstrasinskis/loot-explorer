@@ -1,6 +1,6 @@
 # Stage 3 — Accounts and catalog storage on the server
 
-**Status:** Proposal · **Depends on:** Stage 1; D1, D2 (3a); D3 (3b) in the [roadmap](../roadmap.md) · **Decisions:** [ADR-0006](../adr/0006-token-accounts.md)
+**Status:** Proposal · **Depends on:** Stage 1; D1, D2 (3a); D3 (3b) in the [roadmap](../roadmap.md) · **Decisions:** [ADR-0006](../adr/0006-token-accounts.md), [ADR-0007](../adr/0007-postgres-pgvector.md)
 
 ## Goal
 
@@ -15,11 +15,14 @@ The stage has two parts. 3a builds accounts, the storage and the API against see
   - `GET /api/accounts/me` checks a token. It returns the account's creation date and item count.
   - Every other endpoint requires `Authorization: Bearer <token>` and scopes every query to the account. This includes `POST /api/recognize`, but not the health check.
   - The token never appears in a URL. A logging filter redacts anything that matches the token pattern, as a second line of defense.
-  - Add the token pattern to the pre-commit scan in `AGENTS.md`.
-- **Storage proposal:**
-  - SQLite through SQLAlchemy 2.x with Alembic migrations, plus image files on disk (`backend/data/`, gitignored).
-  - It fits single-user scale, needs no operations work, is backed up by copying one directory, and works in a copied `backend/`.
-  - If Stage 4 needs Postgres and pgvector, revisit this in that stage's ADR.
+  - Add the token pattern, and a pattern for database URLs that carry a password, to the pre-commit scan in `AGENTS.md`.
+- **Database** ([ADR-0007](../adr/0007-postgres-pgvector.md)):
+  - Postgres through async SQLAlchemy 2.x (asyncpg), with Alembic migrations. SQLite is not used anywhere, including tests.
+  - `backend/compose.yaml` runs a pinned `pgvector/pgvector` image (pgvector 0.8 or later) with a named volume. It listens on `127.0.0.1` only.
+  - The Stage 3a migrations create only relational tables. Stage 4 adds the `vector` extension and the embeddings table.
+  - A new `DATABASE_URL` setting holds the connection URL as a `SecretStr`. The local database password lives only in `backend/.env`, and `.env.example` leaves it empty.
+  - Tests start the same image with testcontainers, which creates its own credentials. `uv run pytest` therefore needs Docker, but no `.env`. Tests are isolated from each other, for example by rolling back a transaction per test.
+  - Backups use `pg_dump`, plus a copy of the photo directory.
 - **Item model:**
   - It mirrors `Item` in `frontend/src/db.ts`, with the same field names and stable UUIDs, and `detected` as a JSON column.
   - Every item has an `account_id` from the first migration.
@@ -34,6 +37,8 @@ The stage has two parts. 3a builds accounts, the storage and the API against see
   - The contract is published through OpenAPI and generated types, as in Stage 1.
 - **Photos:**
   - Stored photos are the confirmed crops, with thumbnails generated server-side. Original capture photos are not kept (D2).
+  - Full photos are files under `backend/data/` (gitignored), never database columns. One module handles all photo file access, so a later move to object storage stays local.
+  - Thumbnails may live in the item row, because the list returns them inline.
   - Deleting an item deletes its files.
 - **Seed data:**
   - A synthetic catalog of about 50 items, a few with photos, lives in `backend/seed/`.
@@ -50,6 +55,7 @@ The stage has two parts. 3a builds accounts, the storage and the API against see
     - `itemStore.ts` keeps its function signatures and calls the API instead of Dexie.
     - Reads move from `useLiveQuery` to TanStack Query.
     - Switch in steps: the read path, then writes, then photos.
+  - **Guardrail:** the frontend talks only to our API. A Biome `noRestrictedImports` rule forbids `@supabase/*` imports ([ADR-0007](../adr/0007-postgres-pgvector.md)).
 - **Tests:**
   - Account A cannot read or change account B's items, or fetch its photos.
   - Unknown and malformed tokens get 401.
@@ -84,5 +90,6 @@ The stage has two parts. 3a builds accounts, the storage and the API against see
 - Editing or deleting an item updates its record, files and, from Stage 4 on, its search index consistently.
 - One account's token cannot reach another account's records or images.
 - No token appears in any URL or log line.
+- A copy of `backend/` from a fresh clone passes `uv sync && uv run pytest` on a machine with Docker, without a `.env`.
 - A rotated token stops working immediately. A deleted account leaves no records or files behind.
 - The retention, backup and lost-token behavior is documented, and tested where it can be.

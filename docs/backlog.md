@@ -25,7 +25,7 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 ### Durable assistant conversations (LangGraph)
 
 - **Why:** the Stage 5 assistant is stateless ([ADR-0005](adr/0005-langchain-without-langgraph.md)). A conversation that survives a reload, or a step that waits for the user's approval, needs server-side state.
-- **Where to start:** the draft design used a LangGraph graph with an `interrupt` for clarification, a SQLite checkpointer, and the endpoints `POST /api/assistant/threads` and `POST /api/assistant/threads/{id}/messages`. Using it means writing an ADR that supersedes ADR-0005.
+- **Where to start:** the draft design used a LangGraph graph with an `interrupt` for clarification, a SQLite checkpointer, and the endpoints `POST /api/assistant/threads` and `POST /api/assistant/threads/{id}/messages`. Using it means writing an ADR that supersedes ADR-0005. With the catalog in Postgres ([ADR-0007](adr/0007-postgres-pgvector.md)), the Postgres checkpointer (`langgraph-checkpoint-postgres`) would replace the SQLite one.
 
 ## Recognition (after Stage 1 parity)
 
@@ -44,6 +44,22 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 - `src/assets/hero.png` and `src/assets/vite.svg` are Vite template leftovers that nothing references.
 - There are two `cn` helpers. `src/lib/utils.ts` is the shadcn alias and has 29 importers. `src/utils/cn.ts` has 3. Switch those three to `@/lib/utils` and delete `src/utils/cn.ts`.
 - The `<title>` in `index.html` is still `saccus-app`.
+
+## Deployment
+
+### Managed Postgres (for example Supabase)
+
+- **Why:** a managed database takes backups and upgrades off the operator. Keeping this move open was one reason for choosing Postgres ([ADR-0007](adr/0007-postgres-pgvector.md)).
+- **Fixed by ADR-0007:**
+  - The service is used as plain Postgres through `DATABASE_URL`.
+  - The browser never talks to it. The frontend makes no `supabase-js`, REST, Realtime, Auth or Storage calls, and never receives storage URLs.
+  - Authorization stays in the backend ([ADR-0006](adr/0006-token-accounts.md)), so row-level security is not needed.
+- **Where to start:** write an ADR for the new external service. It also covers part of D3: the operator, the region and backups. Check these at that time:
+  - **Connection mode:** a long-running server needs the direct connection or the session pooler. Supabase's transaction pooler does not support prepared statements, so asyncpg's statement cache would have to be turned off.
+  - **Network:** Supabase offered its direct connection only over IPv6, with IPv4 as a paid add-on. Check that the host can reach it.
+  - **pgvector version:** the provided version must be 0.8 or later if iterative scans are needed.
+  - **Free tier:** the database size limit, and whether idle projects are paused.
+  - **Photos:** full photos are files. Moving them means object storage, such as Supabase Storage or any S3-compatible service, still reached only by the backend.
 
 ## Repository hygiene
 

@@ -1,6 +1,6 @@
 # Stage 4 — Natural-language search (LangChain)
 
-**Status:** Proposal · **Depends on:** Stage 3a; D0, D4 in the [roadmap](../roadmap.md) · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md)
+**Status:** Proposal · **Depends on:** Stage 3a; D0, D4 in the [roadmap](../roadmap.md) · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md), [ADR-0007](../adr/0007-postgres-pgvector.md)
 
 ## Goal
 
@@ -19,15 +19,20 @@ Answer queries such as "Show me my trousers" or "Find something similar to these
    - Store the template version and a hash of the text with each embedding, so stale entries can be detected.
 3. **Index lifecycle:**
    - Embed when an item is created, or updated in a field the template uses.
-   - Delete the embedding when the item is deleted.
-   - A backfill CLI re-embeds everything.
+   - Deleting an item deletes its embedding, through the foreign key.
+   - A backfill CLI re-embeds missing and stale entries, or everything on request.
    - Every index entry carries the account ID, and every search filters by it.
-   - The vector store is chosen at the start of the stage (for example sqlite-vec next to the SQLite catalog, Chroma, or pgvector) and recorded in an ADR.
+   - **Storage** ([ADR-0007](../adr/0007-postgres-pgvector.md)): a Postgres table with a pgvector column, next to `items`.
+     - This stage's migration runs `CREATE EXTENSION IF NOT EXISTS vector` and creates the table. The column is `vector(n)`, with n from the D4 model.
+     - Search is exact, with no approximate index, until measurements say otherwise. An HNSW index would need iterative scans, because pgvector applies filters after the index scan.
 4. **Retrieval with LangChain:**
    - Parse structured filters (category, color, material, container) with the chat model's `with_structured_output`. The target is a Pydantic model whose allowed values come from the domain lists.
    - Apply the filters exactly, then rank semantically within the filtered set.
    - Item-to-item similarity uses the stored embedding of the reference item.
    - Embeddings and the vector store sit behind LangChain's `Embeddings` and `VectorStore` interfaces. The Stage 5 assistant reuses the resulting retriever as a tool.
+   - The vector store is `PGVectorStore` from `langchain-postgres`, over the Alembic-managed table and the app's `AsyncEngine`.
+     - It commits on its own connection, so an item is saved first and embedded afterwards. A failed embedding call leaves a gap that the backfill CLI fills.
+     - If the package gets in the way, replace it with a small `VectorStore` over the same table. It is at version 0.0.x, and it pins the Python `pgvector` package below 0.4.
 5. **Grounded answers (optional):** a generated answer may cite only retrieved items and must link to them by ID.
 6. **LangChain setup** ([ADR-0005](../adr/0005-langchain-without-langgraph.md)):
    - **Chat model:** `ChatOpenRouter` from `langchain-openrouter`, set by one backend setting (`CHAT_MODEL`). As with recognition, no request can choose a model.
@@ -36,7 +41,7 @@ Answer queries such as "Show me my trousers" or "Find something similar to these
    - **Guardrails:**
      - A Ruff `banned-api` rule forbids importing `langgraph`. Add it together with the first LangChain dependency.
      - LangSmith tracing stays off.
-   - **Tests:** unit tests stay offline, using `DeterministicFakeEmbedding` and a fake chat model from `langchain-core`. Only the eval calls real models.
+   - **Tests:** unit tests stay offline, using `DeterministicFakeEmbedding` and a fake chat model from `langchain-core`. Vector search tests run against the Postgres test container. Only the eval calls real models.
 7. **API and UI:**
    - `GET /api/search?q=…` returns item IDs with scores, and the optional answer.
    - A search bar on `/inventory`. Results open the item cards.

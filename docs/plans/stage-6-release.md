@@ -17,11 +17,12 @@ Deliver a reproducible end-to-end experience: photo upload, review, catalog, sea
   - One origin: a reverse proxy serves `frontend/dist` and routes `/api/*` to FastAPI.
   - HTTPS, and secrets from the host environment.
   - A Content Security Policy that allows only the app's own scripts, because the account token sits in `localStorage` ([ADR-0006](../adr/0006-token-accounts.md)).
-  - Backups of the SQLite database and photo directory.
+    - Its `connect-src` allows only the app's own origin. This also keeps the browser from calling any other service, such as a database provider ([ADR-0007](../adr/0007-postgres-pgvector.md)).
+  - **Database:** Postgres in a container on the same host, backed up with `pg_dump` together with the photo directory. A managed Postgres needs an ADR first; see the [backlog](../backlog.md).
   - Logs, and the Stage 3b limits.
   - Deployment is not allowed until access control and limits exist.
 - **Documentation:**
-  - setup and environment variables
+  - setup, including Docker for the database, and environment variables
   - an architecture overview
   - API contracts (the committed OpenAPI)
   - a demo script

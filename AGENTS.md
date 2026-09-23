@@ -128,6 +128,9 @@ For anything not listed here, read the code rather than old notes.
 - Python and FastAPI live in `backend/`. `backend/AGENTS.md` will hold the details once it exists.
 - Every AI provider call goes through the backend. The frontend never contacts OpenRouter and never sees a key ([ADR-0002](docs/adr/0002-recognition-on-backend.md)).
 - From Stage 3a, an account is an anonymous token sent as `Authorization: Bearer`. Every endpoint requires it except account creation and the health check ([ADR-0006](docs/adr/0006-token-accounts.md)).
+- From Stage 3a, the catalog lives in Postgres with pgvector ([ADR-0007](docs/adr/0007-postgres-pgvector.md)).
+  - Only the backend connects to the database. The frontend calls only our API, never a database or a provider's SDK or API, such as `@supabase/supabase-js`.
+  - Backend tests run against a real Postgres container, never SQLite.
 - There is one recognition model, set by `RECOGNITION_MODEL`. Neither the API nor the UI offers model selection ([ADR-0003](docs/adr/0003-single-recognition-model.md)).
 - Search and the assistant use LangChain, with `ChatOpenRouter` as the chat model ([ADR-0005](docs/adr/0005-langchain-without-langgraph.md)).
   - Never import `langgraph`. LangChain's agents run on it internally, and that is fine. Graphs, interrupts and checkpointers are out of scope.
@@ -140,6 +143,7 @@ For anything not listed here, read the code rather than old notes.
 
 - The OpenRouter key lives only in `backend/.env`, which is local and gitignored. **Never commit, print, `cat` or log it.** Never copy it into docs, code, tests, fixtures, commit messages or agent memory.
 - Account tokens (`saccus_…`, from Stage 3a) are credentials too. Never put one in a URL, a log line, an error message, a fixture or an export. Tests create their tokens at runtime.
+- Database credentials (`DATABASE_URL`, from Stage 3a) follow the same rules as the OpenRouter key.
 - Commit only `.env.example` files, with empty values. `VITE_*` variables are bundled into the public frontend, so they must never hold secrets.
 - Before every commit, `git grep -nE 'sk-or-v1-[0-9a-f]{16,}'` must return nothing.
 
