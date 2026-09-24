@@ -76,6 +76,6 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
   - Never import `langgraph`. LangChain's agents run on it internally, and that is fine. Graphs, interrupts and checkpointers are out of scope.
   - Recognition stays a direct `httpx` call.
   - LangSmith tracing stays off.
-- **Recognition eval:** never run `python -m evals.recognition.run` or `python -m evals.recognition.judge`. Both spend OpenRouter credits, and only the author starts them. Never edit their results.
+- **Recognition eval:** never run `python -m evals.recognition.run` or `python -m evals.recognition.judge`. Both spend OpenRouter credits, and only the author starts them. Never edit their results. The one file an agent adds to a results folder is `review.md`, when the author asks for the [check of the judge](../docs/plans/stage-2-recognition-eval.md#check-of-the-judge).
   - Import deepeval only in `judge.py`, after the lines that turn off its `.env` loading and telemetry. Without them, it copies `.env`, key included, into the environment. Its pytest plugin stays off in `pyproject.toml`.
 - **Naming:** snake_case for modules, functions and variables, PascalCase for classes, SCREAMING_SNAKE_CASE for module-level constants.
