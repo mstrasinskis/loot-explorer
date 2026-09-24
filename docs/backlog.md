@@ -14,6 +14,11 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 - **Open question:** `saveItemWithPhoto()` falls back to `createDetectedSnapshot(item)` when a new item has no `detected` value. For a manual item that would record the user's own values as "AI-detected". Decide whether manual items get no snapshot at all.
 - **Tests:** when a plan schedules this work, it should allow a Playwright spec for the flow. The removed coverage from `d4b01ae` is a reference.
 
+### Recognize one item again
+
+- **Why:** the author suggested it on 2026-09-24. The [Stage 2](plans/stage-2-recognition-eval.md#decision-rule-and-candidates) model choice rests on the boxes, because they are the slowest thing to fix by hand. When an item's name or description comes out poorly, the user could ask to recognize that one item again and keep its box.
+- **Where to start:** decide what the model gets, such as the crop of the item's box. The Stage 2 eval measures only whole photos, so this needs its own check.
+
 ### Account recovery
 
 - **Why:** an account is only a token ([ADR-0006](adr/0006-token-accounts.md)). Losing it loses the catalog unless the user kept an export.

@@ -97,7 +97,7 @@ The author decided on 2026-09-24 to score the descriptions with Jev against the 
   3. **Specificity:** true or false. Does the long description name features of this item, rather than phrases that fit any item of its kind?
 - **Item score:** `JevEval`'s weighted mean. A score's value is its expected level over the top level, and a true-or-false question's value is the probability of true. So the item score is (2 × grounding + coverage + specificity) / 4.
 - **Cost:** Jev charges $0.042 per million input tokens, and output is free. Judging about 1,200 items, from six models with three runs each, should cost a few cents.
-- **Provisional:** Jev is in beta and the Decisions API is alpha ([debt.md](../debt.md)). So its scores count only if it passes the [check of the judge](#check-of-the-judge).
+- **Provisional:** Jev is in beta and the Decisions API is alpha ([debt.md](../debt.md)). The [check of the judge](#check-of-the-judge) measures how far its scores can be trusted. They do not decide the model ([decision rule](#decision-rule-and-candidates)).
 - **deepeval's side effects are off:**
   - On import, deepeval loads `.env` from the working directory into the environment, and it sends telemetry to PostHog. The judge sets `DEEPEVAL_DISABLE_DOTENV` and `DEEPEVAL_TELEMETRY_OPT_OUT` before it imports deepeval.
   - The tests disable deepeval's pytest plugin.
@@ -118,8 +118,26 @@ The author decided on 2026-09-24 to check the judge by answering its questions, 
   - for grounding and coverage, the share of items whose Jev level, rounded, equals the author's
   - for specificity, the share of items whose probability of true is on the author's side of 0.5
   - the mean item score of the sample from Jev and from the author, with the same formula and yes as 1. The difference shows whether Jev is stricter or more lenient than the author.
-- **Bar:** the author sets it before the run, with the decision rule. The model-choice ADR records the agreement.
-- **If the judge falls short:** the questions can be reworded and the folder judged again. The same labels check the new answers, so no new labeling is needed. If the judge still falls short, the description score leaves the decision rule.
+- **No bar:** the description score does not decide the model ([decision rule](#decision-rule-and-candidates)). The model-choice ADR records the agreement, which shows whether the judge can guide a later prompt change.
+- **If the agreement is poor:** the questions can be reworded and the folder judged again. The same labels check the new answers, so no new labeling is needed.
+
+## Decision rule and candidates
+
+On 2026-09-24, the author decided that the best model wins, with no thresholds, and that the boxes matter most. The author also chose three of the five candidates. The box score and the other two candidates are an agent's proposal, which the author confirms before the run.
+
+- **The best model has the highest box score.** Boxes decide, because they are the slowest thing for the user to fix by hand. A poor name or description is quicker to fix, and could later be fixed by [recognizing that item again](../backlog.md#recognize-one-item-again).
+- **No thresholds:**
+  - A broken answer or a timeout counts as a run that found nothing, which lowers the box score. So the schema-valid rate and the latency need no limit of their own. Calls time out after 60 s, as in the app.
+  - Cost needs no limit either: by OpenRouter's list prices, the costliest candidate should cost about $0.06 per photo.
+- **Tie-breakers:** cost, then latency.
+- **Reported, but not deciding:** the other metrics, the description score included. The author reads the names and descriptions of the top two or three models in `metrics.json`.
+- **Models:** the baseline, `google/gemini-3.5-flash-lite`, and five candidates. On OpenRouter, all six accept photos and a JSON schema.
+  - chosen by the author: `openai/gpt-6-luna`, `openai/gpt-5.6-luna` and `deepseek/deepseek-v4.1-flash`
+  - proposed by an agent, to reach the five candidates of the [acceptance criteria](#acceptance-criteria):
+    - `google/gemini-3.8-flash`, Google's strongest Flash model. It shows whether a step up from the baseline pays, and the `box_2d` format is Gemini's own.
+    - `google/gemma-4-31b-it`, the cheapest: an open model that third-party providers serve, mostly quantized to fp4
+- **Reasoning:** the request sets no reasoning effort, so each model reasons at its OpenRouter default: minimal for the baseline, medium for the OpenAI models and Gemini 3.8 Flash, high for DeepSeek, and none for Gemma. The longer a model reasons, the likelier it is to miss the timeout on a photo of 30 or more items.
+- **Cost:** by the list prices and 10,000–20,000 output tokens per photo, the eval should cost $0.5–1, and the judge a few cents.
 
 ## Harness
 
@@ -156,14 +174,15 @@ The author decided on 2026-09-24 to check the judge by answering its questions, 
 
 ## Procedure
 
-1. The author reviews the ground truth, the golden descriptions included.
-2. The author agrees the decision rule and picks the candidates **before** the run. Starting proposal:
-   - Primary metric: detection F1.
-   - Hard constraints: schema-valid rate ≥ 98%, a floor on the description score, a latency limit, and a cost cap per photo. The author sets the last three. The Stage 1 smoke test took 24 and 30 s on these photos.
-   - Tie-breakers: cost, then latency.
-   - Check by eye: the author reads the names of the top two or three models in `metrics.json`.
-   - The bar for the [check of the judge](#check-of-the-judge). The floor on the description score applies only if the judge passes.
-3. Run the baseline, `google/gemini-3.5-flash-lite`, and the candidates together, with N = 3 runs. Then run the judge on the results folder, and [check the judge](#check-of-the-judge).
+1. The author reviews the ground truth, the golden descriptions included. The boxes need the closest look, because the box score decides: a golden box 10% too wide on each side caps even a perfect box at an IoU of 0.69.
+2. The author agrees the [decision rule and the candidates](#decision-rule-and-candidates) **before** the run.
+3. Run the baseline and the candidates together, with N = 3 runs:
+
+   ```bash
+   uv run python -m evals.recognition.run --models google/gemini-3.5-flash-lite,openai/gpt-6-luna,openai/gpt-5.6-luna,deepseek/deepseek-v4.1-flash,google/gemini-3.8-flash,google/gemma-4-31b-it --runs 3 --max-cost-usd 2
+   ```
+
+   Then run the judge on the results folder, and [check the judge](#check-of-the-judge).
 4. Optionally iterate on the prompt with the top two or three models. Each prompt change is its own commit with a new results folder, which the judge scores too. Update the golden prompt and request-body fixtures deliberately.
 5. Write the model-choice ADR with the decision rule and the results table. It is provisional, because it rests on two photos, so [debt.md](../debt.md) gets an entry. Then switch the `RECOGNITION_MODEL` default in a separate commit, updating the request-body fixture if temperature support differs.
 
