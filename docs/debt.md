@@ -9,6 +9,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 | Entry | Blocks |
 |-------|--------|
 | [Privacy and legal terms (D3)](#privacy-and-legal-terms-d3) | The release: any deployment beyond the author's machine |
+| [Abuse and spending limits](#abuse-and-spending-limits) | The release: any deployment beyond the author's machine |
 | [Weather data for commercial use](#weather-data-for-commercial-use) | Any commercial use |
 | [Provisional embedding model (D4)](#provisional-embedding-model-d4) | Nothing. Revisit it with the chat model (D6). |
 
@@ -25,6 +26,20 @@ This file lists provisional decisions and known gaps that must not be forgotten.
   - who operates the service, and where the data and its backups live
   - which third parties receive data: OpenRouter and the model providers behind it, and Open-Meteo ([ADR-0009](adr/0009-open-meteo-weather.md))
 - **Until then:** demos use synthetic data only.
+
+## Abuse and spending limits
+
+- **Blocks:** the release. Nothing is deployed beyond the author's machine until the limits of [Stage 3b](plans/stage-3-catalog-storage.md) are in place.
+- **Why:**
+  - Anyone who reaches the API can send photos to recognition, and the server's OpenRouter key pays for each one. From Stage 3a, anyone can also create an account and store items and photos.
+  - The app bounds neither the number of requests nor the spending. The checks on the model output run only after a call is billed.
+- **To resolve:** implement the Stage 3b limits:
+  - sign-up per IP address, and by invite code outside local development
+  - upload size, and items and photo storage per account
+  - recognition requests per account per day
+  - a daily spending budget for the server's OpenRouter key
+  - 429 for an exceeded limit
+- **Until then:** the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)).
 
 ## Weather data for commercial use
 

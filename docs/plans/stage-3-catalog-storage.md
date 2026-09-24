@@ -368,7 +368,7 @@ Each step is pushed when it is done. A step may take more than one commit, becau
   - A lost token means lost access.
   - The backup is the JSON export: create a new account and import the file.
   - The operator can reissue a token with an admin CLI. This works only for an account the operator can identify, because nobody can prove that they own an anonymous account.
-- **Limits:**
+- **Limits,** a release blocker in [debt.md](../debt.md):
   - account creation per IP address per hour
   - outside local development, an invite code, set by the operator, to sign up
   - upload size, and items and photo storage per account

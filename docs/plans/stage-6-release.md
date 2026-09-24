@@ -20,7 +20,7 @@ Deliver a reproducible end-to-end experience: photo upload, review, catalog, sea
     - Its `connect-src` allows only the app's own origin. This also keeps the browser from calling any other service, such as a database provider ([ADR-0007](../adr/0007-postgres-pgvector.md)).
   - **Database:** Postgres in a container on the same host, backed up with `pg_dump` together with the photo directory. A managed Postgres needs an ADR first; see the [backlog](../backlog.md).
   - Logs, and the Stage 3b limits.
-  - Deployment is not allowed until access control and limits exist, and no entry in [debt.md](../debt.md) blocks the release. The privacy terms (D3) are one such entry.
+  - Deployment is not allowed until access control and limits exist, and no entry in [debt.md](../debt.md) blocks the release. The privacy terms (D3) and the abuse and spending limits are such entries.
 - **Documentation:**
   - setup, including Docker for the database, and environment variables
   - an architecture overview
