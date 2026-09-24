@@ -50,6 +50,7 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
 - `tests/golden.py`: `load_golden()`, which reads a golden fixture.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/fixtures/golden/`: the outputs of the TypeScript recognition code and item normalizers, which the parity tests compare against. Its README describes the formats and how to regenerate `normalization_cases.json`. Never edit these files by hand, except for the `backend` annotations that the README describes.
+- `seed/`: the seed catalog, synthetic items and a few photos for a demo account and the evals. Nothing loads it until step 12 of Stage 3a adds `uv run python -m app.seed`. Its README holds the format and the rules. Never change an existing item ID, because the evals refer to them. `tests/test_seed_data.py` checks the data.
 
 ## Rules
 
