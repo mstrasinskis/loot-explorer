@@ -43,9 +43,11 @@ def test_matching_needs_an_iou_of_at_least_one_half() -> None:
 
 def test_score_labels_the_matches_and_counts_accepted_categories() -> None:
     expected = [
-        ExpectedItem("Sneakers", (0, 0, 100, 100), frozenset({"footwear"})),
-        ExpectedItem("Leggings", (0, 200, 100, 300), frozenset({"clothing", "sports"})),
-        ExpectedItem("Mug", (0, 400, 100, 500), frozenset({"kitchen"})),
+        ExpectedItem("Sneakers", (0, 0, 100, 100), frozenset({"footwear"}), "White sneakers."),
+        ExpectedItem(
+            "Leggings", (0, 200, 100, 300), frozenset({"clothing", "sports"}), "Leggings."
+        ),
+        ExpectedItem("Mug", (0, 400, 100, 500), frozenset({"kitchen"}), "A white mug."),
     ]
     items = [
         {"name": "Shoes", "category": "sports", "box_2d": [0, 0, 100, 100]},
@@ -117,28 +119,44 @@ def test_every_eval_photo_is_a_jpeg_with_ground_truth() -> None:
     cases = {path.stem for path in (eval_run.EVAL_DIR / "cases").glob("*.json")}
     assert images
     assert images == cases
-    # load_case() checks every box and category.
+    # load_case() checks every box, category, description and label.
     for photo in eval_run.load_photos(eval_run.EVAL_DIR):
         assert detect_image_type(photo.data) == "image/jpeg"
         assert photo.expected
 
 
+SHOES = {
+    "label": "Shoes",
+    "box_2d": [0, 0, 100, 100],
+    "category": "footwear",
+    "description": "White shoes.",
+}
+
+
 @pytest.mark.parametrize(
-    ("box", "category", "problem"),
+    ("items", "problem"),
     [
-        ([500, 0, 400, 100], "footwear", "box_2d"),
-        ([0, 0, 100, 1001], "footwear", "box_2d"),
-        ([0, 0, 100, 100], "footware", "category"),
-        ([0, 0, 100, 100], [], "category"),
+        ([SHOES | {"box_2d": [500, 0, 400, 100]}], "box_2d"),
+        ([SHOES | {"box_2d": [0, 0, 100, 1001]}], "box_2d"),
+        ([SHOES | {"category": "footware"}], "category"),
+        ([SHOES | {"category": []}], "category"),
+        ([SHOES | {"description": " "}], "description"),
+        ([SHOES, SHOES | {"box_2d": [200, 0, 300, 100]}], "repeated"),
+    ],
+    ids=[
+        "inverted_box",
+        "box_outside",
+        "unknown_category",
+        "no_category",
+        "no_description",
+        "repeated_label",
     ],
 )
-def test_ground_truth_with_a_bad_box_or_category_is_rejected(
-    tmp_path: Path, box: list[int], category: object, problem: str
+def test_ground_truth_with_a_bad_item_is_rejected(
+    tmp_path: Path, items: list[dict[str, Any]], problem: str
 ) -> None:
     path = tmp_path / "case.json"
-    path.write_text(
-        json.dumps({"items": [{"label": "Shoes", "box_2d": box, "category": category}]})
-    )
+    path.write_text(json.dumps({"items": items}))
 
     with pytest.raises(ValueError, match=problem):
         load_case(path)
@@ -152,8 +170,18 @@ def eval_dir(tmp_path: Path) -> Path:
     (tmp_path / "images" / "photo.jpg").write_bytes(JPEG_BYTES)
     case = {
         "items": [
-            {"label": "Tote bag", "box_2d": ITEM_OUTPUT["box_2d"], "category": "bags"},
-            {"label": "Mug", "box_2d": [700, 700, 800, 800], "category": "kitchen"},
+            {
+                "label": "Tote bag",
+                "box_2d": ITEM_OUTPUT["box_2d"],
+                "category": "bags",
+                "description": "A beige canvas tote bag with two long straps.",
+            },
+            {
+                "label": "Mug",
+                "box_2d": [700, 700, 800, 800],
+                "category": "kitchen",
+                "description": "A white mug.",
+            },
         ]
     }
     (tmp_path / "cases" / "photo.json").write_text(json.dumps(case))

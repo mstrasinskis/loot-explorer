@@ -1,34 +1,124 @@
 {
   "items": [
-    { "label": "Bicycle", "box_2d": [60, 25, 432, 391], "category": "mobility" },
-    { "label": "Chair", "box_2d": [70, 386, 418, 525], "category": "furniture" },
-    { "label": "Upright vacuum cleaner", "box_2d": [28, 531, 427, 613], "category": "cleaning" },
-    { "label": "Suitcase", "box_2d": [119, 637, 445, 744], "category": "bags" },
-    { "label": "Acoustic guitar", "box_2d": [81, 749, 460, 850], "category": "hobbies" },
-    { "label": "Floor lamp", "box_2d": [32, 870, 476, 981], "category": ["home", "furniture"] },
-    { "label": "Laptop", "box_2d": [413, 40, 597, 176], "category": "electronics" },
-    { "label": "Keyboard", "box_2d": [559, 82, 642, 221], "category": "electronics" },
-    { "label": "Toaster", "box_2d": [403, 192, 522, 268], "category": "kitchen" },
-    { "label": "Kettle", "box_2d": [414, 291, 537, 360], "category": "kitchen" },
-    { "label": "Frying pan", "box_2d": [463, 368, 560, 492], "category": "kitchen" },
-    { "label": "Skateboard", "box_2d": [561, 259, 693, 503], "category": ["sports", "mobility"] },
-    { "label": "Basketball", "box_2d": [642, 34, 758, 113], "category": "sports" },
-    { "label": "Soccer ball", "box_2d": [624, 156, 735, 232], "category": "sports" },
-    { "label": "Sneakers", "box_2d": [761, 40, 919, 178], "category": "footwear" },
-    { "label": "Headphones", "box_2d": [735, 214, 846, 293], "category": "electronics" },
-    { "label": "Camera", "box_2d": [731, 335, 842, 402], "category": "electronics" },
-    { "label": "Book", "box_2d": [766, 394, 903, 497], "category": "paper" },
-    { "label": "Cordless drill", "box_2d": [457, 499, 577, 573], "category": "tools" },
-    { "label": "Toolbox", "box_2d": [464, 590, 626, 731], "category": ["tools", "storage"] },
-    { "label": "Backpack", "box_2d": [467, 744, 684, 883], "category": "bags" },
-    { "label": "Umbrella", "box_2d": [499, 905, 723, 961], "category": "accessories" },
-    { "label": "Desk fan", "box_2d": [645, 648, 813, 737], "category": ["electronics", "home"] },
-    { "label": "Mug", "box_2d": [751, 528, 833, 579], "category": "kitchen" },
-    { "label": "Water bottle", "box_2d": [710, 599, 857, 634], "category": ["kitchen", "sports"] },
-    { "label": "Potted plant", "box_2d": [688, 774, 843, 876], "category": "home" },
-    { "label": "Alarm clock", "box_2d": [752, 881, 865, 940], "category": ["home", "electronics"] },
-    { "label": "Flashlight", "box_2d": [861, 551, 940, 618], "category": ["tools", "electronics"] },
-    { "label": "Game controller", "box_2d": [843, 653, 931, 735], "category": ["electronics", "hobbies"] },
-    { "label": "Scissors", "box_2d": [853, 764, 950, 835], "category": ["tools", "paper"] }
+    {
+      "label": "Bicycle", "box_2d": [60, 25, 432, 391], "category": "mobility",
+      "description": "A dark olive-green hybrid bicycle with flat handlebars, a black saddle, a rear cargo rack, disc brakes and a kickstand."
+    },
+    {
+      "label": "Chair", "box_2d": [70, 386, 418, 525], "category": "furniture",
+      "description": "A wooden dining chair with a curved walnut-brown backrest, tapered legs joined by stretchers and a gray upholstered seat."
+    },
+    {
+      "label": "Upright vacuum cleaner", "box_2d": [28, 531, 427, 613], "category": "cleaning",
+      "description": "A black upright bagless vacuum cleaner with a clear dust canister, red accents, a long handle and a wide floor head."
+    },
+    {
+      "label": "Suitcase", "box_2d": [119, 637, 445, 744], "category": "bags",
+      "description": "A navy hard-shell suitcase with vertical ridges, an extended telescopic handle, a top carry handle and four spinner wheels."
+    },
+    {
+      "label": "Acoustic guitar", "box_2d": [81, 749, 460, 850], "category": "hobbies",
+      "description": "A natural-wood acoustic guitar with a light top, a dark pickguard, a round sound hole and dark sides, standing on a black guitar stand."
+    },
+    {
+      "label": "Floor lamp", "box_2d": [32, 870, 476, 981], "category": ["home", "furniture"],
+      "description": "A tripod floor lamp with three dark wooden legs and a white fabric drum shade."
+    },
+    {
+      "label": "Laptop", "box_2d": [413, 40, 597, 176], "category": "electronics",
+      "description": "An open silver laptop with a dark blank screen, black keys and a large trackpad."
+    },
+    {
+      "label": "Keyboard", "box_2d": [559, 82, 642, 221], "category": "electronics",
+      "description": "A slim dark gray full-size keyboard with small rounded keys and a numeric keypad."
+    },
+    {
+      "label": "Toaster", "box_2d": [403, 192, 522, 268], "category": "kitchen",
+      "description": "A brushed stainless-steel two-slice toaster with a black lever, a black dial and a black base."
+    },
+    {
+      "label": "Kettle", "box_2d": [414, 291, 537, 360], "category": "kitchen",
+      "description": "A brushed stainless-steel electric kettle with a black lid, a black handle and a black power base."
+    },
+    {
+      "label": "Frying pan", "box_2d": [463, 368, 560, 492], "category": "kitchen",
+      "description": "A black nonstick frying pan with a long black handle joined to the pan by a riveted silver bracket."
+    },
+    {
+      "label": "Skateboard", "box_2d": [561, 259, 693, 503], "category": ["sports", "mobility"],
+      "description": "A skateboard with black grip tape on a wooden deck, silver trucks and white wheels."
+    },
+    {
+      "label": "Basketball", "box_2d": [642, 34, 758, 113], "category": "sports",
+      "description": "A brown-orange pebbled basketball with black seam lines."
+    },
+    {
+      "label": "Soccer ball", "box_2d": [624, 156, 735, 232], "category": "sports",
+      "description": "A white soccer ball with black pentagon panels in the classic pattern."
+    },
+    {
+      "label": "Sneakers", "box_2d": [761, 40, 919, 178], "category": "footwear",
+      "description": "A pair of heather-gray knit running shoes with gray laces, a black curved logo on each side and white soles."
+    },
+    {
+      "label": "Headphones", "box_2d": [735, 214, 846, 293], "category": "electronics",
+      "description": "Black over-ear headphones with a padded headband and round cushioned ear cups."
+    },
+    {
+      "label": "Camera", "box_2d": [731, 335, 842, 402], "category": "electronics",
+      "description": "A black mirrorless camera with a large black zoom lens, several dials on top and a hot shoe."
+    },
+    {
+      "label": "Book", "box_2d": [766, 394, 903, 497], "category": "paper",
+      "description": "A closed hardcover book with a plain dark green cover and cream page edges."
+    },
+    {
+      "label": "Cordless drill", "box_2d": [457, 499, 577, 573], "category": "tools",
+      "description": "A yellow and black cordless drill with a black keyless chuck, a pistol grip and a yellow and black battery pack in the base."
+    },
+    {
+      "label": "Toolbox", "box_2d": [464, 590, 626, 731], "category": ["tools", "storage"],
+      "description": "A black plastic toolbox with a red top handle and two silver metal latches on the front."
+    },
+    {
+      "label": "Backpack", "box_2d": [467, 744, 684, 883], "category": "bags",
+      "description": "A black nylon backpack with a large zippered front pocket, padded shoulder straps, a top handle and a side pocket."
+    },
+    {
+      "label": "Umbrella", "box_2d": [499, 905, 723, 961], "category": "accessories",
+      "description": "A closed navy umbrella with a black hooked handle and a black tip."
+    },
+    {
+      "label": "Desk fan", "box_2d": [645, 648, 813, 737], "category": ["electronics", "home"],
+      "description": "A black desk fan with a round wire guard, black blades, a tilting side bracket and a round base."
+    },
+    {
+      "label": "Mug", "box_2d": [751, 528, 833, 579], "category": "kitchen",
+      "description": "A white enamel-style mug with a black rim and a white handle."
+    },
+    {
+      "label": "Water bottle", "box_2d": [710, 599, 857, 634], "category": ["kitchen", "sports"],
+      "description": "A dark olive-green insulated metal water bottle with a black screw cap and a carry loop."
+    },
+    {
+      "label": "Potted plant", "box_2d": [688, 774, 843, 876], "category": "home",
+      "description": "A leafy green houseplant with broad pointed leaves in a round off-white pot."
+    },
+    {
+      "label": "Alarm clock", "box_2d": [752, 881, 865, 940], "category": ["home", "electronics"],
+      "description": "A black twin-bell alarm clock with a white face, black numbers and hands, a silver handle and silver feet."
+    },
+    {
+      "label": "Flashlight", "box_2d": [861, 551, 940, 618], "category": ["tools", "electronics"],
+      "description": "A black metal flashlight with ridged grip bands and a clear lens in its wider head."
+    },
+    {
+      "label": "Game controller", "box_2d": [843, 653, 931, 735], "category": ["electronics", "hobbies"],
+      "description": "A black game controller with two thumbsticks, a directional pad, four face buttons with colored symbols and a center touchpad."
+    },
+    {
+      "label": "Scissors", "box_2d": [853, 764, 950, 835], "category": ["tools", "paper"],
+      "description": "A pair of scissors with straight silver blades and black plastic handles."
+    }
   ]
 }
