@@ -231,7 +231,7 @@ The fixtures' [README](../../backend/tests/fixtures/golden/README.md) describes 
 - coordinates outside 0–1000
 - non-finite numbers
 - whitespace collapsing and the length limits (name 120, description 320, longDescription 1200, tag 32)
-- tags: lowercased, and the 2–5 count checked *before* deduplication, so a result can end up with a single tag (a known quirk, kept for parity; see the backlog)
+- tags: lowercased, and the 2–5 count checked *before* deduplication, so a result can end up with a single tag (a quirk of the TypeScript code)
 - weight between 0 and 500 kg, price between 0 and 100 000 USD
 - volume dimensions between 0 and 500 cm, the compressibility enum, and confidence between 0 and 1
 - unknown categories normalized to the default category
@@ -344,4 +344,4 @@ The fixtures' [README](../../backend/tests/fixtures/golden/README.md) describes 
 Done on 2026-09-24, in the commit sequence above plus a few small follow-up commits.
 
 - **Fresh clone:** a copy of `backend/` passed `uv sync --offline && uv run pytest`, and a copy of `frontend/` passed `npm ci --offline && npm run build`. The packages came from the local caches, not the network.
-- **Smoke test:** `demo-stuff-01.jpg` and `demo-duplicated-stuff-01.jpg` produced reviewable cards, and saving, list thumbnails and the full-photo detail view worked. `demo-many-stuff-01.png` and `demo-clothing-01.png` failed with `invalid_model_output`, most likely because of the 24-item limit that the TypeScript code already had. [Stage 2](stage-2-recognition-eval.md#stage-1-smoke-test) records the numbers and the open question.
+- **Smoke test:** `demo-stuff-01.jpg` and `demo-duplicated-stuff-01.jpg` produced reviewable cards, and saving, list thumbnails and the full-photo detail view worked. `demo-many-stuff-01.png` and `demo-clothing-01.png` failed with `invalid_model_output`, most likely because of the 24-item limit that the TypeScript code already had. [Stage 2](stage-2-recognition-eval.md#stage-1-smoke-test) records the numbers and the decision.

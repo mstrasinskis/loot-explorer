@@ -17,6 +17,7 @@ from app.recognition.model_catalog import (
 )
 from app.recognition.output_schema import OUTPUT_SCHEMA
 from app.recognition.prompt import build_recognition_prompt
+from app.recognition.schemas import DetectedItem
 from app.recognition.validation import (
     InvalidModelOutputError,
     RecognitionOutput,
@@ -35,6 +36,86 @@ from tests.helpers import (
 
 VALIDATION_CASES = load_golden("validation_cases.json")
 SERVICE_CASES = load_golden("service_cases.json")
+
+# Golden cases that deliberate changes altered. The fixtures are never edited, so the new
+# expectations live here.
+#
+# Dropping bad items: TypeScript failed the whole response on any invalid item, and limits and
+# unknown enum values made an item invalid. Now only an unusable item is bad, and it is dropped.
+#
+# Cases that now pass. Each lists, per input item, the values that the result changes. The other
+# values pass through as the model gave them.
+NOW_VALID: dict[str, list[dict[str, Any]]] = {
+    # The limits that are gone: lengths, tag counts, number ranges, box sides and the item count.
+    "name_over_limit": [{}],
+    "name_limit_counts_utf16_units_over": [{}],
+    "description_over_limit": [{}],
+    "long_description_over_limit": [{}],
+    "tags_one": [{}],
+    "tags_six": [{}],
+    "tags_empty": [{}],
+    "tag_over_limit": [{}],
+    "weight_over_limit": [{}],
+    "purchase_price_over_limit": [{}],
+    "volume_width_over_limit": [{}],
+    "box_height_below_8_units": [{}],
+    "box_width_below_8_units": [{}],
+    "items_over_limit": [{}] * 25,
+    # Empty descriptions are kept, and empty tags are removed.
+    "description_checked_before_long_description": [{}],
+    "long_description_checked_before_tags": [{}],
+    "tag_empty": [{"tags": ["tote"]}],
+    # Negative numbers become 0, and the confidence is clamped to 0-1.
+    "weight_negative": [{"weight": 0}],
+    "purchase_price_negative": [{"purchasePrice": 0}],
+    "tags_checked_before_weight": [{"weight": 0}],
+    "weight_checked_before_price": [{"weight": 0, "purchasePrice": 0}],
+    "volume_height_negative": [{"volume_estimate": {"dimensions_cm": {"height": 0}}}],
+    "volume_confidence_over_one": [{"volume_estimate": {"confidence": 1}}],
+    "volume_confidence_negative": [{"volume_estimate": {"confidence": 0}}],
+    # Unknown enum values become the defaults.
+    "size_invalid": [{"size": "M"}],
+    "size_lowercase": [{"size": "M"}],
+    "size_array": [{"size": "M"}],
+    "size_missing": [{"size": "M"}],
+    "size_checked_before_box": [{"size": "M"}],
+    "size_checked_before_color": [{"size": "M", "color": "multicolor"}],
+    "color_invalid": [{"color": "multicolor"}],
+    "color_uppercase": [{"color": "multicolor"}],
+    "color_object": [{"color": "multicolor"}],
+    "color_missing": [{"color": "multicolor"}],
+    "color_checked_before_material": [{"color": "multicolor", "material": "mixed"}],
+    "material_invalid": [{"material": "mixed"}],
+    "material_missing": [{"material": "mixed"}],
+    "material_checked_before_orientation": [{"material": "mixed", "orientation": "neutral"}],
+    "orientation_invalid": [{"orientation": "neutral"}],
+    "orientation_missing": [{"orientation": "neutral"}],
+    "volume_compressibility_invalid": [{"volume_estimate": {"compressibility": "none"}}],
+    "volume_compressibility_uppercase": [{"volume_estimate": {"compressibility": "none"}}],
+    "volume_compressibility_array": [{"volume_estimate": {"compressibility": "none"}}],
+    "volume_compressibility_missing": [{"volume_estimate": {"compressibility": "none"}}],
+    "one_invalid_item_fails_all": [{}, {"color": "multicolor"}],
+    "safety_block_with_invalid_items": [{"color": "multicolor"}],
+}
+# Cases that still fail, with another message. The check that failed first is gone, or it is the
+# confidence check, which now clamps a number to 0-1 and rejects only a value that is not a finite
+# number.
+NEW_ERRORS = {
+    "box_checked_before_name": "name is required.",
+    "orientation_checked_before_name": "name is required.",
+    "price_checked_before_volume": "volume_estimate must be an object.",
+    "items_over_limit_checked_first": "Each detected item must be an object.",
+    "volume_confidence_string": "volume_estimate.confidence must be a finite number.",
+    "volume_confidence_boolean": "volume_estimate.confidence must be a finite number.",
+    "volume_confidence_missing": "volume_estimate.confidence must be a finite number.",
+}
+# The service case whose only item has an unknown color, which now becomes the default.
+NOW_SUCCEEDS = {"json_failing_validation": [{"color": "multicolor"}]}
+
+UNCHANGED_VALIDATION_CASES = [
+    case for case in VALIDATION_CASES if case["name"] not in NOW_VALID.keys() | NEW_ERRORS.keys()
+]
+UNCHANGED_SERVICE_CASES = [case for case in SERVICE_CASES if case["name"] not in NOW_SUCCEEDS]
 
 
 def test_prompt_is_byte_identical() -> None:
@@ -69,7 +150,28 @@ def as_typescript_result(output: RecognitionOutput) -> dict[str, Any]:
     return result
 
 
-@pytest.mark.parametrize("case", VALIDATION_CASES, ids=[case["name"] for case in VALIDATION_CASES])
+def patched(value: Any, patch: Any) -> Any:
+    """The value with the patch merged in, into nested objects too."""
+    if isinstance(value, dict) and isinstance(patch, dict):
+        return {**value, **{key: patched(value.get(key), change) for key, change in patch.items()}}
+    return patch
+
+
+def expected_result(output: dict[str, Any], patches: list[dict[str, Any]]) -> dict[str, Any]:
+    """The result for model output whose items need only the given patches."""
+    items = [
+        DetectedItem.model_validate(patched(item, patch)).model_dump(mode="json")
+        for item, patch in zip(output["items"], patches, strict=True)
+    ]
+    result: dict[str, Any] = {"items": items}
+    if output.get("safetyBlock") is not None:
+        result["safetyBlock"] = output["safetyBlock"]
+    return result
+
+
+@pytest.mark.parametrize(
+    "case", UNCHANGED_VALIDATION_CASES, ids=[case["name"] for case in UNCHANGED_VALIDATION_CASES]
+)
 def test_validation_matches_typescript(case: dict[str, Any]) -> None:
     expected = case["expected"]
     if "text" in case:
@@ -87,6 +189,19 @@ def test_validation_matches_typescript(case: dict[str, Any]) -> None:
         with pytest.raises(InvalidModelOutputError) as error:
             parse_recognition_response(value)
         assert str(error.value) == expected["error"]
+
+
+@pytest.mark.parametrize("name", [*NOW_VALID, *NEW_ERRORS])
+def test_validation_differs_from_typescript_on_purpose(name: str) -> None:
+    [value] = [case["input"] for case in VALIDATION_CASES if case["name"] == name]
+
+    if name in NOW_VALID:
+        result = as_typescript_result(parse_recognition_response(value))
+        assert result == expected_result(value, NOW_VALID[name])
+    else:
+        with pytest.raises(InvalidModelOutputError) as error:
+            parse_recognition_response(value)
+        assert str(error.value) == NEW_ERRORS[name]
 
 
 def send_recognition(client: TestClient) -> httpx.Request:
@@ -129,7 +244,9 @@ def canned_response(response: dict[str, Any]) -> httpx.Response:
     return httpx.Response(response["status"], headers=response["headers"], content=content.encode())
 
 
-@pytest.mark.parametrize("case", SERVICE_CASES, ids=[case["name"] for case in SERVICE_CASES])
+@pytest.mark.parametrize(
+    "case", UNCHANGED_SERVICE_CASES, ids=[case["name"] for case in UNCHANGED_SERVICE_CASES]
+)
 def test_recognize_matches_typescript(client: TestClient, case: dict[str, Any]) -> None:
     with respx.mock:
         route = respx.post(OPENROUTER_URL).mock(return_value=canned_response(case["response"]))
@@ -168,3 +285,15 @@ def test_recognize_matches_typescript(client: TestClient, case: dict[str, Any]) 
             assert body["usage"]["totalTokens"] == upstream_usage["total_tokens"]
         else:
             assert body["usage"] is None
+
+
+@pytest.mark.parametrize("name", NOW_SUCCEEDS)
+def test_recognize_differs_from_typescript_on_purpose(client: TestClient, name: str) -> None:
+    [upstream] = [case["response"] for case in SERVICE_CASES if case["name"] == name]
+    with respx.mock:
+        respx.post(OPENROUTER_URL).mock(return_value=canned_response(upstream))
+        response = post_image(client)
+
+    assert response.status_code == 200
+    output = parse_json(upstream["body"]["choices"][0]["message"]["content"])
+    assert response.json()["items"] == expected_result(output, NOW_SUCCEEDS[name])["items"]

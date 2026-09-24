@@ -10,7 +10,6 @@ from app.recognition.js_compat import (
     js_number,
     js_trim,
     parse_json,
-    utf16_length,
 )
 
 BOM = chr(0xFEFF)
@@ -18,7 +17,6 @@ NEXT_LINE = chr(0x85)
 MONGOLIAN_VOWEL_SEPARATOR = chr(0x180E)
 FILE_SEPARATOR = chr(0x1C)
 IDEOGRAPHIC_SPACE = chr(0x3000)
-EMOJI = chr(0x1F45F)
 
 
 def test_trim_strips_what_javascript_strips() -> None:
@@ -34,10 +32,6 @@ def test_collapse_turns_each_whitespace_run_into_one_space() -> None:
     text = f"a \t\n b{BOM}{BOM}c{NEXT_LINE}d"
 
     assert collapse_js_whitespace(text) == f"a b c{NEXT_LINE}d"
-
-
-def test_utf16_length_counts_astral_characters_twice() -> None:
-    assert utf16_length(f"shoe {EMOJI}") == 7
 
 
 @pytest.mark.parametrize("value", [True, False, None, "1", [1]])

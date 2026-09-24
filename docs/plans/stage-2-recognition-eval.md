@@ -45,12 +45,12 @@ On 2026-09-24, the Stage 1 smoke test sent each synthetic photo once through the
 | `demo-many-stuff-01.png` | `invalid_model_output` | 3,315 / 9,024 | 0.0236 | 24.0 s |
 | `demo-clothing-01.png` | `invalid_model_output` | 3,315 / 10,763 | 0.0279 | 30.0 s |
 
-- **Both first-round photos failed validation.** Their outputs were 33,775 and 37,889 characters long, while the valid outputs used about 1,000 characters per item. So the model most likely returned more than the 24 items that validation allows (`MAX_ITEMS`), and the whole response was rejected. The backend logs only the output's length, so the exact reason was not recorded.
+- **Both first-round photos failed validation.** Their outputs were 33,775 and 37,889 characters long, while the valid outputs used about 1,000 characters per item. So the model most likely returned more than the 24 items that validation allowed (`MAX_ITEMS`), and the whole response was rejected. The backend logs only the output's length, so the exact reason was not recorded.
 - The TypeScript code had the same limit, so this is not a Stage 1 regression. The prompt does not mention the limit, and the output schema has no `maxItems`.
 - The user then sees "Photo analysis returned an invalid result. Try again with a clearer photo.", which does not help with a photo of too many items.
 - The two long answers also exceed the proposed p95 latency limit of 20 s.
 - The valid outputs show what the grouping metric is for. `demo-duplicated-stuff-01.jpg` gave one item named "Wireless Earbuds and Keys", and in `demo-stuff-01.jpg` some boxes took in neighboring items.
-- **The author decides before the baseline** how the limit should work. The options include stating the limit in the prompt, adding `maxItems` to the output schema, raising the limit, or keeping the rule and counting these runs as schema-invalid. A prompt or schema change updates the golden fixtures deliberately, as in step 4 of the procedure.
+- **Decided on 2026-09-24:** the item limit is gone, and validation drops a bad item instead of rejecting the whole response. Only an unusable item is bad, such as one without a name or with a box outside the image. Text is clipped, negative numbers become 0, and unknown enum values become the defaults. The request log counts the dropped items in `dropped_items`. The prompt and the output schema did not change.
 - For the cost estimate, count about $0.01 per photo with a dozen items and $0.03 when the output runs long.
 
 ## Metrics

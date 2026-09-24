@@ -41,11 +41,6 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 - **Why not now:** good quality needs a multilingual embedding model, a full-text configuration per language, the knowledge base in each language or cross-lingual retrieval, and eval queries in each language.
 - **Where to start:** revisit D4. Add queries in the new language to the Stage 4 eval before changing anything else.
 
-## Recognition (after Stage 1 parity)
-
-- **Tag count is checked before deduplication.** In `backend/app/recognition/validation.py`, as in the TypeScript code it was ported from, the 2–5 tag rule is checked before duplicates are removed, so an item can end up with a single tag. Either deduplicate first and then check the count, or loosen the lower bound. Update the golden validation cases in the same commit.
-- **One invalid item fails the whole response.** Consider dropping invalid items and reporting how many were dropped. Stage 2's schema-valid rate shows how often this happens.
-
 ## Dead code and cleanup
 
 - `useCounterStore` in `frontend/src/store.ts` is unused example code.

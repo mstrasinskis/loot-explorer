@@ -204,6 +204,7 @@ async def recognize_image(
         raise ApiError(
             "invalid_model_output", f"The model output is invalid: {error}", usage
         ) from error
+    log["dropped_items"] = output.dropped_items
 
     if output.safety_block is not None:
         reason = output.safety_block.reason

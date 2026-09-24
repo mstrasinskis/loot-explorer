@@ -1,8 +1,8 @@
 """JavaScript behavior that the ported TypeScript code keeps for parity.
 
-The TypeScript implementation relied on JavaScript's whitespace, its UTF-16 string lengths, its
-double-precision numbers, Math.round() and JSON.parse(). Python differs in each, so the port
-uses these helpers instead of the Python built-ins.
+The TypeScript implementation relied on JavaScript's whitespace, its double-precision numbers,
+Math.round() and JSON.parse(). Python differs in each, so the port uses these helpers instead of
+the Python built-ins.
 """
 
 import json
@@ -42,11 +42,6 @@ def js_trim(text: str) -> str:
 def collapse_js_whitespace(text: str) -> str:
     """text.replace(/\\s+/g, ' ')."""
     return _JS_WHITESPACE_RUN.sub(" ", text)
-
-
-def utf16_length(text: str) -> int:
-    """The length JavaScript reports. Code points above U+FFFF count as two."""
-    return len(text) + sum(1 for char in text if ord(char) > 0xFFFF)
 
 
 def js_number(value: object) -> float | None:

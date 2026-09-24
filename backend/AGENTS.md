@@ -36,10 +36,10 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
 - `app/openapi_export.py`: writes `openapi.json`, the committed API contract that the frontend generates its types from.
 - `app/config.py`: `Settings`, read from the environment and `backend/.env`.
 - `app/recognition/`: photo recognition, ported from the TypeScript code in `frontend/`.
-  - `constants.py`: the enums and limits
+  - `constants.py`: the enums, their defaults and the text limits
   - `prompt.py` and `output_schema.py`: the prompt and the JSON schema that the model gets
-  - `validation.py`: `parse_recognition_response()`, which checks and normalizes the model output
-  - `js_compat.py`: JavaScript's whitespace, string lengths, numbers, `Math.round()` and `JSON.parse()`, which parity needs
+  - `validation.py`: `parse_recognition_response()`, which checks and normalizes the model output and drops bad items
+  - `js_compat.py`: JavaScript's whitespace, numbers, `Math.round()` and `JSON.parse()`, which parity needs
   - `model_catalog.py`: the known models, and whether each accepts `temperature`. `RECOGNITION_MODEL` must be one of them.
   - `schemas.py`: the response models of `POST /api/recognize`
   - `service.py`: `recognize_image()`, the OpenRouter call, with usage and the error mapping
@@ -59,9 +59,9 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
 - **Tests:**
   - Build the app with `create_app()` and settings from the `make_settings` fixture. Never construct `Settings` without `_env_file`, because that reads the real `backend/.env`.
   - Tests never reach the network. Mock every outbound request with respx, and use the dummy key from `conftest.py`.
-- **Recognition parity:** the port keeps the TypeScript behavior, quirks included, and `tests/test_recognition_parity.py` pins it.
+- **Recognition parity:** the port keeps the TypeScript behavior, quirks included, and `tests/test_recognition_parity.py` pins it. The one deliberate change so far: validation drops a bad item instead of failing the whole response.
   - Never fix a quirk in passing. A deliberate change is its own commit, and it lists the golden cases it changes in the test, because the fixtures are never edited.
-  - On model output, use the `js_compat.py` helpers instead of `str.strip()`, `len()`, `\s` or `json.loads()`.
+  - On model output, use the `js_compat.py` helpers instead of `str.strip()`, `\s` or `json.loads()`.
 - **Normalization parity:** `app/catalog/normalization.py` returns what the TypeScript normalizers return, and `tests/test_normalization_parity.py` pins it to `normalization_cases.json`.
   - Unlike the recognition fixtures, this file is regenerated, because the frontend keeps normalizing on read. Run `node scripts/exportNormalizationGolden.mjs` in `../frontend/`.
   - A change to a normalizer on either side updates the other side and the fixture in the same commit.

@@ -3,6 +3,7 @@
 The parity tests compare the Python port against these outputs of the TypeScript code in `frontend/`.
 
 - Never edit the files by hand. The one exception is the `backend` annotations in `service_cases.json`, which change only when the API contract changes on purpose.
+- A deliberate change to the recognition code leaves `validation_cases.json` and `service_cases.json` as they are. `tests/test_recognition_parity.py` lists each case that the change alters, with the new expectation.
 - The JSON files are pure ASCII. Every other character is written as a `\uXXXX` escape, so invisible ones such as U+FEFF stay visible.
 - `backend/.gitattributes` turns off line-ending conversion for this directory, so `prompt.txt` stays byte-exact on every platform.
 

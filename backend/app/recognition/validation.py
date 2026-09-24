@@ -1,7 +1,9 @@
 """Parse and normalize the model's recognition output.
 
-A port of the TypeScript validation, quirks and error messages included. The golden
-validation cases pin its behavior. Numbers come back as floats, the doubles JavaScript held.
+A port of the TypeScript validation, which the golden validation cases pin, with one deliberate
+change: only an unusable item is bad, and it is dropped instead of failing the whole response.
+_normalize_item() defines a bad item, and tests/test_recognition_parity.py lists the golden cases
+the change alters. Numbers come back as floats, the doubles JavaScript held.
 """
 
 import math
@@ -14,24 +16,23 @@ from app.recognition.constants import (
     COLORS,
     COMPRESSIBILITY_VALUES,
     DEFAULT_CATEGORY,
+    DEFAULT_COLOR,
+    DEFAULT_COMPRESSIBILITY,
+    DEFAULT_MATERIAL,
+    DEFAULT_ORIENTATION,
+    DEFAULT_SIZE,
     MATERIALS,
     MAX_DESCRIPTION_LENGTH,
-    MAX_DIMENSION_CM,
-    MAX_ITEMS,
     MAX_LONG_DESCRIPTION_LENGTH,
     MAX_NAME_LENGTH,
-    MAX_PURCHASE_PRICE_USD,
     MAX_TAG_LENGTH,
     MAX_TAGS,
-    MAX_WEIGHT_KG,
-    MIN_BOX_SIDE,
-    MIN_TAGS,
     ORIENTATIONS,
     SAFETY_REASONS,
     SIZES,
     SafetyReason,
 )
-from app.recognition.js_compat import collapse_js_whitespace, js_number, js_trim, utf16_length
+from app.recognition.js_compat import collapse_js_whitespace, js_number, js_trim
 from app.recognition.schemas import DetectedItem, DimensionsCm, VolumeEstimate
 
 
@@ -45,6 +46,8 @@ class SafetyBlock:
 class RecognitionOutput:
     items: list[DetectedItem]
     safety_block: SafetyBlock | None
+    # The bad items left out of `items`.
+    dropped_items: int
 
 
 class InvalidModelOutputError(ValueError):
@@ -62,22 +65,17 @@ def _find_option[T: str](value: object, options: tuple[T, ...]) -> T | None:
     return None
 
 
-def _enum_value[T: str](value: object, options: tuple[T, ...], error: str) -> T:
-    option = _find_option(value, options)
-    if option is None:
-        raise InvalidModelOutputError(error)
-    return option
-
-
 def _normalize_text(value: object, field_name: str, max_length: int) -> str:
     if not isinstance(value, str):
         raise InvalidModelOutputError(f"{field_name} must be a string.")
-    normalized = collapse_js_whitespace(js_trim(value))
-    if not normalized:
-        raise InvalidModelOutputError(f"{field_name} is required.")
-    if utf16_length(normalized) > max_length:
-        raise InvalidModelOutputError(f"{field_name} is too long.")
-    return normalized
+    return collapse_js_whitespace(js_trim(value))[:max_length]
+
+
+def _normalize_name(value: object) -> str:
+    name = _normalize_text(value, "name", MAX_NAME_LENGTH)
+    if not name:
+        raise InvalidModelOutputError("name is required.")
+    return name
 
 
 def _normalize_box(value: object) -> tuple[float, float, float, float]:
@@ -98,8 +96,6 @@ def _normalize_box(value: object) -> tuple[float, float, float, float]:
     xmin, xmax = min(first_x, second_x), max(first_x, second_x)
     if ymax == ymin or xmax == xmin:
         raise InvalidModelOutputError("box_2d coordinates must describe a positive area.")
-    if ymax - ymin < MIN_BOX_SIDE or xmax - xmin < MIN_BOX_SIDE:
-        raise InvalidModelOutputError("box_2d is too small to trust.")
     return (ymin, xmin, ymax, xmax)
 
 
@@ -107,24 +103,21 @@ def _normalize_tags(value: object) -> list[str]:
     if not isinstance(value, list):
         raise InvalidModelOutputError("tags must be an array.")
     tags = [_normalize_text(tag, "tag", MAX_TAG_LENGTH).lower() for tag in value]
-    # The count is checked before duplicates are removed, so a result can keep a single tag.
-    if not MIN_TAGS <= len(tags) <= MAX_TAGS:
-        raise InvalidModelOutputError("tags must contain between 2 and 5 values.")
-    return list(dict.fromkeys(tags))
+    # Empty tags and duplicates are removed.
+    return list(dict.fromkeys(tag for tag in tags if tag))[:MAX_TAGS]
 
 
-def _normalize_number(value: object, field_name: str, max_value: float) -> float:
+def _normalize_number(value: object, field_name: str) -> float:
+    """A finite number. Negative values become 0."""
     number = js_number(value)
     if number is None or not math.isfinite(number):
         raise InvalidModelOutputError(f"{field_name} must be a finite number.")
-    if number < 0 or number > max_value:
-        raise InvalidModelOutputError(f"{field_name} is outside the supported range.")
-    return number
+    return max(0.0, number)
 
 
 def _dimension(value: object) -> float | None:
     number = js_number(value)
-    return number if number is not None and 0 <= number <= MAX_DIMENSION_CM else None
+    return max(0.0, number) if number is not None and math.isfinite(number) else None
 
 
 def _normalize_volume_estimate(value: object) -> VolumeEstimate:
@@ -139,71 +132,60 @@ def _normalize_volume_estimate(value: object) -> VolumeEstimate:
     if width is None or height is None or depth is None:
         raise InvalidModelOutputError("volume_estimate.dimensions_cm contains invalid values.")
 
-    compressibility = _enum_value(
-        value.get("compressibility"),
-        COMPRESSIBILITY_VALUES,
-        "volume_estimate.compressibility is invalid.",
-    )
-    confidence = js_number(value.get("confidence"))
-    if confidence is None or confidence < 0 or confidence > 1:
-        raise InvalidModelOutputError(
-            "volume_estimate.confidence must be a number between 0 and 1."
-        )
+    compressibility = _find_option(value.get("compressibility"), COMPRESSIBILITY_VALUES)
+    confidence = _normalize_number(value.get("confidence"), "volume_estimate.confidence")
     return VolumeEstimate(
         dimensions_cm=DimensionsCm(width=width, height=height, depth=depth),
-        compressibility=compressibility,
-        confidence=confidence,
+        compressibility=compressibility or DEFAULT_COMPRESSIBILITY,
+        confidence=min(1.0, confidence),
     )
 
 
 def _normalize_item(value: object) -> DetectedItem:
+    """Normalize one item, or raise if it is bad.
+
+    An item is bad when it is not an object, when a field is missing or has the wrong type, when
+    a number is not finite, when its box does not describe an area within the image, or when it
+    has no name. Unknown enum values become the defaults, negative numbers become 0, a confidence
+    over 1 becomes 1, and text is clipped.
+    """
     if not _is_record(value):
         raise InvalidModelOutputError("Each detected item must be an object.")
 
-    # The enum fields come first, then the other fields in the order TypeScript built the
-    # item, so an item with several problems fails with the same message. Keyword arguments
-    # are evaluated in order.
-    size = _enum_value(value.get("size"), SIZES, "size is invalid.")
-    color = _enum_value(value.get("color"), COLORS, "color is invalid.")
-    material = _enum_value(value.get("material"), MATERIALS, "material is invalid.")
-    orientation = _enum_value(value.get("orientation"), ORIENTATIONS, "orientation is invalid.")
-
+    # Keyword arguments are evaluated in order. The checks that can fail run in the order
+    # TypeScript ran them, so an item with several problems fails with the same message.
     return DetectedItem(
         box_2d=_normalize_box(value.get("box_2d")),
-        name=_normalize_text(value.get("name"), "name", MAX_NAME_LENGTH),
+        name=_normalize_name(value.get("name")),
         description=_normalize_text(
             value.get("description"), "description", MAX_DESCRIPTION_LENGTH
         ),
         long_description=_normalize_text(
             value.get("longDescription"), "longDescription", MAX_LONG_DESCRIPTION_LENGTH
         ),
-        # Unknown categories become the default one instead of failing.
         category=_find_option(value.get("category"), CATEGORIES) or DEFAULT_CATEGORY,
-        size=size,
+        size=_find_option(value.get("size"), SIZES) or DEFAULT_SIZE,
         tags=_normalize_tags(value.get("tags")),
-        color=color,
-        material=material,
-        weight=_normalize_number(value.get("weight"), "weight", MAX_WEIGHT_KG),
-        purchase_price=_normalize_number(
-            value.get("purchasePrice"), "purchasePrice", MAX_PURCHASE_PRICE_USD
-        ),
+        color=_find_option(value.get("color"), COLORS) or DEFAULT_COLOR,
+        material=_find_option(value.get("material"), MATERIALS) or DEFAULT_MATERIAL,
+        weight=_normalize_number(value.get("weight"), "weight"),
+        purchase_price=_normalize_number(value.get("purchasePrice"), "purchasePrice"),
         volume_estimate=_normalize_volume_estimate(value.get("volume_estimate")),
-        orientation=orientation,
+        orientation=_find_option(value.get("orientation"), ORIENTATIONS) or DEFAULT_ORIENTATION,
     )
 
 
 def parse_recognition_response(value: object) -> RecognitionOutput:
-    """Validate parsed model output and normalize its items.
+    """Validate parsed model output, normalize its items and drop the bad ones.
 
-    Raises InvalidModelOutputError. One invalid item fails the whole response.
+    Raises InvalidModelOutputError when the response itself is invalid, or when every item is
+    bad. The error is then the first item's.
     """
     if not _is_record(value):
         raise InvalidModelOutputError("Recognition response must be an object.")
     items = value.get("items")
     if not isinstance(items, list):
         raise InvalidModelOutputError("Recognition response must contain an items array.")
-    if len(items) > MAX_ITEMS:
-        raise InvalidModelOutputError("Recognition response contains too many detected items.")
 
     # A missing and a null safety block both mean a normal result.
     safety_block = None
@@ -211,10 +193,19 @@ def parse_recognition_response(value: object) -> RecognitionOutput:
     if raw_block is not None:
         if not _is_record(raw_block):
             raise InvalidModelOutputError("safetyBlock must be an object.")
-        reason = _enum_value(
-            raw_block.get("reason"), SAFETY_REASONS, "safetyBlock reason is invalid."
-        )
+        reason = _find_option(raw_block.get("reason"), SAFETY_REASONS)
+        if reason is None:
+            raise InvalidModelOutputError("safetyBlock reason is invalid.")
         message = raw_block.get("message")
         safety_block = SafetyBlock(reason, message if isinstance(message, str) else None)
 
-    return RecognitionOutput([_normalize_item(item) for item in items], safety_block)
+    normalized: list[DetectedItem] = []
+    errors: list[InvalidModelOutputError] = []
+    for item in items:
+        try:
+            normalized.append(_normalize_item(item))
+        except InvalidModelOutputError as error:
+            errors.append(error)
+    if errors and not normalized:
+        raise errors[0]
+    return RecognitionOutput(normalized, safety_block, dropped_items=len(errors))

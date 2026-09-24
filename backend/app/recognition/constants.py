@@ -1,6 +1,7 @@
-"""Recognition enums and limits, ported from the TypeScript frontend.
+"""Recognition enums, defaults and limits.
 
-The backend owns these values. The frontend keeps display labels and icons.
+The enums and defaults come from the TypeScript frontend. The backend owns these values. The
+frontend keeps display labels and icons.
 """
 
 from typing import Literal, get_args
@@ -78,10 +79,13 @@ ORIENTATIONS: tuple[Orientation, ...] = get_args(Orientation)
 COMPRESSIBILITY_VALUES: tuple[Compressibility, ...] = get_args(Compressibility)
 SAFETY_REASONS: tuple[SafetyReason, ...] = get_args(SafetyReason)
 
-# Unknown categories become this one instead of failing validation.
+# Unknown enum values become these defaults instead of failing validation.
 DEFAULT_CATEGORY: Category = "other"
-# The catalog normalizer's fallback for unknown orientations.
+DEFAULT_SIZE: Size = "M"
+DEFAULT_COLOR: Color = "multicolor"
+DEFAULT_MATERIAL: Material = "mixed"
 DEFAULT_ORIENTATION: Orientation = "neutral"
+DEFAULT_COMPRESSIBILITY: Compressibility = "none"
 
 # The label and hint of each category, in CATEGORIES order. Only the prompt uses them, so they
 # can change without touching the frontend's display labels.
@@ -168,16 +172,12 @@ CATEGORY_PROMPT_HINTS: dict[Category, tuple[str, str]] = {
     ),
 }
 
-MAX_ITEMS = 24
-MAX_NAME_LENGTH = 120
-MAX_DESCRIPTION_LENGTH = 320
-MAX_LONG_DESCRIPTION_LENGTH = 1200
-MAX_TAG_LENGTH = 32
-MIN_TAGS = 2
-MAX_TAGS = 5
-MAX_WEIGHT_KG = 500
-MAX_PURCHASE_PRICE_USD = 100_000
-MAX_DIMENSION_CM = 500
-# box_2d uses a normalized 0-1000 scale. Smaller boxes than this are not trusted.
+# Recognized text is clipped to the safety limits of the item API (Stage 3a), so a recognized item
+# can always be saved.
+MAX_NAME_LENGTH = 200
+MAX_DESCRIPTION_LENGTH = 2_000
+MAX_LONG_DESCRIPTION_LENGTH = 20_000
+MAX_TAG_LENGTH = 100
+MAX_TAGS = 50
+# box_2d uses a normalized 0-1000 scale.
 BOX_SCALE = 1000
-MIN_BOX_SIDE = 8

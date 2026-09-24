@@ -113,7 +113,6 @@ def test_reversed_box_corners_are_put_in_order(client: TestClient) -> None:
 @pytest.mark.parametrize(
     ("box", "message"),
     [
-        ([120, 80, 124, 410], "box_2d is too small to trust."),
         ([120, 80, 120, 410], "box_2d coordinates must describe a positive area."),
         ([120, 80, 1001, 410], "box_2d must stay within the 0-1000 range."),
         ([120, 80, 640], "box_2d must be an array of four numbers."),
@@ -130,6 +129,39 @@ def test_invalid_box_is_invalid_model_output_and_billed(
     assert response.json() == error(
         "invalid_model_output", f"The model output is invalid: {message}", EXPECTED_USAGE
     )
+
+
+def test_bad_item_is_dropped_and_the_others_are_kept(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.INFO, logger="app"), respx.mock:
+        answer_with(completion(model_output({**ITEM_OUTPUT, "name": " "}, ITEM_OUTPUT)))
+        response = post_image(client)
+
+    assert response.status_code == 200
+    assert response.json() == {"items": [EXPECTED_ITEM], "usage": EXPECTED_USAGE}
+    assert logged_fields(caplog)["dropped_items"] == 1
+
+
+def test_texts_and_tags_are_clipped_to_the_item_api_limits(client: TestClient) -> None:
+    tags = [f"tag {number}" for number in range(60)]
+    with respx.mock:
+        answer_with_item(
+            {
+                **ITEM_OUTPUT,
+                "name": "n" * 201,
+                "description": "d" * 2_001,
+                "longDescription": "l" * 20_001,
+                "tags": ["t" * 101, *tags],
+            }
+        )
+        response = post_image(client)
+
+    [item] = response.json()["items"]
+    assert item["name"] == "n" * 200
+    assert item["description"] == "d" * 2_000
+    assert item["longDescription"] == "l" * 20_000
+    assert item["tags"] == ["t" * 100, *tags[:49]]
 
 
 @pytest.mark.parametrize(
@@ -438,6 +470,7 @@ def test_request_log_has_the_usage_and_no_secrets(
         "total_tokens": 2270,
         "cost_cents": 0.0321,
         "output_chars": len(model_text),
+        "dropped_items": 0,
     }
     assert TEST_API_KEY not in caplog.text
     assert base64.b64encode(PNG_BYTES).decode() not in caplog.text

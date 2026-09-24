@@ -198,7 +198,8 @@ Times in the API are Unix milliseconds, as in the frontend today.
   - **Validation** returns 400 `invalid_request` for unknown fields, wrong types, unknown enum values, NaN or infinite numbers, and strings over the safety limits.
     - The models are strict: `true` is not a number, and `"5"` is not a number.
     - `category`, `size`, `orientation` and `compressibility` use the enums that `openapi.json` already publishes for recognition. `color` and `material` stay free strings, as in `db.ts`.
-    - The safety limits sit far above what the form and recognition produce: 200 characters for `name`, 2,000 for `description`, 20,000 for `longDescription`, 100 for `color`, `material` and `storedIn`, and at most 50 tags of 100 characters each.
+    - The safety limits sit far above what the form produces: 200 characters for `name`, 2,000 for `description`, 20,000 for `longDescription`, 100 for `color`, `material` and `storedIn`, and at most 50 tags of 100 characters each.
+    - Recognition clips its text to the same limits, so a recognized item can always be saved. The item API takes the shared ones from `app/recognition/constants.py`.
   - **Normalization:** values of the right type go through the ported `normalizeItem()` (3a.6). A present's price becomes 0, `annualUsageFrequency` snaps to an option, and `storedIn` never points to the item itself.
 - **Errors:** two new codes, `unauthorized` (401) and `not_found` (404). Step 4 first moves the error model out of `app/recognition/` into `app/errors.py`, without changing `openapi.json`.
 - **Adding an item field** now also touches the backend: the ORM model and an Alembic migration, the API schema, the normalizer and its golden cases, and `npm run api:types`. `backend/AGENTS.md` gets that checklist, and the frontend checklist points to it.
