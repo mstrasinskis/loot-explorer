@@ -1,0 +1,141 @@
+"""Matching and metrics for the recognition eval.
+
+Boxes are [ymin, xmin, ymax, xmax] on the 0-1000 scale, like the model output.
+"""
+
+import json
+import statistics
+from collections import Counter
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from app.recognition.constants import CATEGORIES
+
+IOU_THRESHOLD = 0.5
+# Failures before the model answered. The schema-valid rate leaves these runs out.
+NO_ANSWER_CODES = frozenset({"provider_error", "provider_timeout", "not_configured"})
+
+
+@dataclass(frozen=True)
+class ExpectedItem:
+    label: str
+    box: tuple[float, ...]
+    categories: frozenset[str]
+
+
+@dataclass(frozen=True)
+class Run:
+    """One call of one model on one photo, as `metrics.json` stores it."""
+
+    model: str
+    photo: str
+    round: int
+    error: str | None
+    error_message: str | None
+    # The name, category and box_2d of each returned item
+    items: list[dict[str, Any]]
+    dropped_items: int
+    latency_seconds: float
+    cost_usd: float
+    expected: int
+    matched: int
+    category_correct: int
+
+
+def load_case(path: Path) -> list[ExpectedItem]:
+    """Read a ground-truth file. Raises ValueError on an invalid box or an unknown category."""
+    expected = []
+    for item in json.loads(path.read_text(encoding="utf-8"))["items"]:
+        box = tuple(item["box_2d"])
+        category = item["category"]
+        categories = frozenset(category if isinstance(category, list) else [category])
+        if len(box) != 4 or not (0 <= box[0] < box[2] <= 1000 and 0 <= box[1] < box[3] <= 1000):
+            raise ValueError(f"{path.name}: {item['label']} has an invalid box_2d.")
+        if not categories or not categories <= set(CATEGORIES):
+            raise ValueError(f"{path.name}: {item['label']} has an unknown category.")
+        expected.append(ExpectedItem(item["label"], box, categories))
+    return expected
+
+
+def iou(a: Sequence[float], b: Sequence[float]) -> float:
+    """Intersection over union of two boxes."""
+    height = min(a[2], b[2]) - max(a[0], b[0])
+    width = min(a[3], b[3]) - max(a[1], b[1])
+    if height <= 0 or width <= 0:
+        return 0.0
+    overlap = height * width
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - overlap
+    return overlap / union
+
+
+def match(
+    expected: Sequence[Sequence[float]], predicted: Sequence[Sequence[float]]
+) -> list[tuple[int, int]]:
+    """Pair predicted with expected boxes one to one, highest IoU first, with IoU >= 0.5.
+
+    Returns (expected index, predicted index) pairs. So a box that merges two items matches one
+    of them at most.
+    """
+    candidates = sorted(
+        ((iou(e, p), i, j) for i, e in enumerate(expected) for j, p in enumerate(predicted)),
+        key=lambda candidate: candidate[0],
+        reverse=True,
+    )
+    pairs: list[tuple[int, int]] = []
+    used_expected: set[int] = set()
+    used_predicted: set[int] = set()
+    for overlap, i, j in candidates:
+        if overlap < IOU_THRESHOLD:
+            break
+        if i not in used_expected and j not in used_predicted:
+            pairs.append((i, j))
+            used_expected.add(i)
+            used_predicted.add(j)
+    return pairs
+
+
+def score(expected: list[ExpectedItem], items: list[dict[str, Any]]) -> tuple[int, int]:
+    """Count the items that match an expected one, and those of them with an accepted category."""
+    pairs = match([e.box for e in expected], [item["box_2d"] for item in items])
+    category_correct = sum(items[j]["category"] in expected[i].categories for i, j in pairs)
+    return len(pairs), category_correct
+
+
+def summarize(runs: list[Run]) -> dict[str, dict[str, Any]]:
+    """The metrics of each model, in the order the models first appear in `runs`."""
+    by_model: dict[str, list[Run]] = {}
+    for run in runs:
+        by_model.setdefault(run.model, []).append(run)
+    return {model: _metrics(model_runs) for model, model_runs in by_model.items()}
+
+
+def _metrics(runs: list[Run]) -> dict[str, Any]:
+    # A failed run returned no items, so it counts as a run that found nothing.
+    expected = sum(run.expected for run in runs)
+    predicted = sum(len(run.items) for run in runs)
+    matched = sum(run.matched for run in runs)
+    recall = matched / expected if expected else None
+    precision = matched / predicted if predicted else None
+    f1 = 2 * precision * recall / (precision + recall) if precision and recall else 0.0
+    answered = [run for run in runs if run.error not in NO_ANSWER_CODES]
+    valid = [run for run in answered if run.error != "invalid_model_output"]
+    latencies = [run.latency_seconds for run in runs]
+    cost = sum(run.cost_usd for run in runs)
+    return {
+        "runs": len(runs),
+        "f1": f1,
+        "recall": recall,
+        "precision": precision,
+        "category_accuracy": (
+            sum(run.category_correct for run in runs) / matched if matched else None
+        ),
+        "schema_valid_rate": len(valid) / len(answered) if answered else None,
+        "failed_runs": dict(Counter(run.error for run in runs if run.error)),
+        "dropped_items": sum(run.dropped_items for run in runs),
+        "latency_median_seconds": statistics.median(latencies),
+        "latency_max_seconds": max(latencies),
+        "cost_mean_usd": cost / len(runs),
+        "cost_total_usd": cost,
+    }

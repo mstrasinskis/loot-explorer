@@ -60,6 +60,22 @@ uv run python -m app.openapi_export
 
 The server logs one JSON line per request, with a request ID that the response also returns in the `X-Request-ID` header. A recognition request adds the model, the image size, the upstream status, the token counts, the cost, the output length and the error code. The log never holds the API key, the image or the model output.
 
+## Recognition eval
+
+The [Stage 2](../docs/plans/stage-2-recognition-eval.md) eval sends the photos in `evals/recognition/images/` to the given models and scores the answers against the ground truth in `evals/recognition/cases/`. It uses the key in `.env` and spends credits.
+
+```bash
+uv run python -m evals.recognition.run --models <id,id,...> --runs 3 --max-cost-usd 2
+```
+
+- `--models` takes IDs from `app/recognition/model_catalog.py`. `--runs` is the number of runs per photo and model, 3 by default.
+- The calls run one at a time. Once the spend reaches `--max-cost-usd`, no further call starts, so the spend can pass the cap by one call. A call that reports no usage, such as a timeout, counts as free.
+- The console shows the outcome, latency and cost of each call, never the model output.
+- The results go to `evals/recognition/results/<date>-<prompt hash>/`: `summary.md` with the comparison table, and `metrics.json` with the metrics and every run, including the items each model returned. Commit both.
+- The eval never overwrites a results folder. To run the same prompt again on the same day, move the first folder away.
+
+The plan defines the metrics.
+
 ## Tests and checks
 
 ```bash

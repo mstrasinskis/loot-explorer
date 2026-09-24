@@ -51,6 +51,7 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/fixtures/golden/`: the outputs of the TypeScript recognition code and item normalizers, which the parity tests compare against. Its README describes the formats and how to regenerate `normalization_cases.json`. Never edit these files by hand, except for the `backend` annotations that the README describes.
 - `seed/`: the seed catalog, synthetic items and a few photos for a demo account and the evals. Nothing loads it until step 12 of Stage 3a adds `uv run python -m app.seed`. Its README holds the format and the rules. Never change an existing item ID, because the evals refer to them. `tests/test_seed_data.py` checks the data.
+- `evals/recognition/`: the Stage 2 recognition eval. `images/` and `cases/` hold the photos and their ground truth, `scoring.py` the matching and the metrics, and `run.py` the command. `results/` holds the committed results of the author's runs. `tests/test_eval_recognition.py` tests it offline.
 
 ## Rules
 
@@ -74,4 +75,5 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
   - Never import `langgraph`. LangChain's agents run on it internally, and that is fine. Graphs, interrupts and checkpointers are out of scope.
   - Recognition stays a direct `httpx` call.
   - LangSmith tracing stays off.
+- **Recognition eval:** never run `python -m evals.recognition.run`. It spends OpenRouter credits, and only the author starts it. Never edit its results.
 - **Naming:** snake_case for modules, functions and variables, PascalCase for classes, SCREAMING_SNAKE_CASE for module-level constants.

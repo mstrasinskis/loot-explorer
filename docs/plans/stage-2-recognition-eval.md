@@ -62,7 +62,7 @@ On 2026-09-24, the Stage 1 smoke test sent each synthetic photo once through the
 | Failed runs | The runs that ended in an error, by error code |
 | Dropped items | Items that validation dropped as bad, from `dropped_items` |
 | Latency | Median and maximum over all runs |
-| Cost | Mean `usage.cost` per run, failed runs included, and the total |
+| Cost | Mean `usage.cost` per run, failed runs included, and the total. A run without usage, such as a timeout, counts as free. |
 
 Merged or split items cost F1, because they do not match the expected boxes.
 
@@ -82,7 +82,7 @@ Merged or split items cost F1, because they do not match the expected boxes.
 - **The author starts every paid run.** Agents build the harness, test it offline and hand over the command, but never run it.
 - It sends each stored photo as it is to `recognize_image()`, with an explicit `model` argument. **The model override exists only at the service layer.** The HTTP API has no model parameter.
 - Only IDs from `model_catalog.py` are accepted.
-- Calls run one at a time, with the production timeout `OPENROUTER_TIMEOUT_SECONDS`. They go in rounds, and each round sends one photo to every model, so a stopped run leaves every model with about the same number of calls.
+- Calls run one at a time, with the production timeout `OPENROUTER_TIMEOUT_SECONDS`. They go in rounds, and each round sends every photo to every model once, so a stopped eval leaves every model with about the same number of calls.
 - **Cost cap:** once the spend reaches `--max-cost-usd`, the harness makes no further calls. It can overshoot the cap by one call.
 - **Output:**
   - `results/<date>-<first 12 hex digits of the prompt hash>/` gets `summary.md`, a comparison table, and `metrics.json`, with every run. Both are committed.
