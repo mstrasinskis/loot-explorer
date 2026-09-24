@@ -66,7 +66,7 @@
     },
     {
       "label": "Camera", "box_2d": [731, 335, 842, 402], "category": "electronics",
-      "description": "A black mirrorless camera with a large black zoom lens, several dials on top and a hot shoe."
+      "description": "A black camera with a large black zoom lens, several dials on top and a hot shoe."
     },
     {
       "label": "Book", "box_2d": [766, 394, 903, 497], "category": "paper",
@@ -82,7 +82,7 @@
     },
     {
       "label": "Backpack", "box_2d": [467, 744, 684, 883], "category": "bags",
-      "description": "A black nylon backpack with a large zippered front pocket, padded shoulder straps, a top handle and a side pocket."
+      "description": "A black fabric backpack with a large zippered front pocket, padded shoulder straps, a top handle and a side pocket."
     },
     {
       "label": "Umbrella", "box_2d": [499, 905, 723, 961], "category": "accessories",
@@ -98,7 +98,7 @@
     },
     {
       "label": "Water bottle", "box_2d": [710, 599, 857, 634], "category": ["kitchen", "sports"],
-      "description": "A dark olive-green insulated metal water bottle with a black screw cap and a carry loop."
+      "description": "A dark olive-green water bottle with a black screw cap and a carry loop."
     },
     {
       "label": "Potted plant", "box_2d": [688, 774, 843, 876], "category": "home",
@@ -110,7 +110,7 @@
     },
     {
       "label": "Flashlight", "box_2d": [861, 551, 940, 618], "category": ["tools", "electronics"],
-      "description": "A black metal flashlight with ridged grip bands and a clear lens in its wider head."
+      "description": "A black flashlight with ridged grip bands and a clear lens in its wider head."
     },
     {
       "label": "Game controller", "box_2d": [843, 653, 931, 735], "category": ["electronics", "hobbies"],
