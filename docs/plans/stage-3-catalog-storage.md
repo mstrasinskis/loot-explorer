@@ -264,7 +264,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
   - containers, and items stored in them
   - near-duplicates, such as two black T-shirts, for the Stage 4 duplicate check
   - presents, unknown purchase dates, and never-used and seasonal items
-- **`backend/seed/photos/<id>.jpg`:** a few photos, cropped from the synthetic demo photos in `frontend/tests/assets/`.
+- **`backend/seed/photos/<id>.jpg`:** a few photos, cropped from the synthetic eval photos in `backend/evals/recognition/images/`.
 - **`uv run python -m app.seed`** creates a new account, loads the seed through the same service functions as the API, and prints the token to stdout once. It never logs the token.
 - A test loads the seed into the test database.
 
