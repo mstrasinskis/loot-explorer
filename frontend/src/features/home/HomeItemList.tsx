@@ -2,21 +2,20 @@ import React from 'react';
 import { Table2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useUserStore } from '../../store';
-import { useAllItems, useDeleteItemWithPhoto, useItemPhotosByItemIds } from '../../itemQueries';
+import { useAllItems, useDeleteItemWithPhoto } from '../../itemQueries';
 import { resolveHomeItemViewMode } from '../../homeItemViewMode';
 import HomeItemCard from './itemList/HomeItemCard';
 import HomeItemTable from './itemList/HomeItemTable';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { Toggle } from '../../components/ui/toggle';
+import LoadError from '../../components/app/LoadError';
 import { createCostPerUseById, createMonthlyCostById } from './itemList/homeItemListUtils';
 import { routes } from '../../routes';
 
 const HomeItemList: React.FC = () => {
   const navigate = useNavigate();
   const { dialogNode, showConfirm } = useAppDialog();
-  const { data: items } = useAllItems();
-  const itemIds = React.useMemo(() => (items ?? []).map((item) => item.id), [items]);
-  const { data: itemPhotos } = useItemPhotosByItemIds(itemIds);
+  const { data: items, error, isError, isFetching, refetch } = useAllItems();
   const { mutateAsync: deleteItem } = useDeleteItemWithPhoto();
   const visibleItems = React.useMemo(() => items ?? [], [items]);
   const homeItemViewMode = useUserStore((state) => state.homeItemViewMode);
@@ -26,16 +25,6 @@ const HomeItemList: React.FC = () => {
     [homeItemViewMode],
   );
   const isCompactHomeView = resolvedHomeItemViewMode === 'compact';
-  const photoByItemId = React.useMemo(
-    () =>
-      new Map(
-        (itemPhotos ?? []).map((photoRecord) => [
-          photoRecord.itemId,
-          photoRecord.thumbnail ?? photoRecord.photo,
-        ]),
-      ),
-    [itemPhotos],
-  );
 
   const confirmDeleteItem = async (id: string) => {
     const shouldDelete = await showConfirm({
@@ -63,9 +52,11 @@ const HomeItemList: React.FC = () => {
         <div className="flex items-center justify-between gap-3 px-1">
           <div className="flex items-center gap-2">
             <span data-test-id="filters-summary" className="theme-subtle-text text-sm font-medium">
-              <span data-test-id="item-count-display">
-                {visibleItems.length} {visibleItems.length === 1 ? 'item' : 'items'}
-              </span>
+              {items && (
+                <span data-test-id="item-count-display">
+                  {items.length} {items.length === 1 ? 'item' : 'items'}
+                </span>
+              )}
             </span>
           </div>
 
@@ -86,10 +77,22 @@ const HomeItemList: React.FC = () => {
           </div>
         </div>
 
-        {resolvedHomeItemViewMode === 'table' ? (
+        {items === undefined ? (
+          isError && !isFetching ? (
+            <LoadError
+              error={error}
+              message="Couldn't load the items."
+              onRetry={() => void refetch()}
+              testId="home-items-load-error"
+            />
+          ) : (
+            <div className="theme-muted-text p-8 text-center font-bold animate-pulse">
+              Loading...
+            </div>
+          )
+        ) : resolvedHomeItemViewMode === 'table' ? (
           <HomeItemTable
             items={visibleItems}
-            photoByItemId={photoByItemId}
             costPerUseById={costPerUseById}
             onOpen={(id) => navigate(routes.inventoryItem(id))}
           />
@@ -105,7 +108,7 @@ const HomeItemList: React.FC = () => {
               <HomeItemCard
                 key={item.id}
                 item={item}
-                itemPhoto={photoByItemId.get(item.id)}
+                itemPhoto={item.thumbnail}
                 isCompactHomeView={isCompactHomeView}
                 monthlyOwnershipCost={monthlyCostById.get(item.id) ?? 0}
                 costPerUse={costPerUseById.get(item.id) ?? 0}
@@ -118,7 +121,7 @@ const HomeItemList: React.FC = () => {
           </div>
         )}
 
-        {visibleItems.length === 0 && (
+        {items?.length === 0 && (
           <div
             data-test-id="empty-state"
             className="theme-surface rounded-3xl border-2 border-dashed border-slate-200 py-20 text-center dark:border-slate-700"

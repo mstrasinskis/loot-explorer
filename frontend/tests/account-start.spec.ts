@@ -1,10 +1,11 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type Route, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { makeToken, storeAccountToken } from './utils/account-utils';
 
 type AccountResponse = components['schemas']['AccountResponse'];
 type CreateAccountResponse = components['schemas']['CreateAccountResponse'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
+type UsageResponse = components['schemas']['UsageResponse'];
 
 const CREATED_AT = Date.UTC(2026, 8, 24, 12);
 const UNAUTHORIZED: ErrorResponse = {
@@ -12,14 +13,22 @@ const UNAUTHORIZED: ErrorResponse = {
   usage: null,
 };
 
-/** Answer GET /api/accounts/me for `token`, and 401 for any other token. */
+/** Answer GET /api/accounts/me and GET /api/usage for `token`, and 401 for any other token. */
 const mockAccount = async (page: Page, token: string): Promise<void> => {
   const account: AccountResponse = { createdAt: CREATED_AT, itemCount: 3 };
-  await page.route('**/api/accounts/me', (route) =>
+  const usage: UsageResponse = {
+    requestCount: 0,
+    totalTokens: 0,
+    totalCents: 0,
+    firstRequestAt: null,
+    lastRequestAt: null,
+  };
+  const answer = (route: Route, json: AccountResponse | UsageResponse) =>
     route.request().headers().authorization === `Bearer ${token}`
-      ? route.fulfill({ json: account })
-      : route.fulfill({ status: 401, json: UNAUTHORIZED }),
-  );
+      ? route.fulfill({ json })
+      : route.fulfill({ status: 401, json: UNAUTHORIZED });
+  await page.route('**/api/accounts/me', (route) => answer(route, account));
+  await page.route('**/api/usage', (route) => answer(route, usage));
 };
 
 const mockAccountCreation = async (page: Page, token: string): Promise<void> => {
@@ -121,9 +130,9 @@ test('keeps the start screen for a malformed or unknown token', async ({ page })
 test('brings back the start screen when the server rejects the stored token', async ({ page }) => {
   const token = makeToken();
   await storeAccountToken(page, token);
-  await page.route('**/api/accounts/me', (route) =>
-    route.fulfill({ status: 401, json: UNAUTHORIZED }),
-  );
+  for (const url of ['**/api/accounts/me', '**/api/usage']) {
+    await page.route(url, (route) => route.fulfill({ status: 401, json: UNAUTHORIZED }));
+  }
 
   await page.goto('/settings');
 

@@ -288,16 +288,17 @@ Times in the API are Unix milliseconds, as in the frontend today.
   - AI statistics read `GET /api/usage`.
 - **Catalog switch,** in three steps:
   1. **Queries over Dexie:** TanStack Query hooks in `src/itemQueries.ts` replace `useLiveQuery`, while their query functions still call `itemStore.ts`. Writes invalidate the item queries. The query client moves to `src/api/queryClient.ts`, so that sign-out and the 401 handler can clear it.
-  2. **The API underneath:** `itemStore.ts` keeps its function signatures and calls the API, for items and photos in the same step.
+  2. **The API underneath:** `itemStore.ts` calls the API, for items and photos in the same step. Its signatures change only where the API needs it: `getItemPhoto()` returns the data URL, `saveItemWithPhoto()` is told whether the item is already stored, which sets the order of its two requests, and the functions that read many full photos are gone.
      - Full photos are fetched with the token and kept as data URLs, which crop, rotate and save already use. [ADR-0006](../adr/0006-token-accounts.md) mentions blob URLs. Data URLs meet the same need, and there are no object URLs to revoke.
-     - `saveItemWithPhoto()` uploads the photo only for a new item, or when the photo differs from the cached one. An empty photo leaves the stored photo alone. No caller removes a photo today.
+     - The save hook uploads the photo only for a new item, or when the photo differs from the cached one. An empty photo leaves the stored photo alone. No caller removes a photo today.
+     - Full photos have query keys outside the item prefix, so that saving an item's fields does not download its photo again.
      - The item list and the capture screen's similar items use thumbnails. The capture screen no longer loads every full photo, which `calculateItemSameness()` never used.
      - A failed load shows a retry button. A failed save keeps the form open and shows an error.
      - The query client retries network errors and 5xx responses, never 4xx.
   3. **Delete Dexie:** remove `dexie`, `dexie-react-hooks`, the Dexie instance and the `ai-requests` logging. The types stay, and `db.ts` is renamed to `itemTypes.ts` in a commit of its own. The old `SaccusDB` database stays in browsers untouched.
 - **Guardrail:** a Biome `noRestrictedImports` rule forbids `@supabase/*` imports ([ADR-0007](../adr/0007-postgres-pgvector.md)).
 - **Playwright:** this plan asks for two specs. Both mock the API with `page.route`, so they need no backend.
-  - `tests/capture-recognition.spec.ts` stores a token generated at run time through `addInitScript`, and mocks the item endpoints the capture screen calls.
+  - `tests/capture-recognition.spec.ts` stores a token generated at run time through `addInitScript`, and mocks the item endpoints the capture screen calls. Its statistics test mocks `GET /api/usage`.
   - The new `tests/account-start.spec.ts` covers creating a catalog, entering a known and an unknown token, and the notice after a 401.
 
 ### 3a.10 Backend tests
@@ -350,7 +351,7 @@ Steps 8 to 12 change only the backend. Between steps 8 and 13, the branch's fron
 ### Known limits
 
 - The list returns every thumbnail inline. At 10–20 KB of base64 each, 500 items make a response of several megabytes. Pagination or a separate thumbnail endpoint can follow when a catalog grows that large.
-- An item and its photo are written by two requests. If the photo upload fails, the item exists without its photo and the UI reports the error. Saving again repairs it.
+- An item and its photo are written by two requests. A new item is created before its photo, so a failed upload leaves it without the photo. A stored item gets its new photo first, so a failed item write leaves the new photo with the old fields. Either way the UI reports the error, and saving again repairs it.
 - A crash between a commit and a file deletion leaves an orphaned file, which can be a deleted item's photo. It stays on disk until the 3b sweep deletes it.
 - Two devices that edit the same item overwrite each other. The last save wins, without a warning. A version check needs a way to show the conflict in the UI, and the [backlog](../backlog.md#edit-conflicts-between-devices) holds it.
 - The API checks `storedIn` only against the item's own ID, as the frontend does. It can name a missing item or an item that is not a container, and two containers can name each other.

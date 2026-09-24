@@ -1,17 +1,15 @@
 import type React from 'react';
 import { signOut } from '../../api/authState';
-import { SERVER_UNREACHABLE_MESSAGE, ServerUnreachableError } from '../../api/client';
+import LoadError from '../../components/app/LoadError';
 import { Button } from '../../components/ui/button';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { useUserStore } from '../../store';
 import { TokenField, useAccount } from '../account';
 
-const LOAD_FAILED_MESSAGE = "Couldn't load the account details. Try again later.";
-
 const SettingsAccountSection: React.FC = () => {
   // Never null here, because the start screen shows while no token is stored.
   const accountToken = useUserStore((state) => state.accountToken) ?? '';
-  const { data: account, error } = useAccount();
+  const { data: account, error, isError, isFetching, refetch } = useAccount();
   const { dialogNode, showConfirm } = useAppDialog();
 
   const handleSignOut = async () => {
@@ -46,15 +44,13 @@ const SettingsAccountSection: React.FC = () => {
             {account.itemCount} {account.itemCount === 1 ? 'item' : 'items'}
           </span>
         </p>
-      ) : error ? (
-        <div
-          data-test-id="settings-account-error"
-          className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
-        >
-          {error instanceof ServerUnreachableError
-            ? SERVER_UNREACHABLE_MESSAGE
-            : LOAD_FAILED_MESSAGE}
-        </div>
+      ) : isError && !isFetching ? (
+        <LoadError
+          error={error}
+          message="Couldn't load the account details."
+          onRetry={() => void refetch()}
+          testId="settings-account-error"
+        />
       ) : (
         <p className="text-sm text-slate-500 dark:text-slate-400">Loading...</p>
       )}

@@ -69,11 +69,23 @@ export class ServerUnreachableError extends Error {
 }
 
 type ApiRequestOptions = {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: FormData;
+  /** Sent as the JSON body instead of `body`. */
+  json?: unknown;
   signal?: AbortSignal;
   /** Sent instead of the stored token, or null for none. A 401 then leaves the stored token alone. */
   token?: string | null;
+};
+
+// fetch() and the body reads reject with a TypeError when no response arrives, which includes a
+// CORS refusal.
+const withUnreachableError = async <T>(read: () => Promise<T>): Promise<T> => {
+  try {
+    return await read();
+  } catch (error) {
+    throw error instanceof TypeError ? new ServerUnreachableError({ cause: error }) : error;
+  }
 };
 
 // Undefined for a body that is not JSON, which the API never sends.
@@ -86,30 +98,48 @@ const readJson = async (response: Response): Promise<unknown> => {
   }
 };
 
-/**
- * Send a request to the API with the client header and the account token, and return the JSON
- * body, which the contract in `openapi.json` describes.
- */
-export const apiRequest = async <T>(path: string, options: ApiRequestOptions = {}): Promise<T> => {
-  const { token: explicitToken, ...init } = options;
+/** Send a request with the client header and the account token. Only a success returns. */
+const send = async (path: string, options: ApiRequestOptions): Promise<Response> => {
+  const { token: explicitToken, json, body, ...init } = options;
   const token = explicitToken === undefined ? useUserStore.getState().accountToken : explicitToken;
   const headers: Record<string, string> = { 'X-Requested-With': 'saccus' };
   if (token !== null) headers.Authorization = `Bearer ${token}`;
+  if (json !== undefined) headers['Content-Type'] = 'application/json';
 
-  let response: Response;
-  let body: unknown;
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
-    body = await readJson(response);
-  } catch (error) {
-    // fetch() rejects with a TypeError when no response arrives, which includes a CORS refusal.
-    throw error instanceof TypeError ? new ServerUnreachableError({ cause: error }) : error;
-  }
+  const response = await withUnreachableError(() =>
+    fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      body: json === undefined ? body : JSON.stringify(json),
+      headers,
+    }),
+  );
+  if (response.ok) return response;
 
-  if (response.ok && body !== undefined) return body as T;
-
+  const errorBody = await withUnreachableError(() => readJson(response));
   if (response.status === 401 && explicitToken === undefined && token !== null) {
     rejectAccountToken(token);
   }
-  throw new ApiRequestError(path, response, body);
+  throw new ApiRequestError(path, response, errorBody);
+};
+
+/**
+ * Send a request to the API and return the JSON body, which the contract in `openapi.json`
+ * describes. A 204 returns undefined.
+ */
+export const apiRequest = async <T>(path: string, options: ApiRequestOptions = {}): Promise<T> => {
+  const response = await send(path, options);
+  if (response.status === 204) return undefined as T;
+
+  const body = await withUnreachableError(() => readJson(response));
+  if (body === undefined) throw new ApiRequestError(path, response, body);
+  return body as T;
+};
+
+/** Send a request to the API and return the body as a blob, such as a photo. */
+export const apiRequestBlob = async (
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<Blob> => {
+  const response = await send(path, options);
+  return withUnreachableError(() => response.blob());
 };

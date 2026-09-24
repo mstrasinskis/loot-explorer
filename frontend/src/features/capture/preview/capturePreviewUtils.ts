@@ -19,7 +19,7 @@ import {
 import { getItemColorSwatchStyle, isItemColor, normalizeItemColor } from '../../../itemColor';
 import { MAX_IMAGE_SIZE } from '../../../constants';
 import { cropImage, resizeImage } from '../../../utils/imageUtils';
-import { createDetectedSnapshot, getAllItems } from '../../../itemStore';
+import { createDetectedSnapshot } from '../../../itemStore';
 import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputUtils';
 import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
 import {
@@ -231,8 +231,9 @@ const resolveDetectedItemNames = (
 export const buildPendingItems = async (
   detectedItems: DetectedItem[],
   originalPhoto: string,
+  // A detected item that shares a name with one of these gets a number.
+  existingItems: Item[],
 ): Promise<PendingItem[]> => {
-  const existingItems = await getAllItems();
   const resolvedNames = resolveDetectedItemNames(detectedItems, existingItems);
 
   return Promise.all(

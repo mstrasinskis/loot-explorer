@@ -16,15 +16,10 @@ const PageBlock: React.FC<{ alt?: boolean; children: React.ReactNode }> = ({ alt
 
 const Settings: React.FC = () => {
   const [storageRefreshSignal, setStorageRefreshSignal] = useState(0);
-  const [aiRefreshSignal, setAiRefreshSignal] = useState(0);
   const [isStorageBusy, setIsStorageBusy] = useState(false);
 
   const triggerStorageRefresh = useCallback(() => {
     setStorageRefreshSignal((value) => value + 1);
-  }, []);
-
-  const triggerAiRefresh = useCallback(() => {
-    setAiRefreshSignal((value) => value + 1);
   }, []);
 
   return (
@@ -60,7 +55,6 @@ const Settings: React.FC = () => {
         <div className="col-span-12 md:col-span-9">
           <SettingsStorageSection
             refreshSignal={storageRefreshSignal}
-            onImportCompleted={triggerAiRefresh}
             onBusyChange={setIsStorageBusy}
           />
         </div>
@@ -71,7 +65,7 @@ const Settings: React.FC = () => {
           <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">AI</h2>
         </div>
         <div className="col-span-12 md:col-span-9">
-          <SettingsAiStatsSection refreshSignal={aiRefreshSignal} />
+          <SettingsAiStatsSection />
         </div>
       </PageBlock>
 

@@ -3,7 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpIcon } from '@heroicons/react/24/outline';
 import { MAX_IMAGE_SIZE } from '../../constants';
 import { useCamera } from '../../hooks/useCamera';
-import { useAllItemPhotos, useAllItems, useSaveItemWithPhoto } from '../../itemQueries';
+import type { Item } from '../../db';
+import { useAllItems, useSaveItemWithPhoto } from '../../itemQueries';
 import { analyzeImage } from './services/recognitionApi';
 import { fileToDataUrl, resizeImage, rotateImage } from '../../utils/imageUtils';
 import { calculateItemSameness } from '../../utils/itemSameness';
@@ -37,7 +38,9 @@ const CapturePreview: React.FC = () => {
   const location = useLocation();
   const locationState = (location.state as CaptureLocationState | null) || null;
   const { data: existingItems } = useAllItems();
-  const { data: existingItemPhotos } = useAllItemPhotos();
+  // The analysis reads the items when its request returns, and this render's list may be stale by
+  // then.
+  const existingItemsRef = useRef<Item[]>([]);
   const { mutateAsync: saveItem } = useSaveItemWithPhoto();
   const { capturePhoto } = useCamera();
   const { dialogNode, showAlert } = useAppDialog();
@@ -71,13 +74,9 @@ const CapturePreview: React.FC = () => {
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
-  const existingPhotoByItemId = React.useMemo(
-    () =>
-      new Map(
-        (existingItemPhotos ?? []).map((photoRecord) => [photoRecord.itemId, photoRecord.photo]),
-      ),
-    [existingItemPhotos],
-  );
+  useEffect(() => {
+    existingItemsRef.current = existingItems ?? [];
+  }, [existingItems]);
   const containerOptions = React.useMemo(
     () => createContainerOptions(existingItems ?? []),
     [existingItems],
@@ -94,7 +93,7 @@ const CapturePreview: React.FC = () => {
         const similarItems = existingItems
           .map((existingItem) => ({
             item: existingItem,
-            photo: existingPhotoByItemId.get(existingItem.id) ?? null,
+            photo: existingItem.thumbnail ?? null,
             score: calculateItemSameness(comparablePendingItem, existingItem),
           }))
           .filter((similarItem) => similarItem.score >= CAPTURE_SIMILAR_ITEM_THRESHOLD)
@@ -107,7 +106,7 @@ const CapturePreview: React.FC = () => {
         return [pendingItem.id, similarItems];
       }),
     );
-  }, [existingItems, existingPhotoByItemId, pendingItems]);
+  }, [existingItems, pendingItems]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: performAnalysis is an inline function guarded by hasStartedAnalysis ref
   useEffect(() => {
@@ -149,7 +148,9 @@ const CapturePreview: React.FC = () => {
       const result = await analyzeImage(analysisPhoto);
       setTotalTokens(result.totalTokenCount);
       setTotalCostCents(result.totalCents);
-      setPendingItems(await buildPendingItems(result.items, originalPhoto));
+      setPendingItems(
+        await buildPendingItems(result.items, originalPhoto, existingItemsRef.current),
+      );
     } catch (error) {
       console.error('Analysis error:', error);
       setPendingItems([]);

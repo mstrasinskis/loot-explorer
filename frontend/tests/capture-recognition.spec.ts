@@ -8,7 +8,9 @@ type AccountResponse = components['schemas']['AccountResponse'];
 type DetectedItem = components['schemas']['DetectedItem'];
 type ErrorCode = components['schemas']['ErrorDetail']['code'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
+type ItemListResponse = components['schemas']['ItemListResponse'];
 type RecognizeResponse = components['schemas']['RecognizeResponse'];
+type UsageResponse = components['schemas']['UsageResponse'];
 
 const DEMO_PHOTO = path.join(import.meta.dirname, 'assets', 'demo-small-stuff-01.jpg');
 const TOKEN = makeToken();
@@ -48,6 +50,9 @@ const errorResponse = (code: ErrorCode, usage: ErrorResponse['usage'] = null): E
 
 test.beforeEach(async ({ page }) => {
   await storeAccountToken(page, TOKEN);
+  // The capture screen reads the catalog for similar items and for names already taken.
+  const catalog: ItemListResponse = { items: [] };
+  await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
 });
 
 const analyzeDemoPhoto = async (page: Page): Promise<void> => {
@@ -93,6 +98,11 @@ const FAILURES: { title: string; response: Parameters<Route['fulfill']>[0]; mess
     message: UNAVAILABLE_MESSAGE,
   },
   {
+    title: 'a billed invalid_model_output',
+    response: { status: 502, json: errorResponse('invalid_model_output', USAGE) },
+    message: 'Photo analysis returned an invalid result. Try again with a clearer photo.',
+  },
+  {
     title: 'the empty 500 that the dev proxy sends while the backend is down',
     response: { status: 500, contentType: 'text/plain', body: '' },
     message: UNAVAILABLE_MESSAGE,
@@ -119,19 +129,25 @@ test('says when the server cannot be reached', async ({ page }) => {
   );
 });
 
-test('counts a billed failure in the statistics', async ({ page }) => {
-  await page.route('**/api/recognize', (route) =>
-    route.fulfill({ status: 502, json: errorResponse('invalid_model_output', USAGE) }),
-  );
-
-  await analyzeDemoPhoto(page);
-  await expect(page.getByTestId('capture-analysis-error')).toContainText(
-    'Photo analysis returned an invalid result. Try again with a clearer photo.',
-  );
-
+test('shows the usage that the server recorded', async ({ page }) => {
   const account: AccountResponse = { createdAt: Date.now(), itemCount: 0 };
+  const usage: UsageResponse = {
+    requestCount: 2,
+    totalTokens: 4540,
+    totalCents: 0.0642,
+    firstRequestAt: new Date(2026, 8, 1, 12).getTime(),
+    lastRequestAt: new Date(2026, 8, 24, 12).getTime(),
+  };
   await page.route('**/api/accounts/me', (route) => route.fulfill({ json: account }));
+  await page.route('**/api/usage', (route) => route.fulfill({ json: usage }));
+  const sentRequest = page.waitForRequest('**/api/usage');
+
   await page.goto('/settings');
-  await expect(page.getByTestId('settings-ai-total-tokens')).toHaveText('2,270 tokens');
-  await expect(page.getByTestId('settings-ai-total-cost')).toContainText('0.0321');
+
+  await expect(page.getByTestId('settings-ai-date-range')).toHaveText('2026-09-01 - 2026-09-24');
+  await expect(page.getByTestId('settings-ai-total-tokens')).toHaveText('4,540 tokens');
+  await expect(page.getByTestId('settings-ai-total-cost')).toHaveText('0.0642 ¢');
+  await expect(page.getByTestId('settings-ai-average-tokens')).toHaveText('2,270 tokens');
+  await expect(page.getByTestId('settings-ai-average-cost')).toHaveText('0.0321 ¢');
+  expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${TOKEN}`);
 });

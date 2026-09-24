@@ -1,12 +1,13 @@
-import { db, type Item, type ItemDetectedFields, type ItemPhoto } from './db';
+import { ApiRequestError, apiRequest, apiRequestBlob } from './api/client';
+import type { components } from './api/schema.gen';
+import { db, type Item, type ItemDetectedFields } from './db';
 import { normalizeAnnualUsageFrequency } from './annualUsageFrequency';
 import { normalizeUsageFrequencyInput } from './usageFrequencyInput';
 import { normalizeItemCategory } from './itemCategory';
-import { THUMBNAIL_IMAGE_SIZE } from './constants';
 import { normalizeItemIsPresent, normalizeItemPurchasePrice } from './itemPresent';
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from './itemPurchaseDate';
 import { normalizeAnnualUpkeep } from './utils/itemCostUtils';
-import { resizeImage } from './utils/imageUtils';
+import { dataUrlToBlob, fileToDataUrl } from './utils/imageUtils';
 import {
   NO_STORED_IN_CONTAINER,
   normalizeIsContainer,
@@ -70,118 +71,118 @@ const normalizeItem = (item: CompleteItemInput): Item => {
 
 export const normalizeItemForRead = (item: Item): Item => normalizeItem(item);
 
+type ApiItem = components['schemas']['Item'];
+type ApiItemInput = components['schemas']['ItemInput'];
+type ItemListResponse = components['schemas']['ItemListResponse'];
+
+// The API sends null where `Item` leaves a field out.
+const fromApiItem = ({
+  longDescription,
+  thumbnail,
+  annualUsageFrequency,
+  usageFrequencyInput,
+  detected,
+  ...item
+}: ApiItem): Item =>
+  normalizeItemForRead({
+    ...item,
+    longDescription: longDescription ?? undefined,
+    thumbnail: thumbnail ?? undefined,
+    annualUsageFrequency: normalizeAnnualUsageFrequency(annualUsageFrequency),
+    usageFrequencyInput: normalizeUsageFrequencyInput(usageFrequencyInput),
+    detected: { ...detected, longDescription: detected.longDescription ?? undefined },
+  });
+
+// The API rejects unknown fields, so the input names each field it sends.
+const toItemInput = (item: Item): ApiItemInput => ({
+  name: item.name,
+  description: item.description,
+  longDescription: item.longDescription ?? null,
+  size: item.size,
+  tags: item.tags,
+  color: item.color,
+  material: item.material,
+  purchaseDate: item.purchaseDate,
+  purchaseDateInput: item.purchaseDateInput,
+  purchasePrice: item.purchasePrice,
+  annualUpkeep: item.annualUpkeep,
+  annualUsageFrequency: item.annualUsageFrequency,
+  usageFrequencyInput: item.usageFrequencyInput,
+  storedIn: item.storedIn,
+  isContainer: item.isContainer,
+  isPresent: item.isPresent,
+  category: item.category,
+  weight: item.weight,
+  volumeEstimate: item.volumeEstimate,
+  orientation: item.orientation,
+  detected: { ...item.detected, longDescription: item.detected.longDescription ?? null },
+});
+
+const itemPath = (itemId: string): string => `/api/items/${encodeURIComponent(itemId)}`;
+
+// A malformed ID gets 400, and a path that the ID breaks gets the router's 404.
+const isMissingItemError = (error: unknown): boolean =>
+  error instanceof ApiRequestError && (error.status === 404 || error.code === 'invalid_request');
+
 export const getItemById = async (itemId: string): Promise<Item | null> => {
-  const item = await db.items.get(itemId);
-  return item ? normalizeItemForRead(item) : null;
+  try {
+    return fromApiItem(await apiRequest<ApiItem>(itemPath(itemId)));
+  } catch (error) {
+    if (isMissingItemError(error)) return null;
+    throw error;
+  }
 };
 
 export const getAllItems = async (): Promise<Item[]> => {
-  const items = await db.items.toArray();
-  return Promise.all(items.map((item) => normalizeItemForRead(item)));
+  const { items } = await apiRequest<ItemListResponse>('/api/items');
+  return items.map(fromApiItem);
 };
 
-const createThumbnail = async (photo: string): Promise<string> =>
-  resizeImage(photo, THUMBNAIL_IMAGE_SIZE);
-
-const scheduleThumbnailMigration = (
-  photoRecord: ItemPhoto,
-  normalizedPhoto: string,
-  thumbnail: string,
-): void => {
-  setTimeout(() => {
-    void db
-      .transaction('rw', db.items, db.itemPhotos, async () => {
-        await db.itemPhotos.update(photoRecord.itemId, {
-          photo: normalizedPhoto,
-          thumbnail,
-        });
-        await db.items.update(photoRecord.itemId, { thumbnail });
-      })
-      .catch((error) => {
-        console.error('Failed to persist item thumbnail migration:', error);
-      });
-  }, 0);
-};
-
-const ensureItemPhotoThumbnail = async (photoRecord: ItemPhoto): Promise<ItemPhoto> => {
-  const normalizedPhoto = normalizePhoto(photoRecord.photo);
-  const hasThumbnail =
-    typeof photoRecord.thumbnail === 'string' && photoRecord.thumbnail.trim() !== '';
-
-  if (normalizedPhoto === '' || hasThumbnail) {
-    return photoRecord;
+/** The full photo as a data URL, or null when the item has none. */
+export const getItemPhoto = async (itemId: string): Promise<string | null> => {
+  try {
+    return await fileToDataUrl(await apiRequestBlob(`${itemPath(itemId)}/photo`));
+  } catch (error) {
+    if (isMissingItemError(error)) return null;
+    throw error;
   }
-
-  const thumbnail = await createThumbnail(normalizedPhoto);
-  scheduleThumbnailMigration(photoRecord, normalizedPhoto, thumbnail);
-
-  return {
-    ...photoRecord,
-    photo: normalizedPhoto,
-    thumbnail,
-  };
 };
 
-export const getItemPhoto = async (itemId: string): Promise<ItemPhoto | null> => {
-  const photoRecord = await db.itemPhotos.get(itemId);
-  return photoRecord ? ensureItemPhotoThumbnail(photoRecord) : null;
-};
-
-export const getItemPhotosByItemIds = async (itemIds: string[]): Promise<ItemPhoto[]> => {
-  if (itemIds.length === 0) {
-    return [];
-  }
-
-  const photoRecords = await db.itemPhotos.where('itemId').anyOf(itemIds).toArray();
-  return Promise.all(photoRecords.map((photoRecord) => ensureItemPhotoThumbnail(photoRecord)));
-};
-
-export const getAllItemPhotos = async (): Promise<ItemPhoto[]> => {
-  const photoRecords = await db.itemPhotos.toArray();
-  return Promise.all(photoRecords.map((photoRecord) => ensureItemPhotoThumbnail(photoRecord)));
-};
-
-export const saveItemWithPhoto = async (item: Item, photo: string): Promise<void> => {
+/**
+ * Create or replace the item, and upload its photo unless the photo is empty. The server makes
+ * the thumbnail.
+ *
+ * A new item must exist before its photo. A stored item gets its photo first, so that a failed
+ * upload leaves the item as it was, orientation included.
+ */
+export const saveItemWithPhoto = async (
+  item: Item,
+  photo: string,
+  isStored: boolean,
+): Promise<void> => {
+  const path = itemPath(item.id);
+  const saveItem = () => apiRequest<ApiItem>(path, { method: 'PUT', json: toItemInput(item) });
   const normalizedPhoto = normalizePhoto(photo);
-  const thumbnail = normalizedPhoto === '' ? undefined : await createThumbnail(normalizedPhoto);
+  if (normalizedPhoto === '') {
+    await saveItem();
+    return;
+  }
 
-  await db.transaction('rw', db.items, db.itemPhotos, async () => {
-    const existingItem = await db.items.get(item.id);
-    const normalizedItem = normalizeItem({
-      ...item,
-      detected: existingItem
-        ? existingItem.detected
-        : (item.detected ?? createDetectedSnapshot(item)),
-      thumbnail,
-      lastEditedTime: existingItem ? Date.now() : item.creationTime,
-    });
-
-    await db.items.put(normalizedItem);
-
-    if (normalizedPhoto !== '') {
-      const photoRecord: ItemPhoto = {
-        itemId: normalizedItem.id,
-        photo: normalizedPhoto,
-        thumbnail,
-        updatedAt: Date.now(),
-      };
-      await db.itemPhotos.put(photoRecord);
-    } else {
-      await db.itemPhotos.delete(normalizedItem.id);
-    }
-  });
+  const form = new FormData();
+  form.append('image', dataUrlToBlob(normalizedPhoto));
+  const savePhoto = () => apiRequest<ApiItem>(`${path}/photo`, { method: 'PUT', body: form });
+  if (isStored) {
+    await savePhoto();
+    await saveItem();
+  } else {
+    await saveItem();
+    await savePhoto();
+  }
 };
 
+/** Delete the item with its photo. The server empties the `storedIn` of the items it held. */
 export const deleteItemWithPhoto = async (itemId: string): Promise<void> => {
-  await db.transaction('rw', db.items, db.itemPhotos, async () => {
-    await db.items.toCollection().modify((item) => {
-      if (normalizeStoredIn(item.storedIn) === itemId) {
-        item.storedIn = NO_STORED_IN_CONTAINER;
-      }
-    });
-    await db.items.delete(itemId);
-    await db.itemPhotos.delete(itemId);
-  });
+  await apiRequest<void>(itemPath(itemId), { method: 'DELETE' });
 };
 
 export const clearAllItemData = async (): Promise<void> => {

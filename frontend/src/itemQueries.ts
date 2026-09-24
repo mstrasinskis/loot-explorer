@@ -1,13 +1,11 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Item } from './db';
 import {
   clearAllItemData,
   deleteItemWithPhoto,
-  getAllItemPhotos,
   getAllItems,
   getItemById,
   getItemPhoto,
-  getItemPhotosByItemIds,
   saveItemWithPhoto,
 } from './itemStore';
 
@@ -17,10 +15,9 @@ export const ITEM_QUERY_KEY = ['items'] as const;
 const itemQueryKeys = {
   all: [...ITEM_QUERY_KEY, 'all'] as const,
   byId: (itemId: string) => [...ITEM_QUERY_KEY, 'by-id', itemId] as const,
-  photo: (itemId: string) => [...ITEM_QUERY_KEY, 'photo', itemId] as const,
-  photosByItemIds: (itemIds: string[]) =>
-    [...ITEM_QUERY_KEY, 'photos-by-item-ids', itemIds] as const,
-  allPhotos: [...ITEM_QUERY_KEY, 'all-photos'] as const,
+  // Outside `ITEM_QUERY_KEY`, so that saving an item's fields does not download its photo again.
+  // A photo upload updates this cache itself.
+  photo: (itemId: string) => ['item-photos', itemId] as const,
 };
 
 export const useAllItems = () => useQuery({ queryKey: itemQueryKeys.all, queryFn: getAllItems });
@@ -30,17 +27,6 @@ export const useItemById = (itemId: string) =>
 
 export const useItemPhoto = (itemId: string) =>
   useQuery({ queryKey: itemQueryKeys.photo(itemId), queryFn: () => getItemPhoto(itemId) });
-
-export const useItemPhotosByItemIds = (itemIds: string[]) =>
-  useQuery({
-    queryKey: itemQueryKeys.photosByItemIds(itemIds),
-    queryFn: () => getItemPhotosByItemIds(itemIds),
-    // The list keeps its photos while an added or deleted item changes the key.
-    placeholderData: keepPreviousData,
-  });
-
-export const useAllItemPhotos = () =>
-  useQuery({ queryKey: itemQueryKeys.allPhotos, queryFn: getAllItemPhotos });
 
 const useItemMutation = <TVariables = void>(
   mutationFn: (variables: TVariables) => Promise<void>,
@@ -57,10 +43,25 @@ const useItemMutation = <TVariables = void>(
   });
 };
 
-export const useSaveItemWithPhoto = () =>
-  useItemMutation(({ item, photo }: { item: Item; photo: string }) =>
-    saveItemWithPhoto(item, photo),
-  );
+export const useSaveItemWithPhoto = () => {
+  const queryClient = useQueryClient();
+
+  return useItemMutation(async ({ item, photo }: { item: Item; photo: string }) => {
+    const photoKey = itemQueryKeys.photo(item.id);
+    // Only a stored item has its photo loaded, as a data URL or null.
+    const storedPhoto = queryClient.getQueryData<string | null>(photoKey);
+    // An unchanged photo is not uploaded again.
+    const isNewPhoto = photo.trim() !== '' && photo !== storedPhoto;
+    try {
+      await saveItemWithPhoto(item, isNewPhoto ? photo : '', storedPhoto !== undefined);
+    } catch (error) {
+      // The photo may have reached the server before the other request failed.
+      if (isNewPhoto) void queryClient.invalidateQueries({ queryKey: photoKey });
+      throw error;
+    }
+    if (isNewPhoto) queryClient.setQueryData(photoKey, photo);
+  });
+};
 
 export const useDeleteItemWithPhoto = () => useItemMutation(deleteItemWithPhoto);
 

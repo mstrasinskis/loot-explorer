@@ -19,6 +19,7 @@ import { useAppDialog } from '../../hooks/useAppDialog';
 import { MoneyAmount } from '../../components/MoneyIcon';
 import { useUserStore } from '../../store';
 import { Button } from '../../components/ui/button';
+import LoadError from '../../components/app/LoadError';
 import BasicSectionDialog from './sections/BasicSectionDialog';
 import CostUsageSectionDialog from './sections/CostUsageSectionDialog';
 import PhysicalSectionDialog from './sections/PhysicalSectionDialog';
@@ -86,16 +87,17 @@ const Field: React.FC<{
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { data: item } = useItemById(id || '');
-  const { data: queriedItemPhoto } = useItemPhoto(id || '');
+  const itemQuery = useItemById(id || '');
+  const photoQuery = useItemPhoto(id || '');
+  const item = itemQuery.data;
+  const itemPhoto = photoQuery.data;
   const { mutateAsync: saveItem } = useSaveItemWithPhoto();
   const { mutateAsync: deleteItem } = useDeleteItemWithPhoto();
   const rate = useUserStore((s) => s.moneyConversionRate);
 
   console.log('item', item);
-  const itemPhoto = queriedItemPhoto === undefined ? undefined : (queriedItemPhoto?.photo ?? null);
 
-  const { dialogNode, showConfirm } = useAppDialog();
+  const { dialogNode, showAlert, showConfirm } = useAppDialog();
 
   const [openSection, setOpenSection] = React.useState<SectionId | null>(null);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false);
@@ -119,17 +121,45 @@ const ItemDetail: React.FC = () => {
       confirmLabel: 'Delete',
     });
     if (!shouldDelete) return;
-    await deleteItem(id || '');
+    try {
+      await deleteItem(id || '');
+    } catch (error) {
+      console.error('Delete error:', error);
+      void showAlert({
+        title: 'Delete failed',
+        message: 'The item could not be deleted. Please try again.',
+        variant: 'danger',
+      });
+      return;
+    }
     navigate(routes.inventory);
   };
 
+  if (item === null) {
+    return <div className="p-8 text-center text-red-500 font-bold">Item not found</div>;
+  }
   if (item === undefined || itemPhoto === undefined) {
+    const loadQueries = [itemQuery, photoQuery];
+    const failedQuery = loadQueries.find((query) => query.isError && !query.isFetching);
+    if (failedQuery) {
+      return (
+        <div className="mx-auto max-w-6xl px-4 pt-6 md:px-8">
+          <LoadError
+            error={failedQuery.error}
+            message="Couldn't load the item."
+            onRetry={() => {
+              for (const query of loadQueries) {
+                if (query.isError) void query.refetch();
+              }
+            }}
+            testId="item-detail-load-error"
+          />
+        </div>
+      );
+    }
     return (
       <div className="theme-muted-text p-8 text-center font-bold animate-pulse">Loading...</div>
     );
-  }
-  if (item === null) {
-    return <div className="p-8 text-center text-red-500 font-bold">Item not found</div>;
   }
 
   const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);

@@ -137,17 +137,11 @@ function CopyCell({ item }: { item: Item }) {
 
 type HomeItemTableProps = {
   items: Item[];
-  photoByItemId: ReadonlyMap<string, string>;
   costPerUseById: ReadonlyMap<string, number>;
   onOpen: (id: string) => void;
 };
 
-const HomeItemTable: React.FC<HomeItemTableProps> = ({
-  items,
-  photoByItemId,
-  costPerUseById,
-  onOpen,
-}) => {
+const HomeItemTable: React.FC<HomeItemTableProps> = ({ items, costPerUseById, onOpen }) => {
   const rate = useUserStore((s) => s.moneyConversionRate);
   const [sortKey, setSortKey] = React.useState<SortKey | null>(null);
   const [sortDir, setSortDir] = React.useState<SortDir>('asc');
@@ -215,7 +209,7 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({
               data-test-id={`item-table-row-${item.id}`}
             >
               <TableCell>
-                <ItemAvatar item={item} photo={photoByItemId.get(item.id)} size="sm" />
+                <ItemAvatar item={item} photo={item.thumbnail} size="sm" />
               </TableCell>
               <TableCell className="max-w-36 font-medium">
                 <span className="block truncate">{item.name}</span>
