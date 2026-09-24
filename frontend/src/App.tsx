@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { routes } from './routes';
 import HomePage from './pages/HomePage';
@@ -6,8 +6,7 @@ import InventoryPage from './pages/InventoryPage';
 import ItemPage from './pages/ItemPage';
 import SettingsPage from './pages/SettingsPage';
 import CapturePreview from './features/capture';
-
-const queryClient = new QueryClient();
+import { queryClient } from './api/queryClient';
 
 function App() {
   return (

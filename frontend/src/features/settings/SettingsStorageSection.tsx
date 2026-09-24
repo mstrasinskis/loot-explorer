@@ -1,5 +1,6 @@
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   buildUsageBarText,
   clampPercent,
@@ -9,6 +10,7 @@ import {
   readDbStats,
   type DbStats,
 } from './storage/storageTransfer';
+import { ITEM_QUERY_KEY } from '../../itemQueries';
 import { Button } from '../../components/ui/button';
 
 type SettingsStorageSectionProps = {
@@ -29,6 +31,7 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
   const [isStatsLoading, setIsStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState('');
   const importInputRef = useRef<HTMLInputElement>(null);
+  const queryClient = useQueryClient();
 
   const refreshDbStats = useCallback(async () => {
     try {
@@ -80,6 +83,7 @@ const SettingsStorageSection: React.FC<SettingsStorageSectionProps> = ({
       setTransferError('');
       setIsImporting(true);
       const { importedItemCount } = await importDatabaseSnapshot(file, setTransferStatus);
+      await queryClient.invalidateQueries({ queryKey: ITEM_QUERY_KEY });
       setTransferStatus(`Import complete. Processed ${importedItemCount} items.`);
       await refreshDbStats();
       onImportCompleted?.();

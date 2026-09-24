@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { Item } from '../../../db';
-import { saveItemWithPhoto } from '../../../itemStore';
+import { useSaveItemWithPhoto } from '../../../itemQueries';
 import { useAppDialog } from '../../../hooks/useAppDialog';
 import type { AnnualUsageFrequency } from '../../../annualUsageFrequency';
 import type { UsageFrequencyInput } from '../../../usageFrequencyInput';
@@ -53,6 +53,7 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({
   onSave,
 }) => {
   const { dialogNode, showAlert } = useAppDialog();
+  const { mutateAsync: saveItem } = useSaveItemWithPhoto();
 
   const form = useForm<CostUsageSectionFormValues>({
     resolver: zodResolver(costUsageSectionSchema),
@@ -79,7 +80,7 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({
       const updates = costUsageDraftToUpdates(values as CostUsageDraft);
       await (onSave
         ? onSave({ ...item, ...updates }, photo)
-        : saveItemWithPhoto({ ...item, ...updates }, photo));
+        : saveItem({ item: { ...item, ...updates }, photo }));
       onClose();
     } catch (error) {
       console.error('Update error:', error);

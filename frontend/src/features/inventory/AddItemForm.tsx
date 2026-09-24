@@ -11,7 +11,7 @@ import { DEFAULT_USAGE_FREQUENCY_INPUT } from '../../usageFrequencyInput';
 import { NO_STORED_IN_CONTAINER } from '../../itemStorageLocation';
 import { DEFAULT_ORIENTATION } from '../../itemOrientation';
 import { DEFAULT_VOLUME_ESTIMATE } from '../../itemVolumeEstimate';
-import { saveItemWithPhoto } from '../../itemStore';
+import { useSaveItemWithPhoto } from '../../itemQueries';
 import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils';
 import { normalizeAnnualUsageFrequency } from '../../annualUsageFrequency';
 import { normalizeItemSize } from '../capture/preview/capturePreviewUtils';
@@ -61,6 +61,7 @@ const createBlankItem = (): PendingItem => ({
 const AddItemForm: React.FC = () => {
   const navigate = useNavigate();
   const { dialogNode, showAlert } = useAppDialog();
+  const { mutateAsync: saveItem } = useSaveItemWithPhoto();
   const [item, setItem] = useState<PendingItem>(createBlankItem);
 
   const handleUpdateItem = (_id: string, updates: Partial<PendingItem>) => {
@@ -79,8 +80,8 @@ const AddItemForm: React.FC = () => {
 
     try {
       const now = Date.now();
-      await saveItemWithPhoto(
-        {
+      await saveItem({
+        item: {
           id: item.id,
           creationTime: now,
           lastEditedTime: now,
@@ -105,8 +106,8 @@ const AddItemForm: React.FC = () => {
           orientation: item.orientation,
           detected: item.detected,
         },
-        item.croppedPhoto,
-      );
+        photo: item.croppedPhoto,
+      });
       navigate('/');
     } catch (error) {
       console.error('Save error:', error);

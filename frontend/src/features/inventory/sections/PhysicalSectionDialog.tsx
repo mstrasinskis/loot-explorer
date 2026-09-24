@@ -6,7 +6,7 @@ import type { Item } from '../../../db';
 import type { ItemColor } from '../../../itemColor';
 import type { ItemOrientation } from '../../../itemOrientation';
 import type { VolumeCompressibility } from '../../../itemVolumeEstimate';
-import { saveItemWithPhoto } from '../../../itemStore';
+import { useSaveItemWithPhoto } from '../../../itemQueries';
 import { useAppDialog } from '../../../hooks/useAppDialog';
 import { TextField } from '../../../components/fields/TextField';
 import { Button } from '../../../components/ui/button';
@@ -53,6 +53,7 @@ const PhysicalSectionDialog: React.FC<PhysicalSectionDialogProps> = ({
   onSave,
 }) => {
   const { dialogNode, showAlert } = useAppDialog();
+  const { mutateAsync: saveItem } = useSaveItemWithPhoto();
 
   const form = useForm<PhysicalSectionFormValues>({
     resolver: zodResolver(physicalSectionSchema),
@@ -68,7 +69,7 @@ const PhysicalSectionDialog: React.FC<PhysicalSectionDialogProps> = ({
       const updates = physicalDraftToUpdates(values);
       await (onSave
         ? onSave({ ...item, ...updates }, photo)
-        : saveItemWithPhoto({ ...item, ...updates }, photo));
+        : saveItem({ item: { ...item, ...updates }, photo }));
       onClose();
     } catch (error) {
       console.error('Update error:', error);

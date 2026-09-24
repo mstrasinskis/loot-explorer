@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { Item } from '../../../db';
 import { normalizeItemCategory, type ItemCategory } from '../../../itemCategory';
 import { CATEGORY_SELECT_OPTIONS_WITH_ICONS } from '../ItemCategoryChip';
-import { saveItemWithPhoto } from '../../../itemStore';
+import { useSaveItemWithPhoto } from '../../../itemQueries';
 import { useAppDialog } from '../../../hooks/useAppDialog';
 import { SelectField } from '../../../components/fields/SelectField';
 import { TextField } from '../../../components/fields/TextField';
@@ -48,6 +48,7 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({
   onSave,
 }) => {
   const { dialogNode, showAlert } = useAppDialog();
+  const { mutateAsync: saveItem } = useSaveItemWithPhoto();
 
   const form = useForm<BasicSectionFormValues>({
     resolver: zodResolver(basicSectionSchema),
@@ -66,7 +67,7 @@ const BasicSectionDialog: React.FC<BasicSectionDialogProps> = ({
         description: values.description.trim(),
         category: values.category,
       };
-      await (onSave ? onSave(updatedItem, photo) : saveItemWithPhoto(updatedItem, photo));
+      await (onSave ? onSave(updatedItem, photo) : saveItem({ item: updatedItem, photo }));
       onClose();
     } catch (error) {
       console.error('Update error:', error);

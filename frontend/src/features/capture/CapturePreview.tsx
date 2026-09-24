@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpIcon } from '@heroicons/react/24/outline';
 import { MAX_IMAGE_SIZE } from '../../constants';
 import { useCamera } from '../../hooks/useCamera';
-import { getAllItemPhotos, getAllItems, saveItemWithPhoto } from '../../itemStore';
+import { useAllItemPhotos, useAllItems, useSaveItemWithPhoto } from '../../itemQueries';
 import { analyzeImage } from './services/recognitionApi';
 import { fileToDataUrl, resizeImage, rotateImage } from '../../utils/imageUtils';
 import { calculateItemSameness } from '../../utils/itemSameness';
@@ -37,8 +36,9 @@ const CapturePreview: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const locationState = (location.state as CaptureLocationState | null) || null;
-  const existingItems = useLiveQuery(() => getAllItems(), []);
-  const existingItemPhotos = useLiveQuery(() => getAllItemPhotos(), []);
+  const { data: existingItems } = useAllItems();
+  const { data: existingItemPhotos } = useAllItemPhotos();
+  const { mutateAsync: saveItem } = useSaveItemWithPhoto();
   const { capturePhoto } = useCamera();
   const { dialogNode, showAlert } = useAppDialog();
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -260,8 +260,8 @@ const CapturePreview: React.FC = () => {
       const itemsToSave = pendingItems.filter((item) => !item.ignored);
       for (const item of itemsToSave) {
         const now = Date.now();
-        await saveItemWithPhoto(
-          {
+        await saveItem({
+          item: {
             id: item.id,
             creationTime: now,
             lastEditedTime: now,
@@ -287,8 +287,8 @@ const CapturePreview: React.FC = () => {
             isPresent: item.isPresent === true,
             detected: item.detected,
           },
-          item.croppedPhoto,
-        );
+          photo: item.croppedPhoto,
+        });
       }
       navigate(routes.inventory);
     } catch (error) {

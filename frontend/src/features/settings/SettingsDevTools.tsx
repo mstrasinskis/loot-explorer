@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useState } from 'react';
-import { clearAllItemData } from '../../itemStore';
+import { useClearAllItemData } from '../../itemQueries';
 import { Button } from '../../components/ui/button';
 
 type SettingsDevToolsProps = {
@@ -12,6 +12,7 @@ const SettingsDevTools: React.FC<SettingsDevToolsProps> = ({ disabled = false, o
   const [isDevProcessing, setIsDevProcessing] = useState(false);
   const [devStatus, setDevStatus] = useState('');
   const [devError, setDevError] = useState('');
+  const { mutateAsync: clearAllItemData } = useClearAllItemData();
 
   const handleClearItems = async () => {
     try {

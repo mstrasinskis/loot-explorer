@@ -1,10 +1,8 @@
 import React from 'react';
 import { Table2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useLiveQuery } from 'dexie-react-hooks';
-import type { ItemPhoto } from '../../db';
 import { useUserStore } from '../../store';
-import { deleteItemWithPhoto, getAllItems, getItemPhotosByItemIds } from '../../itemStore';
+import { useAllItems, useDeleteItemWithPhoto, useItemPhotosByItemIds } from '../../itemQueries';
 import { resolveHomeItemViewMode } from '../../homeItemViewMode';
 import HomeItemCard from './itemList/HomeItemCard';
 import HomeItemTable from './itemList/HomeItemTable';
@@ -16,16 +14,10 @@ import { routes } from '../../routes';
 const HomeItemList: React.FC = () => {
   const navigate = useNavigate();
   const { dialogNode, showConfirm } = useAppDialog();
-  const items = useLiveQuery(() => getAllItems());
+  const { data: items } = useAllItems();
   const itemIds = React.useMemo(() => (items ?? []).map((item) => item.id), [items]);
-  const itemIdsKey = React.useMemo(() => itemIds.join('|'), [itemIds]);
-  const itemPhotos = useLiveQuery(async (): Promise<ItemPhoto[]> => {
-    if (itemIds.length === 0) {
-      return [];
-    }
-
-    return getItemPhotosByItemIds(itemIds);
-  }, [itemIdsKey]);
+  const { data: itemPhotos } = useItemPhotosByItemIds(itemIds);
+  const { mutateAsync: deleteItem } = useDeleteItemWithPhoto();
   const visibleItems = React.useMemo(() => items ?? [], [items]);
   const homeItemViewMode = useUserStore((state) => state.homeItemViewMode);
   const setHomeItemViewMode = useUserStore((state) => state.setHomeItemViewMode);
@@ -44,10 +36,6 @@ const HomeItemList: React.FC = () => {
       ),
     [itemPhotos],
   );
-
-  const deleteItem = async (id: string) => {
-    await deleteItemWithPhoto(id);
-  };
 
   const confirmDeleteItem = async (id: string) => {
     const shouldDelete = await showConfirm({

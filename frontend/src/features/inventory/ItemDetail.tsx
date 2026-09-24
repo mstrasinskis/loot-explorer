@@ -1,7 +1,6 @@
 import React from 'react';
 import { flushSync } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -17,13 +16,14 @@ import ItemColorChip from './ItemColorChip';
 import ItemMaterialChip from './ItemMaterialChip';
 import ItemDimensionsChip from './ItemDimensionsChip';
 import ItemWeightChip from './ItemWeightChip';
+import { getItemById, getItemPhoto } from '../../itemStore';
 import {
-  deleteItemWithPhoto,
-  getAllItems,
-  getItemById,
-  getItemPhoto,
-  saveItemWithPhoto,
-} from '../../itemStore';
+  useAllItems,
+  useDeleteItemWithPhoto,
+  useItemById,
+  useItemPhoto,
+  useSaveItemWithPhoto,
+} from '../../itemQueries';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { MoneyAmount } from '../../components/MoneyIcon';
 import { useUserStore } from '../../store';
@@ -106,9 +106,11 @@ const ItemDetail: React.FC = () => {
   );
   const [fallbackAnimationDirection, setFallbackAnimationDirection] =
     React.useState<ItemNavigationDirection | null>(null);
-  const queriedItem = useLiveQuery(async () => getItemById(id || ''), [id]);
-  const queriedItemPhoto = useLiveQuery(async () => getItemPhoto(id || ''), [id]);
-  const allItems = useLiveQuery(() => getAllItems(), []);
+  const { data: queriedItem } = useItemById(id || '');
+  const { data: queriedItemPhoto } = useItemPhoto(id || '');
+  const { data: allItems } = useAllItems();
+  const { mutateAsync: saveItem } = useSaveItemWithPhoto();
+  const { mutateAsync: deleteItem } = useDeleteItemWithPhoto();
   const rate = useUserStore((s) => s.moneyConversionRate);
   const matchingPreloadedItemDetail = preloadedItemDetail?.id === id ? preloadedItemDetail : null;
   const item =
@@ -223,7 +225,7 @@ const ItemDetail: React.FC = () => {
       confirmLabel: 'Delete',
     });
     if (!shouldDelete) return;
-    await deleteItemWithPhoto(id || '');
+    await deleteItem(id || '');
     navigate(routes.inventory);
   };
 
@@ -482,10 +484,10 @@ const ItemDetail: React.FC = () => {
         photo={currentPhoto}
         itemName={item.name}
         onSave={async (photo, totalQuarterTurns) => {
-          await saveItemWithPhoto(
-            { ...item, orientation: rotateOrientation(item.orientation, totalQuarterTurns) },
+          await saveItem({
+            item: { ...item, orientation: rotateOrientation(item.orientation, totalQuarterTurns) },
             photo,
-          );
+          });
         }}
       />
 

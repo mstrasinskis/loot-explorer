@@ -28,8 +28,8 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 - **App:** React 19, React Router 7, TypeScript 6 (strict), Vite 8, Biome 2
 - **State and data:**
   - Zustand 5 for persisted settings
-  - Dexie 4 with `dexie-react-hooks` for the catalog
-  - TanStack Query 5 (only its provider is mounted so far)
+  - TanStack Query 5 for catalog reads and writes, through the hooks in `src/itemQueries.ts`
+  - Dexie 4 for catalog storage, until Stage 3a moves the catalog to the backend. `dexie-react-hooks` is still installed but unused. Do not bring back `useLiveQuery`.
 - **Forms:** React Hook Form with Zod 4
 - **UI:** shadcn/ui on Radix, Tailwind CSS 4, Lucide and Heroicons
 - **API types:** openapi-typescript. It declares a peer dependency on TypeScript 5, so `overrides` in `package.json` gives it the project's TypeScript 6. Remove the override once a release accepts TypeScript 6.
@@ -48,10 +48,12 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 - `src/components/app/`: app shell. `src/components/fields/`: reusable form fields. `src/components/ui/`: shadcn primitives.
 - `src/db.ts`: the Dexie schema (v23) and the types `Item`, `ItemPhoto` and `AiRequestMeta`.
 - `src/itemStore.ts`: every catalog read and write, and item normalization.
+- `src/itemQueries.ts`: the TanStack Query hooks over `itemStore.ts`. Every item query key starts with `ITEM_QUERY_KEY`, and the mutation hooks invalidate it.
 - `src/store.ts`: `useUserStore`, persisted as `user-storage` (v9). It has no `partialize`, so all state is persisted.
 - `src/item*.ts`, `src/annualUsageFrequency.ts`, `src/usageFrequencyInput.ts`: domain types, constants and normalizers.
 - `src/features/capture/services/recognitionApi.ts`: `analyzeImage()`, the client for `POST /api/recognize`. It logs billed requests to the `ai-requests` table and maps error codes to user-facing messages.
 - `src/api/`: the backend API.
+  - `queryClient.ts`: the app's `QueryClient`, at module level, so that code outside React can clear the cache.
   - `schema.gen.ts`: the types generated from `../backend/openapi.json`. Never edit it by hand. Biome skips it.
   - `contractChecks.ts`: type-level checks that the API's recognition enums equal the frontend's own unions, so a drift fails `tsc`.
 - `src/utils/imageUtils.ts`: resize, rotate and crop, and data URL conversion.
@@ -63,7 +65,9 @@ For anything not listed here, read the code rather than old notes.
 
 ## Data rules
 
-- **No direct table access from UI code.** Read and write through `itemStore.ts`. Every item write goes through `saveItemWithPhoto()`, which:
+- **No direct table access from UI code.** Components read the catalog through the query hooks in `itemQueries.ts` and write through its mutation hooks, which call `itemStore.ts`.
+  - A write that bypasses the mutation hooks, such as the storage import, invalidates `ITEM_QUERY_KEY` itself. Otherwise the screens keep showing stale data.
+- Every item write goes through `saveItemWithPhoto()`, which:
   - normalizes the item
   - generates the 256 px thumbnail
   - writes `items` and `itemPhotos` in one transaction
