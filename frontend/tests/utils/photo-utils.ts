@@ -7,6 +7,16 @@ const ROTATABLE_PHOTO_BUFFER = Buffer.from(
   </svg>`,
 );
 
+export const uploadPhoto = async (
+  page: Page,
+  trigger: Locator,
+  filePath: string,
+): Promise<void> => {
+  const [fileChooser] = await Promise.all([page.waitForEvent('filechooser'), trigger.click()]);
+
+  await fileChooser.setFiles(filePath);
+};
+
 export const uploadRotatablePhoto = async (page: Page, trigger: Locator): Promise<void> => {
   const [fileChooser] = await Promise.all([page.waitForEvent('filechooser'), trigger.click()]);
 

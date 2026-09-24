@@ -1,5 +1,7 @@
 import { MAX_IMAGE_SIZE } from '../constants';
 
+const BASE64_DATA_URL_PATTERN = /^data:([^;,]+);base64,(.*)$/;
+
 const fileToDataUrlInternal = (file: File | Blob): Promise<string> => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -22,6 +24,21 @@ const loadImageFromDataUrl = (dataUrl: string): Promise<HTMLImageElement> => {
  * Converts a file/blob to a base64 data URL.
  */
 export const fileToDataUrl = (file: File | Blob): Promise<string> => fileToDataUrlInternal(file);
+
+/**
+ * Converts a base64 data URL to a Blob of the same type.
+ */
+export const dataUrlToBlob = (dataUrl: string): Blob => {
+  const match = BASE64_DATA_URL_PATTERN.exec(dataUrl);
+  if (!match) {
+    throw new Error('Expected a base64 data URL.');
+  }
+
+  const [, mimeType, data] = match;
+  const binary = atob(data);
+  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+  return new Blob([bytes], { type: mimeType });
+};
 
 /**
  * Resizes a base64 image or Blob to a maximum dimension.

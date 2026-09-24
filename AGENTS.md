@@ -7,9 +7,9 @@ Instructions for coding agents working in this repository. Agent instructions li
 Saccus is a personal inventory. The user photographs their belongings, AI recognizes them, the user reviews and saves them, and the app tracks ownership cost and usage. It is a non-commercial project, built primarily for its author.
 
 - **Today:**
-  - The app is a React SPA in `frontend/`. The FastAPI app in `backend/` serves a health check and `POST /api/recognize`, which the frontend does not call yet.
+  - The app is a React SPA in `frontend/`. The FastAPI app in `backend/` serves a health check and `POST /api/recognize`.
   - The catalog lives in the browser, in IndexedDB via Dexie. Settings live in `localStorage`.
-  - The browser calls OpenRouter directly, using a key entered in Settings.
+  - Recognition goes through the backend, which holds the OpenRouter key. The browser no longer contacts OpenRouter. The API key field and the model select in Settings are unused until step 10 of Stage 1 removes them.
 - **In progress:** [Stage 1](docs/plans/stage-1-backend-recognition.md) moves recognition and the OpenRouter key to the backend.
 
 | Document | Purpose |

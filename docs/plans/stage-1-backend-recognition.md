@@ -275,7 +275,7 @@ The fixtures' [README](../../backend/tests/fixtures/golden/README.md) describes 
 
 ## 1.4 Connect the frontend
 
-- **`analyzeImage(base64Image)`** keeps its signature and its return type `{items, totalTokenCount, totalCents}`, so `CapturePreview` does not change. Inside, it:
+- **`analyzeImage(base64Image)`** moves to a new `features/capture/services/recognitionApi.ts`. It keeps its signature and its return type `{items, totalTokenCount, totalCents}`, so `CapturePreview` changes only its import. Inside, it:
   1. converts the data URL to a `Blob`
   2. posts `FormData` to `${VITE_API_BASE_URL ?? ''}/api/recognize` with the `X-Requested-With` header and a 75 s timeout
   3. maps `usage.totalTokens` and `usage.costCents` to the return value
@@ -295,6 +295,7 @@ The fixtures' [README](../../backend/tests/fixtures/golden/README.md) describes 
     - `unsupported_image` and `image_too_large` use the current upload messages.
   - Every other code shows a neutral fallback: "Photo analysis is unavailable right now. Try again later."
   - A network failure shows "Can't reach the Saccus server. Check your connection and try again."
+  - A timeout, or a response that is not the API's JSON, such as the dev proxy's empty 500 while the backend is down, shows the neutral fallback.
   - Drop the old "Check your API key" text.
 - **Remove:**
   - `@openrouter/sdk` and `src/aiModels.ts`

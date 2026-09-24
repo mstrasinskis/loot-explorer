@@ -21,6 +21,8 @@ Use `npx tsc -b` for type checks. `npx tsc --noEmit` checks nothing here, becaus
 
 The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm run dev-host` exposes that proxy, and with it the backend's OpenRouter credits, to the local network. Use it only on a trusted network.
 
+`VITE_API_BASE_URL` in `.env` points the app at a backend on another origin instead. See `.env.example`.
+
 ## Stack
 
 - **App:** React 19, React Router 7, TypeScript 6 (strict), Vite 8, Biome 2
@@ -49,12 +51,14 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 - `src/itemStore.ts`: every catalog read and write, and item normalization.
 - `src/store.ts`: `useUserStore`, persisted as `user-storage` (v8). It has no `partialize`, so all state is persisted.
 - `src/item*.ts`, `src/annualUsageFrequency.ts`, `src/usageFrequencyInput.ts`: domain types, constants and normalizers.
-- `src/features/capture/services/`: the OpenRouter client and the recognition prompt, schema and validation. Stage 1 moves these to the backend.
+- `src/features/capture/services/recognitionApi.ts`: `analyzeImage()`, the client for `POST /api/recognize`. It logs billed requests to the `ai-requests` table and maps error codes to user-facing messages.
+- `src/features/capture/services/openRouter.ts` and `recognition/`: the old browser client. Only its types are still imported. Step 10 of Stage 1 removes it.
 - `src/api/`: the backend API.
   - `schema.gen.ts`: the types generated from `../backend/openapi.json`. Never edit it by hand. Biome skips it.
   - `contractChecks.ts`: type-level checks that the API's recognition enums equal the frontend's own unions, so a drift fails `tsc`.
-- `src/utils/imageUtils.ts`: resize, rotate and crop.
-- `public/service-worker.js`: offline caching of the app shell.
+- `src/utils/imageUtils.ts`: resize, rotate and crop, and data URL conversion.
+- `src/vite-env.d.ts`: the types of the `VITE_` variables. Declare every new one there.
+- `public/service-worker.js`: offline caching of the app shell. It never handles `/api/` requests.
 
 For anything not listed here, read the code rather than old notes.
 
@@ -106,7 +110,7 @@ For anything not listed here, read the code rather than old notes.
   - Reuse the helpers in `tests/utils/`.
   - Run the targeted spec. Broaden the run when you touch shared editor, storage, routing, image or IndexedDB code.
 - **Current state:**
-  - There are no specs yet.
+  - `tests/capture-recognition.spec.ts` covers recognition. It mocks `/api/recognize` with `page.route`, so it needs no backend.
   - `tests/utils/` is stale; see the backlog.
   - `tests/assets/` holds the synthetic demo photos.
 
@@ -114,6 +118,7 @@ For anything not listed here, read the code rather than old notes.
 
 - The API types come only from `src/api/schema.gen.ts`. When `../backend/openapi.json` changes, run `npm run api:types` and commit the regenerated file with the change.
 - The generated file is committed, so a copy of `frontend/` builds without `backend/`.
+- The frontend owns every user-facing error text and picks it by the error `code`. Never show the API's `message`, which is for developers.
 
 ## Code rules
 

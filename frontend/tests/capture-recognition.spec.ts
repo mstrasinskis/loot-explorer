@@ -1,0 +1,127 @@
+import path from 'node:path';
+import { expect, type Page, type Route, test } from '@playwright/test';
+import type { components } from '../src/api/schema.gen';
+import { uploadPhoto } from './utils/photo-utils';
+
+type DetectedItem = components['schemas']['DetectedItem'];
+type ErrorCode = components['schemas']['ErrorDetail']['code'];
+type ErrorResponse = components['schemas']['ErrorResponse'];
+type RecognizeResponse = components['schemas']['RecognizeResponse'];
+
+const DEMO_PHOTO = path.join(import.meta.dirname, 'assets', 'demo-small-stuff-01.jpg');
+const UNAVAILABLE_MESSAGE = 'Photo analysis is unavailable right now. Try again later.';
+const USAGE = {
+  model: 'google/gemini-3.5-flash-lite',
+  promptTokens: 1850,
+  completionTokens: 420,
+  totalTokens: 2270,
+  costCents: 0.0321,
+};
+
+const detectedItem = (name: string, box: DetectedItem['box_2d']): DetectedItem => ({
+  box_2d: box,
+  name,
+  description: `A ${name.toLowerCase()} on a desk.`,
+  longDescription: `A ${name.toLowerCase()} on a desk, photographed from above.`,
+  category: 'home',
+  size: 'S',
+  tags: ['desk'],
+  color: 'black',
+  material: 'plastic',
+  weight: 0.5,
+  purchasePrice: 20,
+  volumeEstimate: {
+    dimensionsCm: { width: 20, height: 10, depth: 5 },
+    compressibility: 'none',
+    confidence: 0.6,
+  },
+  orientation: 'horizontal',
+});
+
+const errorResponse = (code: ErrorCode, usage: ErrorResponse['usage'] = null): ErrorResponse => ({
+  error: { code, message: 'Developer text that the UI never shows.' },
+  usage,
+});
+
+const analyzeDemoPhoto = async (page: Page): Promise<void> => {
+  await page.goto('/inventory/capture');
+  await uploadPhoto(page, page.getByRole('button', { name: 'Open Camera' }), DEMO_PHOTO);
+};
+
+test('shows the recognized items as cards', async ({ page }) => {
+  const response: RecognizeResponse = {
+    items: [
+      detectedItem('Desk lamp', [100, 100, 500, 400]),
+      detectedItem('Stapler', [550, 500, 900, 900]),
+    ],
+    usage: USAGE,
+  };
+  await page.route('**/api/recognize', (route) => route.fulfill({ json: response }));
+  const sentRequest = page.waitForRequest('**/api/recognize');
+
+  await analyzeDemoPhoto(page);
+
+  await expect(page.getByRole('heading', { name: 'Desk lamp' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Stapler' })).toBeVisible();
+  await expect(page.getByTestId('capture-total-cost')).toContainText('0.0321');
+
+  const request = await sentRequest;
+  expect(request.method()).toBe('POST');
+  expect(await request.headerValue('x-requested-with')).toBe('saccus');
+  const multipart = request.postDataBuffer()?.toString('latin1') ?? '';
+  expect(multipart).toContain('name="image"');
+  expect(multipart).toContain('Content-Type: image/jpeg');
+});
+
+const FAILURES: { title: string; response: Parameters<Route['fulfill']>[0]; message: string }[] = [
+  {
+    title: 'low_confidence',
+    response: { status: 422, json: errorResponse('low_confidence') },
+    message: 'This photo is too unclear to analyze safely. Retake it with the items fully visible.',
+  },
+  {
+    title: 'not_configured',
+    response: { status: 503, json: errorResponse('not_configured') },
+    message: UNAVAILABLE_MESSAGE,
+  },
+  {
+    title: 'the empty 500 that the dev proxy sends while the backend is down',
+    response: { status: 500, contentType: 'text/plain', body: '' },
+    message: UNAVAILABLE_MESSAGE,
+  },
+];
+
+for (const failure of FAILURES) {
+  test(`shows the mapped message for ${failure.title}`, async ({ page }) => {
+    await page.route('**/api/recognize', (route) => route.fulfill(failure.response));
+
+    await analyzeDemoPhoto(page);
+
+    await expect(page.getByTestId('capture-analysis-error')).toContainText(failure.message);
+  });
+}
+
+test('says when the server cannot be reached', async ({ page }) => {
+  await page.route('**/api/recognize', (route) => route.abort('internetdisconnected'));
+
+  await analyzeDemoPhoto(page);
+
+  await expect(page.getByTestId('capture-analysis-error')).toContainText(
+    "Can't reach the Saccus server. Check your connection and try again.",
+  );
+});
+
+test('counts a billed failure in the statistics', async ({ page }) => {
+  await page.route('**/api/recognize', (route) =>
+    route.fulfill({ status: 502, json: errorResponse('invalid_model_output', USAGE) }),
+  );
+
+  await analyzeDemoPhoto(page);
+  await expect(page.getByTestId('capture-analysis-error')).toContainText(
+    'Photo analysis returned an invalid result. Try again with a clearer photo.',
+  );
+
+  await page.goto('/settings');
+  await expect(page.getByTestId('settings-ai-total-tokens')).toHaveText('2,270 tokens');
+  await expect(page.getByTestId('settings-ai-total-cost')).toContainText('0.0321');
+});

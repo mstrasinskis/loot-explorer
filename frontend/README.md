@@ -13,6 +13,8 @@ npm run dev
 
 The dev server runs on http://localhost:5173 and proxies `/api` to the Saccus backend at http://127.0.0.1:8000.
 
+To call a backend on another origin, copy `.env.example` to `.env` and set `VITE_API_BASE_URL`. The backend must list the app's origin in `CORS_ALLOWED_ORIGINS`. Every `VITE_` value ends up in the public bundle, so never put a secret there.
+
 ## Scripts
 
 | Script | Purpose |
@@ -29,7 +31,8 @@ The dev server runs on http://localhost:5173 and proxies `/api` to the Saccus ba
 ## Data
 
 - The item catalog lives in the browser's IndexedDB. Settings live in `localStorage`.
-- Recognition currently calls OpenRouter from the browser, with a key entered in Settings. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moves it to the backend.
+- Recognition goes through the Saccus backend. The app posts the photo to `/api/recognize` and never contacts OpenRouter itself.
+- Every billed recognition request, including a failed one, is logged in IndexedDB. Settings shows the totals.
 
 ### Storage locations
 

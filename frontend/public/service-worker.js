@@ -24,6 +24,8 @@ const publicAssetUrls = PUBLIC_ASSET_PATHS.map((assetPath) =>
 
 const isSameOriginRequest = (request) => new URL(request.url).origin === self.location.origin;
 
+const isApiRequest = (request) => new URL(request.url).pathname.startsWith('/api/');
+
 const isCacheableStaticRequest = (request) => {
   const url = new URL(request.url);
   return (
@@ -163,7 +165,7 @@ self.addEventListener('message', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET' || !isSameOriginRequest(request)) {
+  if (request.method !== 'GET' || !isSameOriginRequest(request) || isApiRequest(request)) {
     return;
   }
 

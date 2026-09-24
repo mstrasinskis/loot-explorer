@@ -5,7 +5,7 @@ import { ArrowUpIcon } from '@heroicons/react/24/outline';
 import { MAX_IMAGE_SIZE } from '../../constants';
 import { useCamera } from '../../hooks/useCamera';
 import { getAllItemPhotos, getAllItems, saveItemWithPhoto } from '../../itemStore';
-import { analyzeImage } from './services/openRouter';
+import { analyzeImage } from './services/recognitionApi';
 import { fileToDataUrl, resizeImage, rotateImage } from '../../utils/imageUtils';
 import { calculateItemSameness } from '../../utils/itemSameness';
 import type { ItemFormData } from '../inventory/itemFormSchema';
