@@ -35,7 +35,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `app/main.py`: `create_app()`, the application factory, with CORS, the error handlers, the request log, the routes, and the OpenAPI schema without FastAPI's default 422. uvicorn calls it through `--factory`. There is no module-level app, so imports have no side effects.
 - `app/responses.py`: `AsciiJSONResponse`, JSON with every non-ASCII character escaped.
 - `app/errors.py`: `ApiError`, the error codes with their HTTP statuses, the error body, and `error_responses()`, which documents the codes a route returns in its OpenAPI entry.
-- `app/schemas.py`: `ApiModel`, the base of the API models, with camelCase JSON keys, `Usage`, and `unix_ms()`, because the API's times are Unix milliseconds.
+- `app/schemas.py`: `ApiModel`, the base of the API models, with camelCase JSON keys, the shared models `Usage` and `VolumeEstimate`, and `unix_ms()`, because the API's times are Unix milliseconds.
 - `app/dependencies.py`: `require_client_header`, the `X-Requested-With` check, and `current_account` with its `CurrentAccount` annotation, the account whose `Authorization: Bearer` token the request carries. `bearer_token` declares the scheme in `openapi.json`.
 - `app/uploads.py`: `detect_image_type()`, which reads an upload's magic bytes.
 - `app/openapi_export.py`: writes `openapi.json`, the committed API contract that the frontend generates its types from.

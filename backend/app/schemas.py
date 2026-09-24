@@ -5,6 +5,8 @@ from datetime import UTC, datetime, timedelta
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
+from app.recognition.constants import Compressibility
+
 _UNIX_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 
@@ -29,3 +31,15 @@ class Usage(ApiModel):
     completion_tokens: int
     total_tokens: int
     cost_cents: float = Field(description="US cents, rounded to six decimals")
+
+
+class DimensionsCm(ApiModel):
+    width: float
+    height: float
+    depth: float
+
+
+class VolumeEstimate(ApiModel):
+    dimensions_cm: DimensionsCm
+    compressibility: Compressibility
+    confidence: float = Field(description="From 0 to 1")

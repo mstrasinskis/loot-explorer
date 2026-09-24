@@ -2,27 +2,8 @@
 
 from pydantic import Field
 
-from app.recognition.constants import (
-    Category,
-    Color,
-    Compressibility,
-    Material,
-    Orientation,
-    Size,
-)
-from app.schemas import ApiModel, Usage
-
-
-class DimensionsCm(ApiModel):
-    width: float
-    height: float
-    depth: float
-
-
-class VolumeEstimate(ApiModel):
-    dimensions_cm: DimensionsCm
-    compressibility: Compressibility
-    confidence: float = Field(description="From 0 to 1")
+from app.recognition.constants import Category, Color, Material, Orientation, Size
+from app.schemas import ApiModel, Usage, VolumeEstimate
 
 
 class DetectedItem(ApiModel):

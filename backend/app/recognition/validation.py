@@ -33,7 +33,8 @@ from app.recognition.constants import (
     SafetyReason,
 )
 from app.recognition.js_compat import collapse_js_whitespace, js_number, js_trim
-from app.recognition.schemas import DetectedItem, DimensionsCm, VolumeEstimate
+from app.recognition.schemas import DetectedItem
+from app.schemas import DimensionsCm, VolumeEstimate
 
 
 @dataclass(frozen=True)
