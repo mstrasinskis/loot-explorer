@@ -230,8 +230,8 @@ def test_eval_calls_every_model_in_rounds_and_writes_the_results(
         (GOOD_MODEL, 2),
         (BAD_MODEL, 2),
     ]
-    # No metric scores the text, so the results keep it for a review by eye, next to the label of
-    # the expected item.
+    # The results keep the text for the description judge and a review by eye, next to the label
+    # of the expected item.
     assert results["runs"][0]["items"] == [
         {
             "expected_label": "Tote bag",
