@@ -70,6 +70,7 @@ For anything not listed here, read the code rather than old notes.
 - **Photos:** full photos live in `itemPhotos`. Lists use `item.thumbnail`, and detail views load the full photo. When you change photo behavior, check both paths.
 - **Canvas work:** use `imageUtils.ts`. Never duplicate canvas logic in components.
 - **Normalization:** normalize on read and on write with the domain helpers, such as `normalizeItemCategory`, `normalizeAnnualUsageFrequency`, `normalizeStoredIn` and the cost and date utilities, not with inline checks.
+  - `../backend/app/catalog/normalization.py` ports `normalizeItem()`, `createDetectedSnapshot()` and the helpers they call. After changing one of them, run `node scripts/exportNormalizationGolden.mjs` and update the port in the same commit, or the backend's parity tests fail.
 - **`item.detected`** is the AI snapshot frozen at capture by `createDetectedSnapshot()`. Keep that function in sync with `ItemDetectedFieldKeys` in `db.ts`.
 - **Versioned persistence:**
   - Changing `Item` needs a Dexie version bump with an upgrade.
