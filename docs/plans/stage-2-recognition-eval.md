@@ -12,16 +12,17 @@ The eval stays as simple as possible, as the author decided on 2026-09-24.
 
 ## Dataset
 
-- **Two synthetic photos,** `demo-clothing-01.png` and `demo-many-stuff-01.png`, as the author decided on 2026-09-24.
-  - They move from `frontend/tests/assets/` to `backend/evals/recognition/images/` with `git mv`.
+- **Two synthetic photos,** `demo-clothing-01.jpg` and `demo-many-stuff-01.jpg`, as the author decided on 2026-09-24.
+  - They moved from `frontend/tests/assets/` to `backend/evals/recognition/images/` as PNGs.
+  - They are stored as the app uploads them: the longer side at 1024 px, JPEG at quality 80. They were converted once with macOS `sips`, so the harness needs no image library.
   - The set has no safety negatives, so the eval does not check the safety rules.
 - Ground truth goes in `backend/evals/recognition/cases/<image name without extension>.json`:
 
   ```json
   {
     "items": [
-      { "label": "White sneakers", "box_2d": [790, 15, 945, 100], "category": "footwear" },
-      { "label": "Black leggings", "box_2d": [500, 470, 780, 540], "category": ["clothing", "sports"] }
+      { "label": "White sneakers", "box_2d": [802, 17, 935, 99], "category": "footwear" },
+      { "label": "Black leggings", "box_2d": [504, 471, 789, 550], "category": ["clothing", "sports"] }
     ]
   }
   ```
@@ -79,8 +80,7 @@ Merged or split items cost F1, because they do not match the expected boxes.
   ```
 
 - **The author starts every paid run.** Agents build the harness, test it offline and hand over the command, but never run it.
-- It prepares each photo like the app's `resizeImage()`: the longer side scaled down to at most 1024 px, then JPEG at quality 80. It uses Pillow, a dev dependency until Stage 3a makes it a runtime one.
-- It calls `recognize_image()` with an explicit `model` argument. **The model override exists only at the service layer.** The HTTP API has no model parameter.
+- It sends each stored photo as it is to `recognize_image()`, with an explicit `model` argument. **The model override exists only at the service layer.** The HTTP API has no model parameter.
 - Only IDs from `model_catalog.py` are accepted.
 - Calls run one at a time, with the production timeout `OPENROUTER_TIMEOUT_SECONDS`. They go in rounds, and each round sends one photo to every model, so a stopped run leaves every model with about the same number of calls.
 - **Cost cap:** once the spend reaches `--max-cost-usd`, the harness makes no further calls. It can overshoot the cap by one call.
@@ -108,8 +108,8 @@ The steps build on the Stage 3a branch, which holds the bad-item rule that the e
 1. Detail this plan.
 2. Move the two photos to `backend/evals/recognition/images/`.
 3. Pass the model to `recognize_image()` explicitly.
-4. Ground truth for the two photos.
-5. The harness and the scoring, with offline tests. Pillow as a dev dependency, and the eval in `backend/README.md` and `backend/AGENTS.md`.
+4. The two photos as the app uploads them, and their ground truth.
+5. The harness and the scoring, with offline tests, and the eval in `backend/README.md` and `backend/AGENTS.md`.
 6. **Author:** review the ground truth, agree the decision rule and the candidates, run the eval, and commit the results.
 7. The model-choice ADR, and the default switch in its own commit.
 
