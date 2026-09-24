@@ -152,7 +152,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
 | `GET /api/items/{id}` | 200 `Item` | |
 | `PUT /api/items/{id}` | 201 when created, 200 when replaced | The body is an `ItemInput`. Returns the `Item`. |
 | `DELETE /api/items/{id}` | 204 | Also deletes the photo, and clears `storedIn` references to the item. A missing item also gets 204, as Dexie's delete does. |
-| `PUT /api/items/{id}/photo` | 200 `Item` | Multipart field `image`. The item must exist. |
+| `PUT /api/items/{id}/photo` | 200 `Item` | Multipart field `image`. The item must exist. No other field changes, `lastEditedTime` included. |
 | `GET /api/items/{id}/photo` | 200 with the image bytes | The stored MIME type and `Cache-Control: private, no-store`. 404 when the item has no photo. |
 
 - **Why `PUT` instead of `POST` and `PATCH`:** `saveItemWithPhoto()` is an upsert keyed by a UUID the client generates, and `PUT` keeps exactly that. A retried save is harmless. No caller needs a partial update, because every save sends the whole item.

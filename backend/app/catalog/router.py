@@ -1,14 +1,16 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Response
+from fastapi import APIRouter, Depends, Path, Request, Response
 
 from app import models
 from app.catalog import service
 from app.catalog.schemas import Item, ItemInput, ItemListResponse
+from app.config import Settings
 from app.db import SessionDep
 from app.dependencies import CurrentAccount, require_client_header
 from app.errors import ApiError, error_responses
+from app.uploads import ImageUpload, read_image
 
 router = APIRouter()
 
@@ -71,9 +73,67 @@ async def save_item(
     responses=error_responses("invalid_request", "unauthorized", "forbidden"),
     dependencies=[Depends(require_client_header)],
 )
-async def delete_item(id: ItemId, account: CurrentAccount, session: SessionDep) -> None:
-    """Delete an item, and empty the `storedIn` of the items it held.
+async def delete_item(
+    id: ItemId, request: Request, account: CurrentAccount, session: SessionDep
+) -> None:
+    """Delete an item with its photo, and empty the `storedIn` of the items it held.
 
     A missing item also gets 204.
     """
-    await service.delete_item(session, account.id, id)
+    settings: Settings = request.app.state.settings
+    await service.delete_item(session, settings.photo_dir, account.id, id)
+
+
+@router.put(
+    "/api/items/{id}/photo",
+    responses=error_responses(
+        "invalid_request",
+        "unauthorized",
+        "forbidden",
+        "not_found",
+        "unsupported_image",
+        "image_too_large",
+    ),
+    dependencies=[Depends(require_client_header)],
+)
+async def save_photo(
+    id: ItemId,
+    image: ImageUpload,
+    request: Request,
+    account: CurrentAccount,
+    session: SessionDep,
+) -> Item:
+    """Replace an item's photo, stored as uploaded, and make its thumbnail.
+
+    The item's other fields, `lastEditedTime` included, stay as they are.
+    """
+    settings: Settings = request.app.state.settings
+    data, mime_type = await read_image(image, settings.max_upload_bytes, request.state.log_fields)
+    stored = await service.save_photo(session, settings.photo_dir, account.id, id, data, mime_type)
+    if stored is None:
+        raise ApiError("not_found", "No item has this ID.")
+    return _item(stored)
+
+
+@router.get(
+    "/api/items/{id}/photo",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The photo as it was uploaded, with its MIME type",
+            "content": {"image/*": {"schema": {"type": "string", "format": "binary"}}},
+        },
+        **error_responses("invalid_request", "unauthorized", "forbidden", "not_found"),
+    },
+    dependencies=[Depends(require_client_header)],
+)
+async def read_photo(
+    id: ItemId, request: Request, account: CurrentAccount, session: SessionDep
+) -> Response:
+    """An item's photo. An item without a photo gets the same 404 as a missing item."""
+    settings: Settings = request.app.state.settings
+    photo = await service.read_photo(session, settings.photo_dir, account.id, id)
+    if photo is None:
+        raise ApiError("not_found", "No item with this ID has a photo.")
+    data, mime_type = photo
+    return Response(data, media_type=mime_type, headers={"Cache-Control": "private, no-store"})

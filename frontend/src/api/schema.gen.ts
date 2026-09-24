@@ -103,11 +103,37 @@ export interface paths {
         post?: never;
         /**
          * Delete Item
-         * @description Delete an item, and empty the `storedIn` of the items it held.
+         * @description Delete an item with its photo, and empty the `storedIn` of the items it held.
          *
          *     A missing item also gets 204.
          */
         delete: operations["delete_item"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Photo
+         * @description An item's photo. An item without a photo gets the same 404 as a missing item.
+         */
+        get: operations["read_photo"];
+        /**
+         * Save Photo
+         * @description Replace an item's photo, stored as uploaded, and make its thumbnail.
+         *
+         *     The item's other fields, `lastEditedTime` included, stay as they are.
+         */
+        put: operations["save_photo"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -149,6 +175,14 @@ export interface components {
         };
         /** Body_recognize */
         Body_recognize: {
+            /**
+             * Image
+             * @description The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.
+             */
+            image: string;
+        };
+        /** Body_save_photo */
+        Body_save_photo: {
             /**
              * Image
              * @description The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.
@@ -381,6 +415,11 @@ export interface components {
             storedIn: string;
             /** Tags */
             tags: string[];
+            /**
+             * Thumbnail
+             * @description A `data:image/jpeg;base64,…` URL, or null while the item has no photo
+             */
+            thumbnail: string | null;
             /** Usagefrequencyinput */
             usageFrequencyInput: components["schemas"]["NeverUsage"] | components["schemas"]["StableUsage"] | components["schemas"]["SeasonalUsage"];
             volumeEstimate: components["schemas"]["VolumeEstimate"];
@@ -860,6 +899,152 @@ export interface operations {
             };
             /** @description forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_photo: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `saccus`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description A UUID that the client generates */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The photo as it was uploaded, with its MIME type */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_photo: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `saccus`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description A UUID that the client generates */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_save_photo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description image_too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unsupported_image */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };

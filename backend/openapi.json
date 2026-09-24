@@ -35,6 +35,21 @@
         "title": "Body_recognize",
         "type": "object"
       },
+      "Body_save_photo": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "description": "The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "Body_save_photo",
+        "type": "object"
+      },
       "CreateAccountResponse": {
         "properties": {
           "createdAt": {
@@ -589,6 +604,18 @@
             "title": "Tags",
             "type": "array"
           },
+          "thumbnail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A `data:image/jpeg;base64,\u2026` URL, or null while the item has no photo",
+            "title": "Thumbnail"
+          },
           "usageFrequencyInput": {
             "discriminator": {
               "mapping": {
@@ -644,6 +671,7 @@
           "id",
           "creationTime",
           "lastEditedTime",
+          "thumbnail",
           "detected"
         ],
         "title": "Item",
@@ -1232,7 +1260,7 @@
     },
     "/api/items/{id}": {
       "delete": {
-        "description": "Delete an item, and empty the `storedIn` of the items it held.\n\nA missing item also gets 204.",
+        "description": "Delete an item with its photo, and empty the `storedIn` of the items it held.\n\nA missing item also gets 204.",
         "operationId": "delete_item",
         "parameters": [
           {
@@ -1505,6 +1533,227 @@
           }
         ],
         "summary": "Save Item"
+      }
+    },
+    "/api/items/{id}/photo": {
+      "get": {
+        "description": "An item's photo. An item without a photo gets the same 404 as a missing item.",
+        "operationId": "read_photo",
+        "parameters": [
+          {
+            "description": "A UUID that the client generates",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "A UUID that the client generates",
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `saccus`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `saccus`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The photo as it was uploaded, with its MIME type"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Read Photo"
+      },
+      "put": {
+        "description": "Replace an item's photo, stored as uploaded, and make its thumbnail.\n\nThe item's other fields, `lastEditedTime` included, stay as they are.",
+        "operationId": "save_photo",
+        "parameters": [
+          {
+            "description": "A UUID that the client generates",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "A UUID that the client generates",
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `saccus`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `saccus`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_save_photo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "image_too_large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unsupported_image"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Save Photo"
       }
     },
     "/api/recognize": {

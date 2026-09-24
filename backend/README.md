@@ -1,6 +1,6 @@
 # Saccus backend
 
-The FastAPI app for Saccus. Every call to an AI provider goes through it. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moved photo recognition here from the browser. It serves a health check, token accounts, the item catalog and `POST /api/recognize`.
+The FastAPI app for Saccus. Every call to an AI provider goes through it. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moved photo recognition here from the browser. It serves a health check, token accounts, the item catalog with its photos, and `POST /api/recognize`.
 
 ## Setup
 
@@ -61,10 +61,12 @@ Bind the server only to `127.0.0.1`. Anyone who can reach it can create an accou
 - `GET /api/health` returns `{"status": "ok"}`.
 - `POST /api/accounts` creates an account and returns 201 with `{"token": "saccus_…", "createdAt": …}`. The token is the account's only credential, and no other response holds it. Times are Unix milliseconds.
 - `GET /api/accounts/me` returns the account's `createdAt` and `itemCount`.
-- `GET /api/items` returns `{"items": [...]}`, the account's items ordered by ID.
+- `GET /api/items` returns `{"items": [...]}`, the account's items ordered by ID. An item's `thumbnail` is a JPEG data URL, or `null` without a photo.
 - `GET /api/items/{id}` returns one item. A missing item gets 404 `not_found`, and so does another account's item.
 - `PUT /api/items/{id}` creates an item with 201, or replaces it with 200. The client generates the UUID. The server sets `creationTime` and `lastEditedTime` and normalizes the fields as the frontend does. A replace keeps the creation time and the `detected` snapshot.
-- `DELETE /api/items/{id}` returns 204, also for a missing item, and empties the `storedIn` of the items that the deleted one held.
+- `DELETE /api/items/{id}` returns 204, also for a missing item. It deletes the item's photo too, and empties the `storedIn` of the items that the deleted one held.
+- `PUT /api/items/{id}/photo` takes a photo in the multipart field `image` and stores it as uploaded. It returns the item with a new `thumbnail`, which fits into 256 × 256 pixels. The item must exist. A photo over 25 megapixels gets 413 `image_too_large`, and one that cannot be decoded gets 415 `unsupported_image`.
+- `GET /api/items/{id}/photo` returns the photo with its MIME type. An item without a photo gets 404.
 - `POST /api/recognize` takes a photo in the multipart field `image` and returns the detected items with the usage that OpenRouter billed.
 - Every endpoint except the health check requires the header `X-Requested-With: saccus`. Every endpoint except the health check and `POST /api/accounts` also requires the token, in an `Authorization: Bearer` header. A missing or invalid token gets 401 `unauthorized`.
 - Every error response has the shape `{"error": {"code": "...", "message": "..."}, "usage": null}`, where `usage` is set when the provider billed the request. `ERROR_STATUS` in `app/errors.py` lists the codes with their statuses. Section 1.2 of the [Stage 1 plan](../docs/plans/stage-1-backend-recognition.md) describes the recognition codes, and section 3a.4 of the [Stage 3 plan](../docs/plans/stage-3-catalog-storage.md) the item model and its validation.

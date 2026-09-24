@@ -25,6 +25,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - FastAPI on Starlette, served by uvicorn
 - pydantic-settings for configuration
 - httpx for outbound HTTP
+- Pillow for decoding photo uploads and making thumbnails
 - **Database:** Postgres 18 with pgvector, run by Docker Compose from `compose.yaml`. SQLAlchemy 2 async with asyncpg, and Alembic for the migrations.
 - **Tests:** pytest, with respx mocking httpx. testcontainers starts a throwaway Postgres, and anyio's plugin runs the async tests.
 - **Lint and format:** Ruff, configured in `pyproject.toml`
@@ -37,7 +38,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `app/errors.py`: `ApiError`, the error codes with their HTTP statuses, the error body, and `error_responses()`, which documents the codes a route returns in its OpenAPI entry.
 - `app/schemas.py`: `ApiModel`, the base of the API models, with camelCase JSON keys, and `StrictApiModel`, its strict variant for request bodies. Also the shared models `Usage` and `VolumeEstimate`, and `unix_ms()`, because the API's times are Unix milliseconds.
 - `app/dependencies.py`: `require_client_header`, the `X-Requested-With` check, and `current_account` with its `CurrentAccount` annotation, the account whose `Authorization: Bearer` token the request carries. `bearer_token` declares the scheme in `openapi.json`.
-- `app/uploads.py`: `read_image()`, the checks that every image upload gets, and `detect_image_type()`, which reads an upload's magic bytes.
+- `app/uploads.py`: `ImageUpload`, the multipart parameter of an image, `read_image()`, the checks that every image upload gets, and `detect_image_type()`, which reads an upload's magic bytes.
 - `app/openapi_export.py`: writes `openapi.json`, the committed API contract that the frontend generates its types from.
 - `app/config.py`: `Settings`, read from the environment and `backend/.env`.
 - `app/db.py`: `Base`, the base of the ORM models, which maps `str` to `text` and `float` to `double precision`, `create_engine()`, which adds `POSTGRES_PASSWORD` to `DATABASE_URL`, and `get_session()`, the request's session, with its `SessionDep` annotation. The lifespan in `app/main.py` creates the engine.
@@ -57,9 +58,10 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `router.py`: `POST /api/recognize`
 - `app/catalog/`: the item catalog, from Stage 3a.
   - `normalization.py`: `normalize_item()` and `create_detected_snapshot()`, ported from `../frontend/src/itemStore.ts` with the domain normalizers they call
-  - `schemas.py`: `ItemInput` and `Item`, with the text limits and `StorableText`
-  - `service.py`: the queries, each filtered by the account. `save_item()` normalizes an item and upserts it.
-  - `router.py`: `GET /api/items`, and `GET`, `PUT` and `DELETE` on `/api/items/{id}`
+  - `schemas.py`: `ItemInput` and `Item`, with the text limits and `StorableText`. `Item.thumbnail` turns the stored JPEG into a data URL.
+  - `photos.py`: thumbnails, and every operation on the photo files in `PHOTO_DIR`
+  - `service.py`: the queries, each filtered by the account. `save_item()` normalizes an item and upserts it. `save_photo()` and `delete_item()` order the file operations around the commit, so a row never names a missing file.
+  - `router.py`: `GET /api/items`, `GET`, `PUT` and `DELETE` on `/api/items/{id}`, and `GET` and `PUT` on `/api/items/{id}/photo`
 - `migrations/`: the Alembic migrations. `env.py` takes the URL from `Settings`, or the connection that the tests pass. `alembic.ini` runs Ruff on each new migration.
 - `compose.yaml`: the local database, with the pinned image that the tests start too.
 - `tests/conftest.py`: the fixtures, including `make_settings` and `client`. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
@@ -67,6 +69,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `client` and `without_accounts()` let requests in without a token, for the routes that store nothing, so their tests need no database.
 - `tests/test_accounts.py`: accounts, the token check on every route, and the log filter.
 - `tests/test_items.py`: the item routes, with validation, normalization, and isolation between accounts.
+- `tests/test_photos.py`: the photo routes, with the files on disk, the upload checks, and failed writes and commits.
 - `tests/golden.py`: `load_golden()`, which reads a golden fixture.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/items.py`: `ITEM`, a valid item body, and helpers for the item requests.
@@ -95,6 +98,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - **Request bodies:** a JSON body's model extends `StrictApiModel`, and so does every model nested in it, because strictness does not reach nested models. Text that the database stores uses `StorableText`, because Postgres cannot store NUL characters or unpaired surrogates.
 - **Errors:** raise `ApiError` with a code from `ErrorCode` in `app/errors.py`, so the response has the `{error: {code, message}, usage}` shape. A new code needs its status in `ERROR_STATUS`. A route lists every code it returns in `error_responses()`. A failed validation returns 400 `invalid_request`, never FastAPI's 422. `message` is for developers and must hold no secret: redact anything that comes from upstream.
 - **Logging:** add fields to the request log line through `request.state.log_fields`. Never log the API key, the `Authorization` header, an account token or ID, image bytes or base64 data, or the model output. Log the output's length instead. The token filter is the second line of defense, not a reason to log a token.
+  - A photo's path holds the account ID, and the server logs the message of an unhandled exception. File operations therefore go through `app/catalog/photos.py`, which raises file errors again without the path.
 - **Database:**
   - Tests run against a real Postgres container, never SQLite. A test that needs the database is async, with `pytest.mark.anyio`, and creates its accounts through the API with `create_account()`.
   - A model change needs a migration in the same commit. Review what `--autogenerate` writes. `tests/test_db.py` runs `alembic check`, which fails while a model has no migration.

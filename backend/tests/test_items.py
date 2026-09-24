@@ -58,6 +58,7 @@ async def test_put_creates_an_item_that_the_other_routes_return(api: httpx.Async
         "id": item_id,
         "creationTime": item["creationTime"],
         "lastEditedTime": item["creationTime"],
+        "thumbnail": None,
         "detected": snapshot(ITEM),
     }
     read = await get_item(api, token, item_id)

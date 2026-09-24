@@ -59,3 +59,8 @@ class Item(Base):
     weight: Mapped[float]
     volume_estimate: Mapped[dict[str, Any]] = mapped_column(JSONB)
     detected: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # The JPEG thumbnail, and the photo's file name in the account's photo directory, with its
+    # MIME type. An item without a photo has none of them.
+    thumbnail: Mapped[bytes | None]
+    photo_file: Mapped[str | None]
+    photo_type: Mapped[str | None]

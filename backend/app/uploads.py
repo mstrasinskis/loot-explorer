@@ -1,8 +1,15 @@
-"""Checks on uploaded files."""
+"""Image uploads and the checks that every one gets."""
 
-from fastapi import UploadFile
+from typing import Annotated
+
+from fastapi import File, UploadFile
 
 from app.errors import ApiError
+
+ImageUpload = Annotated[
+    UploadFile,
+    File(description="The photo as JPEG, PNG, WebP or GIF. The declared type is ignored."),
+]
 
 
 def detect_image_type(data: bytes) -> str | None:

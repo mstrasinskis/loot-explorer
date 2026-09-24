@@ -1,9 +1,10 @@
 """The API models of the item routes, with the field names of the frontend's `Item`."""
 
+import base64
 import uuid
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, Field
+from pydantic import AfterValidator, Field, field_validator
 
 from app.catalog.normalization import PurchaseDateInput
 from app.recognition.constants import (
@@ -129,7 +130,18 @@ class Item(ItemFields):
     id: uuid.UUID
     creation_time: int = Field(description="Unix milliseconds, set by the server")
     last_edited_time: int = Field(description="Unix milliseconds, set by the server")
+    thumbnail: str | None = Field(
+        description="A `data:image/jpeg;base64,…` URL, or null while the item has no photo"
+    )
     detected: DetectedFields
+
+    @field_validator("thumbnail", mode="before")
+    @classmethod
+    def thumbnail_as_data_url(cls, value: object) -> object:
+        # The database holds the JPEG itself.
+        if isinstance(value, bytes):
+            return "data:image/jpeg;base64," + base64.b64encode(value).decode("ascii")
+        return value
 
 
 class ItemListResponse(ApiModel):

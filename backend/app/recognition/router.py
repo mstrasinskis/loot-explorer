@@ -1,6 +1,4 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, File, Request, UploadFile
+from fastapi import APIRouter, Depends, Request
 
 from app.config import Settings
 from app.dependencies import current_account, require_client_header
@@ -8,7 +6,7 @@ from app.errors import error_responses
 from app.recognition.schemas import RecognizeResponse
 from app.recognition.service import recognize_image
 from app.responses import AsciiJSONResponse
-from app.uploads import read_image
+from app.uploads import ImageUpload, read_image
 
 router = APIRouter()
 
@@ -32,13 +30,7 @@ router = APIRouter()
     ),
     dependencies=[Depends(require_client_header), Depends(current_account)],
 )
-async def recognize(
-    request: Request,
-    image: Annotated[
-        UploadFile,
-        File(description="The photo as JPEG, PNG, WebP or GIF. The declared type is ignored."),
-    ],
-) -> RecognizeResponse:
+async def recognize(request: Request, image: ImageUpload) -> RecognizeResponse:
     """Recognize the belongings in a photo."""
     settings: Settings = request.app.state.settings
     log: dict[str, object] = request.state.log_fields
