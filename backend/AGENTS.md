@@ -39,7 +39,7 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
   - `constants.py`: the enums and limits
   - `prompt.py` and `output_schema.py`: the prompt and the JSON schema that the model gets
   - `validation.py`: `parse_recognition_response()`, which checks and normalizes the model output
-  - `js_compat.py`: JavaScript's whitespace, string lengths, numbers and `JSON.parse()`, which parity needs
+  - `js_compat.py`: JavaScript's whitespace, string lengths, numbers, `Math.round()` and `JSON.parse()`, which parity needs
   - `model_catalog.py`: the known models, and whether each accepts `temperature`. `RECOGNITION_MODEL` must be one of them.
   - `schemas.py`: the response models of `POST /api/recognize`
   - `service.py`: `recognize_image()`, the OpenRouter call, with usage and the error mapping

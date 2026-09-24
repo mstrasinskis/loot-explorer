@@ -1,8 +1,8 @@
-"""JavaScript behavior that the ported recognition code keeps for parity.
+"""JavaScript behavior that the ported TypeScript code keeps for parity.
 
 The TypeScript implementation relied on JavaScript's whitespace, its UTF-16 string lengths, its
-double-precision numbers and JSON.parse(). Python differs in each, so the port uses these
-helpers instead of the Python built-ins.
+double-precision numbers, Math.round() and JSON.parse(). Python differs in each, so the port
+uses these helpers instead of the Python built-ins.
 """
 
 import json
@@ -61,6 +61,14 @@ def js_number(value: object) -> float | None:
         return float(value)
     except OverflowError:
         return math.inf if value > 0 else -math.inf
+
+
+def js_round(value: float) -> float:
+    """Math.round(). It rounds halves toward +Infinity, and Python's round() rounds them to even."""
+    if not math.isfinite(value):
+        return value
+    rounded = float(math.floor(value))
+    return rounded + 1 if value - rounded >= 0.5 else rounded
 
 
 def _parse_int(literal: str) -> int | float:

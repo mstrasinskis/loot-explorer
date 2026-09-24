@@ -13,7 +13,7 @@ import httpx
 
 from app.config import Settings
 from app.errors import ApiError
-from app.recognition.js_compat import JsonParseError, js_number, js_trim, parse_json
+from app.recognition.js_compat import JsonParseError, js_number, js_round, js_trim, parse_json
 from app.recognition.model_catalog import supports_temperature
 from app.recognition.output_schema import OUTPUT_SCHEMA
 from app.recognition.prompt import build_recognition_prompt
@@ -31,15 +31,7 @@ _MAX_UPSTREAM_MESSAGE_LENGTH = 300
 
 def round_cents(usd: float) -> float:
     """roundCents(): dollars to cents, rounded to six decimals."""
-    return _js_round(usd * 100 * 1_000_000) / 1_000_000
-
-
-def _js_round(value: float) -> float:
-    # Math.round() rounds halves toward +Infinity. Python's round() rounds them to even.
-    if not math.isfinite(value):
-        return value
-    rounded = float(math.floor(value))
-    return rounded + 1 if value - rounded >= 0.5 else rounded
+    return js_round(usd * 100 * 1_000_000) / 1_000_000
 
 
 def _decode_body(response: httpx.Response) -> object:
