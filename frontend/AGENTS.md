@@ -29,7 +29,7 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 - **State and data:**
   - Zustand 5 for persisted settings and the account token
   - TanStack Query 5 for API reads and writes. The catalog goes through the hooks in `src/itemQueries.ts`.
-  - Dexie 4, until the last step of Stage 3a removes it. The catalog no longer lives in IndexedDB. Only the Storage section, the clear-items tool and the recognition log still use it. `dexie-react-hooks` is still installed but unused. Do not bring back `useLiveQuery`.
+  - No browser database: the catalog lives on the backend, and TanStack Query caches it in memory only.
 - **Forms:** React Hook Form with Zod 4
 - **UI:** shadcn/ui on Radix, Tailwind CSS 4, Lucide and Heroicons
 - **API types:** openapi-typescript. It declares a peer dependency on TypeScript 5, so `overrides` in `package.json` gives it the project's TypeScript 6. Remove the override once a release accepts TypeScript 6.
@@ -49,14 +49,14 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 - `src/features/{account,capture,inventory,home,settings}/`: each feature's `index.ts` is its public API. Import other features through their barrel, not through deep paths.
   - `account/`: the start screen, which creates a catalog or opens one by its token, `AccountGate`, `TokenField` and `useAccount()`.
 - `src/components/app/`: app shell, and `LoadError`, the failed-load message with a retry button. `src/components/fields/`: reusable form fields. `src/components/ui/`: shadcn primitives.
-- `src/db.ts`: the types `Item`, `ItemPhoto` and `AiRequestMeta`, and the Dexie schema (v23) that only the Storage section, the clear-items tool and the recognition log still use.
+- `src/db.ts`: the types `Item` and `ItemDetectedFields`.
 - `src/itemStore.ts`: every catalog read and write, through the item API, and item normalization.
 - `src/itemQueries.ts`: the TanStack Query hooks over `itemStore.ts`.
   - Every item query key starts with `ITEM_QUERY_KEY`, and the mutation hooks invalidate it.
   - The full photos have keys of their own, outside `ITEM_QUERY_KEY`, so that saving an item's fields does not download its photo again. The save hook updates that cache after an upload.
 - `src/store.ts`: `useUserStore`, persisted as `user-storage` (v10). It has no `partialize`, so all state is persisted, `accountToken` included.
 - `src/item*.ts`, `src/annualUsageFrequency.ts`, `src/usageFrequencyInput.ts`: domain types, constants and normalizers.
-- `src/features/capture/services/recognitionApi.ts`: `analyzeImage()`, which sends `POST /api/recognize` through `apiRequest()` and maps error codes to user-facing messages. It still logs billed requests to the `ai-requests` table, which nothing reads any more. Settings reads the server's `GET /api/usage`.
+- `src/features/capture/services/recognitionApi.ts`: `analyzeImage()`, which sends `POST /api/recognize` through `apiRequest()` and maps error codes to user-facing messages. The backend records the usage of each billed request, and Settings reads it from `GET /api/usage`.
 - `src/api/`: the backend API.
   - `client.ts`: `apiRequest()`, which adds `X-Requested-With` and the stored token to every request and returns the JSON body, and `apiRequestBlob()`, which returns the body as a blob, such as a photo. An error response throws `ApiRequestError`, with the status and `code`, and a missing response throws `ServerUnreachableError`. A 401 to the stored token calls `rejectAccountToken()`.
   - `authState.ts`: every change of the stored token, from creating a catalog to signing out. `useAuthState` holds, in memory only, whether the server rejected the token and the new catalog whose token the start screen still shows.
@@ -99,9 +99,8 @@ For anything not listed here, read the code rather than old notes.
 5. the field component and `ItemEditorForm.tsx`
 6. the matching `sections/*FormFields.tsx` draft helpers
 7. `capturePreviewUtils.ts`: `getNormalizedFormValues` and `toEditingFormData`
-8. `settings/storage/storageTransfer.ts`: import and export
-9. `home/itemList/homeItemListUtils.ts`, if the field is sortable
-10. the backend, which stores the items from Stage 3a: its checklist is in `../backend/AGENTS.md`
+8. `home/itemList/homeItemListUtils.ts`, if the field is sortable
+9. the backend, which stores the items: its checklist is in `../backend/AGENTS.md`
 
 ## UI rules
 
@@ -119,7 +118,7 @@ For anything not listed here, read the code rather than old notes.
 - **Writing specs:**
   - Interact through visible controls and `data-test-id`. Playwright's `testIdAttribute` is set to `data-test-id`.
   - Reuse the helpers in `tests/utils/`.
-  - Run the targeted spec. Broaden the run when you touch shared editor, storage, routing, image or IndexedDB code.
+  - Run the targeted spec. Broaden the run when you touch shared editor, catalog, routing or image code.
 - **Current state:**
   - Every spec mocks the API with `page.route`, so none needs a backend.
   - `tests/capture-recognition.spec.ts` covers recognition and the usage statistics. Before each test it stores a token and mocks `GET /api/items`, which the capture screen calls. Each test mocks `/api/recognize`, or `/api/usage` for the statistics.

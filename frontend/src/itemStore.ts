@@ -1,6 +1,6 @@
 import { ApiRequestError, apiRequest, apiRequestBlob } from './api/client';
 import type { components } from './api/schema.gen';
-import { db, type Item, type ItemDetectedFields } from './db';
+import type { Item, ItemDetectedFields } from './db';
 import { normalizeAnnualUsageFrequency } from './annualUsageFrequency';
 import { normalizeUsageFrequencyInput } from './usageFrequencyInput';
 import { normalizeItemCategory } from './itemCategory';
@@ -183,11 +183,4 @@ export const saveItemWithPhoto = async (
 /** Delete the item with its photo. The server empties the `storedIn` of the items it held. */
 export const deleteItemWithPhoto = async (itemId: string): Promise<void> => {
   await apiRequest<void>(itemPath(itemId), { method: 'DELETE' });
-};
-
-export const clearAllItemData = async (): Promise<void> => {
-  await db.transaction('rw', db.items, db.itemPhotos, async () => {
-    await db.items.clear();
-    await db.itemPhotos.clear();
-  });
 };

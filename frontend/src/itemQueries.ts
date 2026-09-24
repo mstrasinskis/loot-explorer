@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Item } from './db';
 import {
-  clearAllItemData,
   deleteItemWithPhoto,
   getAllItems,
   getItemById,
@@ -64,5 +63,3 @@ export const useSaveItemWithPhoto = () => {
 };
 
 export const useDeleteItemWithPhoto = () => useItemMutation(deleteItemWithPhoto);
-
-export const useClearAllItemData = () => useItemMutation(clearAllItemData);

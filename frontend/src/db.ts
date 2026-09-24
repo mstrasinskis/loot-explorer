@@ -1,4 +1,3 @@
-import Dexie, { type EntityTable } from 'dexie';
 import type { AnnualUsageFrequency } from './annualUsageFrequency';
 import type { ItemSize } from './itemSize';
 import type { PurchaseDateInput } from './itemPurchaseDate';
@@ -52,48 +51,3 @@ type ItemDetectedFieldKeys =
   | 'orientation';
 
 export type ItemDetectedFields = Pick<Item, ItemDetectedFieldKeys>;
-
-export interface ItemPhoto {
-  itemId: string;
-  photo: string;
-  thumbnail?: string;
-  updatedAt: number;
-}
-
-export interface AiRequestMeta {
-  id?: number;
-  timestamp: number;
-  type: 'recognition';
-  model: string;
-  requestSize: number;
-  response: string;
-  tokens: Record<string, unknown> | null;
-  cents: number;
-}
-
-const db = new Dexie('SaccusDB') as Dexie & {
-  items: EntityTable<Item, 'id'>;
-  itemPhotos: EntityTable<ItemPhoto, 'itemId'>;
-  'ai-requests': EntityTable<AiRequestMeta, 'id'>;
-};
-
-const DATABASE_STORES = {
-  items: 'id, name, creationTime',
-  itemPhotos: 'itemId, updatedAt',
-  'ai-requests': '++id, timestamp, type',
-};
-
-db.version(22).stores(DATABASE_STORES);
-
-db.version(23)
-  .stores(DATABASE_STORES)
-  .upgrade((transaction) =>
-    transaction
-      .table('items')
-      .toCollection()
-      .modify((item: { isDead?: unknown }) => {
-        delete item.isDead;
-      }),
-  );
-
-export { db };

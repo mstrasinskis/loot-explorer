@@ -4,7 +4,6 @@ import type { components } from './schema.gen';
 
 export type ErrorCode = components['schemas']['ErrorDetail']['code'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
-type Usage = components['schemas']['Usage'];
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 
@@ -44,8 +43,6 @@ export class ApiRequestError extends Error {
   readonly code: ErrorCode | null;
   /** The API's message, for developers. Never show it to the user. */
   readonly apiMessage: string | null;
-  /** What the provider billed for the failed request, if anything. */
-  readonly usage: Usage | null;
   readonly requestId: string | null;
 
   constructor(path: string, response: Response, body: unknown) {
@@ -55,7 +52,6 @@ export class ApiRequestError extends Error {
     this.status = response.status;
     this.code = error?.error.code ?? null;
     this.apiMessage = error?.error.message ?? null;
-    this.usage = error?.usage ?? null;
     this.requestId = response.headers.get('X-Request-ID');
   }
 }

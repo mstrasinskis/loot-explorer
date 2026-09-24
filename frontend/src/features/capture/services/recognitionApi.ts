@@ -6,11 +6,9 @@ import {
   ServerUnreachableError,
 } from '../../../api/client';
 import type { components } from '../../../api/schema.gen';
-import { db } from '../../../db';
 import { dataUrlToBlob } from '../../../utils/imageUtils';
 
 type RecognizeResponse = components['schemas']['RecognizeResponse'];
-type Usage = components['schemas']['Usage'];
 
 export type DetectedItem = components['schemas']['DetectedItem'];
 
@@ -47,34 +45,6 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   not_configured: UNAVAILABLE_MESSAGE,
 };
 
-// Billed failures are logged too, so the Settings statistics count everything that cost money.
-const logUsage = async (
-  usage: Usage | null,
-  requestSize: number,
-  itemCount: number,
-  errorCode: ErrorCode | null,
-): Promise<void> => {
-  if (!usage) return;
-
-  try {
-    await db['ai-requests'].add({
-      timestamp: Date.now(),
-      type: 'recognition',
-      model: usage.model,
-      requestSize,
-      response: JSON.stringify({ itemCount, errorCode }),
-      tokens: {
-        promptTokens: usage.promptTokens,
-        completionTokens: usage.completionTokens,
-        totalTokens: usage.totalTokens,
-      },
-      cents: usage.costCents,
-    });
-  } catch (dbError) {
-    console.warn('Failed to store AI request metadata:', dbError);
-  }
-};
-
 export const analyzeImage = async (base64Image: string): Promise<RecognitionResponse> => {
   let image: Blob;
   try {
@@ -96,7 +66,6 @@ export const analyzeImage = async (base64Image: string): Promise<RecognitionResp
     });
   } catch (error) {
     if (error instanceof ApiRequestError) {
-      await logUsage(error.usage, image.size, 0, error.code);
       console.error('Recognition failed:', {
         status: error.status,
         code: error.code,
@@ -112,7 +81,6 @@ export const analyzeImage = async (base64Image: string): Promise<RecognitionResp
   }
 
   const { items, usage } = body;
-  await logUsage(usage, image.size, items.length, null);
 
   if (import.meta.env.DEV) {
     console.group(
