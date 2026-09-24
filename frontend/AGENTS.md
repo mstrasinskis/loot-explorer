@@ -57,6 +57,7 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 - `src/utils/imageUtils.ts`: resize, rotate and crop, and data URL conversion.
 - `src/vite-env.d.ts`: the types of the `VITE_` variables. Declare every new one there.
 - `public/service-worker.js`: offline caching of the app shell. It never handles `/api/` requests.
+- `scripts/exportNormalizationGolden.mjs`: writes the golden fixtures that the backend's normalization parity tests compare against. See `../backend/tests/fixtures/golden/README.md`.
 
 For anything not listed here, read the code rather than old notes.
 

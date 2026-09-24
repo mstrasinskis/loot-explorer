@@ -47,7 +47,7 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
 - `tests/conftest.py`: the fixtures, including `make_settings` and `client`.
 - `tests/golden.py`: `load_golden()`, which reads a golden fixture.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
-- `tests/fixtures/golden/`: the outputs of the old TypeScript recognition code, which the parity tests compare against. Its README describes the formats. Never edit these files by hand, except for the `backend` annotations that the README describes.
+- `tests/fixtures/golden/`: the outputs of the TypeScript recognition code and item normalizers, which the parity tests compare against. Its README describes the formats and how to regenerate `normalization_cases.json`. Never edit these files by hand, except for the `backend` annotations that the README describes.
 
 ## Rules
 
