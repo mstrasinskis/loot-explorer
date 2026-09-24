@@ -1,10 +1,10 @@
 """The database engine, the request session and the base of the ORM models."""
 
 from collections.abc import AsyncIterator
-from typing import Annotated
+from typing import Annotated, Any, ClassVar
 
 from fastapi import Depends, Request
-from sqlalchemy import URL, make_url
+from sqlalchemy import URL, Double, Text, make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -13,6 +13,9 @@ from app.config import Settings
 
 class Base(DeclarativeBase):
     """The base of the ORM models. Alembic compares its metadata with the database."""
+
+    # Postgres's own types, rather than varchar and float.
+    type_annotation_map: ClassVar[dict[Any, Any]] = {str: Text, float: Double}
 
 
 def database_url(settings: Settings) -> URL:

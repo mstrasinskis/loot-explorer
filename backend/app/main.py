@@ -17,6 +17,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.accounts.router import router as accounts_router
 from app.accounts.tokens import REDACT_TOKENS
+from app.catalog.router import router as catalog_router
 from app.config import Settings, get_settings
 from app.db import create_engine
 from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse
@@ -170,11 +171,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_allowed_origins,
-        allow_methods=["GET", "POST"],
-        allow_headers=["Authorization", "X-Requested-With"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "X-Requested-With"],
         expose_headers=[REQUEST_ID_HEADER],
     )
     app.include_router(router)
     app.include_router(accounts_router)
+    app.include_router(catalog_router)
     app.include_router(recognition_router)
     return app

@@ -35,12 +35,12 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `app/main.py`: `create_app()`, the application factory, with CORS, the error handlers, the request log, the routes, and the OpenAPI schema without FastAPI's default 422. uvicorn calls it through `--factory`. There is no module-level app, so imports have no side effects.
 - `app/responses.py`: `AsciiJSONResponse`, JSON with every non-ASCII character escaped.
 - `app/errors.py`: `ApiError`, the error codes with their HTTP statuses, the error body, and `error_responses()`, which documents the codes a route returns in its OpenAPI entry.
-- `app/schemas.py`: `ApiModel`, the base of the API models, with camelCase JSON keys, the shared models `Usage` and `VolumeEstimate`, and `unix_ms()`, because the API's times are Unix milliseconds.
+- `app/schemas.py`: `ApiModel`, the base of the API models, with camelCase JSON keys, and `StrictApiModel`, its strict variant for request bodies. Also the shared models `Usage` and `VolumeEstimate`, and `unix_ms()`, because the API's times are Unix milliseconds.
 - `app/dependencies.py`: `require_client_header`, the `X-Requested-With` check, and `current_account` with its `CurrentAccount` annotation, the account whose `Authorization: Bearer` token the request carries. `bearer_token` declares the scheme in `openapi.json`.
 - `app/uploads.py`: `detect_image_type()`, which reads an upload's magic bytes.
 - `app/openapi_export.py`: writes `openapi.json`, the committed API contract that the frontend generates its types from.
 - `app/config.py`: `Settings`, read from the environment and `backend/.env`.
-- `app/db.py`: `Base`, the base of the ORM models, `create_engine()`, which adds `POSTGRES_PASSWORD` to `DATABASE_URL`, and `get_session()`, the request's session, with its `SessionDep` annotation. The lifespan in `app/main.py` creates the engine.
+- `app/db.py`: `Base`, the base of the ORM models, which maps `str` to `text` and `float` to `double precision`, `create_engine()`, which adds `POSTGRES_PASSWORD` to `DATABASE_URL`, and `get_session()`, the request's session, with its `SessionDep` annotation. The lifespan in `app/main.py` creates the engine.
 - `app/models.py`: the ORM models, one per table. `migrations/env.py` imports it, so Alembic sees them all.
 - `app/accounts/`: token accounts, from Stage 3a.
   - `tokens.py`: making and hashing tokens, and `RedactTokens`, the log filter that `create_app()` adds to the app's and uvicorn's handlers
@@ -57,12 +57,16 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `router.py`: `POST /api/recognize` and the upload checks
 - `app/catalog/`: the item catalog, from Stage 3a.
   - `normalization.py`: `normalize_item()` and `create_detected_snapshot()`, ported from `../frontend/src/itemStore.ts` with the domain normalizers they call
+  - `schemas.py`: `ItemInput` and `Item`, with the text limits and `StorableText`
+  - `service.py`: the queries, each filtered by the account. `save_item()` normalizes an item and upserts it.
+  - `router.py`: `GET /api/items`, and `GET`, `PUT` and `DELETE` on `/api/items/{id}`
 - `migrations/`: the Alembic migrations. `env.py` takes the URL from `Settings`, or the connection that the tests pass. `alembic.ini` runs Ruff on each new migration.
 - `compose.yaml`: the local database, with the pinned image that the tests start too.
 - `tests/conftest.py`: the fixtures, including `make_settings` and `client`. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
   - `api` is an httpx client for the app on the test database, and `create_account()` and `bearer()` give a test its token.
   - `client` and `without_accounts()` let requests in without a token, for the routes that store nothing, so their tests need no database.
 - `tests/test_accounts.py`: accounts, the token check on every route, and the log filter.
+- `tests/test_items.py`: the item routes, with validation, normalization, and isolation between accounts.
 - `tests/golden.py`: `load_golden()`, which reads a golden fixture.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/fixtures/golden/`: the outputs of the TypeScript recognition code and item normalizers, which the parity tests compare against. Its README describes the formats and how to regenerate `normalization_cases.json`. Never edit these files by hand, except for the `backend` annotations that the README describes.
@@ -87,12 +91,19 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - A change to a normalizer on either side updates the other side and the fixture in the same commit.
   - Use the `js_compat.py` helpers instead of `str.strip()`, `round()`, or a number check that accepts `bool`.
 - **API contract:** after changing a route or an API model, run `uv run python -m app.openapi_export` and commit `openapi.json` with the change. `tests/test_openapi.py` fails while the file is stale. Then run `npm run api:types` in `../frontend/`, and commit the regenerated types in the same change.
+- **Request bodies:** a JSON body's model extends `StrictApiModel`, and so does every model nested in it, because strictness does not reach nested models. Text that the database stores uses `StorableText`, because Postgres cannot store NUL characters or unpaired surrogates.
 - **Errors:** raise `ApiError` with a code from `ErrorCode` in `app/errors.py`, so the response has the `{error: {code, message}, usage}` shape. A new code needs its status in `ERROR_STATUS`. A route lists every code it returns in `error_responses()`. A failed validation returns 400 `invalid_request`, never FastAPI's 422. `message` is for developers and must hold no secret: redact anything that comes from upstream.
 - **Logging:** add fields to the request log line through `request.state.log_fields`. Never log the API key, the `Authorization` header, an account token or ID, image bytes or base64 data, or the model output. Log the output's length instead. The token filter is the second line of defense, not a reason to log a token.
 - **Database:**
   - Tests run against a real Postgres container, never SQLite. A test that needs the database is async, with `pytest.mark.anyio`, and creates its accounts through the API with `create_account()`.
   - A model change needs a migration in the same commit. Review what `--autogenerate` writes. `tests/test_db.py` runs `alembic check`, which fails while a model has no migration.
   - Async sessions cannot lazy-load. Load what a query needs explicitly.
+- **Adding an item field** follows the checklist in `../frontend/AGENTS.md`, and on this side:
+  1. `Item` in `app/models.py`, and a migration
+  2. `ItemFields` in `app/catalog/schemas.py`, and `DetectedFields` if the field is AI-detected. The column must have the field's name, because `save_item()` maps the fields to the columns by name.
+  3. `app/catalog/normalization.py`, with `DETECTED_FIELDS`, and the regenerated golden cases
+  4. the items in `seed/items.json`, if the field is required
+  5. `openapi.json`, and the frontend types from `npm run api:types`
 - **From Stage 4:** search and the assistant use LangChain, with `ChatOpenRouter` as the chat model ([ADR-0005](../docs/adr/0005-langchain-without-langgraph.md)).
   - Never import `langgraph`. LangChain's agents run on it internally, and that is fine. Graphs, interrupts and checkpointers are out of scope.
   - Recognition stays a direct `httpx` call.

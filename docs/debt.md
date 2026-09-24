@@ -23,7 +23,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
   - From Stage 3a the server stores catalogs and their photos ([ADR-0008](adr/0008-server-catalog.md)).
   - Token accounts hold no names or emails, but the data is pseudonymous rather than anonymous ([ADR-0006](adr/0006-token-accounts.md)).
 - **To resolve:** write an ADR that covers:
-  - what is stored, and for how long
+  - what is stored, and for how long, the logs included. uvicorn's access log records client IPs next to the request paths, and from Stage 3a the paths hold item IDs.
   - how deletion works, including in backups
   - who operates the service, and where the data and its backups live
   - which third parties receive data: OpenRouter and the model providers behind it, and Open-Meteo ([ADR-0009](adr/0009-open-meteo-weather.md))

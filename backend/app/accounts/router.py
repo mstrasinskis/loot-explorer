@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 
 from app.accounts import service
 from app.accounts.schemas import AccountResponse, CreateAccountResponse
+from app.catalog.service import count_items
 from app.db import SessionDep
 from app.dependencies import CurrentAccount, require_client_header
 from app.errors import error_responses
@@ -27,6 +28,9 @@ async def create_account(session: SessionDep) -> CreateAccountResponse:
     responses=error_responses("unauthorized", "forbidden"),
     dependencies=[Depends(require_client_header)],
 )
-async def read_account(account: CurrentAccount) -> AccountResponse:
+async def read_account(account: CurrentAccount, session: SessionDep) -> AccountResponse:
     """The account that the token belongs to."""
-    return AccountResponse(created_at=unix_ms(account.created_at))
+    return AccountResponse(
+        created_at=unix_ms(account.created_at),
+        item_count=await count_items(session, account.id),
+    )

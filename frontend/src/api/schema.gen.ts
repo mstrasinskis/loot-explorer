@@ -61,6 +61,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Items
+         * @description The account's items.
+         */
+        get: operations["list_items"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Item
+         * @description One item. Another account's item gets the same 404 as a missing one.
+         */
+        get: operations["read_item"];
+        /**
+         * Save Item
+         * @description Create or replace an item. The server sets the times and normalizes the fields.
+         *
+         *     A replace keeps the creation time and the detected snapshot.
+         */
+        put: operations["save_item"];
+        post?: never;
+        /**
+         * Delete Item
+         * @description Delete an item, and empty the `storedIn` of the items it held.
+         *
+         *     A missing item also gets 204.
+         */
+        delete: operations["delete_item"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recognize": {
         parameters: {
             query?: never;
@@ -92,6 +144,8 @@ export interface components {
              * @description Unix milliseconds
              */
             createdAt: number;
+            /** Itemcount */
+            itemCount: number;
         };
         /** Body_recognize */
         Body_recognize: {
@@ -113,6 +167,44 @@ export interface components {
              * @description The account's only credential. No other response holds it, and a lost token cannot be recovered.
              */
             token: string;
+        };
+        /**
+         * DetectedFields
+         * @description The item's recognition fields as they were when it was created.
+         */
+        DetectedFields: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "accessories" | "bags" | "cable" | "care" | "cleaning" | "clothing" | "electronics" | "footwear" | "furniture" | "hobbies" | "home" | "kitchen" | "mobility" | "paper" | "pets" | "sports" | "storage" | "textiles" | "tools" | "other";
+            /** Color */
+            color: string;
+            /** Description */
+            description: string;
+            /** Longdescription */
+            longDescription: string | null;
+            /** Material */
+            material: string;
+            /** Name */
+            name: string;
+            /**
+             * Orientation
+             * @enum {string}
+             */
+            orientation: "horizontal" | "vertical" | "diagonal-forward" | "diagonal-backward" | "neutral";
+            /**
+             * Size
+             * @enum {string}
+             */
+            size: "XS" | "S" | "M" | "L" | "XL";
+            /** Tags */
+            tags: string[];
+            /**
+             * Weight
+             * @description Kilograms
+             */
+            weight: number;
         };
         /** DetectedItem */
         DetectedItem: {
@@ -186,7 +278,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "invalid_request" | "unauthorized" | "forbidden" | "unsupported_image" | "image_too_large" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "provider_error" | "provider_timeout" | "not_configured";
+            code: "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "unsupported_image" | "image_too_large" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "provider_error" | "provider_timeout" | "not_configured";
             /**
              * Message
              * @description For developers. The frontend picks the user-facing text by code.
@@ -207,12 +299,217 @@ export interface components {
              */
             status: "ok";
         };
+        /**
+         * Item
+         * @description A saved item.
+         */
+        Item: {
+            /**
+             * Annualupkeep
+             * @description US dollars a year, rounded to a whole number
+             */
+            annualUpkeep: number;
+            /**
+             * Annualusagefrequency
+             * @description Days between uses, snapped to one of the frontend's options. 0 means never.
+             */
+            annualUsageFrequency: number;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "accessories" | "bags" | "cable" | "care" | "cleaning" | "clothing" | "electronics" | "footwear" | "furniture" | "hobbies" | "home" | "kitchen" | "mobility" | "paper" | "pets" | "sports" | "storage" | "textiles" | "tools" | "other";
+            /** Color */
+            color: string;
+            /**
+             * Creationtime
+             * @description Unix milliseconds, set by the server
+             */
+            creationTime: number;
+            /** Description */
+            description: string;
+            detected: components["schemas"]["DetectedFields"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Iscontainer */
+            isContainer: boolean;
+            /** Ispresent */
+            isPresent: boolean;
+            /**
+             * Lasteditedtime
+             * @description Unix milliseconds, set by the server
+             */
+            lastEditedTime: number;
+            /** Longdescription */
+            longDescription: string | null;
+            /** Material */
+            material: string;
+            /** Name */
+            name: string;
+            /**
+             * Orientation
+             * @enum {string}
+             */
+            orientation: "horizontal" | "vertical" | "diagonal-forward" | "diagonal-backward" | "neutral";
+            /**
+             * Purchasedate
+             * @description Unix milliseconds, or -1 when unknown
+             */
+            purchaseDate: number;
+            /**
+             * Purchasedateinput
+             * @enum {string}
+             */
+            purchaseDateInput: "unknown" | "date" | "owned-for";
+            /**
+             * Purchaseprice
+             * @description US dollars. A present's price becomes 0.
+             */
+            purchasePrice: number;
+            /**
+             * Size
+             * @enum {string}
+             */
+            size: "XS" | "S" | "M" | "L" | "XL";
+            /**
+             * Storedin
+             * @description The ID of the item that holds this one, or ''
+             */
+            storedIn: string;
+            /** Tags */
+            tags: string[];
+            /** Usagefrequencyinput */
+            usageFrequencyInput: components["schemas"]["NeverUsage"] | components["schemas"]["StableUsage"] | components["schemas"]["SeasonalUsage"];
+            volumeEstimate: components["schemas"]["VolumeEstimate"];
+            /**
+             * Weight
+             * @description Kilograms
+             */
+            weight: number;
+        };
+        /**
+         * ItemInput
+         * @description An item as a client saves it.
+         */
+        ItemInput: {
+            /**
+             * Annualupkeep
+             * @description US dollars a year, rounded to a whole number
+             */
+            annualUpkeep: number;
+            /**
+             * Annualusagefrequency
+             * @description Days between uses, snapped to one of the frontend's options. 0 means never.
+             */
+            annualUsageFrequency: number;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "accessories" | "bags" | "cable" | "care" | "cleaning" | "clothing" | "electronics" | "footwear" | "furniture" | "hobbies" | "home" | "kitchen" | "mobility" | "paper" | "pets" | "sports" | "storage" | "textiles" | "tools" | "other";
+            /** Color */
+            color: string;
+            /** Description */
+            description: string;
+            /** @description Only a create uses it. Without it, the server copies the item's own fields. */
+            detected?: components["schemas"]["DetectedFields"] | null;
+            /** Iscontainer */
+            isContainer: boolean;
+            /** Ispresent */
+            isPresent: boolean;
+            /** Longdescription */
+            longDescription: string | null;
+            /** Material */
+            material: string;
+            /** Name */
+            name: string;
+            /**
+             * Orientation
+             * @enum {string}
+             */
+            orientation: "horizontal" | "vertical" | "diagonal-forward" | "diagonal-backward" | "neutral";
+            /**
+             * Purchasedate
+             * @description Unix milliseconds, or -1 when unknown
+             */
+            purchaseDate: number;
+            /**
+             * Purchasedateinput
+             * @enum {string}
+             */
+            purchaseDateInput: "unknown" | "date" | "owned-for";
+            /**
+             * Purchaseprice
+             * @description US dollars. A present's price becomes 0.
+             */
+            purchasePrice: number;
+            /**
+             * Size
+             * @enum {string}
+             */
+            size: "XS" | "S" | "M" | "L" | "XL";
+            /**
+             * Storedin
+             * @description The ID of the item that holds this one, or ''
+             */
+            storedIn: string;
+            /** Tags */
+            tags: string[];
+            /** Usagefrequencyinput */
+            usageFrequencyInput: components["schemas"]["NeverUsage"] | components["schemas"]["StableUsage"] | components["schemas"]["SeasonalUsage"];
+            volumeEstimate: components["schemas"]["VolumeEstimate"];
+            /**
+             * Weight
+             * @description Kilograms
+             */
+            weight: number;
+        };
+        /** ItemListResponse */
+        ItemListResponse: {
+            /**
+             * Items
+             * @description Ordered by ID
+             */
+            items: components["schemas"]["Item"][];
+        };
+        /** NeverUsage */
+        NeverUsage: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "never";
+        };
         /** RecognizeResponse */
         RecognizeResponse: {
             /** Items */
             items: components["schemas"]["DetectedItem"][];
             /** @description Null when the provider reported no usage */
             usage: components["schemas"]["Usage"] | null;
+        };
+        /** SeasonalUsage */
+        SeasonalUsage: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "seasonal";
+            /**
+             * Months
+             * @description Days between uses in each month, from January. 0 means not used.
+             */
+            months: number[];
+        };
+        /** StableUsage */
+        StableUsage: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "stable";
         };
         /**
          * Usage
@@ -348,6 +645,226 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    list_items: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `saccus`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemListResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_item: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `saccus`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description A UUID that the client generates */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_item: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `saccus`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description A UUID that the client generates */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemInput"];
+            };
+        };
+        responses: {
+            /** @description The item was replaced. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+            /** @description The item was created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Item"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_item: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `saccus`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description A UUID that the client generates */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

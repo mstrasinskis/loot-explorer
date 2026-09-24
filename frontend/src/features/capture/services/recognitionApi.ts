@@ -30,6 +30,7 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   invalid_request: UNAVAILABLE_MESSAGE,
   unauthorized: UNAVAILABLE_MESSAGE,
   forbidden: UNAVAILABLE_MESSAGE,
+  not_found: UNAVAILABLE_MESSAGE,
   unsupported_image: UNSUPPORTED_IMAGE_MESSAGE,
   image_too_large: 'This photo is too large to analyze safely. Retake it or use a smaller image.',
   sensitive_content:

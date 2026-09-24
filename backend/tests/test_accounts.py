@@ -103,7 +103,7 @@ async def test_me_returns_the_account_that_the_token_belongs_to(api: httpx.Async
     response = await api.get("/api/accounts/me", headers=bearer(created["token"]))
 
     assert response.status_code == 200
-    assert response.json() == {"createdAt": created["createdAt"]}
+    assert response.json() == {"createdAt": created["createdAt"], "itemCount": 0}
 
 
 async def test_recognize_accepts_an_account_token(api: httpx.AsyncClient) -> None:

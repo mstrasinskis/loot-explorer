@@ -7,10 +7,15 @@
             "description": "Unix milliseconds",
             "title": "Createdat",
             "type": "integer"
+          },
+          "itemCount": {
+            "title": "Itemcount",
+            "type": "integer"
           }
         },
         "required": [
-          "createdAt"
+          "createdAt",
+          "itemCount"
         ],
         "title": "AccountResponse",
         "type": "object"
@@ -48,6 +53,120 @@
           "createdAt"
         ],
         "title": "CreateAccountResponse",
+        "type": "object"
+      },
+      "DetectedFields": {
+        "additionalProperties": false,
+        "description": "The item's recognition fields as they were when it was created.",
+        "properties": {
+          "category": {
+            "enum": [
+              "accessories",
+              "bags",
+              "cable",
+              "care",
+              "cleaning",
+              "clothing",
+              "electronics",
+              "footwear",
+              "furniture",
+              "hobbies",
+              "home",
+              "kitchen",
+              "mobility",
+              "paper",
+              "pets",
+              "sports",
+              "storage",
+              "textiles",
+              "tools",
+              "other"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "color": {
+            "maxLength": 100,
+            "title": "Color",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "longDescription": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longdescription"
+          },
+          "material": {
+            "maxLength": 100,
+            "title": "Material",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "orientation": {
+            "enum": [
+              "horizontal",
+              "vertical",
+              "diagonal-forward",
+              "diagonal-backward",
+              "neutral"
+            ],
+            "title": "Orientation",
+            "type": "string"
+          },
+          "size": {
+            "enum": [
+              "XS",
+              "S",
+              "M",
+              "L",
+              "XL"
+            ],
+            "title": "Size",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Tags",
+            "type": "array"
+          },
+          "weight": {
+            "description": "Kilograms",
+            "title": "Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "longDescription",
+          "size",
+          "tags",
+          "color",
+          "material",
+          "weight",
+          "category",
+          "orientation"
+        ],
+        "title": "DetectedFields",
         "type": "object"
       },
       "DetectedItem": {
@@ -219,6 +338,7 @@
         "type": "object"
       },
       "DimensionsCm": {
+        "additionalProperties": false,
         "properties": {
           "depth": {
             "title": "Depth",
@@ -248,6 +368,7 @@
               "invalid_request",
               "unauthorized",
               "forbidden",
+              "not_found",
               "unsupported_image",
               "image_too_large",
               "sensitive_content",
@@ -312,6 +433,459 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "Item": {
+        "additionalProperties": false,
+        "description": "A saved item.",
+        "properties": {
+          "annualUpkeep": {
+            "description": "US dollars a year, rounded to a whole number",
+            "title": "Annualupkeep",
+            "type": "number"
+          },
+          "annualUsageFrequency": {
+            "description": "Days between uses, snapped to one of the frontend's options. 0 means never.",
+            "title": "Annualusagefrequency",
+            "type": "number"
+          },
+          "category": {
+            "enum": [
+              "accessories",
+              "bags",
+              "cable",
+              "care",
+              "cleaning",
+              "clothing",
+              "electronics",
+              "footwear",
+              "furniture",
+              "hobbies",
+              "home",
+              "kitchen",
+              "mobility",
+              "paper",
+              "pets",
+              "sports",
+              "storage",
+              "textiles",
+              "tools",
+              "other"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "color": {
+            "maxLength": 100,
+            "title": "Color",
+            "type": "string"
+          },
+          "creationTime": {
+            "description": "Unix milliseconds, set by the server",
+            "title": "Creationtime",
+            "type": "integer"
+          },
+          "description": {
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "detected": {
+            "$ref": "#/components/schemas/DetectedFields"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "isContainer": {
+            "title": "Iscontainer",
+            "type": "boolean"
+          },
+          "isPresent": {
+            "title": "Ispresent",
+            "type": "boolean"
+          },
+          "lastEditedTime": {
+            "description": "Unix milliseconds, set by the server",
+            "title": "Lasteditedtime",
+            "type": "integer"
+          },
+          "longDescription": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longdescription"
+          },
+          "material": {
+            "maxLength": 100,
+            "title": "Material",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "orientation": {
+            "enum": [
+              "horizontal",
+              "vertical",
+              "diagonal-forward",
+              "diagonal-backward",
+              "neutral"
+            ],
+            "title": "Orientation",
+            "type": "string"
+          },
+          "purchaseDate": {
+            "description": "Unix milliseconds, or -1 when unknown",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Purchasedate",
+            "type": "integer"
+          },
+          "purchaseDateInput": {
+            "enum": [
+              "unknown",
+              "date",
+              "owned-for"
+            ],
+            "title": "Purchasedateinput",
+            "type": "string"
+          },
+          "purchasePrice": {
+            "description": "US dollars. A present's price becomes 0.",
+            "title": "Purchaseprice",
+            "type": "number"
+          },
+          "size": {
+            "enum": [
+              "XS",
+              "S",
+              "M",
+              "L",
+              "XL"
+            ],
+            "title": "Size",
+            "type": "string"
+          },
+          "storedIn": {
+            "description": "The ID of the item that holds this one, or ''",
+            "maxLength": 100,
+            "title": "Storedin",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Tags",
+            "type": "array"
+          },
+          "usageFrequencyInput": {
+            "discriminator": {
+              "mapping": {
+                "never": "#/components/schemas/NeverUsage",
+                "seasonal": "#/components/schemas/SeasonalUsage",
+                "stable": "#/components/schemas/StableUsage"
+              },
+              "propertyName": "mode"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NeverUsage"
+              },
+              {
+                "$ref": "#/components/schemas/StableUsage"
+              },
+              {
+                "$ref": "#/components/schemas/SeasonalUsage"
+              }
+            ],
+            "title": "Usagefrequencyinput"
+          },
+          "volumeEstimate": {
+            "$ref": "#/components/schemas/VolumeEstimate"
+          },
+          "weight": {
+            "description": "Kilograms",
+            "title": "Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "longDescription",
+          "size",
+          "tags",
+          "color",
+          "material",
+          "purchaseDate",
+          "purchaseDateInput",
+          "purchasePrice",
+          "annualUpkeep",
+          "annualUsageFrequency",
+          "usageFrequencyInput",
+          "storedIn",
+          "isContainer",
+          "isPresent",
+          "category",
+          "weight",
+          "volumeEstimate",
+          "orientation",
+          "id",
+          "creationTime",
+          "lastEditedTime",
+          "detected"
+        ],
+        "title": "Item",
+        "type": "object"
+      },
+      "ItemInput": {
+        "additionalProperties": false,
+        "description": "An item as a client saves it.",
+        "properties": {
+          "annualUpkeep": {
+            "description": "US dollars a year, rounded to a whole number",
+            "title": "Annualupkeep",
+            "type": "number"
+          },
+          "annualUsageFrequency": {
+            "description": "Days between uses, snapped to one of the frontend's options. 0 means never.",
+            "title": "Annualusagefrequency",
+            "type": "number"
+          },
+          "category": {
+            "enum": [
+              "accessories",
+              "bags",
+              "cable",
+              "care",
+              "cleaning",
+              "clothing",
+              "electronics",
+              "footwear",
+              "furniture",
+              "hobbies",
+              "home",
+              "kitchen",
+              "mobility",
+              "paper",
+              "pets",
+              "sports",
+              "storage",
+              "textiles",
+              "tools",
+              "other"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "color": {
+            "maxLength": 100,
+            "title": "Color",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "detected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DetectedFields"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only a create uses it. Without it, the server copies the item's own fields."
+          },
+          "isContainer": {
+            "title": "Iscontainer",
+            "type": "boolean"
+          },
+          "isPresent": {
+            "title": "Ispresent",
+            "type": "boolean"
+          },
+          "longDescription": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longdescription"
+          },
+          "material": {
+            "maxLength": 100,
+            "title": "Material",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "orientation": {
+            "enum": [
+              "horizontal",
+              "vertical",
+              "diagonal-forward",
+              "diagonal-backward",
+              "neutral"
+            ],
+            "title": "Orientation",
+            "type": "string"
+          },
+          "purchaseDate": {
+            "description": "Unix milliseconds, or -1 when unknown",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Purchasedate",
+            "type": "integer"
+          },
+          "purchaseDateInput": {
+            "enum": [
+              "unknown",
+              "date",
+              "owned-for"
+            ],
+            "title": "Purchasedateinput",
+            "type": "string"
+          },
+          "purchasePrice": {
+            "description": "US dollars. A present's price becomes 0.",
+            "title": "Purchaseprice",
+            "type": "number"
+          },
+          "size": {
+            "enum": [
+              "XS",
+              "S",
+              "M",
+              "L",
+              "XL"
+            ],
+            "title": "Size",
+            "type": "string"
+          },
+          "storedIn": {
+            "description": "The ID of the item that holds this one, or ''",
+            "maxLength": 100,
+            "title": "Storedin",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Tags",
+            "type": "array"
+          },
+          "usageFrequencyInput": {
+            "discriminator": {
+              "mapping": {
+                "never": "#/components/schemas/NeverUsage",
+                "seasonal": "#/components/schemas/SeasonalUsage",
+                "stable": "#/components/schemas/StableUsage"
+              },
+              "propertyName": "mode"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NeverUsage"
+              },
+              {
+                "$ref": "#/components/schemas/StableUsage"
+              },
+              {
+                "$ref": "#/components/schemas/SeasonalUsage"
+              }
+            ],
+            "title": "Usagefrequencyinput"
+          },
+          "volumeEstimate": {
+            "$ref": "#/components/schemas/VolumeEstimate"
+          },
+          "weight": {
+            "description": "Kilograms",
+            "title": "Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "longDescription",
+          "size",
+          "tags",
+          "color",
+          "material",
+          "purchaseDate",
+          "purchaseDateInput",
+          "purchasePrice",
+          "annualUpkeep",
+          "annualUsageFrequency",
+          "usageFrequencyInput",
+          "storedIn",
+          "isContainer",
+          "isPresent",
+          "category",
+          "weight",
+          "volumeEstimate",
+          "orientation"
+        ],
+        "title": "ItemInput",
+        "type": "object"
+      },
+      "ItemListResponse": {
+        "properties": {
+          "items": {
+            "description": "Ordered by ID",
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ItemListResponse",
+        "type": "object"
+      },
+      "NeverUsage": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "const": "never",
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "NeverUsage",
+        "type": "object"
+      },
       "RecognizeResponse": {
         "properties": {
           "items": {
@@ -338,6 +912,47 @@
           "usage"
         ],
         "title": "RecognizeResponse",
+        "type": "object"
+      },
+      "SeasonalUsage": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "const": "seasonal",
+            "title": "Mode",
+            "type": "string"
+          },
+          "months": {
+            "description": "Days between uses in each month, from January. 0 means not used.",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 12,
+            "minItems": 12,
+            "title": "Months",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "months"
+        ],
+        "title": "SeasonalUsage",
+        "type": "object"
+      },
+      "StableUsage": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "const": "stable",
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "StableUsage",
         "type": "object"
       },
       "Usage": {
@@ -377,6 +992,7 @@
         "type": "object"
       },
       "VolumeEstimate": {
+        "additionalProperties": false,
         "properties": {
           "compressibility": {
             "enum": [
@@ -548,6 +1164,347 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/items": {
+      "get": {
+        "description": "The account's items.",
+        "operationId": "list_items",
+        "parameters": [
+          {
+            "description": "Must be `saccus`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `saccus`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "List Items"
+      }
+    },
+    "/api/items/{id}": {
+      "delete": {
+        "description": "Delete an item, and empty the `storedIn` of the items it held.\n\nA missing item also gets 204.",
+        "operationId": "delete_item",
+        "parameters": [
+          {
+            "description": "A UUID that the client generates",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "A UUID that the client generates",
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `saccus`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `saccus`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Delete Item"
+      },
+      "get": {
+        "description": "One item. Another account's item gets the same 404 as a missing one.",
+        "operationId": "read_item",
+        "parameters": [
+          {
+            "description": "A UUID that the client generates",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "A UUID that the client generates",
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `saccus`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `saccus`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Read Item"
+      },
+      "put": {
+        "description": "Create or replace an item. The server sets the times and normalizes the fields.\n\nA replace keeps the creation time and the detected snapshot.",
+        "operationId": "save_item",
+        "parameters": [
+          {
+            "description": "A UUID that the client generates",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "A UUID that the client generates",
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `saccus`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `saccus`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ItemInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            },
+            "description": "The item was replaced."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Item"
+                }
+              }
+            },
+            "description": "The item was created."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Save Item"
       }
     },
     "/api/recognize": {

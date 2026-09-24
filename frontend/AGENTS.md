@@ -95,6 +95,7 @@ For anything not listed here, read the code rather than old notes.
 7. `capturePreviewUtils.ts`: `getNormalizedFormValues` and `toEditingFormData`
 8. `settings/storage/storageTransfer.ts`: import and export
 9. `home/itemList/homeItemListUtils.ts`, if the field is sortable
+10. the backend, which stores the items from Stage 3a: its checklist is in `../backend/AGENTS.md`
 
 ## UI rules
 

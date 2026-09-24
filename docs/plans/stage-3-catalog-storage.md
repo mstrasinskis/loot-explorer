@@ -195,11 +195,11 @@ Times in the API are Unix milliseconds, as in the frontend today.
 - **`ItemInput`** is `Item` without `id`, `creationTime`, `lastEditedTime` and `thumbnail`, and with `detected` optional.
   - **Create:** the server sets both times. It takes `detected` from the body, or else snapshots the input, as `saveItemWithPhoto()` does.
   - **Replace:** the server keeps `creationTime` and the stored `detected`, and sets `lastEditedTime`.
-  - **Validation** returns 400 `invalid_request` for unknown fields, wrong types, unknown enum values, NaN or infinite numbers, and strings over the safety limits.
+  - **Validation** returns 400 `invalid_request` for unknown fields, wrong types, unknown enum values, NaN or infinite numbers, and strings over the safety limits. It also rejects integers that a JavaScript number cannot hold exactly, and text that Postgres cannot store: NUL characters and unpaired surrogates.
     - The models are strict: `true` is not a number, and `"5"` is not a number.
     - `category`, `size`, `orientation` and `compressibility` use the enums that `openapi.json` already publishes for recognition. `color` and `material` stay free strings, as in `db.ts`.
     - The safety limits sit far above what the form produces: 200 characters for `name`, 2,000 for `description`, 20,000 for `longDescription`, 100 for `color`, `material` and `storedIn`, and at most 50 tags of 100 characters each.
-    - Recognition clips its text to the same limits, so a recognized item can always be saved. The item API takes the shared ones from `app/recognition/constants.py`.
+    - Recognition clips its text to the same limits, so a recognized item always fits them. The item API takes the shared ones from `app/recognition/constants.py`.
   - **Normalization:** values of the right type go through the ported `normalizeItem()` (3a.6). A present's price becomes 0, `annualUsageFrequency` snaps to an option, and `storedIn` never points to the item itself.
 - **Errors:** two new codes, `unauthorized` (401) and `not_found` (404). Step 4 first moves the error model out of `app/recognition/` into `app/errors.py`, without changing `openapi.json`.
 - **Adding an item field** now also touches the backend: the ORM model and an Alembic migration, the API schema, the normalizer and its golden cases, and `npm run api:types`. `backend/AGENTS.md` gets that checklist, and the frontend checklist points to it.
@@ -325,7 +325,7 @@ Each step is pushed when it is done. A step may take more than one commit, becau
 7. Postgres foundation: dependencies, `compose.yaml`, settings, engine, Alembic and test fixtures.
 8. Accounts and authentication, `POST /api/recognize` included.
 9. Item model, migration and API, with `itemCount` in `GET /api/accounts/me`, the `not_found` code, and `PUT`, `DELETE` and `Content-Type` in CORS.
-10. Photos.
+10. Photos: the photo columns, `thumbnail` in `Item`, and the photo routes.
 11. Usage records and `GET /api/usage`.
 12. Seed data and the seed command.
 13. Frontend: API client, start screen, settings v10, Account section, and the two specs.
@@ -350,6 +350,7 @@ Each step is pushed when it is done. A step may take more than one commit, becau
 - The list returns every thumbnail inline. At 10–20 KB of base64 each, 500 items make a response of several megabytes. Pagination or a separate thumbnail endpoint can follow when a catalog grows that large.
 - An item and its photo are written by two requests. If the photo upload fails, the item exists without its photo and the UI reports the error. Saving again repairs it.
 - A crash between a commit and a file deletion leaves an orphaned file. 3b's account deletion is a natural place for a sweep.
+- Recognition passes NUL characters and unpaired surrogates in the model output through, and the item API rejects them. Such an item cannot be saved until the user edits the text. Dropping them in recognition would be a deliberate parity change.
 
 ## 3b — Backup, account management, limits
 

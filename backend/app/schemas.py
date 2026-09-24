@@ -33,13 +33,23 @@ class Usage(ApiModel):
     cost_cents: float = Field(description="US cents, rounded to six decimals")
 
 
-class DimensionsCm(ApiModel):
+class StrictApiModel(ApiModel):
+    """A model that requests send: `true` and `"5"` are not numbers, and neither NaN nor
+    infinity is allowed. Unknown fields are errors.
+
+    Strictness does not reach nested models, so they need this base too.
+    """
+
+    model_config = ConfigDict(strict=True, allow_inf_nan=False, extra="forbid")
+
+
+class DimensionsCm(StrictApiModel):
     width: float
     height: float
     depth: float
 
 
-class VolumeEstimate(ApiModel):
+class VolumeEstimate(StrictApiModel):
     dimensions_cm: DimensionsCm
     compressibility: Compressibility
     confidence: float = Field(description="From 0 to 1")

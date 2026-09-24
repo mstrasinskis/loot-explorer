@@ -1,6 +1,6 @@
 # Saccus backend
 
-The FastAPI app for Saccus. Every call to an AI provider goes through it. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moved photo recognition here from the browser. It serves a health check, token accounts and `POST /api/recognize`.
+The FastAPI app for Saccus. Every call to an AI provider goes through it. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moved photo recognition here from the browser. It serves a health check, token accounts, the item catalog and `POST /api/recognize`.
 
 ## Setup
 
@@ -60,10 +60,14 @@ Bind the server only to `127.0.0.1`. Anyone who can reach it can create an accou
 
 - `GET /api/health` returns `{"status": "ok"}`.
 - `POST /api/accounts` creates an account and returns 201 with `{"token": "saccus_…", "createdAt": …}`. The token is the account's only credential, and no other response holds it. Times are Unix milliseconds.
-- `GET /api/accounts/me` returns the account's `createdAt`.
+- `GET /api/accounts/me` returns the account's `createdAt` and `itemCount`.
+- `GET /api/items` returns `{"items": [...]}`, the account's items ordered by ID.
+- `GET /api/items/{id}` returns one item. A missing item gets 404 `not_found`, and so does another account's item.
+- `PUT /api/items/{id}` creates an item with 201, or replaces it with 200. The client generates the UUID. The server sets `creationTime` and `lastEditedTime` and normalizes the fields as the frontend does. A replace keeps the creation time and the `detected` snapshot.
+- `DELETE /api/items/{id}` returns 204, also for a missing item, and empties the `storedIn` of the items that the deleted one held.
 - `POST /api/recognize` takes a photo in the multipart field `image` and returns the detected items with the usage that OpenRouter billed.
 - Every endpoint except the health check requires the header `X-Requested-With: saccus`. Every endpoint except the health check and `POST /api/accounts` also requires the token, in an `Authorization: Bearer` header. A missing or invalid token gets 401 `unauthorized`.
-- Every error response has the shape `{"error": {"code": "...", "message": "..."}, "usage": null}`, where `usage` is set when the provider billed the request. `ERROR_STATUS` in `app/errors.py` lists the codes with their statuses. Section 1.2 of the [Stage 1 plan](../docs/plans/stage-1-backend-recognition.md) describes the recognition codes.
+- Every error response has the shape `{"error": {"code": "...", "message": "..."}, "usage": null}`, where `usage` is set when the provider billed the request. `ERROR_STATUS` in `app/errors.py` lists the codes with their statuses. Section 1.2 of the [Stage 1 plan](../docs/plans/stage-1-backend-recognition.md) describes the recognition codes, and section 3a.4 of the [Stage 3 plan](../docs/plans/stage-3-catalog-storage.md) the item model and its validation.
 
 To try recognition by hand, which calls the model and spends credits, create an account and send a photo with its token. The variable keeps the token out of the terminal and the shell history.
 

@@ -15,3 +15,4 @@ class CreateAccountResponse(ApiModel):
 
 class AccountResponse(ApiModel):
     created_at: int = Field(description="Unix milliseconds")
+    item_count: int

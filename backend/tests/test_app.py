@@ -1,17 +1,18 @@
 import httpx
+import pytest
 import respx
 from fastapi.testclient import TestClient
 
 FRONTEND_ORIGIN = "http://localhost:5173"
 
 
-def preflight(client: TestClient, origin: str) -> httpx.Response:
+def preflight(client: TestClient, origin: str, method: str = "POST") -> httpx.Response:
     return client.options(
         "/api/health",
         headers={
             "Origin": origin,
-            "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "authorization, x-requested-with",
+            "Access-Control-Request-Method": method,
+            "Access-Control-Request-Headers": "authorization, content-type, x-requested-with",
         },
     )
 
@@ -25,13 +26,16 @@ def test_health_returns_ok_without_outbound_calls(client: TestClient) -> None:
     assert response.json() == {"status": "ok"}
 
 
-def test_preflight_from_allowed_origin_succeeds(client: TestClient) -> None:
-    response = preflight(client, FRONTEND_ORIGIN)
+@pytest.mark.parametrize("method", ["GET", "POST", "PUT", "DELETE"])
+def test_preflight_from_allowed_origin_succeeds(client: TestClient, method: str) -> None:
+    response = preflight(client, FRONTEND_ORIGIN, method)
 
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == FRONTEND_ORIGIN
+    assert method in response.headers["access-control-allow-methods"]
     allowed = response.headers["access-control-allow-headers"].lower()
     assert "authorization" in allowed
+    assert "content-type" in allowed
     assert "x-requested-with" in allowed
 
 
