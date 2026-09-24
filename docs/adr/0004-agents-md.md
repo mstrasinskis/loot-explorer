@@ -1,6 +1,6 @@
 # ADR-0004: `AGENTS.md` is the single source of agent instructions
 
-**Status:** Accepted · 2026-09-23
+**Status:** Superseded by [ADR-0010](0010-agents-md-files.md) on 2026-09-24 · Accepted 2026-09-23
 
 ## Context
 

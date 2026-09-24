@@ -1,0 +1,42 @@
+# Saccus frontend
+
+The React app for Saccus: photo capture, review of recognized items, the item catalog and settings. It is a Vite single-page app built with React, TypeScript, Tailwind CSS and shadcn/ui.
+
+## Setup
+
+Node.js 20.19 or newer is required.
+
+```bash
+npm ci
+npm run dev
+```
+
+The dev server runs on http://localhost:5173 and proxies `/api` to the Saccus backend at http://127.0.0.1:8000.
+
+To call a backend on another origin, copy `.env.example` to `.env` and set `VITE_API_BASE_URL`. The backend must list the app's origin in `CORS_ALLOWED_ORIGINS`. Every `VITE_` value ends up in the public bundle, so never put a secret there.
+
+## Scripts
+
+| Script | Purpose |
+|--------|---------|
+| `npm run dev` | Vite dev server |
+| `npm run dev-host` | The same, exposed on the local network, for testing the camera on a phone. It exposes the `/api` proxy too, so use it only on a trusted network. |
+| `npm run build` | Type check with `tsc -b`, then a production build into `dist/` |
+| `npm run lint` | Biome lint and format check |
+| `npm run format` | Apply Biome formatting |
+| `npm run api:types` | Regenerate `src/api/schema.gen.ts` from `../backend/openapi.json`. It needs the whole repository. |
+| `npm run test:e2e` | Playwright tests in Chromium |
+| `npm run preview` | Serve the production build |
+
+## Data
+
+- The app starts with an account. Its start screen creates one on the backend, or opens one by its token, which is the account's only credential.
+- The item catalog, photos included, lives on the backend, which the app reaches through `/api`. The token and the settings live in `localStorage`.
+- Recognition goes through the Saccus backend. The app posts the photo to `/api/recognize` and never contacts OpenRouter itself.
+- The backend records every billed recognition request, including a failed one. Settings shows the totals.
+
+### Storage locations
+
+Items can be marked with `isContainer: true` when they represent a real storage place, such as a box, shelf, drawer, bag or case. Other items can then store the container item's UUID in `storedIn`, which keeps the relationship stable even when the container is renamed.
+
+New items default to `storedIn: ""` and `isContainer: false`. Older stored items that do not have these fields are normalized to those defaults when read.

@@ -1,0 +1,75 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from sqlalchemy import make_url
+
+from app.recognition.model_catalog import DEFAULT_RECOGNITION_MODEL, RECOGNITION_MODELS
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+ENV_FILE = BACKEND_DIR / ".env"
+
+
+class Settings(BaseSettings):
+    """Configuration from environment variables and `backend/.env`.
+
+    Environment variables win over the file. Empty values count as unset, so a
+    copy of `.env.example` falls back to the defaults below.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=ENV_FILE,
+        env_file_encoding="utf-8",
+        env_ignore_empty=True,
+        extra="ignore",
+        # A validation error never echoes a value, which could be a secret.
+        hide_input_in_errors=True,
+    )
+
+    openrouter_api_key: SecretStr | None = None
+    recognition_model: str = DEFAULT_RECOGNITION_MODEL
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    openrouter_timeout_seconds: float = Field(default=60, gt=0)
+    # The limit the browser client enforced before Stage 1 moved recognition here.
+    max_upload_bytes: int = Field(default=8 * 1024 * 1024, gt=0)
+    cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+    # The password comes from POSTGRES_PASSWORD, which Compose reads too. So the URL holds no
+    # secret and may appear in docs and errors.
+    database_url: str = "postgresql+asyncpg://saccus@127.0.0.1:5432/saccus"
+    postgres_password: SecretStr | None = None
+    photo_dir: Path = Path("data/photos")
+
+    @field_validator("recognition_model")
+    @classmethod
+    def check_known_model(cls, value: str) -> str:
+        # Fails at startup rather than on the first recognition request.
+        if value not in RECOGNITION_MODELS:
+            raise ValueError("must be a model listed in app/recognition/model_catalog.py")
+        return value
+
+    @field_validator("database_url")
+    @classmethod
+    def check_no_password(cls, value: str) -> str:
+        if make_url(value).password is not None:
+            raise ValueError("must not hold a password. Set POSTGRES_PASSWORD instead.")
+        return value
+
+    @field_validator("photo_dir")
+    @classmethod
+    def resolve_photo_dir(cls, value: Path) -> Path:
+        # Relative to backend/, wherever the server starts.
+        return value if value.is_absolute() else BACKEND_DIR / value
+
+    @field_validator("cors_allowed_origins", mode="before")
+    @classmethod
+    def split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -1,98 +1,41 @@
-# React + TypeScript + Vite
+# Saccus
 
-## Saccus Item Storage
+Saccus is a personal inventory. You photograph your belongings, AI recognizes them, and you review and save them. The app then tracks what each item costs you over time and how often you use it.
 
-Items can be marked with `isContainer: true` when they represent a real storage place, such as a box, shelf, drawer, bag, or case. Other items can then store the container item UUID in `storedIn`, which keeps the relationship stable even when the container is renamed.
+It is a non-commercial project, built primarily for its author, and also the author's course project.
 
-New items default to `storedIn: ""` and `isContainer: false`. Older stored items that do not have these fields are normalized to those defaults when read.
+## Layout
 
-## Saccus Item Usage
+| Directory | Contents |
+|-----------|----------|
+| [frontend/](frontend/) | The React app: capture, review, the item catalog and settings |
+| [backend/](backend/) | The FastAPI app. It will own every AI provider call. It serves a health check, token accounts, an item API with photos, photo recognition, and the usage statistics. |
+| [docs/](docs/) | The roadmap, stage plans, decisions (ADRs), backlog and debt register |
 
-Items track `usageHistory` as a chronological list of `[timestamp, eventType]` entries. Supported event types are:
+Each application can be installed, run and tested from a copy of its own directory.
 
-- `pause`: the item is no longer actively used, so AUF stops projecting uses.
-- `single-use`: one explicit use while the item is paused.
-- `resume`: the item is active again, so AUF resumes projecting uses.
+## Running
 
-The list defaults to `[]` for new items. Older stored items that do not have `usageHistory` are normalized to `[]` when read.
+The frontend needs Node.js 20.19 or newer. In `frontend/`:
 
-Usage history must alternate state chronologically. A `pause` cannot follow another unresolved `pause`, a `resume` cannot happen before a pause, and `single-use` entries are valid only while paused.
-
-Cost per use uses AUF for active intervals and explicit `single-use` entries while paused. The calculation floors cost-per-use ownership at one year and floors expected uses at one use, so the displayed CPU cannot exceed the total assigned cost:
-
-```text
-total assigned cost = purchase price + annual upkeep * years owned
-cost per use = total assigned cost / max(1, projected active AUF uses + paused single-use entries)
+```bash
+npm ci
+npm run dev
 ```
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The app runs on http://localhost:5173. [frontend/README.md](frontend/README.md) lists the other scripts.
 
-Currently, two official plugins are available:
+The backend needs [uv](https://docs.astral.sh/uv/) and Docker. First set up `backend/.env` with the OpenRouter key and a database password, as [backend/README.md](backend/README.md) describes. Then, in `backend/`:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+uv sync
+docker compose up -d --wait
+uv run alembic upgrade head
+uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+The Vite dev server proxies `/api` to the backend. [backend/README.md](backend/README.md) also covers the other settings, the seed catalog, backups and tests.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Documentation
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Start with the [roadmap](docs/roadmap.md). The [docs index](docs/README.md) explains how the documents fit together. Instructions for coding agents live in [AGENTS.md](AGENTS.md).

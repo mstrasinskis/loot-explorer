@@ -1,6 +1,6 @@
 # Stage 5 — Assistant chat with tools (LangChain agent)
 
-**Status:** Proposal · **Depends on:** Stage 4; D5 in the [roadmap](../roadmap.md) · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md) · **Course:** [course.md](../course.md)
+**Status:** Proposal · **Depends on:** Stage 4 · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md), [ADR-0009](../adr/0009-open-meteo-weather.md) · **Course:** [course.md](../course.md)
 
 ## Goal
 
@@ -20,7 +20,7 @@ The assistant is a LangChain tool-calling agent. The application does not use La
 - **Tools:**
   - `search_catalog` is the Stage 4 hybrid search over the whole catalog. Its arguments are the `CatalogQuery` model, so the tool call itself is the query analysis. It returns item IDs with short summaries.
   - `search_knowledge_base` is the Stage 4 knowledge-base search. It returns chunks with their document title and section.
-  - `get_weather` returns today's forecast from Open-Meteo (D5; ADR required). It takes coordinates, or a city name that Open-Meteo's geocoding resolves. No API key is needed.
+  - `get_weather` returns today's forecast from Open-Meteo ([ADR-0009](../adr/0009-open-meteo-weather.md)). It takes coordinates, rounded to two decimal places before the call, or a city name that Open-Meteo's geocoding resolves. No API key is needed.
   - Each tool catches its own timeouts and HTTP errors and returns an explicit error result, so the model cannot mistake a failure for data.
   - The course asks for at least three tools. Further tools wait until these work; see the [backlog](../backlog.md).
 - **Security:**
@@ -42,6 +42,7 @@ The assistant is a LangChain tool-calling agent. The application does not use La
 - **UI:** a chat page in the frontend (`/assistant`), linked from the hub.
   - Each answer shows its sources: cards for the cited items, which open the item, and the document and section of each cited chunk.
   - A collapsible list under each answer shows its tool calls, with their arguments, status and result summaries.
+  - Wherever weather data appears, it credits Open-Meteo, as its CC BY 4.0 licence requires.
   - While a request runs, the page shows a progress indicator. Errors appear in the chat, with a way to retry.
   - The conversation lives in the page's memory and is lost on reload ([ADR-0005](../adr/0005-langchain-without-langgraph.md)).
 - **Failure handling:**

@@ -1,0 +1,162 @@
+# Saccus backend
+
+The FastAPI app for Saccus. Every call to an AI provider goes through it. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moved photo recognition here from the browser. It serves a health check, token accounts, the item catalog with its photos, `POST /api/recognize`, and the usage statistics.
+
+## Setup
+
+You need [uv](https://docs.astral.sh/uv/) and Docker. uv installs Python 3.13, pinned in `.python-version`, if it is missing.
+
+```bash
+uv sync
+cp -n .env.example .env
+```
+
+`cp -n` never overwrites an existing `.env`. Then set `OPENROUTER_API_KEY` in `.env`, and add a database password. This command appends a random one without showing it:
+
+```bash
+printf '\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
+```
+
+The file is gitignored. Never commit it.
+
+Then start the database and apply the migrations:
+
+```bash
+docker compose up -d --wait
+uv run alembic upgrade head
+```
+
+Compose reads `POSTGRES_PASSWORD` from `.env` and runs Postgres 18 with pgvector on `127.0.0.1:5432`. The data lives in the Docker volume `saccus_db-data`. `docker compose down` stops the database and keeps the volume.
+
+## Configuration
+
+Settings come from environment variables and from `backend/.env`. Environment variables win over the file. Empty values fall back to the defaults.
+
+| Variable | Default | Notes |
+|----------|---------|-------|
+| `OPENROUTER_API_KEY` | none | Needed for recognition. The app starts without it. |
+| `RECOGNITION_MODEL` | `google/gemini-3.5-flash-lite` | OpenRouter model ID for recognition. It must be listed in `app/recognition/model_catalog.py`, or the app does not start. |
+| `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | |
+| `OPENROUTER_TIMEOUT_SECONDS` | `60` | |
+| `MAX_UPLOAD_BYTES` | `8388608` | Largest accepted photo, 8 MiB |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated browser origins allowed to call the API |
+| `DATABASE_URL` | `postgresql+asyncpg://saccus@127.0.0.1:5432/saccus` | Without a password. The app rejects a URL that holds one. |
+| `POSTGRES_PASSWORD` | none | The database password, which Compose reads too. The app does not start without it. |
+| `PHOTO_DIR` | `data/photos` | Folder for item photos, relative to `backend/`. `data/` is gitignored. |
+
+## Running
+
+```bash
+uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
+```
+
+`http://127.0.0.1:8000/api/health` returns `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API. In development, the frontend's Vite server proxies `/api` to this address. The app never migrates the database on startup, so run `uv run alembic upgrade head` after pulling new migrations.
+
+Bind the server only to `127.0.0.1`. Anyone who can reach it can create an account and spend the OpenRouter credits, until Stage 3b adds limits per account.
+
+## API
+
+`openapi.json` is the API contract. While the server runs, `http://127.0.0.1:8000/docs` shows it.
+
+- `GET /api/health` returns `{"status": "ok"}`.
+- `POST /api/accounts` creates an account and returns 201 with `{"token": "saccus_…", "createdAt": …}`. The token is the account's only credential, and no other response holds it. Times are Unix milliseconds.
+- `GET /api/accounts/me` returns the account's `createdAt` and `itemCount`.
+- `GET /api/items` returns `{"items": [...]}`, the account's items ordered by ID. An item's `thumbnail` is a JPEG data URL, or `null` without a photo.
+- `GET /api/items/{id}` returns one item. A missing item gets 404 `not_found`, and so does another account's item.
+- `PUT /api/items/{id}` creates an item with 201, or replaces it with 200. The client generates the UUID. The server sets `creationTime` and `lastEditedTime` and normalizes the fields as the frontend does. A replace keeps the creation time and the `detected` snapshot.
+- `DELETE /api/items/{id}` returns 204, also for a missing item. It deletes the item's photo too, and empties the `storedIn` of the items that the deleted one held.
+- `PUT /api/items/{id}/photo` takes a photo in the multipart field `image` and stores it as uploaded. It returns the item with a new `thumbnail`, which fits into 256 × 256 pixels. The item must exist. A photo over 25 megapixels gets 413 `image_too_large`, and one that cannot be decoded gets 415 `unsupported_image`.
+- `GET /api/items/{id}/photo` returns the photo with its MIME type. An item without a photo gets 404.
+- `POST /api/recognize` takes a photo in the multipart field `image` and returns the detected items with the usage that OpenRouter billed. Each request that OpenRouter billed is recorded, failed ones included.
+- `GET /api/usage` returns the account's `requestCount`, `totalTokens` and `totalCents` over the recorded requests, with the times of the first and the last, `firstRequestAt` and `lastRequestAt`. Both times are `null` while there are no records.
+- Every endpoint except the health check requires the header `X-Requested-With: saccus`. Every endpoint except the health check and `POST /api/accounts` also requires the token, in an `Authorization: Bearer` header. A missing or invalid token gets 401 `unauthorized`.
+- Every error response has the shape `{"error": {"code": "...", "message": "..."}, "usage": null}`, where `usage` is set when the provider billed the request. `ERROR_STATUS` in `app/errors.py` lists the codes with their statuses. Section 1.2 of the [Stage 1 plan](../docs/plans/stage-1-backend-recognition.md) describes the recognition codes, and section 3a.4 of the [Stage 3 plan](../docs/plans/stage-3-catalog-storage.md) the item model and its validation.
+
+To try recognition by hand, which calls the model and spends credits, create an account and send a photo with its token. The variable keeps the token out of the terminal and the shell history.
+
+```bash
+SACCUS_TOKEN=$(curl -s -X POST -H 'X-Requested-With: saccus' http://127.0.0.1:8000/api/accounts | uv run python -c 'import json, sys; print(json.load(sys.stdin)["token"])')
+curl -H 'X-Requested-With: saccus' -H "Authorization: Bearer $SACCUS_TOKEN" -F image=@../frontend/tests/assets/demo-small-stuff-01.jpg http://127.0.0.1:8000/api/recognize
+```
+
+After changing the API, rewrite the contract and commit it. A test fails while the committed file is stale.
+
+```bash
+uv run python -m app.openapi_export
+```
+
+## Database
+
+The ORM models live in `app/models.py`, on `Base` from `app/db.py`. After changing one, generate a migration, and review it before committing:
+
+```bash
+uv run alembic revision --autogenerate -m "Add the items table"
+```
+
+A test fails while a model has no migration.
+
+The seed catalog in [seed/](seed/) holds 56 synthetic items, 8 of them with photos. This command loads it into a new account, and prints the account's token to stdout and nothing else there. Each run creates another account. The variable keeps the token out of the terminal and the shell history.
+
+```bash
+SACCUS_TOKEN=$(uv run python -m app.seed)
+curl -H 'X-Requested-With: saccus' -H "Authorization: Bearer $SACCUS_TOKEN" http://127.0.0.1:8000/api/accounts/me
+```
+
+Until Stage 3b adds an export, a backup is a database dump plus a copy of the photos. Stop the backend first, so that the two match. An item deleted between them would keep its row in the dump but lose its photo in the archive.
+
+```bash
+docker compose exec -T db pg_dump --username=saccus --format=custom saccus > saccus.dump
+tar -czf photos.tar.gz data/photos
+```
+
+To restore them into a new, empty database, skip the migrations, because the dump holds the schema:
+
+```bash
+docker compose up -d --wait
+docker compose exec -T db pg_restore --username=saccus --dbname=saccus < saccus.dump
+tar -xzf photos.tar.gz
+```
+
+`docker compose down --volumes` deletes the database, so take a backup first.
+
+## Logs
+
+The server logs one JSON line per request, with a request ID that the response also returns in the `X-Request-ID` header. A recognition request adds the model, the image size, the upstream status, the token counts, the cost, the output length and the error code. The log never holds the API key, an account token or ID, the image or the model output. As a second line of defense, a filter on the app's and uvicorn's log handlers, the access log included, replaces anything that looks like a token with `saccus_<redacted>`.
+
+## Recognition eval
+
+The [Stage 2](../docs/plans/stage-2-recognition-eval.md) eval sends the photos in `evals/recognition/images/` to the given models and scores the answers against the ground truth in `evals/recognition/cases/`. It uses the key in `.env` and spends credits.
+
+```bash
+uv run python -m evals.recognition.run --models <id,id,...> --runs 3 --max-cost-usd 2
+```
+
+- `--models` takes IDs from `app/recognition/model_catalog.py`. `--runs` is the number of runs per photo and model, 3 by default.
+- Each call gets the app's timeout, `OPENROUTER_TIMEOUT_SECONDS`, and the summary records it. Setting it for the command gives slow models longer: `OPENROUTER_TIMEOUT_SECONDS=90 uv run python -m evals.recognition.run ...`.
+- The calls run one at a time. Once the spend reaches `--max-cost-usd`, no further call starts.
+- A call that reports no usage, such as a timeout, counts as free. But OpenRouter bills a timed-out call in full, because it does not cancel a request that does not stream. So the costs in the summary leave out the timeouts, and the real spend can pass the cap by one call plus the timeouts. OpenRouter's Activity page shows the real spend.
+- The console shows the outcome, latency and cost of each call, never the model output.
+- The results go to `evals/recognition/results/<date>-<prompt hash>/`: `summary.md` with the comparison table, and `metrics.json` with the metrics and every run, including the items each model returned. Commit both.
+- The eval never overwrites a results folder. Another run of the same prompt on the same day goes to a folder ending in `-2`, then `-3`.
+
+Then the description judge scores the descriptions of the matched items against the golden descriptions in the cases. It asks Jev, `typesafe/jev-1.13`, on OpenRouter's Decisions API, with the same key, so it spends credits too.
+
+```bash
+uv run python -m evals.recognition.judge evals/recognition/results/<folder>
+```
+
+- It sends eight requests at a time. A failed item is recorded with its error, and the others go on.
+- The console shows the score of each item and the total cost, never the descriptions.
+- It writes `descriptions.md` with the scores per model, and `descriptions.json` with the score of every item, into the results folder. Commit both. It never overwrites them.
+
+The plan defines the metrics and the judge's questions.
+
+## Tests and checks
+
+```bash
+uv run pytest
+uv run ruff check
+uv run ruff format --check
+```
+
+The tests need Docker. They start a throwaway Postgres from the image in `compose.yaml`, and testcontainers removes it afterwards. The first run pulls that image and testcontainers' own `testcontainers/ryuk`. Otherwise the tests never reach the network, and they never read `.env`.

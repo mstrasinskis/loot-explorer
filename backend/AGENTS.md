@@ -1,0 +1,124 @@
+# AGENTS.md — backend
+
+Rules for the FastAPI app in `backend/`. The [root AGENTS.md](../AGENTS.md) holds the rules for the whole repository, and this file never repeats them.
+
+## Commands
+
+Run these in `backend/`.
+
+```bash
+uv sync                  # install dependencies into .venv
+docker compose up -d --wait           # start the local database
+uv run alembic upgrade head           # apply the migrations
+uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
+uv run pytest            # all tests, offline, with Docker
+uv run pytest tests/test_config.py -k cors   # one file or test
+uv run ruff check        # lint
+uv run ruff format       # format; add --check to verify only
+uv run python -m app.openapi_export   # rewrite openapi.json after an API change
+uv run python -m app.seed             # a new account with the seed catalog; prints its token
+uv run alembic revision --autogenerate -m "Add the items table"   # after a model change
+```
+
+## Stack
+
+- Python 3.13, managed with uv. `uv.lock` is committed.
+- FastAPI on Starlette, served by uvicorn
+- pydantic-settings for configuration
+- httpx for outbound HTTP
+- Pillow for decoding photo uploads and making thumbnails
+- **Database:** Postgres 18 with pgvector, run by Docker Compose from `compose.yaml`. SQLAlchemy 2 async with asyncpg, and Alembic for the migrations.
+- **Tests:** pytest, with respx mocking httpx. testcontainers starts a throwaway Postgres, and anyio's plugin runs the async tests.
+- **Lint and format:** Ruff, configured in `pyproject.toml`
+- **Eval judge:** deepeval, a dev dependency, for the description judge of the recognition eval
+
+## Code map
+
+- `app/main.py`: `create_app()`, the application factory, with CORS, the error handlers, the request log, the routes, and the OpenAPI schema without FastAPI's default 422. uvicorn calls it through `--factory`. There is no module-level app, so imports have no side effects.
+- `app/responses.py`: `AsciiJSONResponse`, JSON with every non-ASCII character escaped.
+- `app/errors.py`: `ApiError`, the error codes with their HTTP statuses, the error body, and `error_responses()`, which documents the codes a route returns in its OpenAPI entry.
+- `app/schemas.py`: `ApiModel`, the base of the API models, with camelCase JSON keys, and `StrictApiModel`, its strict variant for request bodies. Also the shared models `Usage` and `VolumeEstimate`, and `unix_ms()`, because the API's times are Unix milliseconds.
+- `app/dependencies.py`: `require_client_header`, the `X-Requested-With` check, and `current_account` with its `CurrentAccount` annotation, the account whose `Authorization: Bearer` token the request carries. `bearer_token` declares the scheme in `openapi.json`. `usage_recorder`, with its `UsageRecorder` annotation, records what the provider billed for a request of the account. A record that cannot be written adds `usage_record_error` to the request log line, and the request still succeeds.
+- `app/uploads.py`: `ImageUpload`, the multipart parameter of an image, `read_image()`, the checks that every image upload gets, and `detect_image_type()`, which reads an upload's magic bytes.
+- `app/openapi_export.py`: writes `openapi.json`, the committed API contract that the frontend generates its types from.
+- `app/config.py`: `Settings`, read from the environment and `backend/.env`.
+- `app/db.py`: `Base`, the base of the ORM models, which maps `str` to `text` and `float` to `double precision`, `create_engine()`, which adds `POSTGRES_PASSWORD` to `DATABASE_URL` and keeps query parameters out of its errors, and `get_session()`, the request's session, with its `SessionDep` annotation. The lifespan in `app/main.py` creates the engine.
+- `app/models.py`: the ORM models, one per table. `migrations/env.py` imports it, so Alembic sees them all.
+- `app/accounts/`: token accounts, from Stage 3a.
+  - `tokens.py`: making and hashing tokens, and `RedactTokens`, the log filter that `create_app()` adds to the app's and uvicorn's handlers
+  - `service.py`: `create_account()` and `find_account()`
+  - `schemas.py` and `router.py`: `POST /api/accounts` and `GET /api/accounts/me`
+- `app/recognition/`: photo recognition, ported from the TypeScript code in `frontend/`.
+  - `constants.py`: the enums, their defaults and the text limits
+  - `prompt.py` and `output_schema.py`: the prompt and the JSON schema that the model gets
+  - `validation.py`: `parse_recognition_response()`, which checks and normalizes the model output and drops bad items
+  - `js_compat.py`: JavaScript's whitespace, numbers, `Math.round()` and `JSON.parse()`, which parity needs
+  - `model_catalog.py`: the known models, and whether each accepts `temperature`. `RECOGNITION_MODEL` must be one of them.
+  - `schemas.py`: the response models of `POST /api/recognize`
+  - `service.py`: `recognize_image()`, the OpenRouter call, with usage and the error mapping
+  - `router.py`: `POST /api/recognize`
+- `app/catalog/`: the item catalog, from Stage 3a.
+  - `normalization.py`: `normalize_item()` and `create_detected_snapshot()`, ported from `../frontend/src/itemStore.ts` with the domain normalizers they call
+  - `schemas.py`: `ItemInput` and `Item`, with the text limits and `StorableText`. `Item.thumbnail` turns the stored JPEG into a data URL.
+  - `photos.py`: thumbnails, and every operation on the photo files in `PHOTO_DIR`
+  - `service.py`: the queries, each filtered by the account. `save_item()` normalizes an item and upserts it. `save_photo()` and `delete_item()` order the file operations around the commit, so a row never names a missing file.
+  - `router.py`: `GET /api/items`, `GET`, `PUT` and `DELETE` on `/api/items/{id}`, and `GET` and `PUT` on `/api/items/{id}/photo`
+- `app/usage/`: the usage records, from Stage 3a. `POST /api/recognize` records each request that the provider billed.
+  - `service.py`: `record_usage()` and `summarize_usage()`, each for one account
+  - `schemas.py` and `router.py`: `GET /api/usage`
+- `migrations/`: the Alembic migrations. `env.py` takes the URL from `Settings`, or the connection that the tests pass. `alembic.ini` runs Ruff on each new migration.
+- `compose.yaml`: the local database, with the pinned image that the tests start too.
+- `tests/conftest.py`: the fixtures, including `make_settings` and `client`. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
+  - `api` is an httpx client for the app on the test database, and `create_account()` and `bearer()` give a test its token. The app's sessions come from `joined_session()`, which a test can use too.
+  - `client` and `without_accounts()` let requests in without a token and record no usage, for the routes that store nothing else, so their tests need no database.
+- `tests/test_accounts.py`: accounts, the token check on every route, and the log filter.
+- `tests/test_items.py`: the item routes, with validation, normalization, and isolation between accounts.
+- `tests/test_photos.py`: the photo routes, with the files on disk, the upload checks, and failed writes and commits.
+- `tests/test_usage.py`: the records that recognition writes, the totals of `GET /api/usage`, and a record that cannot be written.
+- `tests/golden.py`: `load_golden()`, which reads a golden fixture.
+- `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
+- `tests/items.py`: `ITEM`, a valid item body, and helpers for the item requests.
+- `tests/fixtures/golden/`: the outputs of the TypeScript recognition code and item normalizers, which the parity tests compare against. Its README describes the formats and how to regenerate `normalization_cases.json`. Never edit these files by hand, except for the `backend` annotations that the README describes.
+- `seed/`: the seed catalog, synthetic items and a few photos for a demo account and the evals. Its README holds the format and the rules. Never change an existing item ID, because the evals refer to them. `tests/test_seed_data.py` checks the data.
+- `app/seed.py`: the command `uv run python -m app.seed`. `load_seed()` creates an account and loads the seed into it through the service functions of the item API. The token goes only to stdout. `tests/test_seed.py` loads the seed into the test database.
+- `evals/recognition/`: the Stage 2 recognition eval. `images/` and `cases/` hold the photos and their ground truth, golden descriptions included, `scoring.py` the matching and the metrics, `run.py` the command, and `judge.py` the description judge. `results/` holds the committed results of the author's runs. `tests/test_eval_recognition.py` and `tests/test_eval_judge.py` test them offline.
+
+## Rules
+
+- **Configuration:** read settings only through `Settings`. Never read `os.environ` directly.
+- **Local only:** bind the server to `127.0.0.1`. Anyone who reaches the API can create an account and spend the OpenRouter credits, until Stage 3b adds limits per account.
+- **Authentication:** every route except `POST /api/accounts` and the health check depends on `current_account`, through a `CurrentAccount` parameter or in `dependencies`.
+  - List `require_client_header` first in the route's `dependencies`, so the client header is checked before the token.
+  - `tests/test_accounts.py` collects the routes from the app, and fails for any route that answers without a valid token.
+- **Tests:**
+  - Build the app with `create_app()` and settings from the `make_settings` fixture. Never construct `Settings` without `_env_file`, because that reads the real `backend/.env`.
+  - Tests never reach the network. Mock every outbound request with respx, and use the dummy key from `conftest.py`.
+- **Recognition parity:** the port keeps the TypeScript behavior, quirks included, and `tests/test_recognition_parity.py` pins it. The one deliberate change so far: validation drops a bad item instead of failing the whole response.
+  - Never fix a quirk in passing. A deliberate change is its own commit, and it lists the golden cases it changes in the test, because the fixtures are never edited.
+  - On model output, use the `js_compat.py` helpers instead of `str.strip()`, `\s` or `json.loads()`.
+- **Normalization parity:** `app/catalog/normalization.py` returns what the TypeScript normalizers return, and `tests/test_normalization_parity.py` pins it to `normalization_cases.json`.
+  - Unlike the recognition fixtures, this file is regenerated, because the frontend keeps normalizing on read. Run `node scripts/exportNormalizationGolden.mjs` in `../frontend/`.
+  - A change to a normalizer on either side updates the other side and the fixture in the same commit.
+  - Use the `js_compat.py` helpers instead of `str.strip()`, `round()`, or a number check that accepts `bool`.
+- **API contract:** after changing a route or an API model, run `uv run python -m app.openapi_export` and commit `openapi.json` with the change. `tests/test_openapi.py` fails while the file is stale. Then run `npm run api:types` in `../frontend/`, and commit the regenerated types in the same change.
+- **Request bodies:** a JSON body's model extends `StrictApiModel`, and so does every model nested in it, because strictness does not reach nested models. Text that the database stores uses `StorableText`, because Postgres cannot store NUL characters or unpaired surrogates.
+- **Errors:** raise `ApiError` with a code from `ErrorCode` in `app/errors.py`, so the response has the `{error: {code, message}, usage}` shape. A new code needs its status in `ERROR_STATUS`. A route lists every code it returns in `error_responses()`. A failed validation returns 400 `invalid_request`, never FastAPI's 422. `message` is for developers and must hold no secret: redact anything that comes from upstream.
+- **Logging:** add fields to the request log line through `request.state.log_fields`. Never log the API key, the `Authorization` header, an account token or ID, image bytes or base64 data, or the model output. Log the output's length instead. The token filter is the second line of defense, not a reason to log a token.
+  - A photo's path holds the account ID, and the server logs the message of an unhandled exception. File operations therefore go through `app/catalog/photos.py`, which raises file errors again without the path.
+- **Database:**
+  - Tests run against a real Postgres container, never SQLite. A test that needs the database is async, with `pytest.mark.anyio`, and creates its accounts through the API with `create_account()`.
+  - A model change needs a migration in the same commit. Review what `--autogenerate` writes. `tests/test_db.py` runs `alembic check`, which fails while a model has no migration.
+  - Async sessions cannot lazy-load. Load what a query needs explicitly.
+- **Adding an item field** follows the checklist in `../frontend/AGENTS.md`, and on this side:
+  1. `Item` in `app/models.py`, and a migration
+  2. `ItemFields` in `app/catalog/schemas.py`, and `DetectedFields` if the field is AI-detected. The column must have the field's name, because `save_item()` maps the fields to the columns by name.
+  3. `app/catalog/normalization.py`, with `DETECTED_FIELDS`, and the regenerated golden cases
+  4. the items in `seed/items.json`, if the field is required
+  5. `openapi.json`, and the frontend types from `npm run api:types`
+- **From Stage 4:** search and the assistant use LangChain, with `ChatOpenRouter` as the chat model ([ADR-0005](../docs/adr/0005-langchain-without-langgraph.md)).
+  - Never import `langgraph`. LangChain's agents run on it internally, and that is fine. Graphs, interrupts and checkpointers are out of scope.
+  - Recognition stays a direct `httpx` call.
+  - LangSmith tracing stays off.
+- **Recognition eval:** never run `python -m evals.recognition.run` or `python -m evals.recognition.judge`. Both spend OpenRouter credits, and only the author starts them. Never edit their results.
+  - Import deepeval only in `judge.py`, after the lines that turn off its `.env` loading and telemetry. Without them, it copies `.env`, key included, into the environment. Its pytest plugin stays off in `pyproject.toml`.
+- **Naming:** snake_case for modules, functions and variables, PascalCase for classes, SCREAMING_SNAKE_CASE for module-level constants.

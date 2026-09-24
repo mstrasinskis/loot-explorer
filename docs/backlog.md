@@ -1,18 +1,28 @@
 # Backlog
 
-This file holds work that is not scheduled into any stage. When an entry moves into a stage plan, delete it here. Paths refer to the current layout. After Stage 1 they sit under `frontend/`.
+This file holds work that is not scheduled into any stage. When an entry moves into a stage plan, delete it here. Paths are relative to the repository root.
 
 ## Features
 
 ### Manual item entry
 
 - **Why:** the PRD lists it as MVP item 3. Photo capture is currently the only way to add an item, and some belongings cannot practically be photographed.
-- **History:** commit `d17e7df` added a manual form and route. Commit `61bd2fb` removed it, and the "+" button went straight to capture. The form, `src/features/inventory/AddItemForm.tsx`, is still in the tree but nothing uses it. It builds a blank `PendingItem` and renders `NewItemCard`, so it may be a starting point after it is checked against the current editor.
+- **History:** commit `d17e7df` added a manual form and route. Commit `61bd2fb` removed it, and the "+" button went straight to capture. The form, `frontend/src/features/inventory/AddItemForm.tsx`, is still in the tree but nothing uses it. It builds a blank `PendingItem` and renders `NewItemCard`, so it may be a starting point after it is checked against the current editor.
 - **Writing items:**
   - Before Stage 3, save through `saveItemWithPhoto()`. An empty photo string is supported and simply stores no photo.
   - After Stage 3, save through the catalog API.
 - **Open question:** `saveItemWithPhoto()` falls back to `createDetectedSnapshot(item)` when a new item has no `detected` value. For a manual item that would record the user's own values as "AI-detected". Decide whether manual items get no snapshot at all.
 - **Tests:** when a plan schedules this work, it should allow a Playwright spec for the flow. The removed coverage from `d4b01ae` is a reference.
+
+### Recognize one item again
+
+- **Why:** the author suggested it on 2026-09-24. The [Stage 2](plans/stage-2-recognition-eval.md#decision-rule-and-candidates) model choice rests on the boxes, because they are the slowest thing to fix by hand. When an item's name or description comes out poorly, the user could ask to recognize that one item again and keep its box.
+- **Where to start:** decide what the model gets, such as the crop of the item's box. The Stage 2 eval measures only whole photos, so this needs its own check.
+
+### Edit conflicts between devices
+
+- **Why:** from Stage 3a, two devices that edit the same item overwrite each other, and the last save wins without a warning ([Known limits](plans/stage-3-catalog-storage.md#known-limits) of Stage 3).
+- **Where to start:** a version check on `PUT /api/items/{id}`, such as `If-Match` with the `lastEditedTime` that the client last read, and 409 when it differs. The UI then needs a way to show the conflict and let the user choose.
 
 ### Account recovery
 
@@ -41,23 +51,14 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 - **Why not now:** good quality needs a multilingual embedding model, a full-text configuration per language, the knowledge base in each language or cross-lingual retrieval, and eval queries in each language.
 - **Where to start:** revisit D4. Add queries in the new language to the Stage 4 eval before changing anything else.
 
-## Recognition (after Stage 1 parity)
-
-- **Tag count is checked before deduplication.** In `validation.ts` (and in the Python port) the 2–5 tag rule is checked before duplicates are removed, so an item can end up with a single tag. Either deduplicate first and then check the count, or loosen the lower bound. Update the golden validation cases in the same commit.
-- **One invalid item fails the whole response.** Consider dropping invalid items and reporting how many were dropped. Stage 2's schema-valid rate shows how often this happens.
-
-## Tests
-
-- **Stale Playwright helpers.** `tests/utils/` has no spec that uses it, and `db-utils.ts` still types the removed `owner` and `usageHistory` fields. When the Stage 1 spec is written, keep only the helpers it needs, update them, and delete the rest.
-
 ## Dead code and cleanup
 
-- `useCounterStore` in `src/store.ts` is unused example code.
-- `AddItemForm.tsx`: reuse it or delete it once the manual-entry decision is made.
-- `recharts` is used only by `src/components/ui/chart.tsx`, which nothing imports. Remove both. Deleting an unused generated shadcn component is allowed. Editing one is not.
-- `src/assets/hero.png` and `src/assets/vite.svg` are Vite template leftovers that nothing references.
-- There are two `cn` helpers. `src/lib/utils.ts` is the shadcn alias and has 29 importers. `src/utils/cn.ts` has 3. Switch those three to `@/lib/utils` and delete `src/utils/cn.ts`.
-- The `<title>` in `index.html` is still `saccus-app`.
+- `useCounterStore` in `frontend/src/store.ts` is unused example code.
+- `frontend/src/features/inventory/AddItemForm.tsx`: reuse it or delete it once the manual-entry decision is made.
+- `recharts` is used only by `frontend/src/components/ui/chart.tsx`, which nothing imports. Remove both. Deleting an unused generated shadcn component is allowed. Editing one is not.
+- `frontend/src/assets/hero.png` and `frontend/src/assets/vite.svg` are Vite template leftovers that nothing references.
+- There are two `cn` helpers. `frontend/src/lib/utils.ts` is the shadcn alias and has 29 importers. `frontend/src/utils/cn.ts` has 3. Switch those three to `@/lib/utils` and delete `frontend/src/utils/cn.ts`.
+- The `<title>` in `frontend/index.html` is still `saccus-app`.
 
 ## Deployment
 

@@ -1,0 +1,2 @@
+# A parity test compares the golden prompt.txt byte for byte, so git must not convert line endings there.
+tests/fixtures/golden/** -text

@@ -1,6 +1,6 @@
 # Stage 4 — Hybrid search, knowledge base and duplicate check (LangChain)
 
-**Status:** Proposal · **Depends on:** Stage 3a; D4 in the [roadmap](../roadmap.md) · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md), [ADR-0007](../adr/0007-postgres-pgvector.md) · **Course:** [course.md](../course.md)
+**Status:** Proposal · **Depends on:** Stage 3a; D6 in the [roadmap](../roadmap.md) · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md), [ADR-0007](../adr/0007-postgres-pgvector.md) · **Course:** [course.md](../course.md)
 
 ## Goal
 
@@ -34,7 +34,7 @@ Finally, the stage moves the capture screen's duplicate check onto the item embe
    - A backfill CLI re-embeds missing and stale entries, or everything on request.
    - Every index entry carries the account ID, and every search filters by it.
    - **Storage** ([ADR-0007](../adr/0007-postgres-pgvector.md)): a Postgres table with a pgvector column, next to `items`.
-     - This stage's migration runs `CREATE EXTENSION IF NOT EXISTS` for `vector` and `pg_trgm`, and creates the table. The column is `vector(n)`, with n from the D4 model.
+     - This stage's migration runs `CREATE EXTENSION IF NOT EXISTS` for `vector` and `pg_trgm`, and creates the table. The column is `vector(n)`, with n from the embedding model (item 7).
      - Search is exact, with no approximate index, until measurements say otherwise. An HNSW index would need iterative scans, because pgvector applies filters after the index scan.
 4. **Hybrid catalog search:**
    - **Query analysis** comes first. A Pydantic model, `CatalogQuery`, describes a search:
@@ -74,7 +74,7 @@ Finally, the stage moves the capture screen's duplicate check onto the item embe
      - Tests use a small fixture library and fake embeddings.
    - **Search:** `PGVectorStore` with `HybridSearchConfig`, which fuses full-text and vector search with Reciprocal Rank Fusion. Each result carries its document title and section, so answers can cite them.
 6. **Duplicate check at capture:**
-   - **Today:** the capture review compares each recognized item with every stored item, in the browser, using `calculateItemSameness()` in `src/utils/itemSameness.ts`.
+   - **Today:** the capture review compares each recognized item with every stored item, in the browser, using `calculateItemSameness()` in `frontend/src/utils/itemSameness.ts`.
      - The score is a weighted word overlap on name, tags and description, plus comparisons of material, size and weight. The threshold is fixed at 0.65.
      - It misses paraphrases, synonyms and other languages, and it needs the whole catalog in the browser.
    - **Replacement:** the backend embeds each recognized item with the item 2 template and searches the account's catalog.
@@ -87,8 +87,10 @@ Finally, the stage moves the capture screen's duplicate check onto the item embe
      - Two identical black T-shirts look like duplicates, so the UI warns and the user decides.
      - Nothing is merged or blocked automatically.
 7. **LangChain setup** ([ADR-0005](../adr/0005-langchain-without-langgraph.md)):
-   - **Chat model:** `ChatOpenRouter` from `langchain-openrouter`, set by one backend setting (`CHAT_MODEL`). As with recognition, no request can choose a model.
-   - **Embeddings:** `langchain-openrouter` 0.2.9 provides only a chat model. If D4 picks OpenRouter embeddings, first try `OpenAIEmbeddings` from `langchain-openai` against OpenRouter's endpoint. If that does not work, write a small `Embeddings` class.
+   - **Chat model:** `ChatOpenRouter` from `langchain-openrouter`, set by one backend setting (`CHAT_MODEL`). As with recognition, no request can choose a model. The model is D6 in the [roadmap](../roadmap.md).
+   - **Embeddings:** `voyageai/voyage-4-lite` through OpenRouter, set by `EMBEDDING_MODEL`. It is a provisional choice (D4), listed in [debt.md](../debt.md).
+     - The model's default dimension, confirmed by the first call, fixes n.
+     - `langchain-openrouter` 0.2.9 provides only a chat model. First try `OpenAIEmbeddings` from `langchain-openai` against OpenRouter's endpoint, with `check_embedding_ctx_length=False`, so that it sends text rather than OpenAI token IDs. If that does not work, write a small `Embeddings` class.
    - **Usage:** record tokens and cost for every model call. `ChatOpenRouter` puts OpenRouter's reported cost in `response_metadata["cost"]`.
    - **Guardrails:**
      - A Ruff `banned-api` rule forbids importing `langgraph`. Add it together with the first LangChain dependency.
@@ -100,7 +102,7 @@ Finally, the stage moves the capture screen's duplicate check onto the item embe
    - A search bar on `/inventory`. Results open the item cards.
    - The capture review keeps its "Similar Items Detected" warning, now fed by the API.
      - It asks again, debounced, when the user edits a field the template uses.
-     - Delete `src/utils/itemSameness.ts`. Its `findSimilarItemGroups()` has no callers today.
+     - Delete `frontend/src/utils/itemSameness.ts`. Its `findSimilarItemGroups()` has no callers today.
    - The knowledge base has no endpoint. The Stage 5 assistant is its only user, and the eval calls its retriever directly.
 
 ## Acceptance criteria

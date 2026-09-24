@@ -1,0 +1,10 @@
+{
+  "method": "POST",
+  "url": "https://openrouter.ai/api/v1/chat/completions",
+  "headers": {
+    "accept": "application/json",
+    "content-type": "application/json",
+    "x-openrouter-title": "Saccus",
+    "authorization": "Bearer <api key>"
+  }
+}

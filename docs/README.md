@@ -6,10 +6,11 @@
 | [plans/](plans/) | One implementation plan per stage | Before and during that stage |
 | [adr/](adr/) | Architecture Decision Records | A decision with lasting consequences is made |
 | [backlog.md](backlog.md) | Work not scheduled into any stage | Any time |
+| [debt.md](debt.md) | Provisional decisions and known gaps, with what each one blocks | A decision is taken provisionally, a gap is accepted, or an entry is resolved |
 | [course.md](course.md) | Course requirements, where the plan covers them, deliberate deviations | A sprint's requirements arrive or change |
 | [prd.md](prd.md) | Original product requirements (partly superseded; see the notes inside) | Rarely |
 
-Agent instructions live in [`AGENTS.md`](../AGENTS.md) at the repository root.
+Agent instructions live in `AGENTS.md` files, starting with [the one at the repository root](../AGENTS.md) ([ADR-0010](adr/0010-agents-md-files.md)).
 
 ## Conventions
 

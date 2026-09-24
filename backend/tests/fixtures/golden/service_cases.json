@@ -1,0 +1,1728 @@
+[
+  {
+    "name": "success",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 2270,
+        "totalCents": 0.0321
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200}
+  },
+  {
+    "name": "success_json_fence",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "```json\n{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}\n```",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 2270,
+        "totalCents": 0.0321
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200}
+  },
+  {
+    "name": "success_bare_fence",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "```\n{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}\n```",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 2270,
+        "totalCents": 0.0321
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200}
+  },
+  {
+    "name": "success_fence_marker_inside_a_string",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas ```json tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 2270,
+        "totalCents": 0.0321
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200}
+  },
+  {
+    "name": "success_surrounding_bom_and_unicode_whitespace",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "\ufeff \n{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}\n\u00a0\u3000",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 2270,
+        "totalCents": 0.0321
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200}
+  },
+  {
+    "name": "success_content_parts",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag"
+                },
+                {
+                  "type": "text",
+                  "text": " with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}"
+                }
+              ],
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 2270,
+        "totalCents": 0.0321
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200}
+  },
+  {
+    "name": "success_content_parts_skip_non_text",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}"
+                },
+                {"type":"image_url","image_url":{"url":"https://example.com/photo.png"}}
+              ],
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 2270,
+        "totalCents": 0.0321
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200}
+  },
+  {
+    "name": "success_empty_refusal",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}",
+              "refusal": ""
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 2270,
+        "totalCents": 0.0321
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200}
+  },
+  {
+    "name": "success_without_usage",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}",
+              "refusal": null
+            }
+          }
+        ]
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 0,
+        "totalCents": 0
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200,"usage":null}
+  },
+  {
+    "name": "success_null_cost",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {"prompt_tokens":1850,"completion_tokens":420,"total_tokens":2270,"cost":null}
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 2270,
+        "totalCents": 0
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200}
+  },
+  {
+    "name": "cost_rounding_2_5e_8",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {"prompt_tokens":1850,"completion_tokens":420,"total_tokens":2270,"cost":2.5e-8}
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 2270,
+        "totalCents": 0.000003
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200}
+  },
+  {
+    "name": "cost_rounding_5e_9",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {"prompt_tokens":1850,"completion_tokens":420,"total_tokens":2270,"cost":5e-9}
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 2270,
+        "totalCents": 0.000001
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200}
+  },
+  {
+    "name": "cost_rounding_1_25e_8",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 1.25e-8
+        }
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 2270,
+        "totalCents": 0.000001
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200}
+  },
+  {
+    "name": "cost_rounding_1_5e_9",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {"prompt_tokens":1850,"completion_tokens":420,"total_tokens":2270,"cost":1.5e-9}
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 2270,
+        "totalCents": 0
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200}
+  },
+  {
+    "name": "cost_rounding_0_123456789",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.123456789
+        }
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 2270,
+        "totalCents": 12.345679
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200}
+  },
+  {
+    "name": "cost_rounding_0_0012345675",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.0012345675
+        }
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 2270,
+        "totalCents": 0.123457
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200}
+  },
+  {
+    "name": "cost_rounding_1_00000005",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 1.00000005
+        }
+      }
+    },
+    "typescript": {
+      "ok": true,
+      "result": {
+        "items": [
+          {
+            "box_2d": [120,80,640,410],
+            "name": "Canvas tote bag",
+            "description": "A beige canvas tote bag with two long shoulder straps.",
+            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.",
+            "category": "bags",
+            "size": "M",
+            "tags": ["tote","shopping"],
+            "color": "beige",
+            "material": "canvas",
+            "weight": 0.3,
+            "purchasePrice": 25,
+            "volumeEstimate": {
+              "dimensionsCm": {"width":40,"height":42,"depth":10},
+              "compressibility": "high",
+              "confidence": 0.7
+            },
+            "orientation": "vertical"
+          }
+        ],
+        "totalTokenCount": 2270,
+        "totalCents": 100.000005
+      }
+    },
+    "fetch_calls": 1,
+    "backend": {"status":200}
+  },
+  {
+    "name": "refusal",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {"role":"assistant","content":null,"refusal":"I cannot help with that request."}
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "This photo includes sensitive content or personal information. Use a photo that only shows belongings."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":422,"code":"sensitive_content","billed":true}
+  },
+  {
+    "name": "finish_reason_content_filter",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "content_filter",
+            "message": {"role":"assistant","content":null,"refusal":null}
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "This photo includes sensitive content or personal information. Use a photo that only shows belongings."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":422,"code":"sensitive_content","billed":true}
+  },
+  {
+    "name": "finish_reason_content_filter_with_valid_content",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "content_filter",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "This photo includes sensitive content or personal information. Use a photo that only shows belongings."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":422,"code":"sensitive_content","billed":true}
+  },
+  {
+    "name": "finish_reason_length_with_truncated_output",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "length",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long sho",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Photo analysis returned an invalid result. Try again with a clearer photo."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"invalid_model_output","billed":true}
+  },
+  {
+    "name": "safety_block_sensitive_content",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[],\"safetyBlock\":{\"reason\":\"sensitive_content\",\"message\":\"Sensitive photo.\"}}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "This photo includes sensitive content or personal information. Use a photo that only shows belongings."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":422,"code":"sensitive_content","billed":true}
+  },
+  {
+    "name": "safety_block_low_confidence",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[],\"safetyBlock\":{\"reason\":\"low_confidence\",\"message\":\"Too dark.\"}}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "This photo is too unclear to analyze safely. Retake it with the items fully visible."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":422,"code":"low_confidence","billed":true}
+  },
+  {
+    "name": "safety_block_unsupported_content",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[],\"safetyBlock\":{\"reason\":\"unsupported_content\",\"message\":\"No belongings found.\"}}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Photo analysis returned an invalid result. Try again with a clearer photo."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":422,"code":"unsupported_content","billed":true}
+  },
+  {
+    "name": "safety_block_with_items",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"beige\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":{\"reason\":\"sensitive_content\",\"message\":\"Blocked.\"}}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "This photo includes sensitive content or personal information. Use a photo that only shows belongings."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":422,"code":"sensitive_content","billed":true}
+  },
+  {
+    "name": "safety_block_invalid_reason",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[],\"safetyBlock\":{\"reason\":\"violence\",\"message\":\"Blocked.\"}}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Photo analysis returned an invalid result. Try again with a clearer photo."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"invalid_model_output","billed":true}
+  },
+  {
+    "name": "empty_content",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {"role":"assistant","content":"","refusal":null}
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Photo analysis returned an invalid result. Try again with a clearer photo."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"invalid_model_output","billed":true}
+  },
+  {
+    "name": "whitespace_content",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {"role":"assistant","content":" \n\t\u00a0","refusal":null}
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Photo analysis returned an invalid result. Try again with a clearer photo."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"invalid_model_output","billed":true}
+  },
+  {
+    "name": "null_content",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {"role":"assistant","content":null,"refusal":null}
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Photo analysis returned an invalid result. Try again with a clearer photo."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"invalid_model_output","billed":true}
+  },
+  {
+    "name": "missing_content",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {"index":0,"finish_reason":"stop","message":{"role":"assistant","refusal":null}}
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Photo analysis returned an invalid result. Try again with a clearer photo."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"invalid_model_output","billed":true}
+  },
+  {
+    "name": "fences_only",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {"role":"assistant","content":"```json\n```","refusal":null}
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Photo analysis returned an invalid result. Try again with a clearer photo."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"invalid_model_output","billed":true}
+  },
+  {
+    "name": "not_json",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {"role":"assistant","content":"I found a canvas tote bag.","refusal":null}
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Photo analysis returned an invalid result. Try again with a clearer photo."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"invalid_model_output","billed":true}
+  },
+  {
+    "name": "json_failing_validation",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": "{\"items\":[{\"box_2d\":[120,80,640,410],\"name\":\"Canvas tote bag\",\"description\":\"A beige canvas tote bag with two long shoulder straps.\",\"longDescription\":\"A sturdy beige canvas tote bag with two long shoulder straps and an open top. The fabric shows light creasing near the handles. It carries groceries, library books and everyday errands.\",\"category\":\"bags\",\"tags\":[\"tote\",\"shopping\"],\"color\":\"teal\",\"material\":\"canvas\",\"weight\":0.3,\"size\":\"M\",\"purchasePrice\":25,\"volume_estimate\":{\"dimensions_cm\":{\"width\":40,\"height\":42,\"depth\":10},\"compressibility\":\"high\",\"confidence\":0.7},\"orientation\":\"vertical\"}],\"safetyBlock\":null}",
+              "refusal": null
+            }
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Photo analysis returned an invalid result. Try again with a clearer photo."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"invalid_model_output","billed":true}
+  },
+  {
+    "name": "json_array",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [
+          {
+            "index": 0,
+            "finish_reason": "stop",
+            "message": {"role":"assistant","content":"[]","refusal":null}
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Photo analysis returned an invalid result. Try again with a clearer photo."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"invalid_model_output","billed":true}
+  },
+  {
+    "name": "no_choices",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body": {
+        "id": "gen-golden-0001",
+        "object": "chat.completion",
+        "created": 1790000000,
+        "model": "google/gemini-3.5-flash-lite",
+        "system_fingerprint": null,
+        "choices": [],
+        "usage": {
+          "prompt_tokens": 1850,
+          "completion_tokens": 420,
+          "total_tokens": 2270,
+          "cost": 0.000321
+        }
+      }
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Photo analysis returned an invalid result. Try again with a clearer photo."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"provider_error","billed":true}
+  },
+  {
+    "name": "http_400",
+    "response": {
+      "status": 400,
+      "headers": {"content-type":"application/json"},
+      "body": {"error":{"code":400,"message":"Provider returned error"}}
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Failed to analyze image with OpenRouter. Check your API key and connection."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"provider_error","billed":false}
+  },
+  {
+    "name": "http_401",
+    "response": {
+      "status": 401,
+      "headers": {"content-type":"application/json"},
+      "body": {"error":{"code":401,"message":"No cookie auth credentials found"}}
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Failed to analyze image with OpenRouter. Check your API key and connection."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"provider_error","billed":false}
+  },
+  {
+    "name": "http_402",
+    "response": {
+      "status": 402,
+      "headers": {"content-type":"application/json"},
+      "body": {"error":{"code":402,"message":"Insufficient credits"}}
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Failed to analyze image with OpenRouter. Check your API key and connection."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"provider_error","billed":false}
+  },
+  {
+    "name": "http_429",
+    "response": {
+      "status": 429,
+      "headers": {"content-type":"application/json"},
+      "body": {"error":{"code":429,"message":"Rate limit exceeded"}}
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Failed to analyze image with OpenRouter. Check your API key and connection."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"provider_error","billed":false}
+  },
+  {
+    "name": "http_200_truncated_json_body",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"application/json"},
+      "body_text": "{\"id\":\"gen-golden-0001\",\"choices\":["
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Failed to analyze image with OpenRouter. Check your API key and connection."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"provider_error","billed":false}
+  },
+  {
+    "name": "http_200_html_body",
+    "response": {
+      "status": 200,
+      "headers": {"content-type":"text/html"},
+      "body_text": "<html><body>Bad gateway</body></html>"
+    },
+    "typescript": {
+      "ok": false,
+      "error": "Failed to analyze image with OpenRouter. Check your API key and connection."
+    },
+    "fetch_calls": 1,
+    "backend": {"status":502,"code":"provider_error","billed":false}
+  }
+]
