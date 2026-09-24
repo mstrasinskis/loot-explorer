@@ -47,7 +47,14 @@ Each application can be installed, run and tested from a copy of its own directo
 - Account tokens (`saccus_…`, from Stage 3a) are credentials too. Never put one in a URL, a log line, an error message, a fixture or an export. Tests create their tokens at runtime.
 - The database password (`POSTGRES_PASSWORD`, from Stage 3a) follows the same rules as the OpenRouter key. `DATABASE_URL` never holds a password.
 - Commit only `.env.example` files, with empty values. `VITE_*` variables are bundled into the public frontend, so they must never hold secrets.
-- Before every commit, `git grep -nE 'sk-or-v1-[0-9a-f]{16,}'` must return nothing.
+- Before every commit, stage the changes and run this scan. It must print nothing.
+
+  ```bash
+  git grep --cached -nE 'sk-or-v1-[0-9a-f]{16,}|saccus_[0-9a-f]{32}|postgres(ql)?(\+[a-z0-9]+)?://[^/:@[:space:]]+:[^@[:space:]]+@'
+  ```
+
+  - It finds OpenRouter keys, account tokens, and database URLs that contain a password. `--cached` searches what the commit will contain.
+  - Docs therefore write a token as `saccus_…`, and never show a database URL with a password, not even with a placeholder.
 
 ## Working rules
 
