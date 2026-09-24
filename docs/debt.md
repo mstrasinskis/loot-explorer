@@ -79,7 +79,5 @@ This file lists provisional decisions and known gaps that must not be forgotten.
   - Jev is in beta on OpenRouter, and the Decisions API is alpha. Either can change or go away without notice.
   - No one has checked the judge's scores against a person's labels yet. LangChain's test of Jev did so only for pass-or-fail answers, on five cases, and our questions use score levels.
   - Jev sees no photo. Its scores are only as good as the golden descriptions.
-- **To resolve:** after the eval, the author labels 10–15 judged items on the judge's three questions, without seeing its answers ([check of the judge](plans/stage-2-recognition-eval.md#check-of-the-judge)). The model-choice ADR records the agreement.
-  - If the author finds the agreement good enough, the ADR resolves this entry.
-  - If not, the questions can be reworded and checked against the same labels. Until then, the author reads the descriptions by eye.
+- **To resolve:** before a decision rests on the description scores, such as a prompt change for better descriptions, a person labels a sample of judged items and compares the labels with the judge's answers. The author decided on 2026-09-24 not to do this in Stage 2, because the model choice rests on the boxes. Until then, the author reads the descriptions by eye.
 - **If the API changes:** only the adapter in `backend/evals/recognition/judge.py` speaks it.

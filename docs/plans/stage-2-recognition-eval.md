@@ -97,33 +97,14 @@ The author decided on 2026-09-24 to score the descriptions with Jev against the 
   3. **Specificity:** true or false. Does the long description name features of this item, rather than phrases that fit any item of its kind?
 - **Item score:** `JevEval`'s weighted mean. A score's value is its expected level over the top level, and a true-or-false question's value is the probability of true. So the item score is (2 × grounding + coverage + specificity) / 4.
 - **Cost:** Jev charges $0.042 per million input tokens, and output is free. Judging about 1,200 items, from six models with three runs each, should cost a few cents.
-- **Provisional:** Jev is in beta and the Decisions API is alpha ([debt.md](../debt.md)). The [check of the judge](#check-of-the-judge) measures how far its scores can be trusted. They do not decide the model ([decision rule](#decision-rule-and-candidates)).
+- **Provisional:** Jev is in beta, the Decisions API is alpha, and no one has checked Jev's scores against a person's labels ([debt.md](../debt.md)). The author decided on 2026-09-24 not to check them, because they do not decide the model ([decision rule](#decision-rule-and-candidates)).
 - **deepeval's side effects are off:**
   - On import, deepeval loads `.env` from the working directory into the environment, and it sends telemetry to PostHog. The judge sets `DEEPEVAL_DISABLE_DOTENV` and `DEEPEVAL_TELEMETRY_OPT_OUT` before it imports deepeval.
   - The tests disable deepeval's pytest plugin.
 
-### Check of the judge
-
-The author decided on 2026-09-24 to check the judge by answering its questions, the way [LangChain tested Jev](https://www.langchain.com/blog/jev-agent-evals-langsmith) against a person's labels. That test measured the agreement only for pass-or-fail answers, on five cases, so nothing has checked score levels like ours.
-
-- **Sample:** 10–15 matched items of the top two or three models: their five lowest-scored items, and the rest at random.
-- **Review sheet:** when the author asks, an agent writes `review.md` into the results folder.
-  - For each item, it shows what Jev saw: both model descriptions and the golden.
-  - It shows neither Jev's answers nor which model wrote the descriptions, and it does not mark the lowest-scored items.
-  - Writing it calls no API.
-- **Labels:** the author answers the three questions for each item from the sheet alone. Grounding and coverage get a level from 0 to 3, and specificity gets yes or no.
-  - A flaw of the golden that the photo shows is noted separately, because it is not the judge's.
-  - The labeled sheet is committed.
-- **Agreement:** an agent computes it from the sheet and `descriptions.json`, again without an API call:
-  - for grounding and coverage, the share of items whose Jev level, rounded, equals the author's
-  - for specificity, the share of items whose probability of true is on the author's side of 0.5
-  - the mean item score of the sample from Jev and from the author, with the same formula and yes as 1. The difference shows whether Jev is stricter or more lenient than the author.
-- **No bar:** the description score does not decide the model ([decision rule](#decision-rule-and-candidates)). The model-choice ADR records the agreement, which shows whether the judge can guide a later prompt change.
-- **If the agreement is poor:** the questions can be reworded and the folder judged again. The same labels check the new answers, so no new labeling is needed.
-
 ## Decision rule and candidates
 
-On 2026-09-24, the author decided that the best model wins, with no thresholds, and that the boxes matter most. The author also chose three of the five candidates. The box score and the other two candidates are an agent's proposal, which the author confirms before the run.
+On 2026-09-24, the author decided that the best model wins, with no thresholds, and that the boxes matter most. The author chose three of the five candidates, and agreed to the box score and the other two candidates, which an agent proposed.
 
 - **The best model has the highest box score.** Boxes decide, because they are the slowest thing for the user to fix by hand. A poor name or description is quicker to fix, and could later be fixed by [recognizing that item again](../backlog.md#recognize-one-item-again).
 - **No thresholds:**
@@ -182,7 +163,7 @@ On 2026-09-24, the author decided that the best model wins, with no thresholds, 
    uv run python -m evals.recognition.run --models google/gemini-3.5-flash-lite,openai/gpt-6-luna,openai/gpt-5.6-luna,deepseek/deepseek-v4.1-flash,google/gemini-3.8-flash,google/gemma-4-31b-it --runs 3 --max-cost-usd 2
    ```
 
-   Then run the judge on the results folder, and [check the judge](#check-of-the-judge).
+   Then run the judge on the results folder.
 4. Optionally iterate on the prompt with the top two or three models. Each prompt change is its own commit with a new results folder, which the judge scores too. Update the golden prompt and request-body fixtures deliberately.
 5. Write the model-choice ADR with the decision rule and the results table. It is provisional, because it rests on two photos, so [debt.md](../debt.md) gets an entry. Then switch the `RECOGNITION_MODEL` default in a separate commit, updating the request-body fixture if temperature support differs.
 
@@ -196,12 +177,12 @@ The steps build on the Stage 3a branch, which holds the bad-item rule that the e
 4. The two photos as the app uploads them, and their ground truth.
 5. The harness and the scoring, with offline tests, and the eval in `backend/README.md` and `backend/AGENTS.md`.
 6. The description judge: deepeval as a dev dependency, this plan, the golden descriptions, and the judge with offline tests.
-7. **Author:** review the ground truth and the golden descriptions, agree the decision rule and the candidates, run the eval and the judge, and commit the results. Then label the review sheet that an agent writes.
-8. The model-choice ADR, with the agreement of the judge, and the default switch in its own commit.
+7. **Author:** review the ground truth and the golden descriptions, agree the decision rule and the candidates, run the eval and the judge, and commit the results.
+8. The model-choice ADR, then the default switch in its own commit.
 
 ## Acceptance criteria
 
 - The baseline and at least five candidate models are evaluated on the two photos, with N ≥ 3 runs, and the judge scores their descriptions.
-- The model-choice ADR is accepted and names the model, the decision rule, the results and the agreement of the judge.
+- The model-choice ADR is accepted and names the model, the decision rule and the results.
 - The default model is switched in its own commit, and Stage 1's tests still pass.
 - Any author with an OpenRouter key can reproduce the eval from a copy of `backend/` using `backend/README.md`.
