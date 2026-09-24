@@ -14,6 +14,7 @@ from app.recognition.constants import (
     CATEGORIES,
     COMPRESSIBILITY_VALUES,
     DEFAULT_CATEGORY,
+    DEFAULT_ORIENTATION,
     ORIENTATIONS,
     Category,
     Orientation,
@@ -45,7 +46,6 @@ ANNUAL_USAGE_FREQUENCY_OPTIONS: tuple[float, ...] = (
 DEFAULT_ANNUAL_USAGE_FREQUENCY = 0.0
 _ANNUAL_USAGE_FREQUENCY_EPSILON = 0.01
 
-DEFAULT_ORIENTATION: Orientation = "neutral"
 # storedIn of an item without a known storage location.
 NO_STORED_IN_CONTAINER = ""
 

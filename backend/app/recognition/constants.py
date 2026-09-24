@@ -80,6 +80,8 @@ SAFETY_REASONS: tuple[SafetyReason, ...] = get_args(SafetyReason)
 
 # Unknown categories become this one instead of failing validation.
 DEFAULT_CATEGORY: Category = "other"
+# The catalog normalizer's fallback for unknown orientations.
+DEFAULT_ORIENTATION: Orientation = "neutral"
 
 # The label and hint of each category, in CATEGORIES order. Only the prompt uses them, so they
 # can change without touching the frontend's display labels.
