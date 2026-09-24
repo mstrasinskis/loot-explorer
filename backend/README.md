@@ -95,6 +95,13 @@ uv run alembic revision --autogenerate -m "Add the items table"
 
 A test fails while a model has no migration.
 
+The seed catalog in [seed/](seed/) holds 56 synthetic items, 8 of them with photos. This command loads it into a new account, and prints the account's token to stdout and nothing else there. Each run creates another account. The variable keeps the token out of the terminal and the shell history.
+
+```bash
+SACCUS_TOKEN=$(uv run python -m app.seed)
+curl -H 'X-Requested-With: saccus' -H "Authorization: Bearer $SACCUS_TOKEN" http://127.0.0.1:8000/api/accounts/me
+```
+
 Until Stage 3b adds an export, a backup is a database dump plus a copy of the photos. Stop the backend first, so that the two match. An item deleted between them would keep its row in the dump but lose its photo in the archive.
 
 ```bash

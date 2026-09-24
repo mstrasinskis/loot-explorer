@@ -1,6 +1,6 @@
 # Seed catalog
 
-Synthetic items for a demo account and for the evals of later stages. Nothing loads them yet: step 12 of [Stage 3a](../../docs/plans/stage-3-catalog-storage.md) adds `uv run python -m app.seed`, which creates an account and loads the items through the same service functions as the API.
+Synthetic items for a demo account and for the evals of later stages. `uv run python -m app.seed` creates a new account, loads the items and photos into it through the service functions of the item API, and prints the account's token. The [backend README](../README.md) shows how to use it.
 
 ## Files
 

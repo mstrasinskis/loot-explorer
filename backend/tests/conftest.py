@@ -139,22 +139,27 @@ async def db_connection(db_engine: AsyncEngine) -> AsyncIterator[AsyncConnection
             await transaction.rollback()
 
 
+def joined_session(db_connection: AsyncConnection) -> AsyncSession:
+    """A session in the test's transaction. Its commits become savepoints, and the test's
+    rollback undoes them."""
+    return AsyncSession(
+        bind=db_connection, join_transaction_mode="create_savepoint", expire_on_commit=False
+    )
+
+
 @pytest.fixture
 async def api(
     make_settings: Callable[..., Settings], db_connection: AsyncConnection
 ) -> AsyncIterator[httpx.AsyncClient]:
     """A client for the app on the test database. It sends the client header, but no token.
 
-    The app's sessions join the test's transaction, so their commits become savepoints, and
-    the test's rollback undoes them. The app runs on the tests' event loop, which asyncpg
-    needs, so this is httpx over ASGI rather than Starlette's TestClient.
+    The app's sessions come from `joined_session()`. The app runs on the tests' event loop,
+    which asyncpg needs, so this is httpx over ASGI rather than Starlette's TestClient.
     """
     app = create_app(make_settings())
 
     async def session_in_the_test_transaction() -> AsyncIterator[AsyncSession]:
-        async with AsyncSession(
-            bind=db_connection, join_transaction_mode="create_savepoint", expire_on_commit=False
-        ) as session:
+        async with joined_session(db_connection) as session:
             yield session
 
     app.dependency_overrides[get_session] = session_in_the_test_transaction

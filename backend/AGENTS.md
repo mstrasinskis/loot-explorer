@@ -16,6 +16,7 @@ uv run pytest tests/test_config.py -k cors   # one file or test
 uv run ruff check        # lint
 uv run ruff format       # format; add --check to verify only
 uv run python -m app.openapi_export   # rewrite openapi.json after an API change
+uv run python -m app.seed             # a new account with the seed catalog; prints its token
 uv run alembic revision --autogenerate -m "Add the items table"   # after a model change
 ```
 
@@ -68,7 +69,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `migrations/`: the Alembic migrations. `env.py` takes the URL from `Settings`, or the connection that the tests pass. `alembic.ini` runs Ruff on each new migration.
 - `compose.yaml`: the local database, with the pinned image that the tests start too.
 - `tests/conftest.py`: the fixtures, including `make_settings` and `client`. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
-  - `api` is an httpx client for the app on the test database, and `create_account()` and `bearer()` give a test its token.
+  - `api` is an httpx client for the app on the test database, and `create_account()` and `bearer()` give a test its token. The app's sessions come from `joined_session()`, which a test can use too.
   - `client` and `without_accounts()` let requests in without a token and record no usage, for the routes that store nothing else, so their tests need no database.
 - `tests/test_accounts.py`: accounts, the token check on every route, and the log filter.
 - `tests/test_items.py`: the item routes, with validation, normalization, and isolation between accounts.
@@ -78,7 +79,8 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/items.py`: `ITEM`, a valid item body, and helpers for the item requests.
 - `tests/fixtures/golden/`: the outputs of the TypeScript recognition code and item normalizers, which the parity tests compare against. Its README describes the formats and how to regenerate `normalization_cases.json`. Never edit these files by hand, except for the `backend` annotations that the README describes.
-- `seed/`: the seed catalog, synthetic items and a few photos for a demo account and the evals. Nothing loads it until step 12 of Stage 3a adds `uv run python -m app.seed`. Its README holds the format and the rules. Never change an existing item ID, because the evals refer to them. `tests/test_seed_data.py` checks the data.
+- `seed/`: the seed catalog, synthetic items and a few photos for a demo account and the evals. Its README holds the format and the rules. Never change an existing item ID, because the evals refer to them. `tests/test_seed_data.py` checks the data.
+- `app/seed.py`: the command `uv run python -m app.seed`. `load_seed()` creates an account and loads the seed into it through the service functions of the item API. The token goes only to stdout. `tests/test_seed.py` loads the seed into the test database.
 - `evals/recognition/`: the Stage 2 recognition eval. `images/` and `cases/` hold the photos and their ground truth, golden descriptions included, `scoring.py` the matching and the metrics, `run.py` the command, and `judge.py` the description judge. `results/` holds the committed results of the author's runs. `tests/test_eval_recognition.py` and `tests/test_eval_judge.py` test them offline.
 
 ## Rules

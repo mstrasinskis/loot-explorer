@@ -34,7 +34,7 @@ uv run alembic upgrade head
 uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
 ```
 
-The Vite dev server proxies `/api` to the backend. [backend/README.md](backend/README.md) also covers the other settings, backups and tests.
+The Vite dev server proxies `/api` to the backend. [backend/README.md](backend/README.md) also covers the other settings, the seed catalog, backups and tests.
 
 ## Documentation
 
