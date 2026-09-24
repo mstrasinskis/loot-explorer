@@ -6,6 +6,7 @@ import pytest
 from alembic import command
 from fastapi import Request
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.config import Settings
@@ -43,6 +44,16 @@ async def test_request_session_connects_with_the_configured_password(
     async with app.router.lifespan_context(app):
         async for session in get_session(Request({"type": "http", "app": app})):
             assert await session.scalar(text("select current_user")) == "saccus"
+
+
+async def test_database_errors_hold_no_query_parameters(db_connection: AsyncConnection) -> None:
+    with pytest.raises(DBAPIError) as caught:
+        await db_connection.execute(
+            text("select cast(:value as text), 1 / 0"), {"value": "parameter-value"}
+        )
+
+    assert "division by zero" in str(caught.value)
+    assert "parameter-value" not in str(caught.value)
 
 
 async def test_migrations_match_the_models(db_connection: AsyncConnection) -> None:

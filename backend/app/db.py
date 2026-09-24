@@ -31,7 +31,9 @@ def database_url(settings: Settings) -> URL:
 
 
 def create_engine(settings: Settings) -> AsyncEngine:
-    return create_async_engine(database_url(settings))
+    # The server logs the message of an unhandled error, and a query's parameters can be account
+    # IDs, token hashes or image bytes.
+    return create_async_engine(database_url(settings), hide_parameters=True)
 
 
 async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
