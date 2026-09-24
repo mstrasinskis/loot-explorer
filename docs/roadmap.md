@@ -25,7 +25,7 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 | # | Stage | Status | Depends on | Plan |
 |---|-------|--------|------------|------|
 | 1 | Recognition on FastAPI | Done | — | [stage-1-backend-recognition.md](plans/stage-1-backend-recognition.md) |
-| 2 | Recognition evaluation and model choice | In progress | 1 | [stage-2-recognition-eval.md](plans/stage-2-recognition-eval.md) |
+| 2 | Recognition evaluation and model choice | Done | 1 | [stage-2-recognition-eval.md](plans/stage-2-recognition-eval.md) |
 | 3a | Accounts and catalog storage: token accounts, Postgres, item model, CRUD API, seed data | In progress | 1 | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
 | 3b | Catalog storage: backup, account management, limits | Proposal | 3a, D3 | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
 | 4 | Hybrid search, knowledge base and duplicate check (LangChain) | Proposal | 3a, D6 | [stage-4-search.md](plans/stage-4-search.md) |
@@ -34,7 +34,7 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 
 After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, because search is developed against seed data.
 
-**Current sprint:** it ends on 2026-10-01. The course deliverable needs Stages 1, 3a, 4 and 5 ([course.md](course.md)). Stage 2 is not needed for it, but it runs in parallel with 3a from 2026-09-24. Its paid runs wait for the author. Stage 3b follows in the next sprint.
+**Current sprint:** it ends on 2026-10-01. The course deliverable needs Stages 1, 3a, 4 and 5 ([course.md](course.md)). Stage 2 was not needed for it. It ran in parallel with 3a and was done on 2026-09-24. Stage 3b follows in the next sprint.
 
 ## Open decisions
 

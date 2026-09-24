@@ -1,6 +1,6 @@
 # Stage 2 — Recognition evaluation and model choice
 
-**Status:** In progress · **Depends on:** Stage 1 · **Decisions:** [ADR-0003](../adr/0003-single-recognition-model.md), [ADR-0011](../adr/0011-gemini-flash-lite-recognition.md)
+**Status:** Done · **Depends on:** Stage 1 · **Decisions:** [ADR-0003](../adr/0003-single-recognition-model.md), [ADR-0011](../adr/0011-gemini-flash-lite-recognition.md)
 
 ## Goal
 
@@ -186,3 +186,11 @@ The steps build on the Stage 3a branch, which holds the bad-item rule that the e
 - The model-choice ADR is accepted and names the model, the decision rule and the results.
 - The default is the winning model, switched in its own commit if needed, and Stage 1's tests still pass.
 - Any author with an OpenRouter key can reproduce the eval from a copy of `backend/` using `backend/README.md`.
+
+## Outcome
+
+Done on 2026-09-24, in the commit sequence above. No prompt change was tried (step 4 of the procedure).
+
+- **The run:** the author ran the baseline and the five candidates, three runs per photo, and then the judge. They cost $0.44 and $0.01. The [results](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/summary.md) are committed.
+- **The choice:** by the decision rule, the baseline won, with a box score of 0.953 against 0.944 for `google/gemini-3.8-flash`. So the default did not change ([ADR-0011](../adr/0011-gemini-flash-lite-recognition.md)).
+- **Timeouts:** the other four candidates timed out on most runs, so the eval says little about their boxes.
