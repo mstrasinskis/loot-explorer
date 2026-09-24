@@ -29,6 +29,10 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
 
 - `app/main.py`: `create_app()`, the application factory, with CORS, the error handlers, the request log and the routes. uvicorn calls it through `--factory`. There is no module-level app, so imports have no side effects.
 - `app/responses.py`: `AsciiJSONResponse`, JSON with every non-ASCII character escaped.
+- `app/errors.py`: `ApiError`, the error codes with their HTTP statuses, the error body, and `error_responses()` for a route's OpenAPI entry.
+- `app/schemas.py`: `ApiModel`, the base of the API models, with camelCase JSON keys, and `Usage`.
+- `app/dependencies.py`: `require_client_header`, the `X-Requested-With` check.
+- `app/uploads.py`: `detect_image_type()`, which reads an upload's magic bytes.
 - `app/openapi_export.py`: writes `openapi.json`, the committed API contract that the frontend generates its types from.
 - `app/config.py`: `Settings`, read from the environment and `backend/.env`.
 - `app/recognition/`: photo recognition, ported from the TypeScript code in `frontend/`.
@@ -37,7 +41,7 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
   - `validation.py`: `parse_recognition_response()`, which checks and normalizes the model output
   - `js_compat.py`: JavaScript's whitespace, string lengths, numbers and `JSON.parse()`, which parity needs
   - `model_catalog.py`: the known models, and whether each accepts `temperature`. `RECOGNITION_MODEL` must be one of them.
-  - `schemas.py`: the API models, the error codes and their HTTP statuses
+  - `schemas.py`: the response models of `POST /api/recognize`
   - `service.py`: `recognize_image()`, the OpenRouter call, with usage and the error mapping
   - `router.py`: `POST /api/recognize` and the upload checks
 - `tests/conftest.py`: the fixtures, including `make_settings` and `client`.
@@ -56,7 +60,7 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
   - Never fix a quirk in passing. A deliberate change is its own commit, and it lists the golden cases it changes in the test, because the fixtures are never edited.
   - On model output, use the `js_compat.py` helpers instead of `str.strip()`, `len()`, `\s` or `json.loads()`.
 - **API contract:** after changing a route or an API model, run `uv run python -m app.openapi_export` and commit `openapi.json` with the change. `tests/test_openapi.py` fails while the file is stale. Then run `npm run api:types` in `../frontend/`, and commit the regenerated types in the same change.
-- **Errors:** raise `RecognitionError` with a code from `ErrorCode`, so the response has the `{error: {code, message}, usage}` shape. A new code needs its status in `ERROR_STATUS`. `message` is for developers and must hold no secret: redact anything that comes from upstream.
+- **Errors:** raise `ApiError` with a code from `ErrorCode` in `app/errors.py`, so the response has the `{error: {code, message}, usage}` shape. A new code needs its status in `ERROR_STATUS`. `message` is for developers and must hold no secret: redact anything that comes from upstream.
 - **Logging:** add fields to the request log line through `request.state.log_fields`. Never log the API key, the `Authorization` header, image bytes or base64 data, or the model output. Log the output's length instead.
 - **From Stage 3a:** tests run against a real Postgres container, never SQLite.
 - **From Stage 4:** search and the assistant use LangChain, with `ChatOpenRouter` as the chat model ([ADR-0005](../docs/adr/0005-langchain-without-langgraph.md)).

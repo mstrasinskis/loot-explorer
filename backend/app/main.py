@@ -15,10 +15,10 @@ from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import Settings, get_settings
+from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse
 from app.recognition.router import router as recognition_router
-from app.recognition.schemas import ERROR_STATUS, ErrorCode, ErrorDetail, ErrorResponse, Usage
-from app.recognition.service import RecognitionError
 from app.responses import AsciiJSONResponse
+from app.schemas import Usage
 
 REQUEST_ID_HEADER = "X-Request-ID"
 
@@ -43,8 +43,8 @@ def error_response(
     return AsciiJSONResponse(body.model_dump(mode="json"), status_code=ERROR_STATUS[code])
 
 
-async def handle_recognition_error(request: Request, exc: Exception) -> Response:
-    assert isinstance(exc, RecognitionError)
+async def handle_api_error(request: Request, exc: Exception) -> Response:
+    assert isinstance(exc, ApiError)
     return error_response(request, exc.code, exc.message, exc.usage)
 
 
@@ -125,7 +125,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
-    app.add_exception_handler(RecognitionError, handle_recognition_error)
+    app.add_exception_handler(ApiError, handle_api_error)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(StarletteHTTPException, handle_http_exception)
     app.middleware("http")(log_request)

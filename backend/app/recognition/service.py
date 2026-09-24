@@ -12,12 +12,14 @@ import re
 import httpx
 
 from app.config import Settings
+from app.errors import ApiError
 from app.recognition.js_compat import JsonParseError, js_number, js_trim, parse_json
 from app.recognition.model_catalog import supports_temperature
 from app.recognition.output_schema import OUTPUT_SCHEMA
 from app.recognition.prompt import build_recognition_prompt
-from app.recognition.schemas import ErrorCode, RecognizeResponse, Usage
+from app.recognition.schemas import RecognizeResponse
 from app.recognition.validation import InvalidModelOutputError, parse_recognition_response
+from app.schemas import Usage
 
 OUTPUT_SCHEMA_NAME = "inventory_photo_analysis"
 # The header the TypeScript SDK sent for its appTitle option.
@@ -25,16 +27,6 @@ APP_TITLE = "Saccus"
 
 _FENCES = re.compile(r"```json|```")
 _MAX_UPSTREAM_MESSAGE_LENGTH = 300
-
-
-class RecognitionError(Exception):
-    """A failed recognition. `usage` is set when the provider billed the request."""
-
-    def __init__(self, code: ErrorCode, message: str, usage: Usage | None = None) -> None:
-        super().__init__(message)
-        self.code: ErrorCode = code
-        self.message = message
-        self.usage = usage
 
 
 def round_cents(usd: float) -> float:
@@ -141,11 +133,11 @@ async def recognize_image(
 ) -> RecognizeResponse:
     """Send the photo to the recognition model and return the normalized items.
 
-    Raises RecognitionError. Fills `log` with what the request log line reports.
+    Raises ApiError. Fills `log` with what the request log line reports.
     """
     api_key = settings.openrouter_api_key.get_secret_value() if settings.openrouter_api_key else ""
     if not api_key:
-        raise RecognitionError("not_configured", "OPENROUTER_API_KEY is not set.")
+        raise ApiError("not_configured", "OPENROUTER_API_KEY is not set.")
 
     model = settings.recognition_model
     data_url = f"data:{mime_type};base64,{base64.b64encode(image).decode('ascii')}"
@@ -165,23 +157,23 @@ async def recognize_image(
                 timeout=timeout,
             )
     except (TimeoutError, httpx.TimeoutException) as error:
-        raise RecognitionError(
+        raise ApiError(
             "provider_timeout", f"OpenRouter did not answer within {timeout:g} seconds."
         ) from error
     except httpx.HTTPError as error:
-        raise RecognitionError(
+        raise ApiError(
             "provider_error", f"Could not reach OpenRouter ({type(error).__name__})."
         ) from error
 
     log["upstream_status"] = response.status_code
     if not response.is_success:
-        raise RecognitionError("provider_error", _upstream_error_message(response, api_key))
+        raise ApiError("provider_error", _upstream_error_message(response, api_key))
     try:
         payload = _decode_body(response)
     except JsonParseError as error:
-        raise RecognitionError("provider_error", "OpenRouter returned unreadable JSON.") from error
+        raise ApiError("provider_error", "OpenRouter returned unreadable JSON.") from error
     if not isinstance(payload, dict):
-        raise RecognitionError("provider_error", "OpenRouter returned an unexpected response.")
+        raise ApiError("provider_error", "OpenRouter returned an unexpected response.")
 
     usage = _read_usage(payload.get("usage"), model)
     if usage is not None:
@@ -195,37 +187,33 @@ async def recognize_image(
     choices = payload.get("choices")
     choice = choices[0] if isinstance(choices, list) and choices else None
     if not isinstance(choice, dict):
-        raise RecognitionError("provider_error", "OpenRouter returned no choices.", usage)
+        raise ApiError("provider_error", "OpenRouter returned no choices.", usage)
     message = choice.get("message")
     if not isinstance(message, dict):
-        raise RecognitionError(
-            "provider_error", "OpenRouter returned a choice without a message.", usage
-        )
+        raise ApiError("provider_error", "OpenRouter returned a choice without a message.", usage)
     if message.get("refusal"):
-        raise RecognitionError("sensitive_content", "The model refused the request.", usage)
+        raise ApiError("sensitive_content", "The model refused the request.", usage)
     if choice.get("finish_reason") == "content_filter":
-        raise RecognitionError(
-            "sensitive_content", "The provider filtered the model output.", usage
-        )
+        raise ApiError("sensitive_content", "The provider filtered the model output.", usage)
 
     text = _response_text(message.get("content"))
     # Never log the output itself.
     log["output_chars"] = len(text)
     json_text = js_trim(_FENCES.sub("", text))
     if not json_text:
-        raise RecognitionError("invalid_model_output", "The model returned no output.", usage)
+        raise ApiError("invalid_model_output", "The model returned no output.", usage)
     try:
         output = parse_recognition_response(parse_json(json_text))
     except JsonParseError as error:
-        raise RecognitionError(
+        raise ApiError(
             "invalid_model_output", "The model output is not valid JSON.", usage
         ) from error
     except InvalidModelOutputError as error:
-        raise RecognitionError(
+        raise ApiError(
             "invalid_model_output", f"The model output is invalid: {error}", usage
         ) from error
 
     if output.safety_block is not None:
         reason = output.safety_block.reason
-        raise RecognitionError(reason, f"The model returned a {reason} safety block.", usage)
+        raise ApiError(reason, f"The model returned a {reason} safety block.", usage)
     return RecognizeResponse(items=output.items, usage=usage)
