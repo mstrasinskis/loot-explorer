@@ -1,12 +1,6 @@
 import React from 'react';
-import { flushSync } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  PencilIcon,
-  PhotoIcon,
-} from '@heroicons/react/24/outline';
+import { PencilIcon, PhotoIcon } from '@heroicons/react/24/outline';
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency';
 import { calculateCostPerUse, normalizeAnnualUpkeep } from '../../utils/itemCostUtils';
 import { formatItemAge } from '../../utils/itemAgeUtils';
@@ -16,11 +10,9 @@ import ItemMaterialChip from './ItemMaterialChip';
 import ItemDimensionsChip from './ItemDimensionsChip';
 import ItemWeightChip from './ItemWeightChip';
 import {
-  useAllItems,
   useDeleteItemWithPhoto,
   useItemById,
   useItemPhoto,
-  usePrefetchItemDetail,
   useSaveItemWithPhoto,
 } from '../../itemQueries';
 import { useAppDialog } from '../../hooks/useAppDialog';
@@ -35,7 +27,6 @@ import { rotateOrientation } from '../../itemOrientation';
 import { routes } from '../../routes';
 
 type SectionId = 'basic' | 'cost' | 'physical';
-type ItemNavigationDirection = 'prev' | 'next';
 
 const ITEM_DETAIL_PRESENT_PRICE_LABEL = '🎁 Present';
 
@@ -95,78 +86,14 @@ const Field: React.FC<{
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [fallbackAnimationDirection, setFallbackAnimationDirection] =
-    React.useState<ItemNavigationDirection | null>(null);
   const { data: item } = useItemById(id || '');
   const { data: queriedItemPhoto } = useItemPhoto(id || '');
-  const { data: allItems } = useAllItems();
   const { mutateAsync: saveItem } = useSaveItemWithPhoto();
   const { mutateAsync: deleteItem } = useDeleteItemWithPhoto();
-  const prefetchItemDetail = usePrefetchItemDetail();
   const rate = useUserStore((s) => s.moneyConversionRate);
 
   console.log('item', item);
   const itemPhoto = queriedItemPhoto === undefined ? undefined : (queriedItemPhoto?.photo ?? null);
-
-  const visibleItems = React.useMemo(() => allItems ?? [], [allItems]);
-
-  const currentIndex = React.useMemo(
-    () => visibleItems.findIndex((i) => i.id === id),
-    [visibleItems, id],
-  );
-  const canNavigateBetweenItems = currentIndex !== -1 && visibleItems.length > 1;
-
-  const navigateWithItemTransition = React.useCallback(
-    async (targetId: string, direction: ItemNavigationDirection) => {
-      await prefetchItemDetail(targetId);
-
-      const navigateToTargetItem = () => {
-        navigate(routes.inventoryItem(targetId));
-      };
-
-      document.documentElement.dataset.itemNavDirection = direction;
-
-      if (typeof document.startViewTransition !== 'function') {
-        setFallbackAnimationDirection(direction);
-        navigateToTargetItem();
-        return;
-      }
-
-      setFallbackAnimationDirection(null);
-      document.startViewTransition(() => {
-        flushSync(navigateToTargetItem);
-      });
-    },
-    [navigate, prefetchItemDetail],
-  );
-
-  const goToPrevItem = React.useCallback(() => {
-    if (!canNavigateBetweenItems) return;
-    const prev = (currentIndex - 1 + visibleItems.length) % visibleItems.length;
-    void navigateWithItemTransition(visibleItems[prev].id, 'prev');
-  }, [canNavigateBetweenItems, currentIndex, visibleItems, navigateWithItemTransition]);
-
-  const goToNextItem = React.useCallback(() => {
-    if (!canNavigateBetweenItems) return;
-    const next = (currentIndex + 1) % visibleItems.length;
-    void navigateWithItemTransition(visibleItems[next].id, 'next');
-  }, [canNavigateBetweenItems, currentIndex, visibleItems, navigateWithItemTransition]);
-
-  React.useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.target instanceof HTMLElement &&
-        e.target.closest(
-          'input, textarea, select, [role="dialog"], [data-radix-popper-content-wrapper]',
-        )
-      )
-        return;
-      if (e.key === 'ArrowLeft') goToPrevItem();
-      else if (e.key === 'ArrowRight') goToNextItem();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [goToPrevItem, goToNextItem]);
 
   const { dialogNode, showConfirm } = useAppDialog();
 
@@ -215,215 +142,178 @@ const ItemDetail: React.FC = () => {
 
   return (
     <div data-test-id="item-detail-page">
-      {canNavigateBetweenItems && (
-        <>
-          <button
-            type="button"
-            onClick={goToPrevItem}
-            data-test-id="item-detail-prev-button"
-            aria-label="Previous item"
-            className="fixed left-3 top-1/2 z-30 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-lg transition-colors hover:bg-accent md:left-6"
-          >
-            <ChevronLeftIcon className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={goToNextItem}
-            data-test-id="item-detail-next-button"
-            aria-label="Next item"
-            className="fixed right-3 top-1/2 z-30 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-lg transition-colors hover:bg-accent md:right-6"
-          >
-            <ChevronRightIcon className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </>
-      )}
-
-      <div
-        className="item-detail-transition"
-        data-fallback-nav-direction={fallbackAnimationDirection ?? undefined}
-        onAnimationEnd={() => setFallbackAnimationDirection(null)}
-      >
-        {/* Basic + Physical */}
-        <PageBlock>
-          <div className="col-span-12 mt-8 md:col-span-3">
-            <div className="relative mx-auto aspect-square w-full max-w-[220px] md:max-w-full">
-              <Button
-                type="button"
-                data-test-id="item-detail-photo-button"
-                aria-label={
-                  itemPhoto ? `Open photo for ${item.name}` : `Add photo for ${item.name}`
-                }
-                onClick={() => setIsPhotoModalOpen(true)}
-                variant="ghost"
-                className="group relative h-full w-full overflow-hidden rounded-full p-0 shadow-2xl"
-              >
-                {itemPhoto ? (
-                  <img
-                    data-test-id="item-detail-photo"
-                    src={itemPhoto}
-                    alt={item.name}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                  />
-                ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-muted text-muted-foreground transition-colors group-hover:bg-muted/70">
-                    <PhotoIcon className="h-12 w-12" aria-hidden="true" />
-                    <span className="text-xs font-black uppercase tracking-[0.24em]">
-                      Add photo
-                    </span>
-                  </div>
-                )}
-              </Button>
-            </div>
-          </div>
-
-          <div className="col-span-12 flex flex-col gap-8 md:col-span-9">
-            <ContentSection
-              title="Basic"
-              onEdit={() => setOpenSection('basic')}
-              editTestId="item-detail-edit-basic-button"
-              testId="item-detail-section-basic"
+      {/* Basic + Physical */}
+      <PageBlock>
+        <div className="col-span-12 mt-8 md:col-span-3">
+          <div className="relative mx-auto aspect-square w-full max-w-[220px] md:max-w-full">
+            <Button
+              type="button"
+              data-test-id="item-detail-photo-button"
+              aria-label={itemPhoto ? `Open photo for ${item.name}` : `Add photo for ${item.name}`}
+              onClick={() => setIsPhotoModalOpen(true)}
+              variant="ghost"
+              className="group relative h-full w-full overflow-hidden rounded-full p-0 shadow-2xl"
             >
-              <div className="flex flex-col gap-4">
-                <h1
-                  data-test-id="item-detail-name"
-                  title={item.name}
-                  className="theme-heading min-w-0 line-clamp-2 text-3xl font-black leading-tight tracking-tight md:text-4xl"
-                >
-                  {item.name}
-                </h1>
-                {item.description && (
-                  <p
-                    data-test-id="item-detail-description"
-                    title={item.description}
-                    className="line-clamp-2 font-medium leading-relaxed text-slate-600 dark:text-slate-300"
-                  >
-                    {item.description}
-                  </p>
-                )}
-                <div data-test-id="item-detail-tags" className="flex flex-wrap gap-2">
-                  <ItemCategoryChip
-                    category={item.category}
-                    size="xl"
-                    testId="item-detail-category"
-                  />
+              {itemPhoto ? (
+                <img
+                  data-test-id="item-detail-photo"
+                  src={itemPhoto}
+                  alt={item.name}
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                />
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-muted text-muted-foreground transition-colors group-hover:bg-muted/70">
+                  <PhotoIcon className="h-12 w-12" aria-hidden="true" />
+                  <span className="text-xs font-black uppercase tracking-[0.24em]">Add photo</span>
                 </div>
-              </div>
-            </ContentSection>
-
-            <ContentSection
-              title="Cost & Usage"
-              onEdit={() => setOpenSection('cost')}
-              editTestId="item-detail-edit-cost-button"
-              testId="item-detail-section-cost"
-            >
-              <div className="flex flex-wrap gap-x-8 gap-y-5">
-                <Field
-                  label="Estimated Price"
-                  value={
-                    item.isPresent === true ? (
-                      ITEM_DETAIL_PRESENT_PRICE_LABEL
-                    ) : (
-                      <MoneyAmount usd={item.purchasePrice || 0} rate={rate} />
-                    )
-                  }
-                  testId="item-detail-price"
-                  capitalize={false}
-                />
-                {annualUpkeep > 0 && (
-                  <Field
-                    label="Annual Upkeep"
-                    value={<MoneyAmount usd={annualUpkeep} rate={rate} suffix="/yr" />}
-                    testId="item-detail-annual-upkeep"
-                    capitalize={false}
-                  />
-                )}
-                <Field
-                  label="Age"
-                  value={formatItemAge(item.purchaseDate)}
-                  testId="item-detail-purchase-date"
-                />
-                <Field
-                  label="Usage Frequency"
-                  value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)}
-                  testId="item-detail-annual-usage-frequency"
-                />
-              </div>
-            </ContentSection>
-
-            <ContentSection
-              title="Physical"
-              onEdit={() => setOpenSection('physical')}
-              editTestId="item-detail-edit-physical-button"
-              testId="item-detail-section-physical"
-            >
-              <div className="flex flex-wrap gap-3">
-                <ItemDimensionsChip
-                  volumeEstimate={item.volumeEstimate}
-                  size="lg"
-                  testId="item-detail-size"
-                />
-                <ItemWeightChip weight={item.weight} size="lg" testId="item-detail-weight" />
-                <ItemMaterialChip
-                  material={item.material}
-                  size="lg"
-                  testId="item-detail-material"
-                />
-                <ItemColorChip color={item.color} size="lg" testId="item-detail-color-name" />
-              </div>
-            </ContentSection>
+              )}
+            </Button>
           </div>
-        </PageBlock>
+        </div>
 
-        {/* Insights */}
-        <PageBlock alt testId="item-detail-section-insights">
-          <div className="hidden md:block md:col-span-3" />
-          <ContentSection title="Insights" className="col-span-12 md:col-span-9">
+        <div className="col-span-12 flex flex-col gap-8 md:col-span-9">
+          <ContentSection
+            title="Basic"
+            onEdit={() => setOpenSection('basic')}
+            editTestId="item-detail-edit-basic-button"
+            testId="item-detail-section-basic"
+          >
+            <div className="flex flex-col gap-4">
+              <h1
+                data-test-id="item-detail-name"
+                title={item.name}
+                className="theme-heading min-w-0 line-clamp-2 text-3xl font-black leading-tight tracking-tight md:text-4xl"
+              >
+                {item.name}
+              </h1>
+              {item.description && (
+                <p
+                  data-test-id="item-detail-description"
+                  title={item.description}
+                  className="line-clamp-2 font-medium leading-relaxed text-slate-600 dark:text-slate-300"
+                >
+                  {item.description}
+                </p>
+              )}
+              <div data-test-id="item-detail-tags" className="flex flex-wrap gap-2">
+                <ItemCategoryChip
+                  category={item.category}
+                  size="xl"
+                  testId="item-detail-category"
+                />
+              </div>
+            </div>
+          </ContentSection>
+
+          <ContentSection
+            title="Cost & Usage"
+            onEdit={() => setOpenSection('cost')}
+            editTestId="item-detail-edit-cost-button"
+            testId="item-detail-section-cost"
+          >
             <div className="flex flex-wrap gap-x-8 gap-y-5">
               <Field
-                label="Cost Per Use"
-                value={<MoneyAmount usd={costPerUse} rate={rate} suffix="/use" />}
-                testId="item-detail-cost-per-use"
+                label="Estimated Price"
+                value={
+                  item.isPresent === true ? (
+                    ITEM_DETAIL_PRESENT_PRICE_LABEL
+                  ) : (
+                    <MoneyAmount usd={item.purchasePrice || 0} rate={rate} />
+                  )
+                }
+                testId="item-detail-price"
                 capitalize={false}
+              />
+              {annualUpkeep > 0 && (
+                <Field
+                  label="Annual Upkeep"
+                  value={<MoneyAmount usd={annualUpkeep} rate={rate} suffix="/yr" />}
+                  testId="item-detail-annual-upkeep"
+                  capitalize={false}
+                />
+              )}
+              <Field
+                label="Age"
+                value={formatItemAge(item.purchaseDate)}
+                testId="item-detail-purchase-date"
+              />
+              <Field
+                label="Usage Frequency"
+                value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)}
+                testId="item-detail-annual-usage-frequency"
               />
             </div>
           </ContentSection>
-        </PageBlock>
 
-        {/* Dev */}
-        {item.longDescription && (
-          <PageBlock testId="item-detail-section-dev">
-            <div className="hidden md:block md:col-span-3" />
-            <ContentSection title="Dev" className="col-span-12 md:col-span-9">
-              <p
-                data-test-id="item-detail-long-description"
-                className="font-medium leading-relaxed text-slate-600 dark:text-slate-300"
-              >
-                {item.longDescription}
-              </p>
-            </ContentSection>
-          </PageBlock>
-        )}
+          <ContentSection
+            title="Physical"
+            onEdit={() => setOpenSection('physical')}
+            editTestId="item-detail-edit-physical-button"
+            testId="item-detail-section-physical"
+          >
+            <div className="flex flex-wrap gap-3">
+              <ItemDimensionsChip
+                volumeEstimate={item.volumeEstimate}
+                size="lg"
+                testId="item-detail-size"
+              />
+              <ItemWeightChip weight={item.weight} size="lg" testId="item-detail-weight" />
+              <ItemMaterialChip material={item.material} size="lg" testId="item-detail-material" />
+              <ItemColorChip color={item.color} size="lg" testId="item-detail-color-name" />
+            </div>
+          </ContentSection>
+        </div>
+      </PageBlock>
 
-        {/* Actions */}
-        <PageBlock testId="item-detail-section-actions">
-          <div className="col-span-12 flex flex-wrap items-center justify-center gap-3">
-            <Button
-              type="button"
-              onClick={handleDelete}
-              data-test-id="delete-item-button"
-              variant="destructive"
+      {/* Insights */}
+      <PageBlock alt testId="item-detail-section-insights">
+        <div className="hidden md:block md:col-span-3" />
+        <ContentSection title="Insights" className="col-span-12 md:col-span-9">
+          <div className="flex flex-wrap gap-x-8 gap-y-5">
+            <Field
+              label="Cost Per Use"
+              value={<MoneyAmount usd={costPerUse} rate={rate} suffix="/use" />}
+              testId="item-detail-cost-per-use"
+              capitalize={false}
+            />
+          </div>
+        </ContentSection>
+      </PageBlock>
+
+      {/* Dev */}
+      {item.longDescription && (
+        <PageBlock testId="item-detail-section-dev">
+          <div className="hidden md:block md:col-span-3" />
+          <ContentSection title="Dev" className="col-span-12 md:col-span-9">
+            <p
+              data-test-id="item-detail-long-description"
+              className="font-medium leading-relaxed text-slate-600 dark:text-slate-300"
             >
-              Delete
-            </Button>
-          </div>
-          <div className="col-span-12 mt-4 text-center text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
-            Added{' '}
-            <span data-test-id="item-detail-created" className="ml-1 normal-case tracking-normal">
-              {new Date(item.creationTime).toLocaleDateString()}
-            </span>
-          </div>
+              {item.longDescription}
+            </p>
+          </ContentSection>
         </PageBlock>
-      </div>
+      )}
+
+      {/* Actions */}
+      <PageBlock testId="item-detail-section-actions">
+        <div className="col-span-12 flex flex-wrap items-center justify-center gap-3">
+          <Button
+            type="button"
+            onClick={handleDelete}
+            data-test-id="delete-item-button"
+            variant="destructive"
+          >
+            Delete
+          </Button>
+        </div>
+        <div className="col-span-12 mt-4 text-center text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
+          Added{' '}
+          <span data-test-id="item-detail-created" className="ml-1 normal-case tracking-normal">
+            {new Date(item.creationTime).toLocaleDateString()}
+          </span>
+        </div>
+      </PageBlock>
 
       {/* Section edit dialogs */}
       <BasicSectionDialog
