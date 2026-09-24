@@ -94,7 +94,7 @@ uv run alembic revision --autogenerate -m "Add the items table"
 
 A test fails while a model has no migration.
 
-Until Stage 3b adds an export, a backup is a database dump plus a copy of the photos, taken together:
+Until Stage 3b adds an export, a backup is a database dump plus a copy of the photos. Stop the backend first, so that the two match. An item deleted between them would keep its row in the dump but lose its photo in the archive.
 
 ```bash
 docker compose exec -T db pg_dump --username=saccus --format=custom saccus > saccus.dump

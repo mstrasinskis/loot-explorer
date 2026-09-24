@@ -39,7 +39,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
   - sign-up per IP address, and by invite code outside local development
   - upload size, and items and photo storage per account
   - recognition requests per account per day
-  - a daily spending budget for the server's OpenRouter key
+  - a daily spending budget for the server's OpenRouter key, with a credit limit on the key itself as the hard cap
   - 429 for an exceeded limit
 - **Until then:** the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)).
 

@@ -65,7 +65,7 @@ The frontend needs no new packages. Async tests use the pytest plugin that ships
   - Alembic lives in `backend/migrations/`, with `alembic.ini` in `backend/`. `env.py` builds the URL from `Settings`, so no password ever appears in `alembic.ini`.
   - `uv run alembic upgrade head` applies the migrations. The app never migrates on startup.
   - 3a creates relational tables only. Stage 4 adds the `vector` extension and the embeddings table.
-- **Backups until 3b:** `pg_dump` plus a copy of `PHOTO_DIR`, taken together. The backend README gives the commands for both, and for restoring into a fresh database.
+- **Backups until 3b:** `pg_dump` plus a copy of `PHOTO_DIR`, both taken while the backend is stopped, so that they match. The backend README gives the commands for both, and for restoring into a fresh database.
 - **Tests:**
   - A session-scoped fixture starts the image named in `compose.yaml` with testcontainers, so tests and development always use the same image. It runs the migrations once.
   - The container starts only when a test needs the database. The recognition and parity tests still run without Docker.
@@ -155,7 +155,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
 | `PUT /api/items/{id}/photo` | 200 `Item` | Multipart field `image`. The item must exist. No other field changes, `lastEditedTime` included. |
 | `GET /api/items/{id}/photo` | 200 with the image bytes | The stored MIME type and `Cache-Control: private, no-store`. 404 when the item has no photo. |
 
-- **Why `PUT` instead of `POST` and `PATCH`:** `saveItemWithPhoto()` is an upsert keyed by a UUID the client generates, and `PUT` keeps exactly that. A retried save is harmless. No caller needs a partial update, because every save sends the whole item.
+- **Why `PUT` instead of `POST` and `PATCH`:** `saveItemWithPhoto()` is an upsert keyed by a UUID the client generates, and `PUT` keeps exactly that. A retried save is harmless: the item ends up the same, and only `lastEditedTime` moves, as on every save in the frontend today. No caller needs a partial update, because every save sends the whole item.
 - **`Item`** uses the frontend's field names. `thumbnail` is a `data:image/jpeg;base64,…` URL or `null`. An example, with a made-up ID:
 
   ```json
@@ -316,6 +316,8 @@ Times in the API are Unix milliseconds, as in the frontend today.
 
 Each step is pushed when it is done. A step may take more than one commit, because moves and renames stay separate from behavior changes.
 
+Steps 8 to 12 change only the backend. Between steps 8 and 13, the branch's frontend therefore gets 401 from recognition, because it sends no token yet. `main` gets the stage in one merge, after step 16.
+
 1. Detail this plan.
 2. Extend the pre-commit secret scan in `AGENTS.md`.
 3. Add the Biome `@supabase/*` restriction.
@@ -349,7 +351,9 @@ Each step is pushed when it is done. A step may take more than one commit, becau
 
 - The list returns every thumbnail inline. At 10–20 KB of base64 each, 500 items make a response of several megabytes. Pagination or a separate thumbnail endpoint can follow when a catalog grows that large.
 - An item and its photo are written by two requests. If the photo upload fails, the item exists without its photo and the UI reports the error. Saving again repairs it.
-- A crash between a commit and a file deletion leaves an orphaned file. 3b's account deletion is a natural place for a sweep.
+- A crash between a commit and a file deletion leaves an orphaned file, which can be a deleted item's photo. It stays on disk until the 3b sweep deletes it.
+- Two devices that edit the same item overwrite each other. The last save wins, without a warning. A version check needs a way to show the conflict in the UI, and the [backlog](../backlog.md#edit-conflicts-between-devices) holds it.
+- The API checks `storedIn` only against the item's own ID, as the frontend does. It can name a missing item or an item that is not a container, and two containers can name each other.
 - Recognition passes NUL characters and unpaired surrogates in the model output through, and the item API rejects them. Such an item cannot be saved until the user edits the text. Dropping them in recognition would be a deliberate parity change.
 
 ## 3b — Backup, account management, limits
@@ -360,12 +364,13 @@ Each step is pushed when it is done. A step may take more than one commit, becau
 
   The endpoints:
   - `GET /api/export` returns the account's catalog, photos included, in the existing gzip JSON format (`schemaVersion: 2`). It never includes the token.
-  - `POST /api/import` restores a file into the current account. It is idempotent by item ID and reports how many items were created, updated and skipped.
+  - `POST /api/import` restores a file into the current account. It is idempotent by item ID and reports how many items were created, updated and skipped. An item that already matches the file is skipped, so a repeated import changes nothing, not even the `lastEditedTime` that `PUT` would move.
   - Settings → Storage offers export and import again, now through the API.
   - Items and photos must survive a round trip byte for byte.
 - **Account management:**
   - **Token rotation:** `POST /api/accounts/me/token` issues a new token, and the old one stops working at once. Rotation is the answer to a leaked token.
   - **Account deletion:** `DELETE /api/accounts/me` deletes the account, its items and photos. From Stage 4 on, it also deletes the account's search index entries.
+- **Orphaned photos:** a sweep command deletes the photo files that no row names. It skips files younger than an hour, because an upload writes its file before the commit.
 - **Lost tokens:** there is no recovery for now, and the UI and the docs must say so.
   - A lost token means lost access.
   - The backup is the JSON export: create a new account and import the file.
@@ -375,7 +380,7 @@ Each step is pushed when it is done. A step may take more than one commit, becau
   - outside local development, an invite code, set by the operator, to sign up
   - upload size, and items and photo storage per account
   - recognition requests per account per day
-  - a daily spending budget for the server-owned OpenRouter key
+  - a daily spending budget for the server-owned OpenRouter key. The usage records cannot enforce it alone: a request that times out after the provider billed it leaves no record, and concurrent requests pass a check together. The hard cap is a credit limit on the key itself, set in OpenRouter, and the records drive the limits per account.
   - exceeded limits return 429
 - **Privacy (D3):** write the ADR before any non-local deployment. The data is pseudonymous rather than anonymous ([ADR-0006](../adr/0006-token-accounts.md)). D3 is a release blocker in [debt.md](../debt.md).
 
