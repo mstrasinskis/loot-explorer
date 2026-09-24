@@ -1,6 +1,5 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { DEFAULT_RECOGNITION_MODEL, isRecognitionModel, type RecognitionModel } from './aiModels';
 import {
   DEFAULT_HOME_ITEM_VIEW_MODE,
   resolveHomeItemViewMode,
@@ -10,14 +9,10 @@ import type { SortCriterion, SortDirection } from './features/home';
 import { DEFAULT_MONEY_CONVERSION_RATE } from './utils/moneyUtils';
 
 interface UserState {
-  openRouterApiKey: string;
-  recognitionModel: RecognitionModel;
   homeItemViewMode: HomeItemViewMode;
   homeSortCriterion: SortCriterion;
   homeSortDirection: SortDirection;
   moneyConversionRate: number;
-  setOpenRouterApiKey: (openRouterApiKey: string) => void;
-  setRecognitionModel: (recognitionModel: RecognitionModel) => void;
   setHomeItemViewMode: (viewMode: HomeItemViewMode) => void;
   setHomeSortCriterion: (criterion: SortCriterion) => void;
   setHomeSortDirection: (direction: SortDirection) => void;
@@ -27,14 +22,10 @@ interface UserState {
 export const useUserStore = create<UserState>()(
   persist(
     (set) => ({
-      openRouterApiKey: '',
-      recognitionModel: DEFAULT_RECOGNITION_MODEL,
       homeItemViewMode: DEFAULT_HOME_ITEM_VIEW_MODE,
       homeSortCriterion: 'purchaseDate',
       homeSortDirection: 'desc',
       moneyConversionRate: DEFAULT_MONEY_CONVERSION_RATE,
-      setOpenRouterApiKey: (openRouterApiKey) => set({ openRouterApiKey }),
-      setRecognitionModel: (recognitionModel) => set({ recognitionModel }),
       setHomeItemViewMode: (homeItemViewMode) => set({ homeItemViewMode }),
       setHomeSortCriterion: (homeSortCriterion) => set({ homeSortCriterion }),
       setHomeSortDirection: (homeSortDirection) => set({ homeSortDirection }),
@@ -42,7 +33,7 @@ export const useUserStore = create<UserState>()(
     }),
     {
       name: 'user-storage',
-      version: 8,
+      version: 9,
       storage: createJSONStorage(() => localStorage),
       migrate: (persistedState) => {
         const state = {
@@ -51,22 +42,22 @@ export const useUserStore = create<UserState>()(
                 language?: unknown;
                 themeMode?: unknown;
                 secretKey?: unknown;
+                openRouterApiKey?: unknown;
+                recognitionModel?: unknown;
               })
             | undefined),
         };
         delete state.language;
         delete state.themeMode;
         delete state.secretKey;
+        // Recognition moved to the backend in v9, so a key saved earlier must leave localStorage.
+        delete state.openRouterApiKey;
+        delete state.recognitionModel;
         const rawHomeItemViewMode = (persistedState as { homeItemViewMode?: unknown } | undefined)
           ?.homeItemViewMode;
 
         return {
           ...state,
-          openRouterApiKey:
-            typeof state.openRouterApiKey === 'string' ? state.openRouterApiKey : '',
-          recognitionModel: isRecognitionModel(state.recognitionModel)
-            ? state.recognitionModel
-            : DEFAULT_RECOGNITION_MODEL,
           homeItemViewMode: resolveHomeItemViewMode(rawHomeItemViewMode),
           moneyConversionRate: state?.moneyConversionRate ?? DEFAULT_MONEY_CONVERSION_RATE,
         };

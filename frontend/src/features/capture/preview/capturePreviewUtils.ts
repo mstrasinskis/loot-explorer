@@ -43,7 +43,7 @@ import {
   type ItemMaterial,
   type ItemSize,
 } from '../../inventory/itemFormSchema';
-import type { DetectedItem } from '../services/openRouter';
+import type { DetectedItem } from '../services/recognitionApi';
 import type { PendingItem } from './types';
 
 const buildVolumeEstimateFromFormData = (formData: ItemFormData): ItemVolumeEstimate => {

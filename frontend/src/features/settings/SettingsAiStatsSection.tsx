@@ -3,10 +3,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { db, type AiRequestMeta } from '../../db';
 import { formatTokenCount } from '../../utils/formatUtils';
 import { formatAiCost } from '../../utils/aiUtils';
-import { useUserStore } from '../../store';
-import { RECOGNITION_MODELS } from '../../aiModels';
-import { SelectField } from '../../components/fields/SelectField';
-import { TextField } from '../../components/fields/TextField';
 
 type AiStats = {
   fromTimestamp: number | null;
@@ -47,8 +43,6 @@ const getRequestTokens = (tokens: AiRequestMeta['tokens']): number => {
 };
 
 const SettingsAiStatsSection: React.FC<SettingsAiStatsSectionProps> = (_props) => {
-  const { openRouterApiKey, recognitionModel, setOpenRouterApiKey, setRecognitionModel } =
-    useUserStore();
   const [aiStats, setAiStats] = useState<AiStats>({
     fromTimestamp: null,
     toTimestamp: null,
@@ -114,23 +108,6 @@ const SettingsAiStatsSection: React.FC<SettingsAiStatsSectionProps> = (_props) =
 
   return (
     <div data-test-id="settings-ai-section" className="space-y-4">
-      <SelectField
-        label="Recognition Model"
-        value={recognitionModel}
-        onChange={(value) => setRecognitionModel(value as typeof recognitionModel)}
-        options={RECOGNITION_MODELS}
-        testId="settings-model-select"
-      />
-
-      <TextField
-        label="OpenRouter API Key"
-        type="password"
-        value={openRouterApiKey}
-        onChange={setOpenRouterApiKey}
-        placeholder="Enter your OpenRouter API key"
-        testId="settings-secret-key-input"
-      />
-
       <p className="theme-subtle-text pt-2 text-xs font-black uppercase tracking-widest">
         Statistics
       </p>

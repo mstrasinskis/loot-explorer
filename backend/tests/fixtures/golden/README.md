@@ -3,7 +3,7 @@
 The TypeScript recognition code in `frontend/` wrote these files on 2026-09-24, before [Stage 1](../../../../docs/plans/stage-1-backend-recognition.md) moved recognition to the backend. The parity tests compare the Python port against them.
 
 - The code ran as the app ran it, with `@openrouter/sdk` 1.3.20. A stub `fetch` captured each request and returned a canned response.
-- `frontend/scripts/exportRecognitionGolden.mjs` generated the files. The last Stage 1 commit deletes the script together with the TypeScript code, so the files cannot be regenerated after that.
+- `frontend/scripts/exportRecognitionGolden.mjs` generated the files, and commit 86c7086 added both. Step 10 of Stage 1 deleted the script together with the TypeScript code, so the files can be regenerated only from a checkout of that commit.
 - Never edit the files by hand. The one exception is the `backend` annotations in `service_cases.json`, which change only when the API contract changes on purpose.
 
 ## Files

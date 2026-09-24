@@ -2,7 +2,7 @@ import type { AnnualUsageFrequency } from '../../../annualUsageFrequency';
 import type { Item, ItemDetectedFields } from '../../../db';
 import type { PurchaseDateInput } from '../../../itemPurchaseDate';
 import type { UsageFrequencyInput } from '../../../usageFrequencyInput';
-import type { DetectedItem } from '../services/openRouter';
+import type { DetectedItem } from '../services/recognitionApi';
 import type { ItemSize } from '../../inventory/itemFormSchema';
 
 export interface PendingItem extends DetectedItem {

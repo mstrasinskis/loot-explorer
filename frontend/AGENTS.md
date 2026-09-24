@@ -32,7 +32,6 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
   - TanStack Query 5 (only its provider is mounted so far)
 - **Forms:** React Hook Form with Zod 4
 - **UI:** shadcn/ui on Radix, Tailwind CSS 4, Lucide and Heroicons
-- **AI:** `@openrouter/sdk` (removed in Stage 1)
 - **API types:** openapi-typescript. It declares a peer dependency on TypeScript 5, so `overrides` in `package.json` gives it the project's TypeScript 6. Remove the override once a release accepts TypeScript 6.
 - **Tests:** Playwright
 
@@ -49,10 +48,9 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 - `src/components/app/`: app shell. `src/components/fields/`: reusable form fields. `src/components/ui/`: shadcn primitives.
 - `src/db.ts`: the Dexie schema (v23) and the types `Item`, `ItemPhoto` and `AiRequestMeta`.
 - `src/itemStore.ts`: every catalog read and write, and item normalization.
-- `src/store.ts`: `useUserStore`, persisted as `user-storage` (v8). It has no `partialize`, so all state is persisted.
+- `src/store.ts`: `useUserStore`, persisted as `user-storage` (v9). It has no `partialize`, so all state is persisted.
 - `src/item*.ts`, `src/annualUsageFrequency.ts`, `src/usageFrequencyInput.ts`: domain types, constants and normalizers.
 - `src/features/capture/services/recognitionApi.ts`: `analyzeImage()`, the client for `POST /api/recognize`. It logs billed requests to the `ai-requests` table and maps error codes to user-facing messages.
-- `src/features/capture/services/openRouter.ts` and `recognition/`: the old browser client. Only its types are still imported. Step 10 of Stage 1 removes it.
 - `src/api/`: the backend API.
   - `schema.gen.ts`: the types generated from `../backend/openapi.json`. Never edit it by hand. Biome skips it.
   - `contractChecks.ts`: type-level checks that the API's recognition enums equal the frontend's own unions, so a drift fails `tsc`.
