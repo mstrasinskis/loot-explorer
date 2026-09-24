@@ -109,7 +109,7 @@ async def call_model(
         items=items,
         dropped_items=dropped if isinstance(dropped, int) else 0,
         latency_seconds=round(latency, 3),
-        # A call without usage, such as a timeout, counts as free.
+        # A call without usage counts as free, though OpenRouter still bills a timeout.
         cost_usd=usage.cost_cents / 100 if usage else 0.0,
         expected=len(photo.expected),
         matched=sum(label is not None for label in labels),

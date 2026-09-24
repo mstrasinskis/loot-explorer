@@ -73,7 +73,7 @@ On 2026-09-24, the Stage 1 smoke test sent each synthetic photo once through the
 | Failed runs | The runs that ended in an error, by error code |
 | Dropped items | Items that validation dropped as bad, from `dropped_items` |
 | Latency | Median and maximum over all runs |
-| Cost | Mean `usage.cost` per run, failed runs included, and the total. A run without usage, such as a timeout, counts as free. |
+| Cost | Mean `usage.cost` per run, failed runs included, and the total. A run without usage, such as a timeout, counts as free. OpenRouter still bills a timed-out call in full, so a model with timeouts costs more than this shows. |
 | Description score | Mean over the matched items of all runs of a model. The [description judge](#description-judge) scores each item from 0 to 1. |
 
 Merged or split items lower the box score and F1, because they do not match the expected boxes.
@@ -140,7 +140,7 @@ On 2026-09-24, the author decided that the best model wins, with no thresholds, 
 - It sends each stored photo as it is to `recognize_image()`, with an explicit `model` argument. **The model override exists only at the service layer.** The HTTP API has no model parameter.
 - Only IDs from `model_catalog.py` are accepted.
 - Calls run one at a time, with the app's timeout, `OPENROUTER_TIMEOUT_SECONDS`, unless the command sets a longer one. The summary records it. They go in rounds, and each round sends every photo to every model once, so a stopped eval leaves every model with about the same number of calls.
-- **Cost cap:** once the spend reaches `--max-cost-usd`, the harness makes no further calls. It can overshoot the cap by one call.
+- **Cost cap:** once the spend reaches `--max-cost-usd`, the harness makes no further calls. The real spend can pass the cap by one call, and by every call that timed out. OpenRouter bills those in full, because it does not cancel a request that does not stream, but they report no usage.
 - **Output:**
   - `results/<date>-<first 12 hex digits of the prompt hash>/` gets `summary.md`, a comparison table, and `metrics.json`, with every run. Both are committed.
   - For each returned item, a run keeps the name, both descriptions, the category and the box, with `expected_label` and `iou`: the label of the ground-truth item it matched and the IoU of their boxes, or null. So the same item is easy to compare across models.
@@ -192,7 +192,7 @@ The steps build on the Stage 3a branch, which holds the bad-item rule that the e
 
 Done on 2026-09-24, in the commit sequence above. No prompt change was tried (step 4 of the procedure).
 
-- **The run:** the author ran the baseline and the five candidates, three runs per photo, and then the judge. They cost $0.44 and $0.01. The [results](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/summary.md) are committed.
+- **The run:** the author ran the baseline and the five candidates, three runs per photo, and then the judge. By their own count, they cost $0.44 and $0.01. The real spend was higher, because the eval's count leaves out its 20 timed-out calls, which OpenRouter bills too. The [results](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/summary.md) are committed.
 - **The choice:** by the decision rule, the baseline won, with a box score of 0.953 against 0.944 for `google/gemini-3.8-flash`. So the default did not change ([ADR-0011](../adr/0011-gemini-flash-lite-recognition.md)).
 - **Timeouts:** the other four candidates timed out on most runs, so the eval says little about their boxes.
 - **Re-run:** the author runs those four again with a timeout of 90 s, and then the judge on the new folder. The same decision rule applies. The Gemini models are not run again: their slowest call took 56 s, so the longer timeout would not change their results.

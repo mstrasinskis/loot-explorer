@@ -15,7 +15,7 @@ Before the run, the author set the [decision rule](../plans/stage-2-recognition-
 - Cost breaks a tie, then latency.
 - The other metrics, the description score included, are reported but do not decide.
 
-On 2026-09-24, the author ran the baseline and five candidates on the two synthetic photos, which hold 67 items, with three runs per photo. Then the description judge scored the descriptions. The eval cost $0.44 and the judge $0.01. The [results](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/summary.md):
+On 2026-09-24, the author ran the baseline and five candidates on the two synthetic photos, which hold 67 items, with three runs per photo. Then the description judge scored the descriptions. By their own count, the eval cost $0.44 and the judge $0.01. The real spend was higher, because the eval's count leaves out its 20 timed-out calls, which OpenRouter bills too. The [results](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/summary.md):
 
 | Model | Box score | F1 | Failed runs | Latency median / max | Cost per run | Description score |
 |-------|----------:|---:|-------------|---------------------:|-------------:|------------------:|
@@ -26,7 +26,7 @@ On 2026-09-24, the author ran the baseline and five candidates on the two synthe
 | `openai/gpt-6-luna` | 0.000 | 0% | 6 of 6, timeouts | 60.0 / 60.0 s | $0 | n/a |
 | `deepseek/deepseek-v4.1-flash` | 0.000 | 0% | 6 of 6, timeouts | 60.0 / 60.0 s | $0 | n/a |
 
-A run sends one photo to one model. A timed-out run reports no usage, so it counts as free.
+A run sends one photo to one model. A timed-out run reports no usage, so it counts as free, although OpenRouter bills it in full. So the four models that timed out cost more than the table shows.
 
 - **The two Gemini Flash models are close.** Both find every item in every run, with no extra ones. The baseline's boxes are closer to the golden boxes on 50 of the 67 items, averaged over the three runs. Even if the difference counted as a tie, the tie-breakers would pick the baseline: it costs about 40% less and answers sooner. Gemini 3.8 Flash's slowest run took 56 s, near the timeout.
 - **The golden boxes come from no model.** An agent drew them by eye on the photos, so they favor no model's answers.
