@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     recognition_model: str = DEFAULT_RECOGNITION_MODEL
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_timeout_seconds: float = Field(default=60, gt=0)
-    # Same limit as the frontend's RECOGNITION_MAX_IMAGE_BYTES.
+    # The limit the browser client enforced before Stage 1 moved recognition here.
     max_upload_bytes: int = Field(default=8 * 1024 * 1024, gt=0)
     cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
 
