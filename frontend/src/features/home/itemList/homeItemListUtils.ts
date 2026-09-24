@@ -1,4 +1,4 @@
-import type { Item } from '../../../db';
+import type { Item } from '../../../itemTypes';
 import { ITEM_SIZES, type ItemSize } from '../../../itemSize';
 import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../../itemPurchaseDate';
 import {

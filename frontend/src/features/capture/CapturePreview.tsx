@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpIcon } from '@heroicons/react/24/outline';
 import { MAX_IMAGE_SIZE } from '../../constants';
 import { useCamera } from '../../hooks/useCamera';
-import type { Item } from '../../db';
+import type { Item } from '../../itemTypes';
 import { useAllItems, useSaveItemWithPhoto } from '../../itemQueries';
 import { analyzeImage } from './services/recognitionApi';
 import { fileToDataUrl, resizeImage, rotateImage } from '../../utils/imageUtils';

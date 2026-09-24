@@ -9,7 +9,7 @@ import {
   deriveUsageFrequencyInput,
   normalizeUsageFrequencyInput,
 } from '../../../usageFrequencyInput';
-import type { Item } from '../../../db';
+import type { Item } from '../../../itemTypes';
 import {
   DEFAULT_PURCHASE_DATE_INPUT,
   LEGACY_PURCHASE_DATE_INPUT,

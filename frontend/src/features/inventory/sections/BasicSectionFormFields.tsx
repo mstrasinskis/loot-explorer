@@ -1,5 +1,5 @@
 import type React from 'react';
-import type { Item } from '../../../db';
+import type { Item } from '../../../itemTypes';
 import { normalizeItemCategory, type ItemCategory } from '../../../itemCategory';
 import { CATEGORY_SELECT_OPTIONS_WITH_ICONS } from '../ItemCategoryChip';
 import { SelectField } from '../../../components/fields/SelectField';

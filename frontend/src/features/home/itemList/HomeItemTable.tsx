@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, Copy, Check } from 'lucide-react';
 import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency';
-import type { Item } from '../../../db';
+import type { Item } from '../../../itemTypes';
 import { formatVolumeDimensions, hasVolumeDimensions } from '../../../itemVolumeEstimate';
 import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
 import { formatUsdAsMoney } from '../../../utils/moneyUtils';

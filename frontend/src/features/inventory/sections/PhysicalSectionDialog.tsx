@@ -2,7 +2,7 @@ import React from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import type { Item } from '../../../db';
+import type { Item } from '../../../itemTypes';
 import type { ItemColor } from '../../../itemColor';
 import type { ItemOrientation } from '../../../itemOrientation';
 import type { VolumeCompressibility } from '../../../itemVolumeEstimate';

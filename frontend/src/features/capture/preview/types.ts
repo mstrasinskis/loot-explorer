@@ -1,5 +1,5 @@
 import type { AnnualUsageFrequency } from '../../../annualUsageFrequency';
-import type { Item, ItemDetectedFields } from '../../../db';
+import type { Item, ItemDetectedFields } from '../../../itemTypes';
 import type { PurchaseDateInput } from '../../../itemPurchaseDate';
 import type { UsageFrequencyInput } from '../../../usageFrequencyInput';
 import type { DetectedItem } from '../services/recognitionApi';

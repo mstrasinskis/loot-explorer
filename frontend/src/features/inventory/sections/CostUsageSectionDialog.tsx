@@ -2,7 +2,7 @@ import React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import type { Item } from '../../../db';
+import type { Item } from '../../../itemTypes';
 import { useSaveItemWithPhoto } from '../../../itemQueries';
 import { useAppDialog } from '../../../hooks/useAppDialog';
 import type { AnnualUsageFrequency } from '../../../annualUsageFrequency';

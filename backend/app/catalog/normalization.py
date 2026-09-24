@@ -49,7 +49,7 @@ _ANNUAL_USAGE_FREQUENCY_EPSILON = 0.01
 # storedIn of an item without a known storage location.
 NO_STORED_IN_CONTAINER = ""
 
-# ItemDetectedFieldKeys in frontend/src/db.ts: the fields of the recognition snapshot.
+# ItemDetectedFieldKeys in frontend/src/itemTypes.ts: the fields of the recognition snapshot.
 DETECTED_FIELDS = (
     "name",
     "description",

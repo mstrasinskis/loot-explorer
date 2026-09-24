@@ -1,5 +1,5 @@
 import type React from 'react';
-import type { Item } from '../../../db';
+import type { Item } from '../../../itemTypes';
 import { isItemColor } from '../../../itemColor';
 import { normalizeItemOrientation, type ItemOrientation } from '../../../itemOrientation';
 import {

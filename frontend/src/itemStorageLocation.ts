@@ -1,4 +1,4 @@
-import type { Item } from './db';
+import type { Item } from './itemTypes';
 
 export const NO_STORED_IN_CONTAINER = '';
 

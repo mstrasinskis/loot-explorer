@@ -1,6 +1,6 @@
 import { ApiRequestError, apiRequest, apiRequestBlob } from './api/client';
 import type { components } from './api/schema.gen';
-import type { Item, ItemDetectedFields } from './db';
+import type { Item, ItemDetectedFields } from './itemTypes';
 import { normalizeAnnualUsageFrequency } from './annualUsageFrequency';
 import { normalizeUsageFrequencyInput } from './usageFrequencyInput';
 import { normalizeItemCategory } from './itemCategory';

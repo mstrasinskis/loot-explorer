@@ -49,7 +49,7 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 - `src/features/{account,capture,inventory,home,settings}/`: each feature's `index.ts` is its public API. Import other features through their barrel, not through deep paths.
   - `account/`: the start screen, which creates a catalog or opens one by its token, `AccountGate`, `TokenField` and `useAccount()`.
 - `src/components/app/`: app shell, and `LoadError`, the failed-load message with a retry button. `src/components/fields/`: reusable form fields. `src/components/ui/`: shadcn primitives.
-- `src/db.ts`: the types `Item` and `ItemDetectedFields`.
+- `src/itemTypes.ts`: the types `Item` and `ItemDetectedFields`.
 - `src/itemStore.ts`: every catalog read and write, through the item API, and item normalization.
 - `src/itemQueries.ts`: the TanStack Query hooks over `itemStore.ts`.
   - Every item query key starts with `ITEM_QUERY_KEY`, and the mutation hooks invalidate it.
@@ -83,7 +83,7 @@ For anything not listed here, read the code rather than old notes.
 - **Canvas work:** use `imageUtils.ts`. Never duplicate canvas logic in components.
 - **Normalization:** normalize on read and on write with the domain helpers, such as `normalizeItemCategory`, `normalizeAnnualUsageFrequency`, `normalizeStoredIn` and the cost and date utilities, not with inline checks.
   - `../backend/app/catalog/normalization.py` ports `normalizeItem()`, `createDetectedSnapshot()` and the helpers they call. After changing one of them, run `node scripts/exportNormalizationGolden.mjs` and update the port in the same commit, or the backend's parity tests fail.
-- **`item.detected`** is the AI snapshot frozen at capture by `createDetectedSnapshot()`. Keep that function in sync with `ItemDetectedFieldKeys` in `db.ts`.
+- **`item.detected`** is the AI snapshot frozen at capture by `createDetectedSnapshot()`. Keep that function in sync with `ItemDetectedFieldKeys` in `itemTypes.ts`.
 - **Versioned persistence:** changing persisted settings needs a `useUserStore` version bump with a migration. `Item` changes go through the backend, whose checklist is in `../backend/AGENTS.md`.
 - **Pitfalls:**
   - `purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE` (`-1`) means the date is unknown. Check for it before any date math.
@@ -92,7 +92,7 @@ For anything not listed here, read the code rather than old notes.
 
 **Adding or changing an item field** means updating the whole path, in this order:
 
-1. `db.ts`: the type
+1. `itemTypes.ts`: the type
 2. `itemStore.ts`: `normalizeItem`, and `createDetectedSnapshot` if the field is AI-detected
 3. the domain file
 4. `features/inventory/itemFormSchema.ts`

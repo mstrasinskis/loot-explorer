@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Item } from './db';
+import type { Item } from './itemTypes';
 import {
   deleteItemWithPhoto,
   getAllItems,

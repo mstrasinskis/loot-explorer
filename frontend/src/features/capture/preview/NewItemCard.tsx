@@ -2,7 +2,7 @@ import React from 'react';
 import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { PhotoIcon } from '@heroicons/react/24/outline';
 import { RulerDimensionLine, TriangleAlertIcon } from 'lucide-react';
-import type { Item } from '../../../db';
+import type { Item } from '../../../itemTypes';
 import type { ItemVolumeEstimate } from '../../../itemVolumeEstimate';
 import ItemColorChip from '../../inventory/ItemColorChip';
 import ItemMaterialChip from '../../inventory/ItemMaterialChip';

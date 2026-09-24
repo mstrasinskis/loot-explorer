@@ -2,7 +2,7 @@ import React from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import type { Item } from '../../../db';
+import type { Item } from '../../../itemTypes';
 import { normalizeItemCategory, type ItemCategory } from '../../../itemCategory';
 import { CATEGORY_SELECT_OPTIONS_WITH_ICONS } from '../ItemCategoryChip';
 import { useSaveItemWithPhoto } from '../../../itemQueries';
