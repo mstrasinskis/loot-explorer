@@ -21,17 +21,27 @@ The eval stays as simple as possible, as the author decided on 2026-09-24.
   ```json
   {
     "items": [
-      { "label": "White sneakers", "box_2d": [802, 17, 935, 99], "category": "footwear" },
-      { "label": "Black leggings", "box_2d": [504, 471, 789, 550], "category": ["clothing", "sports"] }
+      {
+        "label": "White sneakers", "box_2d": [802, 17, 935, 99], "category": "footwear",
+        "description": "A pair of white low-top leather sneakers with white laces and flat white soles."
+      },
+      {
+        "label": "Black leggings", "box_2d": [504, 471, 789, 550], "category": ["clothing", "sports"],
+        "description": "Plain black full-length leggings with a wide waistband."
+      }
     ]
   }
   ```
 
   - `box_2d` is `[ymin, xmin, ymax, xmax]` on the 0–1000 scale, like the model output.
-  - `label` is for people and is never scored.
+  - `label` is for people and is never scored. It is unique within a photo, because the results name each matched item by its label.
   - `category` is one value, or a list of values that all count as correct, for items the prompt's category hints leave open.
+  - `description` is the golden description, which the [description judge](#description-judge) compares the model's descriptions against:
+    - one or two sentences on what the photo shows: color, material, pattern, shape and parts
+    - no uses and no guesses, such as a brand or a material that the photo does not show
+    - thorough, because the judge counts a detail that the golden lacks as unsupported
   - A pair, such as shoes or gloves, is one item, as the prompt asks.
-- An agent drafts the ground truth from the photos. The author reviews it before the first run.
+- An agent drafts the ground truth, descriptions included, from the photos. The author reviews it before the first run.
 
 ## Stage 1 smoke test
 
@@ -63,10 +73,33 @@ On 2026-09-24, the Stage 1 smoke test sent each synthetic photo once through the
 | Dropped items | Items that validation dropped as bad, from `dropped_items` |
 | Latency | Median and maximum over all runs |
 | Cost | Mean `usage.cost` per run, failed runs included, and the total. A run without usage, such as a timeout, counts as free. |
+| Description score | Mean over the matched items of all runs of a model. The [description judge](#description-judge) scores each item from 0 to 1. |
 
 Merged or split items cost F1, because they do not match the expected boxes.
 
-No metric scores the names or descriptions, because free text has no reliable automatic check. The author reads those of the top models by eye instead, as decided on 2026-09-24. They matter for search: [Stage 4](stage-4-search.md) embeds each item's name, `description` and `longDescription` with a few shorter fields, and `longDescription` is most of that text.
+The descriptions matter most for search: [Stage 4](stage-4-search.md) embeds each item's name, `description` and `longDescription` with a few shorter fields, and `longDescription` is most of that text. No metric scores the names, which are short. The author reads them by eye.
+
+### Description judge
+
+The author decided on 2026-09-24 to score the descriptions with Jev against the golden descriptions.
+
+- **The judge:** Jev, pinned as `typesafe/jev-1.13` so that the scores can be reproduced.
+  - Jev generates no text. It answers typed questions about a JSON state with calibrated probabilities.
+  - It runs on OpenRouter's Decisions API, `POST /api/alpha/decisions`, with the same key. So it adds no external service and needs no ADR.
+- **The metric:** deepeval's `JevEval`, with an adapter of our own that calls OpenRouter through httpx. deepeval's own Jev client calls TypeSafe's API with a separate key. The adapter takes the key from `Settings`, and respx mocks it in the tests.
+- **Input:** for each matched item, the state holds the model's `description` and `longDescription` as `actual_output`, and the golden description as `expected_output`.
+  - Jev sees no photo, so the golden stands in for it.
+  - Unmatched items have no golden and are not judged. Recall already counts the misses.
+- **Questions:**
+  1. **Grounding**, with weight 2: a score on four levels, from "fabricated" to "fully supported". Does the golden support the visual details of the descriptions? A detail that contradicts the golden, such as a wrong color, gives the worst level. Uses are left out, because the prompt asks for them and the golden holds none.
+  2. **Coverage:** a score on four levels, from "none" to "all". How many of the golden's features do the descriptions mention?
+  3. **Specificity:** true or false. Does the long description name features of this item, rather than phrases that fit any item of its kind?
+- **Item score:** `JevEval`'s weighted mean. A score's value is its expected level over the top level, and a true-or-false question's value is the probability of true. So the item score is (2 × grounding + coverage + specificity) / 4.
+- **Cost:** Jev charges $0.042 per million input tokens, and output is free. Judging about 1,200 items, from six models with three runs each, should cost a few cents.
+- **Provisional:** Jev is in beta and the Decisions API is alpha ([debt.md](../debt.md)). So the author checks the judge by reading 10–15 judged items against the photos, the lowest-scored included.
+- **deepeval's side effects are off:**
+  - On import, deepeval loads `.env` from the working directory into the environment, and it sends telemetry to PostHog. The judge sets `DEEPEVAL_DISABLE_DOTENV` and `DEEPEVAL_TELEMETRY_OPT_OUT` before it imports deepeval.
+  - The tests disable deepeval's pytest plugin.
 
 ## Harness
 
@@ -74,14 +107,16 @@ No metric scores the names or descriptions, because free text has no reliable au
   - `images/` and `cases/`: the photos and their ground truth
   - `scoring.py`: matching and the metrics
   - `run.py`: the command line, the run loop and the results
+  - `judge.py`: the description judge
   - `results/`: the committed results
 - It runs with:
 
   ```bash
   uv run python -m evals.recognition.run --models <id,id,…> --runs 3 --max-cost-usd 2
+  uv run python -m evals.recognition.judge evals/recognition/results/<folder>
   ```
 
-- **The author starts every paid run.** Agents build the harness, test it offline and hand over the command, but never run it.
+- **The author starts every paid run,** the judge's included. Agents build the harness, test it offline and hand over the commands, but never run them.
 - It sends each stored photo as it is to `recognize_image()`, with an explicit `model` argument. **The model override exists only at the service layer.** The HTTP API has no model parameter.
 - Only IDs from `model_catalog.py` are accepted.
 - Calls run one at a time, with the production timeout `OPENROUTER_TIMEOUT_SECONDS`. They go in rounds, and each round sends every photo to every model once, so a stopped eval leaves every model with about the same number of calls.
@@ -91,18 +126,24 @@ No metric scores the names or descriptions, because free text has no reliable au
   - For each returned item, a run keeps the name, both descriptions, the category and the box, and `expected_label`: the label of the ground-truth item it matched, or null. So the same item is easy to compare across models.
   - The prompt hash is a SHA-256 of the prompt text and the output schema, so results from different prompts are never compared silently. The harness refuses to overwrite an existing results folder.
   - The command prints the outcome, latency and cost of each call, never the model output.
-- The scoring, the cases and the run loop have unit tests in the normal `pytest` run, with OpenRouter mocked. The eval itself never runs in `pytest`, because it costs money and needs the network.
+- **The judge** is a separate command that reads a results folder. So a change to the golden or to the questions needs no new recognition run.
+  - Before any call, it checks that every matched label is still in the cases.
+  - It sends eight requests at a time, with the production timeout. A failed item is recorded with its error, and the others go on.
+  - It writes `descriptions.json`, with every judged item, and `descriptions.md`, a table of the description scores, into the folder. Both are committed, and the judge refuses to overwrite them.
+  - `descriptions.json` also records the judge's cost and tokens, the model IDs that OpenRouter served, and a SHA-256 of the questions and the golden descriptions. So scores from different questions or goldens are never compared silently.
+  - The judge prints its progress and cost, never the descriptions.
+- The scoring, the cases, the run loop and the judge have unit tests in the normal `pytest` run, with OpenRouter mocked. The eval itself never runs in `pytest`, because it costs money and needs the network.
 
 ## Procedure
 
-1. The author reviews the ground truth.
+1. The author reviews the ground truth, the golden descriptions included.
 2. The author agrees the decision rule and picks the candidates **before** the run. Starting proposal:
    - Primary metric: detection F1.
-   - Hard constraints: schema-valid rate ≥ 98%, a latency limit, and a cost cap per photo. The author sets both limits. The Stage 1 smoke test took 24 and 30 s on these photos.
+   - Hard constraints: schema-valid rate ≥ 98%, a floor on the description score, a latency limit, and a cost cap per photo. The author sets the last three. The Stage 1 smoke test took 24 and 30 s on these photos.
    - Tie-breakers: cost, then latency.
-   - Check by eye: the author reads the names and descriptions of the top two or three models in `metrics.json`.
-3. Run the baseline, `google/gemini-3.5-flash-lite`, and the candidates together, with N = 3 runs.
-4. Optionally iterate on the prompt with the top two or three models. Each prompt change is its own commit with a new results folder. Update the golden prompt and request-body fixtures deliberately.
+   - Check by eye: the author reads the names of the top two or three models in `metrics.json`, and checks the judge on 10–15 of their items.
+3. Run the baseline, `google/gemini-3.5-flash-lite`, and the candidates together, with N = 3 runs. Then run the judge on the results folder.
+4. Optionally iterate on the prompt with the top two or three models. Each prompt change is its own commit with a new results folder, which the judge scores too. Update the golden prompt and request-body fixtures deliberately.
 5. Write the model-choice ADR with the decision rule and the results table. It is provisional, because it rests on two photos, so [debt.md](../debt.md) gets an entry. Then switch the `RECOGNITION_MODEL` default in a separate commit, updating the request-body fixture if temperature support differs.
 
 ## Commit sequence
@@ -114,12 +155,13 @@ The steps build on the Stage 3a branch, which holds the bad-item rule that the e
 3. Pass the model to `recognize_image()` explicitly.
 4. The two photos as the app uploads them, and their ground truth.
 5. The harness and the scoring, with offline tests, and the eval in `backend/README.md` and `backend/AGENTS.md`.
-6. **Author:** review the ground truth, agree the decision rule and the candidates, run the eval, and commit the results.
-7. The model-choice ADR, and the default switch in its own commit.
+6. The description judge: deepeval as a dev dependency, this plan, the golden descriptions, and the judge with offline tests.
+7. **Author:** review the ground truth and the golden descriptions, agree the decision rule and the candidates, run the eval and the judge, and commit the results.
+8. The model-choice ADR, and the default switch in its own commit.
 
 ## Acceptance criteria
 
-- The baseline and at least five candidate models are evaluated on the two photos, with N ≥ 3 runs.
+- The baseline and at least five candidate models are evaluated on the two photos, with N ≥ 3 runs, and the judge scores their descriptions.
 - The model-choice ADR is accepted and names the model, the decision rule and the results.
 - The default model is switched in its own commit, and Stage 1's tests still pass.
 - Any author with an OpenRouter key can reproduce the eval from a copy of `backend/` using `backend/README.md`.

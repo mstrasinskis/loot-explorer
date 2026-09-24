@@ -12,6 +12,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 | [Abuse and spending limits](#abuse-and-spending-limits) | The release: any deployment beyond the author's machine |
 | [Weather data for commercial use](#weather-data-for-commercial-use) | Any commercial use |
 | [Provisional embedding model (D4)](#provisional-embedding-model-d4) | Nothing. Revisit it with the chat model (D6). |
+| [Provisional description judge](#provisional-description-judge) | Nothing. The Stage 2 model choice takes its scores as provisional. |
 
 ## Privacy and legal terms (D3)
 
@@ -69,3 +70,16 @@ This file lists provisional decisions and known gaps that must not be forgotten.
   - every item and knowledge-base chunk is embedded again
   - the duplicate threshold is calibrated again
 - **Worth trying:** a multimodal model, such as `google/gemini-embedding-2`, can embed photos as well as text. That might help the duplicate check tell similar items apart.
+
+## Provisional description judge
+
+- **Blocks:** nothing. The Stage 2 model choice takes the description scores as provisional.
+- **Decision for now:** Jev, `typesafe/jev-1.13`, scores the model descriptions in the Stage 2 eval against golden descriptions. It runs on OpenRouter's Decisions API, as the author decided on 2026-09-24 ([Stage 2](plans/stage-2-recognition-eval.md#description-judge)).
+- **Why it is debt:**
+  - Jev is in beta on OpenRouter, and the Decisions API is alpha. Either can change or go away without notice.
+  - No one has checked the judge's scores against a person's reading yet.
+  - Jev sees no photo. Its scores are only as good as the golden descriptions.
+- **To resolve:** when the author runs the eval, they read 10–15 judged items against the photos. The model-choice ADR records whether the scores agree with that reading.
+  - If they agree, the ADR resolves this entry.
+  - If they do not, the description score leaves the decision rule, and the author reads the descriptions by eye.
+- **If the API changes:** only the adapter in `backend/evals/recognition/judge.py` speaks it.
