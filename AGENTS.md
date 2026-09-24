@@ -45,7 +45,7 @@ Each application can be installed, run and tested from a copy of its own directo
 
 - The OpenRouter key lives only in `backend/.env`, which is local and gitignored. **Never commit, print, `cat` or log it.** Never copy it into docs, code, tests, fixtures, commit messages or agent memory.
 - Account tokens (`saccus_…`, from Stage 3a) are credentials too. Never put one in a URL, a log line, an error message, a fixture or an export. Tests create their tokens at runtime.
-- Database credentials (`DATABASE_URL`, from Stage 3a) follow the same rules as the OpenRouter key.
+- The database password (`POSTGRES_PASSWORD`, from Stage 3a) follows the same rules as the OpenRouter key. `DATABASE_URL` never holds a password.
 - Commit only `.env.example` files, with empty values. `VITE_*` variables are bundled into the public frontend, so they must never hold secrets.
 - Before every commit, `git grep -nE 'sk-or-v1-[0-9a-f]{16,}'` must return nothing.
 
