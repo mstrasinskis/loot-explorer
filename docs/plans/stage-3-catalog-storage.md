@@ -1,6 +1,6 @@
 # Stage 3 — Accounts and catalog storage on the server
 
-**Status:** 3a In progress, 3b Proposal · **Depends on:** Stage 1; D3 (3b) in the [roadmap](../roadmap.md) · **Decisions:** [ADR-0006](../adr/0006-token-accounts.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0008](../adr/0008-server-catalog.md)
+**Status:** 3a Done, 3b Proposal · **Depends on:** Stage 1; D3 (3b) in the [roadmap](../roadmap.md) · **Decisions:** [ADR-0006](../adr/0006-token-accounts.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0008](../adr/0008-server-catalog.md)
 
 ## Goal
 
@@ -356,6 +356,16 @@ Steps 8 to 12 change only the backend. Between steps 8 and 13, the branch's fron
 - Two devices that edit the same item overwrite each other. The last save wins, without a warning. A version check needs a way to show the conflict in the UI, and the [backlog](../backlog.md#edit-conflicts-between-devices) holds it.
 - The API checks `storedIn` only against the item's own ID, as the frontend does. It can name a missing item or an item that is not a container, and two containers can name each other.
 - Recognition passes NUL characters and unpaired surrogates in the model output through, and the item API rejects them. Such an item cannot be saved until the user edits the text. Dropping them in recognition would be a deliberate parity change.
+
+### Outcome
+
+Done on 2026-09-25, in the commit sequence above.
+
+- **The local check:** a scripted browser run went through the whole stack, on a separate Compose project that it removed afterwards.
+  - It created a catalog on the start screen and captured four items with one real recognition request, which cost about $0.004. Then it edited, rotated and deleted items, with reloads in between.
+  - A second browser entered the token and got the same items and photos. The seed account showed its 56 items and 8 photos.
+  - After each write, the photo files matched the records. No request URL and no line of the backend log held a token.
+- **A fresh clone:** its `backend/` passed `uv sync`, `uv run ruff check`, `uv run ruff format --check` and `uv run pytest` without a `.env`.
 
 ## 3b — Backup, account management, limits
 

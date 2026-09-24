@@ -11,7 +11,7 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
   - The app starts with an account: it creates one, or takes the token of an existing one. The token and the settings live in `localStorage`.
   - The catalog lives on the server, with the items in Postgres and the photos in files. The app reads and writes it through the API, and the browser keeps no catalog data.
   - Recognition goes through the backend, which holds the OpenRouter key. The browser never contacts OpenRouter.
-- **Next:** a check of the whole stack running locally closes [Stage 3a](docs/plans/stage-3-catalog-storage.md). Then [Stage 4](docs/plans/stage-4-search.md) adds hybrid search, a knowledge base and the duplicate check.
+- **Next:** [Stage 4](docs/plans/stage-4-search.md) adds hybrid search, a knowledge base and the duplicate check.
 
 | Document | Purpose |
 |----------|---------|
