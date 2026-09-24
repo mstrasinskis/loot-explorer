@@ -3,6 +3,9 @@
 It calls OpenRouter and spends credits, so only the author starts it. Run it in backend/:
 
     uv run python -m evals.recognition.run --models <id,id,...> --runs 3 --max-cost-usd 2
+
+Each call gets the app's timeout, OPENROUTER_TIMEOUT_SECONDS. Set it for the command to give slow
+models longer.
 """
 
 import argparse
@@ -53,7 +56,16 @@ def prompt_hash() -> str:
 
 
 def results_folder(eval_dir: Path, digest: str) -> Path:
-    return eval_dir / "results" / f"{datetime.date.today().isoformat()}-{digest[:12]}"
+    """A new folder, because results are never overwritten.
+
+    Another run of the same prompt on the same day gets a folder ending in -2, then -3.
+    """
+    name = f"{datetime.date.today().isoformat()}-{digest[:12]}"
+    folder, number = eval_dir / "results" / name, 1
+    while folder.exists():
+        number += 1
+        folder = eval_dir / "results" / f"{name}-{number}"
+    return folder
 
 
 async def call_model(
@@ -159,6 +171,7 @@ def render_summary(meta: dict[str, Any], metrics: dict[str, dict[str, Any]]) -> 
         f"- **Photos:** {photos}",
         f"- **Runs:** {meta['runs_per_photo']} per photo and model, {meta['calls']} of "
         f"{meta['planned_calls']} calls made",
+        f"- **Timeout:** {meta['timeout_seconds']:g} s per call",
         f"- **Cost:** ${meta['spent_usd']:.4f}, with a cap of ${meta['max_cost_usd']:.2f}",
     ]
     if meta["stopped_at_cost_cap"]:
@@ -218,21 +231,18 @@ def main(
         print("OPENROUTER_API_KEY is not set in backend/.env.", file=sys.stderr)
         return 1
     digest = prompt_hash()
-    folder = results_folder(eval_dir, digest)
-    if folder.exists():
-        print(f"{folder} already exists, and results are never overwritten.", file=sys.stderr)
-        return 1
-
     photos = load_photos(eval_dir)
     runs, stopped = asyncio.run(
         run_eval(settings, args.models, photos, args.runs, args.max_cost_usd, print)
     )
     metrics = summarize(runs)
+    folder = results_folder(eval_dir, digest)
     meta = {
         "date": folder.name[:10],
         "prompt_hash": digest,
         "photos": {photo.name: len(photo.expected) for photo in photos},
         "runs_per_photo": args.runs,
+        "timeout_seconds": settings.openrouter_timeout_seconds,
         "calls": len(runs),
         "planned_calls": args.runs * len(photos) * len(args.models),
         "max_cost_usd": args.max_cost_usd,

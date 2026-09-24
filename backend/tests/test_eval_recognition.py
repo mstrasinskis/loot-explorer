@@ -219,7 +219,7 @@ def test_eval_calls_every_model_in_rounds_and_writes_the_results(
         route = respx.post(OPENROUTER_URL).mock(side_effect=answer_by_model)
         code = run_main(
             eval_dir,
-            make_settings(),
+            make_settings(openrouter_timeout_seconds=90),
             "--models",
             f"{GOOD_MODEL},{BAD_MODEL}",
             "--runs",
@@ -259,7 +259,9 @@ def test_eval_calls_every_model_in_rounds_and_writes_the_results(
     assert bad["failed_runs"] == {"invalid_model_output": 2}
     assert bad["schema_valid_rate"] == 0
     assert results["stopped_at_cost_cap"] is False
+    assert results["timeout_seconds"] == 90
     summary = (folder / "summary.md").read_text()
+    assert "- **Timeout:** 90 s per call" in summary
     assert f"| `{GOOD_MODEL}` | 0.50 | 67% | 50% | 100% |" in summary
     assert f"| `{BAD_MODEL}` | 0.00 | 0% | 0% | n/a |" in summary
     # The console shows each outcome, never the model output.
@@ -289,15 +291,19 @@ def test_eval_stops_once_the_spend_reaches_the_cap(
 def test_eval_never_overwrites_results(
     eval_dir: Path, make_settings: Callable[..., Settings]
 ) -> None:
-    folder = eval_run.results_folder(eval_dir, eval_run.prompt_hash())
-    folder.mkdir(parents=True)
+    # Two earlier runs of the same prompt on the same day.
+    first = eval_run.results_folder(eval_dir, eval_run.prompt_hash())
+    second = first.with_name(f"{first.name}-2")
+    first.mkdir(parents=True)
+    second.mkdir()
 
-    # respx fails any call, because no route is mocked.
     with respx.mock:
+        respx.post(OPENROUTER_URL).mock(side_effect=answer_by_model)
         code = run_main(eval_dir, make_settings(), "--models", GOOD_MODEL, "--max-cost-usd", "1")
 
-    assert code == 1
-    assert list(folder.iterdir()) == []
+    assert code == 0
+    assert list(first.iterdir()) == list(second.iterdir()) == []
+    assert (first.with_name(f"{first.name}-3") / "metrics.json").is_file()
 
 
 def test_eval_needs_the_key(eval_dir: Path, make_settings: Callable[..., Settings]) -> None:

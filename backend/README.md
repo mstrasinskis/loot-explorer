@@ -69,10 +69,11 @@ uv run python -m evals.recognition.run --models <id,id,...> --runs 3 --max-cost-
 ```
 
 - `--models` takes IDs from `app/recognition/model_catalog.py`. `--runs` is the number of runs per photo and model, 3 by default.
+- Each call gets the app's timeout, `OPENROUTER_TIMEOUT_SECONDS`, and the summary records it. Setting it for the command gives slow models longer: `OPENROUTER_TIMEOUT_SECONDS=90 uv run python -m evals.recognition.run ...`.
 - The calls run one at a time. Once the spend reaches `--max-cost-usd`, no further call starts, so the spend can pass the cap by one call. A call that reports no usage, such as a timeout, counts as free.
 - The console shows the outcome, latency and cost of each call, never the model output.
 - The results go to `evals/recognition/results/<date>-<prompt hash>/`: `summary.md` with the comparison table, and `metrics.json` with the metrics and every run, including the items each model returned. Commit both.
-- The eval never overwrites a results folder. To run the same prompt again on the same day, move the first folder away.
+- The eval never overwrites a results folder. Another run of the same prompt on the same day goes to a folder ending in `-2`, then `-3`.
 
 Then the description judge scores the descriptions of the matched items against the golden descriptions in the cases. It asks Jev, `typesafe/jev-1.13`, on OpenRouter's Decisions API, with the same key, so it spends credits too.
 

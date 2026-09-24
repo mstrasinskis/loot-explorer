@@ -109,6 +109,7 @@ On 2026-09-24, the author decided that the best model wins, with no thresholds, 
 - **The best model has the highest box score.** Boxes decide, because they are the slowest thing for the user to fix by hand. A poor name or description is quicker to fix, and could later be fixed by [recognizing that item again](../backlog.md#recognize-one-item-again).
 - **No thresholds:**
   - A broken answer or a timeout counts as a run that found nothing, which lowers the box score. So the schema-valid rate and the latency need no limit of their own. Calls time out after 60 s, as in the app.
+  - The [re-run](#outcome) of the models that timed out allows 90 s. If one of them wins and needs more than 60 s, the switch raises the app's timeouts too: `OPENROUTER_TIMEOUT_SECONDS` in the backend, and `RECOGNIZE_TIMEOUT_MS`, 75 s, in the frontend, which must stay the longer one.
   - Cost needs no limit either: by OpenRouter's list prices, the costliest candidate should cost about $0.06 per photo.
 - **Tie-breakers:** cost, then latency.
 - **Reported, but not deciding:** the other metrics, the description score included. The author reads the names and descriptions of the top two or three models in `metrics.json`.
@@ -138,12 +139,12 @@ On 2026-09-24, the author decided that the best model wins, with no thresholds, 
 - **The author starts every paid run,** the judge's included. Agents build the harness, test it offline and hand over the commands, but never run them.
 - It sends each stored photo as it is to `recognize_image()`, with an explicit `model` argument. **The model override exists only at the service layer.** The HTTP API has no model parameter.
 - Only IDs from `model_catalog.py` are accepted.
-- Calls run one at a time, with the production timeout `OPENROUTER_TIMEOUT_SECONDS`. They go in rounds, and each round sends every photo to every model once, so a stopped eval leaves every model with about the same number of calls.
+- Calls run one at a time, with the app's timeout, `OPENROUTER_TIMEOUT_SECONDS`, unless the command sets a longer one. The summary records it. They go in rounds, and each round sends every photo to every model once, so a stopped eval leaves every model with about the same number of calls.
 - **Cost cap:** once the spend reaches `--max-cost-usd`, the harness makes no further calls. It can overshoot the cap by one call.
 - **Output:**
   - `results/<date>-<first 12 hex digits of the prompt hash>/` gets `summary.md`, a comparison table, and `metrics.json`, with every run. Both are committed.
   - For each returned item, a run keeps the name, both descriptions, the category and the box, with `expected_label` and `iou`: the label of the ground-truth item it matched and the IoU of their boxes, or null. So the same item is easy to compare across models.
-  - The prompt hash is a SHA-256 of the prompt text and the output schema, so results from different prompts are never compared silently. The harness refuses to overwrite an existing results folder.
+  - The prompt hash is a SHA-256 of the prompt text and the output schema, so results from different prompts are never compared silently. The harness never overwrites a results folder: another run of the same prompt on the same day gets a folder ending in `-2`, then `-3`.
   - The command prints the outcome, latency and cost of each call, never the model output.
 - **The judge** is a separate command that reads a results folder. So a change to the golden or to the questions needs no new recognition run.
   - Before any call, it checks that every matched label is still in the cases.
@@ -194,3 +195,8 @@ Done on 2026-09-24, in the commit sequence above. No prompt change was tried (st
 - **The run:** the author ran the baseline and the five candidates, three runs per photo, and then the judge. They cost $0.44 and $0.01. The [results](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/summary.md) are committed.
 - **The choice:** by the decision rule, the baseline won, with a box score of 0.953 against 0.944 for `google/gemini-3.8-flash`. So the default did not change ([ADR-0011](../adr/0011-gemini-flash-lite-recognition.md)).
 - **Timeouts:** the other four candidates timed out on most runs, so the eval says little about their boxes.
+- **Re-run:** the author runs those four again with a timeout of 90 s, and then the judge on the new folder. The same decision rule applies. The Gemini models are not run again: their slowest call took 56 s, so the longer timeout would not change their results.
+
+  ```bash
+  OPENROUTER_TIMEOUT_SECONDS=90 uv run python -m evals.recognition.run --models openai/gpt-6-luna,openai/gpt-5.6-luna,deepseek/deepseek-v4.1-flash,google/gemma-4-31b-it --runs 3 --max-cost-usd 2
+  ```
