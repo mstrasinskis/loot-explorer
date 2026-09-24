@@ -87,7 +87,8 @@ No metric scores the names or descriptions, because free text has no reliable au
 - Calls run one at a time, with the production timeout `OPENROUTER_TIMEOUT_SECONDS`. They go in rounds, and each round sends every photo to every model once, so a stopped eval leaves every model with about the same number of calls.
 - **Cost cap:** once the spend reaches `--max-cost-usd`, the harness makes no further calls. It can overshoot the cap by one call.
 - **Output:**
-  - `results/<date>-<first 12 hex digits of the prompt hash>/` gets `summary.md`, a comparison table, and `metrics.json`, with every run and the name, both descriptions, the category and the box of each item it returned. Both are committed.
+  - `results/<date>-<first 12 hex digits of the prompt hash>/` gets `summary.md`, a comparison table, and `metrics.json`, with every run. Both are committed.
+  - For each returned item, a run keeps the name, both descriptions, the category and the box, and `expected_label`: the label of the ground-truth item it matched, or null. So the same item is easy to compare across models.
   - The prompt hash is a SHA-256 of the prompt text and the output schema, so results from different prompts are never compared silently. The harness refuses to overwrite an existing results folder.
   - The command prints the outcome, latency and cost of each call, never the model output.
 - The scoring, the cases and the run loop have unit tests in the normal `pytest` run, with OpenRouter mocked. The eval itself never runs in `pytest`, because it costs money and needs the network.

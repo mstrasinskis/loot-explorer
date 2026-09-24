@@ -81,7 +81,9 @@ async def call_model(
             for item in response.items
         ]
     latency = time.perf_counter() - started
-    matched, category_correct = score(photo.expected, items)
+    labels, category_correct = score(photo.expected, items)
+    # The label goes first, so metrics.json shows which item it is before the model's text.
+    items = [{"expected_label": label} | item for label, item in zip(labels, items, strict=True)]
     dropped = log.get("dropped_items", 0)
     return Run(
         model=model,
@@ -95,7 +97,7 @@ async def call_model(
         # A call without usage, such as a timeout, counts as free.
         cost_usd=usage.cost_cents / 100 if usage else 0.0,
         expected=len(photo.expected),
-        matched=matched,
+        matched=sum(label is not None for label in labels),
         category_correct=category_correct,
     )
 

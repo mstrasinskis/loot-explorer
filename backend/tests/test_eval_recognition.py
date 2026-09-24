@@ -41,7 +41,7 @@ def test_matching_needs_an_iou_of_at_least_one_half() -> None:
     assert match([[0, 0, 100, 100]], [[0, 0, 100, 49]]) == []
 
 
-def test_score_counts_matches_and_accepted_categories() -> None:
+def test_score_labels_the_matches_and_counts_accepted_categories() -> None:
     expected = [
         ExpectedItem("Sneakers", (0, 0, 100, 100), frozenset({"footwear"})),
         ExpectedItem("Leggings", (0, 200, 100, 300), frozenset({"clothing", "sports"})),
@@ -52,7 +52,7 @@ def test_score_counts_matches_and_accepted_categories() -> None:
         {"name": "Leggings", "category": "sports", "box_2d": [0, 200, 100, 300]},
         {"name": "Plant", "category": "home", "box_2d": [500, 500, 600, 600]},
     ]
-    assert score(expected, items) == (2, 1)
+    assert score(expected, items) == (["Sneakers", "Leggings", None], 1)
 
 
 def make_run(**fields: Any) -> Run:
@@ -202,13 +202,18 @@ def test_eval_calls_every_model_in_rounds_and_writes_the_results(
         (GOOD_MODEL, 2),
         (BAD_MODEL, 2),
     ]
-    # No metric scores the text, so the results keep it for a review by eye.
-    (item,) = results["runs"][0]["items"]
-    assert (item["name"], item["description"], item["long_description"]) == (
-        ITEM_OUTPUT["name"],
-        ITEM_OUTPUT["description"],
-        ITEM_OUTPUT["longDescription"],
-    )
+    # No metric scores the text, so the results keep it for a review by eye, next to the label of
+    # the expected item.
+    assert results["runs"][0]["items"] == [
+        {
+            "expected_label": "Tote bag",
+            "name": ITEM_OUTPUT["name"],
+            "description": ITEM_OUTPUT["description"],
+            "long_description": ITEM_OUTPUT["longDescription"],
+            "category": ITEM_OUTPUT["category"],
+            "box_2d": ITEM_OUTPUT["box_2d"],
+        }
+    ]
     good, bad = results["models"][GOOD_MODEL], results["models"][BAD_MODEL]
     assert (good["recall"], good["precision"], good["category_accuracy"]) == (0.5, 1, 1)
     assert good["cost_total_usd"] == pytest.approx(2 * USAGE["cost"])

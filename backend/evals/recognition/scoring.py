@@ -34,7 +34,8 @@ class Run:
     round: int
     error: str | None
     error_message: str | None
-    # The name, description, long_description, category and box_2d of each returned item
+    # Each returned item: expected_label, the label of its match or None, then its name,
+    # description, long_description, category and box_2d
     items: list[dict[str, Any]]
     dropped_items: int
     latency_seconds: float
@@ -96,11 +97,20 @@ def match(
     return pairs
 
 
-def score(expected: list[ExpectedItem], items: list[dict[str, Any]]) -> tuple[int, int]:
-    """Count the items that match an expected one, and those of them with an accepted category."""
+def score(
+    expected: list[ExpectedItem], items: list[dict[str, Any]]
+) -> tuple[list[str | None], int]:
+    """Match the items to the expected ones.
+
+    Returns the label of each item's match, or None, and the number of matched items with an
+    accepted category.
+    """
     pairs = match([e.box for e in expected], [item["box_2d"] for item in items])
+    labels: list[str | None] = [None] * len(items)
+    for i, j in pairs:
+        labels[j] = expected[i].label
     category_correct = sum(items[j]["category"] in expected[i].categories for i, j in pairs)
-    return len(pairs), category_correct
+    return labels, category_correct
 
 
 def summarize(runs: list[Run]) -> dict[str, dict[str, Any]]:
