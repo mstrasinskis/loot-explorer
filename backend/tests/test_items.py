@@ -2,9 +2,7 @@
 between accounts."""
 
 import copy
-import json
 import math
-import uuid
 from datetime import UTC, datetime
 from typing import Any
 
@@ -13,36 +11,10 @@ import pytest
 
 from app.schemas import unix_ms
 from tests.conftest import bearer, create_account
+from tests.items import ITEM, get_item, list_items, new_id, put_item
 
 pytestmark = pytest.mark.anyio
 
-# A valid ItemInput, as the frontend's form produces it.
-ITEM: dict[str, Any] = {
-    "name": "Canvas tote bag",
-    "description": "Natural canvas shopping tote with long handles",
-    "longDescription": None,
-    "size": "M",
-    "tags": ["tote", "canvas", "shopping"],
-    "color": "beige",
-    "material": "canvas",
-    "purchaseDate": -1,
-    "purchaseDateInput": "unknown",
-    "purchasePrice": 12,
-    "annualUpkeep": 0,
-    "annualUsageFrequency": 7,
-    "usageFrequencyInput": {"mode": "stable"},
-    "storedIn": "",
-    "isContainer": False,
-    "isPresent": False,
-    "category": "bags",
-    "weight": 0.3,
-    "volumeEstimate": {
-        "dimensionsCm": {"width": 38, "height": 42, "depth": 2},
-        "compressibility": "high",
-        "confidence": 0.7,
-    },
-    "orientation": "vertical",
-}
 SNAPSHOT_FIELDS = (
     "name",
     "description",
@@ -62,37 +34,12 @@ def now_ms() -> int:
     return unix_ms(datetime.now(UTC))
 
 
-def new_id() -> str:
-    return str(uuid.uuid4())
-
-
 def snapshot(item: dict[str, Any]) -> dict[str, Any]:
     return {key: copy.deepcopy(item[key]) for key in SNAPSHOT_FIELDS}
 
 
 def without(item: dict[str, Any], key: str) -> dict[str, Any]:
     return {name: value for name, value in item.items() if name != key}
-
-
-async def put_item(
-    api: httpx.AsyncClient, token: str, item_id: str, item: dict[str, Any]
-) -> httpx.Response:
-    # json.dumps, unlike httpx, writes NaN and infinity, so the invalid cases reach the server.
-    return await api.put(
-        f"/api/items/{item_id}",
-        content=json.dumps(item),
-        headers={"Content-Type": "application/json", **bearer(token)},
-    )
-
-
-async def list_items(api: httpx.AsyncClient, token: str) -> list[dict[str, Any]]:
-    response = await api.get("/api/items", headers=bearer(token))
-    assert response.status_code == 200
-    return response.json()["items"]
-
-
-async def get_item(api: httpx.AsyncClient, token: str, item_id: str) -> httpx.Response:
-    return await api.get(f"/api/items/{item_id}", headers=bearer(token))
 
 
 async def test_put_creates_an_item_that_the_other_routes_return(api: httpx.AsyncClient) -> None:
