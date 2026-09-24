@@ -1,0 +1,63 @@
+"""Usage records: what the provider billed for an account's requests. Every query filters by
+the account."""
+
+import uuid
+from datetime import UTC, datetime
+from typing import Literal
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.errors import ErrorCode
+from app.models import UsageRecord
+from app.schemas import Usage, unix_ms
+from app.usage.schemas import UsageResponse
+
+UsageKind = Literal["recognition"]
+
+
+async def record_usage(
+    session: AsyncSession,
+    account_id: uuid.UUID,
+    kind: UsageKind,
+    usage: Usage,
+    error_code: ErrorCode | None,
+) -> None:
+    """Record one billed request. `error_code` is set when the request failed."""
+    session.add(
+        UsageRecord(
+            account_id=account_id,
+            created_at=datetime.now(UTC),
+            kind=kind,
+            model=usage.model,
+            prompt_tokens=usage.prompt_tokens,
+            completion_tokens=usage.completion_tokens,
+            total_tokens=usage.total_tokens,
+            cost_cents=usage.cost_cents,
+            error_code=error_code,
+        )
+    )
+    await session.commit()
+
+
+async def summarize_usage(session: AsyncSession, account_id: uuid.UUID) -> UsageResponse:
+    """The totals of all the account's records."""
+    count, tokens, cents, first, last = (
+        await session.execute(
+            select(
+                func.count(),
+                func.coalesce(func.sum(UsageRecord.total_tokens), 0),
+                func.coalesce(func.sum(UsageRecord.cost_cents), 0.0),
+                func.min(UsageRecord.created_at),
+                func.max(UsageRecord.created_at),
+            ).where(UsageRecord.account_id == account_id)
+        )
+    ).one()
+    return UsageResponse(
+        request_count=count,
+        total_tokens=tokens,
+        # Each record has six decimals, and adding floats puts noise below them.
+        total_cents=round(cents, 6),
+        first_request_at=None if first is None else unix_ms(first),
+        last_request_at=None if last is None else unix_ms(last),
+    )

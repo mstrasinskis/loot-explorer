@@ -1,14 +1,17 @@
 """Dependencies that the API's routers share."""
 
+from collections.abc import Awaitable, Callable
 from typing import Annotated
 
-from fastapi import Depends, Header
+from fastapi import Depends, Header, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.accounts.service import find_account
 from app.db import SessionDep
-from app.errors import ApiError
+from app.errors import ApiError, ErrorCode
 from app.models import Account
+from app.schemas import Usage
+from app.usage.service import UsageKind, record_usage
 
 CLIENT_HEADER_VALUE = "saccus"
 
@@ -49,3 +52,25 @@ async def current_account(
 
 
 CurrentAccount = Annotated[Account, Depends(current_account)]
+
+RecordUsage = Callable[[UsageKind, Usage, ErrorCode | None], Awaitable[None]]
+
+
+def usage_recorder(request: Request, account: CurrentAccount, session: SessionDep) -> RecordUsage:
+    """Record what the provider billed for a request of the current account.
+
+    A record that cannot be written only adds its error to the request log line, so the request
+    still gets its result.
+    """
+
+    async def record(kind: UsageKind, usage: Usage, error_code: ErrorCode | None) -> None:
+        try:
+            await record_usage(session, account.id, kind, usage, error_code)
+        except Exception as error:
+            # Only the type, because a database error's message can hold an account ID.
+            request.state.log_fields["usage_record_error"] = type(error).__name__
+
+    return record
+
+
+UsageRecorder = Annotated[RecordUsage, Depends(usage_recorder)]

@@ -151,8 +151,30 @@ export interface paths {
         /**
          * Recognize
          * @description Recognize the belongings in a photo.
+         *
+         *     Each request that the provider billed, failed ones included, counts in `GET /api/usage`.
          */
         post: operations["recognize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Usage
+         * @description What the provider billed for the account's requests, failed ones included.
+         */
+        get: operations["read_usage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -569,6 +591,31 @@ export interface components {
             model: string;
             /** Prompttokens */
             promptTokens: number;
+            /** Totaltokens */
+            totalTokens: number;
+        };
+        /** UsageResponse */
+        UsageResponse: {
+            /**
+             * Firstrequestat
+             * @description Unix milliseconds, or null while there are no requests
+             */
+            firstRequestAt: number | null;
+            /**
+             * Lastrequestat
+             * @description Unix milliseconds, or null while there are no requests
+             */
+            lastRequestAt: number | null;
+            /**
+             * Requestcount
+             * @description The requests that the provider billed
+             */
+            requestCount: number;
+            /**
+             * Totalcents
+             * @description US cents, rounded to six decimals
+             */
+            totalCents: number;
             /** Totaltokens */
             totalTokens: number;
         };
@@ -1153,6 +1200,47 @@ export interface operations {
             };
             /** @description provider_timeout */
             504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_usage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `saccus`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

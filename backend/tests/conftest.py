@@ -17,9 +17,12 @@ from testcontainers.community.postgres import PostgresContainer
 
 from app.config import BACKEND_DIR, Settings
 from app.db import create_engine, get_session
-from app.dependencies import current_account
+from app.dependencies import current_account, usage_recorder
+from app.errors import ErrorCode
 from app.main import create_app
 from app.models import Account
+from app.schemas import Usage
+from app.usage.service import UsageKind
 from tests.helpers import CLIENT_HEADERS
 
 # Dummies. Tests never call the real provider, and only the database fixtures below
@@ -51,18 +54,25 @@ def make_settings(tmp_path: Path) -> Callable[..., Settings]:
     return build
 
 
+async def record_no_usage(kind: UsageKind, usage: Usage, error_code: ErrorCode | None) -> None:
+    pass
+
+
 def without_accounts(app: FastAPI) -> FastAPI:
-    """Let requests in without a token, so that tests of routes that store nothing need no
-    database. tests/test_accounts.py tests the authentication itself."""
+    """Let requests in without a token, and record no usage, so that tests of the routes that
+    store nothing else need no database. tests/test_accounts.py tests the authentication itself,
+    and tests/test_usage.py the usage records."""
     app.dependency_overrides[current_account] = lambda: Account(
         id=uuid.UUID(int=1), token_hash=bytes(32), created_at=datetime(2026, 9, 23, tzinfo=UTC)
     )
+    app.dependency_overrides[usage_recorder] = lambda: record_no_usage
     return app
 
 
 @pytest.fixture
 def client(make_settings: Callable[..., Settings]) -> Iterator[TestClient]:
-    """A client for the routes that store nothing. It sends no token and needs no database."""
+    """A client for the routes that store nothing but usage. It sends no token, records no
+    usage and needs no database."""
     with TestClient(without_accounts(create_app(make_settings()))) as test_client:
         yield test_client
 

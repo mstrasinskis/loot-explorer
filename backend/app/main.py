@@ -24,6 +24,7 @@ from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResp
 from app.recognition.router import router as recognition_router
 from app.responses import AsciiJSONResponse
 from app.schemas import Usage
+from app.usage.router import router as usage_router
 
 REQUEST_ID_HEADER = "X-Request-ID"
 
@@ -179,4 +180,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(accounts_router)
     app.include_router(catalog_router)
     app.include_router(recognition_router)
+    app.include_router(usage_router)
     return app

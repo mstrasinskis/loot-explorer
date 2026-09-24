@@ -1019,6 +1019,57 @@
         "title": "Usage",
         "type": "object"
       },
+      "UsageResponse": {
+        "properties": {
+          "firstRequestAt": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix milliseconds, or null while there are no requests",
+            "title": "Firstrequestat"
+          },
+          "lastRequestAt": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unix milliseconds, or null while there are no requests",
+            "title": "Lastrequestat"
+          },
+          "requestCount": {
+            "description": "The requests that the provider billed",
+            "title": "Requestcount",
+            "type": "integer"
+          },
+          "totalCents": {
+            "description": "US cents, rounded to six decimals",
+            "title": "Totalcents",
+            "type": "number"
+          },
+          "totalTokens": {
+            "title": "Totaltokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "requestCount",
+          "totalTokens",
+          "totalCents",
+          "firstRequestAt",
+          "lastRequestAt"
+        ],
+        "title": "UsageResponse",
+        "type": "object"
+      },
       "VolumeEstimate": {
         "additionalProperties": false,
         "properties": {
@@ -1758,7 +1809,7 @@
     },
     "/api/recognize": {
       "post": {
-        "description": "Recognize the belongings in a photo.",
+        "description": "Recognize the belongings in a photo.\n\nEach request that the provider billed, failed ones included, counts in `GET /api/usage`.",
         "operationId": "recognize",
         "parameters": [
           {
@@ -1898,6 +1949,70 @@
           }
         ],
         "summary": "Recognize"
+      }
+    },
+    "/api/usage": {
+      "get": {
+        "description": "What the provider billed for the account's requests, failed ones included.",
+        "operationId": "read_usage",
+        "parameters": [
+          {
+            "description": "Must be `saccus`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `saccus`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Read Usage"
       }
     }
   }

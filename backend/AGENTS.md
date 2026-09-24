@@ -37,7 +37,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `app/responses.py`: `AsciiJSONResponse`, JSON with every non-ASCII character escaped.
 - `app/errors.py`: `ApiError`, the error codes with their HTTP statuses, the error body, and `error_responses()`, which documents the codes a route returns in its OpenAPI entry.
 - `app/schemas.py`: `ApiModel`, the base of the API models, with camelCase JSON keys, and `StrictApiModel`, its strict variant for request bodies. Also the shared models `Usage` and `VolumeEstimate`, and `unix_ms()`, because the API's times are Unix milliseconds.
-- `app/dependencies.py`: `require_client_header`, the `X-Requested-With` check, and `current_account` with its `CurrentAccount` annotation, the account whose `Authorization: Bearer` token the request carries. `bearer_token` declares the scheme in `openapi.json`.
+- `app/dependencies.py`: `require_client_header`, the `X-Requested-With` check, and `current_account` with its `CurrentAccount` annotation, the account whose `Authorization: Bearer` token the request carries. `bearer_token` declares the scheme in `openapi.json`. `usage_recorder`, with its `UsageRecorder` annotation, records what the provider billed for a request of the account. A record that cannot be written adds `usage_record_error` to the request log line, and the request still succeeds.
 - `app/uploads.py`: `ImageUpload`, the multipart parameter of an image, `read_image()`, the checks that every image upload gets, and `detect_image_type()`, which reads an upload's magic bytes.
 - `app/openapi_export.py`: writes `openapi.json`, the committed API contract that the frontend generates its types from.
 - `app/config.py`: `Settings`, read from the environment and `backend/.env`.
@@ -62,14 +62,18 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `photos.py`: thumbnails, and every operation on the photo files in `PHOTO_DIR`
   - `service.py`: the queries, each filtered by the account. `save_item()` normalizes an item and upserts it. `save_photo()` and `delete_item()` order the file operations around the commit, so a row never names a missing file.
   - `router.py`: `GET /api/items`, `GET`, `PUT` and `DELETE` on `/api/items/{id}`, and `GET` and `PUT` on `/api/items/{id}/photo`
+- `app/usage/`: the usage records, from Stage 3a. `POST /api/recognize` records each request that the provider billed.
+  - `service.py`: `record_usage()` and `summarize_usage()`, each for one account
+  - `schemas.py` and `router.py`: `GET /api/usage`
 - `migrations/`: the Alembic migrations. `env.py` takes the URL from `Settings`, or the connection that the tests pass. `alembic.ini` runs Ruff on each new migration.
 - `compose.yaml`: the local database, with the pinned image that the tests start too.
 - `tests/conftest.py`: the fixtures, including `make_settings` and `client`. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
   - `api` is an httpx client for the app on the test database, and `create_account()` and `bearer()` give a test its token.
-  - `client` and `without_accounts()` let requests in without a token, for the routes that store nothing, so their tests need no database.
+  - `client` and `without_accounts()` let requests in without a token and record no usage, for the routes that store nothing else, so their tests need no database.
 - `tests/test_accounts.py`: accounts, the token check on every route, and the log filter.
 - `tests/test_items.py`: the item routes, with validation, normalization, and isolation between accounts.
 - `tests/test_photos.py`: the photo routes, with the files on disk, the upload checks, and failed writes and commits.
+- `tests/test_usage.py`: the records that recognition writes, the totals of `GET /api/usage`, and a record that cannot be written.
 - `tests/golden.py`: `load_golden()`, which reads a golden fixture.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/items.py`: `ITEM`, a valid item body, and helpers for the item requests.
