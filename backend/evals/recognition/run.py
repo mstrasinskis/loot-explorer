@@ -81,9 +81,12 @@ async def call_model(
             for item in response.items
         ]
     latency = time.perf_counter() - started
-    labels, category_correct = score(photo.expected, items)
-    # The label goes first, so metrics.json shows which item it is before the model's text.
-    items = [{"expected_label": label} | item for label, item in zip(labels, items, strict=True)]
+    labels, overlaps, category_correct = score(photo.expected, items)
+    # The match goes first, so metrics.json shows which item it is before the model's text.
+    items = [
+        {"expected_label": label, "iou": None if overlap is None else round(overlap, 3)} | item
+        for label, overlap, item in zip(labels, overlaps, items, strict=True)
+    ]
     dropped = log.get("dropped_items", 0)
     return Run(
         model=model,
@@ -143,6 +146,10 @@ def _percent(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.0%}"
 
 
+def _score(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.2f}"
+
+
 def render_summary(meta: dict[str, Any], metrics: dict[str, dict[str, Any]]) -> str:
     photos = ", ".join(f"`{name}` ({count} items)" for name, count in meta["photos"].items())
     lines = [
@@ -158,17 +165,18 @@ def render_summary(meta: dict[str, Any], metrics: dict[str, dict[str, Any]]) -> 
         lines.append("- **The cost cap stopped the eval early.**")
     lines += [
         "",
-        "| Model | F1 | Recall | Precision | Category accuracy | Schema-valid | Failed runs "
-        "| Dropped items | Latency median / max | Cost mean / total |",
-        "|-------|---:|-------:|----------:|------------------:|-------------:|-------------"
-        "|--------------:|---------------------:|------------------:|",
+        "| Model | Box score | F1 | Recall | Precision | Category accuracy | Schema-valid "
+        "| Failed runs | Dropped items | Latency median / max | Cost mean / total |",
+        "|-------|----------:|---:|-------:|----------:|------------------:|-------------:"
+        "|-------------|--------------:|---------------------:|------------------:|",
     ]
     for model, m in metrics.items():
         failed = ", ".join(f"{code}: {count}" for code, count in m["failed_runs"].items())
         lines.append(
-            f"| `{model}` | {_percent(m['f1'])} | {_percent(m['recall'])} "
-            f"| {_percent(m['precision'])} | {_percent(m['category_accuracy'])} "
-            f"| {_percent(m['schema_valid_rate'])} | {failed or 'none'} | {m['dropped_items']} "
+            f"| `{model}` | {_score(m['box_score'])} | {_percent(m['f1'])} "
+            f"| {_percent(m['recall'])} | {_percent(m['precision'])} "
+            f"| {_percent(m['category_accuracy'])} | {_percent(m['schema_valid_rate'])} "
+            f"| {failed or 'none'} | {m['dropped_items']} "
             f"| {m['latency_median_seconds']:.1f} / {m['latency_max_seconds']:.1f} s "
             f"| ${m['cost_mean_usd']:.4f} / ${m['cost_total_usd']:.4f} |"
         )

@@ -41,7 +41,7 @@ def test_matching_needs_an_iou_of_at_least_one_half() -> None:
     assert match([[0, 0, 100, 100]], [[0, 0, 100, 49]]) == []
 
 
-def test_score_labels_the_matches_and_counts_accepted_categories() -> None:
+def test_score_gives_each_match_its_label_and_iou_and_counts_accepted_categories() -> None:
     expected = [
         ExpectedItem("Sneakers", (0, 0, 100, 100), frozenset({"footwear"}), "White sneakers."),
         ExpectedItem(
@@ -51,10 +51,15 @@ def test_score_labels_the_matches_and_counts_accepted_categories() -> None:
     ]
     items = [
         {"name": "Shoes", "category": "sports", "box_2d": [0, 0, 100, 100]},
-        {"name": "Leggings", "category": "sports", "box_2d": [0, 200, 100, 300]},
+        {"name": "Leggings", "category": "sports", "box_2d": [0, 200, 100, 350]},
         {"name": "Plant", "category": "home", "box_2d": [500, 500, 600, 600]},
     ]
-    assert score(expected, items) == (["Sneakers", "Leggings", None], 1)
+
+    labels, overlaps, category_correct = score(expected, items)
+
+    assert labels == ["Sneakers", "Leggings", None]
+    assert overlaps == [1, pytest.approx(2 / 3), None]
+    assert category_correct == 1
 
 
 def make_run(**fields: Any) -> Run:
@@ -79,7 +84,7 @@ def test_metrics_count_failed_runs_as_finding_nothing() -> None:
     item = {"name": "Mug", "category": "kitchen", "box_2d": [0, 0, 10, 10]}
     runs = [
         make_run(
-            items=[item] * 3,
+            items=[item | {"iou": 0.9}, item | {"iou": 0.6}, item | {"iou": None}],
             matched=2,
             category_correct=1,
             dropped_items=1,
@@ -92,6 +97,9 @@ def test_metrics_count_failed_runs_as_finding_nothing() -> None:
 
     metrics = summarize(runs)[GOOD_MODEL]
 
+    # Each of the 12 expected items scores the IoU of its match, and a missed one scores 0. The
+    # extra item costs nothing.
+    assert metrics["box_score"] == pytest.approx(1.5 / 12)
     assert metrics["recall"] == 2 / 12
     assert metrics["precision"] == 2 / 3
     assert metrics["f1"] == pytest.approx(4 / 15)
@@ -108,6 +116,7 @@ def test_metrics_count_failed_runs_as_finding_nothing() -> None:
 def test_metrics_of_a_model_that_never_answered() -> None:
     metrics = summarize([make_run(error="provider_error")])[GOOD_MODEL]
 
+    assert metrics["box_score"] == 0
     assert metrics["f1"] == 0
     assert metrics["precision"] is None
     assert metrics["category_accuracy"] is None
@@ -231,10 +240,11 @@ def test_eval_calls_every_model_in_rounds_and_writes_the_results(
         (BAD_MODEL, 2),
     ]
     # The results keep the text for the description judge and a review by eye, next to the label
-    # of the expected item.
+    # of the expected item and the IoU of their boxes.
     assert results["runs"][0]["items"] == [
         {
             "expected_label": "Tote bag",
+            "iou": 1,
             "name": ITEM_OUTPUT["name"],
             "description": ITEM_OUTPUT["description"],
             "long_description": ITEM_OUTPUT["longDescription"],
@@ -243,14 +253,15 @@ def test_eval_calls_every_model_in_rounds_and_writes_the_results(
         }
     ]
     good, bad = results["models"][GOOD_MODEL], results["models"][BAD_MODEL]
+    assert good["box_score"] == 0.5
     assert (good["recall"], good["precision"], good["category_accuracy"]) == (0.5, 1, 1)
     assert good["cost_total_usd"] == pytest.approx(2 * USAGE["cost"])
     assert bad["failed_runs"] == {"invalid_model_output": 2}
     assert bad["schema_valid_rate"] == 0
     assert results["stopped_at_cost_cap"] is False
     summary = (folder / "summary.md").read_text()
-    assert f"| `{GOOD_MODEL}` | 67% | 50% | 100% |" in summary
-    assert f"| `{BAD_MODEL}` | 0% | 0% | n/a |" in summary
+    assert f"| `{GOOD_MODEL}` | 0.50 | 67% | 50% | 100% |" in summary
+    assert f"| `{BAD_MODEL}` | 0.00 | 0% | 0% | n/a |" in summary
     # The console shows each outcome, never the model output.
     assert ITEM_OUTPUT["name"] not in capsys.readouterr().out
 

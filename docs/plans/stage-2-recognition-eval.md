@@ -66,6 +66,7 @@ On 2026-09-24, the Stage 1 smoke test sent each synthetic photo once through the
 
 | Metric | Definition |
 |--------|------------|
+| Box score | Mean over the expected items of all runs of a model: the IoU of the item's match, or 0 for a missed item. So it is recall times the mean IoU of the matches. Extra boxes do not lower it, because an extra item is quick to delete. Precision counts them. |
 | Detection recall / precision / F1 | Greedy one-to-one match of predicted to expected boxes, highest IoU first, with IoU ≥ 0.5. Counts are summed over all runs of a model. A failed run counts as a run that found nothing. |
 | Category accuracy | Share of the matched items whose predicted category is accepted |
 | Schema-valid rate | Share of the runs with a model answer that pass backend validation, i.e. no `invalid_model_output` |
@@ -75,7 +76,7 @@ On 2026-09-24, the Stage 1 smoke test sent each synthetic photo once through the
 | Cost | Mean `usage.cost` per run, failed runs included, and the total. A run without usage, such as a timeout, counts as free. |
 | Description score | Mean over the matched items of all runs of a model. The [description judge](#description-judge) scores each item from 0 to 1. |
 
-Merged or split items cost F1, because they do not match the expected boxes.
+Merged or split items lower the box score and F1, because they do not match the expected boxes.
 
 The descriptions matter most for search: [Stage 4](stage-4-search.md) embeds each item's name, `description` and `longDescription` with a few shorter fields, and `longDescription` is most of that text. No metric scores the names, which are short. The author reads them by eye.
 
@@ -142,7 +143,7 @@ The author decided on 2026-09-24 to check the judge by answering its questions, 
 - **Cost cap:** once the spend reaches `--max-cost-usd`, the harness makes no further calls. It can overshoot the cap by one call.
 - **Output:**
   - `results/<date>-<first 12 hex digits of the prompt hash>/` gets `summary.md`, a comparison table, and `metrics.json`, with every run. Both are committed.
-  - For each returned item, a run keeps the name, both descriptions, the category and the box, and `expected_label`: the label of the ground-truth item it matched, or null. So the same item is easy to compare across models.
+  - For each returned item, a run keeps the name, both descriptions, the category and the box, with `expected_label` and `iou`: the label of the ground-truth item it matched and the IoU of their boxes, or null. So the same item is easy to compare across models.
   - The prompt hash is a SHA-256 of the prompt text and the output schema, so results from different prompts are never compared silently. The harness refuses to overwrite an existing results folder.
   - The command prints the outcome, latency and cost of each call, never the model output.
 - **The judge** is a separate command that reads a results folder. So a change to the golden or to the questions needs no new recognition run.

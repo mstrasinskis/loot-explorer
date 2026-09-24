@@ -36,8 +36,8 @@ class Run:
     round: int
     error: str | None
     error_message: str | None
-    # Each returned item: expected_label, the label of its match or None, then its name,
-    # description, long_description, category and box_2d
+    # Each returned item: expected_label and iou, the label of its match and the IoU of their
+    # boxes or None, then its name, description, long_description, category and box_2d
     items: list[dict[str, Any]]
     dropped_items: int
     latency_seconds: float
@@ -111,18 +111,21 @@ def match(
 
 def score(
     expected: list[ExpectedItem], items: list[dict[str, Any]]
-) -> tuple[list[str | None], int]:
+) -> tuple[list[str | None], list[float | None], int]:
     """Match the items to the expected ones.
 
-    Returns the label of each item's match, or None, and the number of matched items with an
-    accepted category.
+    Returns the label of each item's match and the IoU of their boxes, or None for both, and the
+    number of matched items with an accepted category.
     """
-    pairs = match([e.box for e in expected], [item["box_2d"] for item in items])
+    boxes = [item["box_2d"] for item in items]
+    pairs = match([e.box for e in expected], boxes)
     labels: list[str | None] = [None] * len(items)
+    overlaps: list[float | None] = [None] * len(items)
     for i, j in pairs:
         labels[j] = expected[i].label
+        overlaps[j] = iou(expected[i].box, boxes[j])
     category_correct = sum(items[j]["category"] in expected[i].categories for i, j in pairs)
-    return labels, category_correct
+    return labels, overlaps, category_correct
 
 
 def summarize(runs: list[Run]) -> dict[str, dict[str, Any]]:
@@ -138,6 +141,9 @@ def _metrics(runs: list[Run]) -> dict[str, Any]:
     expected = sum(run.expected for run in runs)
     predicted = sum(len(run.items) for run in runs)
     matched = sum(run.matched for run in runs)
+    # Each expected item scores the IoU of its match, and a missed one scores 0. Extra boxes cost
+    # nothing here, because an extra item is quick to delete. Precision counts them.
+    overlap = sum(item["iou"] for run in runs for item in run.items if item["iou"] is not None)
     recall = matched / expected if expected else None
     precision = matched / predicted if predicted else None
     f1 = 2 * precision * recall / (precision + recall) if precision and recall else 0.0
@@ -147,6 +153,7 @@ def _metrics(runs: list[Run]) -> dict[str, Any]:
     cost = sum(run.cost_usd for run in runs)
     return {
         "runs": len(runs),
+        "box_score": overlap / expected if expected else None,
         "f1": f1,
         "recall": recall,
         "precision": precision,
