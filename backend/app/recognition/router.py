@@ -44,4 +44,6 @@ async def recognize(
     if mime_type is None:
         raise ApiError("unsupported_image", "The image is not a JPEG, PNG, WebP or GIF file.")
 
-    return await recognize_image(request.app.state.http_client, settings, data, mime_type, log)
+    return await recognize_image(
+        request.app.state.http_client, settings, settings.recognition_model, data, mime_type, log
+    )

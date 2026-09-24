@@ -17,6 +17,8 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
 from app.recognition.model_catalog import DEFAULT_RECOGNITION_MODEL
+from app.recognition.schemas import RecognizeResponse
+from app.recognition.service import recognize_image
 from tests.conftest import TEST_API_KEY
 from tests.helpers import (
     CLIENT_HEADERS,
@@ -411,6 +413,25 @@ def test_model_without_temperature_support_gets_none(
     assert body["model"] == "openai/gpt-5-mini"
     assert "temperature" not in body
     assert response.json()["usage"]["model"] == "openai/gpt-5-mini"
+
+
+def test_service_sends_the_model_it_is_given(make_settings: Callable[..., Settings]) -> None:
+    # The Stage 2 eval overrides the model here. The HTTP API has no model parameter.
+    async def recognize() -> RecognizeResponse:
+        async with httpx.AsyncClient() as http_client:
+            return await recognize_image(
+                http_client, make_settings(), "openai/gpt-5-mini", PNG_BYTES, "image/png", {}
+            )
+
+    with respx.mock:
+        route = answer_with_item()
+        response = asyncio.run(recognize())
+
+    body = sent_body(route)
+    assert body["model"] == "openai/gpt-5-mini"
+    assert "temperature" not in body
+    assert response.usage is not None
+    assert response.usage.model == "openai/gpt-5-mini"
 
 
 def test_lone_surrogate_in_the_model_output_reaches_the_client_escaped(

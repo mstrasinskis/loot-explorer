@@ -119,19 +119,20 @@ def build_request_body(model: str, data_url: str) -> dict[str, object]:
 async def recognize_image(
     client: httpx.AsyncClient,
     settings: Settings,
+    model: str,
     image: bytes,
     mime_type: str,
     log: dict[str, object],
 ) -> RecognizeResponse:
-    """Send the photo to the recognition model and return the normalized items.
+    """Send the photo to `model` and return the normalized items.
 
-    Raises ApiError. Fills `log` with what the request log line reports.
+    The router passes RECOGNITION_MODEL. Only the Stage 2 eval passes other models from
+    model_catalog.py. Raises ApiError. Fills `log` with what the request log line reports.
     """
     api_key = settings.openrouter_api_key.get_secret_value() if settings.openrouter_api_key else ""
     if not api_key:
         raise ApiError("not_configured", "OPENROUTER_API_KEY is not set.")
 
-    model = settings.recognition_model
     data_url = f"data:{mime_type};base64,{base64.b64encode(image).decode('ascii')}"
     timeout = settings.openrouter_timeout_seconds
     try:
