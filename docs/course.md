@@ -11,7 +11,7 @@ Update it when a sprint's requirements arrive or change.
 **Scope:**
 
 - The deliverable needs Stages 1, 3a, 4 and 5, including the Stage 4 duplicate check, and the Stage 6 documentation listed under Assessment below.
-- Stage 2 is not needed for it. It starts with two synthetic photos and runs when the author is available for its paid runs.
+- Stage 2 is not needed for it. It starts with two synthetic photos and runs in parallel with 3a from 2026-09-24. Its paid runs wait for the author.
 - Stage 3b and the rest of Stage 6 follow in the next sprint.
 
 The course requires neither LangGraph nor a deployment. [ADR-0005](adr/0005-langchain-without-langgraph.md) therefore stands, and the Stage 6 deployment stays optional.

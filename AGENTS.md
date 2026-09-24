@@ -10,7 +10,7 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
   - The app is a React SPA in `frontend/`. The FastAPI app in `backend/` serves a health check and `POST /api/recognize`.
   - The catalog lives in the browser, in IndexedDB via Dexie. Settings live in `localStorage`.
   - Recognition goes through the backend, which holds the OpenRouter key. The browser never contacts OpenRouter.
-- **Next:** [Stage 3a](docs/plans/stage-3-catalog-storage.md) moves the catalog to the server, with token accounts and Postgres. [Stage 2](docs/plans/stage-2-recognition-eval.md) evaluates recognition models when the author starts its paid runs.
+- **Next:** [Stage 3a](docs/plans/stage-3-catalog-storage.md) moves the catalog to the server, with token accounts and Postgres. In parallel, [Stage 2](docs/plans/stage-2-recognition-eval.md) builds the recognition eval, whose paid runs only the author starts.
 
 | Document | Purpose |
 |----------|---------|
