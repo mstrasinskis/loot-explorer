@@ -13,6 +13,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 | [Weather data for commercial use](#weather-data-for-commercial-use) | Any commercial use |
 | [Provisional embedding model (D4)](#provisional-embedding-model-d4) | Nothing. Revisit it with the chat model (D6). |
 | [Provisional description judge](#provisional-description-judge) | Nothing. The Stage 2 model choice does not use its scores. |
+| [Provisional recognition model](#provisional-recognition-model) | Nothing. It rests on two synthetic photos. |
 
 ## Privacy and legal terms (D3)
 
@@ -81,3 +82,12 @@ This file lists provisional decisions and known gaps that must not be forgotten.
   - Jev sees no photo. Its scores are only as good as the golden descriptions.
 - **To resolve:** before a decision rests on the description scores, such as a prompt change for better descriptions, a person labels a sample of judged items and compares the labels with the judge's answers. The author decided on 2026-09-24 not to do this in Stage 2, because the model choice rests on the boxes. Until then, the author reads the descriptions by eye.
 - **If the API changes:** only the adapter in `backend/evals/recognition/judge.py` speaks it.
+
+## Provisional recognition model
+
+- **Blocks:** nothing.
+- **Decision for now:** `google/gemini-3.5-flash-lite`, chosen by the Stage 2 eval on 2026-09-24 ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)).
+- **Why it is debt:**
+  - The eval has only two synthetic photos, so its scores may not hold for other photos.
+  - The top two models are close: a box score of 0.953 for the baseline against 0.944 for `google/gemini-3.8-flash`. More photos could change the order.
+- **To resolve:** add more synthetic photos to the eval, run it again, and record the outcome in an ADR.

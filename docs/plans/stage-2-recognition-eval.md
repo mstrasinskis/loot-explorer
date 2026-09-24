@@ -1,6 +1,6 @@
 # Stage 2 — Recognition evaluation and model choice
 
-**Status:** In progress · **Depends on:** Stage 1 · **Decisions:** [ADR-0003](../adr/0003-single-recognition-model.md); produces the model-choice ADR
+**Status:** In progress · **Depends on:** Stage 1 · **Decisions:** [ADR-0003](../adr/0003-single-recognition-model.md), [ADR-0011](../adr/0011-gemini-flash-lite-recognition.md)
 
 ## Goal
 
@@ -165,7 +165,7 @@ On 2026-09-24, the author decided that the best model wins, with no thresholds, 
 
    Then run the judge on the results folder.
 4. Optionally iterate on the prompt with the top two or three models. Each prompt change is its own commit with a new results folder, which the judge scores too. Update the golden prompt and request-body fixtures deliberately.
-5. Write the model-choice ADR with the decision rule and the results table. It is provisional, because it rests on two photos, so [debt.md](../debt.md) gets an entry. Then switch the `RECOGNITION_MODEL` default in a separate commit, updating the request-body fixture if temperature support differs.
+5. Write the model-choice ADR with the decision rule and the results table. It is provisional, because it rests on two photos, so [debt.md](../debt.md) gets an entry. If another model wins, switch the `RECOGNITION_MODEL` default in a separate commit, updating the request-body fixture if temperature support differs.
 
 ## Commit sequence
 
@@ -178,11 +178,11 @@ The steps build on the Stage 3a branch, which holds the bad-item rule that the e
 5. The harness and the scoring, with offline tests, and the eval in `backend/README.md` and `backend/AGENTS.md`.
 6. The description judge: deepeval as a dev dependency, this plan, the golden descriptions, and the judge with offline tests.
 7. **Author:** review the ground truth and the golden descriptions, agree the decision rule and the candidates, run the eval and the judge, and commit the results.
-8. The model-choice ADR, then the default switch in its own commit.
+8. The model-choice ADR, and the default switch in its own commit if another model wins.
 
 ## Acceptance criteria
 
 - The baseline and at least five candidate models are evaluated on the two photos, with N ≥ 3 runs, and the judge scores their descriptions.
 - The model-choice ADR is accepted and names the model, the decision rule and the results.
-- The default model is switched in its own commit, and Stage 1's tests still pass.
+- The default is the winning model, switched in its own commit if needed, and Stage 1's tests still pass.
 - Any author with an OpenRouter key can reproduce the eval from a copy of `backend/` using `backend/README.md`.

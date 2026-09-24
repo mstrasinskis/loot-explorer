@@ -65,3 +65,4 @@ After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, becau
 - [ADR-0008](adr/0008-server-catalog.md): the server holds the catalog and its photos
 - [ADR-0009](adr/0009-open-meteo-weather.md): Open-Meteo for weather
 - [ADR-0010](adr/0010-agents-md-files.md): agent instructions live in `AGENTS.md` files, as many as the code needs
+- [ADR-0011](adr/0011-gemini-flash-lite-recognition.md): `google/gemini-3.5-flash-lite` stays the recognition model, chosen by the Stage 2 eval
