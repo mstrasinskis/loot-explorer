@@ -193,10 +193,5 @@ The steps build on the Stage 3a branch, which holds the bad-item rule that the e
 Done on 2026-09-24, in the commit sequence above. No prompt change was tried (step 4 of the procedure).
 
 - **The run:** the author ran the baseline and the five candidates, three runs per photo, and then the judge. By their own count, they cost $0.44 and $0.01. The real spend was higher, because the eval's count leaves out its 20 timed-out calls, which OpenRouter bills too. The [results](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/summary.md) are committed.
-- **The choice:** by the decision rule, the baseline won, with a box score of 0.953 against 0.944 for `google/gemini-3.8-flash`. So the default did not change ([ADR-0011](../adr/0011-gemini-flash-lite-recognition.md)).
-- **Timeouts:** the other four candidates timed out on most runs, so the eval says little about their boxes.
-- **Re-run:** the author runs those four again with a timeout of 120 s, and then the judge on the new folder. The same decision rule applies. The Gemini models are not run again: their slowest call took 56 s, so the longer timeout would not change their results.
-
-  ```bash
-  OPENROUTER_TIMEOUT_SECONDS=120 uv run python -m evals.recognition.run --models openai/gpt-6-luna,openai/gpt-5.6-luna,deepseek/deepseek-v4.1-flash,google/gemma-4-31b-it --runs 3 --max-cost-usd 2
-  ```
+- **The re-run:** the other four candidates timed out on half of their runs or more. So the author ran them again with `OPENROUTER_TIMEOUT_SECONDS=120`, and then the judge. The Gemini models were not run again: their slowest call took 56 s, so the longer timeout would not change their results. By their own count, the re-run cost $0.11 and the judge $0.01, leaving out the 8 calls that timed out. The [results](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84-2/summary.md) are committed.
+- **The choice:** by the decision rule, the baseline won, with a box score of 0.953 against 0.944 for `google/gemini-3.8-flash`. With 120 s, `openai/gpt-6-luna` came third, with 0.856, and the other three scored 0.56 or less. So the default did not change ([ADR-0011](../adr/0011-gemini-flash-lite-recognition.md)).

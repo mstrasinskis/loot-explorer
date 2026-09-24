@@ -15,27 +15,27 @@ Before the run, the author set the [decision rule](../plans/stage-2-recognition-
 - Cost breaks a tie, then latency.
 - The other metrics, the description score included, are reported but do not decide.
 
-On 2026-09-24, the author ran the baseline and five candidates on the two synthetic photos, which hold 67 items, with three runs per photo. Then the description judge scored the descriptions. By their own count, the eval cost $0.44 and the judge $0.01. The real spend was higher, because the eval's count leaves out its 20 timed-out calls, which OpenRouter bills too. The [results](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/summary.md):
+On 2026-09-24, the author ran the baseline and five candidates on the two synthetic photos, which hold 67 items, with three runs per photo. Four candidates timed out on half of their runs or more, so the author ran those four again with a timeout of 120 s. The Gemini models were not run again, because their slowest run took 56 s. Then the description judge scored the descriptions of both runs. The table takes the Gemini models from the [first run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/summary.md) and the other four from the [re-run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84-2/summary.md):
 
-| Model | Box score | F1 | Failed runs | Latency median / max | Cost per run | Description score |
-|-------|----------:|---:|-------------|---------------------:|-------------:|------------------:|
-| `google/gemini-3.5-flash-lite` | 0.953 | 100% | none | 32.1 / 35.4 s | $0.026 | 0.57 |
-| `google/gemini-3.8-flash` | 0.944 | 100% | none | 38.6 / 56.2 s | $0.043 | 0.65 |
-| `openai/gpt-5.6-luna` | 0.256 | 49% | 3 of 6, timeouts | 58.2 / 60.0 s | $0.0035 | 0.60 |
-| `google/gemma-4-31b-it` | 0.004 | 1% | 5 of 6, timeouts | 60.0 / 60.0 s | $0.0003 | 0.53 |
-| `openai/gpt-6-luna` | 0.000 | 0% | 6 of 6, timeouts | 60.0 / 60.0 s | $0 | n/a |
-| `deepseek/deepseek-v4.1-flash` | 0.000 | 0% | 6 of 6, timeouts | 60.0 / 60.0 s | $0 | n/a |
+| Model | Timeout | Box score | F1 | Failed runs | Latency median / max | Cost per run | Description score |
+|-------|--------:|----------:|---:|-------------|---------------------:|-------------:|------------------:|
+| `google/gemini-3.5-flash-lite` | 60 s | 0.953 | 100% | none | 32.1 / 35.4 s | $0.026 | 0.57 |
+| `google/gemini-3.8-flash` | 60 s | 0.944 | 100% | none | 38.6 / 56.2 s | $0.043 | 0.65 |
+| `openai/gpt-6-luna` | 120 s | 0.856 | 95% | none | 72.3 / 97.6 s | $0.0034 | 0.57 |
+| `openai/gpt-5.6-luna` | 120 s | 0.562 | 76% | none | 46.4 / 56.8 s | $0.0076 | 0.57 |
+| `google/gemma-4-31b-it` | 120 s | 0.126 | 25% | 5 of 6: 4 timeouts, 1 broken answer | 120.0 / 120.0 s | $0.0011 | 0.57 |
+| `deepseek/deepseek-v4.1-flash` | 120 s | 0.082 | 19% | 4 of 6, timeouts | 120.0 / 120.0 s | $0.0055 | 0.58 |
 
-A run sends one photo to one model. A timed-out run reports no usage, so it counts as free, although OpenRouter bills it in full. So the four models that timed out cost more than the table shows.
+A run sends one photo to one model. A timed-out run reports no usage, so it counts as free, although OpenRouter bills it in full. So Gemma and DeepSeek cost more than the table shows. By their own count, the first run cost $0.44, the re-run $0.11, and the judge $0.01 on each. The real spend was higher, because the counts leave out the 28 calls that timed out.
 
 - **The two Gemini Flash models are close.** Both find every item in every run, with no extra ones. The baseline's boxes are closer to the golden boxes on 50 of the 67 items, averaged over the three runs. Even if the difference counted as a tie, the tie-breakers would pick the baseline: it costs about 40% less and answers sooner. Gemini 3.8 Flash's slowest run took 56 s, near the timeout.
 - **The golden boxes come from no model.** An agent drew them by eye on the photos, so they favor no model's answers.
-- **The other four models lost to the timeout,** so the eval says little about their boxes.
-  - `openai/gpt-6-luna` and `deepseek/deepseek-v4.1-flash` answered no call in time.
-  - `google/gemma-4-31b-it` answered once, in 1.7 s, with one item.
-  - `openai/gpt-5.6-luna` answered only on the photo of 30 items. Its boxes there scored 0.57, against the baseline's 0.96.
-  - The request sets no reasoning effort, so the OpenAI models reason at medium effort and DeepSeek at high.
-- **By the judge, Gemini 3.8 Flash describes better:** 0.65 against 0.57, and higher on 58 of the 67 items. No one has checked the judge's scores against a person's ([debt.md](../debt.md#provisional-description-judge)), and the descriptions do not decide.
+- **With 120 s, the OpenAI models answered every run, and their boxes are worse.** So the baseline wins with either timeout.
+  - `openai/gpt-6-luna` comes third. It finds 94% of the items, but misses the keyboard and the flashlight in every run, and the baseline's boxes are closer on 57 of the 67 items. It costs about 87% less than the baseline. But 5 of its 6 runs took over 60 s, so the app would need a timeout of at least 100 s.
+  - `openai/gpt-5.6-luna` answered every run within 57 s this time, though half its runs timed out at 60 s in the first run. Nearly a quarter of its boxes match no golden box, and those that match are looser: their mean IoU is 0.74, against the baseline's 0.95.
+- **Gemma and DeepSeek timed out on most runs even with 120 s,** so the eval says little about their boxes. Their only valid answers came on the photo of 30 items: Gemma's one found 29 of them, and DeepSeek's two found 8 and 17.
+- **The request sets no reasoning effort,** so the OpenAI models reason at medium effort and DeepSeek at high.
+- **By the judge, Gemini 3.8 Flash describes better:** 0.65 against the baseline's 0.57, and higher on 58 of the 67 items. The other four score 0.57 or 0.58, like the baseline. No one has checked the judge's scores against a person's ([debt.md](../debt.md#provisional-description-judge)), and the descriptions do not decide.
 
 ## Decision
 
