@@ -27,7 +27,7 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 
 - **App:** React 19, React Router 7, TypeScript 6 (strict), Vite 8, Biome 2
 - **State and data:**
-  - Zustand 5 for persisted settings
+  - Zustand 5 for persisted settings and the account token
   - TanStack Query 5 for catalog reads and writes, through the hooks in `src/itemQueries.ts`
   - Dexie 4 for catalog storage, until Stage 3a moves the catalog to the backend. `dexie-react-hooks` is still installed but unused. Do not bring back `useLiveQuery`.
 - **Forms:** React Hook Form with Zod 4
@@ -43,16 +43,21 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
   - `/inventory/capture`: photo → AI → review
   - `/inventory/item/:id`: detail and editing
   - `/settings`
+
+  `AccountGate` renders the start screen instead of the routes while no token is stored, or after the server rejected it.
 - `src/pages/`: thin route components.
-- `src/features/{capture,inventory,home,settings}/`: each feature's `index.ts` is its public API. Import other features through their barrel, not through deep paths.
+- `src/features/{account,capture,inventory,home,settings}/`: each feature's `index.ts` is its public API. Import other features through their barrel, not through deep paths.
+  - `account/`: the start screen, which creates a catalog or opens one by its token, `AccountGate`, `TokenField` and `useAccount()`.
 - `src/components/app/`: app shell. `src/components/fields/`: reusable form fields. `src/components/ui/`: shadcn primitives.
 - `src/db.ts`: the Dexie schema (v23) and the types `Item`, `ItemPhoto` and `AiRequestMeta`.
 - `src/itemStore.ts`: every catalog read and write, and item normalization.
 - `src/itemQueries.ts`: the TanStack Query hooks over `itemStore.ts`. Every item query key starts with `ITEM_QUERY_KEY`, and the mutation hooks invalidate it.
-- `src/store.ts`: `useUserStore`, persisted as `user-storage` (v9). It has no `partialize`, so all state is persisted.
+- `src/store.ts`: `useUserStore`, persisted as `user-storage` (v10). It has no `partialize`, so all state is persisted, `accountToken` included.
 - `src/item*.ts`, `src/annualUsageFrequency.ts`, `src/usageFrequencyInput.ts`: domain types, constants and normalizers.
-- `src/features/capture/services/recognitionApi.ts`: `analyzeImage()`, the client for `POST /api/recognize`. It logs billed requests to the `ai-requests` table and maps error codes to user-facing messages.
+- `src/features/capture/services/recognitionApi.ts`: `analyzeImage()`, which sends `POST /api/recognize` through `apiRequest()`. It logs billed requests to the `ai-requests` table and maps error codes to user-facing messages.
 - `src/api/`: the backend API.
+  - `client.ts`: `apiRequest()`, which adds `X-Requested-With` and the stored token to every request. An error response throws `ApiRequestError`, with the status and `code`, and a missing response throws `ServerUnreachableError`. A 401 to the stored token calls `rejectAccountToken()`.
+  - `authState.ts`: every change of the stored token, from creating a catalog to signing out. `useAuthState` holds, in memory only, whether the server rejected the token and the new catalog whose token the start screen still shows.
   - `queryClient.ts`: the app's `QueryClient`, at module level, so that code outside React can clear the cache.
   - `schema.gen.ts`: the types generated from `../backend/openapi.json`. Never edit it by hand. Biome skips it.
   - `contractChecks.ts`: type-level checks that the API's recognition enums equal the frontend's own unions, so a drift fails `tsc`.
@@ -109,13 +114,16 @@ For anything not listed here, read the code rather than old notes.
 
 ## Tests
 
-- **Do not add or update Playwright specs unless the active stage plan asks for them.** Stage 1 added the only spec so far.
+- **Do not add or update Playwright specs unless the active stage plan asks for them.** Stage 1 added the recognition spec, and Stage 3a the start screen spec.
 - **Writing specs:**
   - Interact through visible controls and `data-test-id`. Playwright's `testIdAttribute` is set to `data-test-id`.
   - Reuse the helpers in `tests/utils/`.
   - Run the targeted spec. Broaden the run when you touch shared editor, storage, routing, image or IndexedDB code.
 - **Current state:**
-  - `tests/capture-recognition.spec.ts` covers recognition. It mocks `/api/recognize` with `page.route`, so it needs no backend.
+  - Every spec mocks the API with `page.route`, so none needs a backend.
+  - `tests/capture-recognition.spec.ts` covers recognition. It mocks `/api/recognize`, and stores a token before each test.
+  - `tests/account-start.spec.ts` covers the start screen: creating a catalog, a known and an unknown token, and the notice after a 401.
+  - `tests/utils/account-utils.ts` has `makeToken()`, which generates a token at run time, and `storeAccountToken()`, which stores it before the app loads. A spec that opens the app past the start screen needs both.
   - `tests/utils/photo-utils.ts` has `uploadPhoto()`, which sends a file through the file chooser.
   - `tests/assets/` holds the synthetic demo photos.
 
@@ -123,6 +131,7 @@ For anything not listed here, read the code rather than old notes.
 
 - The API types come only from `src/api/schema.gen.ts`. When `../backend/openapi.json` changes, run `npm run api:types` and commit the regenerated file with the change.
 - The generated file is committed, so a copy of `frontend/` builds without `backend/`.
+- Send every API request through `apiRequest()` in `src/api/client.ts`, never through `fetch` directly.
 - The frontend owns every user-facing error text and picks it by the error `code`. Never show the API's `message`, which is for developers.
 - The frontend calls only our API. Biome's `noRestrictedImports` rule rejects `@supabase/**` imports ([ADR-0007](../docs/adr/0007-postgres-pgvector.md)).
 

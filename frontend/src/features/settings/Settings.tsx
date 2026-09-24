@@ -1,5 +1,6 @@
 import type React from 'react';
 import { useCallback, useState } from 'react';
+import SettingsAccountSection from './SettingsAccountSection';
 import SettingsDevTools from './SettingsDevTools';
 import SettingsConfigSection from './SettingsConfigSection';
 import SettingsStorageSection from './SettingsStorageSection';
@@ -31,6 +32,17 @@ const Settings: React.FC = () => {
       <PageBlock>
         <div className="col-span-12 md:col-span-3">
           <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">
+            Account
+          </h2>
+        </div>
+        <div className="col-span-12 md:col-span-9">
+          <SettingsAccountSection />
+        </div>
+      </PageBlock>
+
+      <PageBlock alt>
+        <div className="col-span-12 md:col-span-3">
+          <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">
             Currency
           </h2>
         </div>
@@ -39,7 +51,7 @@ const Settings: React.FC = () => {
         </div>
       </PageBlock>
 
-      <PageBlock alt>
+      <PageBlock>
         <div className="col-span-12 md:col-span-3">
           <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">
             Storage
@@ -54,7 +66,7 @@ const Settings: React.FC = () => {
         </div>
       </PageBlock>
 
-      <PageBlock>
+      <PageBlock alt>
         <div className="col-span-12 md:col-span-3">
           <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">AI</h2>
         </div>
@@ -63,7 +75,7 @@ const Settings: React.FC = () => {
         </div>
       </PageBlock>
 
-      <PageBlock alt>
+      <PageBlock>
         <div className="col-span-12 md:col-span-3">
           <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">
             Dev Tools

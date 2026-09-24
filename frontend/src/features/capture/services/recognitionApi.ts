@@ -1,9 +1,14 @@
+import {
+  ApiRequestError,
+  apiRequest,
+  type ErrorCode,
+  SERVER_UNREACHABLE_MESSAGE,
+  ServerUnreachableError,
+} from '../../../api/client';
 import type { components } from '../../../api/schema.gen';
 import { db } from '../../../db';
 import { dataUrlToBlob } from '../../../utils/imageUtils';
 
-type ErrorCode = components['schemas']['ErrorDetail']['code'];
-type ErrorResponse = components['schemas']['ErrorResponse'];
 type RecognizeResponse = components['schemas']['RecognizeResponse'];
 type Usage = components['schemas']['Usage'];
 
@@ -15,12 +20,10 @@ export interface RecognitionResponse {
   totalCents: number;
 }
 
-const RECOGNIZE_URL = `${import.meta.env.VITE_API_BASE_URL ?? ''}/api/recognize`;
 // Longer than the backend's default 60 s deadline for OpenRouter, so the backend's 504 arrives first.
 const RECOGNIZE_TIMEOUT_MS = 75_000;
 
 const UNAVAILABLE_MESSAGE = 'Photo analysis is unavailable right now. Try again later.';
-const UNREACHABLE_MESSAGE = "Can't reach the Saccus server. Check your connection and try again.";
 const INVALID_RESULT_MESSAGE =
   'Photo analysis returned an invalid result. Try again with a clearer photo.';
 const UNSUPPORTED_IMAGE_MESSAGE = 'Use a JPEG, PNG, WebP, or GIF photo to analyze belongings.';
@@ -43,18 +46,6 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   provider_timeout: UNAVAILABLE_MESSAGE,
   not_configured: UNAVAILABLE_MESSAGE,
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
-
-const isRecognizeResponse = (body: unknown): body is RecognizeResponse =>
-  isRecord(body) && Array.isArray(body.items);
-
-const isErrorResponse = (body: unknown): body is ErrorResponse =>
-  isRecord(body) &&
-  isRecord(body.error) &&
-  typeof body.error.code === 'string' &&
-  Object.hasOwn(ERROR_MESSAGES, body.error.code);
 
 // Billed failures are logged too, so the Settings statistics count everything that cost money.
 const logUsage = async (
@@ -96,50 +87,44 @@ export const analyzeImage = async (base64Image: string): Promise<RecognitionResp
   const form = new FormData();
   form.append('image', image);
 
-  let response: Response;
-  let body: unknown;
+  let body: RecognizeResponse;
   try {
-    response = await fetch(RECOGNIZE_URL, {
+    body = await apiRequest<RecognizeResponse>('/api/recognize', {
       method: 'POST',
-      headers: { 'X-Requested-With': 'saccus' },
       body: form,
       signal: AbortSignal.timeout(RECOGNIZE_TIMEOUT_MS),
     });
-    body = await response.json();
   } catch (error) {
-    console.error('Recognition request failed:', error);
-    // fetch() rejects with a TypeError when no response arrives, which includes a CORS refusal.
-    throw new Error(error instanceof TypeError ? UNREACHABLE_MESSAGE : UNAVAILABLE_MESSAGE);
-  }
-
-  const requestId = response.headers.get('X-Request-ID');
-
-  if (response.ok && isRecognizeResponse(body)) {
-    const { items, usage } = body;
-    await logUsage(usage, image.size, items.length, null);
-
-    if (import.meta.env.DEV) {
-      console.group(
-        `[Recognition] ${items.length} item(s) detected by ${usage?.model ?? 'the backend'}`,
-      );
-      console.table(items);
-      console.groupEnd();
+    if (error instanceof ApiRequestError) {
+      await logUsage(error.usage, image.size, 0, error.code);
+      console.error('Recognition failed:', {
+        status: error.status,
+        code: error.code,
+        message: error.apiMessage,
+        requestId: error.requestId,
+      });
+      throw new Error(error.code === null ? UNAVAILABLE_MESSAGE : ERROR_MESSAGES[error.code]);
     }
-
-    return {
-      items,
-      totalTokenCount: usage?.totalTokens ?? 0,
-      totalCents: usage?.costCents ?? 0,
-    };
+    console.error('Recognition request failed:', error);
+    throw new Error(
+      error instanceof ServerUnreachableError ? SERVER_UNREACHABLE_MESSAGE : UNAVAILABLE_MESSAGE,
+    );
   }
 
-  if (!response.ok && isErrorResponse(body)) {
-    const { error, usage } = body;
-    await logUsage(usage, image.size, 0, error.code);
-    console.error('Recognition failed:', { code: error.code, message: error.message, requestId });
-    throw new Error(ERROR_MESSAGES[error.code]);
+  const { items, usage } = body;
+  await logUsage(usage, image.size, items.length, null);
+
+  if (import.meta.env.DEV) {
+    console.group(
+      `[Recognition] ${items.length} item(s) detected by ${usage?.model ?? 'the backend'}`,
+    );
+    console.table(items);
+    console.groupEnd();
   }
 
-  console.error('Unexpected recognition response:', { status: response.status, requestId, body });
-  throw new Error(UNAVAILABLE_MESSAGE);
+  return {
+    items,
+    totalTokenCount: usage?.totalTokens ?? 0,
+    totalCents: usage?.costCents ?? 0,
+  };
 };

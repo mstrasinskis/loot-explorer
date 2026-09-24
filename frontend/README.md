@@ -30,7 +30,8 @@ To call a backend on another origin, copy `.env.example` to `.env` and set `VITE
 
 ## Data
 
-- The item catalog lives in the browser's IndexedDB. Settings live in `localStorage`.
+- The app starts with an account. Its start screen creates one on the backend, or opens one by its token, which is the account's only credential.
+- The item catalog lives in the browser's IndexedDB. The token and the settings live in `localStorage`.
 - Recognition goes through the Saccus backend. The app posts the photo to `/api/recognize` and never contacts OpenRouter itself.
 - Every billed recognition request, including a failed one, is logged in IndexedDB. Settings shows the totals.
 

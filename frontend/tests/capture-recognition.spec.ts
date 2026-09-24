@@ -1,14 +1,17 @@
 import path from 'node:path';
 import { expect, type Page, type Route, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
+import { makeToken, storeAccountToken } from './utils/account-utils';
 import { uploadPhoto } from './utils/photo-utils';
 
+type AccountResponse = components['schemas']['AccountResponse'];
 type DetectedItem = components['schemas']['DetectedItem'];
 type ErrorCode = components['schemas']['ErrorDetail']['code'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 type RecognizeResponse = components['schemas']['RecognizeResponse'];
 
 const DEMO_PHOTO = path.join(import.meta.dirname, 'assets', 'demo-small-stuff-01.jpg');
+const TOKEN = makeToken();
 const UNAVAILABLE_MESSAGE = 'Photo analysis is unavailable right now. Try again later.';
 const USAGE = {
   model: 'google/gemini-3.5-flash-lite',
@@ -43,6 +46,10 @@ const errorResponse = (code: ErrorCode, usage: ErrorResponse['usage'] = null): E
   usage,
 });
 
+test.beforeEach(async ({ page }) => {
+  await storeAccountToken(page, TOKEN);
+});
+
 const analyzeDemoPhoto = async (page: Page): Promise<void> => {
   await page.goto('/inventory/capture');
   await uploadPhoto(page, page.getByRole('button', { name: 'Open Camera' }), DEMO_PHOTO);
@@ -68,6 +75,7 @@ test('shows the recognized items as cards', async ({ page }) => {
   const request = await sentRequest;
   expect(request.method()).toBe('POST');
   expect(await request.headerValue('x-requested-with')).toBe('saccus');
+  expect(await request.headerValue('authorization')).toBe(`Bearer ${TOKEN}`);
   const multipart = request.postDataBuffer()?.toString('latin1') ?? '';
   expect(multipart).toContain('name="image"');
   expect(multipart).toContain('Content-Type: image/jpeg');
@@ -121,6 +129,8 @@ test('counts a billed failure in the statistics', async ({ page }) => {
     'Photo analysis returned an invalid result. Try again with a clearer photo.',
   );
 
+  const account: AccountResponse = { createdAt: Date.now(), itemCount: 0 };
+  await page.route('**/api/accounts/me', (route) => route.fulfill({ json: account }));
   await page.goto('/settings');
   await expect(page.getByTestId('settings-ai-total-tokens')).toHaveText('2,270 tokens');
   await expect(page.getByTestId('settings-ai-total-cost')).toContainText('0.0321');

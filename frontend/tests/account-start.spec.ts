@@ -1,0 +1,132 @@
+import { expect, type Page, test } from '@playwright/test';
+import type { components } from '../src/api/schema.gen';
+import { makeToken, storeAccountToken } from './utils/account-utils';
+
+type AccountResponse = components['schemas']['AccountResponse'];
+type CreateAccountResponse = components['schemas']['CreateAccountResponse'];
+type ErrorResponse = components['schemas']['ErrorResponse'];
+
+const CREATED_AT = Date.UTC(2026, 8, 24, 12);
+const UNAUTHORIZED: ErrorResponse = {
+  error: { code: 'unauthorized', message: 'Developer text that the UI never shows.' },
+  usage: null,
+};
+
+/** Answer GET /api/accounts/me for `token`, and 401 for any other token. */
+const mockAccount = async (page: Page, token: string): Promise<void> => {
+  const account: AccountResponse = { createdAt: CREATED_AT, itemCount: 3 };
+  await page.route('**/api/accounts/me', (route) =>
+    route.request().headers().authorization === `Bearer ${token}`
+      ? route.fulfill({ json: account })
+      : route.fulfill({ status: 401, json: UNAUTHORIZED }),
+  );
+};
+
+const mockAccountCreation = async (page: Page, token: string): Promise<void> => {
+  const created: CreateAccountResponse = { token, createdAt: CREATED_AT };
+  await page.route('**/api/accounts', (route) => route.fulfill({ status: 201, json: created }));
+};
+
+const enterToken = async (page: Page, token: string): Promise<void> => {
+  await page.getByTestId('account-token-input').fill(token);
+  await page.getByTestId('account-token-submit-button').click();
+};
+
+test('creates a catalog, and opens it once the user saved the token', async ({ page }) => {
+  const token = makeToken();
+  await mockAccountCreation(page, token);
+  const sentRequest = page.waitForRequest('**/api/accounts');
+
+  await page.goto('/');
+  await page.getByTestId('account-create-button').click();
+
+  const tokenInput = page.getByTestId('account-new-token-input');
+  await expect(tokenInput).toHaveValue(token);
+  await expect(tokenInput).toHaveAttribute('type', 'password');
+  await expect(tokenInput).toHaveAttribute('autocomplete', 'new-password');
+  await page.getByTestId('account-new-token-show-button').click();
+  await expect(tokenInput).toHaveAttribute('type', 'text');
+
+  const request = await sentRequest;
+  expect(request.method()).toBe('POST');
+  expect(await request.headerValue('x-requested-with')).toBe('saccus');
+  expect(await request.headerValue('authorization')).toBeNull();
+
+  const continueButton = page.getByTestId('account-new-token-continue-button');
+  await expect(continueButton).toBeDisabled();
+  await page.getByTestId('account-new-token-saved-checkbox').click();
+  await continueButton.click();
+
+  await expect(page.getByTestId('home-nav-inventory')).toBeVisible();
+});
+
+test('stores a new token before the user confirms saving it', async ({ page }) => {
+  await mockAccountCreation(page, makeToken());
+
+  await page.goto('/');
+  await page.getByTestId('account-create-button').click();
+  await expect(page.getByTestId('account-new-token-form')).toBeVisible();
+  await page.reload();
+
+  await expect(page.getByTestId('home-nav-inventory')).toBeVisible();
+});
+
+test('opens the catalog of a token that the server knows', async ({ page }) => {
+  const token = makeToken();
+  await mockAccount(page, token);
+  const sentRequest = page.waitForRequest('**/api/accounts/me');
+
+  await page.goto('/');
+  await page.getByTestId('account-have-token-button').click();
+  await expect(page.getByTestId('account-token-input')).toHaveAttribute(
+    'autocomplete',
+    'current-password',
+  );
+  // Pasted with the whitespace around it.
+  await enterToken(page, ` ${token}\n`);
+
+  await expect(page.getByTestId('home-nav-inventory')).toBeVisible();
+  expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${token}`);
+
+  await page.goto('/settings');
+  await expect(page.getByTestId('settings-account-item-count')).toHaveText('3 items');
+});
+
+test('keeps the start screen for a malformed or unknown token', async ({ page }) => {
+  await mockAccount(page, makeToken());
+  const checkedTokens: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/accounts/me')) {
+      checkedTokens.push(request.headers().authorization ?? '');
+    }
+  });
+  const form = page.getByTestId('account-token-form');
+
+  await page.goto('/');
+  await page.getByTestId('account-have-token-button').click();
+  await enterToken(page, 'saccus_123');
+
+  await expect(form).toContainText("This isn't a Saccus token.");
+  expect(checkedTokens).toEqual([]);
+
+  const unknownToken = makeToken();
+  await enterToken(page, unknownToken);
+
+  await expect(form).toContainText("The server doesn't know this token.");
+  expect(checkedTokens).toEqual([`Bearer ${unknownToken}`]);
+  await page.reload();
+  await expect(page.getByTestId('account-create-button')).toBeVisible();
+});
+
+test('brings back the start screen when the server rejects the stored token', async ({ page }) => {
+  const token = makeToken();
+  await storeAccountToken(page, token);
+  await page.route('**/api/accounts/me', (route) =>
+    route.fulfill({ status: 401, json: UNAUTHORIZED }),
+  );
+
+  await page.goto('/settings');
+
+  await expect(page.getByTestId('account-rejected-notice')).toBeVisible();
+  await expect(page.getByTestId('account-token-input')).toHaveValue(token);
+});

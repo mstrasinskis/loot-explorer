@@ -9,10 +9,13 @@ import type { SortCriterion, SortDirection } from './features/home';
 import { DEFAULT_MONEY_CONVERSION_RATE } from './utils/moneyUtils';
 
 interface UserState {
+  // The account's only credential. The app shows the start screen while it is null.
+  accountToken: string | null;
   homeItemViewMode: HomeItemViewMode;
   homeSortCriterion: SortCriterion;
   homeSortDirection: SortDirection;
   moneyConversionRate: number;
+  setAccountToken: (token: string | null) => void;
   setHomeItemViewMode: (viewMode: HomeItemViewMode) => void;
   setHomeSortCriterion: (criterion: SortCriterion) => void;
   setHomeSortDirection: (direction: SortDirection) => void;
@@ -22,10 +25,12 @@ interface UserState {
 export const useUserStore = create<UserState>()(
   persist(
     (set) => ({
+      accountToken: null,
       homeItemViewMode: DEFAULT_HOME_ITEM_VIEW_MODE,
       homeSortCriterion: 'purchaseDate',
       homeSortDirection: 'desc',
       moneyConversionRate: DEFAULT_MONEY_CONVERSION_RATE,
+      setAccountToken: (accountToken) => set({ accountToken }),
       setHomeItemViewMode: (homeItemViewMode) => set({ homeItemViewMode }),
       setHomeSortCriterion: (homeSortCriterion) => set({ homeSortCriterion }),
       setHomeSortDirection: (homeSortDirection) => set({ homeSortDirection }),
@@ -33,7 +38,7 @@ export const useUserStore = create<UserState>()(
     }),
     {
       name: 'user-storage',
-      version: 9,
+      version: 10,
       storage: createJSONStorage(() => localStorage),
       migrate: (persistedState) => {
         const state = {
@@ -58,6 +63,8 @@ export const useUserStore = create<UserState>()(
 
         return {
           ...state,
+          // Accounts arrived in v10, so no older state holds a token.
+          accountToken: null,
           homeItemViewMode: resolveHomeItemViewMode(rawHomeItemViewMode),
           moneyConversionRate: state?.moneyConversionRate ?? DEFAULT_MONEY_CONVERSION_RATE,
         };
