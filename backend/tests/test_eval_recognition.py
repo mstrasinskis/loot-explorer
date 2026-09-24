@@ -202,6 +202,13 @@ def test_eval_calls_every_model_in_rounds_and_writes_the_results(
         (GOOD_MODEL, 2),
         (BAD_MODEL, 2),
     ]
+    # No metric scores the text, so the results keep it for a review by eye.
+    (item,) = results["runs"][0]["items"]
+    assert (item["name"], item["description"], item["long_description"]) == (
+        ITEM_OUTPUT["name"],
+        ITEM_OUTPUT["description"],
+        ITEM_OUTPUT["longDescription"],
+    )
     good, bad = results["models"][GOOD_MODEL], results["models"][BAD_MODEL]
     assert (good["recall"], good["precision"], good["category_accuracy"]) == (0.5, 1, 1)
     assert good["cost_total_usd"] == pytest.approx(2 * USAGE["cost"])

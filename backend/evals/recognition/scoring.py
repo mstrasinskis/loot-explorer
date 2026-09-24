@@ -34,7 +34,7 @@ class Run:
     round: int
     error: str | None
     error_message: str | None
-    # The name, category and box_2d of each returned item
+    # The name, description, long_description, category and box_2d of each returned item
     items: list[dict[str, Any]]
     dropped_items: int
     latency_seconds: float

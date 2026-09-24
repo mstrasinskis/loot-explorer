@@ -66,6 +66,8 @@ On 2026-09-24, the Stage 1 smoke test sent each synthetic photo once through the
 
 Merged or split items cost F1, because they do not match the expected boxes.
 
+No metric scores the names or descriptions, because free text has no reliable automatic check. The author reads those of the top models by eye instead, as decided on 2026-09-24. They matter for search: [Stage 4](stage-4-search.md) embeds each item's name, `description` and `longDescription` with a few shorter fields, and `longDescription` is most of that text.
+
 ## Harness
 
 - It lives in `backend/evals/recognition/`:
@@ -85,7 +87,7 @@ Merged or split items cost F1, because they do not match the expected boxes.
 - Calls run one at a time, with the production timeout `OPENROUTER_TIMEOUT_SECONDS`. They go in rounds, and each round sends every photo to every model once, so a stopped eval leaves every model with about the same number of calls.
 - **Cost cap:** once the spend reaches `--max-cost-usd`, the harness makes no further calls. It can overshoot the cap by one call.
 - **Output:**
-  - `results/<date>-<first 12 hex digits of the prompt hash>/` gets `summary.md`, a comparison table, and `metrics.json`, with every run. Both are committed.
+  - `results/<date>-<first 12 hex digits of the prompt hash>/` gets `summary.md`, a comparison table, and `metrics.json`, with every run and the name, both descriptions, the category and the box of each item it returned. Both are committed.
   - The prompt hash is a SHA-256 of the prompt text and the output schema, so results from different prompts are never compared silently. The harness refuses to overwrite an existing results folder.
   - The command prints the outcome, latency and cost of each call, never the model output.
 - The scoring, the cases and the run loop have unit tests in the normal `pytest` run, with OpenRouter mocked. The eval itself never runs in `pytest`, because it costs money and needs the network.
@@ -97,6 +99,7 @@ Merged or split items cost F1, because they do not match the expected boxes.
    - Primary metric: detection F1.
    - Hard constraints: schema-valid rate ≥ 98%, a latency limit, and a cost cap per photo. The author sets both limits. The Stage 1 smoke test took 24 and 30 s on these photos.
    - Tie-breakers: cost, then latency.
+   - Check by eye: the author reads the names and descriptions of the top two or three models in `metrics.json`.
 3. Run the baseline, `google/gemini-3.5-flash-lite`, and the candidates together, with N = 3 runs.
 4. Optionally iterate on the prompt with the top two or three models. Each prompt change is its own commit with a new results folder. Update the golden prompt and request-body fixtures deliberately.
 5. Write the model-choice ADR with the decision rule and the results table. It is provisional, because it rests on two photos, so [debt.md](../debt.md) gets an entry. Then switch the `RECOGNITION_MODEL` default in a separate commit, updating the request-body fixture if temperature support differs.
