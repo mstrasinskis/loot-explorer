@@ -12,9 +12,11 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import Settings, get_settings
+from app.db import create_engine
 from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse
 from app.recognition.router import router as recognition_router
 from app.responses import AsciiJSONResponse
@@ -112,10 +114,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        # One client for the app's lifetime, so connections to OpenRouter are reused.
-        async with httpx.AsyncClient(timeout=settings.openrouter_timeout_seconds) as client:
-            app.state.http_client = client
-            yield
+        # Fails without POSTGRES_PASSWORD. The engine connects only when a query needs it.
+        engine = create_engine(settings)
+        # Async sessions cannot lazy-load, so queries load what they need explicitly, and
+        # loaded objects stay readable after a commit.
+        app.state.sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
+        try:
+            # One client for the app's lifetime, so connections to OpenRouter are reused.
+            async with httpx.AsyncClient(timeout=settings.openrouter_timeout_seconds) as client:
+                app.state.http_client = client
+                yield
+        finally:
+            await engine.dispose()
 
     app = FastAPI(
         title="Saccus API",

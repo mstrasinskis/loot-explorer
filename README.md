@@ -25,14 +25,16 @@ npm run dev
 
 The app runs on http://localhost:5173. [frontend/README.md](frontend/README.md) lists the other scripts.
 
-The backend needs [uv](https://docs.astral.sh/uv/). In `backend/`:
+The backend needs [uv](https://docs.astral.sh/uv/) and Docker. First set up `backend/.env` with the OpenRouter key and a database password, as [backend/README.md](backend/README.md) describes. Then, in `backend/`:
 
 ```bash
 uv sync
+docker compose up -d --wait
+uv run alembic upgrade head
 uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
 ```
 
-The Vite dev server proxies `/api` to the backend. [backend/README.md](backend/README.md) covers configuration, including the OpenRouter key, and tests.
+The Vite dev server proxies `/api` to the backend. [backend/README.md](backend/README.md) also covers the other settings, backups and tests.
 
 ## Documentation
 

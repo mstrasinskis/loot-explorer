@@ -4,14 +4,29 @@ The FastAPI app for Saccus. Every call to an AI provider goes through it. [Stage
 
 ## Setup
 
-You need [uv](https://docs.astral.sh/uv/). It installs Python 3.13, pinned in `.python-version`, if it is missing.
+You need [uv](https://docs.astral.sh/uv/) and Docker. uv installs Python 3.13, pinned in `.python-version`, if it is missing.
 
 ```bash
 uv sync
 cp -n .env.example .env
 ```
 
-`cp -n` never overwrites an existing `.env`. Then set `OPENROUTER_API_KEY` in `.env`. The file is gitignored. Never commit it.
+`cp -n` never overwrites an existing `.env`. Then set `OPENROUTER_API_KEY` in `.env`, and add a database password. This command appends a random one without showing it:
+
+```bash
+printf '\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
+```
+
+The file is gitignored. Never commit it.
+
+Then start the database and apply the migrations:
+
+```bash
+docker compose up -d --wait
+uv run alembic upgrade head
+```
+
+Compose reads `POSTGRES_PASSWORD` from `.env` and runs Postgres 18 with pgvector on `127.0.0.1:5432`. The data lives in the Docker volume `saccus_db-data`. `docker compose down` stops the database and keeps the volume.
 
 ## Configuration
 
@@ -25,6 +40,9 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `OPENROUTER_TIMEOUT_SECONDS` | `60` | |
 | `MAX_UPLOAD_BYTES` | `8388608` | Largest accepted photo, 8 MiB |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated browser origins allowed to call the API |
+| `DATABASE_URL` | `postgresql+asyncpg://saccus@127.0.0.1:5432/saccus` | Without a password. The app rejects a URL that holds one. |
+| `POSTGRES_PASSWORD` | none | The database password, which Compose reads too. The app does not start without it. |
+| `PHOTO_DIR` | `data/photos` | Folder for item photos, relative to `backend/`. `data/` is gitignored. |
 
 ## Running
 
@@ -32,7 +50,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
 ```
 
-`http://127.0.0.1:8000/api/health` returns `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API. In development, the frontend's Vite server proxies `/api` to this address.
+`http://127.0.0.1:8000/api/health` returns `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API. In development, the frontend's Vite server proxies `/api` to this address. The app never migrates the database on startup, so run `uv run alembic upgrade head` after pulling new migrations.
 
 Bind the server only to `127.0.0.1`. The API has no access control yet, so anyone who can reach it can spend the OpenRouter credits.
 
@@ -55,6 +73,33 @@ After changing the API, rewrite the contract and commit it. A test fails while t
 ```bash
 uv run python -m app.openapi_export
 ```
+
+## Database
+
+The models live next to the code that uses them, on `Base` from `app/db.py`. After changing one, generate a migration, and review it before committing:
+
+```bash
+uv run alembic revision --autogenerate -m "Add the items table"
+```
+
+A test fails while a model has no migration.
+
+Until Stage 3b adds an export, a backup is a database dump plus a copy of the photos, taken together:
+
+```bash
+docker compose exec -T db pg_dump --username=saccus --format=custom saccus > saccus.dump
+tar -czf photos.tar.gz data/photos
+```
+
+To restore them into a new, empty database, skip the migrations, because the dump holds the schema:
+
+```bash
+docker compose up -d --wait
+docker compose exec -T db pg_restore --username=saccus --dbname=saccus < saccus.dump
+tar -xzf photos.tar.gz
+```
+
+`docker compose down --volumes` deletes the database, so take a backup first.
 
 ## Logs
 
@@ -96,4 +141,4 @@ uv run ruff check
 uv run ruff format --check
 ```
 
-The tests never read `.env` and never reach the network.
+The tests need Docker. They start a throwaway Postgres from the image in `compose.yaml`, and testcontainers removes it afterwards. The first run pulls that image and testcontainers' own `testcontainers/ryuk`. Otherwise the tests never reach the network, and they never read `.env`.

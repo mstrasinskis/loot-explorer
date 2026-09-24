@@ -13,3 +13,6 @@ htmlcov/
 .env
 .env.*
 !.env.example
+
+# Local data, such as item photos
+/data/

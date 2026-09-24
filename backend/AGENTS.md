@@ -8,12 +8,15 @@ Run these in `backend/`.
 
 ```bash
 uv sync                  # install dependencies into .venv
+docker compose up -d --wait           # start the local database
+uv run alembic upgrade head           # apply the migrations
 uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
-uv run pytest            # all tests, offline
+uv run pytest            # all tests, offline, with Docker
 uv run pytest tests/test_config.py -k cors   # one file or test
 uv run ruff check        # lint
 uv run ruff format       # format; add --check to verify only
 uv run python -m app.openapi_export   # rewrite openapi.json after an API change
+uv run alembic revision --autogenerate -m "Add the items table"   # after a model change
 ```
 
 ## Stack
@@ -22,7 +25,8 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
 - FastAPI on Starlette, served by uvicorn
 - pydantic-settings for configuration
 - httpx for outbound HTTP
-- **Tests:** pytest, with respx mocking httpx
+- **Database:** Postgres 18 with pgvector, run by Docker Compose from `compose.yaml`. SQLAlchemy 2 async with asyncpg, and Alembic for the migrations.
+- **Tests:** pytest, with respx mocking httpx. testcontainers starts a throwaway Postgres, and anyio's plugin runs the async tests.
 - **Lint and format:** Ruff, configured in `pyproject.toml`
 - **Eval judge:** deepeval, a dev dependency, for the description judge of the recognition eval
 
@@ -36,6 +40,7 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
 - `app/uploads.py`: `detect_image_type()`, which reads an upload's magic bytes.
 - `app/openapi_export.py`: writes `openapi.json`, the committed API contract that the frontend generates its types from.
 - `app/config.py`: `Settings`, read from the environment and `backend/.env`.
+- `app/db.py`: `Base`, the base of the ORM models, `create_engine()`, which adds `POSTGRES_PASSWORD` to `DATABASE_URL`, and `get_session()`, the request's session. The lifespan in `app/main.py` creates the engine.
 - `app/recognition/`: photo recognition, ported from the TypeScript code in `frontend/`.
   - `constants.py`: the enums, their defaults and the text limits
   - `prompt.py` and `output_schema.py`: the prompt and the JSON schema that the model gets
@@ -47,7 +52,9 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
   - `router.py`: `POST /api/recognize` and the upload checks
 - `app/catalog/`: the item catalog, from Stage 3a.
   - `normalization.py`: `normalize_item()` and `create_detected_snapshot()`, ported from `../frontend/src/itemStore.ts` with the domain normalizers they call
-- `tests/conftest.py`: the fixtures, including `make_settings` and `client`.
+- `migrations/`: the Alembic migrations. `env.py` takes the URL from `Settings`, or the connection that the tests pass. `alembic.ini` runs Ruff on each new migration.
+- `compose.yaml`: the local database, with the pinned image that the tests start too.
+- `tests/conftest.py`: the fixtures, including `make_settings` and `client`. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
 - `tests/golden.py`: `load_golden()`, which reads a golden fixture.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/fixtures/golden/`: the outputs of the TypeScript recognition code and item normalizers, which the parity tests compare against. Its README describes the formats and how to regenerate `normalization_cases.json`. Never edit these files by hand, except for the `backend` annotations that the README describes.
@@ -71,7 +78,10 @@ uv run python -m app.openapi_export   # rewrite openapi.json after an API change
 - **API contract:** after changing a route or an API model, run `uv run python -m app.openapi_export` and commit `openapi.json` with the change. `tests/test_openapi.py` fails while the file is stale. Then run `npm run api:types` in `../frontend/`, and commit the regenerated types in the same change.
 - **Errors:** raise `ApiError` with a code from `ErrorCode` in `app/errors.py`, so the response has the `{error: {code, message}, usage}` shape. A new code needs its status in `ERROR_STATUS`. `message` is for developers and must hold no secret: redact anything that comes from upstream.
 - **Logging:** add fields to the request log line through `request.state.log_fields`. Never log the API key, the `Authorization` header, image bytes or base64 data, or the model output. Log the output's length instead.
-- **From Stage 3a:** tests run against a real Postgres container, never SQLite.
+- **Database:**
+  - Tests run against a real Postgres container, never SQLite. A test that needs the database is async, with `pytest.mark.anyio`.
+  - A model change needs a migration in the same commit. Review what `--autogenerate` writes. `tests/test_db.py` runs `alembic check`, which fails while a model has no migration.
+  - Async sessions cannot lazy-load. Load what a query needs explicitly.
 - **From Stage 4:** search and the assistant use LangChain, with `ChatOpenRouter` as the chat model ([ADR-0005](../docs/adr/0005-langchain-without-langgraph.md)).
   - Never import `langgraph`. LangChain's agents run on it internally, and that is fine. Graphs, interrupts and checkpointers are out of scope.
   - Recognition stays a direct `httpx` call.

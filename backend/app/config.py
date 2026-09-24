@@ -4,6 +4,7 @@ from typing import Annotated
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from sqlalchemy import make_url
 
 from app.recognition.model_catalog import DEFAULT_RECOGNITION_MODEL, RECOGNITION_MODELS
 
@@ -23,6 +24,8 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         env_ignore_empty=True,
         extra="ignore",
+        # A validation error never echoes a value, which could be a secret.
+        hide_input_in_errors=True,
     )
 
     openrouter_api_key: SecretStr | None = None
@@ -32,6 +35,11 @@ class Settings(BaseSettings):
     # The limit the browser client enforced before Stage 1 moved recognition here.
     max_upload_bytes: int = Field(default=8 * 1024 * 1024, gt=0)
     cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+    # The password comes from POSTGRES_PASSWORD, which Compose reads too. So the URL holds no
+    # secret and may appear in docs and errors.
+    database_url: str = "postgresql+asyncpg://saccus@127.0.0.1:5432/saccus"
+    postgres_password: SecretStr | None = None
+    photo_dir: Path = Path("data/photos")
 
     @field_validator("recognition_model")
     @classmethod
@@ -40,6 +48,19 @@ class Settings(BaseSettings):
         if value not in RECOGNITION_MODELS:
             raise ValueError("must be a model listed in app/recognition/model_catalog.py")
         return value
+
+    @field_validator("database_url")
+    @classmethod
+    def check_no_password(cls, value: str) -> str:
+        if make_url(value).password is not None:
+            raise ValueError("must not hold a password. Set POSTGRES_PASSWORD instead.")
+        return value
+
+    @field_validator("photo_dir")
+    @classmethod
+    def resolve_photo_dir(cls, value: Path) -> Path:
+        # Relative to backend/, wherever the server starts.
+        return value if value.is_absolute() else BACKEND_DIR / value
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod
