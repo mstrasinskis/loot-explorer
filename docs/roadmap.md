@@ -24,7 +24,7 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 
 | # | Stage | Status | Depends on | Plan |
 |---|-------|--------|------------|------|
-| 1 | Recognition on FastAPI | In progress | — | [stage-1-backend-recognition.md](plans/stage-1-backend-recognition.md) |
+| 1 | Recognition on FastAPI | Done | — | [stage-1-backend-recognition.md](plans/stage-1-backend-recognition.md) |
 | 2 | Recognition evaluation and model choice | Planned | 1 | [stage-2-recognition-eval.md](plans/stage-2-recognition-eval.md) |
 | 3a | Accounts and catalog storage: token accounts, Postgres, item model, CRUD API, seed data | Proposal | 1 | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
 | 3b | Catalog storage: backup, account management, limits | Proposal | 3a, D3 | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |

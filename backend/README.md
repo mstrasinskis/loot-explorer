@@ -1,6 +1,6 @@
 # Saccus backend
 
-The FastAPI app for Saccus. Every call to an AI provider will go through it. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moves photo recognition here from the browser. It serves a health check and `POST /api/recognize`.
+The FastAPI app for Saccus. Every call to an AI provider goes through it. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moved photo recognition here from the browser. It serves a health check and `POST /api/recognize`.
 
 ## Setup
 

@@ -102,7 +102,7 @@ For anything not listed here, read the code rather than old notes.
 
 ## Tests
 
-- **Do not add or update Playwright specs unless the active stage plan asks for them.** The Stage 1 plan asks for one.
+- **Do not add or update Playwright specs unless the active stage plan asks for them.** Stage 1 added the only spec so far.
 - **Writing specs:**
   - Interact through visible controls and `data-test-id`. Playwright's `testIdAttribute` is set to `data-test-id`.
   - Reuse the helpers in `tests/utils/`.

@@ -34,6 +34,25 @@ Choose the single production recognition model with measured quality, cost and l
 
   Optional fields are scored only when present. For negatives, `expectedSafetyBlock` is `"sensitive_content"` or `"low_confidence"`.
 
+## Stage 1 smoke test
+
+On 2026-09-24, the Stage 1 smoke test sent each synthetic photo once through the app, with the Stage 1 prompt and `google/gemini-3.5-flash-lite`. The app resized each photo to about 120 KB before the upload.
+
+| Photo | Result | Prompt / completion tokens | Cost (USD) | Backend latency |
+|-------|--------|----------------------------|-----------:|----------------:|
+| `demo-stuff-01.jpg` | 11 items | 3,297 / 3,161 | 0.0089 | 9.6 s |
+| `demo-duplicated-stuff-01.jpg` | 9 items | 3,297 / 2,609 | 0.0075 | 8.2 s |
+| `demo-many-stuff-01.png` | `invalid_model_output` | 3,315 / 9,024 | 0.0236 | 24.0 s |
+| `demo-clothing-01.png` | `invalid_model_output` | 3,315 / 10,763 | 0.0279 | 30.0 s |
+
+- **Both first-round photos failed validation.** Their outputs were 33,775 and 37,889 characters long, while the valid outputs used about 1,000 characters per item. So the model most likely returned more than the 24 items that validation allows (`MAX_ITEMS`), and the whole response was rejected. The backend logs only the output's length, so the exact reason was not recorded.
+- The TypeScript code had the same limit, so this is not a Stage 1 regression. The prompt does not mention the limit, and the output schema has no `maxItems`.
+- The user then sees "Photo analysis returned an invalid result. Try again with a clearer photo.", which does not help with a photo of too many items.
+- The two long answers also exceed the proposed p95 latency limit of 20 s.
+- The valid outputs show what the grouping metric is for. `demo-duplicated-stuff-01.jpg` gave one item named "Wireless Earbuds and Keys", and in `demo-stuff-01.jpg` some boxes took in neighboring items.
+- **The author decides before the baseline** how the limit should work. The options include stating the limit in the prompt, adding `maxItems` to the output schema, raising the limit, or keeping the rule and counting these runs as schema-invalid. A prompt or schema change updates the golden fixtures deliberately, as in step 4 of the procedure.
+- For the cost estimate, count about $0.01 per photo with a dozen items and $0.03 when the output runs long.
+
 ## Metrics
 
 | Metric | Definition |

@@ -1,6 +1,6 @@
 # Backlog
 
-This file holds work that is not scheduled into any stage. When an entry moves into a stage plan, delete it here. Paths refer to the current layout. After Stage 1 they sit under `frontend/`.
+This file holds work that is not scheduled into any stage. When an entry moves into a stage plan, delete it here. Paths are relative to the repository root.
 
 ## Features
 
@@ -43,17 +43,17 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 
 ## Recognition (after Stage 1 parity)
 
-- **Tag count is checked before deduplication.** In `validation.ts` (and in the Python port) the 2–5 tag rule is checked before duplicates are removed, so an item can end up with a single tag. Either deduplicate first and then check the count, or loosen the lower bound. Update the golden validation cases in the same commit.
+- **Tag count is checked before deduplication.** In `backend/app/recognition/validation.py`, as in the TypeScript code it was ported from, the 2–5 tag rule is checked before duplicates are removed, so an item can end up with a single tag. Either deduplicate first and then check the count, or loosen the lower bound. Update the golden validation cases in the same commit.
 - **One invalid item fails the whole response.** Consider dropping invalid items and reporting how many were dropped. Stage 2's schema-valid rate shows how often this happens.
 
 ## Dead code and cleanup
 
 - `useCounterStore` in `frontend/src/store.ts` is unused example code.
-- `AddItemForm.tsx`: reuse it or delete it once the manual-entry decision is made.
+- `frontend/src/features/inventory/AddItemForm.tsx`: reuse it or delete it once the manual-entry decision is made.
 - `recharts` is used only by `frontend/src/components/ui/chart.tsx`, which nothing imports. Remove both. Deleting an unused generated shadcn component is allowed. Editing one is not.
 - `frontend/src/assets/hero.png` and `frontend/src/assets/vite.svg` are Vite template leftovers that nothing references.
 - There are two `cn` helpers. `frontend/src/lib/utils.ts` is the shadcn alias and has 29 importers. `frontend/src/utils/cn.ts` has 3. Switch those three to `@/lib/utils` and delete `frontend/src/utils/cn.ts`.
-- The `<title>` in `index.html` is still `saccus-app`.
+- The `<title>` in `frontend/index.html` is still `saccus-app`.
 
 ## Deployment
 

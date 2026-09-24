@@ -1,6 +1,6 @@
 # Stage 1 — Recognition on FastAPI
 
-**Status:** In progress · **Depends on:** — · **Decisions:** [ADR-0001](../adr/0001-monorepo-layout.md), [ADR-0002](../adr/0002-recognition-on-backend.md), [ADR-0003](../adr/0003-single-recognition-model.md)
+**Status:** Done · **Depends on:** — · **Decisions:** [ADR-0001](../adr/0001-monorepo-layout.md), [ADR-0002](../adr/0002-recognition-on-backend.md), [ADR-0003](../adr/0003-single-recognition-model.md)
 
 ## Goal
 
@@ -338,3 +338,10 @@ The fixtures' [README](../../backend/tests/fixtures/golden/README.md) describes 
 8. Generate frontend API types and enum contract checks.
 9. Call the backend for recognition: error messages, usage logging, service worker bypass and the Playwright spec.
 10. Remove the browser OpenRouter SDK, API key, model selection and TypeScript recognition modules, and add the settings v9 migration.
+
+## Outcome
+
+Done on 2026-09-24, in the commit sequence above plus a few small follow-up commits.
+
+- **Fresh clone:** a copy of `backend/` passed `uv sync --offline && uv run pytest`, and a copy of `frontend/` passed `npm ci --offline && npm run build`. The packages came from the local caches, not the network.
+- **Smoke test:** `demo-stuff-01.jpg` and `demo-duplicated-stuff-01.jpg` produced reviewable cards, and saving, list thumbnails and the full-photo detail view worked. `demo-many-stuff-01.png` and `demo-clothing-01.png` failed with `invalid_model_output`, most likely because of the 24-item limit that the TypeScript code already had. [Stage 2](stage-2-recognition-eval.md#stage-1-smoke-test) records the numbers and the open question.
