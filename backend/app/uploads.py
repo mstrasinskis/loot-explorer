@@ -1,5 +1,9 @@
 """Checks on uploaded files."""
 
+from fastapi import UploadFile
+
+from app.errors import ApiError
+
 
 def detect_image_type(data: bytes) -> str | None:
     """The MIME type that the file's magic bytes show, if it is a supported image."""
@@ -12,3 +16,23 @@ def detect_image_type(data: bytes) -> str | None:
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "image/webp"
     return None
+
+
+async def read_image(
+    upload: UploadFile, max_bytes: int, log: dict[str, object]
+) -> tuple[bytes, str]:
+    """The uploaded image and its MIME type, after the checks that every image upload gets.
+
+    The declared type is ignored. The size goes into the request log.
+    """
+    # Reading one byte past the limit tells a file at the limit from a larger one.
+    data = await upload.read(max_bytes + 1)
+    log["image_bytes"] = len(data)
+    if not data:
+        raise ApiError("invalid_request", "The image file is empty.")
+    if len(data) > max_bytes:
+        raise ApiError("image_too_large", f"The image is larger than {max_bytes} bytes.")
+    mime_type = detect_image_type(data)
+    if mime_type is None:
+        raise ApiError("unsupported_image", "The image is not a JPEG, PNG, WebP or GIF file.")
+    return data, mime_type
