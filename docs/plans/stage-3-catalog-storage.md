@@ -1,6 +1,6 @@
 # Stage 3 — Accounts and catalog storage on the server
 
-**Status:** 3a Planned, 3b Proposal · **Depends on:** Stage 1; D3 (3b) in the [roadmap](../roadmap.md) · **Decisions:** [ADR-0006](../adr/0006-token-accounts.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0008](../adr/0008-server-catalog.md)
+**Status:** 3a In progress, 3b Proposal · **Depends on:** Stage 1; D3 (3b) in the [roadmap](../roadmap.md) · **Decisions:** [ADR-0006](../adr/0006-token-accounts.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0008](../adr/0008-server-catalog.md)
 
 ## Goal
 
