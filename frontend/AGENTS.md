@@ -111,7 +111,7 @@ For anything not listed here, read the code rather than old notes.
   - Run the targeted spec. Broaden the run when you touch shared editor, storage, routing, image or IndexedDB code.
 - **Current state:**
   - `tests/capture-recognition.spec.ts` covers recognition. It mocks `/api/recognize` with `page.route`, so it needs no backend.
-  - `tests/utils/` is stale; see the backlog.
+  - `tests/utils/photo-utils.ts` has `uploadPhoto()`, which sends a file through the file chooser.
   - `tests/assets/` holds the synthetic demo photos.
 
 ## API rules

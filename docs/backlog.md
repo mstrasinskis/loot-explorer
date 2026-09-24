@@ -46,10 +46,6 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 - **Tag count is checked before deduplication.** In `validation.ts` (and in the Python port) the 2–5 tag rule is checked before duplicates are removed, so an item can end up with a single tag. Either deduplicate first and then check the count, or loosen the lower bound. Update the golden validation cases in the same commit.
 - **One invalid item fails the whole response.** Consider dropping invalid items and reporting how many were dropped. Stage 2's schema-valid rate shows how often this happens.
 
-## Tests
-
-- **Stale Playwright helpers.** `frontend/tests/utils/` has no spec that uses it, and `db-utils.ts` still types the removed `owner` and `usageHistory` fields. When the Stage 1 spec is written, keep only the helpers it needs, update them, and delete the rest.
-
 ## Dead code and cleanup
 
 - `useCounterStore` in `frontend/src/store.ts` is unused example code.
