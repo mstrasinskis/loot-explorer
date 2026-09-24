@@ -33,6 +33,19 @@
       "correctness": {
         "useExhaustiveDependencies": "warn",
         "useHookAtTopLevel": "error"
+      },
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": ["@supabase/**"],
+                "message": "The frontend calls only our API, never a database provider's SDK or API (ADR-0007)."
+              }
+            ]
+          }
+        }
       }
     }
   },

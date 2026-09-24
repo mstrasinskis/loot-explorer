@@ -117,6 +117,7 @@ For anything not listed here, read the code rather than old notes.
 - The API types come only from `src/api/schema.gen.ts`. When `../backend/openapi.json` changes, run `npm run api:types` and commit the regenerated file with the change.
 - The generated file is committed, so a copy of `frontend/` builds without `backend/`.
 - The frontend owns every user-facing error text and picks it by the error `code`. Never show the API's `message`, which is for developers.
+- The frontend calls only our API. Biome's `noRestrictedImports` rule rejects `@supabase/**` imports ([ADR-0007](../docs/adr/0007-postgres-pgvector.md)).
 
 ## Code rules
 
