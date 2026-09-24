@@ -8,6 +8,7 @@ from app.schemas import ApiModel, Usage
 
 ErrorCode = Literal[
     "invalid_request",
+    "unauthorized",
     "forbidden",
     "unsupported_image",
     "image_too_large",
@@ -22,6 +23,7 @@ ErrorCode = Literal[
 
 ERROR_STATUS: dict[ErrorCode, int] = {
     "invalid_request": 400,
+    "unauthorized": 401,
     "forbidden": 403,
     "unsupported_image": 415,
     "image_too_large": 413,
@@ -57,12 +59,12 @@ class ApiError(Exception):
         self.usage = usage
 
 
-def error_responses() -> dict[int | str, dict[str, Any]]:
-    """The OpenAPI `responses` of a route: each error status with its codes."""
+def error_responses(*codes: ErrorCode) -> dict[int | str, dict[str, Any]]:
+    """The OpenAPI `responses` of a route that returns `codes`: each status with its codes."""
     codes_by_status: dict[int, list[str]] = {}
-    for code, status in ERROR_STATUS.items():
-        codes_by_status.setdefault(status, []).append(code)
+    for code in codes:
+        codes_by_status.setdefault(ERROR_STATUS[code], []).append(code)
     return {
-        status: {"model": ErrorResponse, "description": ", ".join(codes)}
-        for status, codes in sorted(codes_by_status.items())
+        status: {"model": ErrorResponse, "description": ", ".join(names)}
+        for status, names in sorted(codes_by_status.items())
     }

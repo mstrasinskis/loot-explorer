@@ -324,7 +324,7 @@ Each step is pushed when it is done. A step may take more than one commit, becau
 6. Port the normalizers, with parity tests.
 7. Postgres foundation: dependencies, `compose.yaml`, settings, engine, Alembic and test fixtures.
 8. Accounts and authentication, `POST /api/recognize` included.
-9. Item model, migration and API.
+9. Item model, migration and API, with `itemCount` in `GET /api/accounts/me`, the `not_found` code, and `PUT`, `DELETE` and `Content-Type` in CORS.
 10. Photos.
 11. Usage records and `GET /api/usage`.
 12. Seed data and the seed command.

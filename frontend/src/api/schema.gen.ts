@@ -4,6 +4,46 @@
  */
 
 export interface paths {
+    "/api/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Account
+         * @description Create an account. It needs no token, and its response holds the new one.
+         */
+        post: operations["create_account"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Account
+         * @description The account that the token belongs to.
+         */
+        get: operations["read_account"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -45,6 +85,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountResponse */
+        AccountResponse: {
+            /**
+             * Createdat
+             * @description Unix milliseconds
+             */
+            createdAt: number;
+        };
         /** Body_recognize */
         Body_recognize: {
             /**
@@ -52,6 +100,19 @@ export interface components {
              * @description The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.
              */
             image: string;
+        };
+        /** CreateAccountResponse */
+        CreateAccountResponse: {
+            /**
+             * Createdat
+             * @description Unix milliseconds
+             */
+            createdAt: number;
+            /**
+             * Token
+             * @description The account's only credential. No other response holds it, and a lost token cannot be recovered.
+             */
+            token: string;
         };
         /** DetectedItem */
         DetectedItem: {
@@ -125,7 +186,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "invalid_request" | "forbidden" | "unsupported_image" | "image_too_large" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "provider_error" | "provider_timeout" | "not_configured";
+            code: "invalid_request" | "unauthorized" | "forbidden" | "unsupported_image" | "image_too_large" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "provider_error" | "provider_timeout" | "not_configured";
             /**
              * Message
              * @description For developers. The frontend picks the user-facing text by code.
@@ -198,6 +259,79 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    create_account: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `saccus`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateAccountResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_account: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `saccus`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     health: {
         parameters: {
             query?: never;
@@ -245,6 +379,15 @@ export interface operations {
             };
             /** @description invalid_request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

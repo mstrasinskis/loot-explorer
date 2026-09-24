@@ -19,7 +19,7 @@ from app.main import create_app
 from app.recognition.model_catalog import DEFAULT_RECOGNITION_MODEL
 from app.recognition.schemas import RecognizeResponse
 from app.recognition.service import recognize_image
-from tests.conftest import TEST_API_KEY
+from tests.conftest import TEST_API_KEY, without_accounts
 from tests.helpers import (
     CLIENT_HEADERS,
     ITEM_OUTPUT,
@@ -68,7 +68,8 @@ def make_client(make_settings: Callable[..., Settings]) -> Iterator[Callable[...
     with ExitStack() as stack:
 
         def build(**overrides: object) -> TestClient:
-            return stack.enter_context(TestClient(create_app(make_settings(**overrides))))
+            app = without_accounts(create_app(make_settings(**overrides)))
+            return stack.enter_context(TestClient(app))
 
         yield build
 

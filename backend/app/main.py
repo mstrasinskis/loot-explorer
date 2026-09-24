@@ -4,7 +4,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
 from fastapi import APIRouter, FastAPI, Request, Response
@@ -15,6 +15,8 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.accounts.router import router as accounts_router
+from app.accounts.tokens import REDACT_TOKENS
 from app.config import Settings, get_settings
 from app.db import create_engine
 from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse
@@ -42,7 +44,10 @@ def error_response(
 ) -> Response:
     request.state.log_fields["error_code"] = code
     body = ErrorResponse(error=ErrorDetail(code=code, message=message), usage=usage)
-    return AsciiJSONResponse(body.model_dump(mode="json"), status_code=ERROR_STATUS[code])
+    status = ERROR_STATUS[code]
+    # A 401 must name the scheme that authenticates (RFC 9110).
+    headers = {"WWW-Authenticate": "Bearer"} if status == 401 else None
+    return AsciiJSONResponse(body.model_dump(mode="json"), status_code=status, headers=headers)
 
 
 async def handle_api_error(request: Request, exc: Exception) -> Response:
@@ -93,6 +98,17 @@ async def log_request(
         logger.info("request %s", json.dumps(fields))
 
 
+def _remove_default_validation_errors(schema: dict[str, Any]) -> None:
+    """FastAPI documents a 422 for every route with parameters, but the app answers a failed
+    validation with 400 `invalid_request`, which `error_responses()` documents."""
+    for operations in schema["paths"].values():
+        for operation in operations.values():
+            if operation["responses"].get("422", {}).get("description") == "Validation Error":
+                del operation["responses"]["422"]
+    for name in ("HTTPValidationError", "ValidationError"):
+        schema.get("components", {}).get("schemas", {}).pop(name, None)
+
+
 def _configure_logging() -> None:
     app_logger = logging.getLogger("app")
     if not app_logger.handlers:
@@ -100,6 +116,10 @@ def _configure_logging() -> None:
         handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s %(message)s"))
         app_logger.addHandler(handler)
         app_logger.setLevel(logging.INFO)
+    # uvicorn sets up its loggers before it calls the factory.
+    for name in ("app", "uvicorn", "uvicorn.error", "uvicorn.access"):
+        for handler in logging.getLogger(name).handlers:
+            handler.addFilter(REDACT_TOKENS)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -135,6 +155,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
+    generate_openapi = app.openapi
+
+    def openapi() -> dict[str, Any]:
+        schema = generate_openapi()
+        _remove_default_validation_errors(schema)
+        return schema
+
+    app.openapi = openapi
     app.add_exception_handler(ApiError, handle_api_error)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(StarletteHTTPException, handle_http_exception)
@@ -143,9 +171,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_allowed_origins,
         allow_methods=["GET", "POST"],
-        allow_headers=["X-Requested-With"],
+        allow_headers=["Authorization", "X-Requested-With"],
         expose_headers=[REQUEST_ID_HEADER],
     )
     app.include_router(router)
+    app.include_router(accounts_router)
     app.include_router(recognition_router)
     return app

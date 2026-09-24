@@ -28,6 +28,7 @@ const UNSUPPORTED_IMAGE_MESSAGE = 'Use a JPEG, PNG, WebP, or GIF photo to analyz
 // Keyed by the generated union, so a new backend code fails `tsc` until it gets a message here.
 const ERROR_MESSAGES: Record<ErrorCode, string> = {
   invalid_request: UNAVAILABLE_MESSAGE,
+  unauthorized: UNAVAILABLE_MESSAGE,
   forbidden: UNAVAILABLE_MESSAGE,
   unsupported_image: UNSUPPORTED_IMAGE_MESSAGE,
   image_too_large: 'This photo is too large to analyze safely. Retake it or use a smaller image.',

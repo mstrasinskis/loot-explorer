@@ -1,19 +1,26 @@
 import re
 import secrets
+import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
+import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import URL, Connection
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 from testcontainers.community.postgres import PostgresContainer
 
 from app.config import BACKEND_DIR, Settings
-from app.db import create_engine
+from app.db import create_engine, get_session
+from app.dependencies import current_account
 from app.main import create_app
+from app.models import Account
+from tests.helpers import CLIENT_HEADERS
 
 # Dummies. Tests never call the real provider, and only the database fixtures below
 # connect to a database.
@@ -44,9 +51,19 @@ def make_settings(tmp_path: Path) -> Callable[..., Settings]:
     return build
 
 
+def without_accounts(app: FastAPI) -> FastAPI:
+    """Let requests in without a token, so that tests of routes that store nothing need no
+    database. tests/test_accounts.py tests the authentication itself."""
+    app.dependency_overrides[current_account] = lambda: Account(
+        id=uuid.UUID(int=1), token_hash=bytes(32), created_at=datetime(2026, 9, 23, tzinfo=UTC)
+    )
+    return app
+
+
 @pytest.fixture
 def client(make_settings: Callable[..., Settings]) -> Iterator[TestClient]:
-    with TestClient(create_app(make_settings())) as test_client:
+    """A client for the routes that store nothing. It sends no token and needs no database."""
+    with TestClient(without_accounts(create_app(make_settings()))) as test_client:
         yield test_client
 
 
@@ -110,3 +127,42 @@ async def db_connection(db_engine: AsyncEngine) -> AsyncIterator[AsyncConnection
             yield connection
         finally:
             await transaction.rollback()
+
+
+@pytest.fixture
+async def api(
+    make_settings: Callable[..., Settings], db_connection: AsyncConnection
+) -> AsyncIterator[httpx.AsyncClient]:
+    """A client for the app on the test database. It sends the client header, but no token.
+
+    The app's sessions join the test's transaction, so their commits become savepoints, and
+    the test's rollback undoes them. The app runs on the tests' event loop, which asyncpg
+    needs, so this is httpx over ASGI rather than Starlette's TestClient.
+    """
+    app = create_app(make_settings())
+
+    async def session_in_the_test_transaction() -> AsyncIterator[AsyncSession]:
+        async with AsyncSession(
+            bind=db_connection, join_transaction_mode="create_savepoint", expire_on_commit=False
+        ) as session:
+            yield session
+
+    app.dependency_overrides[get_session] = session_in_the_test_transaction
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test", headers=CLIENT_HEADERS
+        ) as client,
+    ):
+        yield client
+
+
+async def create_account(api: httpx.AsyncClient) -> str:
+    """Create an account through the API, and return its token."""
+    response = await api.post("/api/accounts")
+    assert response.status_code == 201
+    return response.json()["token"]
+
+
+def bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}

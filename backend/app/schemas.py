@@ -1,7 +1,16 @@
 """API models that more than one router uses."""
 
+from datetime import UTC, datetime, timedelta
+
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
+
+_UNIX_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+def unix_ms(moment: datetime) -> int:
+    """Times in the API are Unix milliseconds, as in the frontend."""
+    return (moment - _UNIX_EPOCH) // timedelta(milliseconds=1)
 
 
 class ApiModel(BaseModel):

@@ -1,0 +1,263 @@
+"""Accounts and authentication: creating an account, the token check on every route, and
+keeping tokens out of the logs."""
+
+import hashlib
+import io
+import json
+import logging
+import logging.config
+import time
+from collections.abc import Callable, Iterator
+
+import httpx
+import pytest
+import respx
+import uvicorn.config
+from fastapi import FastAPI
+from sqlalchemy import event, select
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from app.accounts.tokens import REDACTED_TOKEN, hash_token, is_well_formed, new_token
+from app.config import Settings
+from app.main import create_app
+from app.models import Account
+from tests.conftest import bearer, create_account
+from tests.helpers import ITEM_OUTPUT, OPENROUTER_URL, PNG_BYTES, completion, model_output
+
+pytestmark = pytest.mark.anyio
+
+HEALTH = ("GET", "/api/health")
+PUBLIC_ROUTES = {HEALTH, ("POST", "/api/accounts")}
+MISSING_TOKEN = "Send the account token in an Authorization: Bearer header."
+INVALID_TOKEN = "The account token is not valid."
+
+# Authorization headers that must get 401, or None for no header, with the message that each
+# gets. The tokens are made at run time.
+REJECTED_AUTHORIZATION: dict[str, tuple[Callable[[], str | None], str]] = {
+    "missing": (lambda: None, MISSING_TOKEN),
+    "other_scheme": (lambda: f"Token {new_token()}", MISSING_TOKEN),
+    "empty": (lambda: "Bearer", MISSING_TOKEN),
+    "malformed": (lambda: "Bearer not-a-token", INVALID_TOKEN),
+    "uppercase": (lambda: "Bearer saccus_" + "A" * 32, INVALID_TOKEN),
+    "too_long": (lambda: f"Bearer {new_token()}0", INVALID_TOKEN),
+    "unknown": (lambda: f"Bearer {new_token()}", INVALID_TOKEN),
+}
+
+
+def now_ms() -> int:
+    return time.time_ns() // 1_000_000
+
+
+def error(code: str, message: str) -> dict[str, object]:
+    return {"error": {"code": code, "message": message}, "usage": None}
+
+
+def api_operations(app: FastAPI) -> set[tuple[str, str]]:
+    """Every operation in the app's API contract, as (method, path)."""
+    return {
+        (method.upper(), path)
+        for path, operations in app.openapi()["paths"].items()
+        for method in operations
+    }
+
+
+async def send_without_client_header(
+    api: httpx.AsyncClient, method: str, path: str
+) -> httpx.Response:
+    request = api.build_request(method, path)
+    del request.headers["X-Requested-With"]
+    return await api.send(request)
+
+
+def answer_with_an_item() -> respx.Route:
+    body = completion(model_output(ITEM_OUTPUT))
+    return respx.post(OPENROUTER_URL).mock(return_value=httpx.Response(200, json=body))
+
+
+async def recognize(api: httpx.AsyncClient, token: str) -> httpx.Response:
+    return await api.post(
+        "/api/recognize", files={"image": ("photo", PNG_BYTES, "image/png")}, headers=bearer(token)
+    )
+
+
+async def test_new_account_gets_a_token_that_the_database_holds_only_as_a_hash(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    before = now_ms()
+    response = await api.post("/api/accounts")
+    after = now_ms()
+
+    assert response.status_code == 201
+    body = response.json()
+    assert set(body) == {"token", "createdAt"}
+    assert is_well_formed(body["token"])
+    assert before <= body["createdAt"] <= after
+    [stored] = (await db_connection.scalars(select(Account.token_hash))).all()
+    assert stored == hashlib.sha256(body["token"].encode()).digest()
+
+
+async def test_me_returns_the_account_that_the_token_belongs_to(api: httpx.AsyncClient) -> None:
+    created = (await api.post("/api/accounts")).json()
+    await create_account(api)
+
+    response = await api.get("/api/accounts/me", headers=bearer(created["token"]))
+
+    assert response.status_code == 200
+    assert response.json() == {"createdAt": created["createdAt"]}
+
+
+async def test_recognize_accepts_an_account_token(api: httpx.AsyncClient) -> None:
+    token = await create_account(api)
+    with respx.mock:
+        answer_with_an_item()
+        response = await recognize(api, token)
+
+    assert response.status_code == 200
+    assert len(response.json()["items"]) == 1
+
+
+@pytest.mark.parametrize("case", REJECTED_AUTHORIZATION)
+async def test_every_protected_route_rejects_a_request_without_a_valid_token(
+    api: httpx.AsyncClient, make_settings: Callable[..., Settings], case: str
+) -> None:
+    build_authorization, message = REJECTED_AUTHORIZATION[case]
+    authorization = build_authorization()
+    headers = {} if authorization is None else {"Authorization": authorization}
+    # Collected from the app, so that a new route cannot skip authentication unnoticed.
+    routes = sorted(api_operations(create_app(make_settings())) - PUBLIC_ROUTES)
+    assert ("POST", "/api/recognize") in routes
+
+    for method, path in routes:
+        with respx.mock:
+            response = await api.request(method, path, headers=headers)
+
+        assert response.status_code == 401, f"{method} {path}"
+        assert response.json() == error("unauthorized", message), f"{method} {path}"
+        assert response.headers["www-authenticate"] == "Bearer", f"{method} {path}"
+
+
+def test_contract_shows_which_routes_need_a_token(make_settings: Callable[..., Settings]) -> None:
+    app = create_app(make_settings())
+    paths = app.openapi()["paths"]
+
+    for method, path in api_operations(app):
+        operation = paths[path][method.lower()]
+        if (method, path) in PUBLIC_ROUTES:
+            assert "security" not in operation, f"{method} {path}"
+        else:
+            assert operation["security"] == [{"AccountToken": []}], f"{method} {path}"
+            assert "401" in operation["responses"], f"{method} {path}"
+
+
+async def test_every_route_but_health_checks_the_client_header_before_the_token(
+    api: httpx.AsyncClient, make_settings: Callable[..., Settings]
+) -> None:
+    routes = sorted(api_operations(create_app(make_settings())) - {HEALTH})
+    assert ("POST", "/api/accounts") in routes
+
+    for method, path in routes:
+        response = await send_without_client_header(api, method, path)
+
+        assert response.status_code == 403, f"{method} {path}"
+        assert response.json()["error"]["code"] == "forbidden", f"{method} {path}"
+
+
+async def test_malformed_token_is_rejected_without_a_query(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    statements: list[str] = []
+
+    def record(**event_args: object) -> None:
+        statements.append(str(event_args["statement"]))
+
+    event.listen(db_connection.sync_connection, "before_cursor_execute", record, named=True)
+    try:
+        malformed = await api.get("/api/accounts/me", headers=bearer("not-a-token"))
+        statements_for_malformed = list(statements)
+        unknown = await api.get("/api/accounts/me", headers=bearer(new_token()))
+    finally:
+        event.remove(db_connection.sync_connection, "before_cursor_execute", record)
+
+    assert malformed.status_code == unknown.status_code == 401
+    assert statements_for_malformed == []
+    # The unknown token shows that the listener sees the lookup.
+    assert any("FROM accounts" in statement for statement in statements)
+
+
+async def test_logs_hold_no_token_and_no_account_id(
+    api: httpx.AsyncClient, db_connection: AsyncConnection, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.INFO), respx.mock:
+        answer_with_an_item()
+        token = await create_account(api)
+        await api.get("/api/accounts/me", headers=bearer(token))
+        await recognize(api, token)
+        await api.get("/api/accounts/me", headers=bearer(f"{token}0"))
+        await api.get("/api/accounts/me", headers=bearer(new_token()))
+
+    account_id = await db_connection.scalar(
+        select(Account.id).where(Account.token_hash == hash_token(token))
+    )
+    assert account_id is not None
+    assert len([record for record in caplog.records if record.name == "app.main"]) == 5
+    # Not even redacted, because the log filter would leave the prefix.
+    assert "saccus_" not in caplog.text
+    assert str(account_id) not in caplog.text
+    assert account_id.hex not in caplog.text
+
+
+@pytest.fixture
+def uvicorn_logging() -> Iterator[None]:
+    """uvicorn's logging, as uvicorn sets it up before it calls the app factory."""
+    logging.config.dictConfig(uvicorn.config.LOGGING_CONFIG)
+    yield
+    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        logger = logging.getLogger(name)
+        logger.handlers.clear()
+        logger.setLevel(logging.NOTSET)
+        logger.propagate = True
+
+
+@pytest.mark.usefixtures("uvicorn_logging")
+def test_log_filter_redacts_tokens_in_the_output_of_the_app_and_uvicorn(
+    make_settings: Callable[..., Settings],
+) -> None:
+    create_app(make_settings())
+    [app_handler] = logging.getLogger("app").handlers
+    # By their names in uvicorn's config, because pytest adds its own handlers to loggers
+    # that do not propagate, as uvicorn's do not.
+    handlers = [
+        app_handler,
+        logging.getHandlerByName("default"),
+        logging.getHandlerByName("access"),
+    ]
+    assert all(isinstance(handler, logging.StreamHandler) for handler in handlers)
+    output = io.StringIO()
+    streams = [handler.setStream(output) for handler in handlers]
+    token = new_token()
+    try:
+        # uvicorn's request line, as its HTTP protocols log it, with a token in the query.
+        logging.getLogger("uvicorn.access").info(
+            '%s - "%s %s HTTP/%s" %d',
+            "127.0.0.1:50000",
+            "GET",
+            f"/api/health?t={token}",
+            "1.1",
+            200,
+        )
+        # An argument that is not a string.
+        logging.getLogger("uvicorn.error").warning("Invalid request: %s", ValueError(token))
+        try:
+            raise ValueError(token)
+        except ValueError:
+            logging.getLogger("uvicorn.error").exception("Exception in ASGI application")
+        logging.getLogger("app.main").info("request %s", json.dumps({"path": f"/api/{token}"}))
+    finally:
+        for handler, stream in zip(handlers, streams, strict=True):
+            handler.setStream(stream)
+
+    text = output.getvalue()
+    assert token not in text
+    assert text.count(REDACTED_TOKEN) == 4
+    # The access formatter still got its arguments. uvicorn may colour the request line.
+    assert f"GET /api/health?t={REDACTED_TOKEN} HTTP/1.1" in text

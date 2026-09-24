@@ -1,0 +1,26 @@
+"""Creating accounts and finding them by token."""
+
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.accounts.tokens import hash_token, is_well_formed, new_token
+from app.models import Account
+
+
+async def create_account(session: AsyncSession) -> tuple[Account, str]:
+    """Create an account, and return it with its token, which the database never holds."""
+    token = new_token()
+    account = Account(id=uuid.uuid4(), token_hash=hash_token(token), created_at=datetime.now(UTC))
+    session.add(account)
+    await session.commit()
+    return account, token
+
+
+async def find_account(session: AsyncSession, token: str) -> Account | None:
+    """The account that `token` belongs to. A malformed token is rejected without a query."""
+    if not is_well_formed(token):
+        return None
+    return await session.scalar(select(Account).where(Account.token_hash == hash_token(token)))

@@ -7,7 +7,7 @@ Instructions for coding agents working in this repository. Agent instructions li
 Saccus is a personal inventory. The user photographs their belongings, AI recognizes them, the user reviews and saves them, and the app tracks ownership cost and usage. It is a non-commercial project, built primarily for its author.
 
 - **Today:**
-  - The app is a React SPA in `frontend/`. The FastAPI app in `backend/` serves a health check and `POST /api/recognize`.
+  - The app is a React SPA in `frontend/`. The FastAPI app in `backend/` serves a health check, token accounts and `POST /api/recognize`.
   - The catalog lives in the browser, in IndexedDB via Dexie. Settings live in `localStorage`.
   - Recognition goes through the backend, which holds the OpenRouter key. The browser never contacts OpenRouter.
 - **Next:** [Stage 3a](docs/plans/stage-3-catalog-storage.md) moves the catalog to the server, with token accounts and Postgres.

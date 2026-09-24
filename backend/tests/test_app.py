@@ -11,7 +11,7 @@ def preflight(client: TestClient, origin: str) -> httpx.Response:
         headers={
             "Origin": origin,
             "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "x-requested-with",
+            "Access-Control-Request-Headers": "authorization, x-requested-with",
         },
     )
 
@@ -30,7 +30,9 @@ def test_preflight_from_allowed_origin_succeeds(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == FRONTEND_ORIGIN
-    assert "x-requested-with" in response.headers["access-control-allow-headers"].lower()
+    allowed = response.headers["access-control-allow-headers"].lower()
+    assert "authorization" in allowed
+    assert "x-requested-with" in allowed
 
 
 def test_preflight_from_other_origin_is_rejected(client: TestClient) -> None:

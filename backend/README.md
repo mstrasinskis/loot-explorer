@@ -1,6 +1,6 @@
 # Saccus backend
 
-The FastAPI app for Saccus. Every call to an AI provider goes through it. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moved photo recognition here from the browser. It serves a health check and `POST /api/recognize`.
+The FastAPI app for Saccus. Every call to an AI provider goes through it. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moved photo recognition here from the browser. It serves a health check, token accounts and `POST /api/recognize`.
 
 ## Setup
 
@@ -52,20 +52,24 @@ uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --relo
 
 `http://127.0.0.1:8000/api/health` returns `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API. In development, the frontend's Vite server proxies `/api` to this address. The app never migrates the database on startup, so run `uv run alembic upgrade head` after pulling new migrations.
 
-Bind the server only to `127.0.0.1`. The API has no access control yet, so anyone who can reach it can spend the OpenRouter credits.
+Bind the server only to `127.0.0.1`. Anyone who can reach it can create an account and spend the OpenRouter credits, until Stage 3b adds limits per account.
 
 ## API
 
 `openapi.json` is the API contract. While the server runs, `http://127.0.0.1:8000/docs` shows it.
 
 - `GET /api/health` returns `{"status": "ok"}`.
-- `POST /api/recognize` takes a photo in the multipart field `image` and returns the detected items with the usage that OpenRouter billed. It requires the header `X-Requested-With: saccus`.
-- Every error response has the shape `{"error": {"code": "...", "message": "..."}, "usage": null}`, where `usage` is set when the provider billed the request. Section 1.2 of the [Stage 1 plan](../docs/plans/stage-1-backend-recognition.md) lists the codes.
+- `POST /api/accounts` creates an account and returns 201 with `{"token": "saccus_…", "createdAt": …}`. The token is the account's only credential, and no other response holds it. Times are Unix milliseconds.
+- `GET /api/accounts/me` returns the account's `createdAt`.
+- `POST /api/recognize` takes a photo in the multipart field `image` and returns the detected items with the usage that OpenRouter billed.
+- Every endpoint except the health check requires the header `X-Requested-With: saccus`. Every endpoint except the health check and `POST /api/accounts` also requires the token, in an `Authorization: Bearer` header. A missing or invalid token gets 401 `unauthorized`.
+- Every error response has the shape `{"error": {"code": "...", "message": "..."}, "usage": null}`, where `usage` is set when the provider billed the request. `ERROR_STATUS` in `app/errors.py` lists the codes with their statuses. Section 1.2 of the [Stage 1 plan](../docs/plans/stage-1-backend-recognition.md) describes the recognition codes.
 
-To try recognition by hand, which calls the model and spends credits:
+To try recognition by hand, which calls the model and spends credits, create an account and send a photo with its token. The variable keeps the token out of the terminal and the shell history.
 
 ```bash
-curl -H 'X-Requested-With: saccus' -F image=@../frontend/tests/assets/demo-small-stuff-01.jpg http://127.0.0.1:8000/api/recognize
+SACCUS_TOKEN=$(curl -s -X POST -H 'X-Requested-With: saccus' http://127.0.0.1:8000/api/accounts | uv run python -c 'import json, sys; print(json.load(sys.stdin)["token"])')
+curl -H 'X-Requested-With: saccus' -H "Authorization: Bearer $SACCUS_TOKEN" -F image=@../frontend/tests/assets/demo-small-stuff-01.jpg http://127.0.0.1:8000/api/recognize
 ```
 
 After changing the API, rewrite the contract and commit it. A test fails while the committed file is stale.
@@ -76,7 +80,7 @@ uv run python -m app.openapi_export
 
 ## Database
 
-The models live next to the code that uses them, on `Base` from `app/db.py`. After changing one, generate a migration, and review it before committing:
+The ORM models live in `app/models.py`, on `Base` from `app/db.py`. After changing one, generate a migration, and review it before committing:
 
 ```bash
 uv run alembic revision --autogenerate -m "Add the items table"
@@ -103,7 +107,7 @@ tar -xzf photos.tar.gz
 
 ## Logs
 
-The server logs one JSON line per request, with a request ID that the response also returns in the `X-Request-ID` header. A recognition request adds the model, the image size, the upstream status, the token counts, the cost, the output length and the error code. The log never holds the API key, the image or the model output.
+The server logs one JSON line per request, with a request ID that the response also returns in the `X-Request-ID` header. A recognition request adds the model, the image size, the upstream status, the token counts, the cost, the output length and the error code. The log never holds the API key, an account token or ID, the image or the model output. As a second line of defense, a filter on the app's and uvicorn's log handlers, the access log included, replaces anything that looks like a token with `saccus_<redacted>`.
 
 ## Recognition eval
 

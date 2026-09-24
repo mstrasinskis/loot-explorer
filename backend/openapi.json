@@ -1,6 +1,20 @@
 {
   "components": {
     "schemas": {
+      "AccountResponse": {
+        "properties": {
+          "createdAt": {
+            "description": "Unix milliseconds",
+            "title": "Createdat",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "createdAt"
+        ],
+        "title": "AccountResponse",
+        "type": "object"
+      },
       "Body_recognize": {
         "properties": {
           "image": {
@@ -14,6 +28,26 @@
           "image"
         ],
         "title": "Body_recognize",
+        "type": "object"
+      },
+      "CreateAccountResponse": {
+        "properties": {
+          "createdAt": {
+            "description": "Unix milliseconds",
+            "title": "Createdat",
+            "type": "integer"
+          },
+          "token": {
+            "description": "The account's only credential. No other response holds it, and a lost token cannot be recovered.",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "createdAt"
+        ],
+        "title": "CreateAccountResponse",
         "type": "object"
       },
       "DetectedItem": {
@@ -212,6 +246,7 @@
           "code": {
             "enum": [
               "invalid_request",
+              "unauthorized",
               "forbidden",
               "unsupported_image",
               "image_too_large",
@@ -369,6 +404,13 @@
         "title": "VolumeEstimate",
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "AccountToken": {
+        "description": "The token from `POST /api/accounts`",
+        "scheme": "bearer",
+        "type": "http"
+      }
     }
   },
   "info": {
@@ -377,6 +419,119 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/accounts": {
+      "post": {
+        "description": "Create an account. It needs no token, and its response holds the new one.",
+        "operationId": "create_account",
+        "parameters": [
+          {
+            "description": "Must be `saccus`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `saccus`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateAccountResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "summary": "Create Account"
+      }
+    },
+    "/api/accounts/me": {
+      "get": {
+        "description": "The account that the token belongs to.",
+        "operationId": "read_account",
+        "parameters": [
+          {
+            "description": "Must be `saccus`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `saccus`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Read Account"
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health",
@@ -450,6 +605,16 @@
             },
             "description": "invalid_request"
           },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
           "403": {
             "content": {
               "application/json": {
@@ -521,6 +686,11 @@
             "description": "provider_timeout"
           }
         },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
         "summary": "Recognize"
       }
     }

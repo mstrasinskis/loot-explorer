@@ -1,8 +1,9 @@
 """The database engine, the request session and the base of the ORM models."""
 
 from collections.abc import AsyncIterator
+from typing import Annotated
 
-from fastapi import Request
+from fastapi import Depends, Request
 from sqlalchemy import URL, make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
@@ -34,3 +35,6 @@ async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
     """Give a request one session. A write endpoint commits once, so its writes land together."""
     async with request.app.state.sessionmaker() as session:
         yield session
+
+
+SessionDep = Annotated[AsyncSession, Depends(get_session)]

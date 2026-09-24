@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Request, UploadFile
 
 from app.config import Settings
-from app.dependencies import require_client_header
+from app.dependencies import current_account, require_client_header
 from app.errors import ApiError, error_responses
 from app.recognition.schemas import RecognizeResponse
 from app.recognition.service import recognize_image
@@ -16,8 +16,21 @@ router = APIRouter()
 @router.post(
     "/api/recognize",
     response_class=AsciiJSONResponse,
-    responses=error_responses(),
-    dependencies=[Depends(require_client_header)],
+    responses=error_responses(
+        "invalid_request",
+        "unauthorized",
+        "forbidden",
+        "unsupported_image",
+        "image_too_large",
+        "sensitive_content",
+        "low_confidence",
+        "unsupported_content",
+        "invalid_model_output",
+        "provider_error",
+        "provider_timeout",
+        "not_configured",
+    ),
+    dependencies=[Depends(require_client_header), Depends(current_account)],
 )
 async def recognize(
     request: Request,
