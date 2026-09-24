@@ -7,7 +7,6 @@ import {
   PencilIcon,
   PhotoIcon,
 } from '@heroicons/react/24/outline';
-import type { Item } from '../../db';
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency';
 import { calculateCostPerUse, normalizeAnnualUpkeep } from '../../utils/itemCostUtils';
 import { formatItemAge } from '../../utils/itemAgeUtils';
@@ -16,12 +15,12 @@ import ItemColorChip from './ItemColorChip';
 import ItemMaterialChip from './ItemMaterialChip';
 import ItemDimensionsChip from './ItemDimensionsChip';
 import ItemWeightChip from './ItemWeightChip';
-import { getItemById, getItemPhoto } from '../../itemStore';
 import {
   useAllItems,
   useDeleteItemWithPhoto,
   useItemById,
   useItemPhoto,
+  usePrefetchItemDetail,
   useSaveItemWithPhoto,
 } from '../../itemQueries';
 import { useAppDialog } from '../../hooks/useAppDialog';
@@ -37,11 +36,6 @@ import { routes } from '../../routes';
 
 type SectionId = 'basic' | 'cost' | 'physical';
 type ItemNavigationDirection = 'prev' | 'next';
-type PreloadedItemDetail = {
-  id: string;
-  item: Item | null;
-  photo: string | null;
-};
 
 const ITEM_DETAIL_PRESENT_PRICE_LABEL = '🎁 Present';
 
@@ -101,30 +95,18 @@ const Field: React.FC<{
 const ItemDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [preloadedItemDetail, setPreloadedItemDetail] = React.useState<PreloadedItemDetail | null>(
-    null,
-  );
   const [fallbackAnimationDirection, setFallbackAnimationDirection] =
     React.useState<ItemNavigationDirection | null>(null);
-  const { data: queriedItem } = useItemById(id || '');
+  const { data: item } = useItemById(id || '');
   const { data: queriedItemPhoto } = useItemPhoto(id || '');
   const { data: allItems } = useAllItems();
   const { mutateAsync: saveItem } = useSaveItemWithPhoto();
   const { mutateAsync: deleteItem } = useDeleteItemWithPhoto();
+  const prefetchItemDetail = usePrefetchItemDetail();
   const rate = useUserStore((s) => s.moneyConversionRate);
-  const matchingPreloadedItemDetail = preloadedItemDetail?.id === id ? preloadedItemDetail : null;
-  const item =
-    queriedItem === undefined && matchingPreloadedItemDetail
-      ? matchingPreloadedItemDetail.item
-      : queriedItem;
 
   console.log('item', item);
-  const loadedItemPhoto =
-    queriedItemPhoto === undefined ? undefined : (queriedItemPhoto?.photo ?? null);
-  const itemPhoto =
-    queriedItemPhoto === undefined && matchingPreloadedItemDetail
-      ? matchingPreloadedItemDetail.photo
-      : loadedItemPhoto;
+  const itemPhoto = queriedItemPhoto === undefined ? undefined : (queriedItemPhoto?.photo ?? null);
 
   const visibleItems = React.useMemo(() => allItems ?? [], [allItems]);
 
@@ -136,18 +118,9 @@ const ItemDetail: React.FC = () => {
 
   const navigateWithItemTransition = React.useCallback(
     async (targetId: string, direction: ItemNavigationDirection) => {
-      const [targetItem, targetPhoto] = await Promise.all([
-        getItemById(targetId),
-        getItemPhoto(targetId),
-      ]);
+      await prefetchItemDetail(targetId);
 
-      const nextPreloadedItemDetail = {
-        id: targetId,
-        item: targetItem,
-        photo: targetPhoto?.photo ?? null,
-      };
       const navigateToTargetItem = () => {
-        setPreloadedItemDetail(nextPreloadedItemDetail);
         navigate(routes.inventoryItem(targetId));
       };
 
@@ -164,7 +137,7 @@ const ItemDetail: React.FC = () => {
         flushSync(navigateToTargetItem);
       });
     },
-    [navigate],
+    [navigate, prefetchItemDetail],
   );
 
   const goToPrevItem = React.useCallback(() => {
@@ -201,12 +174,6 @@ const ItemDetail: React.FC = () => {
   const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false);
 
   const currentPhoto = itemPhoto ?? '';
-
-  React.useEffect(() => {
-    if (!matchingPreloadedItemDetail || queriedItem === undefined || queriedItemPhoto === undefined)
-      return;
-    setPreloadedItemDetail(null);
-  }, [matchingPreloadedItemDetail, queriedItem, queriedItemPhoto]);
 
   React.useEffect(() => {
     if (!item) return;

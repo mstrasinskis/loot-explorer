@@ -1,4 +1,11 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useCallback } from 'react';
 import type { Item } from './db';
 import {
   clearAllItemData,
@@ -25,11 +32,32 @@ const itemQueryKeys = {
 
 export const useAllItems = () => useQuery({ queryKey: itemQueryKeys.all, queryFn: getAllItems });
 
-export const useItemById = (itemId: string) =>
-  useQuery({ queryKey: itemQueryKeys.byId(itemId), queryFn: () => getItemById(itemId) });
+const itemByIdQuery = (itemId: string) =>
+  queryOptions({ queryKey: itemQueryKeys.byId(itemId), queryFn: () => getItemById(itemId) });
 
-export const useItemPhoto = (itemId: string) =>
-  useQuery({ queryKey: itemQueryKeys.photo(itemId), queryFn: () => getItemPhoto(itemId) });
+const itemPhotoQuery = (itemId: string) =>
+  queryOptions({ queryKey: itemQueryKeys.photo(itemId), queryFn: () => getItemPhoto(itemId) });
+
+export const useItemById = (itemId: string) => useQuery(itemByIdQuery(itemId));
+
+export const useItemPhoto = (itemId: string) => useQuery(itemPhotoQuery(itemId));
+
+// Loads an item and its photo into the cache before a navigation to its detail view. The view
+// then renders from the cache at once, so a view transition captures the item, not a loading
+// state. Cached data is used as it is, and the view refetches it after the navigation.
+export const usePrefetchItemDetail = () => {
+  const queryClient = useQueryClient();
+
+  return useCallback(
+    async (itemId: string) => {
+      await Promise.all([
+        queryClient.ensureQueryData(itemByIdQuery(itemId)),
+        queryClient.ensureQueryData(itemPhotoQuery(itemId)),
+      ]);
+    },
+    [queryClient],
+  );
+};
 
 export const useItemPhotosByItemIds = (itemIds: string[]) =>
   useQuery({
