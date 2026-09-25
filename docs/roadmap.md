@@ -28,7 +28,7 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 | 2 | Recognition evaluation and model choice | Done | 1 | [stage-2-recognition-eval.md](plans/stage-2-recognition-eval.md) |
 | 3a | Accounts and catalog storage: token accounts, Postgres, item model, CRUD API, seed data | Done | 1 | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
 | 3b | Catalog storage: backup, account management, limits | Proposal | 3a, D3 | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
-| 4 | Hybrid search, knowledge base and duplicate check (LangChain) | Planned | 3a | [stage-4-search.md](plans/stage-4-search.md) |
+| 4 | Hybrid search, knowledge base and duplicate check (LangChain) | In progress | 3a | [stage-4-search.md](plans/stage-4-search.md) |
 | 5 | Assistant chat with tools (LangChain agent) | Proposal | 4 | [stage-5-assistant.md](plans/stage-5-assistant.md) |
 | 6 | Release and demonstration | Proposal | 1–5 | [stage-6-release.md](plans/stage-6-release.md) |
 

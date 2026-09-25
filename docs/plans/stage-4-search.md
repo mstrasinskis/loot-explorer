@@ -1,6 +1,6 @@
 # Stage 4 — Hybrid search, knowledge base and duplicate check (LangChain)
 
-**Status:** Planned · **Depends on:** Stage 3a · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md) · **Course:** [course.md](../course.md)
+**Status:** In progress · **Depends on:** Stage 3a · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md) · **Course:** [course.md](../course.md)
 
 ## Goal
 
