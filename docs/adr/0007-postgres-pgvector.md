@@ -1,6 +1,6 @@
 # ADR-0007: Postgres with pgvector for the catalog and search
 
-**Status:** Accepted · 2026-09-23
+**Status:** Accepted · 2026-09-23 · One point superseded by [ADR-0012](0012-own-catalog-search-and-embeddings.md) on 2026-09-25
 
 ## Context
 

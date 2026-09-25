@@ -1,6 +1,6 @@
 # ADR-0012: Our own catalog search query and embeddings client
 
-**Status:** Proposed · 2026-09-25
+**Status:** Accepted · 2026-09-25
 
 This ADR supersedes one point of [ADR-0007](0007-postgres-pgvector.md): the item embeddings are not searched through a LangChain vector store. The rest of ADR-0007 stands, including `PGVectorStore` for the knowledge base. This ADR also adds a third OpenRouter client to the two that [ADR-0005](0005-langchain-without-langgraph.md) lists.
 

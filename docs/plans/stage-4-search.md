@@ -1,6 +1,6 @@
 # Stage 4 — Hybrid search, knowledge base and duplicate check (LangChain)
 
-**Status:** Planned · **Depends on:** Stage 3a · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md) (proposed) · **Course:** [course.md](../course.md)
+**Status:** Planned · **Depends on:** Stage 3a · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md) · **Course:** [course.md](../course.md)
 
 ## Goal
 
@@ -360,7 +360,7 @@ The seed command also embeds the seed items, for about $0.0002, whenever the aut
 
 Each step is pushed when it is done. A step may take more than one commit, because moves and renames stay separate from behavior changes. `main` gets the stage in one merge, after step 14.
 
-[ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md) is proposed with this plan. The author accepts it, or the plan changes, before step 4.
+The author accepted [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md) and the paid-call budget on 2026-09-25, before step 4.
 
 1. Detail this plan.
 2. The catalog and duplicate eval cases, with a test of their IDs against the seed.
