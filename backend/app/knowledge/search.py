@@ -3,6 +3,7 @@
 import uuid
 from dataclasses import dataclass
 
+from langchain_core.documents import Document
 from langchain_postgres import PGVectorStore
 
 from app.knowledge.store import hybrid_search_config
@@ -31,19 +32,28 @@ async def search_knowledge(
     Raises ApiError when the embedding fails, with the usage of a billed failure.
     """
     vectors, usage = await embeddings.embed([question], input_type="query")
+    return await search_by_vector(store, question, vectors[0], k), usage
+
+
+async def search_by_vector(
+    store: PGVectorStore, question: str, vector: list[float], k: int = 5
+) -> list[KnowledgeResult]:
+    """The `k` chunks that match `question` best, with `vector` as its embedding. The eval
+    embeds each question once for all its searches."""
     # A config of its own for each search. asimilarity_search() would write the first question
     # into the store's shared config, and every later search would reuse its full-text query.
     documents = await store.asimilarity_search_by_vector(
-        vectors[0], k=k, hybrid_search_config=hybrid_search_config(question)
+        vector, k=k, hybrid_search_config=hybrid_search_config(question)
     )
-    results = [
-        KnowledgeResult(
-            chunk_id=uuid.UUID(document.id),
-            document_path=document.metadata["document_path"],
-            title=document.metadata["title"],
-            section_path=document.metadata["section_path"],
-            content=document.page_content,
-        )
-        for document in documents
-    ]
-    return results, usage
+    return [to_result(document) for document in documents]
+
+
+def to_result(document: Document) -> KnowledgeResult:
+    """A chunk that the store returned."""
+    return KnowledgeResult(
+        chunk_id=uuid.UUID(document.id),
+        document_path=document.metadata["document_path"],
+        title=document.metadata["title"],
+        section_path=document.metadata["section_path"],
+        content=document.page_content,
+    )

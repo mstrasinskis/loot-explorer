@@ -34,12 +34,21 @@ async def find_duplicates(
     threshold = EMBEDDING_MODELS[embeddings.model].duplicate_threshold
     candidates = []
     for vector in vectors:
-        similarity = 1 - ItemEmbedding.embedding.cosine_distance(vector)
-        found = await session.scalars(
-            select(ItemEmbedding.item_id)
-            .where(ItemEmbedding.account_id == account_id, similarity >= threshold)
-            .order_by(similarity.desc(), ItemEmbedding.item_id)
-            .limit(MAX_CANDIDATES)
-        )
-        candidates.append(list(found))
+        found = await find_candidates(session, account_id, vector, threshold)
+        candidates.append([item_id for item_id, _ in found])
     return candidates, usage
+
+
+async def find_candidates(
+    session: AsyncSession, account_id: uuid.UUID, vector: list[float], threshold: float
+) -> list[tuple[uuid.UUID, float]]:
+    """Up to MAX_CANDIDATES of the account's items whose cosine similarity to `vector` reaches
+    `threshold`, best first, each with its similarity. The eval reads the similarities."""
+    similarity = 1 - ItemEmbedding.embedding.cosine_distance(vector)
+    rows = await session.execute(
+        select(ItemEmbedding.item_id, similarity)
+        .where(ItemEmbedding.account_id == account_id, similarity >= threshold)
+        .order_by(similarity.desc(), ItemEmbedding.item_id)
+        .limit(MAX_CANDIDATES)
+    )
+    return [(item_id, value) for item_id, value in rows]

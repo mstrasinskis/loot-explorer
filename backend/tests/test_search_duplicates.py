@@ -5,6 +5,7 @@ import dataclasses
 import json
 import logging
 import math
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -15,11 +16,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from app.accounts.service import find_account
 from app.config import Settings
 from app.llm.model_catalog import EMBEDDING_MODELS
 from app.main import create_app
 from app.models import Account, UsageRecord
-from tests.conftest import bearer, create_account, without_accounts
+from app.search.duplicates import find_candidates
+from tests.conftest import bearer, create_account, joined_session, without_accounts
 from tests.helpers import (
     CLIENT_HEADERS,
     EMBEDDING_MODEL,
@@ -168,6 +171,30 @@ async def test_an_item_exactly_at_the_threshold_is_a_candidate(
     await add_item(api, token, "Beach tote")
 
     assert await candidates(api, token, unsaved("Canvas tote bag")) == [[same]]
+
+
+async def test_the_candidates_carry_their_similarities(
+    api: httpx.AsyncClient, db_connection: AsyncConnection, embeddings_route: respx.Route
+) -> None:
+    embeddings_route.mock(
+        side_effect=embed_by_name(
+            {"Canvas tote": alike(0.9), "Beach tote": alike(0.6), "Desk lamp": direction(0, 0, 1)}
+        )
+    )
+    token = await create_account(api)
+    canvas = await add_item(api, token, "Canvas tote")
+    beach = await add_item(api, token, "Beach tote")
+    await add_item(api, token, "Desk lamp")
+
+    async with joined_session(db_connection) as session:
+        account = await find_account(session, token)
+        assert account is not None
+        found = await find_candidates(session, account.id, TOTE, 0.5)
+
+    assert found == [
+        (uuid.UUID(canvas), pytest.approx(0.9)),
+        (uuid.UUID(beach), pytest.approx(0.6)),
+    ]
 
 
 async def test_another_accounts_items_are_never_candidates(

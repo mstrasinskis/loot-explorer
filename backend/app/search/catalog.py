@@ -46,12 +46,16 @@ async def search_catalog(
     account_id: uuid.UUID,
     query: CatalogQuery,
     embedding: list[float] | None,
+    *,
+    full_text: bool = True,
 ) -> CatalogResult:
     """The account's items that match `query`, best first, and the query that was applied.
 
     `embedding` is the query's, for the vector channel, which it skips without one. Items whose
     name matches come first, and Reciprocal Rank Fusion orders the rest from the full-text and
     vector rankings. A query with filters only lists every item that passes them, by name.
+
+    `full_text=False` leaves out the full-text channel, for the eval's vector-only configuration.
     """
     of_account = Item.account_id == account_id
     filters: list[ColumnElement[bool]] = [of_account]
@@ -111,18 +115,18 @@ async def search_catalog(
         name_matches = list(matched)
 
     rankings = []
-    if words.strip():
+    if full_text and words.strip():
         # An item needs only some of the words.
         tsquery = cast(
             func.replace(cast(func.plainto_tsquery("english", words), Text), "&", "|"), TSQUERY
         )
-        full_text = await session.execute(
+        matching = await session.execute(
             select(Item.id, Item.name)
             .where(*filters, Item.search_tsv.bool_op("@@")(tsquery))
             .order_by(func.ts_rank_cd(Item.search_tsv, tsquery).desc(), Item.name, Item.id)
             .limit(FULL_TEXT_DEPTH)
         )
-        rankings.append(full_text.all())
+        rankings.append(matching.all())
     if embedding is not None:
         nearest = await session.execute(
             select(Item.id, Item.name)

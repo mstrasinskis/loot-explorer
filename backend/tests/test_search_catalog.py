@@ -173,6 +173,21 @@ async def test_an_item_that_both_channels_find_ranks_above_the_best_of_one(
     assert found == [umbrella, poncho, hose]
 
 
+async def test_the_full_text_channel_can_be_left_out(
+    session: AsyncSession, account: uuid.UUID
+) -> None:
+    umbrella = await add(session, account, "Rain umbrella", direction(1, 1))
+    poncho = await add(session, account, "Poncho", direction(1, 0))
+    hose = await add(session, account, "Garden hose", direction(0, 1))
+
+    result = await search_catalog(
+        session, account, catalog_query(text="rain"), direction(1, 0), full_text=False
+    )
+
+    # By the vector alone. The full text would rank the umbrella first.
+    assert result.item_ids == [poncho, umbrella, hose]
+
+
 async def test_a_tie_is_broken_by_name(session: AsyncSession, account: uuid.UUID) -> None:
     # First in the full text, and second in the vector channel. Its ID comes first, so only the
     # names put the anorak before it.
