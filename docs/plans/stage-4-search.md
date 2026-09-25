@@ -190,7 +190,7 @@ The foreign key includes the account, so an entry cannot point into another acco
   - Every field is required, and the model forbids extra fields, as strict structured output demands. `extra="forbid"` is what adds `additionalProperties: false` to the schema. An empty list or `null` means that the query does not say.
   - The field descriptions list the category keys with their labels, so that the model maps "trousers" to `clothing`.
   - Limits on the lists and strings are checked after parsing, and a result that breaks them counts as a failed analysis. Stage 5 relies on the same checks, because its agent fills `CatalogQuery` directly.
-- **Analysis:** `analyze_query()` asks the chat model to fill `CatalogQuery` from the raw query. The system prompt treats the query as data to parse, never as instructions.
+- **Analysis:** `QueryAnalyzer.analyze()` asks the chat model to fill `CatalogQuery` from the raw query. The system prompt treats the query as data to parse, never as instructions.
   - It gets 10 seconds.
   - If it fails, the search runs with `CatalogQuery(text=<the raw query>)` and nothing else set, and the request log gets `analysis_error` with the code. A billed failure still writes its usage row.
   - An analysis that sets nothing at all gets the same fallback.
@@ -351,6 +351,8 @@ Stage 5 adds the agent and its tools, and Stage 6 completes the document.
 ## Paid calls
 
 Only these steps call real models. The author approves a budget of $0.25 before step 4. The estimates use OpenRouter's listed prices.
+
+On 2026-09-25, after step 6, the author moved to a new OpenRouter key and lifted the cap for the calls that a step needs, such as the real search of step 7. The eval runs of step 12 and the check of step 14 still start only with the author.
 
 | Call | Step | Estimate |
 |------|------|----------|

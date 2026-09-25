@@ -13,6 +13,7 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 EMBEDDINGS_URL = "https://openrouter.ai/api/v1/embeddings"
 CLIENT_HEADERS = {"X-Requested-With": "saccus"}
 CHAT_MODEL = "openai/gpt-5.6-luna"
+EMBEDDING_MODEL = "voyageai/voyage-4-lite"
 
 # Only the magic bytes matter. The backend never decodes the image.
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + bytes(24)
@@ -112,10 +113,15 @@ def vector(marker: float, dimension: int = EMBEDDING_DIMENSION) -> list[float]:
     return [marker] + [0.0] * (dimension - 1)
 
 
+def direction(*values: float) -> list[float]:
+    """A vector along `values`, padded with zeros."""
+    return [*values, *[0.0] * (EMBEDDING_DIMENSION - len(values))]
+
+
 def embeddings_body(*vectors: list[float], usage: object = EMBEDDING_USAGE) -> dict[str, Any]:
     body: dict[str, Any] = {
         "object": "list",
-        "model": "voyageai/voyage-4-lite",
+        "model": EMBEDDING_MODEL,
         "data": [
             {"object": "embedding", "index": index, "embedding": values}
             for index, values in enumerate(vectors)

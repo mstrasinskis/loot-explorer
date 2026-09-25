@@ -1,6 +1,6 @@
 # Saccus backend
 
-The FastAPI app for Saccus. Every call to an AI provider goes through it. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moved photo recognition here from the browser. It serves a health check, token accounts, the item catalog with its photos, `POST /api/recognize`, and the usage statistics.
+The FastAPI app for Saccus. Every call to an AI provider goes through it. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moved photo recognition here from the browser. It serves a health check, token accounts, the item catalog with its photos, `POST /api/recognize`, catalog search, and the usage statistics.
 
 ## Setup
 
@@ -70,15 +70,17 @@ Bind the server only to `127.0.0.1`. Anyone who can reach it can create an accou
 - `PUT /api/items/{id}/photo` takes a photo in the multipart field `image` and stores it as uploaded. It returns the item with a new `thumbnail`, which fits into 256 × 256 pixels. The item must exist. A photo over 25 megapixels gets 413 `image_too_large`, and one that cannot be decoded gets 415 `unsupported_image`.
 - `GET /api/items/{id}/photo` returns the photo with its MIME type. An item without a photo gets 404.
 - `POST /api/recognize` takes a photo in the multipart field `image` and returns the detected items with the usage that OpenRouter billed. Each request that OpenRouter billed is recorded, failed ones included.
+- `POST /api/search` takes `{"query": "…"}`, not blank and at most 500 characters, and returns `{"itemIds": [...], "query": ...}`: the account's matching items, best first, at most 10, and the `CatalogQuery` that the search applied. The chat model fills that query's filters and names, and the query's embedding ranks the items by meaning. `query` is `null` when the search used the raw query instead. No provider failure fails a search. Both calls spend credits, and `GET /api/usage` counts them.
 - `GET /api/usage` returns the account's `requestCount`, `totalTokens` and `totalCents` over the recorded requests, with the times of the first and the last, `firstRequestAt` and `lastRequestAt`. Both times are `null` while there are no records.
 - Every endpoint except the health check requires the header `X-Requested-With: saccus`. Every endpoint except the health check and `POST /api/accounts` also requires the token, in an `Authorization: Bearer` header. A missing or invalid token gets 401 `unauthorized`.
 - Every error response has the shape `{"error": {"code": "...", "message": "..."}, "usage": null}`, where `usage` is set when the provider billed the request. `ERROR_STATUS` in `app/errors.py` lists the codes with their statuses. Section 1.2 of the [Stage 1 plan](../docs/plans/stage-1-backend-recognition.md) describes the recognition codes, and section 3a.4 of the [Stage 3 plan](../docs/plans/stage-3-catalog-storage.md) the item model and its validation.
 
-To try recognition by hand, which calls the model and spends credits, create an account and send a photo with its token. The variable keeps the token out of the terminal and the shell history.
+To try recognition by hand, which calls the model and spends credits, create an account and send a photo with its token. The variable keeps the token out of the terminal and the shell history. A search goes the same way, best in an account from the seed below.
 
 ```bash
 SACCUS_TOKEN=$(curl -s -X POST -H 'X-Requested-With: saccus' http://127.0.0.1:8000/api/accounts | uv run python -c 'import json, sys; print(json.load(sys.stdin)["token"])')
 curl -H 'X-Requested-With: saccus' -H "Authorization: Bearer $SACCUS_TOKEN" -F image=@../frontend/tests/assets/demo-small-stuff-01.jpg http://127.0.0.1:8000/api/recognize
+curl -H 'X-Requested-With: saccus' -H "Authorization: Bearer $SACCUS_TOKEN" -H 'Content-Type: application/json' -d '{"query": "Where is my Kindle?"}' http://127.0.0.1:8000/api/search
 ```
 
 After changing the API, rewrite the contract and commit it. A test fails while the committed file is stale.
@@ -129,7 +131,7 @@ tar -xzf photos.tar.gz
 
 ## Logs
 
-The server logs one JSON line per request, with a request ID that the response also returns in the `X-Request-ID` header. A recognition request adds the model, the image size, the upstream status, the token counts, the cost, the output length and the error code. The request's line is written before a save's embedding, so a failed embedding logs a line of its own, `item embedding`, with `embedding_error`, its error code, or `embedding_store_error`, the type of the database error. The log never holds the API key, an account token or ID, the image, the model output or an item's text. As a second line of defense, a filter on the app's and uvicorn's log handlers, the access log included, replaces anything that looks like a token with `saccus_<redacted>`.
+The server logs one JSON line per request, with a request ID that the response also returns in the `X-Request-ID` header. A recognition request adds the model, the image size, the upstream status, the token counts, the cost, the output length and the error code. A search adds the query's length, `query_length`, the number of results, `result_count`, and the error code of a failed analysis, `analysis_error`, or of a failed query embedding, `embedding_error`. The request's line is written before a save's embedding, so a failed embedding logs a line of its own, `item embedding`, with `embedding_error`, its error code, or `embedding_store_error`, the type of the database error. The log never holds the API key, an account token or ID, the image, the model output, a search query or an item's text. As a second line of defense, a filter on the app's and uvicorn's log handlers, the access log included, replaces anything that looks like a token with `saccus_<redacted>`.
 
 ## Recognition eval
 
