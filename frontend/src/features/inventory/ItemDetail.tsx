@@ -95,8 +95,6 @@ const ItemDetail: React.FC = () => {
   const { mutateAsync: deleteItem } = useDeleteItemWithPhoto();
   const rate = useUserStore((s) => s.moneyConversionRate);
 
-  console.log('item', item);
-
   const { dialogNode, showAlert, showConfirm } = useAppDialog();
 
   const [openSection, setOpenSection] = React.useState<SectionId | null>(null);
