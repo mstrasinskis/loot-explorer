@@ -2,11 +2,10 @@ import React from 'react';
 import { Table2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useUserStore } from '../../store';
-import { useAllItems, useDeleteItemWithPhoto } from '../../itemQueries';
+import { useAllItems } from '../../itemQueries';
 import { resolveHomeItemViewMode } from '../../homeItemViewMode';
 import HomeItemCard from './itemList/HomeItemCard';
 import HomeItemTable from './itemList/HomeItemTable';
-import { useAppDialog } from '../../hooks/useAppDialog';
 import { Toggle } from '../../components/ui/toggle';
 import LoadError from '../../components/app/LoadError';
 import { createCostPerUseById, createMonthlyCostById } from './itemList/homeItemListUtils';
@@ -14,9 +13,7 @@ import { routes } from '../../routes';
 
 const HomeItemList: React.FC = () => {
   const navigate = useNavigate();
-  const { dialogNode, showConfirm } = useAppDialog();
   const { data: items, error, isError, isFetching, refetch } = useAllItems();
-  const { mutateAsync: deleteItem } = useDeleteItemWithPhoto();
   const visibleItems = React.useMemo(() => items ?? [], [items]);
   const homeItemViewMode = useUserStore((state) => state.homeItemViewMode);
   const setHomeItemViewMode = useUserStore((state) => state.setHomeItemViewMode);
@@ -25,19 +22,6 @@ const HomeItemList: React.FC = () => {
     [homeItemViewMode],
   );
   const isCompactHomeView = resolvedHomeItemViewMode === 'compact';
-
-  const confirmDeleteItem = async (id: string) => {
-    const shouldDelete = await showConfirm({
-      title: 'Delete item?',
-      message: 'This removes the item and its photo from your collection.',
-      variant: 'danger',
-      confirmLabel: 'Delete',
-    });
-
-    if (shouldDelete) {
-      await deleteItem(id);
-    }
-  };
 
   const monthlyCostById = React.useMemo(() => {
     return createMonthlyCostById(visibleItems);
@@ -113,9 +97,6 @@ const HomeItemList: React.FC = () => {
                 monthlyOwnershipCost={monthlyCostById.get(item.id) ?? 0}
                 costPerUse={costPerUseById.get(item.id) ?? 0}
                 onOpen={(id) => navigate(routes.inventoryItem(id))}
-                onDelete={(id) => {
-                  void confirmDeleteItem(id);
-                }}
               />
             ))}
           </div>
@@ -132,7 +113,6 @@ const HomeItemList: React.FC = () => {
           </div>
         )}
       </div>
-      {dialogNode}
     </section>
   );
 };
