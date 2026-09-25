@@ -1,6 +1,6 @@
 # Stage 4 — Hybrid search, knowledge base and duplicate check (LangChain)
 
-**Status:** Proposal · **Depends on:** Stage 3a; D6 in the [roadmap](../roadmap.md) · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md), [ADR-0007](../adr/0007-postgres-pgvector.md) · **Course:** [course.md](../course.md)
+**Status:** Proposal · **Depends on:** Stage 3a · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md), [ADR-0007](../adr/0007-postgres-pgvector.md) · **Course:** [course.md](../course.md)
 
 ## Goal
 
@@ -87,7 +87,8 @@ Finally, the stage moves the capture screen's duplicate check onto the item embe
      - Two identical black T-shirts look like duplicates, so the UI warns and the user decides.
      - Nothing is merged or blocked automatically.
 7. **LangChain setup** ([ADR-0005](../adr/0005-langchain-without-langgraph.md)):
-   - **Chat model:** `ChatOpenRouter` from `langchain-openrouter`, set by one backend setting (`CHAT_MODEL`). As with recognition, no request can choose a model. The model is D6 in the [roadmap](../roadmap.md).
+   - **Chat model:** `openai/gpt-5.6-luna` through `ChatOpenRouter` from `langchain-openrouter`, set by one backend setting (`CHAT_MODEL`). As with recognition, no request can choose a model. It is a provisional choice (D6), listed in [debt.md](../debt.md).
+     - Amazon Bedrock, one of the model's three providers on OpenRouter, serves it without structured output. The backend therefore sets `require_parameters` in `ChatOpenRouter`'s `openrouter_provider`, so that OpenRouter skips any provider that would ignore a request parameter.
    - **Embeddings:** `voyageai/voyage-4-lite` through OpenRouter, set by `EMBEDDING_MODEL`. It is a provisional choice (D4), listed in [debt.md](../debt.md).
      - The model's default dimension, confirmed by the first call, fixes n.
      - `langchain-openrouter` 0.2.9 provides only a chat model. First try `OpenAIEmbeddings` from `langchain-openai` against OpenRouter's endpoint, with `check_embedding_ctx_length=False`, so that it sends text rather than OpenAI token IDs. If that does not work, write a small `Embeddings` class.

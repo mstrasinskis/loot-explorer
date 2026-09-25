@@ -56,7 +56,7 @@ The assistant is a LangChain tool-calling agent. The application does not use La
   - `search_catalog` runs against the seed catalog, and `search_knowledge_base` against the fixture library. `get_weather` uses recorded Open-Meteo responses served with `respx`.
   - A scripted fake replaces the chat model, so agent paths are deterministic. `GenericFakeChatModel` from `langchain-core` does not support `bind_tools`, so the fake is a small subclass that accepts tools and replays scripted tool calls.
   - Tests assert on the tool-call sequence in the messages the agent returns, and on the tool calls in the response. The backend logs each tool call's name, status and duration.
-  - **Real-model checks:** a few scripted conversations run against the configured model. They cover an item question, a care question, the weather scenario, and an item whose description carries an injected instruction that the answer must ignore. Like the Stage 4 eval, only these checks call a real model.
+  - **Real-model checks:** a few scripted conversations run against the configured model. They cover an item question, a care question, the weather scenario, and an item whose description carries an injected instruction that the answer must ignore. Like the Stage 4 eval, only these checks call a real model. They also run with the other two models of the D6 shortlist in [debt.md](../debt.md), and the results settle the chat model.
 
 ## Acceptance criteria
 
