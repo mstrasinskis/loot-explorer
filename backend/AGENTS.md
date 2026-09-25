@@ -28,6 +28,8 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - httpx for outbound HTTP
 - Pillow for decoding photo uploads and making thumbnails
 - **Database:** Postgres 18 with pgvector, run by Docker Compose from `compose.yaml`. SQLAlchemy 2 async with asyncpg, and Alembic for the migrations.
+- **LangChain,** for search from Stage 4: `langchain-core`, `langchain-openrouter` for the chat model, `langchain-postgres` for the knowledge-base store and `langchain-text-splitters` for chunking. `pgvector` gives SQLAlchemy the `Vector` column type.
+  - The `openrouter` SDK under `langchain-openrouter` pins pydantic below 2.13, so pydantic stays on 2.12 until the SDK allows a newer one.
 - **Tests:** pytest, with respx mocking httpx. testcontainers starts a throwaway Postgres, and anyio's plugin runs the async tests.
 - **Lint and format:** Ruff, configured in `pyproject.toml`
 - **Eval judge:** deepeval, a dev dependency, for the description judge of the recognition eval
