@@ -197,7 +197,8 @@ The foreign key includes the account, so an entry cannot point into another acco
   - The Stage 5 agent fills `CatalogQuery` as the arguments of `search_catalog`, so a chat turn needs no analysis call.
 - **Channels,** each filtered by the account:
   - **Filters:** `category = ANY(…)` and `lower(color) = ANY(…)`, and for a container, `stored_in` equal to its ID. They narrow every other channel.
-    - A container resolves by name among the account's items marked as containers, with the name channel's similarity and threshold. The best match wins.
+    - A container resolves among the account's items marked as containers, with the name channel's similarity and threshold, against each item's color and name together. The best match wins.
+    - Step 12 added the color. By name alone, "white USB-C cable" matched the black braided cable better than the white one.
     - A container name that resolves to nothing is dropped, and its words join the full-text query.
   - **Name:** `word_similarity()` from `pg_trgm` between each of the query's names and the item name, taking the best. It tolerates typos and partial names: "kindel" scores 0.57 against "Kindle Paperwhite", and "macbook" 1.0 against "MacBook Air 13-inch".
   - **Full text:** `plainto_tsquery('english', …)` over the names and the text, with its `&` operators turned into `|`, so that an item needs only some of the words. `ts_rank_cd` over `search_tsv` ranks the matches, top 20.

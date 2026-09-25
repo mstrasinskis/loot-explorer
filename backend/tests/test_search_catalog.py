@@ -270,6 +270,22 @@ async def test_a_container_lists_its_contents(session: AsyncSession, account: uu
     assert result.query == query
 
 
+async def test_a_container_resolves_by_its_color_and_name(
+    session: AsyncSession, account: uuid.UUID
+) -> None:
+    # Its ID comes first, so the name alone would pick the blue box.
+    blue_box = await add(
+        session, account, "Storage box", item_id=uuid.UUID(int=1), color="blue", isContainer=True
+    )
+    red_box = await add(
+        session, account, "Storage box", item_id=uuid.UUID(int=2), color="red", isContainer=True
+    )
+    await add(session, account, "Tape measure", storedIn=str(blue_box))
+    gloves = await add(session, account, "Winter gloves", storedIn=str(red_box))
+
+    assert await search(session, account, container="red storage box") == [gloves]
+
+
 async def test_a_container_that_is_found_filters_the_ranked_items(
     session: AsyncSession, account: uuid.UUID
 ) -> None:
@@ -333,6 +349,16 @@ async def test_similar_to_an_item_that_is_not_found_joins_the_text(
 
     assert result.item_ids == [gloves]
     assert result.query == catalog_query(text="wool scarf")
+
+
+async def test_similar_to_resolves_by_the_items_color_and_name(
+    session: AsyncSession, account: uuid.UUID
+) -> None:
+    await add(session, account, "USB-C charging cable", direction(1, 0), color="white")
+    braided = await add(session, account, "Braided USB-C cable", direction(3, 1), color="black")
+
+    # The name alone would pick the braided cable, and return the white one.
+    assert await search(session, account, similar_to="white USB-C cable") == [braided]
 
 
 async def test_a_text_of_stop_words_leaves_the_vector_channel(

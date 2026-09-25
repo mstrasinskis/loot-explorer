@@ -126,10 +126,10 @@ On 2026-09-25, seven real searches took 1.4 to 2.2 seconds each, mostly for the 
 
 ### Channels
 
-- **Filters:** the categories, the colors and the container narrow every channel. The container resolves to the account's container item whose name matches it best, with a name score of at least 0.5. A name that resolves to nothing is dropped, and its words join the full-text query.
+- **Filters:** the categories, the colors and the container narrow every channel. The container resolves to the account's container item whose color and name match it best, with a name score of at least 0.5. A name that resolves to nothing is dropped, and its words join the full-text query.
 - **Name:** `word_similarity()` from pg_trgm, between each of the names and the item's name. It tolerates typos and partial names: "kindel" scores 0.57 against "Kindle Paperwhite".
 - **Full text:** `plainto_tsquery('english', …)` over the names and the text, with its AND turned into OR, so that an item needs only some of the words. `ts_rank_cd()` over `items.search_tsv` ranks the top 20. The column weights the name highest, then the description and the tags, then the long description, the category, the color and the material.
-- **Vector:** the cosine distance between the query's embedding and the item embeddings, top 20. `similarTo` resolves like the container, but among all the account's items. The item that it resolves to leaves the results, and its stored embedding replaces the query's.
+- **Vector:** the cosine distance between the query's embedding and the item embeddings, top 20. `similarTo` resolves like the container, but among all the account's items, so that "my white USB-C cable" picks the white one of two cables. The item that it resolves to leaves the results, and its stored embedding replaces the query's.
 
 ### Ranking
 

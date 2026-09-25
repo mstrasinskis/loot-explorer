@@ -28,14 +28,17 @@ class CatalogResult:
     query: CatalogQuery
 
 
-def _name_score(names: Sequence[str]) -> ColumnElement[float]:
-    """How well the best of `names` matches the item name, from 0 to 1."""
-    return func.greatest(*(func.word_similarity(name, Item.name) for name in names), type_=Float)
+def _name_score(names: Sequence[str], target: Any = Item.name) -> ColumnElement[float]:
+    """How well the best of `names` matches `target`, the item name by default, from 0 to 1."""
+    return func.greatest(*(func.word_similarity(name, target) for name in names), type_=Float)
 
 
 def _best_match(statement: Select[Any], name: str) -> Select[Any]:
-    """`statement`, narrowed to the item whose name matches `name` best, if any does."""
-    score = _name_score([name])
+    """`statement`, narrowed to the item whose color and name match `name` best, if any does.
+
+    The color tells items of one kind apart, as in "my white USB-C cable".
+    """
+    score = _name_score([name], func.concat_ws(" ", Item.color, Item.name))
     return (
         statement.where(score >= NAME_THRESHOLD).order_by(score.desc(), Item.name, Item.id).limit(1)
     )
