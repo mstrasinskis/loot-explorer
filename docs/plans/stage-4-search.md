@@ -1,6 +1,6 @@
 # Stage 4 — Hybrid search, knowledge base and duplicate check (LangChain)
 
-**Status:** Proposal · **Depends on:** Stage 3a · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md), [ADR-0007](../adr/0007-postgres-pgvector.md) · **Course:** [course.md](../course.md)
+**Status:** Planned · **Depends on:** Stage 3a · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md) (proposed) · **Course:** [course.md](../course.md)
 
 ## Goal
 
@@ -12,99 +12,398 @@ Finally, the stage moves the capture screen's duplicate check onto the item embe
 
 ## Scope
 
-1. **Evaluation set first.**
-   - Use the Stage 3a seed catalog plus about 30 queries with their expected item IDs.
-   - Split the queries into classes and score each class separately:
-     - name queries, including partial names and typos ("my kindle")
-     - listing and filter queries ("all my blue clothing")
-     - descriptive queries ("something warm for rainy days")
-     - similarity queries ("something like this jacket")
-   - Score full-text only, vector only and hybrid side by side, so that each part of the hybrid search has to earn its place.
-   - Add about 20 knowledge-base questions with their expected document sections (item 5).
-   - Add labeled pairs for the duplicate check (item 6):
-     - the same item as two separate captures describe it, for example recognition output from two photos of it
-     - near misses, such as two different black T-shirts
-   - Queries and documents are in English only, like the UI. Multi-language support is in the [backlog](../backlog.md).
-2. **Embedding text:**
-   - Fill a versioned template with name, description, longDescription, category label, tags, color and material.
-   - Store the template version and a hash of the text with each embedding, so stale entries can be detected.
-3. **Index lifecycle:**
-   - Embed when an item is created, or updated in a field the template uses.
-   - Deleting an item deletes its embedding, through the foreign key.
-   - A backfill CLI re-embeds missing and stale entries, or everything on request.
-   - Every index entry carries the account ID, and every search filters by it.
-   - **Storage** ([ADR-0007](../adr/0007-postgres-pgvector.md)): a Postgres table with a pgvector column, next to `items`.
-     - This stage's migration runs `CREATE EXTENSION IF NOT EXISTS` for `vector` and `pg_trgm`, and creates the table. The column is `vector(n)`, with n from the embedding model (item 7).
-     - Search is exact, with no approximate index, until measurements say otherwise. An HNSW index would need iterative scans, because pgvector applies filters after the index scan.
-4. **Hybrid catalog search:**
-   - **Query analysis** comes first. A Pydantic model, `CatalogQuery`, describes a search:
-     - names: specific item names, brands or models that the query mentions
-     - filters: category and color, with allowed values from the domain lists, and a container, given by name
-     - text: the descriptive rest of the query
-     - a reference item ID, for "something like this"
+**In scope:** the chat and embedding clients, item embeddings and their lifecycle, hybrid catalog search with query analysis, the knowledge base with its library, chunking and ingestion, the duplicate check on the backend, the search bar and the capture review on the new endpoints, the eval, and the course documentation that this sprint needs early.
 
-     The search bar fills it with the chat model's `with_structured_output`. In Stage 5 the agent fills it as the arguments of `search_catalog`, so a chat turn needs no extra model call. If the analysis fails, the search runs on the raw query without filters instead of failing.
-   - **Channels:**
-     - **Metadata:** the filters become exact SQL conditions that narrow every other channel. A container name resolves to an item through the name channel. Material is free text in the item model, so it goes through the text channels.
-     - **Name:** trigram similarity (`pg_trgm`) between the query's names and item names. It tolerates typos and partial names.
-     - **Full text:** Postgres full-text search over a weighted `tsvector` of the item's text fields, with the name weighted highest. The `tsvector` is a generated column with a GIN index, so it never goes stale.
-     - **Vector:** cosine similarity with the item embeddings. For a reference item, its stored embedding is the query.
-   - **Ranking:**
-     - Name matches above a threshold come first.
-     - Reciprocal Rank Fusion orders the rest from the full-text and vector rankings.
-     - A query with filters only, such as "all my blue clothing", lists every matching item.
-     - The eval sets the threshold and the fusion parameters.
-   - **Implementation:**
-     - `PGVectorStore`'s hybrid mode fuses one full-text column with the vector search, and it filters only on columns of its own table.
-     - The catalog needs filters on `items` and a name channel. It therefore uses the fallback that [ADR-0007](../adr/0007-postgres-pgvector.md) allows: a small `VectorStore` over our own tables, with the hybrid query in SQL.
-     - The Stage 5 assistant reuses the resulting retriever as a tool.
-5. **Knowledge base:**
-   - **Library:** Markdown documents in `backend/knowledge/`, committed with the code.
-     - Topics: care and cleaning by material, footwear, storage and pests, electronics and batteries, simple repairs, care labels, decluttering, the cost of ownership and packing.
-     - Start with about 30 documents, each with several sections, so that chunking matters.
-     - Each document starts with front matter: a title, and tags such as the materials it covers.
-     - The documents are generated with a model for this repository. The author reviews each one before it is committed, because wrong care advice can damage belongings. Nothing is copied from websites, manuals or books.
-   - **Chunking** (`langchain-text-splitters`):
-     - `MarkdownHeaderTextSplitter` splits on headers and keeps the header path. `RecursiveCharacterTextSplitter` splits long sections further, with overlap.
-     - Each chunk's embedded text starts with the document title, the section path and the tags.
-     - The eval compares at least two chunk sizes and overlaps. The chosen setting is recorded as a chunker version.
-   - **Storage and ingestion:**
-     - A chunk table, shared by all accounts, holds the vector, a full-text column, the document path, title and section path, the chunker version and a text hash.
-     - An ingestion CLI makes the table match the directory. It embeds new and changed chunks and deletes the chunks of removed documents, so a second run changes nothing. A new chunker version re-chunks everything.
-     - Tests use a small fixture library and fake embeddings.
-   - **Search:** `PGVectorStore` with `HybridSearchConfig`, which fuses full-text and vector search with Reciprocal Rank Fusion. Each result carries its document title and section, so answers can cite them.
-6. **Duplicate check at capture:**
-   - **Today:** the capture review compares each recognized item with every stored item, in the browser, using `calculateItemSameness()` in `frontend/src/utils/itemSameness.ts`.
-     - The score is a weighted word overlap on name, tags and description, plus comparisons of material, size and weight. The threshold is fixed at 0.65.
-     - It misses paraphrases, synonyms and other languages, and it needs the whole catalog in the browser.
-   - **Replacement:** the backend embeds each recognized item with the item 2 template and searches the account's catalog.
-     - Items with cosine similarity at or above `DUPLICATE_SIMILARITY_THRESHOLD` come back as candidates, at most three per item.
-     - The threshold is a backend setting. No request can change it.
-   - **Calibration:** choose the threshold from the eval's duplicate pairs, never by guessing.
-     - Report precision and recall at several thresholds.
-     - Record the chosen threshold with the embedding model and template version. A new model or template means recalibrating.
-   - **Warning only:** embeddings measure how alike two descriptions are, not whether two photos show the same object.
-     - Two identical black T-shirts look like duplicates, so the UI warns and the user decides.
-     - Nothing is merged or blocked automatically.
-7. **LangChain setup** ([ADR-0005](../adr/0005-langchain-without-langgraph.md)):
-   - **Chat model:** `openai/gpt-5.6-luna` through `ChatOpenRouter` from `langchain-openrouter`, set by one backend setting (`CHAT_MODEL`). As with recognition, no request can choose a model. It is a provisional choice (D6), listed in [debt.md](../debt.md).
-     - Amazon Bedrock, one of the model's three providers on OpenRouter, serves it without structured output. The backend therefore sets `require_parameters` in `ChatOpenRouter`'s `openrouter_provider`, so that OpenRouter skips any provider that would ignore a request parameter.
-   - **Embeddings:** `voyageai/voyage-4-lite` through OpenRouter, set by `EMBEDDING_MODEL`. It is a provisional choice (D4), listed in [debt.md](../debt.md).
-     - The model's default dimension, confirmed by the first call, fixes n.
-     - `langchain-openrouter` 0.2.9 provides only a chat model. First try `OpenAIEmbeddings` from `langchain-openai` against OpenRouter's endpoint, with `check_embedding_ctx_length=False`, so that it sends text rather than OpenAI token IDs. If that does not work, write a small `Embeddings` class.
-   - **Usage:** record tokens and cost for every model call. `ChatOpenRouter` puts OpenRouter's reported cost in `response_metadata["cost"]`.
-   - **Guardrails:**
-     - A Ruff `banned-api` rule forbids importing `langgraph`. Add it together with the first LangChain dependency.
-     - LangSmith tracing stays off.
-   - **Tests:** unit tests stay offline, using `DeterministicFakeEmbedding` and a fake chat model from `langchain-core`. Vector search tests run against the Postgres test container. Only the eval calls real models.
-8. **API and UI:**
-   - `GET /api/search?q=…` returns item IDs with scores.
-   - `POST /api/items/duplicates` takes the unsaved items from the capture review and returns candidate item IDs with their similarity.
-   - A search bar on `/inventory`. Results open the item cards.
-   - The capture review keeps its "Similar Items Detected" warning, now fed by the API.
-     - It asks again, debounced, when the user edits a field the template uses.
-     - Delete `frontend/src/utils/itemSameness.ts`. Its `findSimilarItemGroups()` has no callers today.
-   - The knowledge base has no endpoint. The Stage 5 assistant is its only user, and the eval calls its retriever directly.
+**Out of scope:**
+
+- the assistant, its tools and the `langchain` package (Stage 5). `langgraph` is not installed yet either.
+- an endpoint for the knowledge base. The Stage 5 assistant is its only user, and the eval calls its search directly.
+- approximate vector indexes, and GIN or trigram indexes (4.2)
+- queries and documents in other languages ([backlog](../backlog.md#multi-language-search-and-assistant))
+- comparing embedding models (D4) or chat models (D6). The eval runs with the configured models, and [debt.md](../debt.md) keeps both entries.
+
+## Downloads
+
+The author approves these before step 3 of the commit sequence. Steps 1 and 2 need no downloads, and neither does the frontend.
+
+| What | Kind | Why |
+|------|------|-----|
+| `langchain-core` 1.6 | Python, runtime | the `Embeddings` interface, structured output and `Document` |
+| `langchain-openrouter` 0.2.9, which pulls in the `openrouter` SDK 0.11 | Python, runtime | `ChatOpenRouter`, the chat model for query analysis |
+| `langchain-postgres` 0.0.18, which pulls in `psycopg[binary]` 3, `psycopg-pool` and `numpy` | Python, runtime | `PGVectorStore` with `HybridSearchConfig`, for the knowledge base |
+| `pgvector` 0.3 | Python, runtime | the `Vector` column type for SQLAlchemy. `langchain-postgres` pulls it in and pins it below 0.4. It is declared because the ORM models import it. |
+| `langchain-text-splitters` 1.1 | Python, runtime | chunking the library |
+
+- **pydantic goes down from 2.13 to 2.12.** The newest `openrouter` SDK that `langchain-openrouter` accepts, 0.11.46, pins `pydantic<2.13`. Nothing else needs 2.13: FastAPI, pydantic-settings and deepeval all accept 2.12. Step 3 runs the whole test suite on 2.12 before any code uses the new packages.
+- `langsmith` comes with `langchain-core`. Tracing stays off (4.1).
+- Not added: `langchain` and `langgraph`, which wait for Stage 5, and `langchain-openai`, which our own embeddings client makes unnecessary (4.1).
+- No new Docker image. The pinned `pgvector/pgvector` image already has both extensions.
+
+## 4.1 Configuration and model clients
+
+- **Settings** in `app/config.py`:
+
+  | Variable | Default | Notes |
+  |----------|---------|-------|
+  | `CHAT_MODEL` | `openai/gpt-5.6-luna` | Provisional (D6 in [debt.md](../debt.md#provisional-chat-model-d6)) |
+  | `EMBEDDING_MODEL` | `voyageai/voyage-4-lite` | Provisional (D4 in [debt.md](../debt.md#provisional-embedding-model-d4)) |
+
+  - The app refuses to start with a model that `app/llm/model_catalog.py` does not list, as with `RECOGNITION_MODEL`. No request can choose a model.
+  - Both use `OPENROUTER_API_KEY` and `OPENROUTER_BASE_URL`. `.env.example` gains empty entries for the two variables.
+  - The timeouts are constants: 10 seconds for a query analysis and 15 for an embedding request. `OPENROUTER_TIMEOUT_SECONDS` stays recognition's.
+- **Model catalog,** `app/llm/model_catalog.py`:
+  - `CHAT_MODELS` maps each chat model to its lowest reasoning effort, `none` for `openai/gpt-5.6-luna`. Stage 5 adds the other D6 candidates, whose lowest effort is `low`.
+  - `EMBEDDING_MODELS` maps each embedding model to its dimension, and to the duplicate threshold with the template version it was calibrated for (4.6).
+  - A test checks that the configured embedding model's dimension equals the `vector(n)` columns, so a model switch without a migration fails.
+- **Chat model:** `build_chat_model()` in `app/llm/chat.py` returns a `ChatOpenRouter` with:
+  - the key and base URL from `Settings`, recognition's `APP_TITLE` as `app_title`, and no `app_url`. The defaults would attribute the calls to LangChain in OpenRouter's dashboard.
+  - `reasoning={"effort": …}` with the model's lowest effort. Query analysis needs no reasoning, and luna's default is `medium`.
+  - `openrouter_provider={"require_parameters": True}`. Amazon Bedrock, one of luna's three providers, serves it without structured output, and this makes OpenRouter skip any provider that would ignore a parameter.
+  - `max_retries=0`, because the SDK's retries back off for minutes. `asyncio.timeout` bounds the whole call instead. The SDK's own `timeout` counts milliseconds, and the code leaves it unset.
+  - no `temperature`, which luna does not accept
+
+  Structured output uses `with_structured_output(…, method="json_schema", strict=True, include_raw=True)`. The raw message carries the token counts in `usage_metadata` and OpenRouter's cost in `response_metadata["cost"]`.
+- **Embeddings:** `OpenRouterEmbeddings` in `app/llm/embeddings.py`, a small LangChain `Embeddings` class over httpx:
+  - `POST /embeddings` on the OpenRouter base URL, with the model and a list of texts, at most 100 per request
+  - `aembed_documents()` and `aembed_query()` for LangChain, and `embed()`, which also returns the `Usage` for the usage records
+  - errors with the existing codes: `provider_timeout`, `provider_error`, and `not_configured` without a key. A response with the wrong number of vectors, or with vectors of the wrong dimension, is a `provider_error`.
+  - Queries go with `input_type` `query` and everything else with `document`, if the spike shows that OpenRouter passes the parameter on.
+  - **Why not `OpenAIEmbeddings`:** it drops the usage and cost that OpenRouter reports, and it would add `langchain-openai` and the `openai` SDK for one request ([ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md)).
+- **Spike,** in step 4, before the migration fixes n: a throwaway script embeds a few short texts, for well under a cent. It confirms:
+  - the model's default dimension, which becomes n
+  - whether `input_type` reaches the model, which shows as different vectors for the same text
+  - that the response reports the cost
+
+  The script is not committed. Its findings go into the model catalog and this plan.
+- **Usage records:**
+  - Every model call writes a `usage_records` row, billed failures included, as recognition does. `UsageKind` gains `query_analysis` and `embedding`.
+  - `GET /api/usage` is unchanged, and each model call counts as one billed request. A search therefore counts twice.
+  - The embedding after a save and the backfill write their rows in their own sessions.
+  - The knowledge-base ingestion writes no rows, because the library belongs to no account. It prints its tokens and cost instead.
+- **Guardrails:**
+  - Ruff: `TID` joins `select`, and `[tool.ruff.lint.flake8-tidy-imports.banned-api]` bans `langgraph`, with a message that points to ADR-0005. Step 3 checks that the rule also catches `from langgraph.graph import StateGraph`.
+  - LangSmith: nothing sets its tracing variables, and `Settings` reads `.env` without copying it into the environment.
+- **Modules:**
+  - `app/llm/`: `model_catalog.py`, `chat.py` and `embeddings.py`
+  - `app/search/`: `template.py`, `index.py` for the embedding lifecycle, `backfill.py`, `query.py` for `CatalogQuery` and its analysis, `catalog.py` for the search query, `duplicates.py`, `schemas.py` and `router.py`
+  - `app/knowledge/`: `chunking.py`, `store.py`, `ingest.py` and `search.py`
+  - `backend/knowledge/`: the library
+  - `backend/evals/search/`: the eval
+
+## 4.2 Schema
+
+One migration, in step 5.
+
+- **Extensions:** `CREATE EXTENSION IF NOT EXISTS` for `vector` and `pg_trgm`. Creating `vector` needs a superuser. The local `saccus` role is the image's superuser, and so is the test container's user. A database without that right needs an administrator to create the extension first.
+
+**`item_embeddings`**, one row per item:
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `account_id`, `item_id` | `uuid` | the primary key. A foreign key to `items (account_id, id)` with `ON DELETE CASCADE`. |
+| `embedding` | `vector(n)` | n from the spike (4.1) |
+| `model` | `text` | the embedding model |
+| `template_version` | `integer` | 4.3 |
+| `text_hash` | `bytea` | SHA-256 of the embedded text |
+| `created_at` | `timestamptz` | |
+
+The foreign key includes the account, so an entry cannot point into another account, and deleting an item or an account deletes its entries.
+
+**`items.search_tsv`**, a generated `tsvector` column with the `english` configuration:
+
+- weight A: `name`
+- weight B: `description` and `tags`
+- weight C: `long_description`, `category`, `color` and `material`
+- A generated column accepts only immutable functions, and `array_to_string()` is only stable. The migration therefore adds a one-line SQL function, declared immutable, that joins the tags. For `text[]`, that declaration is true.
+- The ORM model defers the column, so the item API never loads it.
+
+**`knowledge_chunks`**, shared by all accounts, in the layout that `PGVectorStore` reads:
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `id` | `uuid` | a UUIDv5 of the chunker version, the document path and the content's SHA-256. The same chunk always gets the same ID, and a changed chunk gets a new one. |
+| `content` | `text` | the embedded text: the title, the section path, the tags, then the chunk |
+| `embedding` | `vector(n)` | |
+| `content_tsv` | `tsvector` | `PGVectorStore` writes it with `to_tsvector('english', content)`. It cannot be a generated column, because the store inserts into it. |
+| `document_path` | `text` | relative to `backend/knowledge/` |
+| `title` | `text` | from the front matter |
+| `section_path` | `text` | the headers, joined with ` > ` |
+| `chunker_version` | `text` | such as `v1-1500-150` |
+
+- **No new indexes:** no HNSW index, no GIN index on either `tsvector`, and no trigram index. A catalog of a few hundred items and a library of a few hundred chunks are scanned in milliseconds. An HNSW index would also need iterative scans, because pgvector applies filters after the index scan.
+- The ORM models declare all of it, so `alembic check` keeps passing.
+
+## 4.3 Embedding text and index lifecycle
+
+- **Template,** version 1, in `app/search/template.py`: one line per field, in this order, with empty fields left out. For the example item of Stage 3a:
+
+  ```text
+  Name: Canvas tote bag
+  Category: Bags & Luggage
+  Description: Natural canvas shopping tote with long handles
+  Tags: tote, canvas, shopping
+  Color: beige
+  Material: canvas
+  ```
+
+  - A long description goes in a `Details:` line after the description.
+  - The category is its label from `CATEGORY_PROMPT_HINTS`, because a model knows "Bags & Luggage" better than `bags`. A label change is therefore a template change, and the comment in `constants.py` says so.
+  - An entry is stale when its text hash, template version or model differs from what the item would get now.
+  - The duplicate check (4.6) fills the same template from a recognized item.
+- **Save** (`PUT /api/items/{id}`):
+  - `save_item()` renders the template, and in its transaction deletes the item's entry if it is stale. A search never meets a vector of old text.
+  - After the commit, a FastAPI background task embeds the text as a document, if the item has no current entry.
+  - The task opens its own session through a dependency, which the tests override, because the request's session is gone by then.
+  - The task writes the entry only if the item still has the embedded text. It locks the item with `SELECT … FOR UPDATE`, renders the template again, compares the hashes and upserts. A second save during the task therefore never ends up with the first save's vector.
+  - The task records the usage. A failure logs `embedding_error` with the error code only, and the backfill repairs the entry later.
+  - Changes outside the template, such as the price or a new photo, keep the entry.
+- **Delete:** the foreign key deletes the entry with the item.
+- **Backfill:** `uv run python -m app.search.backfill` embeds every missing and stale entry. `--all` re-embeds everything.
+  - It works per account, with at most 100 texts per request, and records the usage of each request for its account.
+  - It prints counts, tokens and cost, never an account ID.
+  - It carries a model or template change to the stored items, and repairs failed background tasks.
+- **Seed:** `app.seed` embeds the seed items in one request after loading them, and records the usage for the new account. Without an OpenRouter key it skips the embeddings and says so on stderr, because stdout carries the token. The backfill adds them later. The seed tests mock the request.
+
+## 4.4 Hybrid catalog search
+
+- **`CatalogQuery`,** in `app/search/query.py`, describes one search:
+
+  | Field | Type | Meaning |
+  |-------|------|---------|
+  | `names` | list of strings | item names, brands or models that the query mentions, such as "kindle" |
+  | `categories` | list of category keys | |
+  | `colors` | list of colors | the recognition colors |
+  | `container` | string or null | a container's name, as in "what is in my toolbox" |
+  | `similarTo` | string or null | an item's name, as in "something like my denim jacket" |
+  | `text` | string | the descriptive rest of the query |
+
+  - A list matches any of its values, and every field that is set must match.
+  - Every field is required, as strict structured output demands. An empty list or `null` means that the query does not say.
+  - The field descriptions list the category keys with their labels, so that the model maps "trousers" to `clothing`.
+  - Limits on the lists and strings are checked after parsing, and a result that breaks them counts as a failed analysis. Stage 5 relies on the same checks, because its agent fills `CatalogQuery` directly.
+- **Analysis:** `analyze_query()` asks the chat model to fill `CatalogQuery` from the raw query. The system prompt treats the query as data to parse, never as instructions.
+  - It gets 10 seconds.
+  - If it fails, the search runs with `CatalogQuery(text=<the raw query>)` and nothing else set, and the request log gets `analysis_error` with the code. A billed failure still writes its usage row.
+  - An analysis that sets nothing at all gets the same fallback.
+  - The Stage 5 agent fills `CatalogQuery` as the arguments of `search_catalog`, so a chat turn needs no analysis call.
+- **Channels,** each filtered by the account:
+  - **Filters:** `category = ANY(…)` and `lower(color) = ANY(…)`, and for a container, `stored_in` equal to its ID. They narrow every other channel.
+    - A container resolves by name among the account's items marked as containers, with the name channel's similarity and threshold. The best match wins.
+    - A container name that resolves to nothing is dropped, and its words join the full-text query.
+  - **Name:** `word_similarity()` from `pg_trgm` between each of the query's names and the item name, taking the best. It tolerates typos and partial names: "kindel" scores 0.57 against "Kindle Paperwhite", and "macbook" 1.0 against "MacBook Air 13-inch".
+  - **Full text:** `plainto_tsquery('english', …)` over the names and the text, with its `&` operators turned into `|`, so that an item needs only some of the words. `ts_rank_cd` over `search_tsv` ranks the matches, top 20.
+  - **Vector:** cosine distance between the query embedding and the item embeddings, top 20.
+    - The query embedding comes from the raw query. It is requested in parallel with the analysis, so a search waits for the slower of the two calls.
+    - `similarTo` resolves by name like a container, among all items. The item's stored embedding then replaces the query embedding, and the item itself leaves the results. If the item has no embedding yet, the raw query's embedding stays.
+    - A `similarTo` that resolves to nothing keeps the raw query's embedding, and its words join the full-text query.
+- **Ranking:**
+  - Items whose name scores at or above the name threshold come first, best first.
+  - Reciprocal Rank Fusion orders the rest from the full-text and vector rankings. Each ranking adds 1 / (k + rank) to an item's score, starting with k = 60. Ties break by name.
+  - A search returns at most 10 items.
+  - A query with filters only, such as "all my blue clothing", skips the ranking and lists every matching item, by name.
+  - The eval sets the name threshold, starting at 0.5, k and the two depths.
+- **Implementation:** `search_catalog(session, account_id, query, embedding)` in `app/search/catalog.py`, one function over SQLAlchemy Core. It is neither `PGVectorStore` nor a `VectorStore` of our own, which departs from [ADR-0007](../adr/0007-postgres-pgvector.md). [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md) records why:
+  - `PGVectorStore` filters only on columns of its own table, and the catalog needs filters on `items`, a name channel and a reference item.
+  - A `VectorStore` searches by a string or a vector, not by a `CatalogQuery`. Its callers, the search route, the Stage 5 tool and the eval, need nothing else from that interface.
+
+  The eval calls the same function with some channels switched off.
+
+## 4.5 Knowledge base
+
+- **Library:** 15 Markdown documents in `backend/knowledge/`, of about 900 words each, in several sections.
+  - Each starts with front matter: a `title`, and `tags` such as the materials it covers.
+  - The topics: care-label symbols, wool knitwear, cotton and denim, waterproof outerwear, leather shoes, other leather goods, sneakers and rubber boots, moths and other pests, seasonal storage, lithium-ion batteries, cleaning electronics, simple clothing repairs, decluttering, cost per use, and packing a suitcase.
+  - A model writes them for this repository. Nothing is copied from websites, manuals or books.
+  - The author reviews each document before it is committed, because wrong care advice can damage belongings. Drafts stay out of the repository until then. Five drafts are ready for review, and step 10 drafts the other ten.
+  - At the two chunk settings below, the library makes roughly 100 to 200 chunks, enough for chunking to matter.
+- **Chunking,** in `app/knowledge/chunking.py`:
+  - `MarkdownHeaderTextSplitter` splits on `#`, `##` and `###` and keeps the header path. `RecursiveCharacterTextSplitter` then splits long sections, with overlap.
+  - Each chunk's `content` starts with the document title, the section path and the tags, then the chunk's text. The same text is embedded and indexed for full text.
+  - The eval compares two settings: 500 characters with an overlap of 50, and 1,500 with 150. The chosen setting becomes the chunker version, such as `v1-1500-150`.
+- **Store,** in `app/knowledge/store.py`: `PGVectorStore` over `knowledge_chunks`, on the app's engine through `PGEngine.from_engine()`, so that it shares the app's connection pool ([ADR-0007](../adr/0007-postgres-pgvector.md)).
+  - The ID, content and embedding columns, and the metadata columns `document_path`, `title`, `section_path` and `chunker_version`. There is no JSON metadata column.
+  - `HybridSearchConfig` with `tsv_column="content_tsv"`, the `english` configuration and `reciprocal_rank_fusion`.
+- **Ingestion:** `uv run python -m app.knowledge.ingest` makes the table match the directory.
+  - It chunks every document and derives each chunk's ID. It embeds and adds the chunks whose IDs are missing, with `aadd_embeddings()`, and deletes the chunks that no document produces any more, with `adelete()`.
+  - A second run changes nothing and calls no model. A new chunker version changes every ID, so everything is chunked and embedded again.
+  - Two chunks with the same ID stop it with an error.
+  - It prints counts, tokens and cost.
+- **Search:** `search_knowledge(query, k=5)` in `app/knowledge/search.py`.
+  - It embeds the question itself and calls `asimilarity_search_by_vector()` with a new `HybridSearchConfig` whose `fts_query` is the question. `asimilarity_search()` would write the first question into the store's shared config, and every later search would reuse its full-text query. That is a bug in 0.0.18.
+  - Each result carries the chunk ID, the document path, title and section path, and the text, so that Stage 5 answers can cite them. The caller gets the embedding's usage and records it for its account.
+  - The store's full-text side uses `plainto_tsquery`, so a chunk must contain every word of the question.
+- **Fallback:** a small `VectorStore` of our own over the same table replaces `PGVectorStore`, as ADR-0007 allows, if the store does not run on the app's asyncpg engine, or if the eval shows that its full text rarely matches. Its docstrings name asyncpg's errors, so it should run there.
+- **Tests** use a small fixture library in `tests/fixtures/knowledge/` and `DeterministicFakeEmbedding` from `langchain-core`.
+
+## 4.6 Duplicate check
+
+- `find_duplicates()` in `app/search/duplicates.py` fills the template for each unsaved item, and embeds them all in one request. They are embedded as documents, like the stored items, because both sides are item descriptions. Each is then compared with the account's item embeddings by cosine similarity.
+- It returns up to three candidates per item, at or above the threshold, best first.
+- **Threshold:** in `EMBEDDING_MODELS`, with the model and the template version it was calibrated for (4.1). No setting and no request changes it.
+  - **Calibration** uses the eval's labeled pairs (4.9): the highest threshold at which recall reaches 0.9, with the precision there reported next to it.
+  - Until step 12, a placeholder of 0.8 stands in, and the stage cannot be done with it.
+  - A test fails when the template version differs from the calibrated one, so a template change forces a new calibration. So does a new model, which needs an entry of its own.
+- **Warning only:** embeddings measure how alike two descriptions are, not whether two photos show one object. Two identical black T-shirts look like duplicates, so the UI warns and the user decides. Nothing is merged or blocked.
+- An item without an embedding, such as one whose background task failed, cannot be found until the backfill runs.
+
+## 4.7 API
+
+| Method and path | Success | Errors |
+|-----------------|---------|--------|
+| `POST /api/search` | 200 `{ "itemIds": […], "query": CatalogQuery or null }` | 400 |
+| `POST /api/items/duplicates` | 200 `{ "results": [{ "key": "…", "candidates": ["<item ID>", …] }] }` | 400, 502, 503, 504 |
+
+- **`POST /api/search`:**
+  - The body is `{ "query": "…" }`, not blank and at most 500 characters. It is `StorableText`, because Postgres receives it.
+  - `itemIds` come in rank order. `query` is the `CatalogQuery` that the search applied, so that the UI can show the filters. A container or `similarTo` that resolved to nothing is `null` in it, with its words in `text`. `query` itself is `null` when the analysis failed or set nothing.
+  - **Why `POST`:** the query stays out of the URL, and so out of uvicorn's access log, which records URLs next to client IPs ([D3](../debt.md#privacy-and-legal-terms-d3)).
+  - No provider failure fails a search. A failed analysis falls back to the raw query (4.4), and a failed query embedding drops the vector channel, with `embedding_error` in the request log.
+- **`POST /api/items/duplicates`:**
+  - The body is `{ "items": [{ "key", "name", "description", "longDescription", "category", "tags", "color", "material" }] }`, with 1 to 100 items and the types and limits of `ItemInput`. `key` is the client's ID for an unsaved item, and the result repeats it.
+  - Errors: 504 `provider_timeout`, 502 `provider_error` and 503 `not_configured`, as with recognition.
+- **Both routes** need the token and `X-Requested-With`, and their bodies are `StrictApiModel`s, so an unknown field is a 400. `openapi.json` and the frontend types are regenerated in the same step.
+- **Logs:** neither the query nor the item fields reach a log line. The request log gets the query's length, the number of results, and any `analysis_error` or `embedding_error`.
+
+## 4.8 Frontend
+
+- **API client:** `src/api/searchApi.ts`, with `searchItems()` and `findDuplicates()` over `apiRequest()`. Their hooks live in `itemQueries.ts`, with keys under `ITEM_QUERY_KEY`, so that every catalog write refreshes them.
+  - Both queries set `staleTime: Infinity`. With the defaults, a query goes stale at once, and a window that regains focus would repeat a billed search. They refresh only when a catalog write invalidates them, or on a retry.
+- **Search bar** in `HomeItemList`, on `/inventory`:
+  - A form with an input and a submit button. It searches on submit, not while typing, because each search makes two model calls.
+  - The results replace the list, in rank order, in either view. They are mapped from the item cache by ID, so an item deleted meanwhile drops out.
+  - A summary line shows the number of results and the filters that the search applied, such as "Clothing · blue". A clear button brings back the full list.
+  - The query lives in the history entry's state, not in the URL. Back from an item therefore brings the results back, and no query reaches a URL.
+  - A failed search shows `LoadError` with a retry button, and a search without results shows a short notice.
+  - Test IDs: `item-search-form`, `item-search-input`, `item-search-submit`, `item-search-clear` and `item-search-summary`.
+- **Capture review:**
+  - One query sends the template fields of all pending items, ignored ones included as today, and its key holds those fields. An edit to one of them asks again. No debounce is needed, because the fields change only when a section dialog or the editor saves.
+  - `placeholderData: keepPreviousData` keeps the old warnings while it asks again.
+  - The warning keeps today's look, with the avatars, the name tooltips and the overlay's `similarItemIds`. The candidate IDs map to stored items through `useAllItems()`, and `SimilarExistingItem` loses its `score`.
+  - A failed check shows a notice with a retry button, `capture-similar-check-error` and `capture-similar-check-retry`. It never blocks saving.
+  - Delete `src/utils/itemSameness.ts`, `CAPTURE_SIMILAR_ITEM_THRESHOLD`, `CAPTURE_SIMILAR_ITEM_LIMIT` and `toComparableItem()`.
+- **Playwright:** this plan asks for these specs. They mock the API with `page.route`.
+  - The new `tests/inventory-search.spec.ts` covers a search with its order and summary, clearing it, Back from an item, no results, and a failed search with its retry.
+  - In `tests/capture-recognition.spec.ts`, `beforeEach` also mocks `**/api/items/duplicates` with no candidates, because its `**/api/items` route does not match that URL. New tests cover the warning and a failed check.
+
+## 4.9 Evaluation
+
+The eval lives in `backend/evals/search/`, next to the Stage 2 eval.
+
+- **Database:** each run starts a throwaway Postgres with testcontainers, from the image in `compose.yaml`, and migrates it. It loads the seed into a new account and ingests the library once per chunk setting. The development database is never touched.
+- **Cases,** in `cases/`:
+  - `catalog.json`: about 30 queries with their expected seed item IDs, in four classes: 8 name queries with partial names and typos, 8 listing and filter queries, 8 descriptive queries and 6 similarity queries. A case can list acceptable IDs, which count as neither missed nor irrelevant, such as the navy blazer (11) for "all my blue clothing".
+  - `knowledge.json`: about 20 questions, each with its expected document and section.
+  - `duplicates.json`: the golden labels of the two Stage 2 photos that show a seed item, about 29, each with that item's ID. Labels with an uncertain match are left out of the scores. Every other captured item has no duplicate in the seed, and many of them are near misses, such as the black mini backpack against the black laptop backpack (27).
+  - Step 2 writes the catalog and duplicate cases before any search code exists, and a test checks every ID against the seed. Step 10 adds the knowledge-base cases with the library.
+- **Captures:** `uv run python -m evals.search.capture` runs production recognition once on both Stage 2 photos, for about $0.05, and only with the author's approval. Its output is committed as `captures/<photo>.json`.
+  - The Stage 2 `match()` pairs each captured item with a golden label by its box, so the pairs need no labeling by hand.
+  - The Stage 2 results cannot serve instead, because they hold no tags, color or material.
+- **Configurations:**
+  - Catalog: full text only, vector only, both fused without the analysis, and the whole hybrid search.
+  - Knowledge base: full text only, vector only and the store's hybrid search, at each chunk setting.
+  - Duplicates: thresholds from 0.50 to 0.95, in steps of 0.05.
+- **Metrics:**
+  - Catalog: recall@5 and MRR@10 per class and configuration. Listing queries also get precision and recall over the whole result list, because the hybrid search lists every match.
+  - Per case: the returned, missed and irrelevant IDs, so that each failure can be read.
+  - Knowledge base: recall@5 and MRR@5 of the expected section, per configuration.
+  - Duplicates: precision and recall at each threshold. An item counts as found when its seed item is among its candidates, and every other candidate is a false positive.
+  - Latency per configuration, and tokens and cost per run.
+- **Budget:** a run stops when its reported cost passes `--max-cost`, which defaults to $0.05.
+- **Results:** `results/<date>-<hash>/`, as in Stage 2, with the metrics, the per-case results and a short summary.
+- **Rules:**
+  - `uv run python -m evals.search.run` and the capture command spend OpenRouter credits, so only the author starts them, as with the Stage 2 commands. `backend/AGENTS.md` says so.
+  - `tests/test_eval_search.py` tests the harness offline, with respx and fake embeddings.
+- **Outcome:** step 12 records for each channel whether it earned its place, and removes a channel that adds nothing.
+
+## 4.10 Backend tests
+
+- **Model calls:** respx mocks `/chat/completions` and `/embeddings`. The tests also check the chat request: the model, the reasoning effort, `require_parameters`, the strict JSON schema, and no `temperature`.
+- **Lifecycle:** a new item gets its entry. A change to a template field replaces the entry, and a change to any other field keeps it. A failed embedding leaves no entry, and the backfill adds it. A save during the background task leaves no old vector. Deleting an item deletes its entry.
+- **Stale results:** after an edit, a search finds the item by its new text and no longer by its old text. After a delete, no channel returns the item.
+- **Search:** each channel on its own, the filters, the container and `similarTo` resolution, the filter-only listing, and the fallback when the analysis fails or times out. Another account's items never appear.
+- **Duplicates:** only candidates at or above the threshold, at most three, best first, from the requesting account only, and the error codes.
+- **Knowledge base:** chunking of the fixture library. Ingestion is idempotent, deletes the chunks of a removed document, and re-chunks for a new chunker version. A second question does not reuse the first one's full-text query.
+- **Configuration:** unknown models are rejected, and the embedding dimension matches the columns.
+- **Logs:** no query text and no item field appears in the captured log output.
+- **Contract:** `openapi.json` is up to date.
+
+## 4.11 Course documentation
+
+`docs/architecture.md`, in step 13, is the early Stage 6 documentation that the course review needs ([course.md](../course.md#assessment)):
+
+- the components, and how a request flows between them
+- the search and RAG pipeline: analysis, channels, fusion, chunking and ingestion
+- the error scenarios, and how each one reaches the user
+- the eval results, from this plan's Outcome
+- the known limits and possible improvements, from this plan and [debt.md](../debt.md)
+
+Stage 5 adds the agent and its tools, and Stage 6 completes the document.
+
+## Paid calls
+
+Only these steps call real models. The author approves a budget of $0.25 before step 4. The estimates use OpenRouter's listed prices.
+
+| Call | Step | Estimate |
+|------|------|----------|
+| The embedding spike | 4 | under $0.001 |
+| One real search through the API | 7 | about $0.0003 |
+| The capture round: recognition of both photos | 12 | about $0.05 |
+| The eval's embeddings: the seed, the library at both settings, the queries | 12 | under $0.01 |
+| The eval's query analysis | 12 | about $0.01 |
+| A second eval run after tuning | 12 | about $0.02 |
+| The local end-to-end check: one recognition and a few searches | 14 | about $0.03 |
+| **Total** | | **about $0.10** |
+
+The seed command also embeds the seed items, for about $0.0002, whenever the author runs it.
+
+## Commit sequence
+
+Each step is pushed when it is done. A step may take more than one commit, because moves and renames stay separate from behavior changes. `main` gets the stage in one merge, after step 14.
+
+[ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md) is proposed with this plan. The author accepts it, or the plan changes, before step 4.
+
+1. Detail this plan.
+2. The catalog and duplicate eval cases, with a test of their IDs against the seed.
+3. Dependencies, pydantic 2.12 and the Ruff `langgraph` rule.
+4. Settings, the model catalog, the chat and embedding clients and the new usage kinds. The spike fixes n.
+5. The migration: the extensions, `item_embeddings`, `items.search_tsv` and `knowledge_chunks`.
+6. The template and the index lifecycle: the save path, the backfill and the seed.
+7. Catalog search: `CatalogQuery`, the analysis, the channels, the ranking and `POST /api/search`. Then one real search through the API.
+8. The duplicate check and `POST /api/items/duplicates`.
+9. Frontend: the search bar, the capture review on the API, the deletions and the specs.
+10. The knowledge base on the fixture library: chunking, store, ingestion and search. Then the library, after the author's review, and the knowledge-base cases.
+11. The eval harness and the capture command, tested offline.
+12. With the author: the capture round and the eval runs. They set the name threshold, the fusion parameters, the chunk setting and the duplicate threshold, and their results are committed.
+13. `docs/architecture.md`.
+14. Mark the stage done: the Outcome, the roadmap, the `AGENTS.md` files and [course.md](../course.md).
+
+## Changes from the proposal
+
+- **`POST /api/search`** instead of `GET /api/search?q=…`, so that queries stay out of URLs and the access log.
+- **IDs without scores.** The UI shows no scores, and the scores of different channels cannot be compared. The search also returns the `CatalogQuery` it applied.
+- **The catalog search is a function, not a `VectorStore`** (4.4, [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md)).
+- **`similarTo` names an item** instead of holding its ID, because the search bar has no item to point at.
+- **Category and color filters are lists,** so that one query can name several of each.
+- **No GIN index,** because the catalogs are small (4.2).
+- **The duplicate threshold lives in the model catalog,** with its model and template version, instead of in a `DUPLICATE_SIMILARITY_THRESHOLD` setting that could drift from its calibration.
+- **Our own embeddings client** instead of `OpenAIEmbeddings`, which drops OpenRouter's usage and cost (4.1, ADR-0012).
+- **15 documents instead of about 30.** Each still has several sections, and each needs the author's review.
+- **No debounce** in the capture review (4.8).
+- **The analysis and the query embedding run in parallel,** so the vector channel embeds the raw query.
+- **The duplicate pairs** match seed items with a fresh recognition of the Stage 2 photos, instead of two captures of one object.
+- **The chunk ID holds the text hash,** so `knowledge_chunks` needs no hash column.
+
+## Known limits
+
+- The same queries tune and score the search, so its scores are optimistic. With about 30 queries, a held-out split would leave too few per class.
+- The duplicate check compares descriptions, not photos, so it only warns (4.6).
+- Until the backfill runs, an item whose embedding failed is missing from the vector channel and the duplicate check. Just after a save, its new embedding lags by one embedding request.
+- A container is one level deep: "what is in my wardrobe" lists the suitcase, but not the travel adapter inside it.
+- An ambiguous container or `similarTo` name takes the best name match, without asking. The Stage 5 assistant can ask instead.
+- A wrong filter from the analysis, such as `blue` for a navy item, hides every item that it does not match. The listing cases measure how often that happens.
+- The duplicate pairs are synthetic: one recognition round of two photos, by one model.
+- The knowledge base's full-text channel needs every word of the question (4.5).
+- Search results in the UI are as fresh as the item list's cache, which every catalog write refreshes.
 
 ## Acceptance criteria
 
@@ -116,3 +415,6 @@ Finally, the stage moves the capture screen's duplicate check onto the item embe
 - The duplicate check reports precision and recall on the labeled pairs at the chosen threshold. The threshold is recorded with the embedding model and template version.
 - The capture review no longer uses the word-overlap check.
 - The feature can be demonstrated from `backend/` with the seed data and the committed library alone.
+- `uv run ruff check`, `uv run ruff format --check` and `uv run pytest` pass. `npm run build`, `npm run lint` and the Playwright specs pass.
+- No backend module imports `langgraph`, and the Ruff rule that forbids it is in place.
+- `docs/architecture.md` covers the components, the search and RAG pipeline, the error scenarios, the eval results and the known limits.

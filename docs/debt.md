@@ -79,7 +79,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 - **Decision for now:** `openai/gpt-5.6-luna` through OpenRouter, chosen by the author on 2026-09-25 as the first version, without an evaluation.
   - OpenRouter listed it at $0.20 per million input tokens and $1.20 per million output tokens. It was released in July 2026.
   - Its reasoning can be switched off. The effort ranges from `none` to `max`, and the default is `medium`.
-  - OpenRouter serves it from OpenAI, Azure and Amazon Bedrock. Bedrock serves it without structured output ([Stage 4](plans/stage-4-search.md), item 7).
+  - OpenRouter serves it from OpenAI, Azure and Amazon Bedrock. Bedrock serves it without structured output ([Stage 4](plans/stage-4-search.md), section 4.1).
 - **Why it is debt:**
   - The choice was not measured on our tasks.
   - It is not the strongest candidate on OpenRouter's τ²-bench airline, which tests tool calling on the endpoints that serve OpenRouter's traffic. On 2026-09-25 it scored 70.7% at $0.009 per task, against 80.6% at $0.077 per task for `google/gemini-3.7-flash`.
