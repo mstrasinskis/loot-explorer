@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  partialMatchKey,
+  type QueryKey,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type { Item } from './itemTypes';
 import {
   deleteItemWithPhoto,
@@ -29,6 +35,8 @@ export const useItemPhoto = (itemId: string) =>
 
 const useItemMutation = <TVariables = void>(
   mutationFn: (variables: TVariables) => Promise<void>,
+  // For a delete: the key of the deleted item's queries, which a successful delete leaves out.
+  getDeletedItemKey?: (variables: TVariables) => QueryKey,
 ) => {
   const queryClient = useQueryClient();
 
@@ -36,8 +44,14 @@ const useItemMutation = <TVariables = void>(
     mutationFn,
     // The promise is not returned, so a caller that saves several items in a row does not wait
     // for a refetch after each one.
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ITEM_QUERY_KEY });
+    onSettled: (_data, error, variables) => {
+      // A failed delete may still have removed the item, so then its queries are refetched too.
+      const deletedItemKey = error === null ? getDeletedItemKey?.(variables) : undefined;
+      void queryClient.invalidateQueries({
+        queryKey: ITEM_QUERY_KEY,
+        predicate: (query) =>
+          deletedItemKey === undefined || !partialMatchKey(query.queryKey, deletedItemKey),
+      });
     },
   });
 };
@@ -62,4 +76,8 @@ export const useSaveItemWithPhoto = () => {
   });
 };
 
-export const useDeleteItemWithPhoto = () => useItemMutation(deleteItemWithPhoto);
+// The deleted item's page is still open when the delete succeeds, and a refetch of its query would
+// get 404. Its queries stay in the cache until they are garbage collected: removed while the page
+// still observes them, they can make it fetch again.
+export const useDeleteItemWithPhoto = () =>
+  useItemMutation(deleteItemWithPhoto, itemQueryKeys.byId);
