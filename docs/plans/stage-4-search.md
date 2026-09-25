@@ -55,14 +55,21 @@ The author approves these before step 3 of the commit sequence. Steps 1 and 2 ne
   - `CHAT_MODELS` maps each chat model to its lowest reasoning effort, `none` for `openai/gpt-5.6-luna`. Stage 5 adds the other D6 candidates, whose lowest effort is `low`.
   - `EMBEDDING_MODELS` maps each embedding model to its dimension, and to the duplicate threshold with the template version it was calibrated for (4.6).
   - A test checks that the configured embedding model's dimension equals the `vector(n)` columns, so a model switch without a migration fails.
-- **Chat model:** `build_chat_model()` in `app/llm/chat.py` returns a `ChatOpenRouter` with:
-  - the key and base URL from `Settings`, recognition's `APP_TITLE` as `app_title`, and no `app_url`. The defaults would attribute the calls to LangChain in OpenRouter's dashboard.
+- **Chat model:** `build_chat_model()` in `app/llm/chat.py` returns a `ChatOpenRouter` on an `openrouter` SDK client of our own. The client that `ChatOpenRouter` builds itself would attribute the calls to LangChain in OpenRouter's dashboard, and would time out after httpx's default of 5 seconds. Its `max_retries=0` does not turn off the SDK's retries either, which go on for up to an hour. Our client:
+  - sends through the app's `httpx.AsyncClient`, with the key and base URL from `Settings`, and recognition's `APP_TITLE` in the `X-OpenRouter-Title` header
+  - retries nothing, with `RetryConfig("none", …)`
+  - gets the caller's timeout as `timeout_ms`, which bounds each phase of a request. `asyncio.timeout` bounds the whole call.
+  - never logs. With `OPENROUTER_DEBUG` set, the SDK would log each request's headers, key included.
+
+  The model gets:
   - `reasoning={"effort": …}` with the model's lowest effort. Query analysis needs no reasoning, and luna's default is `medium`.
   - `openrouter_provider={"require_parameters": True}`. Amazon Bedrock, one of luna's three providers, serves it without structured output, and this makes OpenRouter skip any provider that would ignore a parameter.
-  - `max_retries=0`, because the SDK's retries back off for minutes. `asyncio.timeout` bounds the whole call instead. The SDK's own `timeout` counts milliseconds, and the code leaves it unset.
   - no `temperature`, which luna does not accept
+  - the key once more, because `ChatOpenRouter` checks it even with a client of our own, and would read it from the environment otherwise
 
-  Structured output uses `with_structured_output(…, method="json_schema", strict=True, include_raw=True)`. The raw message carries the token counts in `usage_metadata` and OpenRouter's cost in `response_metadata["cost"]`.
+  Building a model takes about 10 ms, because the SDK also creates a sync httpx client that it never uses here. The app therefore builds it once, not per request.
+
+  Structured output uses `with_structured_output(…, method="json_schema", strict=True, include_raw=True)`. The raw message carries the token counts in `usage_metadata` and OpenRouter's cost in `response_metadata["cost"]`, and `read_usage()` turns them into a `Usage`. A reply that does not parse keeps its raw message, so a billed failure still has its usage.
 - **Embeddings:** `OpenRouterEmbeddings` in `app/llm/embeddings.py`, a small LangChain `Embeddings` class over httpx:
   - `POST /embeddings` on the OpenRouter base URL, with the model and a list of texts, at most 100 per request
   - `aembed_documents()` and `aembed_query()` for LangChain, and `embed()`, which also returns the `Usage` for the usage records
@@ -178,7 +185,7 @@ The foreign key includes the account, so an entry cannot point into another acco
   | `text` | string | the descriptive rest of the query |
 
   - A list matches any of its values, and every field that is set must match.
-  - Every field is required, as strict structured output demands. An empty list or `null` means that the query does not say.
+  - Every field is required, and the model forbids extra fields, as strict structured output demands. `extra="forbid"` is what adds `additionalProperties: false` to the schema. An empty list or `null` means that the query does not say.
   - The field descriptions list the category keys with their labels, so that the model maps "trousers" to `clothing`.
   - Limits on the lists and strings are checked after parsing, and a result that breaks them counts as a failed analysis. Stage 5 relies on the same checks, because its agent fills `CatalogQuery` directly.
 - **Analysis:** `analyze_query()` asks the chat model to fill `CatalogQuery` from the raw query. The system prompt treats the query as data to parse, never as instructions.

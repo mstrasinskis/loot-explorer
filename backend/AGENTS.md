@@ -68,6 +68,9 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `app/usage/`: the usage records, from Stage 3a. `POST /api/recognize` records each request that the provider billed.
   - `service.py`: `record_usage()` and `summarize_usage()`, each for one account
   - `schemas.py` and `router.py`: `GET /api/usage`
+- `app/llm/`: the model clients for search, from Stage 4.
+  - `model_catalog.py`: the known chat models, each with its lowest reasoning effort. `CHAT_MODEL` must be one of them.
+  - `chat.py`: `build_chat_model()`, a `ChatOpenRouter` on an OpenRouter SDK client of our own, and `read_usage()`, which reads what a call billed from the model's reply
 - `migrations/`: the Alembic migrations. `env.py` takes the URL from `Settings`, or the connection that the tests pass. `alembic.ini` runs Ruff on each new migration.
 - `compose.yaml`: the local database, with the pinned image that the tests start too.
 - `tests/conftest.py`: the fixtures, including `make_settings` and `client`. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
@@ -77,6 +80,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/test_items.py`: the item routes, with validation, normalization, and isolation between accounts.
 - `tests/test_photos.py`: the photo routes, with the files on disk, the upload checks, and failed writes and commits.
 - `tests/test_usage.py`: the records that recognition writes, the totals of `GET /api/usage`, and a record that cannot be written.
+- `tests/test_chat_model.py`: the chat model's request, headers and timeout, that it retries nothing, and its usage.
 - `tests/golden.py`: `load_golden()`, which reads a golden fixture.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/items.py`: `ITEM`, a valid item body, and helpers for the item requests.
@@ -120,6 +124,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   5. `openapi.json`, and the frontend types from `npm run api:types`
 - **From Stage 4:** search and the assistant use LangChain, with `ChatOpenRouter` as the chat model ([ADR-0005](../docs/adr/0005-langchain-without-langgraph.md)).
   - Never import `langgraph`. LangChain's agents run on it internally, and that is fine. Graphs, interrupts and checkpointers are out of scope. Ruff's `banned-api` rule, TID251, fails on any import of it.
+  - Build chat models with `build_chat_model()`, never with `ChatOpenRouter()` alone. The client it builds itself retries server errors for up to an hour, even with `max_retries=0`.
   - Recognition stays a direct `httpx` call.
   - LangSmith tracing stays off.
 - **Recognition eval:** never run `python -m evals.recognition.run` or `python -m evals.recognition.judge`. Both spend OpenRouter credits, and only the author starts them. Never edit their results.

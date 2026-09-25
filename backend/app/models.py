@@ -76,7 +76,7 @@ class UsageRecord(Base):
         ForeignKey("accounts.id", ondelete="CASCADE"), index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    # "recognition" for now
+    # A UsageKind from app/usage/service.py
     kind: Mapped[str]
     model: Mapped[str]
     prompt_tokens: Mapped[int]
