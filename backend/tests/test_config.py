@@ -21,6 +21,7 @@ def test_defaults() -> None:
     assert settings.openrouter_api_key is None
     assert settings.recognition_model == "google/gemini-3.5-flash-lite"
     assert settings.chat_model == "openai/gpt-5.6-luna"
+    assert settings.embedding_model == "voyageai/voyage-4-lite"
     assert settings.openrouter_base_url == "https://openrouter.ai/api/v1"
     assert settings.openrouter_timeout_seconds == 60
     assert settings.max_upload_bytes == 8_388_608
@@ -78,6 +79,11 @@ def test_unknown_recognition_model_is_rejected(make_settings: Callable[..., Sett
 def test_unknown_chat_model_is_rejected(make_settings: Callable[..., Settings]) -> None:
     with pytest.raises(ValidationError, match="must be a model listed"):
         make_settings(chat_model="openai/not-a-model")
+
+
+def test_unknown_embedding_model_is_rejected(make_settings: Callable[..., Settings]) -> None:
+    with pytest.raises(ValidationError, match="must be a model listed"):
+        make_settings(embedding_model="openai/not-a-model")
 
 
 def test_api_key_is_kept_secret(make_settings: Callable[..., Settings]) -> None:

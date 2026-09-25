@@ -37,6 +37,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `OPENROUTER_API_KEY` | none | Needed for recognition. The app starts without it. |
 | `RECOGNITION_MODEL` | `google/gemini-3.5-flash-lite` | OpenRouter model ID for recognition. It must be listed in `app/recognition/model_catalog.py`, or the app does not start. |
 | `CHAT_MODEL` | `openai/gpt-5.6-luna` | OpenRouter model ID for query analysis in search. It must be listed in `app/llm/model_catalog.py`, or the app does not start. |
+| `EMBEDDING_MODEL` | `voyageai/voyage-4-lite` | OpenRouter model ID for the embeddings of search. It must be listed in `app/llm/model_catalog.py`, or the app does not start. |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | |
 | `OPENROUTER_TIMEOUT_SECONDS` | `60` | |
 | `MAX_UPLOAD_BYTES` | `8388608` | Largest accepted photo, 8 MiB |

@@ -71,17 +71,16 @@ The author approves these before step 3 of the commit sequence. Steps 1 and 2 ne
 
   Structured output uses `with_structured_output(…, method="json_schema", strict=True, include_raw=True)`. The raw message carries the token counts in `usage_metadata` and OpenRouter's cost in `response_metadata["cost"]`, and `read_usage()` turns them into a `Usage`. A reply that does not parse keeps its raw message, so a billed failure still has its usage.
 - **Embeddings:** `OpenRouterEmbeddings` in `app/llm/embeddings.py`, a small LangChain `Embeddings` class over httpx:
-  - `POST /embeddings` on the OpenRouter base URL, with the model and a list of texts, at most 100 per request
-  - `aembed_documents()` and `aembed_query()` for LangChain, and `embed()`, which also returns the `Usage` for the usage records
-  - errors with the existing codes: `provider_timeout`, `provider_error`, and `not_configured` without a key. A response with the wrong number of vectors, or with vectors of the wrong dimension, is a `provider_error`.
-  - Queries go with `input_type` `query` and everything else with `document`, if the spike shows that OpenRouter passes the parameter on.
+  - `POST /embeddings` on the OpenRouter base URL, through the app's `httpx.AsyncClient`, with the model and a list of texts, at most 100 per request. It sends recognition's `APP_TITLE` and retries nothing, and `asyncio.timeout` bounds the whole request.
+  - `embed()` returns the vectors with the `Usage` for the usage records. `aembed_documents()`, which batches the texts, and `aembed_query()` serve LangChain and drop the usage. The sync methods raise `NotImplementedError`, because the app is async.
+  - errors with the existing codes: `provider_timeout`, `provider_error`, and `not_configured` without a key. A response with the wrong number of vectors, with indexes that do not match the texts, with vectors of the wrong dimension, or with NaN or infinity, which pgvector rejects, is a `provider_error` that keeps the response's usage.
+  - Queries go with `input_type` `query` and everything else with `document`, because the spike shows that the parameter reaches the model.
   - **Why not `OpenAIEmbeddings`:** it drops the usage and cost that OpenRouter reports, and it would add `langchain-openai` and the `openai` SDK for one request ([ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md)).
-- **Spike,** in step 4, before the migration fixes n: a throwaway script embeds a few short texts, for well under a cent. It confirms:
-  - the model's default dimension, which becomes n
-  - whether `input_type` reaches the model, which shows as different vectors for the same text
-  - that the response reports the cost
-
-  The script is not committed. Its findings go into the model catalog and this plan.
+- **Spike,** on 2026-09-25, in step 4: a throwaway script embedded two short texts in five requests, for $0.000001 in all. It was not committed. It found:
+  - n = 1024, the model's default dimension. The vectors have unit length.
+  - that `input_type` reaches the model. The same text gets the same vector twice without the parameter, but the cosine between no `input_type` and `query` is 0.71, and between `query` and `document` 0.76.
+  - a single provider, VoyageAI by MongoDB. `provider.require_parameters` changes nothing, so the client does not send it.
+  - that the response reports its cost in `usage.cost`, about $0.02 per million tokens, and that each vector has its `index`
 - **Usage records:**
   - Every model call writes a `usage_records` row, billed failures included, as recognition does. `UsageKind` gains `query_analysis` and `embedding`.
   - `GET /api/usage` is unchanged, and each model call counts as one billed request. A search therefore counts twice.
@@ -108,7 +107,7 @@ One migration, in step 5.
 | Column | Type | Notes |
 |--------|------|-------|
 | `account_id`, `item_id` | `uuid` | the primary key. A foreign key to `items (account_id, id)` with `ON DELETE CASCADE`. |
-| `embedding` | `vector(n)` | n from the spike (4.1) |
+| `embedding` | `vector(1024)` | the dimension of `voyageai/voyage-4-lite`, from the spike (4.1) |
 | `model` | `text` | the embedding model |
 | `template_version` | `integer` | 4.3 |
 | `text_hash` | `bytea` | SHA-256 of the embedded text |
@@ -130,7 +129,7 @@ The foreign key includes the account, so an entry cannot point into another acco
 |--------|------|-------|
 | `id` | `uuid` | a UUIDv5 of the chunker version, the document path and the content's SHA-256. The same chunk always gets the same ID, and a changed chunk gets a new one. |
 | `content` | `text` | the embedded text: the title, the section path, the tags, then the chunk |
-| `embedding` | `vector(n)` | |
+| `embedding` | `vector(1024)` | |
 | `content_tsv` | `tsvector` | `PGVectorStore` writes it with `to_tsvector('english', content)`. It cannot be a generated column, because the store inserts into it. |
 | `document_path` | `text` | relative to `backend/knowledge/` |
 | `title` | `text` | from the front matter |
