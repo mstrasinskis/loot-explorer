@@ -1,15 +1,17 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Path, Request, Response
 
 from app import models
 from app.catalog import service
 from app.catalog.schemas import Item, ItemInput, ItemListResponse
 from app.config import Settings
-from app.db import SessionDep
+from app.db import SessionDep, SessionmakerDep
 from app.dependencies import CurrentAccount, require_client_header
 from app.errors import ApiError, error_responses
+from app.llm.embeddings import OpenRouterEmbeddings
+from app.search.index import embed_item
 from app.uploads import ImageUpload, read_image
 
 router = APIRouter()
@@ -55,13 +57,24 @@ async def read_item(id: ItemId, account: CurrentAccount, session: SessionDep) ->
     dependencies=[Depends(require_client_header)],
 )
 async def save_item(
-    id: ItemId, item: ItemInput, response: Response, account: CurrentAccount, session: SessionDep
+    id: ItemId,
+    item: ItemInput,
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+    account: CurrentAccount,
+    session: SessionDep,
+    open_session: SessionmakerDep,
 ) -> Item:
     """Create or replace an item. The server sets the times and normalizes the fields.
 
     A replace keeps the creation time and the detected snapshot.
     """
-    stored, created = await service.save_item(session, account.id, id, item)
+    embeddings: OpenRouterEmbeddings = request.app.state.embeddings
+    stored, created, text = await service.save_item(session, account.id, id, item, embeddings.model)
+    # After the response, so that a slow or failed embedding never holds up the save
+    if text is not None:
+        background_tasks.add_task(embed_item, embeddings, open_session, account.id, id, text)
     if created:
         response.status_code = 201
     return _item(stored)

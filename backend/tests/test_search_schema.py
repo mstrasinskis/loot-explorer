@@ -71,15 +71,15 @@ async def test_deleting_an_item_deletes_its_embedding(
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
     token, item_id = await create_account(api), new_id()
+    # The save embeds the item.
     await put_item(api, token, item_id, ITEM)
-    await db_connection.execute(
-        insert(ItemEmbedding.__table__), [entry(await account_id_of(db_connection, token), item_id)]
-    )
+    count = select(func.count()).select_from(ItemEmbedding)
+    assert await db_connection.scalar(count) == 1
 
     response = await api.delete(f"/api/items/{item_id}", headers=bearer(token))
 
     assert response.status_code == 204
-    assert await db_connection.scalar(select(func.count()).select_from(ItemEmbedding)) == 0
+    assert await db_connection.scalar(count) == 0
 
 
 async def test_an_embedding_cannot_point_into_another_account(

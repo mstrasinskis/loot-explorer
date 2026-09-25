@@ -65,7 +65,7 @@ Bind the server only to `127.0.0.1`. Anyone who can reach it can create an accou
 - `GET /api/accounts/me` returns the account's `createdAt` and `itemCount`.
 - `GET /api/items` returns `{"items": [...]}`, the account's items ordered by ID. An item's `thumbnail` is a JPEG data URL, or `null` without a photo.
 - `GET /api/items/{id}` returns one item. A missing item gets 404 `not_found`, and so does another account's item.
-- `PUT /api/items/{id}` creates an item with 201, or replaces it with 200. The client generates the UUID. The server sets `creationTime` and `lastEditedTime` and normalizes the fields as the frontend does. A replace keeps the creation time and the `detected` snapshot.
+- `PUT /api/items/{id}` creates an item with 201, or replaces it with 200. The client generates the UUID. The server sets `creationTime` and `lastEditedTime` and normalizes the fields as the frontend does. A replace keeps the creation time and the `detected` snapshot. After the response, the server embeds the item for search, unless its name, category, descriptions, tags, color and material are unchanged. The embedding spends credits, and `GET /api/usage` counts it.
 - `DELETE /api/items/{id}` returns 204, also for a missing item. It deletes the item's photo too, and empties the `storedIn` of the items that the deleted one held.
 - `PUT /api/items/{id}/photo` takes a photo in the multipart field `image` and stores it as uploaded. It returns the item with a new `thumbnail`, which fits into 256 × 256 pixels. The item must exist. A photo over 25 megapixels gets 413 `image_too_large`, and one that cannot be decoded gets 415 `unsupported_image`.
 - `GET /api/items/{id}/photo` returns the photo with its MIME type. An item without a photo gets 404.
@@ -97,11 +97,17 @@ uv run alembic revision --autogenerate -m "Add the items table"
 
 A test fails while a model has no migration. Autogenerate cannot change the expression of a generated column, such as `items.search_tsv`, so that migration is written by hand.
 
-The seed catalog in [seed/](seed/) holds 56 synthetic items, 8 of them with photos. This command loads it into a new account, and prints the account's token to stdout and nothing else there. Each run creates another account. The variable keeps the token out of the terminal and the shell history.
+The seed catalog in [seed/](seed/) holds 56 synthetic items, 8 of them with photos. This command loads it into a new account, embeds its items for search, for about $0.0002, and prints the account's token to stdout and nothing else there. Without an OpenRouter key, or when the request fails, the items stay without embeddings, and stderr says so. Each run creates another account. The variable keeps the token out of the terminal and the shell history.
 
 ```bash
 SACCUS_TOKEN=$(uv run python -m app.seed)
 curl -H 'X-Requested-With: saccus' -H "Authorization: Bearer $SACCUS_TOKEN" http://127.0.0.1:8000/api/accounts/me
+```
+
+After a failed embedding an item has no embedding, and after a change of `EMBEDDING_MODEL` or of the template in `app/search/template.py` a stale one. The backfill embeds these items, account by account. It spends credits, and prints counts, tokens and cost. The first failed request stops it with exit status 1. `--all` re-embeds every item.
+
+```bash
+uv run python -m app.search.backfill
 ```
 
 Until Stage 3b adds an export, a backup is a database dump plus a copy of the photos. Stop the backend first, so that the two match. An item deleted between them would keep its row in the dump but lose its photo in the archive.
@@ -123,7 +129,7 @@ tar -xzf photos.tar.gz
 
 ## Logs
 
-The server logs one JSON line per request, with a request ID that the response also returns in the `X-Request-ID` header. A recognition request adds the model, the image size, the upstream status, the token counts, the cost, the output length and the error code. The log never holds the API key, an account token or ID, the image or the model output. As a second line of defense, a filter on the app's and uvicorn's log handlers, the access log included, replaces anything that looks like a token with `saccus_<redacted>`.
+The server logs one JSON line per request, with a request ID that the response also returns in the `X-Request-ID` header. A recognition request adds the model, the image size, the upstream status, the token counts, the cost, the output length and the error code. The request's line is written before a save's embedding, so a failed embedding logs a line of its own, `item embedding`, with `embedding_error`, its error code, or `embedding_store_error`, the type of the database error. The log never holds the API key, an account token or ID, the image, the model output or an item's text. As a second line of defense, a filter on the app's and uvicorn's log handlers, the access log included, replaces anything that looks like a token with `saccus_<redacted>`.
 
 ## Recognition eval
 

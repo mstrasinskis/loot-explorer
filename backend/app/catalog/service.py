@@ -17,6 +17,7 @@ from app.catalog.normalization import (
 from app.catalog.schemas import ItemFields, ItemInput
 from app.models import Item
 from app.schemas import unix_ms
+from app.search.index import delete_stale_entry
 
 
 async def list_items(session: AsyncSession, account_id: uuid.UUID) -> list[Item]:
@@ -41,11 +42,17 @@ async def count_items(session: AsyncSession, account_id: uuid.UUID) -> int:
 
 
 async def save_item(
-    session: AsyncSession, account_id: uuid.UUID, item_id: uuid.UUID, item: ItemInput
-) -> tuple[Item, bool]:
-    """Create or replace an item, as saveItemWithPhoto() did, and say whether it was created.
+    session: AsyncSession,
+    account_id: uuid.UUID,
+    item_id: uuid.UUID,
+    item: ItemInput,
+    embedding_model: str,
+) -> tuple[Item, bool, str | None]:
+    """Create or replace an item, as saveItemWithPhoto() did. Return it, whether it was created,
+    and the text to embed, or None when its embedding entry is current.
 
-    The server sets the times. A replace keeps the creation time and the detected snapshot.
+    The server sets the times. A replace keeps the creation time and the detected snapshot, and
+    deletes a stale entry, so a search never meets a vector of old text.
     """
     now = unix_ms(datetime.now(UTC))
     fields = item.model_dump(mode="json", exclude={"detected"})
@@ -79,8 +86,10 @@ async def save_item(
         ).returning(Item)
     )
     saved = result.scalar_one()
+    # After the upsert, whose row lock keeps an embedding task from storing an entry meanwhile
+    text = await delete_stale_entry(session, saved, embedding_model)
     await session.commit()
-    return saved, existing_id is None
+    return saved, existing_id is None, text
 
 
 async def delete_item(

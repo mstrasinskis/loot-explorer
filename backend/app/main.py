@@ -21,6 +21,7 @@ from app.catalog.router import router as catalog_router
 from app.config import Settings, get_settings
 from app.db import create_engine
 from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse
+from app.llm.embeddings import OpenRouterEmbeddings
 from app.recognition.router import router as recognition_router
 from app.responses import AsciiJSONResponse
 from app.schemas import Usage
@@ -145,6 +146,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             # One client for the app's lifetime, so connections to OpenRouter are reused.
             async with httpx.AsyncClient(timeout=settings.openrouter_timeout_seconds) as client:
                 app.state.http_client = client
+                app.state.embeddings = OpenRouterEmbeddings(client, settings)
                 yield
         finally:
             await engine.dispose()

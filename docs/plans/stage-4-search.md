@@ -160,16 +160,18 @@ The foreign key includes the account, so an entry cannot point into another acco
 - **Save** (`PUT /api/items/{id}`):
   - `save_item()` renders the template, and in its transaction deletes the item's entry if it is stale. A search never meets a vector of old text.
   - After the commit, a FastAPI background task embeds the text as a document, if the item has no current entry.
-  - The task opens its own session through a dependency, which the tests override, because the request's session is gone by then.
+  - The task opens its own session from the app's session factory, a dependency that the tests override, so that it does not depend on when FastAPI closes the request's session.
   - The task writes the entry only if the item still has the embedded text. It locks the item with `SELECT … FOR UPDATE`, renders the template again, compares the hashes and upserts. A second save during the task therefore never ends up with the first save's vector.
-  - The task records the usage. A failure logs `embedding_error` with the error code only, and the backfill repairs the entry later.
+  - The task records the usage. The request's log line is written by then, so a failure logs a line of its own, `item embedding`, with `embedding_error`, the error code only, or `embedding_store_error`, the type of the database error. The backfill repairs the entry later.
   - Changes outside the template, such as the price or a new photo, keep the entry.
 - **Delete:** the foreign key deletes the entry with the item.
 - **Backfill:** `uv run python -m app.search.backfill` embeds every missing and stale entry. `--all` re-embeds everything.
   - It works per account, with at most 100 texts per request, and records the usage of each request for its account.
+  - It compares the hashes under the row lock, as the task does. An item saved during its request keeps the entry of its save, and the summary counts it.
+  - The first failed request stops it with exit status 1, after recording what the request billed. The entries of the earlier requests stay.
   - It prints counts, tokens and cost, never an account ID.
   - It carries a model or template change to the stored items, and repairs failed background tasks.
-- **Seed:** `app.seed` embeds the seed items in one request after loading them, and records the usage for the new account. Without an OpenRouter key it skips the embeddings and says so on stderr, because stdout carries the token. The backfill adds them later. The seed tests mock the request.
+- **Seed:** `app.seed` embeds the seed items in one request after loading them, and records the usage for the new account. Without an OpenRouter key, or when the request fails, it leaves the embeddings out and says so on stderr, because stdout carries the token. The backfill adds them later. The seed tests mock the request.
 
 ## 4.4 Hybrid catalog search
 

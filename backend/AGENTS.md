@@ -16,7 +16,8 @@ uv run pytest tests/test_config.py -k cors   # one file or test
 uv run ruff check        # lint
 uv run ruff format       # format; add --check to verify only
 uv run python -m app.openapi_export   # rewrite openapi.json after an API change
-uv run python -m app.seed             # a new account with the seed catalog; prints its token
+uv run python -m app.seed             # a new account with the seed catalog, embedded; prints its token
+uv run python -m app.search.backfill  # embed the items without a current entry; spends credits
 uv run alembic revision --autogenerate -m "Add the items table"   # after a model change
 ```
 
@@ -44,7 +45,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `app/uploads.py`: `ImageUpload`, the multipart parameter of an image, `read_image()`, the checks that every image upload gets, and `detect_image_type()`, which reads an upload's magic bytes.
 - `app/openapi_export.py`: writes `openapi.json`, the committed API contract that the frontend generates its types from.
 - `app/config.py`: `Settings`, read from the environment and `backend/.env`.
-- `app/db.py`: `Base`, the base of the ORM models, which maps `str` to `text` and `float` to `double precision`, `create_engine()`, which adds `POSTGRES_PASSWORD` to `DATABASE_URL` and keeps query parameters out of its errors, and `get_session()`, the request's session, with its `SessionDep` annotation. The lifespan in `app/main.py` creates the engine.
+- `app/db.py`: `Base`, the base of the ORM models, which maps `str` to `text` and `float` to `double precision`, `create_engine()`, which adds `POSTGRES_PASSWORD` to `DATABASE_URL` and keeps query parameters out of its errors, `get_sessionmaker()`, the app's session factory, with its `SessionmakerDep` annotation, and `get_session()`, the request's session, with its `SessionDep` annotation. A background task opens its own session with the factory, and the tests override it. The lifespan in `app/main.py` creates the engine.
 - `app/models.py`: the ORM models, one per table. `migrations/env.py` imports it, so Alembic sees them all. From Stage 4, `ItemEmbedding` and `KnowledgeChunk` hold embeddings in `vector` columns of `EMBEDDING_DIMENSION`, and `Item.search_tsv` is the items' full text, a generated column that the item API never loads.
 - `app/accounts/`: token accounts, from Stage 3a.
   - `tokens.py`: making and hashing tokens, and `RedactTokens`, the log filter that `create_app()` adds to the app's and uvicorn's handlers
@@ -63,19 +64,24 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `normalization.py`: `normalize_item()` and `create_detected_snapshot()`, ported from `../frontend/src/itemStore.ts` with the domain normalizers they call
   - `schemas.py`: `ItemInput` and `Item`, with the text limits and `StorableText`. `Item.thumbnail` turns the stored JPEG into a data URL.
   - `photos.py`: thumbnails, and every operation on the photo files in `PHOTO_DIR`
-  - `service.py`: the queries, each filtered by the account. `save_item()` normalizes an item and upserts it. `save_photo()` and `delete_item()` order the file operations around the commit, so a row never names a missing file.
-  - `router.py`: `GET /api/items`, `GET`, `PUT` and `DELETE` on `/api/items/{id}`, and `GET` and `PUT` on `/api/items/{id}/photo`
-- `app/usage/`: the usage records, from Stage 3a. `POST /api/recognize` records each request that the provider billed.
+  - `service.py`: the queries, each filtered by the account. `save_item()` normalizes an item, upserts it, and deletes its embedding entry if it is stale. It returns the text to embed, or None for a current entry. `save_photo()` and `delete_item()` order the file operations around the commit, so a row never names a missing file.
+  - `router.py`: `GET /api/items`, `GET`, `PUT` and `DELETE` on `/api/items/{id}`, and `GET` and `PUT` on `/api/items/{id}/photo`. From Stage 4, a `PUT` of an item embeds it in a background task, unless its entry is current.
+- `app/usage/`: the usage records, from Stage 3a. Recognition and the item embeddings record each request that the provider billed.
   - `service.py`: `record_usage()` and `summarize_usage()`, each for one account
   - `schemas.py` and `router.py`: `GET /api/usage`
 - `app/llm/`: the model clients for search, from Stage 4.
   - `model_catalog.py`: the known models, each chat model with its lowest reasoning effort and each embedding model with its dimension. `CHAT_MODEL` and `EMBEDDING_MODEL` must be among them.
   - `chat.py`: `build_chat_model()`, a `ChatOpenRouter` on an OpenRouter SDK client of our own, and `read_usage()`, which reads what a call billed from the model's reply
   - `embeddings.py`: `OpenRouterEmbeddings`, LangChain's `Embeddings` over OpenRouter's `/embeddings` on the app's HTTP client. `embed()` checks the vectors and returns what the request billed. LangChain's `aembed_*` methods drop the usage.
+- `app/search/`: catalog search, from Stage 4.
+  - `template.py`: `render()`, the text that an item's embedding is made from, with its `TEMPLATE_VERSION`, and `text_hash()`
+  - `index.py`: the embedding entries. `delete_stale_entry()` serves the save, `embed_item()` is its background task, and `embed_account()` embeds an account for the backfill and the seed. Every writer compares the text hashes under a row lock before its upsert, so an entry never holds a vector of old text.
+  - `backfill.py`: the command `uv run python -m app.search.backfill`
 - `migrations/`: the Alembic migrations. `env.py` takes the URL from `Settings`, or the connection that the tests pass. `alembic.ini` runs Ruff on each new migration.
 - `compose.yaml`: the local database, with the pinned image that the tests start too.
 - `tests/conftest.py`: the fixtures, including `make_settings` and `client`. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
-  - `api` is an httpx client for the app on the test database, and `create_account()` and `bearer()` give a test its token. The app's sessions come from `joined_session()`, which a test can use too.
+  - `api` is an httpx client for the app on the test database, and `create_account()` and `bearer()` give a test its token. The app's sessions, its background tasks' included, come from `joined_session()`, which a test can use too. A request returns only after its background tasks.
+  - `embeddings_route` mocks the embeddings for `api`, whose saves embed each item, with a vector for each text and no usage. A test can mock other answers. Any request that nothing mocks fails.
   - `client` and `without_accounts()` let requests in without a token and record no usage, for the routes that store nothing else, so their tests need no database.
 - `tests/test_accounts.py`: accounts, the token check on every route, and the log filter.
 - `tests/test_items.py`: the item routes, with validation, normalization, and isolation between accounts.
@@ -84,12 +90,15 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/test_chat_model.py`: the chat model's request, headers and timeout, that it retries nothing, and its usage.
 - `tests/test_embeddings.py`: the embeddings' request, batches, deadline and usage, and the responses they reject.
 - `tests/test_search_schema.py`: the weights of `items.search_tsv`, and the foreign key of the embedding entries.
+- `tests/test_search_template.py`: the embedding text of an item and its hash.
+- `tests/test_search_index.py`: the entries that a save and its background task write, two saves in a race, the usage, and the log line of a failure.
+- `tests/test_search_backfill.py`: the backfill, with stale entries, `--all`, accounts and batches, a failed request, an item saved during its request, and what it prints.
 - `tests/golden.py`: `load_golden()`, which reads a golden fixture.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/items.py`: `ITEM`, a valid item body, and helpers for the item requests.
 - `tests/fixtures/golden/`: the outputs of the TypeScript recognition code and item normalizers, which the parity tests compare against. Its README describes the formats and how to regenerate `normalization_cases.json`. Never edit these files by hand, except for the `backend` annotations that the README describes.
 - `seed/`: the seed catalog, synthetic items and a few photos for a demo account and the evals. Its README holds the format and the rules. Never change an existing item ID, because the evals refer to them. `tests/test_seed_data.py` checks the data.
-- `app/seed.py`: the command `uv run python -m app.seed`. `load_seed()` creates an account and loads the seed into it through the service functions of the item API. The token goes only to stdout. `tests/test_seed.py` loads the seed into the test database.
+- `app/seed.py`: the command `uv run python -m app.seed`. `load_seed()` creates an account, loads the seed into it through the service functions of the item API, and embeds the items. Without a key, or when the request fails, it says so on stderr, and the backfill embeds them later. The token goes only to stdout. `tests/test_seed.py` loads the seed into the test database.
 - `evals/recognition/`: the Stage 2 recognition eval. `images/` and `cases/` hold the photos and their ground truth, golden descriptions included, `scoring.py` the matching and the metrics, `run.py` the command, and `judge.py` the description judge. `results/` holds the committed results of the author's runs. `tests/test_eval_recognition.py` and `tests/test_eval_judge.py` test them offline.
 - `evals/search/`: the Stage 4 search eval. `cases/` holds the catalog queries and the duplicate pairs, which name seed items by ID, and `ground_truth.py` reads them. `tests/test_eval_search.py` checks them against the seed and the Stage 2 labels.
 

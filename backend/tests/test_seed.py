@@ -3,21 +3,37 @@
 import json
 import logging
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 import httpx
 import pytest
+import respx
 from pydantic import ValidationError
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app import seed
 from app.config import Settings
+from app.llm.embeddings import OpenRouterEmbeddings
+from app.models import ItemEmbedding
 from tests.conftest import bearer, joined_session
+from tests.helpers import EMBEDDING_USAGE, embed_each_text
 from tests.items import list_items
 
 pytestmark = pytest.mark.anyio
 
 SEED_ITEMS = json.loads((seed.SEED_DIR / "items.json").read_text(encoding="utf-8"))
+
+
+async def load_seed(db_connection: AsyncConnection, settings: Settings) -> str:
+    async with joined_session(db_connection) as session, httpx.AsyncClient() as http_client:
+        embeddings = OpenRouterEmbeddings(http_client, settings)
+        return await seed.load_seed(session, settings.photo_dir, embeddings)
+
+
+async def entry_count(db_connection: AsyncConnection) -> int | None:
+    return await db_connection.scalar(select(func.count()).select_from(ItemEmbedding))
 
 
 async def test_seed_loads_into_a_new_account(
@@ -29,8 +45,7 @@ async def test_seed_loads_into_a_new_account(
     photos = sorted((seed.SEED_DIR / "photos").glob("*.jpg"))
 
     with caplog.at_level(logging.DEBUG):
-        async with joined_session(db_connection) as session:
-            token = await seed.load_seed(session, make_settings().photo_dir)
+        token = await load_seed(db_connection, make_settings())
 
     # Not even redacted, because the log filter would leave the prefix.
     assert "saccus_" not in caplog.text
@@ -48,6 +63,41 @@ async def test_seed_loads_into_a_new_account(
         assert response.status_code == 200
         assert response.headers["content-type"] == "image/jpeg"
         assert response.content == path.read_bytes()
+
+
+async def test_seed_embeds_its_items_in_one_request(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    embeddings_route: respx.Route,
+    make_settings: Callable[..., Settings],
+) -> None:
+    embeddings_route.mock(side_effect=partial(embed_each_text, usage=EMBEDDING_USAGE))
+
+    token = await load_seed(db_connection, make_settings())
+
+    [call] = embeddings_route.calls
+    assert len(json.loads(call.request.content)["input"]) == len(SEED_ITEMS)
+    assert await entry_count(db_connection) == len(SEED_ITEMS)
+    usage = (await api.get("/api/usage", headers=bearer(token))).json()
+    assert (usage["requestCount"], usage["totalTokens"]) == (1, 12)
+
+
+async def test_seed_without_a_key_leaves_the_embeddings_to_the_backfill(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    embeddings_route: respx.Route,
+    make_settings: Callable[..., Settings],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    token = await load_seed(db_connection, make_settings(openrouter_api_key=None))
+
+    assert capsys.readouterr().err.splitlines() == [
+        "The seed items have no embeddings yet: OPENROUTER_API_KEY is not set.",
+        "`uv run python -m app.search.backfill` adds them.",
+    ]
+    assert len(await list_items(api, token)) == len(SEED_ITEMS)
+    assert embeddings_route.call_count == 0
+    assert await entry_count(db_connection) == 0
 
 
 def test_seed_items_are_checked_as_the_api_checks_a_request_body(

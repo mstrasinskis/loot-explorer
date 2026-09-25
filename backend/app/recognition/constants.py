@@ -87,8 +87,9 @@ DEFAULT_MATERIAL: Material = "mixed"
 DEFAULT_ORIENTATION: Orientation = "neutral"
 DEFAULT_COMPRESSIBILITY: Compressibility = "none"
 
-# The label and hint of each category, in CATEGORIES order. Only the prompt uses them, so they
-# can change without touching the frontend's display labels.
+# The label and hint of each category, in CATEGORIES order. They can change without touching
+# the frontend's display labels. The embedding text in app/search/template.py holds the label
+# too, so a label change also raises its TEMPLATE_VERSION.
 CATEGORY_PROMPT_HINTS: dict[Category, tuple[str, str]] = {
     "accessories": (
         "Accessories",

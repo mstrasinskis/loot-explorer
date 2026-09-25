@@ -102,3 +102,9 @@ def embeddings_body(*vectors: list[float], usage: object = EMBEDDING_USAGE) -> d
     if usage is not None:
         body["usage"] = usage
     return body
+
+
+def embed_each_text(request: httpx.Request, usage: object = None) -> httpx.Response:
+    """Answer an embeddings request with a vector for each text, without usage unless given."""
+    texts = json.loads(request.content)["input"]
+    return httpx.Response(200, json=embeddings_body(*(vector(1) for _ in texts), usage=usage))

@@ -3,10 +3,12 @@ import secrets
 import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 import httpx
 import pytest
+import respx
 from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
@@ -16,14 +18,14 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 from testcontainers.community.postgres import PostgresContainer
 
 from app.config import BACKEND_DIR, Settings
-from app.db import create_engine, get_session
+from app.db import create_engine, get_sessionmaker
 from app.dependencies import current_account, usage_recorder
 from app.errors import ErrorCode
 from app.main import create_app
 from app.models import Account
 from app.schemas import Usage
 from app.usage.service import UsageKind
-from tests.helpers import CLIENT_HEADERS
+from tests.helpers import CLIENT_HEADERS, EMBEDDINGS_URL, embed_each_text
 
 # Dummies. Tests never call the real provider, and only the database fixtures below
 # connect to a database.
@@ -148,21 +150,31 @@ def joined_session(db_connection: AsyncConnection) -> AsyncSession:
 
 
 @pytest.fixture
+def embeddings_route() -> Iterator[respx.Route]:
+    """OpenRouter's embeddings, mocked for the app of `api`, which embeds each item it saves.
+
+    The route answers with `embed_each_text()`, so the saves record no usage, and a test can
+    mock other answers. Any other request that the test does not mock fails.
+    """
+    with respx.MockRouter(assert_all_called=False) as router:
+        yield router.post(EMBEDDINGS_URL, name="embeddings").mock(side_effect=embed_each_text)
+
+
+@pytest.fixture
 async def api(
-    make_settings: Callable[..., Settings], db_connection: AsyncConnection
+    make_settings: Callable[..., Settings],
+    db_connection: AsyncConnection,
+    embeddings_route: respx.Route,
 ) -> AsyncIterator[httpx.AsyncClient]:
     """A client for the app on the test database. It sends the client header, but no token.
 
-    The app's sessions come from `joined_session()`. The app runs on the tests' event loop,
-    which asyncpg needs, so this is httpx over ASGI rather than Starlette's TestClient.
+    The app's sessions, its background tasks' included, come from `joined_session()`. The app
+    runs on the tests' event loop, which asyncpg needs, so this is httpx over ASGI rather than
+    Starlette's TestClient. The ASGI transport returns a response only after the app's
+    background tasks, so a test sees what they wrote.
     """
     app = create_app(make_settings())
-
-    async def session_in_the_test_transaction() -> AsyncIterator[AsyncSession]:
-        async with joined_session(db_connection) as session:
-            yield session
-
-    app.dependency_overrides[get_session] = session_in_the_test_transaction
+    app.dependency_overrides[get_sessionmaker] = lambda: partial(joined_session, db_connection)
     async with (
         app.router.lifespan_context(app),
         httpx.AsyncClient(
