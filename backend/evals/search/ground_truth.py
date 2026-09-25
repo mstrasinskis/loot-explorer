@@ -1,0 +1,86 @@
+"""Ground truth for the search eval: the expected items of each catalog query, and the seed item
+that each duplicate label shows.
+
+Items are named by their IDs in seed/items.json, which never change.
+"""
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal, get_args
+
+CASES_DIR = Path(__file__).resolve().parent / "cases"
+
+QueryClass = Literal["name", "listing", "descriptive", "similarity"]
+QUERY_CLASSES: tuple[QueryClass, ...] = get_args(QueryClass)
+
+
+@dataclass(frozen=True)
+class CatalogCase:
+    id: str
+    query_class: QueryClass
+    query: str
+    expected: frozenset[str]
+    # Items that count as neither missed nor irrelevant, such as the navy blazer for blue clothing
+    acceptable: frozenset[str]
+
+
+@dataclass(frozen=True)
+class DuplicatePair:
+    """A golden label of a Stage 2 photo, and the seed item that it shows."""
+
+    photo: str
+    label: str
+    item_id: str
+    # Why the match is unclear. An uncertain pair is left out of the scores.
+    uncertain: str | None
+
+
+def load_catalog_cases(path: Path) -> list[CatalogCase]:
+    """Read the catalog queries.
+
+    Raises ValueError on a repeated case ID, an unknown class, an empty query, a case that expects
+    no items, or an item listed twice, whether as expected or as acceptable.
+    """
+    cases: list[CatalogCase] = []
+    for case in json.loads(path.read_text(encoding="utf-8"))["cases"]:
+        case_id = case["id"]
+        query = case["query"]
+        expected = case["expected"]
+        acceptable = case.get("acceptable", [])
+        if any(c.id == case_id for c in cases):
+            raise ValueError(f"{path.name}: the case ID {case_id} is repeated.")
+        if case["class"] not in QUERY_CLASSES:
+            raise ValueError(f"{path.name}: {case_id} has an unknown class.")
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError(f"{path.name}: {case_id} has an empty query.")
+        if not expected:
+            raise ValueError(f"{path.name}: {case_id} expects no items.")
+        if len(set(expected + acceptable)) < len(expected + acceptable):
+            raise ValueError(f"{path.name}: {case_id} lists an item twice.")
+        cases.append(
+            CatalogCase(case_id, case["class"], query, frozenset(expected), frozenset(acceptable))
+        )
+    return cases
+
+
+def load_duplicate_pairs(path: Path) -> list[DuplicatePair]:
+    """Read the duplicate pairs.
+
+    Raises ValueError on a repeated label, a seed item paired twice in one photo, or an uncertain
+    pair without a reason.
+    """
+    pairs: list[DuplicatePair] = []
+    for pair in json.loads(path.read_text(encoding="utf-8"))["pairs"]:
+        photo = pair["photo"]
+        label = pair["label"]
+        item_id = pair["item"]
+        uncertain = pair.get("uncertain")
+        if any(p.photo == photo and p.label == label for p in pairs):
+            raise ValueError(f"{path.name}: the label {label} of {photo} is repeated.")
+        if any(p.photo == photo and p.item_id == item_id for p in pairs):
+            raise ValueError(f"{path.name}: {photo} pairs the item {item_id} twice.")
+        if uncertain is not None and (not isinstance(uncertain, str) or not uncertain.strip()):
+            raise ValueError(f"{path.name}: the label {label} of {photo} has an empty reason.")
+        pairs.append(DuplicatePair(photo, label, item_id, uncertain))
+    return pairs

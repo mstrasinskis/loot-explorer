@@ -1,0 +1,299 @@
+{
+  "cases": [
+    {
+      "id": "kindle-question",
+      "class": "name",
+      "query": "Where is my Kindle?",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000028"
+      ]
+    },
+    {
+      "id": "kindle-typo",
+      "class": "name",
+      "query": "kindel paperwhite",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000028"
+      ]
+    },
+    {
+      "id": "macbook-typo",
+      "class": "name",
+      "query": "macbok",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000029"
+      ]
+    },
+    {
+      "id": "drill-question",
+      "class": "name",
+      "query": "Where did I put the cordless drill?",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000054"
+      ]
+    },
+    {
+      "id": "chelsea-boots",
+      "class": "name",
+      "query": "chelsea boots",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000020"
+      ]
+    },
+    {
+      "id": "trench-coat-typo",
+      "class": "name",
+      "query": "trench cot",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000008"
+      ]
+    },
+    {
+      "id": "fondue-set",
+      "class": "name",
+      "query": "fondue set",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000045"
+      ]
+    },
+    {
+      "id": "hdmi-cable",
+      "class": "name",
+      "query": "hdmi cable",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000035"
+      ]
+    },
+    {
+      "id": "trousers",
+      "class": "listing",
+      "query": "Show me my trousers",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000016",
+        "5eed0000-0000-4000-8000-000000000017",
+        "5eed0000-0000-4000-8000-000000000018"
+      ]
+    },
+    {
+      "id": "blue-clothing",
+      "class": "listing",
+      "query": "All my blue clothing",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000009",
+        "5eed0000-0000-4000-8000-000000000015",
+        "5eed0000-0000-4000-8000-000000000016"
+      ],
+      "acceptable": [
+        "5eed0000-0000-4000-8000-000000000011"
+      ]
+    },
+    {
+      "id": "jackets",
+      "class": "listing",
+      "query": "Which jackets do I have?",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000009",
+        "5eed0000-0000-4000-8000-000000000010"
+      ],
+      "acceptable": [
+        "5eed0000-0000-4000-8000-000000000008",
+        "5eed0000-0000-4000-8000-000000000011"
+      ]
+    },
+    {
+      "id": "toolbox-contents",
+      "class": "listing",
+      "query": "What's in my toolbox?",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000054",
+        "5eed0000-0000-4000-8000-000000000055"
+      ]
+    },
+    {
+      "id": "storage-box-contents",
+      "class": "listing",
+      "query": "What is in the blue storage box?",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000024",
+        "5eed0000-0000-4000-8000-000000000025",
+        "5eed0000-0000-4000-8000-000000000026",
+        "5eed0000-0000-4000-8000-000000000042"
+      ]
+    },
+    {
+      "id": "shoes",
+      "class": "listing",
+      "query": "Show me all my shoes",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000019",
+        "5eed0000-0000-4000-8000-000000000020",
+        "5eed0000-0000-4000-8000-000000000021"
+      ]
+    },
+    {
+      "id": "cables",
+      "class": "listing",
+      "query": "What cables do I have?",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000032",
+        "5eed0000-0000-4000-8000-000000000033",
+        "5eed0000-0000-4000-8000-000000000035"
+      ],
+      "acceptable": [
+        "5eed0000-0000-4000-8000-000000000034"
+      ]
+    },
+    {
+      "id": "black-electronics",
+      "class": "listing",
+      "query": "My black electronics",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000028",
+        "5eed0000-0000-4000-8000-000000000030",
+        "5eed0000-0000-4000-8000-000000000031"
+      ]
+    },
+    {
+      "id": "rain-gear",
+      "class": "descriptive",
+      "query": "something to keep me dry in the rain",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000008",
+        "5eed0000-0000-4000-8000-000000000010",
+        "5eed0000-0000-4000-8000-000000000021",
+        "5eed0000-0000-4000-8000-000000000022"
+      ],
+      "acceptable": [
+        "5eed0000-0000-4000-8000-000000000020"
+      ]
+    },
+    {
+      "id": "warm-things",
+      "class": "descriptive",
+      "query": "warm things for a cold winter day",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000012",
+        "5eed0000-0000-4000-8000-000000000024",
+        "5eed0000-0000-4000-8000-000000000025",
+        "5eed0000-0000-4000-8000-000000000026",
+        "5eed0000-0000-4000-8000-000000000053"
+      ]
+    },
+    {
+      "id": "reading-in-bed",
+      "class": "descriptive",
+      "query": "something to read in bed",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000028",
+        "5eed0000-0000-4000-8000-000000000048"
+      ]
+    },
+    {
+      "id": "tea",
+      "class": "descriptive",
+      "query": "what can I make tea with?",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000043"
+      ]
+    },
+    {
+      "id": "camping",
+      "class": "descriptive",
+      "query": "gear for a camping trip",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000051"
+      ],
+      "acceptable": [
+        "5eed0000-0000-4000-8000-000000000036",
+        "5eed0000-0000-4000-8000-000000000052"
+      ]
+    },
+    {
+      "id": "cycling",
+      "class": "descriptive",
+      "query": "cycling gear",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000046",
+        "5eed0000-0000-4000-8000-000000000047"
+      ]
+    },
+    {
+      "id": "cat",
+      "class": "descriptive",
+      "query": "things for my cat",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000049"
+      ]
+    },
+    {
+      "id": "repairs",
+      "class": "descriptive",
+      "query": "tools for fixing things around the house",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000006",
+        "5eed0000-0000-4000-8000-000000000054",
+        "5eed0000-0000-4000-8000-000000000055"
+      ]
+    },
+    {
+      "id": "similar-cargo-pants",
+      "class": "similarity",
+      "query": "Find something similar to my cargo pants",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000016",
+        "5eed0000-0000-4000-8000-000000000018"
+      ]
+    },
+    {
+      "id": "similar-t-shirt",
+      "class": "similarity",
+      "query": "Do I have anything like my black crew-neck T-shirt?",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000014"
+      ]
+    },
+    {
+      "id": "similar-usb-c-cable",
+      "class": "similarity",
+      "query": "Another cable like my white USB-C cable",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000033"
+      ],
+      "acceptable": [
+        "5eed0000-0000-4000-8000-000000000035"
+      ]
+    },
+    {
+      "id": "similar-chelsea-boots",
+      "class": "similarity",
+      "query": "Things similar to my Chelsea boots",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000019",
+        "5eed0000-0000-4000-8000-000000000021"
+      ]
+    },
+    {
+      "id": "similar-trench-coat",
+      "class": "similarity",
+      "query": "Something similar to my trench coat",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000009",
+        "5eed0000-0000-4000-8000-000000000010",
+        "5eed0000-0000-4000-8000-000000000011"
+      ]
+    },
+    {
+      "id": "similar-scarf",
+      "class": "similarity",
+      "query": "Anything like my paisley scarf?",
+      "expected": [
+        "5eed0000-0000-4000-8000-000000000024",
+        "5eed0000-0000-4000-8000-000000000025"
+      ],
+      "acceptable": [
+        "5eed0000-0000-4000-8000-000000000012",
+        "5eed0000-0000-4000-8000-000000000053"
+      ]
+    }
+  ]
+}

@@ -82,6 +82,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `seed/`: the seed catalog, synthetic items and a few photos for a demo account and the evals. Its README holds the format and the rules. Never change an existing item ID, because the evals refer to them. `tests/test_seed_data.py` checks the data.
 - `app/seed.py`: the command `uv run python -m app.seed`. `load_seed()` creates an account and loads the seed into it through the service functions of the item API. The token goes only to stdout. `tests/test_seed.py` loads the seed into the test database.
 - `evals/recognition/`: the Stage 2 recognition eval. `images/` and `cases/` hold the photos and their ground truth, golden descriptions included, `scoring.py` the matching and the metrics, `run.py` the command, and `judge.py` the description judge. `results/` holds the committed results of the author's runs. `tests/test_eval_recognition.py` and `tests/test_eval_judge.py` test them offline.
+- `evals/search/`: the Stage 4 search eval. `cases/` holds the catalog queries and the duplicate pairs, which name seed items by ID, and `ground_truth.py` reads them. `tests/test_eval_search.py` checks them against the seed and the Stage 2 labels.
 
 ## Rules
 

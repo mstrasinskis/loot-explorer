@@ -1,0 +1,150 @@
+{
+  "pairs": [
+    {
+      "photo": "demo-clothing-01",
+      "label": "Trench coat",
+      "item": "5eed0000-0000-4000-8000-000000000008"
+    },
+    {
+      "photo": "demo-clothing-01",
+      "label": "Denim jacket",
+      "item": "5eed0000-0000-4000-8000-000000000009"
+    },
+    {
+      "photo": "demo-clothing-01",
+      "label": "Navy blazer",
+      "item": "5eed0000-0000-4000-8000-000000000011"
+    },
+    {
+      "photo": "demo-clothing-01",
+      "label": "Green cable-knit sweater",
+      "item": "5eed0000-0000-4000-8000-000000000012"
+    },
+    {
+      "photo": "demo-clothing-01",
+      "label": "Light blue polo shirt",
+      "item": "5eed0000-0000-4000-8000-000000000015"
+    },
+    {
+      "photo": "demo-clothing-01",
+      "label": "Jeans",
+      "item": "5eed0000-0000-4000-8000-000000000016"
+    },
+    {
+      "photo": "demo-clothing-01",
+      "label": "Khaki chinos",
+      "item": "5eed0000-0000-4000-8000-000000000018"
+    },
+    {
+      "photo": "demo-clothing-01",
+      "label": "Olive cargo pants",
+      "item": "5eed0000-0000-4000-8000-000000000017"
+    },
+    {
+      "photo": "demo-clothing-01",
+      "label": "White sneakers",
+      "item": "5eed0000-0000-4000-8000-000000000019"
+    },
+    {
+      "photo": "demo-clothing-01",
+      "label": "Brown Chelsea boots",
+      "item": "5eed0000-0000-4000-8000-000000000020"
+    },
+    {
+      "photo": "demo-clothing-01",
+      "label": "Rust beanie",
+      "item": "5eed0000-0000-4000-8000-000000000024"
+    },
+    {
+      "photo": "demo-clothing-01",
+      "label": "Paisley scarf",
+      "item": "5eed0000-0000-4000-8000-000000000026"
+    },
+    {
+      "photo": "demo-clothing-01",
+      "label": "Black leather gloves",
+      "item": "5eed0000-0000-4000-8000-000000000025"
+    },
+    {
+      "photo": "demo-many-stuff-01",
+      "label": "Bicycle",
+      "item": "5eed0000-0000-4000-8000-000000000046"
+    },
+    {
+      "photo": "demo-many-stuff-01",
+      "label": "Upright vacuum cleaner",
+      "item": "5eed0000-0000-4000-8000-000000000038"
+    },
+    {
+      "photo": "demo-many-stuff-01",
+      "label": "Suitcase",
+      "item": "5eed0000-0000-4000-8000-000000000007"
+    },
+    {
+      "photo": "demo-many-stuff-01",
+      "label": "Acoustic guitar",
+      "item": "5eed0000-0000-4000-8000-000000000039"
+    },
+    {
+      "photo": "demo-many-stuff-01",
+      "label": "Floor lamp",
+      "item": "5eed0000-0000-4000-8000-000000000041"
+    },
+    {
+      "photo": "demo-many-stuff-01",
+      "label": "Laptop",
+      "item": "5eed0000-0000-4000-8000-000000000029"
+    },
+    {
+      "photo": "demo-many-stuff-01",
+      "label": "Kettle",
+      "item": "5eed0000-0000-4000-8000-000000000043"
+    },
+    {
+      "photo": "demo-many-stuff-01",
+      "label": "Frying pan",
+      "item": "5eed0000-0000-4000-8000-000000000044"
+    },
+    {
+      "photo": "demo-many-stuff-01",
+      "label": "Headphones",
+      "item": "5eed0000-0000-4000-8000-000000000030"
+    },
+    {
+      "photo": "demo-many-stuff-01",
+      "label": "Camera",
+      "item": "5eed0000-0000-4000-8000-000000000031"
+    },
+    {
+      "photo": "demo-many-stuff-01",
+      "label": "Book",
+      "item": "5eed0000-0000-4000-8000-000000000048"
+    },
+    {
+      "photo": "demo-many-stuff-01",
+      "label": "Cordless drill",
+      "item": "5eed0000-0000-4000-8000-000000000054"
+    },
+    {
+      "photo": "demo-many-stuff-01",
+      "label": "Toolbox",
+      "item": "5eed0000-0000-4000-8000-000000000006"
+    },
+    {
+      "photo": "demo-many-stuff-01",
+      "label": "Backpack",
+      "item": "5eed0000-0000-4000-8000-000000000027"
+    },
+    {
+      "photo": "demo-many-stuff-01",
+      "label": "Umbrella",
+      "item": "5eed0000-0000-4000-8000-000000000022"
+    },
+    {
+      "photo": "demo-many-stuff-01",
+      "label": "Water bottle",
+      "item": "5eed0000-0000-4000-8000-000000000052",
+      "uncertain": "The photo shows a dark olive-green bottle. The seed item is matte black, with a carabiner that the photo does not show."
+    }
+  ]
+}
