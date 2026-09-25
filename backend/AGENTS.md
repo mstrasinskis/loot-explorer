@@ -119,7 +119,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   4. the items in `seed/items.json`, if the field is required
   5. `openapi.json`, and the frontend types from `npm run api:types`
 - **From Stage 4:** search and the assistant use LangChain, with `ChatOpenRouter` as the chat model ([ADR-0005](../docs/adr/0005-langchain-without-langgraph.md)).
-  - Never import `langgraph`. LangChain's agents run on it internally, and that is fine. Graphs, interrupts and checkpointers are out of scope.
+  - Never import `langgraph`. LangChain's agents run on it internally, and that is fine. Graphs, interrupts and checkpointers are out of scope. Ruff's `banned-api` rule, TID251, fails on any import of it.
   - Recognition stays a direct `httpx` call.
   - LangSmith tracing stays off.
 - **Recognition eval:** never run `python -m evals.recognition.run` or `python -m evals.recognition.judge`. Both spend OpenRouter credits, and only the author starts them. Never edit their results.
