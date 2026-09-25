@@ -1,25 +1,79 @@
-"""The Stage 4 search eval, offline: its ground truth, checked against the seed and the Stage 2
-labels.
+"""The Stage 4 search eval, offline: its ground truth, its metrics, the capture round, its phases
+on the test database, and the command, against a mocked OpenRouter.
 
-The eval itself never runs here, because it spends credits.
+A whole run starts a throwaway database of its own, as the eval does.
 """
 
 import json
+import math
+import re
+import secrets
+from collections.abc import Callable, Iterator
+from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import pytest
+import respx
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app import seed
+from app.accounts.service import find_account
+from app.config import Settings
+from app.errors import ApiError
+from app.knowledge.chunking import chunk_library
+from app.llm.embeddings import OpenRouterEmbeddings
+from app.search.query import QueryAnalyzer
 from evals.recognition import run as recognition_eval
+from evals.search import capture, database
+from evals.search import run as eval_run
+from evals.search.capture import Capture, CapturedItem
 from evals.search.ground_truth import (
     CASES_DIR,
     QUERY_CLASSES,
     CatalogCase,
     DuplicatePair,
+    KnowledgeCase,
+    QueryClass,
     load_catalog_cases,
     load_duplicate_pairs,
+    load_knowledge_cases,
 )
+from evals.search.scoring import (
+    CatalogOutcome,
+    CatalogRun,
+    CatalogScore,
+    DuplicateItem,
+    KnowledgeOutcome,
+    KnowledgeRun,
+    ThresholdScore,
+    score_catalog,
+    score_knowledge,
+    score_threshold,
+    summarize_catalog,
+    summarize_knowledge,
+)
+from tests.conftest import TEST_API_KEY, create_account, joined_session
+from tests.helpers import (
+    EMBEDDING_USAGE,
+    EMBEDDINGS_URL,
+    ITEM_OUTPUT,
+    JPEG_BYTES,
+    OPENROUTER_URL,
+    USAGE,
+    chat_completion,
+    completion,
+    direction,
+    embed_each_text,
+    embeddings_body,
+    model_output,
+)
+from tests.items import ITEM, new_id, put_item
+from tests.knowledge import FAKE_EMBEDDINGS, LIBRARY
+
+pytestmark = pytest.mark.anyio
 
 SEED_IDS = {str(item_id) for item_id, _ in seed.read_seed_items()}
 KINDLE = "5eed0000-0000-4000-8000-000000000028"
@@ -31,6 +85,39 @@ KINDLE_CASE = {
     "expected": [KINDLE],
 }
 BOOK_PAIR = {"photo": "demo-many-stuff-01", "label": "Book", "item": NOVEL}
+
+# Sections of the fixture library
+INTRODUCTION = ("wool-care.md", "")
+WASHING = ("wool-care.md", "Washing wool")
+DRYING = ("wool-care.md", "Drying wool")
+ON_A_RACK = ("wool-care.md", "Drying wool > Drying on a rack")
+CHARGING = ("battery-care.md", "Charging")
+SPARE_PHONE = ("battery-care.md", "Storing a spare phone")
+DRYING_CASE = {
+    "id": "drying",
+    "question": "How do I dry a wool sweater?",
+    "expected": [{"document": "wool-care.md", "section": "Drying wool"}],
+}
+
+UPSTREAM_DOWN = httpx.Response(502, json={"error": {"code": 502, "message": "Upstream is down"}})
+
+
+def analysis(*, usage: object = USAGE, **fields: Any) -> httpx.Response:
+    """The chat model's answer: a CatalogQuery that sets `fields`, by their JSON names."""
+    query = {
+        "names": [],
+        "categories": [],
+        "colors": [],
+        "container": None,
+        "similarTo": None,
+        "text": "",
+    }
+    return httpx.Response(200, json=chat_completion(json.dumps(query | fields), usage=usage))
+
+
+def without_seconds(lines: list[str]) -> list[str]:
+    """The report's lines, with each duration as "n s"."""
+    return [re.sub(r"\d+\.\d s", "n s", line) for line in lines]
 
 
 def test_every_catalog_case_names_seed_items() -> None:
@@ -71,6 +158,24 @@ def test_catalog_cases_are_read_with_their_acceptable_items(tmp_path: Path) -> N
         CatalogCase(
             "reading", "descriptive", "something to read", frozenset({NOVEL}), frozenset({KINDLE})
         ),
+    ]
+
+
+def test_knowledge_cases_are_read_with_their_alternative_sections(tmp_path: Path) -> None:
+    path = tmp_path / "knowledge.json"
+    care = {
+        "id": "care",
+        "question": "How should I look after wool?",
+        "expected": [
+            {"document": "wool-care.md", "section": ""},
+            {"document": "wool-care.md", "section": "Washing wool"},
+        ],
+    }
+    path.write_text(json.dumps({"cases": [DRYING_CASE, care]}))
+
+    assert load_knowledge_cases(path) == [
+        KnowledgeCase("drying", "How do I dry a wool sweater?", frozenset({DRYING})),
+        KnowledgeCase("care", "How should I look after wool?", frozenset({INTRODUCTION, WASHING})),
     ]
 
 
@@ -115,6 +220,26 @@ def test_catalog_cases_with_a_bad_case_are_rejected(
 
 
 @pytest.mark.parametrize(
+    ("cases", "problem"),
+    [
+        ([DRYING_CASE, DRYING_CASE | {"question": "Can wool go in a dryer?"}], "repeated"),
+        ([DRYING_CASE | {"question": " "}], "question"),
+        ([DRYING_CASE | {"expected": []}], "expects no section"),
+        ([DRYING_CASE | {"expected": DRYING_CASE["expected"] * 2}], "twice"),
+    ],
+    ids=["repeated_id", "blank_question", "nothing_expected", "repeated_section"],
+)
+def test_knowledge_cases_with_a_bad_case_are_rejected(
+    tmp_path: Path, cases: list[dict[str, Any]], problem: str
+) -> None:
+    path = tmp_path / "knowledge.json"
+    path.write_text(json.dumps({"cases": cases}))
+
+    with pytest.raises(ValueError, match=problem):
+        load_knowledge_cases(path)
+
+
+@pytest.mark.parametrize(
     ("pairs", "problem"),
     [
         ([BOOK_PAIR, BOOK_PAIR | {"item": KINDLE}], "repeated"),
@@ -131,3 +256,781 @@ def test_duplicate_pairs_with_a_bad_pair_are_rejected(
 
     with pytest.raises(ValueError, match=problem):
         load_duplicate_pairs(path)
+
+
+def catalog_case(
+    query_class: QueryClass, expected: list[str], acceptable: tuple[str, ...] = ()
+) -> CatalogCase:
+    return CatalogCase("case", query_class, "query", frozenset(expected), frozenset(acceptable))
+
+
+def test_acceptable_results_take_no_rank_and_are_never_irrelevant() -> None:
+    case = catalog_case("descriptive", ["tote", "backpack"], acceptable=("purse",))
+
+    # Without the purse, the tote is second.
+    assert score_catalog(case, ["purse", "lamp", "tote"]) == CatalogScore(
+        recall_at_k=0.5,
+        reciprocal_rank=0.5,
+        list_precision=None,
+        list_recall=None,
+        missed=["backpack"],
+        irrelevant=["lamp"],
+    )
+
+
+def test_a_query_is_judged_on_its_first_five_results_and_ranked_to_ten() -> None:
+    case = catalog_case("name", ["kindle"])
+    others = [f"other-{number}" for number in range(10)]
+
+    sixth = score_catalog(case, [*others[:5], "kindle"])
+    eleventh = score_catalog(case, [*others, "kindle"])
+
+    assert (sixth.recall_at_k, sixth.reciprocal_rank) == (0, 1 / 6)
+    assert (sixth.missed, sixth.irrelevant) == (["kindle"], others[:5])
+    assert (eleventh.recall_at_k, eleventh.reciprocal_rank) == (0, 0)
+
+
+def test_a_listing_is_judged_on_its_whole_list() -> None:
+    case = catalog_case("listing", ["shirt", "jeans", "coat"])
+
+    score = score_catalog(case, ["shirt", "lamp", "hat", "mug", "cup", "jeans"])
+    empty = score_catalog(case, [])
+
+    # The jeans are sixth, so recall@5 misses them, and the list's recall counts them.
+    assert (score.recall_at_k, score.list_recall, score.list_precision) == (1 / 3, 2 / 3, 1 / 3)
+    assert (score.missed, score.irrelevant) == (["coat"], ["lamp", "hat", "mug", "cup"])
+    # An empty list has no precision.
+    assert (empty.list_precision, empty.list_recall) == (None, 0)
+
+
+def test_a_question_is_answered_by_any_of_its_sections_in_the_first_five() -> None:
+    expected = frozenset({DRYING, ON_A_RACK})
+
+    assert score_knowledge([WASHING, ON_A_RACK, DRYING], expected) == (True, 0.5)
+    assert score_knowledge([*[WASHING] * 5, DRYING], expected) == (False, 0)
+
+
+def test_each_threshold_keeps_the_candidates_that_reach_it() -> None:
+    items = [
+        DuplicateItem("shelf", "Tote bag", "tote", [("tote", 0.9), ("purse", 0.6)]),
+        # The plant shows no seed item, so each of its candidates is a false positive.
+        DuplicateItem("shelf", "Plant", None, [("fern", 0.7)]),
+        DuplicateItem("shelf", "Mug", "mug", []),
+    ]
+
+    assert score_threshold(items, 0.5) == ThresholdScore(
+        threshold=0.5, candidates=3, found=1, recall=0.5, precision=1 / 3
+    )
+    assert score_threshold(items, 0.8) == ThresholdScore(
+        threshold=0.8, candidates=1, found=1, recall=0.5, precision=1
+    )
+    assert score_threshold(items, 0.95) == ThresholdScore(
+        threshold=0.95, candidates=0, found=0, recall=0, precision=None
+    )
+
+
+def catalog_run(case: CatalogCase, returned: list[str], latency: float) -> CatalogRun:
+    outcome = CatalogOutcome(returned, score_catalog(case, returned), latency)
+    return CatalogRun(case.id, case.query_class, None, None, {}, {"hybrid": outcome})
+
+
+def test_catalog_metrics_are_means_by_query_class() -> None:
+    name = catalog_case("name", ["kindle"])
+    listing = catalog_case("listing", ["shirt", "jeans"])
+    runs = [
+        catalog_run(name, ["kindle"], latency=1),
+        catalog_run(name, ["lamp", "kindle"], latency=4),
+        catalog_run(listing, ["shirt", "lamp"], latency=2),
+    ]
+
+    # A class without cases has no mean.
+    assert summarize_catalog(runs) == {
+        "hybrid": {
+            "cases": 3,
+            "recall_at_5": {
+                "name": 1,
+                "listing": 0.5,
+                "descriptive": None,
+                "similarity": None,
+                "all": pytest.approx(5 / 6),
+            },
+            "mrr_at_10": {
+                "name": 0.75,
+                "listing": 1,
+                "descriptive": None,
+                "similarity": None,
+                "all": pytest.approx(5 / 6),
+            },
+            "listing_precision": 0.5,
+            "listing_recall": 0.5,
+            "latency_median_seconds": 2,
+            "latency_max_seconds": 4,
+        }
+    }
+
+
+def test_knowledge_metrics_are_means_by_chunk_setting_and_configuration() -> None:
+    def outcome(reciprocal_rank: float, latency: float) -> KnowledgeOutcome:
+        return KnowledgeOutcome([], reciprocal_rank > 0, reciprocal_rank, latency)
+
+    runs = [
+        KnowledgeRun(
+            "drying",
+            None,
+            0.1,
+            {"small": {"hybrid": outcome(1, 1)}, "large": {"hybrid": outcome(0, 2)}},
+        ),
+        KnowledgeRun(
+            "charging",
+            None,
+            0.1,
+            {"small": {"hybrid": outcome(0.5, 3)}, "large": {"hybrid": outcome(0.2, 4)}},
+        ),
+    ]
+
+    assert summarize_knowledge(runs) == {
+        "small": {
+            "hybrid": {
+                "cases": 2,
+                "recall_at_5": 1,
+                "mrr_at_5": 0.75,
+                "latency_median_seconds": 2,
+                "latency_max_seconds": 3,
+            }
+        },
+        "large": {
+            "hybrid": {
+                "cases": 2,
+                "recall_at_5": 0.5,
+                "mrr_at_5": 0.1,
+                "latency_median_seconds": 3,
+                "latency_max_seconds": 4,
+            }
+        },
+    }
+
+
+@pytest.fixture
+def recognition_dir(tmp_path: Path) -> Path:
+    """Two Stage 2 photos, each with a tote bag where ITEM_OUTPUT has its box."""
+    root = tmp_path / "recognition"
+    (root / "images").mkdir(parents=True)
+    (root / "cases").mkdir()
+    tote = {
+        "label": "Tote bag",
+        "box_2d": ITEM_OUTPUT["box_2d"],
+        "category": "bags",
+        "description": "A beige canvas tote bag.",
+    }
+    for name in ("first", "second"):
+        (root / "images" / f"{name}.jpg").write_bytes(JPEG_BYTES)
+        (root / "cases" / f"{name}.json").write_text(json.dumps({"items": [tote]}))
+    return root
+
+
+def test_the_capture_saves_each_photos_items_with_their_labels(
+    tmp_path: Path,
+    recognition_dir: Path,
+    make_settings: Callable[..., Settings],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    lamp = ITEM_OUTPUT | {"name": "Desk lamp", "box_2d": [700, 700, 800, 800]}
+    settings = make_settings()
+    with respx.mock:
+        respx.post(OPENROUTER_URL).mock(
+            side_effect=[
+                httpx.Response(200, json=completion(model_output(ITEM_OUTPUT, lamp))),
+                UPSTREAM_DOWN,
+            ]
+        )
+        code = capture.main(
+            [], settings=settings, eval_dir=tmp_path, recognition_dir=recognition_dir
+        )
+
+    # The second photo's call failed, so it has no capture.
+    assert code == 1
+    assert [path.name for path in (tmp_path / "captures").iterdir()] == ["first.json"]
+    first = capture.load_captures(tmp_path / "captures")["first"]
+    assert (first.model, first.prompt_hash) == (
+        settings.recognition_model,
+        recognition_eval.prompt_hash(),
+    )
+    # The tote's box is the golden one, and the lamp's matches no label.
+    assert [(item.label, item.iou, item.name) for item in first.items] == [
+        ("Tote bag", 1, "Canvas tote bag"),
+        (None, None, "Desk lamp"),
+    ]
+    # The capture keeps what the embedding reads, which the Stage 2 results lack.
+    tote = first.items[0]
+    assert (tote.tags, tote.color, tote.material) == (("tote", "shopping"), "beige", "canvas")
+    out = capsys.readouterr().out
+    assert "first: 2 items, 1 of 1 golden labels matched" in out
+    assert "second: provider_error" in out
+    # The console shows counts, never the model output.
+    assert ITEM_OUTPUT["name"] not in out
+
+
+# The catalog phase's query. Only the tote mentions canvas or bags.
+QUERY = "canvas bag"
+
+
+def embed_by_first_line(
+    vectors: dict[str, list[float]],
+) -> Callable[[httpx.Request], httpx.Response]:
+    """Embeddings that give each text the vector of its first line: a query, or an item's name."""
+
+    def embed(request: httpx.Request) -> httpx.Response:
+        texts = json.loads(request.content)["input"]
+        lines = [text.splitlines()[0].removeprefix("Name: ") for text in texts]
+        return httpx.Response(200, json=embeddings_body(*(vectors[line] for line in lines)))
+
+    return embed
+
+
+@pytest.fixture
+def chat_route() -> Iterator[respx.Route]:
+    """The chat model's route, beside the embeddings that `api` mocks."""
+    with respx.mock(assert_all_called=False) as router:
+        yield router.post(OPENROUTER_URL, name="chat")
+
+
+async def add_item(api: httpx.AsyncClient, token: str, name: str, **fields: Any) -> str:
+    item_id = new_id()
+    response = await put_item(api, token, item_id, ITEM | {"name": name, **fields})
+    assert response.status_code == 201
+    return item_id
+
+
+async def catalog_of_three(
+    api: httpx.AsyncClient, embeddings_route: respx.Route
+) -> tuple[str, list[str]]:
+    """A new account's token, and its tote bag, garden hose and Kindle. QUERY's embedding points
+    at the hose, across the Kindle and away from the tote."""
+    embeddings_route.mock(
+        side_effect=embed_by_first_line(
+            {
+                QUERY: direction(1, 0),
+                "Garden hose": direction(1, 0),
+                "Kindle Paperwhite": direction(0, 1),
+                "Canvas tote bag": direction(-1, 0),
+            }
+        )
+    )
+    token = await create_account(api)
+    tote = await add_item(api, token, "Canvas tote bag")
+    hose = await add_item(
+        api,
+        token,
+        "Garden hose",
+        description="A green garden hose",
+        tags=["garden"],
+        category="tools",
+        color="green",
+        material="rubber",
+    )
+    kindle = await add_item(
+        api,
+        token,
+        "Kindle Paperwhite",
+        description="An e-reader with a lit screen",
+        tags=["reading"],
+        category="electronics",
+        color="black",
+        material="plastic",
+    )
+    return token, [tote, hose, kindle]
+
+
+async def search_the_tote(
+    db_connection: AsyncConnection, settings: Settings, token: str, tote: str
+) -> tuple[CatalogRun, list[str]]:
+    """Run the catalog phase on the account of `token`, with a case that searches QUERY for the
+    tote. Returns the case's run and the report's lines."""
+    case = CatalogCase("tote", "descriptive", QUERY, frozenset({tote}), frozenset())
+    runs: list[CatalogRun] = []
+    lines: list[str] = []
+    async with joined_session(db_connection) as session, httpx.AsyncClient() as http_client:
+        account = await find_account(session, token)
+        assert account is not None
+        await eval_run.run_catalog(
+            session,
+            account.id,
+            [case],
+            QueryAnalyzer(http_client, settings),
+            OpenRouterEmbeddings(http_client, settings),
+            runs,
+            lines.append,
+        )
+    [run] = runs
+    return run, lines
+
+
+def returned(run: CatalogRun) -> dict[str, list[str]]:
+    return {name: outcome.returned for name, outcome in run.configurations.items()}
+
+
+async def test_each_catalog_configuration_searches_with_its_own_channels(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    embeddings_route: respx.Route,
+    chat_route: respx.Route,
+    make_settings: Callable[..., Settings],
+) -> None:
+    token, (tote, hose, kindle) = await catalog_of_three(api, embeddings_route)
+    chat_route.mock(return_value=analysis(names=["Kindle"]))
+
+    run, _ = await search_the_tote(db_connection, make_settings(), token, tote)
+
+    assert returned(run) == {
+        # The query's words match the tote alone.
+        "full_text": [tote],
+        # Its embedding ranks the hose first and the tote last.
+        "vector": [hose, kindle, tote],
+        "fused": [tote, hose, kindle],
+        # Only the hybrid search applies the analysis, whose name comes first.
+        "hybrid": [kindle, hose, tote],
+    }
+    assert run.configurations["vector"].score.reciprocal_rank == 1 / 3
+    assert run.applied_query == {
+        "names": ["Kindle"],
+        "categories": [],
+        "colors": [],
+        "container": None,
+        "similarTo": None,
+        "text": "",
+    }
+    assert (run.analysis_error, run.embedding_error) == (None, None)
+
+
+async def test_a_failed_model_call_leaves_the_catalog_searches_without_it(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    embeddings_route: respx.Route,
+    chat_route: respx.Route,
+    make_settings: Callable[..., Settings],
+) -> None:
+    token, (tote, _, _) = await catalog_of_three(api, embeddings_route)
+    chat_route.mock(return_value=UPSTREAM_DOWN)
+    embeddings_route.mock(return_value=UPSTREAM_DOWN)
+
+    run, lines = await search_the_tote(db_connection, make_settings(), token, tote)
+
+    # Without the embedding, the vector search has no channel left. Without the analysis, the
+    # hybrid search applies the query as typed.
+    assert returned(run) == {"full_text": [tote], "vector": [], "fused": [tote], "hybrid": [tote]}
+    assert run.applied_query["text"] == QUERY
+    assert (run.analysis_error, run.embedding_error) == ("provider_error", "provider_error")
+    assert without_seconds(lines) == [
+        "[1/1] tote: n s, analysis failed: provider_error, embedding failed: provider_error"
+    ]
+
+
+async def test_each_question_is_searched_at_each_chunk_setting(
+    knowledge_engine: AsyncEngine, make_settings: Callable[..., Settings]
+) -> None:
+    drying = KnowledgeCase("drying", "How do I dry a wool sweater?", frozenset({DRYING, ON_A_RACK}))
+    heat = KnowledgeCase("heat", "How warm can a phone get while charging?", frozenset({CHARGING}))
+    spare = KnowledgeCase("spare", "When should I top up a spare phone?", frozenset({SPARE_PHONE}))
+    chunks = {
+        setting.version: chunk_library(LIBRARY, setting) for setting in eval_run.CHUNK_SETTINGS
+    }
+    content = {
+        (chunk.document_path, chunk.section_path): chunk.content for chunk in chunks["v1-500-50"]
+    }
+    # A question's vector is that of a chunk that answers it, which is the same at both settings.
+    aims = {drying.question: content[DRYING], heat.question: content[CHARGING]}
+
+    def embed(request: httpx.Request) -> httpx.Response:
+        texts = json.loads(request.content)["input"]
+        if texts == [spare.question]:
+            return UPSTREAM_DOWN
+        vectors = FAKE_EMBEDDINGS.embed_documents([aims.get(text, text) for text in texts])
+        return httpx.Response(200, json=embeddings_body(*vectors))
+
+    runs: list[KnowledgeRun] = []
+    lines: list[str] = []
+    with respx.mock:
+        respx.post(EMBEDDINGS_URL).mock(side_effect=embed)
+        async with httpx.AsyncClient() as http_client:
+            embeddings = OpenRouterEmbeddings(http_client, make_settings())
+            await eval_run.run_knowledge(
+                knowledge_engine,
+                [drying, heat, spare],
+                chunks,
+                embeddings,
+                embeddings,
+                runs,
+                lines.append,
+            )
+
+    assert [(run.case, run.embedding_error) for run in runs] == [
+        ("drying", None),
+        ("heat", None),
+        ("spare", "provider_error"),
+    ]
+    # Hit and reciprocal rank, by configuration
+    expected = {
+        "drying": {"full_text": (True, 1), "vector": (True, 1), "hybrid": (True, 1)},
+        # Full text needs every word of the question, and no chunk says "warm".
+        "heat": {"full_text": (False, 0), "vector": (True, 1), "hybrid": (True, 1)},
+        # Without its embedding, the question is searched by full text alone.
+        "spare": {"full_text": (True, 1), "vector": (False, 0), "hybrid": (False, 0)},
+    }
+    for run in runs:
+        assert list(run.settings) == list(chunks)
+        for outcomes in run.settings.values():
+            scores = {
+                name: (outcome.hit, outcome.reciprocal_rank) for name, outcome in outcomes.items()
+            }
+            assert scores == expected[run.case], run.case
+            # Each setting's ingestion deletes the other's chunks, so no section comes twice.
+            for outcome in outcomes.values():
+                assert len(set(outcome.returned)) == len(outcome.returned)
+    assert without_seconds(lines) == [
+        "Embedded 3 questions, 1 failed, n s",
+        "v1-500-50: 6 chunks, 6 embedded, 3 questions searched, n s",
+        "v1-1500-150: 6 chunks, 6 embedded, 3 questions searched, n s",
+    ]
+
+
+def captured_item(label: str | None, name: str) -> CapturedItem:
+    return CapturedItem(
+        label=label,
+        iou=None if label is None else 0.9,
+        box_2d=(0, 0, 100, 100),
+        name=name,
+        description=f"A {name.lower()}.",
+        long_description=None,
+        category="home",
+        tags=(),
+        color="white",
+        material="plastic",
+    )
+
+
+async def test_each_scored_captured_item_gets_its_candidates(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    embeddings_route: respx.Route,
+    make_settings: Callable[..., Settings],
+) -> None:
+    embeddings_route.mock(
+        side_effect=embed_by_first_line(
+            {
+                "Canvas tote bag": direction(1, 0, 0, 0),
+                "Garden hose": direction(0, 1, 0, 0),
+                "Desk lamp": direction(0, 0, 1, 0),
+                "Coffee mug": direction(0, 0, 0, 1),
+                "Beige tote": direction(0.9, math.sqrt(0.19)),
+                "Potted plant": direction(0.6, 0.8),
+            }
+        )
+    )
+    token = await create_account(api)
+    tote = await add_item(api, token, "Canvas tote bag")
+    hose = await add_item(api, token, "Garden hose")
+    lamp = await add_item(api, token, "Desk lamp")
+    mug = await add_item(api, token, "Coffee mug")
+    items = [
+        captured_item("Tote bag", "Beige tote"),
+        # It shows none of the account's items.
+        captured_item("Plant", "Potted plant"),
+        # Nothing says which item these two show.
+        captured_item(None, "Blurry box"),
+        captured_item("Mug", "White mug"),
+    ]
+    pairs = [
+        DuplicatePair("shelf", "Tote bag", tote, None),
+        DuplicatePair("shelf", "Mug", mug, "The photo hides the mug's print."),
+        DuplicatePair("shelf", "Lamp", lamp, None),
+    ]
+    lines: list[str] = []
+
+    async with joined_session(db_connection) as session, httpx.AsyncClient() as http_client:
+        account = await find_account(session, token)
+        assert account is not None
+        result = await eval_run.run_duplicates(
+            session,
+            account.id,
+            {"shelf": Capture("model", "hash", items)},
+            pairs,
+            OpenRouterEmbeddings(http_client, make_settings()),
+            lines.append,
+        )
+
+    assert result.items == [
+        DuplicateItem("shelf", "Tote bag", tote, [(tote, pytest.approx(0.9))]),
+        # Both of its candidates are false positives.
+        DuplicateItem(
+            "shelf", "Plant", None, [(hose, pytest.approx(0.8)), (tote, pytest.approx(0.6))]
+        ),
+    ]
+    assert (result.unmatched, result.uncertain) == (1, 1)
+    # No captured item shows the lamp.
+    assert result.labels_without_capture == [{"photo": "shelf", "label": "Lamp"}]
+    # Only the scored items are embedded, as documents.
+    request = json.loads(embeddings_route.calls.last.request.content)
+    assert request["input_type"] == "document"
+    assert [text.splitlines()[0] for text in request["input"]] == [
+        "Name: Beige tote",
+        "Name: Potted plant",
+    ]
+    assert without_seconds(lines) == ["Checked 2 captured items for duplicates, n s"]
+
+
+async def test_a_failed_call_counts_what_it_billed_toward_the_cap(
+    make_settings: Callable[..., Settings],
+) -> None:
+    # The failed call bills more than the cap, so the next one is never sent.
+    meter = eval_run.Meter(max_cost_usd=USAGE["cost"] / 2)
+    with respx.mock:
+        route = respx.post(OPENROUTER_URL).mock(
+            return_value=httpx.Response(200, json=chat_completion("Kindle"))
+        )
+        async with httpx.AsyncClient() as http_client:
+            analyzer = eval_run.MeteredAnalyzer(http_client, make_settings(), meter)
+            with pytest.raises(ApiError):
+                await analyzer.analyze(QUERY)
+            with pytest.raises(eval_run.CostCapReached):
+                await analyzer.analyze(QUERY)
+
+    assert route.call_count == 1
+    assert meter.spend["query_analysis"] == eval_run.Spend(
+        requests=1, tokens=USAGE["total_tokens"], cost_usd=pytest.approx(USAGE["cost"])
+    )
+
+
+def kindle_case(case_id: str) -> CatalogCase:
+    return CatalogCase(case_id, "name", "Where is my Kindle?", frozenset({KINDLE}), frozenset())
+
+
+async def run_the_phases(
+    db_connection: AsyncConnection,
+    engine: AsyncEngine,
+    settings: Settings,
+    inputs: eval_run.Inputs,
+    meter: eval_run.Meter,
+) -> tuple[eval_run.Results | None, list[str]]:
+    """Run every phase on the test database, and return the results and the report's lines."""
+    lines: list[str] = []
+    async with joined_session(db_connection) as session, httpx.AsyncClient() as http_client:
+        results = await eval_run.run_phases(
+            session, engine, http_client, settings, inputs, meter, lines.append
+        )
+    return results, lines
+
+
+async def test_the_cost_cap_stops_the_run_and_keeps_what_it_did(
+    db_connection: AsyncConnection,
+    knowledge_engine: AsyncEngine,
+    make_settings: Callable[..., Settings],
+) -> None:
+    inputs = eval_run.Inputs(
+        catalog=[kindle_case("first"), kindle_case("second")],
+        knowledge=[],
+        pairs=[],
+        captures={},
+        chunks={},
+    )
+    # Only the embeddings bill. The seed's request leaves the spend below the cap, and the first
+    # query's takes it past, whichever of the query's two calls ends first.
+    meter = eval_run.Meter(max_cost_usd=1.5 * EMBEDDING_USAGE["cost"])
+    with respx.mock:
+        chat = respx.post(OPENROUTER_URL).mock(return_value=analysis(text="Kindle", usage=None))
+        embeddings = respx.post(EMBEDDINGS_URL).mock(
+            side_effect=partial(embed_each_text, usage=EMBEDDING_USAGE)
+        )
+        results, lines = await run_the_phases(
+            db_connection, knowledge_engine, make_settings(), inputs, meter
+        )
+
+    assert results is not None
+    assert results.stopped == "cost_cap"
+    assert [run.case for run in results.catalog] == ["first"]
+    assert (results.knowledge, results.duplicates) == ([], None)
+    # The second query's calls were never sent.
+    assert (chat.call_count, embeddings.call_count) == (1, 2)
+    assert lines[-1] == "The cost cap stopped the run."
+
+
+async def test_the_run_stops_before_its_phases_when_the_seed_has_no_embeddings(
+    db_connection: AsyncConnection,
+    knowledge_engine: AsyncEngine,
+    make_settings: Callable[..., Settings],
+) -> None:
+    inputs = eval_run.Inputs(
+        catalog=[kindle_case("kindle")], knowledge=[], pairs=[], captures={}, chunks={}
+    )
+    with respx.mock(assert_all_called=False) as router:
+        chat = router.post(OPENROUTER_URL)
+        router.post(EMBEDDINGS_URL).mock(return_value=UPSTREAM_DOWN)
+        results, _ = await run_the_phases(
+            db_connection, knowledge_engine, make_settings(), inputs, eval_run.Meter(1)
+        )
+
+    assert results is None
+    assert not chat.called
+
+
+async def test_a_failed_request_that_a_phase_needs_stops_the_run(
+    db_connection: AsyncConnection,
+    knowledge_engine: AsyncEngine,
+    make_settings: Callable[..., Settings],
+) -> None:
+    question = KnowledgeCase("drying", "How do I dry a wool sweater?", frozenset({DRYING}))
+    chunks = {
+        setting.version: chunk_library(LIBRARY, setting) for setting in eval_run.CHUNK_SETTINGS
+    }
+    inputs = eval_run.Inputs(catalog=[], knowledge=[question], pairs=[], captures={}, chunks=chunks)
+
+    def fail_the_library(request: httpx.Request) -> httpx.Response:
+        # The library's chunks start with their title, and the seed's items with their name.
+        if json.loads(request.content)["input"][0].startswith("Title: "):
+            return UPSTREAM_DOWN
+        return embed_each_text(request)
+
+    meter = eval_run.Meter(1)
+    with respx.mock:
+        respx.post(EMBEDDINGS_URL).mock(side_effect=fail_the_library)
+        results, lines = await run_the_phases(
+            db_connection, knowledge_engine, make_settings(), inputs, meter
+        )
+
+    assert results is not None
+    assert results.stopped == "provider_error"
+    # The question was embedded, and no setting was searched.
+    assert [(run.case, run.embedding_error, run.settings) for run in results.knowledge] == [
+        ("drying", None, {})
+    ]
+    assert results.duplicates is None
+    assert meter.spend["library"].requests == 1
+    assert lines[-1].startswith("A request failed, so the run stopped: provider_error")
+
+
+CAPTURED_BOOK = {
+    "label": "Book",
+    "iou": 0.8,
+    "box_2d": [100, 100, 400, 300],
+    "name": "Hardcover novel",
+    "description": "A hardcover novel with a blue jacket.",
+    "long_description": None,
+    "category": "paper",
+    "tags": ["book", "novel"],
+    "color": "blue",
+    "material": "paper",
+}
+
+
+@pytest.fixture
+def eval_dir(tmp_path: Path) -> Path:
+    """The inputs of a run: a case of each kind, and the capture of the photo that the pair
+    names."""
+    capture_document = {
+        "model": "google/gemini-3.5-flash-lite",
+        "prompt_hash": "0" * 64,
+        # The lamp matches no golden label.
+        "items": [
+            CAPTURED_BOOK,
+            CAPTURED_BOOK | {"label": None, "iou": None, "name": "Desk lamp", "category": "home"},
+        ],
+    }
+    files = {
+        "cases/catalog.json": {"cases": [KINDLE_CASE]},
+        "cases/knowledge.json": {"cases": [DRYING_CASE]},
+        "cases/duplicates.json": {"pairs": [BOOK_PAIR]},
+        f"captures/{BOOK_PAIR['photo']}.json": capture_document,
+    }
+    for name, document in files.items():
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(document))
+    return tmp_path
+
+
+def run_main(eval_dir: Path, settings: Settings, *args: str) -> int:
+    return eval_run.main(list(args), settings=settings, eval_dir=eval_dir, library_dir=LIBRARY)
+
+
+def test_a_run_goes_through_every_phase_and_writes_the_results(
+    eval_dir: Path,
+    make_settings: Callable[..., Settings],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # The throwaway database's password, which the test can then look for
+    password = secrets.token_hex(16)
+    monkeypatch.setattr(database, "secrets", SimpleNamespace(token_hex=lambda _: password))
+    with respx.mock:
+        respx.post(OPENROUTER_URL).mock(return_value=analysis(names=["Kindle"]))
+        respx.post(EMBEDDINGS_URL).mock(side_effect=partial(embed_each_text, usage=EMBEDDING_USAGE))
+        code = run_main(eval_dir, make_settings(), "--max-cost-usd", "1")
+
+    assert code == 0
+    (folder,) = (eval_dir / "results").iterdir()
+    results = json.loads((folder / "metrics.json").read_text())
+    assert folder.name.endswith(f"-{results['hash'][:12]}")
+    assert results["stopped"] is None
+    [kindle] = results["catalog"]["cases"]
+    assert list(kindle["configurations"]) == ["full_text", "vector", "fused", "hybrid"]
+    # The analysis names the Kindle, so the hybrid search finds it first.
+    assert kindle["configurations"]["hybrid"]["returned"][0] == KINDLE
+    assert results["knowledge"]["chunks"] == {"v1-500-50": 6, "v1-1500-150": 6}
+    [drying] = results["knowledge"]["cases"]
+    assert list(drying["settings"]) == ["v1-500-50", "v1-1500-150"]
+    duplicates = results["duplicates"]
+    assert (duplicates["items"], duplicates["with_seed_item"], duplicates["unmatched"]) == (1, 1, 1)
+    assert [row["threshold"] for row in duplicates["thresholds"]] == list(eval_run.THRESHOLDS)
+    # One analysis, and an embedding request each for the seed, the query, the question, the
+    # library at each setting, and the captured items
+    assert results["cost"]["query_analysis"]["requests"] == 1
+    assert results["spent_usd"] == pytest.approx(USAGE["cost"] + 6 * EMBEDDING_USAGE["cost"])
+    summary = (folder / "summary.md").read_text()
+    for heading in ("## Catalog search", "## Knowledge base", "## Duplicate check", "## Cost"):
+        assert heading in summary
+    # Neither the key, nor the seed account's token, nor the database's password
+    output = capsys.readouterr()
+    for secret in (TEST_API_KEY, "saccus_", password):
+        assert secret not in output.out + output.err
+
+
+def test_the_commands_need_the_key(tmp_path: Path, make_settings: Callable[..., Settings]) -> None:
+    settings = make_settings(openrouter_api_key=None)
+
+    with respx.mock:
+        assert capture.main([], settings=settings, eval_dir=tmp_path, recognition_dir=tmp_path) == 1
+        assert eval_run.main([], settings=settings, eval_dir=tmp_path, library_dir=LIBRARY) == 1
+
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("cap", ["0", "-1", "nan", "inf"])
+def test_the_run_rejects_a_cap_that_is_not_a_positive_number(
+    eval_dir: Path, make_settings: Callable[..., Settings], cap: str
+) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        run_main(eval_dir, make_settings(), "--max-cost-usd", cap)
+
+    assert exit_info.value.code == 2
+
+
+def test_the_run_needs_a_capture_of_each_photo_that_a_pair_names(
+    eval_dir: Path, make_settings: Callable[..., Settings], capsys: pytest.CaptureFixture[str]
+) -> None:
+    (eval_dir / "captures" / f"{BOOK_PAIR['photo']}.json").unlink()
+
+    assert run_main(eval_dir, make_settings()) == 1
+
+    assert f"No capture of {BOOK_PAIR['photo']}." in capsys.readouterr().err
+    assert not (eval_dir / "results").exists()
+
+
+def test_the_run_needs_each_expected_section_in_the_library(
+    eval_dir: Path, make_settings: Callable[..., Settings], capsys: pytest.CaptureFixture[str]
+) -> None:
+    ironing = DRYING_CASE | {"expected": [{"document": "wool-care.md", "section": "Ironing wool"}]}
+    (eval_dir / "cases" / "knowledge.json").write_text(json.dumps({"cases": [ironing]}))
+
+    assert run_main(eval_dir, make_settings()) == 1
+
+    error = capsys.readouterr().err
+    assert "drying expects Ironing wool of wool-care.md, which the library lacks." in error

@@ -322,12 +322,13 @@ The eval lives in `backend/evals/search/`, next to the Stage 2 eval.
 - **Database:** each run starts a throwaway Postgres with testcontainers, from the image in `compose.yaml`, and migrates it. It loads the seed into a new account and ingests the library once per chunk setting. The development database is never touched.
 - **Cases,** in `cases/`:
   - `catalog.json`: about 30 queries with their expected seed item IDs, in four classes: 8 name queries with partial names and typos, 8 listing and filter queries, 8 descriptive queries and 6 similarity queries. A case can list acceptable IDs, which count as neither missed nor irrelevant, such as the navy blazer (11) for "all my blue clothing".
-  - `knowledge.json`: about 20 questions, each with its expected document and section.
-  - `duplicates.json`: the golden labels of the two Stage 2 photos that show a seed item, about 29, each with that item's ID. Labels with an uncertain match are left out of the scores. Every other captured item has no duplicate in the seed, and many of them are near misses, such as the black mini backpack against the black laptop backpack (27).
+  - `knowledge.json`: about 20 questions, each with the sections that answer it, by document and section path. A chunk of any of them counts.
+  - `duplicates.json`: the golden labels of the two Stage 2 photos that show a seed item, about 29, each with that item's ID. Labels with an uncertain match are left out of the scores. A captured item that matches any other golden label has no duplicate in the seed, and many of them are near misses, such as the black mini backpack against the black laptop backpack (27). A captured item that matches no golden label is left out too, because nothing says which item it shows.
   - Step 2 writes the catalog and duplicate cases before any search code exists, and a test checks every ID against the seed. Step 10 adds the knowledge-base cases with the library.
 - **Captures:** `uv run python -m evals.search.capture` runs production recognition once on both Stage 2 photos, for about $0.05, and only with the author's approval. Its output is committed as `captures/<photo>.json`.
   - The Stage 2 `match()` pairs each captured item with a golden label by its box, so the pairs need no labeling by hand.
   - The Stage 2 results cannot serve instead, because they hold no tags, color or material.
+  - A failed call writes nothing for its photo, and a run starts only when each photo that a pair names has its capture.
 - **Configurations:**
   - Catalog: full text only, vector only, both fused without the analysis, and the whole hybrid search.
   - Knowledge base: full text only, vector only and the store's hybrid search, at each chunk setting.
@@ -335,10 +336,11 @@ The eval lives in `backend/evals/search/`, next to the Stage 2 eval.
 - **Metrics:**
   - Catalog: recall@5 and MRR@10 per class and configuration. Listing queries also get precision and recall over the whole result list, because the hybrid search lists every match.
   - Per case: the returned, missed and irrelevant IDs, so that each failure can be read.
-  - Knowledge base: recall@5 and MRR@5 of the expected section, per configuration.
+  - Knowledge base: recall@5 and MRR@5 of an expected section, per chunk setting and configuration.
   - Duplicates: precision and recall at each threshold. An item counts as found when its seed item is among its candidates, and every other candidate is a false positive.
   - Latency per configuration, and tokens and cost per run.
-- **Budget:** a run stops when its reported cost passes `--max-cost`, which defaults to $0.05.
+- **Budget:** each call first checks the spend against `--max-cost-usd`, which defaults to $0.05. Once the spend reaches it, the run makes no further calls and writes what it has.
+- **Failures:** a failed analysis, or a failed embedding of a query or a question, is recorded with its case, and the searches go on without it, as in `POST /api/search`. A failed request for the seed, the library or the captured items stops the run. It writes what it has, unless the seed failed.
 - **Results:** `results/<date>-<hash>/`, as in Stage 2, with the metrics, the per-case results and a short summary.
 - **Rules:**
   - `uv run python -m evals.search.run` and the capture command spend OpenRouter credits, so only the author starts them, as with the Stage 2 commands. `backend/AGENTS.md` says so.

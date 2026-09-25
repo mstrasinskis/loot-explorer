@@ -168,6 +168,30 @@ uv run python -m evals.recognition.judge evals/recognition/results/<folder>
 
 The plan defines the metrics and the judge's questions.
 
+## Search eval
+
+The [Stage 4](../docs/plans/stage-4-search.md#49-evaluation) eval measures the catalog search, the knowledge base and the duplicate check on the seed catalog. Both of its commands use the key in `.env` and spend credits. Until the author's review adds the library and its questions, the eval cannot start.
+
+First, the capture round recognizes each of the two Stage 2 photos once with `RECOGNITION_MODEL`, for about $0.05. It writes `evals/search/captures/<photo>.json`: the recognized items, each with the golden label that its box matches. Commit the captures. A failed call writes nothing for its photo.
+
+```bash
+uv run python -m evals.search.capture
+```
+
+Then the eval runs on a throwaway Postgres from the image in `compose.yaml`, so it needs Docker, like the tests, and never touches the development database. It loads the seed into a new account and runs three phases.
+
+```bash
+uv run python -m evals.search.run --max-cost-usd 0.05
+```
+
+- The catalog phase searches each query in `evals/search/cases/catalog.json` four ways: full text, vector, both fused, and the whole hybrid search with the analysis.
+- The knowledge phase ingests the library at two chunk settings, 500 characters with 50 of overlap and 1500 with 150, and searches each question in `cases/knowledge.json` by full text, by vector and with the store's hybrid search.
+- The duplicate phase checks the captured items against the seed, at thresholds from 0.50 to 0.95.
+- Each call first checks the spend. Once it reaches `--max-cost-usd`, $0.05 by default, the run makes no further calls and writes what it has.
+- A failed analysis or query embedding is recorded with its case, and the searches go on without it. Any other failed request stops the run.
+- The console shows counts, latency and cost, never the model output.
+- The results go to `evals/search/results/<date>-<hash>/`, where the hash is that of the configuration: the models, the analysis prompt, the template, the search constants and the inputs. `summary.md` holds the tables, and `metrics.json` every case with its results. Commit both. The eval never overwrites a results folder.
+
 ## Tests and checks
 
 ```bash

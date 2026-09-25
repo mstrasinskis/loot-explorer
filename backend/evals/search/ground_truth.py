@@ -1,5 +1,5 @@
-"""Ground truth for the search eval: the expected items of each catalog query, and the seed item
-that each duplicate label shows.
+"""Ground truth for the search eval: the expected items of each catalog query, the sections that
+answer each knowledge-base question, and the seed item that each duplicate label shows.
 
 Items are named by their IDs in seed/items.json, which never change.
 """
@@ -23,6 +23,14 @@ class CatalogCase:
     expected: frozenset[str]
     # Items that count as neither missed nor irrelevant, such as the navy blazer for blue clothing
     acceptable: frozenset[str]
+
+
+@dataclass(frozen=True)
+class KnowledgeCase:
+    id: str
+    question: str
+    # (document path, section path) pairs. A chunk of any of them answers the question.
+    expected: frozenset[tuple[str, str]]
 
 
 @dataclass(frozen=True)
@@ -61,6 +69,29 @@ def load_catalog_cases(path: Path) -> list[CatalogCase]:
         cases.append(
             CatalogCase(case_id, case["class"], query, frozenset(expected), frozenset(acceptable))
         )
+    return cases
+
+
+def load_knowledge_cases(path: Path) -> list[KnowledgeCase]:
+    """Read the knowledge-base questions.
+
+    Raises ValueError on a repeated case ID, an empty question, a case that expects no section,
+    or a section listed twice.
+    """
+    cases: list[KnowledgeCase] = []
+    for case in json.loads(path.read_text(encoding="utf-8"))["cases"]:
+        case_id = case["id"]
+        question = case["question"]
+        expected = [(section["document"], section["section"]) for section in case["expected"]]
+        if any(c.id == case_id for c in cases):
+            raise ValueError(f"{path.name}: the case ID {case_id} is repeated.")
+        if not isinstance(question, str) or not question.strip():
+            raise ValueError(f"{path.name}: {case_id} has an empty question.")
+        if not expected:
+            raise ValueError(f"{path.name}: {case_id} expects no section.")
+        if len(set(expected)) < len(expected):
+            raise ValueError(f"{path.name}: {case_id} lists a section twice.")
+        cases.append(KnowledgeCase(case_id, question, frozenset(expected)))
     return cases
 
 

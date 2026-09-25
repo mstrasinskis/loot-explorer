@@ -120,7 +120,13 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `seed/`: the seed catalog, synthetic items and a few photos for a demo account and the evals. Its README holds the format and the rules. Never change an existing item ID, because the evals refer to them. `tests/test_seed_data.py` checks the data.
 - `app/seed.py`: the command `uv run python -m app.seed`. `load_seed()` creates an account, loads the seed into it through the service functions of the item API, and embeds the items. Without a key, or when the request fails, it says so on stderr, and the backfill embeds them later. The token goes only to stdout. `tests/test_seed.py` loads the seed into the test database.
 - `evals/recognition/`: the Stage 2 recognition eval. `images/` and `cases/` hold the photos and their ground truth, golden descriptions included, `scoring.py` the matching and the metrics, `run.py` the command, and `judge.py` the description judge. `results/` holds the committed results of the author's runs. `tests/test_eval_recognition.py` and `tests/test_eval_judge.py` test them offline.
-- `evals/search/`: the Stage 4 search eval. `cases/` holds the catalog queries and the duplicate pairs, which name seed items by ID, and `ground_truth.py` reads them. `tests/test_eval_search.py` checks them against the seed and the Stage 2 labels.
+- `evals/search/`: the Stage 4 search eval.
+  - `cases/` holds the catalog queries and the duplicate pairs, which name seed items by ID, and `ground_truth.py` reads them. The knowledge-base questions, which name sections of `knowledge/`, join them after the author's review of the library.
+  - `capture.py`: the capture round, which recognizes the Stage 2 photos with `RECOGNITION_MODEL`. `captures/` holds its output, each captured item with the golden label that its box matches.
+  - `database.py`: the throwaway Postgres that each run starts from the image in `compose.yaml`, and its migration. The eval imports nothing from `tests/`.
+  - `scoring.py`: the metrics, and the records of the runs.
+  - `run.py`: the command. It meters each call against `--max-cost-usd`, runs the phases, and writes `results/<date>-<hash>/`.
+  - `tests/test_eval_search.py` checks the cases against the seed and the Stage 2 labels, and tests the harness offline: the metrics, the capture round, each phase on the test database, and a whole run.
 
 ## Rules
 
@@ -163,4 +169,5 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - LangSmith tracing stays off.
 - **Recognition eval:** never run `python -m evals.recognition.run` or `python -m evals.recognition.judge`. Both spend OpenRouter credits, and only the author starts them. Never edit their results.
   - Import deepeval only in `judge.py`, after the lines that turn off its `.env` loading and telemetry. Without them, it copies `.env`, key included, into the environment. Its pytest plugin stays off in `pyproject.toml`.
+- **Search eval:** never run `python -m evals.search.run` or `python -m evals.search.capture`. Both spend OpenRouter credits, and only the author starts them. Never edit their results or the captures.
 - **Naming:** snake_case for modules, functions and variables, PascalCase for classes, SCREAMING_SNAKE_CASE for module-level constants.
