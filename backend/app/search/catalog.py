@@ -5,8 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import ColumnElement, Float, Select, Text, cast, func, select
-from sqlalchemy.dialects.postgresql import TSQUERY
+from sqlalchemy import ColumnElement, Float, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Item, ItemEmbedding
@@ -124,10 +123,9 @@ async def search_catalog(
 
     rankings = []
     if full_text and words.strip():
-        # An item needs only some of the words.
-        tsquery = cast(
-            func.replace(cast(func.plainto_tsquery("english", words), Text), "&", "|"), TSQUERY
-        )
+        # An item needs every word. The Stage 4 eval chose that over any of the words, as section
+        # 4.9 of its plan records.
+        tsquery = func.plainto_tsquery("english", words)
         matching = await session.execute(
             select(Item.id, Item.name)
             .where(*filters, Item.search_tsv.bool_op("@@")(tsquery))

@@ -102,13 +102,16 @@ async def test_a_name_matches_despite_a_typo(session: AsyncSession, account: uui
 async def test_name_matches_come_first_best_first(
     session: AsyncSession, account: uuid.UUID
 ) -> None:
-    kindle = await add(session, account, "Kindle Paperwhite")
-    macbook = await add(session, account, "MacBook Air 13-inch")
-    lamp = await add(session, account, "Book light", description="A clip-on light for reading")
+    kindle = await add(session, account, "Kindle Paperwhite", direction(0, 1))
+    macbook = await add(session, account, "MacBook Air 13-inch", direction(0, 1))
+    lamp = await add(session, account, "Book light", direction(1, 0))
 
-    found = await search(session, account, names=["kindel", "macbook"], text="reading light")
+    found = await search(
+        session, account, direction(1, 0), names=["kindel", "macbook"], text="reading light"
+    )
 
-    # Only the full text finds the lamp. MacBook matches its name exactly, and Kindle with a typo.
+    # The vector channel ranks the lamp first. MacBook matches its name exactly, and Kindle with
+    # a typo.
     assert found == [macbook, kindle, lamp]
 
 
@@ -139,13 +142,12 @@ async def test_names_alone_return_only_their_matches(
     ]
 
 
-async def test_the_full_text_needs_only_some_of_the_words(
-    session: AsyncSession, account: uuid.UUID
-) -> None:
+async def test_the_full_text_needs_every_word(session: AsyncSession, account: uuid.UUID) -> None:
     umbrella = await add(session, account, "Umbrella", description="Keeps the rain off")
-    await add(session, account, "Garden hose", description="For watering the beds")
+    await add(session, account, "Rain boots")
 
-    assert await search(session, account, text="stay dry in the rain") == [umbrella]
+    # The English configuration ignores "an", "for" and "the".
+    assert await search(session, account, text="an umbrella for the rain") == [umbrella]
 
 
 async def test_the_full_text_ranks_a_word_in_the_name_above_one_elsewhere(
@@ -314,15 +316,15 @@ async def test_a_container_that_is_not_found_joins_the_text(
     session: AsyncSession, account: uuid.UUID
 ) -> None:
     # Not a container, so the search never lists what it holds.
-    bag = await add(session, account, "Tote bag")
+    bag = await add(session, account, "Tote bag", material="canvas")
     await add(session, account, "Umbrella", storedIn=str(bag))
 
     result = await search_catalog(
-        session, account, catalog_query(container="tote bag", text="spare"), None
+        session, account, catalog_query(container="tote bag", text="canvas"), None
     )
 
     assert result.item_ids == [bag]
-    assert result.query == catalog_query(text="spare tote bag")
+    assert result.query == catalog_query(text="canvas tote bag")
 
 
 async def test_similar_to_ranks_by_the_items_embedding_without_the_item(
@@ -355,7 +357,9 @@ async def test_similar_to_an_item_without_an_entry_keeps_the_querys_embedding(
 async def test_similar_to_an_item_that_is_not_found_joins_the_text(
     session: AsyncSession, account: uuid.UUID
 ) -> None:
-    gloves = await add(session, account, "Winter gloves", material="wool")
+    gloves = await add(
+        session, account, "Winter gloves", material="wool", description="From a set with a scarf"
+    )
 
     result = await search_catalog(
         session, account, catalog_query(similar_to="wool scarf"), direction(1, 0)
@@ -400,7 +404,10 @@ async def test_another_accounts_items_never_appear(
     found = await search(session, account, direction(0, 1), names=["kindle"], text="kindle")
     assert found == [mine]
     assert await search(session, account, categories=["electronics"]) == [mine]
-    result = await search_catalog(session, account, catalog_query(container="kindle box"), None)
+    # Found in the other account, the box would hold none of this account's items.
+    result = await search_catalog(
+        session, account, catalog_query(container="kindle box"), direction(0, 1)
+    )
     assert (result.item_ids, result.query.container) == ([mine], None)
     # Found in the other account, the jacket's embedding would rank the Kindle.
     result = await search_catalog(session, account, catalog_query(similar_to="denim jacket"), None)

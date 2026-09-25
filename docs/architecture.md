@@ -128,7 +128,9 @@ On 2026-09-25, seven real searches took 1.4 to 2.2 seconds each, mostly for the 
 
 - **Filters:** the categories, the colors and the container narrow every channel. The container resolves to the account's container item whose color and name match it best, with a name score of at least 0.5. A name that resolves to nothing is dropped, and its words join the full-text query.
 - **Name:** `word_similarity()` from pg_trgm, between each of the names and the item's name. It tolerates typos and partial names: "kindel" scores 0.57 against "Kindle Paperwhite".
-- **Full text:** `plainto_tsquery('english', …)` over the names and the text, with its AND turned into OR, so that an item needs only some of the words. `ts_rank_cd()` over `items.search_tsv` ranks the top 20. The column weights the name highest, then the description and the tags, then the long description, the category, the color and the material.
+- **Full text:** `plainto_tsquery('english', …)` over the names and the text, so that an item needs every word, apart from stop words. `ts_rank_cd()` over `items.search_tsv` ranks the top 20. The column weights the name highest, then the description and the tags, then the long description, the category, the color and the material.
+  - With only some of the words, the eval's rain query ranked a backpack and a tent above a trench coat, because their long descriptions share more of its words.
+  - With every word, it changes none of the eval's scores. It stays for exact words, which the eval's queries do not test, and for the hybrid search that the course asks for.
 - **Vector:** the cosine distance between the query's embedding and the item embeddings, top 20. `similarTo` resolves like the container, but among all the account's items, so that "my white USB-C cable" picks the white one of two cables. The item that it resolves to leaves the results, and its stored embedding replaces the query's.
 
 ### Ranking
@@ -307,7 +309,7 @@ These come from the [Stage 4 plan](plans/stage-4-search.md#known-limits) and [de
 
 - **Optimistic scores:** the same 30 queries tune the search and score it. A held-out split would leave too few queries per class, so it needs more queries first.
 - **Wrong filters:** a filter from the analysis, such as `blue` for a navy item, hides every item that it does not match. The listing queries measure how often that happens.
-- **Padding:** a query with text fills its 10 results from the vector channel, which ranks items at any distance, even after its name matches. A cutoff 0.1 below the best similarity raised the eval's listing precision from 82% to 96% with the same recall, but 0.05 already cost recall, so the cutoff waits for more queries.
+- **Padding:** a query with text fills its 10 results from the vector channel, which ranks items at any distance, even after its name matches. A cutoff 0.1 below the best similarity raised the eval's listing precision from 82% to 96%, but cost the descriptive queries some recall, so the cutoff waits for more queries.
 - **Containers are one level deep:** "what is in my wardrobe" lists the suitcase in it, but not the travel adapter in the suitcase. A recursive query could follow the nesting.
 - **Ambiguous names:** a container or `similarTo` name takes the best name match, without asking. The Stage 5 assistant can ask instead.
 - **Two model calls per search:** each search pays for an analysis and an embedding, and waits for the slower of the two. The Stage 5 assistant fills `CatalogQuery` itself, so its searches need no analysis.
@@ -321,7 +323,7 @@ These come from the [Stage 4 plan](plans/stage-4-search.md#known-limits) and [de
 
 ### Knowledge base
 
-- The full-text side needs every word of the question. If the eval shows that it rarely matches, a small `VectorStore` of our own over the same table replaces `PGVectorStore`, as ADR-0007 allows, and matches some of the words, as the catalog search does.
+- The full-text side needs every word of the question. If the eval shows that it rarely matches, a small `VectorStore` of our own over the same table replaces `PGVectorStore`, as ADR-0007 allows, and matches some of the words.
 - The advice is written by a model, and is only as good as the author's review of it.
 
 ### Duplicate check

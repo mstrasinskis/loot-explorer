@@ -201,7 +201,7 @@ The foreign key includes the account, so an entry cannot point into another acco
     - Step 12 added the color. By name alone, "white USB-C cable" matched the black braided cable better than the white one.
     - A container name that resolves to nothing is dropped, and its words join the full-text query.
   - **Name:** `word_similarity()` from `pg_trgm` between each of the query's names and the item name, taking the best. It tolerates typos and partial names: "kindel" scores 0.57 against "Kindle Paperwhite", and "macbook" 1.0 against "MacBook Air 13-inch".
-  - **Full text:** `plainto_tsquery('english', …)` over the names and the text, with its `&` operators turned into `|`, so that an item needs only some of the words. `ts_rank_cd` over `search_tsv` ranks the matches, top 20.
+  - **Full text:** `plainto_tsquery('english', …)` over the names and the text, so that an item needs every word. `ts_rank_cd` over `search_tsv` ranks the matches, top 20. Until step 12, an item needed only some of the words (4.9).
   - **Vector:** cosine distance between the query embedding and the item embeddings, top 20.
     - The query embedding comes from the raw query. It is requested in parallel with the analysis, so a search waits for the slower of the two calls.
     - `similarTo` resolves by name like a container, among all items. The item's stored embedding then replaces the query embedding, and the item itself leaves the results. If the item has no embedding yet, the raw query's embedding stays.
@@ -350,13 +350,18 @@ The eval lives in `backend/evals/search/`, next to the Stage 2 eval.
   - `uv run python -m evals.search.run` and the capture command spend OpenRouter credits, so only the author starts them, as with the Stage 2 commands. `backend/AGENTS.md` says so.
   - `tests/test_eval_search.py` tests the harness offline, with respx and fake embeddings.
 - **Outcome:** step 12 records for each channel whether it earned its place, and removes a channel that adds nothing.
-  - **Tuning:** on 2026-09-25, a throwaway bench, not committed, scored variants of the hybrid search on the catalog cases with the eval's scoring. It analyzed each query three times with each prompt and cached every call, so the variants themselves cost nothing.
-    - Resolving a container or `similarTo` by color and name raised recall@5 of the similarity queries from 72% to 89%, and of all queries from 87.5% to 90.8% (4.4).
-    - Returning only the name matches of a query of names alone cut the irrelevant items among the first five results of a non-listing query from 2.36 to 1.36 on average, and the results of a name query from 7.2 items to 1.5. Recall and MRR stayed the same (4.4).
+  - **Bench:** on 2026-09-25, a throwaway bench, not committed, scored variants of the hybrid search on the catalog cases with the eval's scoring. It analyzed each query three times with each prompt and cached every call, so the variants themselves cost nothing. The numbers below compare each variant with the search as committed.
+  - **Catalog channels:**
+    - Name: without it, recall@5 stays the same, but MRR@10 of the name queries falls from 0.96 to 0.92. A name query then returns 7.2 items instead of 1.5, and the irrelevant items among the first five results of a non-listing query rise from 1.27 to 2.27 on average, because the rule for names alone needs the name matches. The channel stays.
+    - Full text: with only some of the words, it ranked the laptop backpack and the tent above the trench coat for "something to keep me dry in the rain", because their long descriptions share more of its words. Recall@5 of all queries was 90.8%, against 91.7% without the channel. With every word, it scores the same as no channel. The rule above would remove it. The author kept it on 2026-09-25, with every word, for exact words, which the 30 queries do not test, and for the hybrid search that the course asks for (4.4).
+    - Vector: without it, recall@5 falls from 91.7% to 58.6%, for the descriptive queries from 81% to 32%, and for the similarity queries to 0. The channel stays.
+  - **Tuning:**
+    - Resolving a container or `similarTo` by color and name raised recall@5 of the similarity queries from 72% to 89%, and of all queries from 88.3% to 91.7% (4.4).
+    - Returning only the name matches of a query of names alone cut the irrelevant items among the first five results of a non-listing query from 2.27 to 1.27 on average, and the results of a name query from 7.2 items to 1.5. Recall and MRR stayed the same (4.4).
     - k from 1 to 100 changed nothing, nor did either depth from 10 to 40, or a name threshold from 0.5 to 0.7. At 0.3 and 0.4, wrong name matches got in. The constants therefore stay.
     - A vector depth of 5 raised the listing precision from 82% to 89%, with no loss of recall. It would also cut a descriptive query to five results from that channel, which no metric measures, so the depth stays at 20.
-    - A cutoff 0.1 below the best vector similarity raised the listing precision to 96%, and cut the irrelevant items among the first five to 0.50, with the same recall. At 0.05, recall@5 fell by 6 points. That margin is too thin to set on the same 30 queries that score it, so the cutoff is left as a possible improvement.
-    - Three variants of the analysis prompt's field descriptions raised the descriptive queries' recall@5 from 78% to as much as 89%. Each cost the name or the listing queries 8 points and added irrelevant results, so the prompt stays.
+    - A cutoff 0.1 below the best vector similarity raised the listing precision to 96%, and cut the irrelevant items among the first five to 0.35, but cost the descriptive queries 3 points of recall@5. At 0.05, recall@5 of all queries fell by 10 points. A cutoff needs more queries than the 30 that score it, so it is left as a possible improvement.
+    - Three variants of the analysis prompt's field descriptions raised the descriptive queries' recall@5 from 81% to as much as 94%. Each cost the name or the listing queries 8 points and added irrelevant results, so the prompt stays.
 
 ## 4.10 Backend tests
 
