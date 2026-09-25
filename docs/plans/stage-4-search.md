@@ -216,6 +216,11 @@ The foreign key includes the account, so an entry cannot point into another acco
   - A `VectorStore` searches by a string or a vector, not by a `CatalogQuery`. Its callers, the search route, the Stage 5 tool and the eval, need nothing else from that interface.
 
   The eval calls the same function with some channels switched off.
+- **Real search,** on 2026-09-25, in step 7: a throwaway script seeded a throwaway database with real embeddings and sent seven of the catalog cases through `POST /api/search`, for $0.0014 in all, with the seed's embeddings. It was not committed. It found:
+  - that the analysis set the fields that each query needs: names for "Where is my Kindle?", "kindel paperwhite" and "macbok", `clothing` and `blue` for "All my blue clothing", the container for "What's in my toolbox?", `similarTo` for the cargo pants, and only `text` for "something to keep me dry in the rain"
+  - every expected item among the results. The name cases found their item first, and the two listing cases returned exactly their expected items.
+  - that a query with a name match still fills its 10 results from the vector channel, which ranks items at any distance. The eval's irrelevant results show what that costs.
+  - that a search takes 1.4 to 2.2 seconds, mostly the analysis, and costs about $0.0002. The analysis takes about 720 prompt and 35 completion tokens.
 
 ## 4.5 Knowledge base
 
