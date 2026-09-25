@@ -48,6 +48,9 @@ async def current_account(
     account = await find_account(session, credentials.credentials)
     if account is None:
         raise ApiError("unauthorized", "The account token is not valid.")
+    # Ends the lookup's transaction, so that a route can wait for a model without holding a
+    # database connection (ADR-0007). The account stays readable after the commit.
+    await session.commit()
     return account
 
 

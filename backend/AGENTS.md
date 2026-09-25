@@ -42,7 +42,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `app/responses.py`: `AsciiJSONResponse`, JSON with every non-ASCII character escaped.
 - `app/errors.py`: `ApiError`, the error codes with their HTTP statuses, the error body, and `error_responses()`, which documents the codes a route returns in its OpenAPI entry.
 - `app/schemas.py`: `ApiModel`, the base of the API models, with camelCase JSON keys, and `StrictApiModel`, its strict variant for request bodies. Also the shared models `Usage` and `VolumeEstimate`, and `unix_ms()`, because the API's times are Unix milliseconds.
-- `app/dependencies.py`: `require_client_header`, the `X-Requested-With` check, and `current_account` with its `CurrentAccount` annotation, the account whose `Authorization: Bearer` token the request carries. `bearer_token` declares the scheme in `openapi.json`. `usage_recorder`, with its `UsageRecorder` annotation, records what the provider billed for a request of the account. A record that cannot be written adds `usage_record_error` to the request log line, and the request still succeeds.
+- `app/dependencies.py`: `require_client_header`, the `X-Requested-With` check, and `current_account` with its `CurrentAccount` annotation, the account whose `Authorization: Bearer` token the request carries. It commits its lookup, so that a route starts with no transaction open. `bearer_token` declares the scheme in `openapi.json`. `usage_recorder`, with its `UsageRecorder` annotation, records what the provider billed for a request of the account. A record that cannot be written adds `usage_record_error` to the request log line, and the request still succeeds.
 - `app/uploads.py`: `ImageUpload`, the multipart parameter of an image, `read_image()`, the checks that every image upload gets, and `detect_image_type()`, which reads an upload's magic bytes.
 - `app/openapi_export.py`: writes `openapi.json`, the committed API contract that the frontend generates its types from.
 - `app/config.py`: `Settings`, read from the environment and `backend/.env`.
@@ -94,7 +94,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `embeddings_route` mocks the embeddings for `api`, whose saves embed each item, with a vector for each text and no usage. A test can mock other answers. Any request that nothing mocks fails.
   - `client` and `without_accounts()` let requests in without a token and record no usage, for the routes that store nothing else, so their tests need no database.
   - `knowledge_engine` is the engine for the knowledge-base store. It empties `knowledge_chunks` after the test, because the store's commits escape `db_connection`'s rollback.
-- `tests/test_accounts.py`: accounts, the token check on every route, and the log filter.
+- `tests/test_accounts.py`: accounts, the token check on every route, no transaction open during a model call, and the log filter.
 - `tests/test_items.py`: the item routes, with validation, normalization, and isolation between accounts.
 - `tests/test_photos.py`: the photo routes, with the files on disk, the upload checks, and failed writes and commits.
 - `tests/test_usage.py`: the records that recognition writes, the totals of `GET /api/usage`, and a record that cannot be written.
@@ -156,6 +156,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - A model change needs a migration in the same commit. Review what `--autogenerate` writes. `tests/test_db.py` runs `alembic check`, which fails while a model has no migration.
   - Alembic cannot autogenerate a change to a generated column's expression, and only warns about one. `tests/test_db.py` turns the warning into a failure. The model writes the expression as Postgres prints it back, casts included, because the check compares the two texts.
   - Async sessions cannot lazy-load. Load what a query needs explicitly.
+  - No transaction stays open during a model call, because it keeps a pooled connection busy for the whole call ([ADR-0007](../docs/adr/0007-postgres-pgvector.md)). A query before a model call needs a commit after it.
 - **Adding an item field** follows the checklist in `../frontend/AGENTS.md`, and on this side:
   1. `Item` in `app/models.py`, and a migration
   2. `ItemFields` in `app/catalog/schemas.py`, and `DetectedFields` if the field is AI-detected. The column must have the field's name, because `save_item()` maps the fields to the columns by name.
