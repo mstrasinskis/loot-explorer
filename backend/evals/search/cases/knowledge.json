@@ -1,0 +1,240 @@
+{
+  "cases": [
+    {
+      "id": "bleach-triangle",
+      "question": "What does a triangle with two diagonal lines on a clothing label mean?",
+      "expected": [
+        {
+          "document": "care-label-symbols.md",
+          "section": "Bleaching symbols: the triangle"
+        }
+      ]
+    },
+    {
+      "id": "drying-a-jumper",
+      "question": "How do I dry a wool jumper so it doesn't stretch?",
+      "expected": [
+        {
+          "document": "wool-knitwear-care.md",
+          "section": "Drying and reshaping wool knitwear"
+        }
+      ]
+    },
+    {
+      "id": "moth-larvae",
+      "question": "How do I kill moth larvae in my wool clothes?",
+      "expected": [
+        {
+          "document": "wool-knitwear-care.md",
+          "section": "Getting rid of clothes moths in wool"
+        },
+        {
+          "document": "moths-and-household-pests.md",
+          "section": "Treating clothes moths and carpet beetles in textiles"
+        }
+      ]
+    },
+    {
+      "id": "freezing-jeans",
+      "question": "Does putting jeans in the freezer clean them?",
+      "expected": [
+        {
+          "document": "cotton-and-denim-care.md",
+          "section": "Washing jeans without fading them"
+        }
+      ]
+    },
+    {
+      "id": "gray-white-t-shirts",
+      "question": "My white T-shirts have turned gray",
+      "expected": [
+        {
+          "document": "cotton-and-denim-care.md",
+          "section": "Keeping white cotton white"
+        }
+      ]
+    },
+    {
+      "id": "raincoat-wet-inside",
+      "question": "Why does my raincoat feel wet inside even though it isn't leaking?",
+      "expected": [
+        {
+          "document": "waterproof-outerwear-care.md",
+          "section": "Waterproof, water-resistant and water-repellent outerwear"
+        }
+      ]
+    },
+    {
+      "id": "rewax-a-jacket",
+      "question": "rewax a waxed cotton jacket",
+      "expected": [
+        {
+          "document": "waterproof-outerwear-care.md",
+          "section": "Caring for trench coats and waxed cotton jackets"
+        }
+      ]
+    },
+    {
+      "id": "road-salt-on-boots",
+      "question": "white road salt marks on leather boots",
+      "expected": [
+        {
+          "document": "leather-shoe-care.md",
+          "section": "Removing winter salt stains from leather shoes"
+        }
+      ]
+    },
+    {
+      "id": "resoling-boots",
+      "question": "Is it worth getting my old boots resoled?",
+      "expected": [
+        {
+          "document": "leather-shoe-care.md",
+          "section": "Knowing when to resole or repair leather shoes"
+        },
+        {
+          "document": "cost-per-use.md",
+          "section": "Deciding between repair, replacement and letting go"
+        }
+      ]
+    },
+    {
+      "id": "mold-on-a-bag",
+      "question": "mold on a leather bag",
+      "expected": [
+        {
+          "document": "leather-goods-care.md",
+          "section": "Storing leather goods and removing mold"
+        }
+      ]
+    },
+    {
+      "id": "smelly-trainers",
+      "question": "How do I stop my trainers from smelling?",
+      "expected": [
+        {
+          "document": "sneakers-and-rubber-boots.md",
+          "section": "Drying sneakers and preventing odor"
+        }
+      ]
+    },
+    {
+      "id": "insects-in-books",
+      "question": "tiny silver insects in my old books",
+      "expected": [
+        {
+          "document": "moths-and-household-pests.md",
+          "section": "Keeping silverfish away from books and papers"
+        }
+      ]
+    },
+    {
+      "id": "down-in-a-vacuum-bag",
+      "question": "Can I store my down jacket in a vacuum bag?",
+      "expected": [
+        {
+          "document": "seasonal-storage.md",
+          "section": "Choosing boxes, bags and garment covers for storage"
+        },
+        {
+          "document": "seasonal-storage.md",
+          "section": "Storing coats, knitwear, down and shoes out of season"
+        }
+      ]
+    },
+    {
+      "id": "bike-over-winter",
+      "question": "How should I store my bike over the winter?",
+      "expected": [
+        {
+          "document": "seasonal-storage.md",
+          "section": "Storing a bicycle over the winter"
+        }
+      ]
+    },
+    {
+      "id": "swelling-battery",
+      "question": "My phone battery is swelling. What should I do?",
+      "expected": [
+        {
+          "document": "lithium-ion-batteries.md",
+          "section": "What to do with a swollen, hot, damaged or leaking battery"
+        }
+      ]
+    },
+    {
+      "id": "power-bank-in-checked-luggage",
+      "question": "power bank in checked luggage",
+      "expected": [
+        {
+          "document": "lithium-ion-batteries.md",
+          "section": "Flying with lithium-ion batteries and power banks"
+        },
+        {
+          "document": "packing-a-suitcase.md",
+          "section": "Packing power banks, batteries and electronics for a flight"
+        }
+      ]
+    },
+    {
+      "id": "watt-hours-of-a-power-bank",
+      "question": "How many watt-hours is a 20,000 mAh power bank?",
+      "expected": [
+        {
+          "document": "lithium-ion-batteries.md",
+          "section": "Flying with lithium-ion batteries and power banks"
+        }
+      ]
+    },
+    {
+      "id": "wet-phone-in-rice",
+      "question": "wet phone in a bag of rice",
+      "expected": [
+        {
+          "document": "cleaning-electronics.md",
+          "section": "What to do when electronics get wet"
+        }
+      ]
+    },
+    {
+      "id": "splitting-zipper",
+      "question": "The zipper on my jacket keeps splitting open behind the slider",
+      "expected": [
+        {
+          "document": "simple-clothing-repairs.md",
+          "section": "Fixing a stuck or broken zipper"
+        }
+      ]
+    },
+    {
+      "id": "unused-gifts",
+      "question": "I feel guilty giving away gifts I never use",
+      "expected": [
+        {
+          "document": "decluttering.md",
+          "section": "Letting go of presents and sentimental items"
+        }
+      ]
+    },
+    {
+      "id": "cost-per-wear",
+      "question": "How do I work out the cost per wear of a coat?",
+      "expected": [
+        {
+          "document": "cost-per-use.md",
+          "section": "Calculating cost per use"
+        }
+      ]
+    },
+    {
+      "id": "hair-dryer-abroad",
+      "question": "Will my American hair dryer work in Europe?",
+      "expected": [
+        {
+          "document": "packing-a-suitcase.md",
+          "section": "Choosing a travel adapter and checking voltage"
+        }
+      ]
+    }
+  ]
+}

@@ -172,8 +172,8 @@ On 2026-09-25, seven real searches took 1.4 to 2.2 seconds each, mostly for the 
 
 ### Library
 
-- 15 Markdown documents of advice on belongings, of about 900 words each, with a `title` and `tags` in their front matter. They cover care-label symbols, wool knitwear, cotton and denim, waterproof outerwear, leather shoes, other leather goods, sneakers and rubber boots, moths and other pests, seasonal storage, lithium-ion batteries, cleaning electronics, simple clothing repairs, decluttering, cost per use, and packing a suitcase.
-- A model writes them for this repository, and nothing is copied from websites, manuals or books. The author reviews each document before it is committed, because wrong care advice can damage belongings. The drafts are waiting for that review, and `backend/knowledge/` holds none until then.
+- 15 Markdown documents of advice on belongings, of about 1,000 words each, with a `title` and `tags` in their front matter. They cover care-label symbols, wool knitwear, cotton and denim, waterproof outerwear, leather shoes, other leather goods, sneakers and rubber boots, moths and other pests, seasonal storage, lithium-ion batteries, cleaning electronics, simple clothing repairs, decluttering, cost per use, and packing a suitcase.
+- A model wrote them for this repository, and nothing is copied from websites, manuals or books. Wrong care advice can damage belongings, so a fact check by models compared the advice with sources such as manufacturers, standards, the CDC and IATA, and fixed 31 points. The author approved the library after it, on 2026-09-25.
 
 ### Chunking
 
@@ -188,7 +188,7 @@ On 2026-09-25, seven real searches took 1.4 to 2.2 seconds each, mostly for the 
   A mesh rack lets air reach both sides of the sweater, so it dries evenly.
   ```
 
-- The eval compares two settings: 500 characters with an overlap of 50, and 1,500 with 150. The drafts make 261 and 119 chunks. The chunker uses 1,500 until the eval chooses.
+- The eval compares two settings: 500 characters with an overlap of 50, and 1,500 with 150. The library makes 291 and 121 chunks. The chunker uses 1,500 until the eval chooses.
 
 ### Ingestion
 
@@ -283,7 +283,7 @@ The search eval in `backend/evals/search/` measures the catalog search, the know
 - **Setup:** each run starts a throwaway Postgres, loads the seed catalog into a new account, and ingests the library at both chunk settings. The development database is never touched.
 - **Cases:**
   - 30 catalog queries with their expected seed items, in four classes: 8 name queries with partial names and typos, 8 listing and filter queries, 8 descriptive queries and 6 similarity queries
-  - about 20 knowledge-base questions, each with the sections that answer it. They join `cases/` with the library, after the author's review.
+  - 22 knowledge-base questions, each with the sections that answer it
   - 29 duplicate pairs: objects in the two Stage 2 photos that the seed catalog holds too. One of them is uncertain, and stays out of the scores.
   - the captured items: a capture round recognizes both photos once, and each captured item that matches a golden label is checked against the seed. An item of a pair should find its seed item, and any other should find none.
 - **Configurations:**
@@ -324,7 +324,7 @@ These come from the [Stage 4 plan](plans/stage-4-search.md#known-limits) and [de
 ### Knowledge base
 
 - The full-text side needs every word of the question. If the eval shows that it rarely matches, a small `VectorStore` of our own over the same table replaces `PGVectorStore`, as ADR-0007 allows, and matches some of the words.
-- The advice is written by a model, and is only as good as the author's review of it.
+- A model wrote the advice, and models checked it. It is only as good as that check and the author's review.
 
 ### Duplicate check
 

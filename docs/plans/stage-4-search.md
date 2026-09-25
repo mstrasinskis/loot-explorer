@@ -226,12 +226,13 @@ The foreign key includes the account, so an entry cannot point into another acco
 
 ## 4.5 Knowledge base
 
-- **Library:** 15 Markdown documents in `backend/knowledge/`, of about 900 words each, in several sections.
+- **Library:** 15 Markdown documents in `backend/knowledge/`, of about 1,000 words each, in several sections.
   - Each starts with front matter: a `title`, and `tags` such as the materials it covers.
   - The topics: care-label symbols, wool knitwear, cotton and denim, waterproof outerwear, leather shoes, other leather goods, sneakers and rubber boots, moths and other pests, seasonal storage, lithium-ion batteries, cleaning electronics, simple clothing repairs, decluttering, cost per use, and packing a suitcase.
   - A model writes them for this repository. Nothing is copied from websites, manuals or books.
-  - The author reviews each document before it is committed, because wrong care advice can damage belongings. Drafts stay out of the repository until then. All 15 drafts are ready for review.
-  - The drafts make 261 chunks at 500 characters and 119 at 1,500, enough for chunking to matter. The longest section has 1,051 characters, so the 1,500 setting keeps every section whole.
+  - The author reviews each document before it is committed, because wrong care advice can damage belongings. Drafts stay out of the repository until then.
+  - Before that review, a fact check by models compared the advice of all 15 drafts with sources such as manufacturers, standards, the CDC, the EPA, ICAO and IATA. It fixed 31 points in 14 drafts. The 10 serious ones included the precautions for waterproofing sprays and for mold, the fire safety of a stored e-bike battery, and the 2026 power-bank rules, which were checked against ICAO's page and IATA's guidance of 31 March 2026. The author approved the library on 2026-09-25.
+  - The library makes 291 chunks at 500 characters and 121 at 1,500, enough for chunking to matter. The 1,500 setting keeps every section whole but the longest, the 1,919 characters on flying with batteries, which it splits in three.
 - **Chunking,** in `app/knowledge/chunking.py`:
   - `MarkdownHeaderTextSplitter` splits on `#`, `##` and `###` and keeps the header path. `RecursiveCharacterTextSplitter` then splits long sections, with overlap.
   - The header splitter joins a section's paragraphs with a Markdown line break, `"  \n"`. The chunker turns it back into a blank line, so that the second split cuts between paragraphs first.
@@ -325,7 +326,7 @@ The eval lives in `backend/evals/search/`, next to the Stage 2 eval.
 - **Database:** each run starts a throwaway Postgres with testcontainers, from the image in `compose.yaml`, and migrates it. It loads the seed into a new account and ingests the library once per chunk setting. The development database is never touched.
 - **Cases,** in `cases/`:
   - `catalog.json`: about 30 queries with their expected seed item IDs, in four classes: 8 name queries with partial names and typos, 8 listing and filter queries, 8 descriptive queries and 6 similarity queries. A case can list acceptable IDs, which count as neither missed nor irrelevant, such as the navy blazer (11) for "all my blue clothing".
-  - `knowledge.json`: about 20 questions, each with the sections that answer it, by document and section path. A chunk of any of them counts.
+  - `knowledge.json`: 22 questions, each with the sections that answer it, by document and section path. A chunk of any of them counts.
   - `duplicates.json`: the golden labels of the two Stage 2 photos that show a seed item, about 29, each with that item's ID. Labels with an uncertain match are left out of the scores. A captured item that matches any other golden label has no duplicate in the seed, and many of them are near misses, such as the black mini backpack against the black laptop backpack (27). A captured item that matches no golden label is left out too, because nothing says which item it shows.
   - Step 2 writes the catalog and duplicate cases before any search code exists, and a test checks every ID against the seed. Step 10 adds the knowledge-base cases with the library.
 - **Captures:** `uv run python -m evals.search.capture` runs production recognition once on both Stage 2 photos, for about $0.05, and only with the author's approval. Its output is committed as `captures/<photo>.json`.

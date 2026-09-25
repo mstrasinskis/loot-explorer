@@ -23,7 +23,7 @@ from app import seed
 from app.accounts.service import find_account
 from app.config import Settings
 from app.errors import ApiError
-from app.knowledge.chunking import chunk_library
+from app.knowledge.chunking import CHUNK_SETTING, LIBRARY_DIR, chunk_library
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.search.query import QueryAnalyzer
 from evals.recognition import run as recognition_eval
@@ -140,6 +140,18 @@ def test_every_duplicate_pair_joins_a_golden_label_to_a_seed_item() -> None:
     for pair in pairs:
         assert pair.label in labels.get(pair.photo, set()), (pair.photo, pair.label)
         assert pair.item_id in SEED_IDS, (pair.photo, pair.label)
+
+
+def test_every_knowledge_case_names_sections_of_the_library() -> None:
+    cases = load_knowledge_cases(CASES_DIR / "knowledge.json")
+    sections = {
+        (chunk.document_path, chunk.section_path)
+        for chunk in chunk_library(LIBRARY_DIR, CHUNK_SETTING)
+    }
+
+    assert cases
+    for case in cases:
+        assert case.expected <= sections, case.id
 
 
 def test_catalog_cases_are_read_with_their_acceptable_items(tmp_path: Path) -> None:

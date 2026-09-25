@@ -113,7 +113,7 @@ After a failed embedding an item has no embedding, and after a change of `EMBEDD
 uv run python -m app.search.backfill
 ```
 
-The knowledge base is the library in `knowledge/`, chunked and embedded into `knowledge_chunks`. The ingestion makes the table match the directory: it embeds and adds the chunks that the table lacks, then deletes the ones that no document produces any more. A second run therefore changes nothing and calls no model. Run it after a change to the library, to the chunker in `app/knowledge/chunking.py` or to `EMBEDDING_MODEL`. Embedding the whole library costs under $0.001. It prints counts, tokens and cost, and a failed request stops it with exit status 1, before it deletes anything. The documents are committed after the author's review, and until then the command stops, because `knowledge/` holds none.
+The knowledge base is the library in `knowledge/`, chunked and embedded into `knowledge_chunks`. The ingestion makes the table match the directory: it embeds and adds the chunks that the table lacks, then deletes the ones that no document produces any more. A second run therefore changes nothing and calls no model. Run it after a change to the library, to the chunker in `app/knowledge/chunking.py` or to `EMBEDDING_MODEL`. Embedding the whole library costs under $0.001. It prints counts, tokens and cost, and a failed request stops it with exit status 1, before it deletes anything.
 
 ```bash
 uv run python -m app.knowledge.ingest
@@ -170,7 +170,7 @@ The plan defines the metrics and the judge's questions.
 
 ## Search eval
 
-The [Stage 4](../docs/plans/stage-4-search.md#49-evaluation) eval measures the catalog search, the knowledge base and the duplicate check on the seed catalog. Both of its commands use the key in `.env` and spend credits. Until the author's review adds the library and its questions, the eval cannot start.
+The [Stage 4](../docs/plans/stage-4-search.md#49-evaluation) eval measures the catalog search, the knowledge base and the duplicate check on the seed catalog. Both of its commands use the key in `.env` and spend credits.
 
 First, the capture round recognizes each of the two Stage 2 photos once with `RECOGNITION_MODEL`, for about $0.05. It writes `evals/search/captures/<photo>.json`: the recognized items, each with the golden label that its box matches. Commit the captures. A failed call writes nothing for its photo.
 
