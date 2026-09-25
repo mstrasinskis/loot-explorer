@@ -15,11 +15,9 @@ from app.errors import ApiError
 from app.llm.chat import build_chat_model, read_usage
 from app.schemas import Usage
 from tests.conftest import TEST_API_KEY
-from tests.helpers import OPENROUTER_URL, USAGE
+from tests.helpers import CHAT_MODEL, OPENROUTER_URL, chat_completion
 
 pytestmark = pytest.mark.anyio
-
-CHAT_MODEL = "openai/gpt-5.6-luna"
 
 
 class Answer(BaseModel):
@@ -27,27 +25,6 @@ class Answer(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     word: str
-
-
-def chat_completion(content: str, *, usage: object = USAGE) -> dict[str, Any]:
-    """A chat completion that the SDK accepts. It requires more fields than recognition reads."""
-    body: dict[str, Any] = {
-        "id": "gen-test",
-        "object": "chat.completion",
-        "created": 1_790_000_000,
-        "model": CHAT_MODEL,
-        "system_fingerprint": None,
-        "choices": [
-            {
-                "index": 0,
-                "finish_reason": "stop",
-                "message": {"role": "assistant", "content": content},
-            }
-        ],
-    }
-    if usage is not None:
-        body["usage"] = usage
-    return body
 
 
 @pytest.fixture

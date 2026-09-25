@@ -1,5 +1,5 @@
-"""Helpers for tests that mock OpenRouter with respx: recognition's chat completions, and the
-embeddings of search."""
+"""Helpers for tests that mock OpenRouter with respx: the chat completions of recognition and of
+the chat model, and the embeddings of search."""
 
 import json
 from typing import Any
@@ -12,6 +12,7 @@ from app.models import EMBEDDING_DIMENSION
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 EMBEDDINGS_URL = "https://openrouter.ai/api/v1/embeddings"
 CLIENT_HEADERS = {"X-Requested-With": "saccus"}
+CHAT_MODEL = "openai/gpt-5.6-luna"
 
 # Only the magic bytes matter. The backend never decodes the image.
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + bytes(24)
@@ -73,6 +74,27 @@ def completion(
                 "index": 0,
                 "finish_reason": finish_reason,
                 "message": {"role": "assistant", "content": text, "refusal": refusal},
+            }
+        ],
+    }
+    if usage is not None:
+        body["usage"] = usage
+    return body
+
+
+def chat_completion(content: str, *, usage: object = USAGE) -> dict[str, Any]:
+    """A chat completion that the SDK accepts. It requires more fields than recognition reads."""
+    body: dict[str, Any] = {
+        "id": "gen-test",
+        "object": "chat.completion",
+        "created": 1_790_000_000,
+        "model": CHAT_MODEL,
+        "system_fingerprint": None,
+        "choices": [
+            {
+                "index": 0,
+                "finish_reason": "stop",
+                "message": {"role": "assistant", "content": content},
             }
         ],
     }
