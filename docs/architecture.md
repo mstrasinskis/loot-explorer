@@ -138,7 +138,7 @@ On 2026-09-25, seven real searches took 1.4 to 2.2 seconds each, mostly for the 
 - A query with names but no text and no `similarTo` returns only its name matches, when there are any. The vector channel would pad them with items at any distance.
 - A ranked search returns at most 10 items.
 - A query with filters only, such as "all my blue clothing", lists every item that passes them, by name.
-- The name threshold, k and the depths are provisional until the eval sets them.
+- The eval kept the name threshold at 0.5, k at 60 and both depths at 20.
 
 ### Item embeddings
 
@@ -307,7 +307,7 @@ These come from the [Stage 4 plan](plans/stage-4-search.md#known-limits) and [de
 
 - **Optimistic scores:** the same 30 queries tune the search and score it. A held-out split would leave too few queries per class, so it needs more queries first.
 - **Wrong filters:** a filter from the analysis, such as `blue` for a navy item, hides every item that it does not match. The listing queries measure how often that happens.
-- **Padding:** a query with text fills its 10 results from the vector channel, which ranks items at any distance, even after its name matches. A distance cutoff could drop them, if the eval shows what they cost.
+- **Padding:** a query with text fills its 10 results from the vector channel, which ranks items at any distance, even after its name matches. A cutoff 0.1 below the best similarity raised the eval's listing precision from 82% to 96% with the same recall, but 0.05 already cost recall, so the cutoff waits for more queries.
 - **Containers are one level deep:** "what is in my wardrobe" lists the suitcase in it, but not the travel adapter in the suitcase. A recursive query could follow the nesting.
 - **Ambiguous names:** a container or `similarTo` name takes the best name match, without asking. The Stage 5 assistant can ask instead.
 - **Two model calls per search:** each search pays for an analysis and an embedding, and waits for the slower of the two. The Stage 5 assistant fills `CatalogQuery` itself, so its searches need no analysis.

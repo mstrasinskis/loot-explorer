@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Item, ItemEmbedding
 from app.search.query import CatalogQuery
 
-# Provisional until the eval sets them in step 12
+# The Stage 4 eval kept these, as section 4.9 of its plan records.
 NAME_THRESHOLD = 0.5
 RRF_K = 60
 FULL_TEXT_DEPTH = 20

@@ -212,7 +212,7 @@ The foreign key includes the account, so an entry cannot point into another acco
   - A query that ranks by names alone, with no text and no `similarTo`, returns only its name matches when there are any. The vector channel would pad them with items at any distance, as the real search of step 7 found. Step 12 added this rule.
   - A search returns at most 10 items.
   - A query with filters only, such as "all my blue clothing", skips the ranking and lists every matching item, by name.
-  - The eval sets the name threshold, starting at 0.5, k and the two depths.
+  - Step 12 kept the name threshold at 0.5, k at 60 and both depths at 20 (4.9).
 - **Implementation:** `search_catalog(session, account_id, query, embedding)` in `app/search/catalog.py`, one function over SQLAlchemy Core. It is neither `PGVectorStore` nor a `VectorStore` of our own, which departs from [ADR-0007](../adr/0007-postgres-pgvector.md). [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md) records why:
   - `PGVectorStore` filters only on columns of its own table, and the catalog needs filters on `items`, a name channel and a reference item.
   - A `VectorStore` searches by a string or a vector, not by a `CatalogQuery`. Its callers, the search route, the Stage 5 tool and the eval, need nothing else from that interface.
@@ -350,6 +350,13 @@ The eval lives in `backend/evals/search/`, next to the Stage 2 eval.
   - `uv run python -m evals.search.run` and the capture command spend OpenRouter credits, so only the author starts them, as with the Stage 2 commands. `backend/AGENTS.md` says so.
   - `tests/test_eval_search.py` tests the harness offline, with respx and fake embeddings.
 - **Outcome:** step 12 records for each channel whether it earned its place, and removes a channel that adds nothing.
+  - **Tuning:** on 2026-09-25, a throwaway bench, not committed, scored variants of the hybrid search on the catalog cases with the eval's scoring. It analyzed each query three times with each prompt and cached every call, so the variants themselves cost nothing.
+    - Resolving a container or `similarTo` by color and name raised recall@5 of the similarity queries from 72% to 89%, and of all queries from 87.5% to 90.8% (4.4).
+    - Returning only the name matches of a query of names alone cut the irrelevant items among the first five results of a non-listing query from 2.36 to 1.36 on average, and the results of a name query from 7.2 items to 1.5. Recall and MRR stayed the same (4.4).
+    - k from 1 to 100 changed nothing, nor did either depth from 10 to 40, or a name threshold from 0.5 to 0.7. At 0.3 and 0.4, wrong name matches got in. The constants therefore stay.
+    - A vector depth of 5 raised the listing precision from 82% to 89%, with no loss of recall. It would also cut a descriptive query to five results from that channel, which no metric measures, so the depth stays at 20.
+    - A cutoff 0.1 below the best vector similarity raised the listing precision to 96%, and cut the irrelevant items among the first five to 0.50, with the same recall. At 0.05, recall@5 fell by 6 points. That margin is too thin to set on the same 30 queries that score it, so the cutoff is left as a possible improvement.
+    - Three variants of the analysis prompt's field descriptions raised the descriptive queries' recall@5 from 78% to as much as 89%. Each cost the name or the listing queries 8 points and added irrelevant results, so the prompt stays.
 
 ## 4.10 Backend tests
 
@@ -380,6 +387,8 @@ Stage 5 adds the agent and its tools, and Stage 6 completes the document.
 Only these steps call real models. The author approves a budget of $0.25 before step 4. The estimates use OpenRouter's listed prices.
 
 On 2026-09-25, after step 6, the author moved to a new OpenRouter key and lifted the cap for the calls that a step needs, such as the real search of step 7. The eval runs of step 12 and the check of step 14 still start only with the author.
+
+The same day, the author had the agent run the capture round and the eval runs of step 12. The tuning bench of step 12 (4.9) spent about $0.07 on its query analyses.
 
 | Call | Step | Estimate |
 |------|------|----------|
