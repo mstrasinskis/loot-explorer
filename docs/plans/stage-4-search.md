@@ -329,6 +329,7 @@ The eval lives in `backend/evals/search/`, next to the Stage 2 eval.
   - The Stage 2 `match()` pairs each captured item with a golden label by its box, so the pairs need no labeling by hand.
   - The Stage 2 results cannot serve instead, because they hold no tags, color or material.
   - A failed call writes nothing for its photo, and a run starts only when each photo that a pair names has its capture.
+  - The round ran on 2026-09-25 with `google/gemini-3.5-flash-lite`, for $0.051. It found 37 items on `demo-clothing-01` and 30 on `demo-many-stuff-01`, and each item matched a different golden label with an IoU of at least 0.72. Each of the 29 pairs therefore has its captured item, and the other 38 items have no duplicate in the seed.
 - **Configurations:**
   - Catalog: full text only, vector only, both fused without the analysis, and the whole hybrid search.
   - Knowledge base: full text only, vector only and the store's hybrid search, at each chunk setting.
