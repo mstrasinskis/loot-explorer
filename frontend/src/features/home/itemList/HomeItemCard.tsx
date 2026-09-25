@@ -25,7 +25,6 @@ type HomeItemCardProps = {
   monthlyOwnershipCost: number;
   costPerUse: number;
   onOpen: (id: string) => void;
-  onDelete: (id: string) => void;
 };
 
 const HomeItemCard: React.FC<HomeItemCardProps> = ({
