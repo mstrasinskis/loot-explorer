@@ -16,33 +16,13 @@ from app.llm.embeddings import MAX_TEXTS_PER_REQUEST, OpenRouterEmbeddings
 from app.llm.model_catalog import EMBEDDING_MODELS
 from app.schemas import Usage
 from tests.conftest import TEST_API_KEY
+from tests.helpers import EMBEDDING_USAGE, EMBEDDINGS_URL, embeddings_body, vector
 
 pytestmark = pytest.mark.anyio
 
-EMBEDDINGS_URL = "https://openrouter.ai/api/v1/embeddings"
 MODEL = "voyageai/voyage-4-lite"
 DIMENSION = EMBEDDING_MODELS[MODEL].dimension
-USAGE = {"prompt_tokens": 12, "total_tokens": 12, "cost": 0.00000024}
 TEXTS = ["Red wool scarf", "USB-C charging cable"]
-
-
-def vector(marker: float, dimension: int = DIMENSION) -> list[float]:
-    """A vector that its first value tells apart."""
-    return [marker] + [0.0] * (dimension - 1)
-
-
-def embeddings_body(*vectors: list[float], usage: object = USAGE) -> dict[str, Any]:
-    body: dict[str, Any] = {
-        "object": "list",
-        "model": MODEL,
-        "data": [
-            {"object": "embedding", "index": index, "embedding": values}
-            for index, values in enumerate(vectors)
-        ],
-    }
-    if usage is not None:
-        body["usage"] = usage
-    return body
 
 
 def sent(request: httpx.Request) -> dict[str, Any]:
@@ -107,7 +87,7 @@ async def test_vectors_follow_the_order_of_the_texts(embedder: OpenRouterEmbeddi
     ("usage", "expected"),
     [
         (
-            USAGE,
+            EMBEDDING_USAGE,
             Usage(
                 model=MODEL,
                 prompt_tokens=12,
