@@ -214,8 +214,8 @@ The foreign key includes the account, so an entry cannot point into another acco
   - Each starts with front matter: a `title`, and `tags` such as the materials it covers.
   - The topics: care-label symbols, wool knitwear, cotton and denim, waterproof outerwear, leather shoes, other leather goods, sneakers and rubber boots, moths and other pests, seasonal storage, lithium-ion batteries, cleaning electronics, simple clothing repairs, decluttering, cost per use, and packing a suitcase.
   - A model writes them for this repository. Nothing is copied from websites, manuals or books.
-  - The author reviews each document before it is committed, because wrong care advice can damage belongings. Drafts stay out of the repository until then. Five drafts are ready for review, and step 10 drafts the other ten.
-  - At the two chunk settings below, the library makes roughly 100 to 200 chunks, enough for chunking to matter.
+  - The author reviews each document before it is committed, because wrong care advice can damage belongings. Drafts stay out of the repository until then. All 15 drafts are ready for review.
+  - The drafts make about 210 chunks at 500 characters and about 120 at 1,500, enough for chunking to matter. No section is longer than about 1,050 characters, so the 1,500 setting keeps every section whole.
 - **Chunking,** in `app/knowledge/chunking.py`:
   - `MarkdownHeaderTextSplitter` splits on `#`, `##` and `###` and keeps the header path. `RecursiveCharacterTextSplitter` then splits long sections, with overlap.
   - Each chunk's `content` starts with the document title, the section path and the tags, then the chunk's text. The same text is embedded and indexed for full text.
