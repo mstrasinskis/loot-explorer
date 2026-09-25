@@ -209,6 +209,7 @@ The foreign key includes the account, so an entry cannot point into another acco
 - **Ranking:**
   - Items whose name scores at or above the name threshold come first, best first.
   - Reciprocal Rank Fusion orders the rest from the full-text and vector rankings. Each ranking adds 1 / (k + rank) to an item's score, starting with k = 60. Ties break by name.
+  - A query that ranks by names alone, with no text and no `similarTo`, returns only its name matches when there are any. The vector channel would pad them with items at any distance, as the real search of step 7 found. Step 12 added this rule.
   - A search returns at most 10 items.
   - A query with filters only, such as "all my blue clothing", skips the ranking and lists every matching item, by name.
   - The eval sets the name threshold, starting at 0.5, k and the two depths.

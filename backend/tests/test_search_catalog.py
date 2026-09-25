@@ -120,9 +120,23 @@ async def test_a_name_match_is_not_repeated_among_the_others(
         session, account, "Laptop sleeve", direction(1, 1), description="Fits the MacBook"
     )
 
-    found = await search(session, account, direction(1, 0), names=["macbook"], text="")
+    found = await search(session, account, direction(1, 0), names=["macbook"], text="laptop")
 
     assert found == [macbook, sleeve]
+
+
+async def test_names_alone_return_only_their_matches(
+    session: AsyncSession, account: uuid.UUID
+) -> None:
+    kindle = await add(session, account, "Kindle Paperwhite", direction(1, 0))
+    novel = await add(session, account, "Hardcover novel", direction(1, 1))
+
+    assert await search(session, account, direction(1, 0), names=["kindle"]) == [kindle]
+    # A name that matches no item leaves the ranking to the other channels.
+    assert await search(session, account, direction(1, 1), names=["chelsea boots"]) == [
+        novel,
+        kindle,
+    ]
 
 
 async def test_the_full_text_needs_only_some_of_the_words(

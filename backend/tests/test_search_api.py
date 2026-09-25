@@ -334,14 +334,15 @@ async def test_the_log_line_has_lengths_but_no_text(
     token = await create_account(api)
     await add_item(api, token, "Kindle Paperwhite")
     await add_item(api, token, "Garden hose")
-    chat_route.mock(return_value=analysis(names=["Kindle"]))
+    # With text, the vector channel adds the hose after the Kindle.
+    chat_route.mock(return_value=analysis(names=["Kindle"], text="e-reader"))
 
     with caplog.at_level(logging.INFO):
         await post_search(api, token)
 
     fields = search_log_fields(caplog)
     assert (fields["query_length"], fields["result_count"]) == (len(QUERY), 2)
-    for text in (QUERY, "Kindle", "Garden hose"):
+    for text in (QUERY, "Kindle", "e-reader", "Garden hose"):
         assert text not in caplog.text
 
 

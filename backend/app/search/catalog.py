@@ -56,7 +56,8 @@ async def search_catalog(
 
     `embedding` is the query's, for the vector channel, which it skips without one. Items whose
     name matches come first, and Reciprocal Rank Fusion orders the rest from the full-text and
-    vector rankings. A query with filters only lists every item that passes them, by name.
+    vector rankings. A query with names alone returns only their matches, when there are any. A
+    query with filters only lists every item that passes them, by name.
 
     `full_text=False` leaves out the full-text channel, for the eval's vector-only configuration.
     """
@@ -116,6 +117,10 @@ async def search_catalog(
             .limit(MAX_RESULTS)
         )
         name_matches = list(matched)
+        # With nothing else to rank by, the other channels would only pad the name matches, and
+        # the vector channel with items at any distance.
+        if name_matches and not (text.strip() or similar):
+            return CatalogResult(name_matches, applied_query)
 
     rankings = []
     if full_text and words.strip():

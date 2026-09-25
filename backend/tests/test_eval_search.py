@@ -577,7 +577,8 @@ async def test_each_catalog_configuration_searches_with_its_own_channels(
     make_settings: Callable[..., Settings],
 ) -> None:
     token, (tote, hose, kindle) = await catalog_of_three(api, embeddings_route)
-    chat_route.mock(return_value=analysis(names=["Kindle"]))
+    # With a name alone, the hybrid search would return only the Kindle.
+    chat_route.mock(return_value=analysis(names=["Kindle"], text="garden"))
 
     run, _ = await search_the_tote(db_connection, make_settings(), token, tote)
 
@@ -597,7 +598,7 @@ async def test_each_catalog_configuration_searches_with_its_own_channels(
         "colors": [],
         "container": None,
         "similarTo": None,
-        "text": "",
+        "text": "garden",
     }
     assert (run.analysis_error, run.embedding_error) == (None, None)
 
