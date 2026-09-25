@@ -95,7 +95,7 @@ The ORM models live in `app/models.py`, on `Base` from `app/db.py`. After changi
 uv run alembic revision --autogenerate -m "Add the items table"
 ```
 
-A test fails while a model has no migration.
+A test fails while a model has no migration. Autogenerate cannot change the expression of a generated column, such as `items.search_tsv`, so that migration is written by hand.
 
 The seed catalog in [seed/](seed/) holds 56 synthetic items, 8 of them with photos. This command loads it into a new account, and prints the account's token to stdout and nothing else there. Each run creates another account. The variable keeps the token out of the terminal and the shell history.
 

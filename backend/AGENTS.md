@@ -27,7 +27,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - pydantic-settings for configuration
 - httpx for outbound HTTP
 - Pillow for decoding photo uploads and making thumbnails
-- **Database:** Postgres 18 with pgvector, run by Docker Compose from `compose.yaml`. SQLAlchemy 2 async with asyncpg, and Alembic for the migrations.
+- **Database:** Postgres 18 with pgvector and pg_trgm, run by Docker Compose from `compose.yaml`. SQLAlchemy 2 async with asyncpg, and Alembic for the migrations.
 - **LangChain,** for search from Stage 4: `langchain-core`, `langchain-openrouter` for the chat model, `langchain-postgres` for the knowledge-base store and `langchain-text-splitters` for chunking. `pgvector` gives SQLAlchemy the `Vector` column type.
   - The `openrouter` SDK under `langchain-openrouter` pins pydantic below 2.13, so pydantic stays on 2.12 until the SDK allows a newer one.
 - **Tests:** pytest, with respx mocking httpx. testcontainers starts a throwaway Postgres, and anyio's plugin runs the async tests.
@@ -45,7 +45,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `app/openapi_export.py`: writes `openapi.json`, the committed API contract that the frontend generates its types from.
 - `app/config.py`: `Settings`, read from the environment and `backend/.env`.
 - `app/db.py`: `Base`, the base of the ORM models, which maps `str` to `text` and `float` to `double precision`, `create_engine()`, which adds `POSTGRES_PASSWORD` to `DATABASE_URL` and keeps query parameters out of its errors, and `get_session()`, the request's session, with its `SessionDep` annotation. The lifespan in `app/main.py` creates the engine.
-- `app/models.py`: the ORM models, one per table. `migrations/env.py` imports it, so Alembic sees them all.
+- `app/models.py`: the ORM models, one per table. `migrations/env.py` imports it, so Alembic sees them all. From Stage 4, `ItemEmbedding` and `KnowledgeChunk` hold embeddings in `vector` columns of `EMBEDDING_DIMENSION`, and `Item.search_tsv` is the items' full text, a generated column that the item API never loads.
 - `app/accounts/`: token accounts, from Stage 3a.
   - `tokens.py`: making and hashing tokens, and `RedactTokens`, the log filter that `create_app()` adds to the app's and uvicorn's handlers
   - `service.py`: `create_account()` and `find_account()`
@@ -83,6 +83,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/test_usage.py`: the records that recognition writes, the totals of `GET /api/usage`, and a record that cannot be written.
 - `tests/test_chat_model.py`: the chat model's request, headers and timeout, that it retries nothing, and its usage.
 - `tests/test_embeddings.py`: the embeddings' request, batches, deadline and usage, and the responses they reject.
+- `tests/test_search_schema.py`: the weights of `items.search_tsv`, and the foreign key of the embedding entries.
 - `tests/golden.py`: `load_golden()`, which reads a golden fixture.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/items.py`: `ITEM`, a valid item body, and helpers for the item requests.
@@ -117,6 +118,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - **Database:**
   - Tests run against a real Postgres container, never SQLite. A test that needs the database is async, with `pytest.mark.anyio`, and creates its accounts through the API with `create_account()`.
   - A model change needs a migration in the same commit. Review what `--autogenerate` writes. `tests/test_db.py` runs `alembic check`, which fails while a model has no migration.
+  - Alembic cannot autogenerate a change to a generated column's expression, and only warns about one. `tests/test_db.py` turns the warning into a failure. The model writes the expression as Postgres prints it back, casts included, because the check compares the two texts.
   - Async sessions cannot lazy-load. Load what a query needs explicitly.
 - **Adding an item field** follows the checklist in `../frontend/AGENTS.md`, and on this side:
   1. `Item` in `app/models.py`, and a migration

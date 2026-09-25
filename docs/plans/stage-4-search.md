@@ -54,7 +54,7 @@ The author approves these before step 3 of the commit sequence. Steps 1 and 2 ne
 - **Model catalog,** `app/llm/model_catalog.py`:
   - `CHAT_MODELS` maps each chat model to its lowest reasoning effort, `none` for `openai/gpt-5.6-luna`. Stage 5 adds the other D6 candidates, whose lowest effort is `low`.
   - `EMBEDDING_MODELS` maps each embedding model to its dimension, and to the duplicate threshold with the template version it was calibrated for (4.6).
-  - A test checks that the configured embedding model's dimension equals the `vector(n)` columns, so a model switch without a migration fails.
+  - A test checks that every model in `EMBEDDING_MODELS` has the dimension of the `vector(n)` columns. The app accepts only these models, so a model of another dimension fails without a migration.
 - **Chat model:** `build_chat_model()` in `app/llm/chat.py` returns a `ChatOpenRouter` on an `openrouter` SDK client of our own. The client that `ChatOpenRouter` builds itself would attribute the calls to LangChain in OpenRouter's dashboard, and would time out after httpx's default of 5 seconds. Its `max_retries=0` does not turn off the SDK's retries either, which go on for up to an hour. Our client:
   - sends through the app's `httpx.AsyncClient`, with the key and base URL from `Settings`, and recognition's `APP_TITLE` in the `X-OpenRouter-Title` header
   - retries nothing, with `RetryConfig("none", …)`
@@ -138,6 +138,7 @@ The foreign key includes the account, so an entry cannot point into another acco
 
 - **No new indexes:** no HNSW index, no GIN index on either `tsvector`, and no trigram index. A catalog of a few hundred items and a library of a few hundred chunks are scanned in milliseconds. An HNSW index would also need iterative scans, because pgvector applies filters after the index scan.
 - The ORM models declare all of it, so `alembic check` keeps passing.
+- `migrations/env.py` turns on `compare_server_default`, so that the check also compares the generated column's expression. Alembic only warns about a difference, and `tests/test_db.py` turns the warning into a failure. The model therefore writes the expression as Postgres prints it back, casts included.
 
 ## 4.3 Embedding text and index lifecycle
 

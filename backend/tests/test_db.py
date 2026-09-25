@@ -56,6 +56,8 @@ async def test_database_errors_hold_no_query_parameters(db_connection: AsyncConn
     assert "parameter-value" not in str(caught.value)
 
 
+@pytest.mark.filterwarnings("error")
 async def test_migrations_match_the_models(db_connection: AsyncConnection) -> None:
-    # Fails when a model changes without a migration.
+    # Fails when a model changes without a migration. Alembic only warns about a changed
+    # generated column, hence the filter.
     await db_connection.run_sync(lambda connection: command.check(alembic_config(connection)))

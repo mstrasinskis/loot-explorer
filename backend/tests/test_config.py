@@ -7,6 +7,8 @@ from sqlalchemy import URL
 
 from app import config
 from app.config import Settings
+from app.llm.model_catalog import EMBEDDING_MODELS
+from app.models import ItemEmbedding, KnowledgeChunk
 
 
 def test_env_file_is_resolved_from_the_backend_directory() -> None:
@@ -84,6 +86,15 @@ def test_unknown_chat_model_is_rejected(make_settings: Callable[..., Settings]) 
 def test_unknown_embedding_model_is_rejected(make_settings: Callable[..., Settings]) -> None:
     with pytest.raises(ValidationError, match="must be a model listed"):
         make_settings(embedding_model="openai/not-a-model")
+
+
+def test_every_embedding_model_fits_the_vector_columns() -> None:
+    # A model of another dimension needs a migration, and tests/test_db.py fails without one.
+    columns = (ItemEmbedding.__table__.c.embedding, KnowledgeChunk.__table__.c.embedding)
+
+    assert {model.dimension for model in EMBEDDING_MODELS.values()} == {
+        column.type.dim for column in columns
+    }
 
 
 def test_api_key_is_kept_secret(make_settings: Callable[..., Settings]) -> None:
