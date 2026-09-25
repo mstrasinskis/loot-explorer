@@ -34,7 +34,7 @@ class ChunkSetting:
         return f"v{CHUNKER_REVISION}-{self.size}-{self.overlap}"
 
 
-# Provisional until the eval chooses between 500 with 50 and this one, in step 12
+# The Stage 4 eval kept this over 500 with 50, as section 4.9 of its plan records.
 CHUNK_SETTING = ChunkSetting(size=1500, overlap=150)
 
 

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.models import KnowledgeChunk
 
-# Provisional until the eval sets them in step 12
+# The Stage 4 eval kept these, as section 4.9 of its plan records.
 RRF_K = 60
 FULL_TEXT_DEPTH = 20
 VECTOR_DEPTH = 20

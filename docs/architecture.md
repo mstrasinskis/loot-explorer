@@ -130,7 +130,7 @@ On 2026-09-25, seven real searches took 1.4 to 2.2 seconds each, mostly for the 
 - **Name:** `word_similarity()` from pg_trgm, between each of the names and the item's name. It tolerates typos and partial names: "kindel" scores 0.57 against "Kindle Paperwhite".
 - **Full text:** `plainto_tsquery('english', …)` over the names and the text, so that an item needs every word, apart from stop words. `ts_rank_cd()` over `items.search_tsv` ranks the top 20. The column weights the name highest, then the description and the tags, then the long description, the category, the color and the material.
   - With only some of the words, the eval's rain query ranked a backpack and a tent above a trench coat, because their long descriptions share more of its words.
-  - With every word, it changes none of the eval's scores. It stays for exact words, which the eval's queries do not test, and for the hybrid search that the course asks for.
+  - With every word, it changes none of the eval's scores. It stays for exact words, which the eval's queries do not test, and for hybrid search, one of the course's hard optional tasks.
 - **Vector:** the cosine distance between the query's embedding and the item embeddings, top 20. `similarTo` resolves like the container, but among all the account's items, so that "my white USB-C cable" picks the white one of two cables. The item that it resolves to leaves the results, and its stored embedding replaces the query's.
 
 ### Ranking
@@ -188,7 +188,9 @@ On 2026-09-25, seven real searches took 1.4 to 2.2 seconds each, mostly for the 
   A mesh rack lets air reach both sides of the sweater, so it dries evenly.
   ```
 
-- The eval compares two settings: 500 characters with an overlap of 50, and 1,500 with 150. The library makes 291 and 121 chunks. The chunker uses 1,500 until the eval chooses.
+- The eval compared two settings: 500 characters with an overlap of 50, and 1,500 with 150, which make 291 and 121 chunks of the library. Both scored the same, and the chunker uses 1,500 with 150.
+  - At 1,500, every section but the longest stays whole, with its warnings next to its advice. At 500, 92 of the 119 sections are split.
+  - The first five results hold 4.8 different sections on average, against 2.7 at 500, so an answer sees more of the library.
 
 ### Ingestion
 
@@ -203,7 +205,9 @@ On 2026-09-25, seven real searches took 1.4 to 2.2 seconds each, mostly for the 
   1. embeds the question
   2. searches the store by that vector, with a hybrid search config of its own whose full-text query is the question. `asimilarity_search()` would keep the first question's full-text query for every later search, a bug in langchain-postgres 0.0.18.
   3. returns the top 5 chunks, each with its ID, document path, title, section path and text, so that an answer can cite them
-- The store's full-text side uses `plainto_tsquery()`, so a chunk matches only if it contains every word of the question, apart from stop words. The eval measures what each side adds.
+- The store's full-text side uses `plainto_tsquery()`, so a chunk matches only if it contains every word of the question, apart from stop words.
+  - In the eval, it matched 10 of the 22 questions, while the vector side alone ranked an expected section first for all 22. The hybrid search therefore scores the same as the vector side.
+  - It stays for hybrid search, one of the course's hard optional tasks.
 
 ## LangChain and our own code
 
@@ -299,7 +303,27 @@ The search eval in `backend/evals/search/` measures the catalog search, the know
 - **Budget:** the run checks its spend before each call, and makes no further calls once the spend reaches `--max-cost-usd`, $0.05 by default.
 - **Tests:** `tests/test_eval_search.py` tests the harness offline.
 
-The first runs, with the author, are step 12 of the Stage 4 plan. Their results, and what they change, are added here then.
+### Results
+
+The run of 2026-09-25, in `backend/evals/search/results/2026-09-25-a0b4f0c36b7e/`, cost $0.0069. Before it, a bench tuned the search on the same queries ([Stage 4](plans/stage-4-search.md), section 4.9).
+
+Catalog search, recall@5 by query class, then MRR@10 over all queries, and the listing queries' precision over the whole list:
+
+| Configuration | Name | Listing | Descriptive | Similarity | All | MRR@10 | Listing precision |
+|---------------|---:|---:|---:|---:|---:|---:|---:|
+| Full text | 50% | 56% | 19% | 0% | 33% | 0.35 | 56% |
+| Vector | 100% | 88% | 100% | 92% | 95% | 0.83 | 25% |
+| Both, fused | 100% | 88% | 100% | 92% | 95% | 0.83 | 25% |
+| Hybrid | 100% | 100% | 81% | 92% | 93% | 0.97 | 82% |
+
+- **The hybrid search ranks best.** A listing query gets its matches with a recall of 100%, while vector alone returns 10 items for every query. For a similarity query, vector alone ranks the named item itself first, and the hybrid search leaves it out.
+- **Vector alone finds more descriptive items,** because the analysis set a wrong category for two of those queries (see the wrong filters below).
+- **Full text alone** finds little, because an item rarely has every word of a raw query. Fused with the vector ranking, it changes no score.
+- **Latency:** the hybrid search takes 1.25 s at the median and 1.97 s at most, because it waits for the analysis. Vector alone takes 0.26 s.
+
+Knowledge base: at both chunk settings, full text alone finds an expected section among the first five for 45% of the questions. Vector alone and the hybrid search find one for every question, and rank it first each time.
+
+Duplicate check: at the threshold of 0.85, recall is 0.93 and precision 0.90. At 0.90, recall falls to 0.89 and precision reaches 1.00.
 
 ## Known limits and possible improvements
 
@@ -308,7 +332,7 @@ These come from the [Stage 4 plan](plans/stage-4-search.md#known-limits) and [de
 ### Search
 
 - **Optimistic scores:** the same 30 queries tune the search and score it. A held-out split would leave too few queries per class, so it needs more queries first.
-- **Wrong filters:** a filter from the analysis, such as `blue` for a navy item, hides every item that it does not match. The listing queries measure how often that happens.
+- **Wrong filters:** a filter from the analysis, such as `blue` for a navy item, hides every item that it does not match. In the eval, `sports` for "cycling gear" hid the city bike and the bike helmet, which are `mobility`, and `paper` for "something to read in bed" hid the Kindle.
 - **Padding:** a query with text fills its 10 results from the vector channel, which ranks items at any distance, even after its name matches. A cutoff 0.1 below the best similarity raised the eval's listing precision from 82% to 96%, but cost the descriptive queries some recall, so the cutoff waits for more queries.
 - **Containers are one level deep:** "what is in my wardrobe" lists the suitcase in it, but not the travel adapter in the suitcase. A recursive query could follow the nesting.
 - **Ambiguous names:** a container or `similarTo` name takes the best name match, without asking. The Stage 5 assistant can ask instead.
@@ -323,7 +347,8 @@ These come from the [Stage 4 plan](plans/stage-4-search.md#known-limits) and [de
 
 ### Knowledge base
 
-- The full-text side needs every word of the question. If the eval shows that it rarely matches, a small `VectorStore` of our own over the same table replaces `PGVectorStore`, as ADR-0007 allows, and matches some of the words.
+- The full-text side needs every word of the question, so it matched only 10 of the eval's 22 questions. A small `VectorStore` of our own over the same table could match some of the words, as ADR-0007 allows. The vector side already ranks every question's section first, so that waits for questions that it misses.
+- **Easy questions:** the 22 questions tell neither the chunk settings nor the two sides apart. Harder ones, such as questions that two documents answer together, could.
 - A model wrote the advice, and models checked it. It is only as good as that check and the author's review.
 
 ### Duplicate check

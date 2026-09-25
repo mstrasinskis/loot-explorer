@@ -247,7 +247,7 @@ The foreign key includes the account, so an entry cannot point into another acco
     ```
 
   - A document without front matter, a title or tags, with another front matter key, or without text stops the chunking with an error that names it.
-  - The eval compares two settings: 500 characters with an overlap of 50, and 1,500 with 150. The chosen setting becomes the chunker version, such as `v1-1500-150`. Until then the chunker uses 1,500 with 150. The `v1` changes with the content's format, so that the ingestion replaces every chunk.
+  - The eval compares two settings: 500 characters with an overlap of 50, and 1,500 with 150. Step 12 kept 1,500 with 150, so the chunker version is `v1-1500-150` (4.9). The `v1` changes with the content's format, so that the ingestion replaces every chunk.
 - **Store,** in `app/knowledge/store.py`: `PGVectorStore` over `knowledge_chunks`, on the app's engine through `PGEngine.from_engine()`, so that it shares the app's connection pool ([ADR-0007](../adr/0007-postgres-pgvector.md)).
   - The ID, content and embedding columns, and the metadata columns `document_path`, `title`, `section_path` and `chunker_version`. There is no JSON metadata column.
   - `HybridSearchConfig` with `tsv_column="content_tsv"`, the `english` configuration and `reciprocal_rank_fusion`.
@@ -261,7 +261,7 @@ The foreign key includes the account, so an entry cannot point into another acco
   - It embeds the question itself and calls `asimilarity_search_by_vector()` with a new `HybridSearchConfig` whose `fts_query` is the question. `asimilarity_search()` would write the first question into the store's shared config, and every later search would reuse its full-text query. That is a bug in 0.0.18.
   - Each result carries the chunk ID, the document path, title and section path, and the text, so that Stage 5 answers can cite them. The caller gets the embedding's usage and records it for its account.
   - The store's full-text side uses `plainto_tsquery`, so a chunk must contain every word of the question.
-- **Fallback:** `PGVectorStore` runs on the app's asyncpg engine, as the tests of step 10 show. A small `VectorStore` of our own over the same table replaces it, as ADR-0007 allows, if the eval shows that its full text rarely matches.
+- **Fallback:** `PGVectorStore` runs on the app's asyncpg engine, as the tests of step 10 show. A small `VectorStore` of our own over the same table was to replace it, as ADR-0007 allows, if the eval showed that its full text rarely matches. Its full text matched 10 of the 22 questions, but the vector side alone already ranked an expected section first for every question, so no full text could raise the scores. The store stays (4.9).
 - **Tests** use a small fixture library in `tests/fixtures/knowledge/` and `DeterministicFakeEmbedding` from `langchain-core`. Each write of the store commits on a connection of its own, which a test's rollback cannot undo, so a fixture empties the table after each test.
 
 ## 4.6 Duplicate check
@@ -354,7 +354,7 @@ The eval lives in `backend/evals/search/`, next to the Stage 2 eval.
   - **Bench:** on 2026-09-25, a throwaway bench, not committed, scored variants of the hybrid search on the catalog cases with the eval's scoring. It analyzed each query three times with each prompt and cached every call, so the variants themselves cost nothing. The numbers below compare each variant with the search as committed.
   - **Catalog channels:**
     - Name: without it, recall@5 stays the same, but MRR@10 of the name queries falls from 0.96 to 0.92. A name query then returns 7.2 items instead of 1.5, and the irrelevant items among the first five results of a non-listing query rise from 1.27 to 2.27 on average, because the rule for names alone needs the name matches. The channel stays.
-    - Full text: with only some of the words, it ranked the laptop backpack and the tent above the trench coat for "something to keep me dry in the rain", because their long descriptions share more of its words. Recall@5 of all queries was 90.8%, against 91.7% without the channel. With every word, it scores the same as no channel. The rule above would remove it. The author kept it on 2026-09-25, with every word, for exact words, which the 30 queries do not test, and for the hybrid search that the course asks for (4.4).
+    - Full text: with only some of the words, it ranked the laptop backpack and the tent above the trench coat for "something to keep me dry in the rain", because their long descriptions share more of its words. Recall@5 of all queries was 90.8%, against 91.7% without the channel. With every word, it scores the same as no channel. The rule above would remove it. The author kept it on 2026-09-25, with every word, for exact words, which the 30 queries do not test, and for hybrid search, one of the course's hard optional tasks (4.4).
     - Vector: without it, recall@5 falls from 91.7% to 58.6%, for the descriptive queries from 81% to 32%, and for the similarity queries to 0. The channel stays.
   - **Tuning:**
     - Resolving a container or `similarTo` by color and name raised recall@5 of the similarity queries from 72% to 89%, and of all queries from 88.3% to 91.7% (4.4).
@@ -363,6 +363,21 @@ The eval lives in `backend/evals/search/`, next to the Stage 2 eval.
     - A vector depth of 5 raised the listing precision from 82% to 89%, with no loss of recall. It would also cut a descriptive query to five results from that channel, which no metric measures, so the depth stays at 20.
     - A cutoff 0.1 below the best vector similarity raised the listing precision to 96%, and cut the irrelevant items among the first five to 0.35, but cost the descriptive queries 3 points of recall@5. At 0.05, recall@5 of all queries fell by 10 points. A cutoff needs more queries than the 30 that score it, so it is left as a possible improvement.
     - Three variants of the analysis prompt's field descriptions raised the descriptive queries' recall@5 from 81% to as much as 94%. Each cost the name or the listing queries 8 points and added irrelevant results, so the prompt stays.
+  - **Eval run:** the run of 2026-09-25 in `evals/search/results/2026-09-25-a0b4f0c36b7e/` scored the search after the tuning, for $0.0069. It analyzed each query once, so its numbers differ a little from the bench's averages of three.
+    - **Catalog:** recall@5 of all queries was 33% with full text alone, 95% with vector alone and with both fused without the analysis, and 93% with the hybrid search.
+      - The hybrid search ranked best, with an MRR@10 of 0.97 against 0.83. It listed the matches of a listing query with a precision of 82% and a recall of 100%, against 25% and 88% for vector alone, which returns 10 items for every query.
+      - For a similarity query, vector alone ranked the named item itself first, so its MRR@10 there was 0.50. The hybrid search leaves that item out, and scored 1.00.
+      - Its recall@5 of the descriptive queries was 81%, against 100% for vector alone, because the analysis set a wrong category for two of them. `sports` for "cycling gear" hid the city bike and the bike helmet, which are `mobility`, and `paper` for "something to read in bed" hid the Kindle.
+      - An item rarely has every word of a raw query, so full text alone found little, and fused with the vector ranking it changed no score.
+      - The hybrid search took 1.25 s at the median and 1.97 s at most, against 0.26 and 0.33 s for vector alone, because it waits for the analysis.
+    - **Knowledge base:** at both chunk settings, recall@5 was 45% with full text alone, and 100% with vector alone and with the hybrid search, each with an MRR@5 of 1.00.
+      - The full text matched 10 of the 22 questions, each time with an expected section. At 1,500 characters, it changed the order of 2 questions' results and no score.
+      - With an expected section first for every question, the store's k of 60 and depths of 20 stay.
+      - The rule above would remove the full-text side. The author kept the store's hybrid search on 2026-09-25, because it scores the same as vector alone and hybrid search is one of the course's hard optional tasks. The fallback of 4.5 is therefore not needed.
+    - **Chunk setting:** both settings scored the same, and step 12 kept 1,500 with 150.
+      - The 500 setting splits 92 of the 119 sections, and its first five results held 2.7 different sections on average, against 4.8 at 1,500. A Stage 5 answer therefore sees more of the library at 1,500.
+      - A whole section also keeps its warnings next to its advice, and 121 chunks are fewer to embed than 291.
+    - **Duplicates:** the run repeated the calibration of 4.6, with a recall of 0.93 and a precision of 0.90 at 0.85.
 
 ## 4.10 Backend tests
 
@@ -394,7 +409,7 @@ Only these steps call real models. The author approves a budget of $0.25 before 
 
 On 2026-09-25, after step 6, the author moved to a new OpenRouter key and lifted the cap for the calls that a step needs, such as the real search of step 7. The eval runs of step 12 and the check of step 14 still start only with the author.
 
-The same day, the author had the agent run the capture round and the eval runs of step 12. The tuning bench of step 12 (4.9) spent about $0.07 on its query analyses.
+The same day, the author had the agent run the capture round and the eval runs of step 12. The tuning bench of step 12 (4.9) spent about $0.07 on its query analyses. A trial run of the eval on the library's drafts cost $0.0068, and the run that 4.9 records $0.0069.
 
 | Call | Step | Estimate |
 |------|------|----------|
@@ -453,9 +468,10 @@ The author accepted [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md)
 - Until the backfill runs, an item whose embedding failed is missing from the vector channel and the duplicate check. Just after a save, its new embedding lags by one embedding request.
 - A container is one level deep: "what is in my wardrobe" lists the suitcase, but not the travel adapter inside it.
 - An ambiguous container or `similarTo` name takes the best name match, without asking. The Stage 5 assistant can ask instead.
-- A wrong filter from the analysis, such as `blue` for a navy item, hides every item that it does not match. The listing cases measure how often that happens.
+- A wrong filter from the analysis, such as `blue` for a navy item, hides every item that it does not match. In step 12, `sports` for "cycling gear" hid the city bike and the bike helmet, which are `mobility` (4.9).
 - The duplicate pairs are synthetic: one recognition round of two photos, by one model.
-- The knowledge base's full-text channel needs every word of the question (4.5).
+- The knowledge base's full-text channel needs every word of the question, so it matched only 10 of the 22 questions (4.5).
+- The 22 knowledge-base questions tell neither the chunk settings nor the store's two sides apart, because the vector side alone ranks an expected section first for each of them (4.9).
 - Search results in the UI are as fresh as the item list's cache, which every catalog write refreshes.
 
 ## Acceptance criteria
