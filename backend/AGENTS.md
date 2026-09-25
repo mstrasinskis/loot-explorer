@@ -18,6 +18,7 @@ uv run ruff format       # format; add --check to verify only
 uv run python -m app.openapi_export   # rewrite openapi.json after an API change
 uv run python -m app.seed             # a new account with the seed catalog, embedded; prints its token
 uv run python -m app.search.backfill  # embed the items without a current entry; spends credits
+uv run python -m app.knowledge.ingest # make the knowledge base match knowledge/; spends credits
 uv run alembic revision --autogenerate -m "Add the items table"   # after a model change
 ```
 
@@ -81,12 +82,18 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `catalog.py`: `search_catalog()`, the search itself: the filters, the container and `similarTo`, the name, full-text and vector channels, and their fusion. Its constants are provisional until the eval sets them.
   - `duplicates.py`: `find_duplicates()`, the stored items that unsaved ones may be. It embeds the unsaved items in one request and compares each with the account's entries by cosine similarity.
   - `schemas.py` and `router.py`: `POST /api/search` and `POST /api/items/duplicates`. The search runs the analysis and the query's embedding at once, and searches without either when it fails. Both routes record the usage after their queries, because a record that fails leaves the session unusable.
+- `app/knowledge/`: the knowledge base, from Stage 4, on langchain-postgres's `PGVectorStore`.
+  - `chunking.py`: `chunk_library()`, the chunks of the library in `knowledge/`, which holds no documents until the author has reviewed them. Each chunk's content starts with its title, section path and tags. `CHUNK_SETTING` is provisional until the eval chooses it, and `CHUNKER_REVISION` changes with the content's format.
+  - `store.py`: `open_store()`, the store over `knowledge_chunks` on the app's engine, and `hybrid_search_config()`. Each write of the store commits on a connection of its own.
+  - `ingest.py`: the command `uv run python -m app.knowledge.ingest`. It embeds the chunks that the table lacks, then deletes the ones that no document produces. `chunk_id()` derives an ID from the embedding model, the chunker version, the document path and the content, so the table needs no model or hash column.
+  - `search.py`: `search_knowledge()`, which embeds the question and passes the store a config of its own. `asimilarity_search()` would keep the first question's full-text query for every later search.
 - `migrations/`: the Alembic migrations. `env.py` takes the URL from `Settings`, or the connection that the tests pass. `alembic.ini` runs Ruff on each new migration.
 - `compose.yaml`: the local database, with the pinned image that the tests start too.
 - `tests/conftest.py`: the fixtures, including `make_settings` and `client`. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
   - `api` is an httpx client for the app on the test database, and `create_account()` and `bearer()` give a test its token. The app's sessions, its background tasks' included, come from `joined_session()`, which a test can use too. A request returns only after its background tasks.
   - `embeddings_route` mocks the embeddings for `api`, whose saves embed each item, with a vector for each text and no usage. A test can mock other answers. Any request that nothing mocks fails.
   - `client` and `without_accounts()` let requests in without a token and record no usage, for the routes that store nothing else, so their tests need no database.
+  - `knowledge_engine` is the engine for the knowledge-base store. It empties `knowledge_chunks` after the test, because the store's commits escape `db_connection`'s rollback.
 - `tests/test_accounts.py`: accounts, the token check on every route, and the log filter.
 - `tests/test_items.py`: the item routes, with validation, normalization, and isolation between accounts.
 - `tests/test_photos.py`: the photo routes, with the files on disk, the upload checks, and failed writes and commits.
@@ -101,6 +108,11 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/test_search_catalog.py`: the search on the test database: each channel, the fusion, the filters, the container, `similarTo`, and isolation between accounts.
 - `tests/test_search_api.py`: `POST /api/search`: the two model calls at once, the search without each, the usage records, the log line, and the results after an edit and a delete.
 - `tests/test_search_duplicates.py`: `POST /api/items/duplicates`: the candidates and the threshold, isolation between accounts, the embedding request and its failures, the bodies it rejects, and the log line.
+- `tests/test_knowledge_chunking.py`: the chunks of the fixture library, the second split, and the documents that cannot be chunked.
+- `tests/test_knowledge_ingest.py`: the ingestion: what it embeds, adds and deletes, a new setting or model, the libraries it refuses, a failed request, and what it prints.
+- `tests/test_knowledge_search.py`: the knowledge-base search: its results and usage, each question's own full-text query, and the vector channel.
+- `tests/knowledge.py`: the fixture library, `ingest_library()`, and `embed_with_fake_vectors()`, which answers with `DeterministicFakeEmbedding`'s vector for each text.
+- `tests/fixtures/knowledge/`: the fixture library, two short documents.
 - `tests/golden.py`: `load_golden()`, which reads a golden fixture.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/items.py`: `ITEM`, a valid item body, and helpers for the item requests.
@@ -134,6 +146,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - A photo's path holds the account ID, and the server logs the message of an unhandled exception. File operations therefore go through `app/catalog/photos.py`, which raises file errors again without the path.
 - **Database:**
   - Tests run against a real Postgres container, never SQLite. A test that needs the database is async, with `pytest.mark.anyio`, and creates its accounts through the API with `create_account()`.
+  - A test that writes through the knowledge-base store uses `knowledge_engine`, because the store commits outside the test's transaction.
   - A model change needs a migration in the same commit. Review what `--autogenerate` writes. `tests/test_db.py` runs `alembic check`, which fails while a model has no migration.
   - Alembic cannot autogenerate a change to a generated column's expression, and only warns about one. `tests/test_db.py` turns the warning into a failure. The model writes the expression as Postgres prints it back, casts included, because the check compares the two texts.
   - Async sessions cannot lazy-load. Load what a query needs explicitly.

@@ -127,7 +127,7 @@ The foreign key includes the account, so an entry cannot point into another acco
 
 | Column | Type | Notes |
 |--------|------|-------|
-| `id` | `uuid` | a UUIDv5 of the chunker version, the document path and the content's SHA-256. The same chunk always gets the same ID, and a changed chunk gets a new one. |
+| `id` | `uuid` | a UUIDv5 of the embedding model, the chunker version, the document path and the content's SHA-256. The same chunk always gets the same ID, and a changed chunk gets a new one. The table has no model column, so a new `EMBEDDING_MODEL` changes every ID. |
 | `content` | `text` | the embedded text: the title, the section path, the tags, then the chunk |
 | `embedding` | `vector(1024)` | |
 | `content_tsv` | `tsvector` | `PGVectorStore` writes it with `to_tsvector('english', content)`. It cannot be a generated column, because the store inserts into it. |
@@ -229,25 +229,37 @@ The foreign key includes the account, so an entry cannot point into another acco
   - The topics: care-label symbols, wool knitwear, cotton and denim, waterproof outerwear, leather shoes, other leather goods, sneakers and rubber boots, moths and other pests, seasonal storage, lithium-ion batteries, cleaning electronics, simple clothing repairs, decluttering, cost per use, and packing a suitcase.
   - A model writes them for this repository. Nothing is copied from websites, manuals or books.
   - The author reviews each document before it is committed, because wrong care advice can damage belongings. Drafts stay out of the repository until then. All 15 drafts are ready for review.
-  - The drafts make about 210 chunks at 500 characters and about 120 at 1,500, enough for chunking to matter. No section is longer than about 1,050 characters, so the 1,500 setting keeps every section whole.
+  - The drafts make 261 chunks at 500 characters and 119 at 1,500, enough for chunking to matter. The longest section has 1,051 characters, so the 1,500 setting keeps every section whole.
 - **Chunking,** in `app/knowledge/chunking.py`:
   - `MarkdownHeaderTextSplitter` splits on `#`, `##` and `###` and keeps the header path. `RecursiveCharacterTextSplitter` then splits long sections, with overlap.
-  - Each chunk's `content` starts with the document title, the section path and the tags, then the chunk's text. The same text is embedded and indexed for full text.
-  - The eval compares two settings: 500 characters with an overlap of 50, and 1,500 with 150. The chosen setting becomes the chunker version, such as `v1-1500-150`.
+  - The header splitter joins a section's paragraphs with a Markdown line break, `"  \n"`. The chunker turns it back into a blank line, so that the second split cuts between paragraphs first.
+  - Each chunk's `content` starts with the document title, the section path and the tags, then the chunk's text. The same text is embedded and indexed for full text. The text before a document's first header has no `Section` line.
+
+    ```text
+    Title: Caring for wool sweaters
+    Section: Drying wool > Drying on a rack
+    Tags: clothing, wool
+
+    A mesh rack lets air reach both sides of the sweater, so it dries evenly.
+    ```
+
+  - A document without front matter, a title or tags, with another front matter key, or without text stops the chunking with an error that names it.
+  - The eval compares two settings: 500 characters with an overlap of 50, and 1,500 with 150. The chosen setting becomes the chunker version, such as `v1-1500-150`. Until then the chunker uses 1,500 with 150. The `v1` changes with the content's format, so that the ingestion replaces every chunk.
 - **Store,** in `app/knowledge/store.py`: `PGVectorStore` over `knowledge_chunks`, on the app's engine through `PGEngine.from_engine()`, so that it shares the app's connection pool ([ADR-0007](../adr/0007-postgres-pgvector.md)).
   - The ID, content and embedding columns, and the metadata columns `document_path`, `title`, `section_path` and `chunker_version`. There is no JSON metadata column.
   - `HybridSearchConfig` with `tsv_column="content_tsv"`, the `english` configuration and `reciprocal_rank_fusion`.
 - **Ingestion:** `uv run python -m app.knowledge.ingest` makes the table match the directory.
-  - It chunks every document and derives each chunk's ID. It embeds and adds the chunks whose IDs are missing, with `aadd_embeddings()`, and deletes the chunks that no document produces any more, with `adelete()`.
-  - A second run changes nothing and calls no model. A new chunker version changes every ID, so everything is chunked and embedded again.
-  - Two chunks with the same ID stop it with an error.
-  - It prints counts, tokens and cost.
-- **Search:** `search_knowledge(query, k=5)` in `app/knowledge/search.py`.
+  - It chunks every document and derives each chunk's ID. It embeds and adds the chunks whose IDs are missing, with `aadd_embeddings()`, in requests of up to 100 texts. Then it deletes the chunks that no document produces any more, with `adelete()`.
+  - A second run changes nothing and calls no model. A new chunker version or embedding model changes every ID, so everything is chunked and embedded again.
+  - A document that cannot be chunked, or two chunks with the same ID, stop it before any change.
+  - A failed request stops it before the deletion. The chunks of the earlier requests stay, so the next run embeds only the rest.
+  - It prints the documents, the chunks, what it added and deleted, the requests, the tokens and the cost. The library belongs to no account, so no usage is recorded.
+- **Search:** `search_knowledge(store, embeddings, question, k=5)` in `app/knowledge/search.py`.
   - It embeds the question itself and calls `asimilarity_search_by_vector()` with a new `HybridSearchConfig` whose `fts_query` is the question. `asimilarity_search()` would write the first question into the store's shared config, and every later search would reuse its full-text query. That is a bug in 0.0.18.
   - Each result carries the chunk ID, the document path, title and section path, and the text, so that Stage 5 answers can cite them. The caller gets the embedding's usage and records it for its account.
   - The store's full-text side uses `plainto_tsquery`, so a chunk must contain every word of the question.
-- **Fallback:** a small `VectorStore` of our own over the same table replaces `PGVectorStore`, as ADR-0007 allows, if the store does not run on the app's asyncpg engine, or if the eval shows that its full text rarely matches. Its docstrings name asyncpg's errors, so it should run there.
-- **Tests** use a small fixture library in `tests/fixtures/knowledge/` and `DeterministicFakeEmbedding` from `langchain-core`.
+- **Fallback:** `PGVectorStore` runs on the app's asyncpg engine, as the tests of step 10 show. A small `VectorStore` of our own over the same table replaces it, as ADR-0007 allows, if the eval shows that its full text rarely matches.
+- **Tests** use a small fixture library in `tests/fixtures/knowledge/` and `DeterministicFakeEmbedding` from `langchain-core`. Each write of the store commits on a connection of its own, which a test's rollback cannot undo, so a fixture empties the table after each test.
 
 ## 4.6 Duplicate check
 
@@ -340,7 +352,7 @@ The eval lives in `backend/evals/search/`, next to the Stage 2 eval.
 - **Stale results:** after an edit, a search finds the item by its new text and no longer by its old text. After a delete, no channel returns the item.
 - **Search:** each channel on its own, the filters, the container and `similarTo` resolution, the filter-only listing, and the fallback when the analysis fails or times out. Another account's items never appear.
 - **Duplicates:** only candidates at or above the threshold, at most three, best first, from the requesting account only, and the error codes.
-- **Knowledge base:** chunking of the fixture library. Ingestion is idempotent, deletes the chunks of a removed document, and re-chunks for a new chunker version. A second question does not reuse the first one's full-text query.
+- **Knowledge base:** chunking of the fixture library. Ingestion is idempotent, embeds only the new chunks, deletes the chunks of a removed document, re-chunks for a new chunker version or model, and deletes nothing after a failed request. A second question does not reuse the first one's full-text query.
 - **Configuration:** unknown models are rejected, and the embedding dimension matches the columns.
 - **Logs:** no query text and no item field appears in the captured log output.
 - **Contract:** `openapi.json` is up to date.
@@ -411,7 +423,7 @@ The author accepted [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md)
 - **No debounce** in the capture review (4.8).
 - **The analysis and the query embedding run in parallel,** so the vector channel embeds the raw query.
 - **The duplicate pairs** match seed items with a fresh recognition of the Stage 2 photos, instead of two captures of one object.
-- **The chunk ID holds the text hash,** so `knowledge_chunks` needs no hash column.
+- **The chunk ID holds the text hash and the embedding model,** so `knowledge_chunks` needs no hash or model column.
 
 ## Known limits
 

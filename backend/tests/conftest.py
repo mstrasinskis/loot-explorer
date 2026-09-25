@@ -13,7 +13,7 @@ from alembic import command
 from alembic.config import Config
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import URL, Connection
+from sqlalchemy import URL, Connection, delete
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 from testcontainers.community.postgres import PostgresContainer
 
@@ -22,7 +22,7 @@ from app.db import create_engine, get_sessionmaker
 from app.dependencies import current_account, usage_recorder
 from app.errors import ErrorCode
 from app.main import create_app
-from app.models import Account
+from app.models import Account, KnowledgeChunk
 from app.schemas import Usage
 from app.usage.service import UsageKind
 from tests.helpers import CLIENT_HEADERS, EMBEDDINGS_URL, embed_each_text
@@ -139,6 +139,16 @@ async def db_connection(db_engine: AsyncEngine) -> AsyncIterator[AsyncConnection
             yield connection
         finally:
             await transaction.rollback()
+
+
+@pytest.fixture
+async def knowledge_engine(db_engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
+    """The test database's engine, for the knowledge-base store. The store commits on
+    connections of its own, which a test's rollback cannot undo, so this empties
+    knowledge_chunks after the test."""
+    yield db_engine
+    async with db_engine.begin() as connection:
+        await connection.execute(delete(KnowledgeChunk))
 
 
 def joined_session(db_connection: AsyncConnection) -> AsyncSession:

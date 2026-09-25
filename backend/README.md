@@ -113,6 +113,12 @@ After a failed embedding an item has no embedding, and after a change of `EMBEDD
 uv run python -m app.search.backfill
 ```
 
+The knowledge base is the library in `knowledge/`, chunked and embedded into `knowledge_chunks`. The ingestion makes the table match the directory: it embeds and adds the chunks that the table lacks, then deletes the ones that no document produces any more. A second run therefore changes nothing and calls no model. Run it after a change to the library, to the chunker in `app/knowledge/chunking.py` or to `EMBEDDING_MODEL`. Embedding the whole library costs under $0.001. It prints counts, tokens and cost, and a failed request stops it with exit status 1, before it deletes anything. The documents are committed after the author's review, and until then the command stops, because `knowledge/` holds none.
+
+```bash
+uv run python -m app.knowledge.ingest
+```
+
 Until Stage 3b adds an export, a backup is a database dump plus a copy of the photos. Stop the backend first, so that the two match. An item deleted between them would keep its row in the dump but lose its photo in the archive.
 
 ```bash
