@@ -4,10 +4,10 @@ import { ArrowUpIcon } from '@heroicons/react/24/outline';
 import { MAX_IMAGE_SIZE } from '../../constants';
 import { useCamera } from '../../hooks/useCamera';
 import type { Item } from '../../itemTypes';
-import { useAllItems, useSaveItemWithPhoto } from '../../itemQueries';
+import { useAllItems, useDuplicateCheck, useSaveItemWithPhoto } from '../../itemQueries';
+import { SERVER_UNREACHABLE_MESSAGE, ServerUnreachableError } from '../../api/client';
 import { analyzeImage } from './services/recognitionApi';
 import { fileToDataUrl, resizeImage, rotateImage } from '../../utils/imageUtils';
-import { calculateItemSameness } from '../../utils/itemSameness';
 import type { ItemFormData } from '../inventory/itemFormSchema';
 import AppHeader from '../../components/app/AppHeader';
 import CaptureEditorModal from './preview/CaptureEditorModal';
@@ -21,12 +21,10 @@ import {
 } from './preview/CapturePreviewStateViews';
 import {
   buildPendingItems,
-  CAPTURE_SIMILAR_ITEM_LIMIT,
-  CAPTURE_SIMILAR_ITEM_THRESHOLD,
   getComparableFormValues,
   getNormalizedFormValues,
   normalizeItemSize,
-  toComparableItem,
+  toUnsavedItem,
 } from './preview/capturePreviewUtils';
 import { rotateOrientation } from '../../itemOrientation';
 import type { CaptureLocationState, PendingItem, SimilarExistingItem } from './preview/types';
@@ -60,6 +58,7 @@ const CapturePreview: React.FC = () => {
   const [editingInitialFormData, setEditingInitialFormData] = useState<ItemFormData | null>(null);
   const [isEditingPhoto, setIsEditingPhoto] = useState(false);
   const [isScrollTopVisible, setIsScrollTopVisible] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const hasStartedAnalysis = React.useRef(false);
   const lastScrollYRef = useRef(0);
 
@@ -82,31 +81,31 @@ const CapturePreview: React.FC = () => {
     [existingItems],
   );
 
+  const unsavedItems = React.useMemo(() => pendingItems.map(toUnsavedItem), [pendingItems]);
+  // Off while saving: each save refreshes the item queries, and a check would then repeat its
+  // billed request and find the items just saved.
+  const duplicateCheck = useDuplicateCheck(unsavedItems, !isSaving);
   const similarItemsByPendingId = React.useMemo(() => {
-    if (!existingItems || existingItems.length === 0 || pendingItems.length === 0) {
+    const candidatesByKey = duplicateCheck.data;
+    if (!candidatesByKey || !existingItems) {
       return new Map<string, SimilarExistingItem[]>();
     }
 
+    const existingItemsById = new Map(existingItems.map((item) => [item.id, item]));
+    // A save that failed partway leaves some pending items stored, and they are no duplicates.
+    const pendingItemIds = new Set(pendingItems.map((item) => item.id));
     return new Map(
-      pendingItems.map((pendingItem) => {
-        const comparablePendingItem = toComparableItem(pendingItem);
-        const similarItems = existingItems
-          .map((existingItem) => ({
-            item: existingItem,
-            photo: existingItem.thumbnail ?? null,
-            score: calculateItemSameness(comparablePendingItem, existingItem),
-          }))
-          .filter((similarItem) => similarItem.score >= CAPTURE_SIMILAR_ITEM_THRESHOLD)
-          .sort(
-            (left, right) =>
-              right.score - left.score || left.item.name.localeCompare(right.item.name),
-          )
-          .slice(0, CAPTURE_SIMILAR_ITEM_LIMIT);
-
-        return [pendingItem.id, similarItems];
-      }),
+      pendingItems.map((pendingItem) => [
+        pendingItem.id,
+        (candidatesByKey.get(pendingItem.id) ?? []).flatMap((itemId) => {
+          const item = existingItemsById.get(itemId);
+          return item && !pendingItemIds.has(itemId)
+            ? [{ item, photo: item.thumbnail ?? null }]
+            : [];
+        }),
+      ]),
     );
-  }, [existingItems, pendingItems]);
+  }, [duplicateCheck.data, existingItems, pendingItems]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: performAnalysis is an inline function guarded by hasStartedAnalysis ref
   useEffect(() => {
@@ -257,6 +256,7 @@ const CapturePreview: React.FC = () => {
   };
 
   const saveAll = async () => {
+    setIsSaving(true);
     try {
       const itemsToSave = pendingItems.filter((item) => !item.ignored);
       for (const item of itemsToSave) {
@@ -293,6 +293,7 @@ const CapturePreview: React.FC = () => {
       }
       navigate(routes.inventory);
     } catch (error) {
+      setIsSaving(false);
       console.error('Save error:', error);
       void showAlert({
         title: 'Save failed',
@@ -397,6 +398,29 @@ const CapturePreview: React.FC = () => {
                   Use another photo
                 </Button>
               </div>
+            </div>
+          )}
+
+          {duplicateCheck.isError && !duplicateCheck.isFetching && (
+            <div
+              role="alert"
+              data-test-id="capture-similar-check-error"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 shadow-sm dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-100"
+            >
+              <span>
+                {duplicateCheck.error instanceof ServerUnreachableError
+                  ? SERVER_UNREACHABLE_MESSAGE
+                  : "Couldn't check whether you already have these items. You can still add them."}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-test-id="capture-similar-check-retry"
+                onClick={() => void duplicateCheck.refetch()}
+              >
+                Retry
+              </Button>
             </div>
           )}
 

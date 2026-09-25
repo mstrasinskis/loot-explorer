@@ -288,6 +288,8 @@ The foreign key includes the account, so an entry cannot point into another acco
   - The results replace the list, in rank order, in either view. They are mapped from the item cache by ID, so an item deleted meanwhile drops out.
   - A summary line shows the number of results and the filters that the search applied, such as "Clothing · blue". A clear button brings back the full list.
   - The query lives in the history entry's state, not in the URL. Back from an item therefore brings the results back, and no query reaches a URL.
+    - A new search or the clear button replaces the list's entry, so searches do not pile up in the history.
+    - An item opened from the list marks its own entry. Its back button then goes back in the history instead of opening `/inventory` anew, so the app's back button brings the results back too.
   - A failed search shows `LoadError` with a retry button, and a search without results shows a short notice.
   - Test IDs: `item-search-form`, `item-search-input`, `item-search-submit`, `item-search-clear` and `item-search-summary`.
 - **Capture review:**
@@ -295,6 +297,7 @@ The foreign key includes the account, so an entry cannot point into another acco
   - `placeholderData: keepPreviousData` keeps the old warnings while it asks again.
   - The warning keeps today's look, with the avatars, the name tooltips and the overlay's `similarItemIds`. The candidate IDs map to stored items through `useAllItems()`, and `SimilarExistingItem` loses its `score`.
   - A failed check shows a notice with a retry button, `capture-similar-check-error` and `capture-similar-check-retry`. It never blocks saving.
+  - The check is off while the review saves. Each save refreshes the item queries, and a check then would repeat its billed request and find the items just saved. A save that fails partway leaves some pending items stored, so candidates that are pending items are dropped.
   - Delete `src/utils/itemSameness.ts`, `CAPTURE_SIMILAR_ITEM_THRESHOLD`, `CAPTURE_SIMILAR_ITEM_LIMIT` and `toComparableItem()`.
 - **Playwright:** this plan asks for these specs. They mock the API with `page.route`.
   - The new `tests/inventory-search.spec.ts` covers a search with its order and summary, clearing it, Back from an item, no results, and a failed search with its retry.

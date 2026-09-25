@@ -30,5 +30,4 @@ export interface CaptureLocationState {
 export interface SimilarExistingItem {
   item: Item;
   photo: string | null;
-  score: number;
 }
