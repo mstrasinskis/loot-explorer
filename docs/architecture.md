@@ -163,7 +163,7 @@ On 2026-09-25, seven real searches took 1.4 to 2.2 seconds each, mostly for the 
 
 - `POST /api/items/duplicates` fills the same template from each pending item, and embeds them all in one request.
 - It compares each with the account's item embeddings by cosine similarity, and returns up to three stored items at or above the threshold, best first.
-- The threshold lives in the model catalog, with the embedding model and the template version that it was calibrated for. A test fails when the template version changes, so a template change forces a new calibration. Until the eval calibrates it, a placeholder of 0.8 stands in.
+- The threshold lives in the model catalog, with the embedding model and the template version that it was calibrated for. A test fails when the template version changes, so a template change forces a new calibration. The eval set it to 0.85, where the check finds 26 of the 28 captured items that show a seed item, and 26 of its 29 candidates are right.
 - The check only warns. Embeddings compare descriptions, not photos, so two identical black T-shirts look like duplicates too. The user decides, and nothing is merged or blocked.
 
 ## Knowledge base (RAG)

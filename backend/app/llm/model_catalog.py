@@ -23,8 +23,8 @@ class EmbeddingModel:
 
 
 EMBEDDING_MODELS: dict[str, EmbeddingModel] = {
-    # The threshold is a placeholder until the eval calibrates it in step 12 of Stage 4.
+    # The Stage 4 eval calibrated the threshold on 2026-09-25, as section 4.6 of its plan records.
     "voyageai/voyage-4-lite": EmbeddingModel(
-        dimension=1024, duplicate_threshold=0.8, duplicate_template_version=1
+        dimension=1024, duplicate_threshold=0.85, duplicate_template_version=1
     ),
 }

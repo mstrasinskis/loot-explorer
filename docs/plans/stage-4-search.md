@@ -269,7 +269,8 @@ The foreign key includes the account, so an entry cannot point into another acco
 - It returns up to three candidates per item, at or above the threshold, best first.
 - **Threshold:** in `EMBEDDING_MODELS`, with the model and the template version it was calibrated for (4.1). No setting and no request changes it.
   - **Calibration** uses the eval's labeled pairs (4.9): the highest threshold at which recall reaches 0.9, with the precision there reported next to it.
-  - Until step 12, a placeholder of 0.8 stands in, and the stage cannot be done with it.
+  - Step 12 calibrated 0.85 for `voyageai/voyage-4-lite` and template version 1, in a run on 2026-09-25. Of the 28 captured items that show a seed item, 26 find it among their candidates, a recall of 0.93, and 26 of the 29 candidates are right, a precision of 0.90. At 0.90, recall falls to 0.89.
+  - Steps of 0.01 would give 0.89 by the same rule, with no wrong candidate from 0.87 up. That is 0.01 below the lowest similarity of a pair that it keeps, the bicycle's 0.8998, which fits 28 pairs too closely. The steps of 0.05 leave a margin of 0.05.
   - A test fails when the template version differs from the calibrated one, so a template change forces a new calibration. So does a new model, which needs an entry of its own.
 - **Warning only:** embeddings measure how alike two descriptions are, not whether two photos show one object. Two identical black T-shirts look like duplicates, so the UI warns and the user decides. Nothing is merged or blocked.
 - An item without an embedding, such as one whose background task failed, cannot be found until the backfill runs.
