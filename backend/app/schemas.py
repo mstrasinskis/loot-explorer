@@ -26,7 +26,7 @@ class ApiModel(BaseModel):
 class Usage(ApiModel):
     """What the provider billed for the request."""
 
-    model: str = Field(description="The configured recognition model")
+    model: str = Field(description="The configured model that served the request")
     prompt_tokens: int
     completion_tokens: int
     total_tokens: int

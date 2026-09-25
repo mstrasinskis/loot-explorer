@@ -9,6 +9,7 @@ from app import config
 from app.config import Settings
 from app.llm.model_catalog import EMBEDDING_MODELS
 from app.models import ItemEmbedding, KnowledgeChunk
+from app.search.template import TEMPLATE_VERSION
 
 
 def test_env_file_is_resolved_from_the_backend_directory() -> None:
@@ -94,6 +95,13 @@ def test_every_embedding_model_fits_the_vector_columns() -> None:
 
     assert {model.dimension for model in EMBEDDING_MODELS.values()} == {
         column.type.dim for column in columns
+    }
+
+
+def test_every_duplicate_threshold_was_calibrated_for_the_template() -> None:
+    # A template change makes the thresholds stale, so the eval must calibrate them again.
+    assert {model.duplicate_template_version for model in EMBEDDING_MODELS.values()} == {
+        TEMPLATE_VERSION
     }
 
 

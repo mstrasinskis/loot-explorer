@@ -81,6 +81,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Duplicates
+         * @description Find the stored items that unsaved items may duplicate, for a warning.
+         *
+         *     The check compares descriptions, not photos, so two identical T-shirts look like duplicates
+         *     too. A stored item without an embedding yet is missed. The embedding request counts in
+         *     `GET /api/usage` when the provider billed it, a failed one included.
+         */
+        post: operations["check_duplicates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{id}": {
         parameters: {
             query?: never;
@@ -391,6 +415,32 @@ export interface components {
             /** Width */
             width: number;
         };
+        /** Duplicates */
+        Duplicates: {
+            /**
+             * Candidates
+             * @description Up to three stored items that the item may be, the likeliest first
+             */
+            candidates: string[];
+            /** Key */
+            key: string;
+        };
+        /** DuplicatesRequest */
+        DuplicatesRequest: {
+            /**
+             * Items
+             * @description Each with a key of its own
+             */
+            items: components["schemas"]["UnsavedItem"][];
+        };
+        /** DuplicatesResponse */
+        DuplicatesResponse: {
+            /**
+             * Results
+             * @description One for each item, in the request's order
+             */
+            results: components["schemas"]["Duplicates"][];
+        };
         /** ErrorDetail */
         ErrorDetail: {
             /**
@@ -654,6 +704,35 @@ export interface components {
             mode: "stable";
         };
         /**
+         * UnsavedItem
+         * @description The embedding template's fields of an item that is not saved yet, with the types and
+         *     limits of the item API.
+         */
+        UnsavedItem: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "accessories" | "bags" | "cable" | "care" | "cleaning" | "clothing" | "electronics" | "footwear" | "furniture" | "hobbies" | "home" | "kitchen" | "mobility" | "paper" | "pets" | "sports" | "storage" | "textiles" | "tools" | "other";
+            /** Color */
+            color: string;
+            /** Description */
+            description: string;
+            /**
+             * Key
+             * @description The client's ID for the item. Its result repeats it.
+             */
+            key: string;
+            /** Longdescription */
+            longDescription: string | null;
+            /** Material */
+            material: string;
+            /** Name */
+            name: string;
+            /** Tags */
+            tags: string[];
+        };
+        /**
          * Usage
          * @description What the provider billed for the request.
          */
@@ -667,7 +746,7 @@ export interface components {
             costCents: number;
             /**
              * Model
-             * @description The configured recognition model
+             * @description The configured model that served the request
              */
             model: string;
             /** Prompttokens */
@@ -848,6 +927,87 @@ export interface operations {
             };
             /** @description forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    check_duplicates: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `saccus`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicatesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicatesResponse"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_timeout */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };

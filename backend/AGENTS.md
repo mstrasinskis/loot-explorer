@@ -66,20 +66,21 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `photos.py`: thumbnails, and every operation on the photo files in `PHOTO_DIR`
   - `service.py`: the queries, each filtered by the account. `save_item()` normalizes an item, upserts it, and deletes its embedding entry if it is stale. It returns the text to embed, or None for a current entry. `save_photo()` and `delete_item()` order the file operations around the commit, so a row never names a missing file.
   - `router.py`: `GET /api/items`, `GET`, `PUT` and `DELETE` on `/api/items/{id}`, and `GET` and `PUT` on `/api/items/{id}/photo`. From Stage 4, a `PUT` of an item embeds it in a background task, unless its entry is current.
-- `app/usage/`: the usage records, from Stage 3a. Recognition, the item embeddings and search record each request that the provider billed.
+- `app/usage/`: the usage records, from Stage 3a. Recognition, the item embeddings, search and the duplicate check record each request that the provider billed.
   - `service.py`: `record_usage()` and `summarize_usage()`, each for one account
   - `schemas.py` and `router.py`: `GET /api/usage`
 - `app/llm/`: the model clients for search, from Stage 4.
-  - `model_catalog.py`: the known models, each chat model with its lowest reasoning effort and each embedding model with its dimension. `CHAT_MODEL` and `EMBEDDING_MODEL` must be among them.
+  - `model_catalog.py`: the known models, each chat model with its lowest reasoning effort and each embedding model with its dimension and its duplicate threshold, with the template version that the threshold was calibrated for. `CHAT_MODEL` and `EMBEDDING_MODEL` must be among them.
   - `chat.py`: `build_chat_model()`, a `ChatOpenRouter` on an OpenRouter SDK client of our own, and `read_usage()`, which reads what a call billed from the model's reply
   - `embeddings.py`: `OpenRouterEmbeddings`, LangChain's `Embeddings` over OpenRouter's `/embeddings` on the app's HTTP client. `embed()` checks the vectors and returns what the request billed. LangChain's `aembed_*` methods drop the usage.
-- `app/search/`: catalog search, from Stage 4.
+- `app/search/`: catalog search and the duplicate check, from Stage 4.
   - `template.py`: `render()`, the text that an item's embedding is made from, with its `TEMPLATE_VERSION`, and `text_hash()`
   - `index.py`: the embedding entries. `delete_stale_entry()` serves the save, `embed_item()` is its background task, and `embed_account()` embeds an account for the backfill and the seed. Every writer compares the text hashes under a row lock before its upsert, so an entry never holds a vector of old text.
   - `backfill.py`: the command `uv run python -m app.search.backfill`
   - `query.py`: `CatalogQuery`, what one search looks for, with the limits that it checks after parsing, and `QueryAnalyzer`, which fills one from the user's query with the chat model. The app builds one analyzer at startup.
   - `catalog.py`: `search_catalog()`, the search itself: the filters, the container and `similarTo`, the name, full-text and vector channels, and their fusion. Its constants are provisional until the eval sets them.
-  - `schemas.py` and `router.py`: `POST /api/search`. It runs the analysis and the query's embedding at once, and searches without either when it fails. It records the usage after the search, because a record that fails leaves the session unusable.
+  - `duplicates.py`: `find_duplicates()`, the stored items that unsaved ones may be. It embeds the unsaved items in one request and compares each with the account's entries by cosine similarity.
+  - `schemas.py` and `router.py`: `POST /api/search` and `POST /api/items/duplicates`. The search runs the analysis and the query's embedding at once, and searches without either when it fails. Both routes record the usage after their queries, because a record that fails leaves the session unusable.
 - `migrations/`: the Alembic migrations. `env.py` takes the URL from `Settings`, or the connection that the tests pass. `alembic.ini` runs Ruff on each new migration.
 - `compose.yaml`: the local database, with the pinned image that the tests start too.
 - `tests/conftest.py`: the fixtures, including `make_settings` and `client`. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
@@ -99,6 +100,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/test_search_query.py`: `CatalogQuery`'s schema and limits, and the analysis: its request, its failures and its deadline.
 - `tests/test_search_catalog.py`: the search on the test database: each channel, the fusion, the filters, the container, `similarTo`, and isolation between accounts.
 - `tests/test_search_api.py`: `POST /api/search`: the two model calls at once, the search without each, the usage records, the log line, and the results after an edit and a delete.
+- `tests/test_search_duplicates.py`: `POST /api/items/duplicates`: the candidates and the threshold, isolation between accounts, the embedding request and its failures, the bodies it rejects, and the log line.
 - `tests/golden.py`: `load_golden()`, which reads a golden fixture.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/items.py`: `ITEM`, a valid item body, and helpers for the item requests.

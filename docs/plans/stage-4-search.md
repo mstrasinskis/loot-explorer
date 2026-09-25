@@ -273,10 +273,11 @@ The foreign key includes the account, so an entry cannot point into another acco
   - **Why `POST`:** the query stays out of the URL, and so out of uvicorn's access log, which records URLs next to client IPs ([D3](../debt.md#privacy-and-legal-terms-d3)).
   - No provider failure fails a search. A failed analysis falls back to the raw query (4.4), and a failed query embedding drops the vector channel, with `embedding_error` in the request log.
 - **`POST /api/items/duplicates`:**
-  - The body is `{ "items": [{ "key", "name", "description", "longDescription", "category", "tags", "color", "material" }] }`, with 1 to 100 items and the types and limits of `ItemInput`. `key` is the client's ID for an unsaved item, and the result repeats it.
+  - The body is `{ "items": [{ "key", "name", "description", "longDescription", "category", "tags", "color", "material" }] }`, with 1 to 100 items and the types and limits of `ItemInput`. `key` is the client's ID for an unsaved item, a string of up to 100 characters, and each item needs a key of its own.
+  - Each item gets a result, in the request's order, which repeats its key.
   - Errors: 504 `provider_timeout`, 502 `provider_error` and 503 `not_configured`, as with recognition.
 - **Both routes** need the token and `X-Requested-With`, and their bodies are `StrictApiModel`s, so an unknown field is a 400. `openapi.json` and the frontend types are regenerated in the same step.
-- **Logs:** neither the query nor the item fields reach a log line. The request log gets the query's length, the number of results, and any `analysis_error` or `embedding_error`.
+- **Logs:** neither the query nor the item fields reach a log line. The request log of a search gets the query's length, the number of results, and any `analysis_error` or `embedding_error`. That of a duplicate check gets the number of items and of candidates.
 
 ## 4.8 Frontend
 
