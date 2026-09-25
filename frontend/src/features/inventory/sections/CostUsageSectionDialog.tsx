@@ -1,13 +1,9 @@
 import React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import type { Item } from '../../../itemTypes';
 import { useSaveItemWithPhoto } from '../../../itemQueries';
 import { useAppDialog } from '../../../hooks/useAppDialog';
-import type { AnnualUsageFrequency } from '../../../annualUsageFrequency';
-import type { UsageFrequencyInput } from '../../../usageFrequencyInput';
-import type { PurchaseDateInput } from '../../../itemPurchaseDate';
 import { Button } from '../../../components/ui/button';
 import {
   Dialog,
@@ -24,18 +20,7 @@ import {
   costUsageDraftToUpdates,
   type CostUsageDraft,
 } from './CostUsageSectionFormFields';
-
-const costUsageSectionSchema = z.object({
-  isPresent: z.boolean(),
-  purchasePrice: z.string(),
-  annualUpkeep: z.string(),
-  annualUsageFrequency: z.custom<AnnualUsageFrequency>(),
-  usageFrequencyInput: z.custom<UsageFrequencyInput>(),
-  purchaseDate: z.string(),
-  purchaseDateInput: z.custom<PurchaseDateInput>(),
-});
-
-type CostUsageSectionFormValues = z.infer<typeof costUsageSectionSchema>;
+import { costUsageSectionSchema, type CostUsageSectionFormValues } from './sectionFormSchemas';
 
 type CostUsageSectionDialogProps = {
   open: boolean;

@@ -1,11 +1,7 @@
 import React from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import type { Item } from '../../../itemTypes';
-import type { ItemColor } from '../../../itemColor';
-import type { ItemOrientation } from '../../../itemOrientation';
-import type { VolumeCompressibility } from '../../../itemVolumeEstimate';
 import { useSaveItemWithPhoto } from '../../../itemQueries';
 import { useAppDialog } from '../../../hooks/useAppDialog';
 import { TextField } from '../../../components/fields/TextField';
@@ -20,22 +16,8 @@ import {
 import ColorDotSelector from '../ColorDotSelector';
 import ItemMaterialSelectField from '../ItemMaterialSelectField';
 import { BoxIcon, WeightTilde, Palette, Shapes } from 'lucide-react';
-import type { ItemMaterial } from '../itemFormSchema';
 import { buildPhysicalDraft, physicalDraftToUpdates } from './PhysicalSectionFormFields';
-
-const physicalSectionSchema = z.object({
-  weight: z.string(),
-  color: z.custom<ItemColor>(),
-  material: z.custom<ItemMaterial>(),
-  dimensionWidth: z.string(),
-  dimensionHeight: z.string(),
-  dimensionDepth: z.string(),
-  compressibility: z.custom<VolumeCompressibility | ''>(),
-  volumeConfidence: z.number(),
-  orientation: z.custom<ItemOrientation>(),
-});
-
-type PhysicalSectionFormValues = z.infer<typeof physicalSectionSchema>;
+import { physicalSectionSchema, type PhysicalSectionFormValues } from './sectionFormSchemas';
 
 type PhysicalSectionDialogProps = {
   open: boolean;
