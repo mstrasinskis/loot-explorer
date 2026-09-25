@@ -16,6 +16,7 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
 | Document | Purpose |
 |----------|---------|
 | [docs/roadmap.md](docs/roadmap.md) | Stages, status, open decisions |
+| [docs/architecture.md](docs/architecture.md) | How the system works: components, request flows, search and RAG, error scenarios, known limits |
 | [docs/plans/](docs/plans/) | One plan per stage. Work on a stage follows its plan. |
 | [docs/adr/](docs/adr/) | Accepted decisions. They override `docs/prd.md` and older notes. |
 | [docs/backlog.md](docs/backlog.md) | Unscheduled work, such as manual item entry |
@@ -26,7 +27,7 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
 
 - `frontend/`: the React app. [frontend/AGENTS.md](frontend/AGENTS.md) has its commands, code map and rules.
 - `backend/`: the FastAPI app. [backend/AGENTS.md](backend/AGENTS.md) has its commands, code map and rules.
-- `docs/`: the roadmap, stage plans, ADRs, backlog, debt register and course notes.
+- `docs/`: the roadmap, the architecture overview, stage plans, ADRs, backlog, debt register and course notes.
 - `.agents/skills/` and `skills-lock.json`: installed agent skills, such as shadcn.
 - `.claude/settings.json` and `.gemini/settings.json`: settings for the agent tools.
 

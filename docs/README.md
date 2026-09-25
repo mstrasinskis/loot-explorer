@@ -3,6 +3,7 @@
 | Path | Contents | Update when |
 |------|----------|-------------|
 | [roadmap.md](roadmap.md) | Stages, their status and dependencies, open decisions | A stage starts or finishes, or a decision is made |
+| [architecture.md](architecture.md) | How the system works: components, request flows, the search and RAG pipeline, error scenarios, the eval and known limits | A change alters a component, a flow, the pipeline or how an error reaches the user |
 | [plans/](plans/) | One implementation plan per stage | Before and during that stage |
 | [adr/](adr/) | Architecture Decision Records | A decision with lasting consequences is made |
 | [backlog.md](backlog.md) | Work not scheduled into any stage | Any time |
