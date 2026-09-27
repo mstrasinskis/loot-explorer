@@ -29,7 +29,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - pydantic-settings for configuration
 - httpx for outbound HTTP
 - Pillow for decoding photo uploads and making thumbnails
-- **Database:** Postgres 18 with pgvector and pg_trgm, run by Docker Compose from `compose.yaml`. SQLAlchemy 2 async with asyncpg, and Alembic for the migrations.
+- **Database:** Postgres 18 with pgvector, run by Docker Compose from `compose.yaml`. SQLAlchemy 2 async with asyncpg, and Alembic for the migrations.
 - **LangChain,** for search from Stage 4: `langchain-core`, `langchain-openrouter` for the chat model, `langchain-postgres` for the knowledge-base store and `langchain-text-splitters` for chunking. `pgvector` gives SQLAlchemy the `Vector` column type.
   - The `openrouter` SDK under `langchain-openrouter` pins pydantic below 2.13, so pydantic stays on 2.12 until the SDK allows a newer one.
 - **Tests:** pytest, with respx mocking httpx. testcontainers starts a throwaway Postgres, and anyio's plugin runs the async tests.
@@ -70,18 +70,17 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `app/usage/`: the usage records, from Stage 3a. Recognition, the item embeddings, search and the duplicate check record each request that the provider billed.
   - `service.py`: `record_usage()` and `summarize_usage()`, each for one account
   - `schemas.py` and `router.py`: `GET /api/usage`
-- `app/llm/`: the model clients for search, from Stage 4.
+- `app/llm/`: the model clients, from Stage 4.
   - `model_catalog.py`: the known models, each chat model with its lowest reasoning effort and each embedding model with its dimension and its duplicate threshold, with the template version that the threshold was calibrated for. `CHAT_MODEL` and `EMBEDDING_MODEL` must be among them.
-  - `chat.py`: `build_chat_model()`, a `ChatOpenRouter` on an OpenRouter SDK client of our own, and `read_usage()`, which reads what a call billed from the model's reply
+  - `chat.py`: `build_chat_model()`, a `ChatOpenRouter` on an OpenRouter SDK client of our own, and `read_usage()`, which reads what a call billed from the model's reply. The Stage 5 assistant runs on it, and nothing calls it before then.
   - `embeddings.py`: `OpenRouterEmbeddings`, LangChain's `Embeddings` over OpenRouter's `/embeddings` on the app's HTTP client. `embed()` checks the vectors and returns what the request billed. LangChain's `aembed_*` methods drop the usage.
 - `app/search/`: catalog search and the duplicate check, from Stage 4.
   - `template.py`: `render()`, the text that an item's embedding is made from, with its `TEMPLATE_VERSION`, and `text_hash()`
   - `index.py`: the embedding entries. `delete_stale_entry()` serves the save, `embed_item()` is its background task, and `embed_account()` embeds an account for the backfill and the seed. Every writer compares the text hashes under a row lock before its upsert, so an entry never holds a vector of old text.
   - `backfill.py`: the command `uv run python -m app.search.backfill`
-  - `query.py`: `CatalogQuery`, what one search looks for, with the limits that it checks after parsing, and `QueryAnalyzer`, which fills one from the user's query with the chat model. The app builds one analyzer at startup.
-  - `catalog.py`: `search_catalog()`, the search itself: the filters, the container and `similarTo`, the name, full-text and vector channels, and their fusion. `full_text=False` leaves out the full-text channel, for the eval.
+  - `catalog.py`: `search_catalog()`, the search itself: the full-text and vector channels over the raw query, and their fusion. `full_text=False` leaves out the full-text channel, for the eval.
   - `duplicates.py`: `find_duplicates()`, the stored items that unsaved ones may be. It embeds the unsaved items in one request, and `find_candidates()` compares each with the account's entries by cosine similarity. The eval calls `find_candidates()` for the similarities.
-  - `schemas.py` and `router.py`: `POST /api/search` and `POST /api/items/duplicates`. The search runs the analysis and the query's embedding at once, and searches without either when it fails. Both routes record the usage after their queries, because a record that fails leaves the session unusable.
+  - `schemas.py` and `router.py`: `POST /api/search` and `POST /api/items/duplicates`. The search embeds the query, and searches by its words alone when the request fails. Both routes record the usage after their queries, because a record that fails leaves the session unusable.
 - `app/knowledge/`: the knowledge base, from Stage 4, on langchain-postgres's `PGVectorStore`.
   - `chunking.py`: `chunk_library()`, the chunks of the library in `knowledge/`. Each chunk's content starts with its title, section path and tags. `CHUNK_SETTING` is the one that the Stage 4 eval kept, and `CHUNKER_REVISION` changes with the content's format.
   - `store.py`: `open_store()`, the store over `knowledge_chunks` on the app's engine, and `hybrid_search_config()`. Each write of the store commits on a connection of its own.
@@ -104,9 +103,8 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/test_search_template.py`: the embedding text of an item and its hash.
 - `tests/test_search_index.py`: the entries that a save and its background task write, two saves in a race, the usage, and the log line of a failure.
 - `tests/test_search_backfill.py`: the backfill, with stale entries, `--all`, accounts and batches, a failed request, an item saved during its request, and what it prints.
-- `tests/test_search_query.py`: `CatalogQuery`'s schema and limits, and the analysis: its request, its failures and its deadline.
-- `tests/test_search_catalog.py`: the search on the test database: each channel, the fusion, the filters, the container, `similarTo`, and isolation between accounts.
-- `tests/test_search_api.py`: `POST /api/search`: the two model calls at once, the search without each, the usage records, the log line, and the results after an edit and a delete.
+- `tests/test_search_catalog.py`: the search on the test database: each channel, the fusion, the limit of ten, and isolation between accounts.
+- `tests/test_search_api.py`: `POST /api/search`: the query's embedding, the search without it, the usage records, the log line, and the results after an edit and a delete.
 - `tests/test_search_duplicates.py`: `POST /api/items/duplicates`: the candidates and the threshold, isolation between accounts, the embedding request and its failures, the bodies it rejects, and the log line.
 - `tests/test_knowledge_chunking.py`: the chunks of the fixture library, the second split, and the documents that cannot be chunked.
 - `tests/test_knowledge_ingest.py`: the ingestion: what it embeds, adds and deletes, a new setting or model, the libraries it refuses, a failed request, and what it prints.

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 DEFAULT_CHAT_MODEL = "openai/gpt-5.6-luna"
 DEFAULT_EMBEDDING_MODEL = "voyageai/voyage-4-lite"
 
-# Model ID -> its lowest reasoning effort. Query analysis needs no reasoning.
+# Model ID -> its lowest reasoning effort, which build_chat_model() sets.
 CHAT_MODELS: dict[str, str] = {
     "openai/gpt-5.6-luna": "none",
 }

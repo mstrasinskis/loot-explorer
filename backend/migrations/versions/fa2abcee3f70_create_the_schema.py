@@ -28,7 +28,6 @@ ITEM_SEARCH_TSV = (
 
 def upgrade() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS vector")
-    op.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")
     # A generated column accepts only immutable functions, and array_to_string() is only stable.
     # For text[], it is immutable.
     op.execute(

@@ -50,120 +50,6 @@
         "title": "Body_save_photo",
         "type": "object"
       },
-      "CatalogQuery": {
-        "additionalProperties": false,
-        "description": "What a catalog search looks for. The categories, colors and container filter the items:\neach list matches any of its values, and each filter that is set must match. The names,\nsimilarTo and text rank the items that pass. An empty list or null means that the query does\nnot say.",
-        "properties": {
-          "categories": {
-            "description": "The categories of the items that the query asks for, such as clothing for trousers. The keys, with their labels: accessories (Accessories), bags (Bags & Luggage), cable (Cables & Power), care (Health & Beauty), cleaning (Utility & Cleaning), clothing (Clothing), electronics (Electronics), footwear (Footwear), furniture (Furniture), hobbies (Hobbies, Toys & Collectibles), home (Home), kitchen (Kitchen), mobility (Mobility & Protective Gear), paper (Books, Media & Paper), pets (Pets), sports (Sports & Outdoors), storage (Containers & Storage), textiles (Linens & Textiles), tools (Tools & Hardware), other (Other)",
-            "items": {
-              "enum": [
-                "accessories",
-                "bags",
-                "cable",
-                "care",
-                "cleaning",
-                "clothing",
-                "electronics",
-                "footwear",
-                "furniture",
-                "hobbies",
-                "home",
-                "kitchen",
-                "mobility",
-                "paper",
-                "pets",
-                "sports",
-                "storage",
-                "textiles",
-                "tools",
-                "other"
-              ],
-              "type": "string"
-            },
-            "title": "Categories",
-            "type": "array"
-          },
-          "colors": {
-            "description": "The colors of the items that the query asks for. Not the color of the container or of the item in similarTo.",
-            "items": {
-              "enum": [
-                "red",
-                "orange",
-                "yellow",
-                "green",
-                "blue",
-                "purple",
-                "pink",
-                "brown",
-                "navy",
-                "olive",
-                "maroon",
-                "black",
-                "white",
-                "gray",
-                "beige",
-                "silver",
-                "gold",
-                "rose gold",
-                "transparent",
-                "black and white",
-                "multicolor"
-              ],
-              "type": "string"
-            },
-            "title": "Colors",
-            "type": "array"
-          },
-          "container": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The name of the container whose contents the query asks for, as in \"What is in my toolbox?\". A color that describes the container belongs to its name, as in \"blue storage box\".",
-            "title": "Container"
-          },
-          "names": {
-            "description": "Item names, brands or models that the query mentions, as written, such as \"Kindle\" in \"Where is my Kindle?\". Not kinds of things, such as \"shoes\".",
-            "items": {
-              "type": "string"
-            },
-            "title": "Names",
-            "type": "array"
-          },
-          "similarTo": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The name of the item that the query asks for things like, as in \"something like my denim jacket\"",
-            "title": "Similarto"
-          },
-          "text": {
-            "description": "What the query describes, without the words of the other fields and without filler such as \"where is\", such as \"keep me dry in the rain\". Empty when the other fields hold everything.",
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "names",
-          "categories",
-          "colors",
-          "container",
-          "similarTo",
-          "text"
-        ],
-        "title": "CatalogQuery",
-        "type": "object"
-      },
       "CreateAccountResponse": {
         "properties": {
           "createdAt": {
@@ -868,29 +754,17 @@
       "SearchResponse": {
         "properties": {
           "itemIds": {
-            "description": "The matching items, best first. A query with filters only lists every item that passes them, by name.",
+            "description": "The matching items, best first, at most 10: those with every word of the query, and those nearest to it in meaning, fused.",
             "items": {
               "format": "uuid",
               "type": "string"
             },
             "title": "Itemids",
             "type": "array"
-          },
-          "query": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CatalogQuery"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The query that the search applied. A container or similarTo that resolved to no item is null in it, with its words in the text. Null when the analysis failed or found nothing to set, and the search used the raw query."
           }
         },
         "required": [
-          "itemIds",
-          "query"
+          "itemIds"
         ],
         "title": "SearchResponse",
         "type": "object"
@@ -2057,7 +1931,7 @@
     },
     "/api/search": {
       "post": {
-        "description": "Search the account's items.\n\nNo provider failure fails a search. Without the analysis, the search uses the raw query, and\nwithout the query's embedding, it skips the vector channel. Each call that the provider\nbilled counts in `GET /api/usage`.",
+        "description": "Search the account's items.\n\nThe query's embedding ranks the items by meaning, beside their words. A failed embedding\nrequest does not fail the search, which then ranks by the words alone. An embedding request\nthat the provider billed counts in `GET /api/usage`.",
         "operationId": "search_items",
         "parameters": [
           {

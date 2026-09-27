@@ -49,11 +49,8 @@ class CatalogRun:
 
     case: str
     query_class: QueryClass
-    # The failed calls that the searches went on without
-    analysis_error: str | None
+    # The failed query embedding that the searches went on without
     embedding_error: str | None
-    # The query that the hybrid search applied
-    applied_query: dict[str, Any]
     configurations: dict[str, CatalogOutcome]
 
 

@@ -9,7 +9,8 @@ from app.llm.embeddings import MAX_TEXTS_PER_REQUEST
 from app.recognition.constants import Category
 from app.recognition.js_compat import js_trim
 from app.schemas import ApiModel, StrictApiModel
-from app.search.query import MAX_QUERY_LENGTH, CatalogQuery
+
+MAX_QUERY_LENGTH = 500
 
 
 class SearchRequest(StrictApiModel):
@@ -28,13 +29,8 @@ class SearchRequest(StrictApiModel):
 
 class SearchResponse(ApiModel):
     item_ids: list[uuid.UUID] = Field(
-        description="The matching items, best first. A query with filters only lists every "
-        "item that passes them, by name."
-    )
-    query: CatalogQuery | None = Field(
-        description="The query that the search applied. A container or similarTo that resolved "
-        "to no item is null in it, with its words in the text. Null when the analysis failed or "
-        "found nothing to set, and the search used the raw query."
+        description="The matching items, best first, at most 10: those with every word of the "
+        "query, and those nearest to it in meaning, fused."
     )
 
 

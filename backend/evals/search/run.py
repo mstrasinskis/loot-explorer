@@ -46,7 +46,6 @@ from app.models import Item, ItemEmbedding, KnowledgeChunk
 from app.schemas import Usage
 from app.search import catalog as catalog_search
 from app.search.duplicates import MAX_CANDIDATES, find_candidates
-from app.search.query import SYSTEM_PROMPT, CatalogQuery, QueryAnalyzer
 from app.search.template import TEMPLATE_VERSION, render
 from evals.recognition.run import results_folder
 from evals.search.capture import EVAL_DIR, Capture, CapturedItem, load_captures
@@ -81,6 +80,7 @@ CHUNK_SETTINGS = (ChunkSetting(size=500, overlap=50), ChunkSetting(size=1500, ov
 # From 0.50 to 0.95. The candidates are found once, at the lowest.
 THRESHOLDS = tuple(round(0.5 + 0.05 * step, 2) for step in range(10))
 
+# The catalog's configurations, then the knowledge-base store's hybrid search
 CONFIGURATION_LABELS = {
     "full_text": "Full text",
     "vector": "Vector",
@@ -88,13 +88,10 @@ CONFIGURATION_LABELS = {
     "hybrid": "Hybrid",
 }
 
-CostKind = Literal[
-    "seed", "catalog_query", "query_analysis", "knowledge_question", "library", "captured_items"
-]
+CostKind = Literal["seed", "catalog_query", "knowledge_question", "library", "captured_items"]
 COST_KINDS: dict[CostKind, str] = {
     "seed": "Seed item embeddings",
     "catalog_query": "Catalog query embeddings",
-    "query_analysis": "Query analysis",
     "knowledge_question": "Question embeddings",
     "library": "Library embeddings",
     "captured_items": "Captured item embeddings",
@@ -158,24 +155,6 @@ class MeteredEmbeddings(OpenRouterEmbeddings):
             raise
         self._meter.add(self._kind, usage)
         return vectors, usage
-
-
-class MeteredAnalyzer(QueryAnalyzer):
-    """The query analysis, checking the cap before each call and metering what it billed."""
-
-    def __init__(self, http_client: httpx.AsyncClient, settings: Settings, meter: Meter) -> None:
-        super().__init__(http_client, settings)
-        self._meter = meter
-
-    async def analyze(self, query: str) -> tuple[CatalogQuery | None, Usage | None]:
-        self._meter.check()
-        try:
-            parsed, usage = await super().analyze(query)
-        except ApiError as error:
-            self._meter.add("query_analysis", error.usage)
-            raise
-        self._meter.add("query_analysis", usage)
-        return parsed, usage
 
 
 @dataclass(frozen=True)
@@ -262,65 +241,48 @@ async def run_catalog(
     session: AsyncSession,
     account_id: uuid.UUID,
     cases: Sequence[CatalogCase],
-    analyzer: QueryAnalyzer,
     embeddings: OpenRouterEmbeddings,
     runs: list[CatalogRun],
     report: Callable[[str], None],
 ) -> None:
     """Search each catalog query in each configuration, and add a run for each to `runs`.
 
-    The analysis and the query's embedding run at once, as in POST /api/search, and a failed
-    call leaves the searches without it. Full text, vector and fused search the query as typed.
-    Only the hybrid search applies the analysis, so only it has the name channel.
+    The query is embedded as in POST /api/search, and a failed request leaves the searches
+    without the vector. "fused" is the app's search.
     """
     for number, case in enumerate(cases, start=1):
         started = time.perf_counter()
-        analysis, embedding = await asyncio.gather(
-            _call(analyzer.analyze(case.query)),
-            _call(embeddings.embed([case.query], input_type="query")),
-        )
-        both_seconds = time.perf_counter() - started
+        embedding = await _call(embeddings.embed([case.query], input_type="query"))
         vector = embedding.result[0] if embedding.result else None
-        as_typed = CatalogQuery.text_only(case.query)
-        # The query, its embedding, whether the full-text channel runs, and how long the calls
-        # that the configuration waits for took
+        # The query's embedding, whether the full-text channel runs, and how long the call that
+        # the configuration waits for took
         searches = {
-            "full_text": (as_typed, None, True, 0.0),
-            "vector": (as_typed, vector, False, embedding.seconds),
-            "fused": (as_typed, vector, True, embedding.seconds),
-            "hybrid": (analysis.result or as_typed, vector, True, both_seconds),
+            "full_text": (None, True, 0.0),
+            "vector": (vector, False, embedding.seconds),
+            "fused": (vector, True, embedding.seconds),
         }
         outcomes: dict[str, CatalogOutcome] = {}
-        applied = as_typed
-        for configuration, (query, query_vector, full_text, waited) in searches.items():
+        for configuration, (query_vector, full_text, waited) in searches.items():
             search_started = time.perf_counter()
-            result = await catalog_search.search_catalog(
-                session, account_id, query, query_vector, full_text=full_text
+            item_ids = await catalog_search.search_catalog(
+                session, account_id, case.query, query_vector, full_text=full_text
             )
             latency = waited + time.perf_counter() - search_started
-            returned = [str(item_id) for item_id in result.item_ids]
+            returned = [str(item_id) for item_id in item_ids]
             outcomes[configuration] = CatalogOutcome(
                 returned, score_catalog(case, returned), round(latency, 3)
             )
-            if configuration == "hybrid":
-                applied = result.query
         runs.append(
             CatalogRun(
                 case=case.id,
                 query_class=case.query_class,
-                analysis_error=analysis.error,
                 embedding_error=embedding.error,
-                applied_query=applied.model_dump(mode="json"),
                 configurations=outcomes,
             )
         )
-        failures = [
-            f"{call} failed: {code}"
-            for call, code in (("analysis", analysis.error), ("embedding", embedding.error))
-            if code is not None
-        ]
+        failure = f", embedding failed: {embedding.error}" if embedding.error is not None else ""
         seconds = time.perf_counter() - started
-        report(", ".join([f"[{number}/{len(cases)}] {case.id}: {seconds:.1f} s", *failures]))
+        report(f"[{number}/{len(cases)}] {case.id}: {seconds:.1f} s{failure}")
 
 
 async def _full_text(engine: AsyncEngine, question: str) -> list[Section]:
@@ -530,7 +492,6 @@ async def run_phases(
             session,
             account_id,
             inputs.catalog,
-            MeteredAnalyzer(http_client, settings, meter),
             embeddings("catalog_query"),
             results.catalog,
             report,
@@ -590,7 +551,6 @@ def _inputs_hash(paths: Sequence[Path]) -> str:
 def describe_configuration(settings: Settings, eval_dir: Path, library_dir: Path) -> dict[str, Any]:
     """What decides a run's results, so that runs of different configurations never share a
     results folder."""
-    analysis = SYSTEM_PROMPT + json.dumps(CatalogQuery.model_json_schema(), sort_keys=True)
     inputs = [
         *sorted((eval_dir / "cases").glob("*.json")),
         *sorted((eval_dir / "captures").glob("*.json")),
@@ -598,13 +558,10 @@ def describe_configuration(settings: Settings, eval_dir: Path, library_dir: Path
         *sorted(library_dir.glob("*.md")),
     ]
     return {
-        "chat_model": settings.chat_model,
         "embedding_model": settings.embedding_model,
-        "analysis_prompt": hashlib.sha256(analysis.encode()).hexdigest(),
         "template_version": TEMPLATE_VERSION,
         "chunk_settings": [setting.version for setting in CHUNK_SETTINGS],
         "catalog": {
-            "name_threshold": catalog_search.NAME_THRESHOLD,
             "rrf_k": catalog_search.RRF_K,
             "full_text_depth": catalog_search.FULL_TEXT_DEPTH,
             "vector_depth": catalog_search.VECTOR_DEPTH,
@@ -726,7 +683,7 @@ def _catalog_summary(
 
     failures = []
     for run in catalog["cases"]:
-        score = run["configurations"]["hybrid"]["score"]
+        score = run["configurations"]["fused"]["score"]
         if not (score["missed"] or score["irrelevant"]):
             continue
         case = run["case"]
@@ -735,11 +692,10 @@ def _catalog_summary(
             parts.append(f"missed {named(score['missed'])}.")
         if score["irrelevant"]:
             parts.append(f"Irrelevant: {named(score['irrelevant'])}.")
-        for call in ("analysis", "embedding"):
-            if run[f"{call}_error"] is not None:
-                parts.append(f"The {call} failed: `{run[f'{call}_error']}`.")
+        if run["embedding_error"] is not None:
+            parts.append(f"The embedding failed: `{run['embedding_error']}`.")
         failures.append(" ".join(parts))
-    lines += ["", "### Hybrid search failures", ""]
+    lines += ["", "### Fused search failures", ""]
     lines += failures or ["None."]
     return lines
 
@@ -808,8 +764,7 @@ def render_summary(document: dict[str, Any], queries: dict[str, str], names: dic
         f"# Search eval, {document['date']}",
         "",
         f"- **Hash:** `{document['hash']}`",
-        f"- **Models:** `{configuration['chat_model']}` for the analysis, "
-        f"`{configuration['embedding_model']}` for the embeddings",
+        f"- **Model:** `{configuration['embedding_model']}` for the embeddings",
         f"- **Searched:** {len(document['catalog']['cases'])} catalog queries, "
         f"{len(document['knowledge']['cases'])} knowledge-base questions, and "
         f"{duplicates['items'] if duplicates else 0} captured items",

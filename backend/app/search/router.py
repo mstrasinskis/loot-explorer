@@ -1,7 +1,3 @@
-import asyncio
-from collections.abc import Awaitable
-from dataclasses import dataclass
-
 from fastapi import APIRouter, Depends, Request
 
 from app.db import SessionDep
@@ -11,7 +7,6 @@ from app.llm.embeddings import OpenRouterEmbeddings
 from app.schemas import Usage
 from app.search.catalog import search_catalog
 from app.search.duplicates import find_duplicates
-from app.search.query import CatalogQuery, QueryAnalyzer
 from app.search.schemas import (
     Duplicates,
     DuplicatesRequest,
@@ -21,23 +16,6 @@ from app.search.schemas import (
 )
 
 router = APIRouter()
-
-
-@dataclass(frozen=True)
-class _Call[T]:
-    """A model call that the search goes on without: its result, or None when it failed."""
-
-    result: T | None
-    usage: Usage | None
-    error: ErrorCode | None
-
-
-async def _call[T](call: Awaitable[tuple[T, Usage | None]]) -> _Call[T]:
-    try:
-        result, usage = await call
-    except ApiError as error:
-        return _Call(None, error.usage, error.code)
-    return _Call(result, usage, None)
 
 
 @router.post(
@@ -54,33 +32,28 @@ async def search_items(
 ) -> SearchResponse:
     """Search the account's items.
 
-    No provider failure fails a search. Without the analysis, the search uses the raw query, and
-    without the query's embedding, it skips the vector channel. Each call that the provider
-    billed counts in `GET /api/usage`.
+    The query's embedding ranks the items by meaning, beside their words. A failed embedding
+    request does not fail the search, which then ranks by the words alone. An embedding request
+    that the provider billed counts in `GET /api/usage`.
     """
     log: dict[str, object] = request.state.log_fields
     log["query_length"] = len(body.query)
-    analyzer: QueryAnalyzer = request.app.state.query_analyzer
     embeddings: OpenRouterEmbeddings = request.app.state.embeddings
-    # The vector channel embeds the raw query, so the two calls need not wait for each other.
-    analysis, embedding = await asyncio.gather(
-        _call(analyzer.analyze(body.query)),
-        _call(embeddings.embed([body.query], input_type="query")),
-    )
-    query = analysis.result or CatalogQuery.text_only(body.query)
-    vector = embedding.result[0] if embedding.result else None
-    result = await search_catalog(session, account.id, query, vector)
-    if analysis.error is not None:
-        log["analysis_error"] = analysis.error
-    if embedding.error is not None:
-        log["embedding_error"] = embedding.error
+    vector: list[float] | None = None
+    usage: Usage | None = None
+    error: ErrorCode | None = None
+    try:
+        vectors, usage = await embeddings.embed([body.query], input_type="query")
+        vector = vectors[0]
+    except ApiError as failure:
+        usage, error = failure.usage, failure.code
+        log["embedding_error"] = failure.code
+    item_ids = await search_catalog(session, account.id, body.query, vector)
     # After the search, because a record that fails leaves the session unusable
-    if analysis.usage is not None:
-        await record_usage("query_analysis", analysis.usage, analysis.error)
-    if embedding.usage is not None:
-        await record_usage("embedding", embedding.usage, embedding.error)
-    log["result_count"] = len(result.item_ids)
-    return SearchResponse(item_ids=result.item_ids, query=result.query if analysis.result else None)
+    if usage is not None:
+        await record_usage("embedding", usage, error)
+    log["result_count"] = len(item_ids)
+    return SearchResponse(item_ids=item_ids)
 
 
 @router.post(

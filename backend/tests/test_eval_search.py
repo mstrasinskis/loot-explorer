@@ -8,7 +8,7 @@ import json
 import math
 import re
 import secrets
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -25,7 +25,6 @@ from app.config import Settings
 from app.errors import ApiError
 from app.knowledge.chunking import CHUNK_SETTING, LIBRARY_DIR, chunk_library
 from app.llm.embeddings import OpenRouterEmbeddings
-from app.search.query import QueryAnalyzer
 from evals.recognition import run as recognition_eval
 from evals.search import capture, database
 from evals.search import run as eval_run
@@ -62,8 +61,6 @@ from tests.helpers import (
     ITEM_OUTPUT,
     JPEG_BYTES,
     OPENROUTER_URL,
-    USAGE,
-    chat_completion,
     completion,
     direction,
     embed_each_text,
@@ -100,19 +97,6 @@ DRYING_CASE = {
 }
 
 UPSTREAM_DOWN = httpx.Response(502, json={"error": {"code": 502, "message": "Upstream is down"}})
-
-
-def analysis(*, usage: object = USAGE, **fields: Any) -> httpx.Response:
-    """The chat model's answer: a CatalogQuery that sets `fields`, by their JSON names."""
-    query = {
-        "names": [],
-        "categories": [],
-        "colors": [],
-        "container": None,
-        "similarTo": None,
-        "text": "",
-    }
-    return httpx.Response(200, json=chat_completion(json.dumps(query | fields), usage=usage))
 
 
 def without_seconds(lines: list[str]) -> list[str]:
@@ -343,7 +327,7 @@ def test_each_threshold_keeps_the_candidates_that_reach_it() -> None:
 
 def catalog_run(case: CatalogCase, returned: list[str], latency: float) -> CatalogRun:
     outcome = CatalogOutcome(returned, score_catalog(case, returned), latency)
-    return CatalogRun(case.id, case.query_class, None, None, {}, {"hybrid": outcome})
+    return CatalogRun(case.id, case.query_class, None, {"fused": outcome})
 
 
 def test_catalog_metrics_are_means_by_query_class() -> None:
@@ -357,7 +341,7 @@ def test_catalog_metrics_are_means_by_query_class() -> None:
 
     # A class without cases has no mean.
     assert summarize_catalog(runs) == {
-        "hybrid": {
+        "fused": {
             "cases": 3,
             "recall_at_5": {
                 "name": 1,
@@ -499,13 +483,6 @@ def embed_by_first_line(
     return embed
 
 
-@pytest.fixture
-def chat_route() -> Iterator[respx.Route]:
-    """The chat model's route, beside the embeddings that `api` mocks."""
-    with respx.mock(assert_all_called=False) as router:
-        yield router.post(OPENROUTER_URL, name="chat")
-
-
 async def add_item(api: httpx.AsyncClient, token: str, name: str, **fields: Any) -> str:
     item_id = new_id()
     response = await put_item(api, token, item_id, ITEM | {"name": name, **fields})
@@ -568,7 +545,6 @@ async def search_the_tote(
             session,
             account.id,
             [case],
-            QueryAnalyzer(http_client, settings),
             OpenRouterEmbeddings(http_client, settings),
             runs,
             lines.append,
@@ -585,14 +561,11 @@ async def test_each_catalog_configuration_searches_with_its_own_channels(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
     embeddings_route: respx.Route,
-    chat_route: respx.Route,
     make_settings: Callable[..., Settings],
 ) -> None:
     token, (tote, hose, kindle) = await catalog_of_three(api, embeddings_route)
-    # With a name alone, the hybrid search would return only the Kindle.
-    chat_route.mock(return_value=analysis(names=["Kindle"], text="garden"))
 
-    run, _ = await search_the_tote(db_connection, make_settings(), token, tote)
+    run, lines = await search_the_tote(db_connection, make_settings(), token, tote)
 
     assert returned(run) == {
         # The query's words match the tote alone.
@@ -600,42 +573,27 @@ async def test_each_catalog_configuration_searches_with_its_own_channels(
         # Its embedding ranks the hose first and the tote last.
         "vector": [hose, kindle, tote],
         "fused": [tote, hose, kindle],
-        # Only the hybrid search applies the analysis, whose name comes first.
-        "hybrid": [kindle, hose, tote],
     }
     assert run.configurations["vector"].score.reciprocal_rank == 1 / 3
-    assert run.applied_query == {
-        "names": ["Kindle"],
-        "categories": [],
-        "colors": [],
-        "container": None,
-        "similarTo": None,
-        "text": "garden",
-    }
-    assert (run.analysis_error, run.embedding_error) == (None, None)
+    assert run.embedding_error is None
+    assert without_seconds(lines) == ["[1/1] tote: n s"]
 
 
-async def test_a_failed_model_call_leaves_the_catalog_searches_without_it(
+async def test_a_failed_embedding_leaves_the_catalog_searches_without_the_vector(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
     embeddings_route: respx.Route,
-    chat_route: respx.Route,
     make_settings: Callable[..., Settings],
 ) -> None:
     token, (tote, _, _) = await catalog_of_three(api, embeddings_route)
-    chat_route.mock(return_value=UPSTREAM_DOWN)
     embeddings_route.mock(return_value=UPSTREAM_DOWN)
 
     run, lines = await search_the_tote(db_connection, make_settings(), token, tote)
 
-    # Without the embedding, the vector search has no channel left. Without the analysis, the
-    # hybrid search applies the query as typed.
-    assert returned(run) == {"full_text": [tote], "vector": [], "fused": [tote], "hybrid": [tote]}
-    assert run.applied_query["text"] == QUERY
-    assert (run.analysis_error, run.embedding_error) == ("provider_error", "provider_error")
-    assert without_seconds(lines) == [
-        "[1/1] tote: n s, analysis failed: provider_error, embedding failed: provider_error"
-    ]
+    # Without the embedding, the vector search has no channel left.
+    assert returned(run) == {"full_text": [tote], "vector": [], "fused": [tote]}
+    assert run.embedding_error == "provider_error"
+    assert without_seconds(lines) == ["[1/1] tote: n s, embedding failed: provider_error"]
 
 
 async def test_each_question_is_searched_at_each_chunk_setting(
@@ -790,25 +748,31 @@ async def test_each_scored_captured_item_gets_its_candidates(
     assert without_seconds(lines) == ["Checked 2 captured items for duplicates, n s"]
 
 
-async def test_a_failed_call_counts_what_it_billed_toward_the_cap(
+async def test_a_failed_request_counts_what_it_billed_toward_the_cap(
     make_settings: Callable[..., Settings],
 ) -> None:
-    # The failed call bills more than the cap, so the next one is never sent.
-    meter = eval_run.Meter(max_cost_usd=USAGE["cost"] / 2)
+    # The failed request bills more than the cap, so the next one is never sent.
+    meter = eval_run.Meter(max_cost_usd=EMBEDDING_USAGE["cost"] / 2)
+    # Billed, but with a vector too many
+    billed_but_wrong = httpx.Response(
+        200, json=embeddings_body(direction(1, 0), direction(1, 0), usage=EMBEDDING_USAGE)
+    )
     with respx.mock:
-        route = respx.post(OPENROUTER_URL).mock(
-            return_value=httpx.Response(200, json=chat_completion("Kindle"))
-        )
+        route = respx.post(EMBEDDINGS_URL).mock(return_value=billed_but_wrong)
         async with httpx.AsyncClient() as http_client:
-            analyzer = eval_run.MeteredAnalyzer(http_client, make_settings(), meter)
+            embeddings = eval_run.MeteredEmbeddings(
+                http_client, make_settings(), meter, "catalog_query"
+            )
             with pytest.raises(ApiError):
-                await analyzer.analyze(QUERY)
+                await embeddings.embed([QUERY], input_type="query")
             with pytest.raises(eval_run.CostCapReached):
-                await analyzer.analyze(QUERY)
+                await embeddings.embed([QUERY], input_type="query")
 
     assert route.call_count == 1
-    assert meter.spend["query_analysis"] == eval_run.Spend(
-        requests=1, tokens=USAGE["total_tokens"], cost_usd=pytest.approx(USAGE["cost"])
+    assert meter.spend["catalog_query"] == eval_run.Spend(
+        requests=1,
+        tokens=EMBEDDING_USAGE["total_tokens"],
+        cost_usd=pytest.approx(EMBEDDING_USAGE["cost"]),
     )
 
 
@@ -844,11 +808,9 @@ async def test_the_cost_cap_stops_the_run_and_keeps_what_it_did(
         captures={},
         chunks={},
     )
-    # Only the embeddings bill. The seed's request leaves the spend below the cap, and the first
-    # query's takes it past, whichever of the query's two calls ends first.
+    # The seed's request leaves the spend below the cap, and the first query's takes it past.
     meter = eval_run.Meter(max_cost_usd=1.5 * EMBEDDING_USAGE["cost"])
     with respx.mock:
-        chat = respx.post(OPENROUTER_URL).mock(return_value=analysis(text="Kindle", usage=None))
         embeddings = respx.post(EMBEDDINGS_URL).mock(
             side_effect=partial(embed_each_text, usage=EMBEDDING_USAGE)
         )
@@ -860,8 +822,8 @@ async def test_the_cost_cap_stops_the_run_and_keeps_what_it_did(
     assert results.stopped == "cost_cap"
     assert [run.case for run in results.catalog] == ["first"]
     assert (results.knowledge, results.duplicates) == ([], None)
-    # The second query's calls were never sent.
-    assert (chat.call_count, embeddings.call_count) == (1, 2)
+    # The second query's request was never sent.
+    assert embeddings.call_count == 2
     assert lines[-1] == "The cost cap stopped the run."
 
 
@@ -873,15 +835,15 @@ async def test_the_run_stops_before_its_phases_when_the_seed_has_no_embeddings(
     inputs = eval_run.Inputs(
         catalog=[kindle_case("kindle")], knowledge=[], pairs=[], captures={}, chunks={}
     )
-    with respx.mock(assert_all_called=False) as router:
-        chat = router.post(OPENROUTER_URL)
-        router.post(EMBEDDINGS_URL).mock(return_value=UPSTREAM_DOWN)
+    with respx.mock:
+        embeddings = respx.post(EMBEDDINGS_URL).mock(return_value=UPSTREAM_DOWN)
         results, _ = await run_the_phases(
             db_connection, knowledge_engine, make_settings(), inputs, eval_run.Meter(1)
         )
 
     assert results is None
-    assert not chat.called
+    # Only the seed's request was sent.
+    assert embeddings.call_count == 1
 
 
 async def test_a_failed_request_that_a_phase_needs_stops_the_run(
@@ -972,7 +934,6 @@ def test_a_run_goes_through_every_phase_and_writes_the_results(
     password = secrets.token_hex(16)
     monkeypatch.setattr(database, "secrets", SimpleNamespace(token_hex=lambda _: password))
     with respx.mock:
-        respx.post(OPENROUTER_URL).mock(return_value=analysis(names=["Kindle"]))
         respx.post(EMBEDDINGS_URL).mock(side_effect=partial(embed_each_text, usage=EMBEDDING_USAGE))
         code = run_main(eval_dir, make_settings(), "--max-cost-usd", "1")
 
@@ -982,19 +943,18 @@ def test_a_run_goes_through_every_phase_and_writes_the_results(
     assert folder.name.endswith(f"-{results['hash'][:12]}")
     assert results["stopped"] is None
     [kindle] = results["catalog"]["cases"]
-    assert list(kindle["configurations"]) == ["full_text", "vector", "fused", "hybrid"]
-    # The analysis names the Kindle, so the hybrid search finds it first.
-    assert kindle["configurations"]["hybrid"]["returned"][0] == KINDLE
+    assert list(kindle["configurations"]) == ["full_text", "vector", "fused"]
+    # The query's word is in the Kindle's name, which the full text weights highest.
+    assert kindle["configurations"]["full_text"]["returned"][0] == KINDLE
     assert results["knowledge"]["chunks"] == {"v1-500-50": 6, "v1-1500-150": 6}
     [drying] = results["knowledge"]["cases"]
     assert list(drying["settings"]) == ["v1-500-50", "v1-1500-150"]
     duplicates = results["duplicates"]
     assert (duplicates["items"], duplicates["with_seed_item"], duplicates["unmatched"]) == (1, 1, 1)
     assert [row["threshold"] for row in duplicates["thresholds"]] == list(eval_run.THRESHOLDS)
-    # One analysis, and an embedding request each for the seed, the query, the question, the
-    # library at each setting, and the captured items
-    assert results["cost"]["query_analysis"]["requests"] == 1
-    assert results["spent_usd"] == pytest.approx(USAGE["cost"] + 6 * EMBEDDING_USAGE["cost"])
+    # An embedding request each for the seed, the query, the question, the library at each
+    # setting, and the captured items
+    assert results["spent_usd"] == pytest.approx(6 * EMBEDDING_USAGE["cost"])
     summary = (folder / "summary.md").read_text()
     for heading in ("## Catalog search", "## Knowledge base", "## Duplicate check", "## Cost"):
         assert heading in summary

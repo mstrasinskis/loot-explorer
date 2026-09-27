@@ -25,7 +25,6 @@ from app.llm.embeddings import OpenRouterEmbeddings
 from app.recognition.router import router as recognition_router
 from app.responses import AsciiJSONResponse
 from app.schemas import Usage
-from app.search.query import QueryAnalyzer
 from app.search.router import router as search_router
 from app.usage.router import router as usage_router
 
@@ -149,7 +148,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             async with httpx.AsyncClient(timeout=settings.openrouter_timeout_seconds) as client:
                 app.state.http_client = client
                 app.state.embeddings = OpenRouterEmbeddings(client, settings)
-                app.state.query_analyzer = QueryAnalyzer(client, settings)
                 yield
         finally:
             await engine.dispose()
