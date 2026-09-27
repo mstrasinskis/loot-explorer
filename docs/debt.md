@@ -10,7 +10,6 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 |-------|--------|
 | [Privacy and legal terms (D3)](#privacy-and-legal-terms-d3) | The release: any deployment beyond the author's machine |
 | [Abuse and spending limits](#abuse-and-spending-limits) | The release: any deployment beyond the author's machine |
-| [Weather data for commercial use](#weather-data-for-commercial-use) | Any commercial use |
 | [Provisional embedding model (D4)](#provisional-embedding-model-d4) | Nothing. Revisit it with the chat model (D6). |
 | [Provisional chat model (D6)](#provisional-chat-model-d6) | Nothing. The Stage 5 real-model checks settle it. |
 | [Provisional description judge](#provisional-description-judge) | Nothing. The Stage 2 model choice does not use its scores. |
@@ -28,7 +27,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
   - what is stored, and for how long, the logs included. uvicorn's access log records client IPs next to the request paths, and from Stage 3a the paths hold item IDs.
   - how deletion works, including in backups
   - who operates the service, and where the data and its backups live
-  - which third parties receive data: OpenRouter and the model providers behind it, and Open-Meteo ([ADR-0009](adr/0009-open-meteo-weather.md))
+  - which third parties receive data: OpenRouter and the model providers behind it
 - **Until then:** demos use synthetic data only.
 
 ## Abuse and spending limits
@@ -44,15 +43,6 @@ This file lists provisional decisions and known gaps that must not be forgotten.
   - a daily spending budget for the server's OpenRouter key, with a credit limit on the key itself as the hard cap
   - 429 for an exceeded limit
 - **Until then:** the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)).
-
-## Weather data for commercial use
-
-- **Blocks:** any commercial use of Saccus, such as subscriptions, ads or a paid offering.
-- **Why:** Open-Meteo's free API is for non-commercial use only ([ADR-0009](adr/0009-open-meteo-weather.md)).
-- **To resolve:** before any commercial use, a new ADR switches to one of these:
-  - a paid Open-Meteo plan. Its API key follows the rules for secrets in `AGENTS.md`.
-  - a self-hosted Open-Meteo server, which is licensed under AGPLv3
-  - another provider
 
 ## Provisional embedding model (D4)
 

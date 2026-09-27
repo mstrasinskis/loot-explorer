@@ -29,10 +29,10 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 
 ### More assistant tools
 
-- **Why:** the course asks for at least three tools ([course.md](course.md)). Stage 5 meets that with `search_catalog`, `list_catalog`, `search_knowledge_base` and `get_weather`. Further tools are decided once those work.
+- **Why:** the course asks for at least three tools ([course.md](course.md)). Stage 5 meets that with `search_catalog`, `list_catalog`, `search_knowledge_base` and `summarize_catalog`. Further tools are decided once those work.
 - **Candidates:**
   - an ownership-cost calculation, per use and per year. It must handle an unknown purchase date (`-1`) and never-used items (`annualUsageFrequency === 0`).
-  - catalog statistics, such as counts by category and location, and rarely used items
+  - *(Catalog statistics, the other candidate, moved into Stage 5 as `summarize_catalog` on 2026-09-27, in the place of the weather tool.)*
 - **Where to start:** after Stage 5. Like the Stage 5 tools, a new tool only reads, and its account comes from the request.
 
 ### Multi-language search and assistant
