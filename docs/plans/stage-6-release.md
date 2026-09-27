@@ -1,6 +1,6 @@
 # Stage 6 — Release and demonstration
 
-**Status:** Planned · **Depends on:** Stages 1–5 · **Course:** [course.md](../course.md)
+**Status:** In progress · **Depends on:** Stages 1–5 · **Course:** [course.md](../course.md)
 
 ## Goal
 
@@ -25,6 +25,18 @@ Deliver a reproducible end-to-end experience: photo upload, review, catalog and 
 - **Search eval:** `uv run python -m evals.search.run --max-cost-usd 0.05`, on the committed captures. The reference is the Stage 4 run of 2026-09-25. Its configuration hash says whether the two are comparable.
 - **Assistant checks:** `uv run python -m evals.assistant.run --max-cost-usd 0.10 --model openai/gpt-5.6-luna`. The reference is the run of 2026-09-27, 5 of 5.
 - Each run's results folder is committed as it is. A regression is a finding: fixed when it is small and clear, and recorded in Known limits or the [backlog](../backlog.md) otherwise.
+
+**Results, 2026-09-27:** the suites passed: Ruff, 630 tests, the build, the lint and the 18 Playwright specs. No check regressed, so nothing was fixed.
+
+| Check | Result | Reference | Cost |
+|-------|--------|-----------|-----:|
+| Recognition eval, `2026-09-27-298afb3037ed` | Box score 0.94, F1 100%, category accuracy 98%, description score 0.59; 23.0 s median | 2026-09-24: 0.95, 100%, 99%, 0.57; 32.1 s | $0.1354, and $0.0054 for the judge |
+| Search eval, `2026-09-27-0ae5830ec49b` | Catalog recall@5 95% and MRR@10 0.83; knowledge base recall@5 100% and MRR@5 1.00; duplicates at 0.85: recall 93%, precision 96% | 2026-09-25: the same catalog and knowledge-base numbers; duplicates 93% and 90% | $0.0013 |
+| Assistant checks, `2026-09-27-61252f367f95-2` | 5 of 5 | 2026-09-27: 5 of 5 | $0.0036 |
+
+- **The recognition run is a new baseline,** not a comparison: the prompt hash differs from the 2026-09-24 run's, because the item orientation left, the long description merged into the description, and the wording was fixed. The scores are within a point of the old ones, and the calls got faster, 23.0 s median against 32.1 s, at $0.0226 a call against $0.0257.
+- **The search run's hash differs too,** because the catalog is searched by vector alone since 2026-09-27. Its vector numbers equal the 2026-09-25 run's to the digit. The duplicate check's candidates moved a little, because the description merge changed the embedding text: at the threshold the recall is the same 93%, and the precision rose from 90% to 96%. The summary's Failures section now lists the vector search's 29 queries with a missed or an irrelevant item, where the old one listed the hybrid search's 13: the vector search returns ten items with no name filter, so most listing queries carry irrelevant ones. The scores above are what counts.
+- **The assistant checks ran on the same hash** as the run of the morning, and passed the same five cases, at $0.0036 against $0.0026.
 
 ## 6.2 User journey review
 
