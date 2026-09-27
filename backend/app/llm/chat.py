@@ -1,9 +1,12 @@
-"""The chat model for search: ChatOpenRouter on an OpenRouter SDK client of our own."""
+"""The chat model for the assistant: ChatOpenRouter on an OpenRouter SDK client of our own."""
 
 import math
+from typing import Annotated
 
 import httpx
 import openrouter
+from fastapi import Depends, Request
+from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_openrouter import ChatOpenRouter
 from openrouter.utils import BackoffStrategy, RetryConfig
@@ -53,6 +56,18 @@ def build_chat_model(
         # structured output.
         openrouter_provider={"require_parameters": True},
     )
+
+
+def get_chat_model(request: Request) -> BaseChatModel:
+    """The model that the lifespan in `app/main.py` built, which the tests override. Without a
+    key there is none, and the request fails with `not_configured`."""
+    model: BaseChatModel | None = request.app.state.chat_model
+    if model is None:
+        raise ApiError("not_configured", "OPENROUTER_API_KEY is not set.")
+    return model
+
+
+ChatModelDep = Annotated[BaseChatModel, Depends(get_chat_model)]
 
 
 def read_usage(message: AIMessage, model: str) -> Usage | None:

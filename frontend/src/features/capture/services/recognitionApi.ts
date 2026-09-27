@@ -40,6 +40,7 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
     'This photo is too unclear to analyze safely. Retake it with the items fully visible.',
   unsupported_content: INVALID_RESULT_MESSAGE,
   invalid_model_output: INVALID_RESULT_MESSAGE,
+  call_limit_exceeded: INVALID_RESULT_MESSAGE,
   provider_error: UNAVAILABLE_MESSAGE,
   provider_timeout: UNAVAILABLE_MESSAGE,
   not_configured: UNAVAILABLE_MESSAGE,

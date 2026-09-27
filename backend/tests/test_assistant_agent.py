@@ -1,0 +1,379 @@
+"""The assistant's agent with a scripted model on the test database: the tool calls and their
+results, the grounding check, the clarifying question, the limits, an answer without the reply
+tool, the model's errors, and what a run bills. One test runs the real client against a mocked
+OpenRouter."""
+
+import itertools
+import json
+import time
+import uuid
+from collections.abc import AsyncIterator, Callable
+from typing import Any
+
+import httpx
+import pytest
+import respx
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+from langchain_core.outputs import ChatResult
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+
+from app.assistant import agent as agent_module
+from app.assistant.agent import (
+    MODEL_CALL_LIMIT,
+    TOOL_CALL_LIMIT,
+    Answer,
+    run_assistant,
+)
+from app.assistant.prompt import SYSTEM_PROMPT
+from app.assistant.tools import Billed, ToolContext
+from app.config import Settings
+from app.errors import ApiError
+from app.knowledge.chunking import chunk_library
+from app.knowledge.ingest import chunk_id
+from app.llm.chat import build_chat_model
+from app.llm.embeddings import OpenRouterEmbeddings
+from tests.assistant import (
+    CHAT_USAGE,
+    EMBEDDING_USAGE_RECORD,
+    ScriptedChatModel,
+    completion_with_tool_call,
+    ingest_fixture_library,
+    load_seed_account,
+    make_context,
+    reply,
+    scripted,
+    tool_calls,
+)
+from tests.helpers import EMBEDDING_MODEL, OPENROUTER_URL
+from tests.knowledge import LIBRARY, SETTING
+
+pytestmark = pytest.mark.anyio
+
+SEED = "5eed0000-0000-4000-8000-0000000000"
+# The seed's footwear, in the order of their names, which list_catalog uses
+SHOES = [f"{SEED}20", f"{SEED}21", f"{SEED}19"]
+TOOL_NAMES = ["search_catalog", "list_catalog", "search_knowledge_base", "summarize_catalog"]
+
+
+@pytest.fixture
+async def embeddings(make_settings: Callable[..., Settings]) -> AsyncIterator[OpenRouterEmbeddings]:
+    async with httpx.AsyncClient() as http_client:
+        yield OpenRouterEmbeddings(http_client, make_settings())
+
+
+@pytest.fixture
+async def context(
+    db_connection: AsyncConnection,
+    make_settings: Callable[..., Settings],
+    embeddings: OpenRouterEmbeddings,
+    embeddings_route: respx.Route,
+) -> ToolContext:
+    account_id = await load_seed_account(db_connection, make_settings())
+    return make_context(db_connection, account_id, embeddings)
+
+
+async def ask(
+    model: ScriptedChatModel, settings: Settings, context: ToolContext, *texts: str
+) -> Answer:
+    """Run the agent on a conversation of `texts`, the user's and the assistant's in turn."""
+    messages: list[BaseMessage] = [
+        HumanMessage(text) if index % 2 == 0 else AIMessage(text)
+        for index, text in enumerate(texts)
+    ]
+    return await run_assistant(model, settings, context, messages)
+
+
+def last_tool_message(call: list[BaseMessage]) -> ToolMessage:
+    message = call[-1]
+    assert isinstance(message, ToolMessage)
+    return message
+
+
+def texts_of(messages: list[BaseMessage]) -> list[tuple[str, str]]:
+    """Each message's type and text. The agent gives the messages IDs, so they never equal
+    the test's."""
+    return [(type(message).__name__, str(message.content)) for message in messages]
+
+
+async def test_the_agent_answers_from_the_tools(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    model = scripted(
+        tool_calls(("list_catalog", {"categories": ["footwear"]})),
+        reply("You have three pairs of shoes.", item_ids=SHOES),
+    )
+
+    answer = await ask(model, make_settings(), context, "Show me all my shoes")
+
+    assert answer == Answer(
+        reply="You have three pairs of shoes.",
+        question=None,
+        item_ids=[uuid.UUID(item_id) for item_id in SHOES],
+        chunk_ids=[],
+        dropped_item_ids=[],
+        dropped_chunk_ids=[],
+    )
+    assert model.tool_names == [*TOOL_NAMES, "AssistantReply"]
+    assert model.tool_choice == "any"
+    first, second = model.calls
+    assert texts_of(first) == [
+        ("SystemMessage", SYSTEM_PROMPT),
+        ("HumanMessage", "Show me all my shoes"),
+    ]
+    result = last_tool_message(second)
+    assert result.name == "list_catalog"
+    assert [item["id"] for item in json.loads(str(result.content))["items"]] == SHOES
+    assert [(call.name, call.status) for call in context.trace.calls] == [("list_catalog", "ok")]
+    assert context.trace.model_calls == 2
+    assert context.trace.billed == [Billed("chat", CHAT_USAGE, None)] * 2
+
+
+async def test_the_conversation_reaches_the_model(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    model = scripted(reply("The red ones."))
+
+    await ask(model, make_settings(), context, "Show my shoes", "Which color?", "Red")
+
+    assert texts_of(model.calls[0][1:]) == [
+        ("HumanMessage", "Show my shoes"),
+        ("AIMessage", "Which color?"),
+        ("HumanMessage", "Red"),
+    ]
+
+
+async def test_invented_ids_are_dropped(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    invented = str(uuid.uuid4())
+    model = scripted(
+        tool_calls(("list_catalog", {"categories": ["footwear"]})),
+        reply(
+            "Here they are.",
+            item_ids=[SHOES[0], invented, "not-an-id", SHOES[0], SHOES[2]],
+            chunk_ids=[invented],
+        ),
+    )
+
+    answer = await ask(model, make_settings(), context, "Show me all my shoes")
+
+    assert answer.item_ids == [uuid.UUID(SHOES[0]), uuid.UUID(SHOES[2])]
+    assert answer.chunk_ids == []
+    assert answer.dropped_item_ids == [invented, "not-an-id"]
+    assert answer.dropped_chunk_ids == [invented]
+
+
+async def test_a_cited_chunk_comes_through(
+    make_settings: Callable[..., Settings],
+    knowledge_engine: AsyncEngine,
+    db_connection: AsyncConnection,
+    embeddings: OpenRouterEmbeddings,
+    embeddings_route: respx.Route,
+) -> None:
+    store = await ingest_fixture_library(knowledge_engine, embeddings, embeddings_route)
+    context = make_context(db_connection, uuid.uuid4(), embeddings, store)
+    chunks = {chunk.section_path: chunk for chunk in chunk_library(LIBRARY, SETTING)}
+    rack = chunk_id(chunks["Drying wool > Drying on a rack"], EMBEDDING_MODEL)
+    model = scripted(
+        tool_calls(("search_knowledge_base", {"question": "drying a sweater on a rack"})),
+        reply("Dry it flat on a mesh rack.", chunk_ids=[str(rack), str(uuid.uuid4())]),
+    )
+
+    answer = await ask(model, make_settings(), context, "How do I dry my sweater?")
+
+    assert answer.chunk_ids == [rack]
+    assert len(answer.dropped_chunk_ids) == 1
+    assert context.trace.chunks[rack].title == "Caring for wool sweaters"
+    assert context.trace.billed == [
+        Billed("chat", CHAT_USAGE, None),
+        Billed("embedding", EMBEDDING_USAGE_RECORD, None),
+        Billed("chat", CHAT_USAGE, None),
+    ]
+
+
+async def test_a_clarifying_question_comes_through(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    model = scripted(reply("I can list them by color or by category.", question="Which one?"))
+
+    answer = await ask(model, make_settings(), context, "Show my things")
+
+    assert (answer.reply, answer.question) == (
+        "I can list them by color or by category.",
+        "Which one?",
+    )
+
+
+async def test_the_model_call_limit_ends_the_run(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    # A new message each time: the agent runs a tool call with a given ID only once.
+    endless = (tool_calls(("summarize_catalog", {})) for _ in itertools.count())
+    model = ScriptedChatModel(messages=endless)
+
+    with pytest.raises(ApiError) as error:
+        await ask(model, make_settings(), context, "Loop forever")
+
+    assert error.value.code == "call_limit_exceeded"
+    assert context.trace.model_calls == MODEL_CALL_LIMIT
+    assert len(context.trace.calls) == MODEL_CALL_LIMIT
+    assert len(context.trace.billed) == MODEL_CALL_LIMIT
+
+
+async def test_the_tool_call_limit_ends_the_run(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    calls = [("summarize_catalog", {})] * (TOOL_CALL_LIMIT + 1)
+    model = scripted(tool_calls(*calls), reply("Never reached."))
+
+    with pytest.raises(ApiError) as error:
+        await ask(model, make_settings(), context, "Everything at once")
+
+    assert error.value.code == "call_limit_exceeded"
+    assert (context.trace.model_calls, context.trace.calls) == (1, [])
+
+
+async def test_an_answer_without_the_reply_tool_is_invalid_model_output(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    model = scripted(
+        tool_calls(("summarize_catalog", {})),
+        AIMessage(content="Free text, which tool_choice forbids."),
+    )
+
+    with pytest.raises(ApiError) as error:
+        await ask(model, make_settings(), context, "Anything")
+
+    assert (error.value.code, error.value.message) == (
+        "invalid_model_output",
+        "The model answered without the reply tool.",
+    )
+    assert (context.trace.model_calls, len(context.trace.calls)) == (2, 1)
+
+
+async def test_a_reply_that_fails_validation_goes_back_to_the_model(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    model = scripted(
+        tool_calls(("AssistantReply", {"reply": 5, "item_ids": "not a list"})),
+        reply("Fixed."),
+    )
+
+    answer = await ask(model, make_settings(), context, "Anything")
+
+    assert answer.reply == "Fixed."
+    retry = last_tool_message(model.calls[1])
+    assert retry.name == "AssistantReply"
+    assert "validation error" in str(retry.content)
+
+
+async def test_a_failed_model_call_keeps_what_the_run_billed(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    model = scripted(tool_calls(("summarize_catalog", {})), httpx.ConnectError("refused"))
+
+    with pytest.raises(ApiError) as error:
+        await ask(model, make_settings(), context, "What do I own?")
+
+    assert (error.value.code, error.value.message) == (
+        "provider_error",
+        "OpenRouter request failed: ConnectError",
+    )
+    assert context.trace.billed == [Billed("chat", CHAT_USAGE, None)]
+    assert [call.name for call in context.trace.calls] == ["summarize_catalog"]
+
+
+async def test_a_model_calls_timeout_is_a_provider_timeout(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    model = scripted(httpx.ReadTimeout("slow"))
+
+    with pytest.raises(ApiError) as error:
+        await ask(model, make_settings(), context, "Anything")
+
+    assert error.value.code == "provider_timeout"
+
+
+class SlowModel(ScriptedChatModel):
+    def _generate(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> ChatResult:
+        time.sleep(0.2)
+        return super()._generate(messages, *args, **kwargs)
+
+
+async def test_the_runs_deadline_is_a_provider_timeout(
+    make_settings: Callable[..., Settings], context: ToolContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(agent_module, "RUN_TIMEOUT_SECONDS", 0.05)
+    model = SlowModel(messages=iter([reply("Too late.")]))
+
+    with pytest.raises(ApiError) as error:
+        await ask(model, make_settings(), context, "Anything")
+
+    assert error.value.code == "provider_timeout"
+    assert "0.05 seconds" in error.value.message
+
+
+async def test_the_real_client_answers_through_the_reply_tool(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    settings = make_settings()
+    async with httpx.AsyncClient(timeout=60) as http_client:
+        model = build_chat_model(http_client, settings, timeout_seconds=10)
+        with respx.mock:
+            route = respx.post(OPENROUTER_URL).mock(
+                side_effect=[
+                    httpx.Response(
+                        200,
+                        json=completion_with_tool_call(
+                            "list_catalog", {"categories": ["footwear"]}
+                        ),
+                    ),
+                    httpx.Response(
+                        200,
+                        json=completion_with_tool_call(
+                            "AssistantReply", {"reply": "Three pairs.", "item_ids": SHOES}
+                        ),
+                    ),
+                ]
+            )
+            answer = await ask(model, settings, context, "Show me all my shoes")
+
+    assert (answer.reply, answer.item_ids) == (
+        "Three pairs.",
+        [uuid.UUID(item_id) for item_id in SHOES],
+    )
+    first, second = (json.loads(call.request.content) for call in route.calls)
+    assert first["messages"][0] == {"role": "system", "content": SYSTEM_PROMPT}
+    assert first["messages"][1] == {"role": "user", "content": "Show me all my shoes"}
+    assert [tool["function"]["name"] for tool in first["tools"]] == [
+        *TOOL_NAMES,
+        "AssistantReply",
+    ]
+    assert first["tool_choice"] == "required"
+    assert first["reasoning"] == {"effort": "none"}
+    assert first["provider"] == {"require_parameters": True}
+    assert second["messages"][-1]["role"] == "tool"
+    assert [item["id"] for item in json.loads(second["messages"][-1]["content"])["items"]] == SHOES
+    assert context.trace.model_calls == 2
+    assert context.trace.billed[0].kind == "chat"
+    assert context.trace.billed[0].usage.total_tokens == 2270
+
+
+async def test_a_failed_response_of_the_real_client_is_a_provider_error(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    settings = make_settings()
+    async with httpx.AsyncClient(timeout=60) as http_client:
+        model = build_chat_model(http_client, settings, timeout_seconds=10)
+        with respx.mock:
+            respx.post(OPENROUTER_URL).respond(
+                502, json={"error": {"code": 502, "message": "Bad gateway"}}
+            )
+            with pytest.raises(ApiError) as error:
+                await ask(model, settings, context, "Anything")
+
+    assert (error.value.code, error.value.message) == (
+        "provider_error",
+        "OpenRouter returned HTTP 502: Bad gateway",
+    )
+    assert context.trace.model_calls == 0

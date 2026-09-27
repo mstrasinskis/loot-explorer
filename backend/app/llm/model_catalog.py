@@ -6,9 +6,12 @@ from dataclasses import dataclass
 DEFAULT_CHAT_MODEL = "openai/gpt-5.6-luna"
 DEFAULT_EMBEDDING_MODEL = "voyageai/voyage-4-lite"
 
-# Model ID -> its lowest reasoning effort, which build_chat_model() sets.
+# Model ID -> its lowest reasoning effort, which build_chat_model() sets. The Gemini models are
+# the other candidates of D6 in docs/debt.md, which the Stage 5 real-model checks compare.
 CHAT_MODELS: dict[str, str] = {
     "openai/gpt-5.6-luna": "none",
+    "google/gemini-3.7-flash": "low",
+    "google/gemini-3.8-flash": "low",
 }
 
 

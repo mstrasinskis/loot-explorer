@@ -43,13 +43,15 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
   - `/inventory/capture`: photo → AI → review
   - `/inventory/item/:id`: detail and editing
   - `/settings`
+  - `/assistant`: the assistant chat
 
   `AccountGate` renders the start screen instead of the routes while no token is stored, or after the server rejected it.
 - `src/pages/`: thin route components.
-- `src/features/{account,capture,inventory,home,settings}/`: each feature's `index.ts` is its public API. Import other features through their barrel, not through deep paths.
+- `src/features/{account,assistant,capture,inventory,home,settings}/`: each feature's `index.ts` is its public API. Import other features through their barrel, not through deep paths.
   - `account/`: the start screen, which creates a catalog or opens one by its token, `AccountGate`, `TokenField` and `useAccount()`.
   - `home/`: the item list on `/inventory`, with its card and table views.
   - `capture/`: the capture review. It asks `POST /api/items/duplicates` which stored items the pending ones may be, and never while it saves, because each save refreshes the item queries.
+  - `assistant/`: the chat on `/assistant`. `AssistantChat` keeps the conversation in component state, lost on a reload, and sends the last 20 messages of it, the backend's cap, with each message through `assistantApi.ts`, which maps the error codes to user-facing messages as `recognitionApi.ts` does. `AssistantMessage` shows a turn: an assistant turn's reply, its question, the cited items as cards that open the item page, with the thumbnails from `useAllItems()`, the sources, and the tool calls in a collapsible list.
   - `inventory/`: the item page, and `ItemEditDialog`, the one editor of an item's fields, which the item page and the capture cards open. `itemDraft.ts` turns an item into the editor's draft, and the draft back into the fields that the API accepts.
 - `src/components/app/`: app shell, and `LoadError`, the failed-load message with a retry button. `src/components/fields/`: reusable form fields. `src/components/ui/`: shadcn primitives.
 - `src/itemTypes.ts`: the type `Item`.
@@ -113,7 +115,7 @@ For anything not listed here, read the code rather than old notes.
 
 ## Tests
 
-- **Do not add or update Playwright specs unless the active stage plan asks for them.** Stage 1 added the recognition spec and Stage 3a the start screen spec. The Stage 4 search spec left with the search bar on 2026-09-27.
+- **Do not add or update Playwright specs unless the active stage plan asks for them.** Stage 1 added the recognition spec, Stage 3a the start screen spec and Stage 5 the assistant chat spec. The Stage 4 search spec left with the search bar on 2026-09-27.
 - **Writing specs:**
   - Interact through visible controls and `data-test-id`. Playwright's `testIdAttribute` is set to `data-test-id`.
   - Reuse the helpers in `tests/utils/`.
@@ -122,6 +124,7 @@ For anything not listed here, read the code rather than old notes.
   - Every spec mocks the API with `page.route`, so none needs a backend.
   - `tests/capture-recognition.spec.ts` covers recognition, the duplicate warning and the usage statistics. Before each test it stores a token and mocks `GET /api/items` and `POST /api/items/duplicates`, which the capture screen calls. The glob `**/api/items` does not match the second. Each test mocks `/api/recognize`, or `/api/usage` for the statistics.
   - `tests/account-start.spec.ts` covers the start screen: creating a catalog, a known and an unknown token, and the notice after a 401. Where a test opens Settings, it mocks `/api/usage` too.
+  - `tests/assistant-chat.spec.ts` covers the chat: an answer with its items, sources and tool calls, the whole conversation in the second request, the progress line, a failed request with its retry, and the hub's link. It stores a token and mocks `GET /api/items`, which the chat reads for the thumbnails, and `POST /api/assistant/messages`.
   - `tests/utils/account-utils.ts` has `makeToken()`, which generates a token at run time, and `storeAccountToken()`, which stores it before the app loads. A spec that opens the app past the start screen needs both.
   - `tests/utils/photo-utils.ts` has `uploadPhoto()`, which sends a file through the file chooser.
   - `tests/utils/item-utils.ts` has `makeApiItem()`, a stored item as the API returns it.

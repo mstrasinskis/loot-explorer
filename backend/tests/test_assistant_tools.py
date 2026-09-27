@@ -1,0 +1,405 @@
+"""The assistant's tools on the test database: the seed catalog, the fixture library, the
+trace, the error results, and the account's items only."""
+
+import json
+import uuid
+from collections.abc import AsyncIterator, Callable
+from typing import Any
+
+import httpx
+import pytest
+import respx
+from langchain_core.tools import BaseTool
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
+
+from app import seed
+from app.accounts.service import create_account
+from app.assistant.tools import CATEGORIES, MAX_LISTED, Billed, ToolCall, ToolContext, build_tools
+from app.catalog.schemas import ItemInput
+from app.catalog.service import save_item
+from app.config import Settings
+from app.knowledge.chunking import chunk_library
+from app.knowledge.ingest import chunk_id
+from app.llm.embeddings import OpenRouterEmbeddings
+from app.search.index import store_entries
+from evals.search.ground_truth import CASES_DIR, load_catalog_cases
+from tests.assistant import (
+    EMBEDDING_USAGE_RECORD,
+    ingest_fixture_library,
+    load_seed_account,
+    make_context,
+)
+from tests.conftest import joined_session
+from tests.helpers import EMBEDDING_MODEL, EMBEDDING_USAGE, direction, embeddings_body, vector
+from tests.items import ITEM
+from tests.knowledge import LIBRARY, SETTING
+
+pytestmark = pytest.mark.anyio
+
+SEED_ITEMS: list[dict[str, Any]] = json.loads(
+    (seed.SEED_DIR / "items.json").read_text(encoding="utf-8")
+)
+BY_NAME = {item["name"]: item["id"] for item in SEED_ITEMS}
+
+# The listing cases of the Stage 4 eval that list_catalog's filters express. The other two,
+# "trousers" and "jackets", name kinds of clothing, which only the search knows.
+FILTERS: dict[str, dict[str, Any]] = {
+    "blue-clothing": {"categories": ["clothing"], "colors": ["blue"]},
+    "toolbox-contents": {"container": BY_NAME["Toolbox"]},
+    "storage-box-contents": {"container": BY_NAME["Blue storage box"]},
+    "shoes": {"categories": ["footwear"]},
+    "cables": {"categories": ["cable"]},
+    "black-electronics": {"categories": ["electronics"], "colors": ["black"]},
+}
+LISTING_CASES = {case.id: case for case in load_catalog_cases(CASES_DIR / "catalog.json")}
+
+
+@pytest.fixture
+async def embeddings(make_settings: Callable[..., Settings]) -> AsyncIterator[OpenRouterEmbeddings]:
+    async with httpx.AsyncClient() as http_client:
+        yield OpenRouterEmbeddings(http_client, make_settings())
+
+
+@pytest.fixture
+async def session(db_connection: AsyncConnection) -> AsyncIterator[AsyncSession]:
+    async with joined_session(db_connection) as session:
+        yield session
+
+
+@pytest.fixture
+async def seed_account(
+    db_connection: AsyncConnection,
+    make_settings: Callable[..., Settings],
+    embeddings_route: respx.Route,
+) -> uuid.UUID:
+    """The seed catalog in a new account. Every item gets the same vector, so a search ranks
+    them by name."""
+    return await load_seed_account(db_connection, make_settings())
+
+
+@pytest.fixture
+def context(
+    db_connection: AsyncConnection, seed_account: uuid.UUID, embeddings: OpenRouterEmbeddings
+) -> ToolContext:
+    return make_context(db_connection, seed_account, embeddings)
+
+
+def tools_of(context: ToolContext) -> dict[str, BaseTool]:
+    return {tool.name: tool for tool in build_tools(context)}
+
+
+async def call(context: ToolContext, name: str, **arguments: Any) -> dict[str, Any]:
+    """Call a tool as the agent does, and read its JSON result."""
+    return json.loads(await tools_of(context)[name].ainvoke(arguments))
+
+
+def ids_of(result: dict[str, Any]) -> list[str]:
+    return [item["id"] for item in result["items"]]
+
+
+async def add(
+    session: AsyncSession,
+    account_id: uuid.UUID,
+    name: str,
+    embedding: list[float] | None = None,
+    **fields: Any,
+) -> uuid.UUID:
+    """Save ITEM with `name` and `fields`, and an entry with `embedding`."""
+    item_id = uuid.uuid4()
+    item = ItemInput.model_validate(ITEM | {"name": name} | fields)
+    _, _, text = await save_item(session, account_id, item_id, item, EMBEDDING_MODEL)
+    if embedding is not None:
+        assert text is not None
+        await store_entries(session, account_id, EMBEDDING_MODEL, [(item_id, text, embedding)])
+        await session.commit()
+    return item_id
+
+
+async def test_search_catalog_returns_the_nearest_items_with_their_containers(
+    session: AsyncSession,
+    db_connection: AsyncConnection,
+    embeddings: OpenRouterEmbeddings,
+    embeddings_route: respx.Route,
+) -> None:
+    account, _ = await create_account(session)
+    nightstand = await add(session, account.id, "Nightstand", direction(0, 1), isContainer=True)
+    kindle = await add(
+        session, account.id, "Kindle", direction(1, 0), storedIn=str(nightstand), color="black"
+    )
+    await add(session, account.id, "Sun hat")  # without an entry
+    embeddings_route.respond(json=embeddings_body(direction(1, 0), usage=EMBEDDING_USAGE))
+    context = make_context(db_connection, account.id, embeddings)
+
+    result = await call(context, "search_catalog", query="my e-reader")
+
+    assert result == {
+        "items": [
+            {
+                "id": str(kindle),
+                "name": "Kindle",
+                "category": "bags",
+                "color": "black",
+                "material": "canvas",
+                "description": ITEM["description"],
+                "storedIn": {"id": str(nightstand), "name": "Nightstand"},
+            },
+            {
+                "id": str(nightstand),
+                "name": "Nightstand",
+                "category": "bags",
+                "color": "beige",
+                "material": "canvas",
+                "description": ITEM["description"],
+                "storedIn": None,
+            },
+        ]
+    }
+    assert json.loads(embeddings_route.calls.last.request.content) == {
+        "model": EMBEDDING_MODEL,
+        "input": ["my e-reader"],
+        "input_type": "query",
+    }
+    assert context.trace.items == {kindle: "Kindle", nightstand: "Nightstand"}
+    assert context.trace.billed == [Billed("embedding", EMBEDDING_USAGE_RECORD, None)]
+    (recorded,) = context.trace.calls
+    assert recorded == ToolCall(
+        "search_catalog", {"query": "my e-reader"}, "ok", recorded.duration_ms, "2 items"
+    )
+    assert recorded.duration_ms >= 0
+
+
+async def test_a_failed_embedding_is_an_error_result(
+    context: ToolContext, embeddings_route: respx.Route
+) -> None:
+    embeddings_route.respond(502, json={"error": {"code": 502, "message": "Upstream is down"}})
+
+    result = await call(context, "search_catalog", query="anything")
+
+    assert result == {"error": "The embedding request failed: provider_error."}
+    assert context.trace.items == {}
+    assert context.trace.billed == []
+    (recorded,) = context.trace.calls
+    assert (recorded.status, recorded.summary) == ("error", "failed")
+
+
+async def test_a_billed_failure_is_noted_for_the_usage_records(
+    context: ToolContext, embeddings_route: respx.Route
+) -> None:
+    # One text, two vectors: unusable, and billed
+    embeddings_route.respond(json=embeddings_body(vector(1), vector(2)))
+
+    result = await call(context, "search_catalog", query="anything")
+
+    assert result == {"error": "The embedding request failed: provider_error."}
+    assert context.trace.billed == [Billed("embedding", EMBEDDING_USAGE_RECORD, "provider_error")]
+
+
+@pytest.mark.parametrize("case_id", sorted(FILTERS))
+async def test_list_catalog_selects_the_evals_listing_cases(
+    context: ToolContext, case_id: str
+) -> None:
+    case = LISTING_CASES[case_id]
+
+    result = await call(context, "list_catalog", **FILTERS[case_id])
+
+    listed = set(ids_of(result))
+    assert case.expected <= listed <= case.expected | case.acceptable
+    assert (result["totalCount"], result["hasMore"]) == (len(listed), False)
+    names = [item["name"] for item in result["items"]]
+    assert names == sorted(names, key=str.casefold)
+
+
+async def test_list_catalog_combines_values_with_or_and_filters_with_and(
+    context: ToolContext,
+) -> None:
+    def matches(item: dict[str, Any], categories: list[str], colors: list[str]) -> bool:
+        return (not categories or item["category"] in categories) and (
+            not colors or any(color in item["color"].lower() for color in colors)
+        )
+
+    for categories, colors in [([], ["red", "green"]), (["clothing", "sports"], ["red", "green"])]:
+        result = await call(context, "list_catalog", categories=categories, colors=colors)
+
+        assert set(ids_of(result)) == {
+            item["id"] for item in SEED_ITEMS if matches(item, categories, colors)
+        }
+        assert len(result["items"]) > 0
+
+
+async def test_list_catalog_matches_colors_case_insensitively(context: ToolContext) -> None:
+    result = await call(context, "list_catalog", colors=["BLUE"])
+
+    assert set(ids_of(result)) == {item["id"] for item in SEED_ITEMS if "blue" in item["color"]}
+    assert len(result["items"]) == 4
+
+
+async def test_list_catalog_without_filters_lists_the_catalog_cut_at_the_cap(
+    context: ToolContext,
+) -> None:
+    result = await call(context, "list_catalog")
+
+    assert (len(result["items"]), result["totalCount"], result["hasMore"]) == (
+        MAX_LISTED,
+        len(SEED_ITEMS),
+        True,
+    )
+    # The database orders by name with its locale, which puts "Hallway" before "HDMI".
+    assert [item["name"] for item in result["items"]] == sorted(BY_NAME, key=str.casefold)[
+        :MAX_LISTED
+    ]
+    assert (context.trace.calls[0].arguments, context.trace.calls[0].summary) == ({}, "56 items")
+
+
+async def test_list_catalog_rejects_an_unknown_category(context: ToolContext) -> None:
+    result = await call(context, "list_catalog", categories=["shoes", "footwear"])
+
+    assert result == {
+        "error": f"Unknown categories: shoes. The categories are: {', '.join(CATEGORIES)}."
+    }
+    assert context.trace.items == {}
+    assert context.trace.calls[0].status == "error"
+
+
+@pytest.mark.parametrize(
+    ("container", "error"),
+    [
+        ("the toolbox", "container must be an item ID, as search_catalog returns it."),
+        (
+            str(uuid.UUID(int=7)),
+            "No item has this ID. Find the container with search_catalog first.",
+        ),
+    ],
+)
+async def test_list_catalog_needs_a_container_id_of_the_account(
+    context: ToolContext, container: str, error: str
+) -> None:
+    result = await call(context, "list_catalog", container=container)
+
+    assert result == {"error": error}
+
+
+async def test_summarize_catalog_sums_the_seed_up(context: ToolContext) -> None:
+    result = await call(context, "summarize_catalog")
+
+    assert result["itemCount"] == len(SEED_ITEMS)
+    assert result["byCategory"][:2] == [
+        {"category": "clothing", "count": 11},
+        {"category": "accessories", "count": 5},
+    ]
+    assert sum(entry["count"] for entry in result["byCategory"]) == len(SEED_ITEMS)
+    assert result["byContainer"] == [
+        {"id": BY_NAME[name], "name": name, "itemCount": count}
+        for name, count in [
+            ("Bedroom wardrobe", 11),
+            ("Blue storage box", 4),
+            ("Desk drawer organizer", 4),
+            ("Hallway shoe rack", 3),
+            ("Navy hard-shell suitcase", 1),
+            ("Nightstand", 2),
+            ("Toolbox", 2),
+        ]
+    ]
+    assert (result["totalPurchasePrice"], result["totalAnnualUpkeep"]) == (7082, 150)
+    assert result["neverUsed"] == [
+        {"id": BY_NAME[name], "name": name}
+        for name in ["Eau de parfum", "Fondue set", "HDMI cable", "Yoga mat"]
+    ]
+    assert {str(item_id) for item_id in context.trace.items} == {
+        entry["id"] for entry in result["byContainer"] + result["neverUsed"]
+    }
+    assert context.trace.calls[0].summary == "56 items"
+
+
+@pytest.fixture
+async def knowledge_context(
+    knowledge_engine: AsyncEngine,
+    db_connection: AsyncConnection,
+    embeddings: OpenRouterEmbeddings,
+    embeddings_route: respx.Route,
+) -> ToolContext:
+    """A context on the fixture library, for an empty account."""
+    store = await ingest_fixture_library(knowledge_engine, embeddings, embeddings_route)
+    return make_context(db_connection, uuid.uuid4(), embeddings, store)
+
+
+async def test_search_knowledge_base_returns_the_chunks_that_match(
+    knowledge_context: ToolContext,
+) -> None:
+    result = await call(knowledge_context, "search_knowledge_base", question="mesh rack")
+
+    chunks = {
+        (chunk.document_path, chunk.section_path): chunk
+        for chunk in chunk_library(LIBRARY, SETTING)
+    }
+    rack = chunks["wool-care.md", "Drying wool > Drying on a rack"]
+    assert result["chunks"][0] == {
+        "id": str(chunk_id(rack, EMBEDDING_MODEL)),
+        "document": "Caring for wool sweaters",
+        "section": "Drying wool > Drying on a rack",
+        "content": rack.content,
+    }
+    assert len(result["chunks"]) == 5
+    assert {str(found) for found in knowledge_context.trace.chunks} == {
+        chunk["id"] for chunk in result["chunks"]
+    }
+    assert knowledge_context.trace.chunks[chunk_id(rack, EMBEDDING_MODEL)].title == (
+        "Caring for wool sweaters"
+    )
+    assert knowledge_context.trace.billed == [Billed("embedding", EMBEDDING_USAGE_RECORD, None)]
+    assert knowledge_context.trace.calls[0].summary == "5 chunks"
+
+
+async def test_search_knowledge_base_reports_a_failed_embedding(
+    knowledge_context: ToolContext, embeddings_route: respx.Route
+) -> None:
+    embeddings_route.mock(side_effect=httpx.ConnectError("refused"))
+
+    result = await call(knowledge_context, "search_knowledge_base", question="mesh rack")
+
+    assert result == {"error": "The embedding request failed: provider_error."}
+    assert knowledge_context.trace.chunks == {}
+
+
+async def test_the_tools_see_only_the_accounts_items(
+    session: AsyncSession,
+    db_connection: AsyncConnection,
+    seed_account: uuid.UUID,
+    embeddings: OpenRouterEmbeddings,
+) -> None:
+    other, _ = await create_account(session)
+    context = make_context(db_connection, other.id, embeddings)
+
+    listed = await call(context, "list_catalog")
+    summary = await call(context, "summarize_catalog")
+    contents = await call(context, "list_catalog", container=BY_NAME["Toolbox"])
+    found = await call(context, "search_catalog", query="toolbox")
+
+    assert listed == {"items": [], "totalCount": 0, "hasMore": False}
+    assert (summary["itemCount"], summary["byContainer"], summary["neverUsed"]) == (0, [], [])
+    assert (summary["totalPurchasePrice"], summary["totalAnnualUpkeep"]) == (0, 0)
+    assert contents == {
+        "error": "No item has this ID. Find the container with search_catalog first."
+    }
+    assert found == {"items": []}
+    assert context.trace.items == {}
+
+
+async def test_any_other_failure_is_an_error_result_without_its_message(
+    context: ToolContext,
+) -> None:
+    def broken() -> AsyncSession:
+        raise RuntimeError("the message could name an account")
+
+    context.sessionmaker = broken
+
+    result = await call(context, "summarize_catalog")
+
+    assert result == {"error": "The tool failed: RuntimeError."}
+    assert context.trace.calls[0].status == "error"
+
+
+def test_list_catalogs_description_names_every_category() -> None:
+    context = make_context(None, uuid.uuid4(), None)  # type: ignore[arg-type]  # never used
+    description = tools_of(context)["list_catalog"].description
+
+    assert all(category in description for category in CATEGORIES)

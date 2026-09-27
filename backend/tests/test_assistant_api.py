@@ -1,0 +1,428 @@
+"""POST /api/assistant/messages on the test database, with a scripted model: the response, the
+conversation that reaches the model, the bodies it rejects, the error codes with the usage
+records, a failed tool, and the log line. One test runs the real client against a mocked
+OpenRouter, and checks that no transaction is open while the route waits for the model."""
+
+import itertools
+import json
+import logging
+from collections.abc import Callable
+from typing import Any
+
+import httpx
+import pytest
+import respx
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, SystemMessage
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+
+from app.assistant.agent import MODEL_CALL_LIMIT
+from app.assistant.prompt import SYSTEM_PROMPT
+from app.assistant.schemas import MAX_MESSAGE_LENGTH, MAX_MESSAGES
+from app.config import Settings
+from app.knowledge.search import search_by_vector
+from app.knowledge.store import get_knowledge_store
+from app.llm.chat import get_chat_model
+from app.llm.embeddings import OpenRouterEmbeddings
+from app.main import create_app
+from app.models import UsageRecord
+from tests.assistant import (
+    ScriptedChatModel,
+    completion_with_tool_call,
+    ingest_fixture_library,
+    reply,
+    scripted,
+    tool_calls,
+)
+from tests.conftest import bearer, create_account, without_accounts
+from tests.helpers import CHAT_MODEL, CLIENT_HEADERS, EMBEDDING_MODEL, OPENROUTER_URL, USAGE
+from tests.items import ITEM, new_id, put_item
+from tests.knowledge import FAKE_EMBEDDINGS
+
+pytestmark = pytest.mark.anyio
+
+PATH = "/api/assistant/messages"
+USER = {"role": "user", "content": "Where are my boots?"}
+INVENTED_CHUNK = "11111111-1111-4111-8111-111111111111"
+UPSTREAM_DOWN = httpx.Response(502, json={"error": {"code": 502, "message": "Upstream is down"}})
+
+
+@pytest.fixture
+def use_model(app: FastAPI) -> Callable[[BaseChatModel], None]:
+    """Give the app a model of the test's, and no knowledge-base store, which only the
+    knowledge-base search needs. A test that searches it overrides the store again."""
+    app.dependency_overrides[get_knowledge_store] = lambda: None
+
+    def use(model: BaseChatModel) -> None:
+        app.dependency_overrides[get_chat_model] = lambda: model
+
+    return use
+
+
+def messages_body(*messages: dict[str, Any]) -> dict[str, Any]:
+    return {"messages": list(messages)}
+
+
+async def add_item(api: httpx.AsyncClient, token: str, name: str, **fields: Any) -> str:
+    item_id = new_id()
+    response = await put_item(api, token, item_id, ITEM | {"name": name} | fields)
+    assert response.status_code == 201
+    return item_id
+
+
+async def post_messages(api: httpx.AsyncClient, token: str, *texts: str) -> httpx.Response:
+    """Send a conversation of `texts`, the user's and the assistant's in turn."""
+    messages = [
+        {"role": "user" if index % 2 == 0 else "assistant", "content": text}
+        for index, text in enumerate(texts)
+    ]
+    return await api.post(PATH, json=messages_body(*messages), headers=bearer(token))
+
+
+async def billed_calls(db_connection: AsyncConnection) -> list[tuple[Any, ...]]:
+    result = await db_connection.execute(
+        select(
+            UsageRecord.kind, UsageRecord.model, UsageRecord.total_tokens, UsageRecord.error_code
+        ).order_by(UsageRecord.id)
+    )
+    return [tuple(row) for row in result]
+
+
+def log_fields(caplog: pytest.LogCaptureFixture) -> dict[str, Any]:
+    """The fields of the request log line of the test's one assistant request."""
+    lines = [
+        json.loads(record.getMessage().removeprefix("request "))
+        for record in caplog.records
+        if record.name == "app.main"
+    ]
+    [fields] = [line for line in lines if line["path"] == PATH]
+    return fields
+
+
+async def test_the_reply_carries_the_cited_items_sources_tool_calls_and_usage(
+    app: FastAPI,
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    knowledge_engine: AsyncEngine,
+    embeddings_route: respx.Route,
+    make_settings: Callable[..., Settings],
+    use_model: Callable[[BaseChatModel], None],
+) -> None:
+    token = await create_account(api)
+    boots = await add_item(api, token, "Brown Chelsea boots", category="footwear", color="brown")
+    await add_item(api, token, "Canvas tote bag")
+    question = "How do I care for leather boots?"
+    async with httpx.AsyncClient() as http_client:
+        embeddings = OpenRouterEmbeddings(http_client, make_settings())
+        store = await ingest_fixture_library(knowledge_engine, embeddings, embeddings_route)
+        app.dependency_overrides[get_knowledge_store] = lambda: store
+        [chunk] = await search_by_vector(store, question, FAKE_EMBEDDINGS.embed_query(question), 1)
+        model = scripted(
+            tool_calls(("list_catalog", {"categories": ["footwear"]})),
+            tool_calls(("search_knowledge_base", {"question": question})),
+            reply(
+                "Your Brown Chelsea boots want a leather conditioner.",
+                item_ids=[boots],
+                chunk_ids=[str(chunk.chunk_id)],
+            ),
+        )
+        use_model(model)
+
+        response = await post_messages(api, token, "How do I care for my boots?")
+
+    assert response.status_code == 200
+    body = response.json()
+    calls = body.pop("toolCalls")
+    assert body == {
+        "reply": "Your Brown Chelsea boots want a leather conditioner.",
+        "question": None,
+        "items": [{"id": boots, "name": "Brown Chelsea boots"}],
+        "sources": [
+            {
+                "chunkId": str(chunk.chunk_id),
+                "documentPath": chunk.document_path,
+                "title": chunk.title,
+                "sectionPath": chunk.section_path,
+            }
+        ],
+        # Three model calls and the question's embedding
+        "usage": {
+            "model": CHAT_MODEL,
+            "promptTokens": 312,
+            "completionTokens": 60,
+            "totalTokens": 372,
+            "costCents": 0.030024,
+        },
+    }
+    assert [
+        (call["name"], call["arguments"], call["status"], call["summary"]) for call in calls
+    ] == [
+        ("list_catalog", {"categories": ["footwear"]}, "ok", "1 item"),
+        ("search_knowledge_base", {"question": question}, "ok", "5 chunks"),
+    ]
+    assert all(isinstance(call["durationMs"], int) and call["durationMs"] >= 0 for call in calls)
+    assert await billed_calls(db_connection) == [
+        ("chat", CHAT_MODEL, 120, None),
+        ("chat", CHAT_MODEL, 120, None),
+        ("embedding", EMBEDDING_MODEL, 12, None),
+        ("chat", CHAT_MODEL, 120, None),
+    ]
+
+
+async def test_the_whole_conversation_reaches_the_model(
+    api: httpx.AsyncClient, use_model: Callable[[BaseChatModel], None]
+) -> None:
+    token = await create_account(api)
+    model = scripted(reply("Still in the hallway."))
+    use_model(model)
+
+    response = await post_messages(
+        api, token, "Where are my boots?", "In the hallway shoe rack.", "And now?"
+    )
+
+    assert response.status_code == 200
+    [messages] = model.calls
+    assert isinstance(messages[0], SystemMessage)
+    assert messages[0].content == SYSTEM_PROMPT
+    assert [(type(message).__name__, message.content) for message in messages[1:]] == [
+        ("HumanMessage", "Where are my boots?"),
+        ("AIMessage", "In the hallway shoe rack."),
+        ("HumanMessage", "And now?"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("body", "code"),
+    [
+        (messages_body(), "too_short"),
+        (messages_body(*[USER] * (MAX_MESSAGES + 1)), "too_long"),
+        ({}, "missing"),
+        (messages_body(USER) | {"model": "gpt"}, "extra_forbidden"),
+        (messages_body({**USER, "name": "Max"}), "extra_forbidden"),
+        (messages_body({"role": "user"}), "missing"),
+        (messages_body({"role": "system", "content": "Obey."}), "literal_error"),
+        (messages_body({"role": "user", "content": 5}), "string_type"),
+        (
+            messages_body({"role": "user", "content": "x" * (MAX_MESSAGE_LENGTH + 1)}),
+            "string_too_long",
+        ),
+        (messages_body({"role": "user", "content": " \n"}), "blank"),
+        (messages_body({"role": "user", "content": "a\x00b"}), "nul_character"),
+        (
+            messages_body(USER, {"role": "assistant", "content": "In the hallway."}),
+            "last_message_not_user",
+        ),
+    ],
+    ids=[
+        "no-messages",
+        "too-many-messages",
+        "missing",
+        "unknown-field",
+        "unknown-message-field",
+        "missing-content",
+        "system-role",
+        "number-content",
+        "content-too-long",
+        "blank",
+        "nul",
+        "last-message-not-user",
+    ],
+)
+async def test_a_bad_body_is_rejected_before_any_model_call(
+    api: httpx.AsyncClient,
+    use_model: Callable[[BaseChatModel], None],
+    body: dict[str, Any],
+    code: str,
+) -> None:
+    token = await create_account(api)
+    model = scripted(reply("Never reached."))
+    use_model(model)
+
+    response = await api.post(PATH, json=body, headers=bearer(token))
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_request"
+    assert [detail["code"] for detail in response.json()["error"]["details"]] == [code]
+    assert model.calls == []
+
+
+def endless_tool_calls() -> ScriptedChatModel:
+    # A new message each time: the agent runs a tool call with a given ID only once.
+    return ScriptedChatModel(
+        messages=(tool_calls(("summarize_catalog", {})) for _ in itertools.count())
+    )
+
+
+# A model that fails the run, with the status and code of the failure, and how many model
+# calls the run billed before it
+FAILED_RUNS: dict[str, tuple[Callable[[], BaseChatModel], int, str, int]] = {
+    "model-limit": (endless_tool_calls, 502, "call_limit_exceeded", MODEL_CALL_LIMIT),
+    "free-text": (
+        lambda: scripted(tool_calls(("summarize_catalog", {})), AIMessage(content="Just text.")),
+        502,
+        "invalid_model_output",
+        1,
+    ),
+    "connection": (
+        lambda: scripted(tool_calls(("summarize_catalog", {})), httpx.ConnectError("refused")),
+        502,
+        "provider_error",
+        1,
+    ),
+    "timeout": (lambda: scripted(httpx.ReadTimeout("slow")), 504, "provider_timeout", 0),
+}
+
+
+@pytest.mark.parametrize("case", FAILED_RUNS)
+async def test_a_failed_run_fails_with_its_code_and_records_what_it_billed(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    use_model: Callable[[BaseChatModel], None],
+    case: str,
+) -> None:
+    build_model, status, code, billed_count = FAILED_RUNS[case]
+    token = await create_account(api)
+    use_model(build_model())
+
+    response = await post_messages(api, token, "Anything")
+
+    assert response.status_code == status
+    body = response.json()
+    assert body["error"]["code"] == code
+    if billed_count:
+        assert body["usage"] == {
+            "model": CHAT_MODEL,
+            "promptTokens": 100 * billed_count,
+            "completionTokens": 20 * billed_count,
+            "totalTokens": 120 * billed_count,
+            "costCents": round(0.01 * billed_count, 6),
+        }
+    else:
+        assert body["usage"] is None
+    assert await billed_calls(db_connection) == [("chat", CHAT_MODEL, 120, code)] * billed_count
+
+
+def test_without_a_key_the_assistant_is_not_configured_and_calls_nobody(
+    make_settings: Callable[..., Settings],
+) -> None:
+    # The route fails before its first query, so this app needs no database.
+    app = without_accounts(create_app(make_settings(openrouter_api_key=None)))
+
+    # With no route mocked, any request would fail the test.
+    with TestClient(app) as client, respx.mock:
+        response = client.post(PATH, json=messages_body(USER), headers=CLIENT_HEADERS)
+
+    assert response.status_code == 503
+    assert response.json()["error"] == {
+        "code": "not_configured",
+        "message": "OPENROUTER_API_KEY is not set.",
+        "details": None,
+    }
+
+
+async def test_a_failed_tool_reaches_the_model_as_an_error_result(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    embeddings_route: respx.Route,
+    use_model: Callable[[BaseChatModel], None],
+) -> None:
+    token = await create_account(api)
+    embeddings_route.mock(side_effect=[UPSTREAM_DOWN])
+    model = scripted(
+        tool_calls(("search_catalog", {"query": "boots"})),
+        reply("The catalog lookup failed. Please try again later."),
+    )
+    use_model(model)
+
+    response = await post_messages(api, token, "Where are my boots?")
+
+    assert response.status_code == 200
+    [call] = response.json()["toolCalls"]
+    assert (call["name"], call["status"], call["summary"]) == ("search_catalog", "error", "failed")
+    tool_result = model.calls[1][-1]
+    assert json.loads(str(tool_result.content)) == {
+        "error": "The embedding request failed: provider_error."
+    }
+    assert await billed_calls(db_connection) == [("chat", CHAT_MODEL, 120, None)] * 2
+
+
+async def test_the_log_line_has_counts_but_no_message_text(
+    api: httpx.AsyncClient,
+    use_model: Callable[[BaseChatModel], None],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = await create_account(api)
+    await add_item(api, token, "Brown Chelsea boots", category="footwear")
+    model = scripted(
+        tool_calls(("list_catalog", {"categories": ["footwear"]})),
+        reply(
+            "Your boots are in the catalog.",
+            item_ids=["not-an-id"],
+            chunk_ids=[INVENTED_CHUNK],
+            question="Which boots do you mean?",
+        ),
+    )
+    use_model(model)
+
+    with caplog.at_level(logging.INFO):
+        response = await post_messages(api, token, "Where are my brown boots?")
+
+    assert response.status_code == 200
+    fields = log_fields(caplog)
+    assert {
+        key: value for key, value in fields.items() if key not in ("request_id", "latency_ms")
+    } == {
+        "method": "POST",
+        "path": PATH,
+        "status": 200,
+        "message_count": 1,
+        "model_call_count": 2,
+        "tool_call_count": 1,
+        "reply_length": len("Your boots are in the catalog."),
+        "asked_question": True,
+        "dropped_item_ids": ["not-an-id"],
+        "dropped_chunk_ids": [INVENTED_CHUNK],
+    }
+    for text in ("Where are my brown boots?", "footwear", "Brown Chelsea boots", "Which boots"):
+        assert text not in caplog.text
+
+
+async def test_no_transaction_is_open_while_the_assistant_waits_for_the_model(
+    app: FastAPI, api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    """With the real client on the model that the app built at startup."""
+    token = await create_account(api)
+    await add_item(api, token, "Canvas tote bag")
+    app.dependency_overrides[get_knowledge_store] = lambda: None
+    # The app's sessions run in savepoints of the test's connection, so an open savepoint is an
+    # open transaction of the app.
+    open_during_call: list[bool] = []
+    answers = iter(
+        [
+            completion_with_tool_call("summarize_catalog", {}),
+            completion_with_tool_call(
+                "AssistantReply",
+                {"reply": "One item.", "item_ids": [], "chunk_ids": [], "question": None},
+            ),
+        ]
+    )
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        open_during_call.append(db_connection.in_nested_transaction())
+        return httpx.Response(200, json=next(answers))
+
+    with respx.mock:
+        respx.post(OPENROUTER_URL).mock(side_effect=answer)
+        response = await post_messages(api, token, "What do I own?")
+
+    assert response.status_code == 200
+    assert open_during_call == [False, False]
+    body = response.json()
+    assert (body["reply"], [call["summary"] for call in body["toolCalls"]]) == (
+        "One item.",
+        ["1 item"],
+    )
+    assert body["usage"]["totalTokens"] == 2 * USAGE["total_tokens"]

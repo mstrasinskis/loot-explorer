@@ -29,7 +29,7 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 | 3a | Accounts and catalog storage: token accounts, Postgres, item model, CRUD API, seed data | Done | 1 | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
 | 3b | Catalog storage: account deletion and a daily limit | Proposal | 3a | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
 | 4 | Hybrid search, knowledge base and duplicate check (LangChain) | Done | 3a | [stage-4-search.md](plans/stage-4-search.md) |
-| 5 | Assistant chat with tools (LangChain agent) | Proposal | 4 | [stage-5-assistant.md](plans/stage-5-assistant.md) |
+| 5 | Assistant chat with tools (LangChain agent) | Done | 4 | [stage-5-assistant.md](plans/stage-5-assistant.md) |
 | 6 | Release and demonstration | Proposal | 1–5 | [stage-6-release.md](plans/stage-6-release.md) |
 
 After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, because search is developed against seed data.
@@ -51,7 +51,7 @@ After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, becau
 | D2 | Are confirmed item photos stored on the server or kept only in the browser? | On the server: the confirmed crops and their thumbnails. Original photos are not kept. | [ADR-0008](adr/0008-server-catalog.md) |
 | D4 | Which embedding provider and model? | `voyageai/voyage-4-lite` through OpenRouter, provisionally and without an evaluation | [Stage 4](plans/stage-4-search.md), [debt.md](debt.md) |
 | D5 | Which weather data provider? | Open-Meteo, decided on 2026-09-24. Retired on 2026-09-27: the weather tool left the Stage 5 plan before any use. | [ADR-0009](adr/0009-open-meteo-weather.md) |
-| D6 | Which chat model do search and the assistant use? | `openai/gpt-5.6-luna` through OpenRouter, provisionally and without an evaluation. The Stage 5 real-model checks compare it with `google/gemini-3.7-flash` and `google/gemini-3.8-flash`. | [Stage 4](plans/stage-4-search.md), [debt.md](debt.md) |
+| D6 | Which chat model does the assistant use? | `openai/gpt-5.6-luna` through OpenRouter, chosen provisionally on 2026-09-25 and confirmed on 2026-09-27 by the Stage 5 checks against `google/gemini-3.7-flash` and `google/gemini-3.8-flash`: it passed all five cases at a tenth of the Gemini models' cost. | [Stage 5](plans/stage-5-assistant.md), [debt.md](debt.md) |
 
 ## ADRs
 

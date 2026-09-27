@@ -1,0 +1,175 @@
+"""Helpers for the assistant tests: the seed catalog in an account, a tool context on the test
+database, the fixture library in the knowledge-base store, a scripted chat model, and a chat
+completion with a tool call for the real client."""
+
+import json
+import uuid
+from functools import partial
+from typing import Any
+
+import httpx
+import respx
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.outputs import ChatResult
+from langchain_core.tools import BaseTool
+from langchain_postgres import PGVectorStore
+from pydantic import Field
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+
+from app import seed
+from app.accounts.service import find_account
+from app.assistant.tools import ToolContext, Trace
+from app.config import Settings
+from app.knowledge import ingest
+from app.knowledge.chunking import chunk_library
+from app.knowledge.store import open_store
+from app.llm.embeddings import OpenRouterEmbeddings
+from app.schemas import Usage
+from tests.conftest import joined_session
+from tests.helpers import CHAT_MODEL, EMBEDDING_MODEL, USAGE
+from tests.knowledge import LIBRARY, SETTING, embed_with_fake_vectors
+
+# What each scripted model call bills
+CHAT_USAGE = Usage(
+    model=CHAT_MODEL, prompt_tokens=100, completion_tokens=20, total_tokens=120, cost_cents=0.01
+)
+EMBEDDING_USAGE_RECORD = Usage(
+    model=EMBEDDING_MODEL,
+    prompt_tokens=12,
+    completion_tokens=0,
+    total_tokens=12,
+    cost_cents=0.000024,
+)
+
+
+async def load_seed_account(db_connection: AsyncConnection, settings: Settings) -> uuid.UUID:
+    """The seed catalog in a new account, embedded by the mocked route of `embeddings_route`."""
+    async with joined_session(db_connection) as session, httpx.AsyncClient() as http_client:
+        embeddings = OpenRouterEmbeddings(http_client, settings)
+        token = await seed.load_seed(session, settings.photo_dir, embeddings)
+        account = await find_account(session, token)
+    assert account is not None
+    return account.id
+
+
+def make_context(
+    db_connection: AsyncConnection,
+    account_id: uuid.UUID,
+    embeddings: OpenRouterEmbeddings,
+    store: PGVectorStore | None = None,
+) -> ToolContext:
+    """A context whose tools open sessions in the test's transaction."""
+    return ToolContext(
+        partial(joined_session, db_connection),
+        account_id,
+        embeddings,
+        store,  # type: ignore[arg-type]  # only the knowledge-base search needs it
+        Trace(),
+    )
+
+
+async def ingest_fixture_library(
+    knowledge_engine: AsyncEngine, embeddings: OpenRouterEmbeddings, embeddings_route: respx.Route
+) -> PGVectorStore:
+    """The fixture library in the store, ingested with fake vectors. A question then gets a
+    fake vector of its own too."""
+    embeddings_route.mock(side_effect=embed_with_fake_vectors)
+    chunks = chunk_library(LIBRARY, SETTING)
+    await ingest.ingest(knowledge_engine, embeddings, chunks, ingest.IngestCounts())
+    return await open_store(knowledge_engine, embeddings)
+
+
+class ScriptedChatModel(GenericFakeChatModel):
+    """A chat model that answers with scripted messages, and accepts tools, which
+    GenericFakeChatModel does not. It keeps the messages of each call and the names of the tools
+    it was bound to, so that a test can see what the agent sent."""
+
+    calls: list[list[BaseMessage]] = Field(default_factory=list)
+    tool_names: list[str] = Field(default_factory=list)
+    tool_choice: Any = None
+
+    def bind_tools(
+        self, tools: list[BaseTool], *, tool_choice: Any = None, **kwargs: Any
+    ) -> "ScriptedChatModel":
+        self.tool_names = [tool.name for tool in tools]
+        self.tool_choice = tool_choice
+        return self
+
+    def _generate(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> ChatResult:
+        self.calls.append(list(messages))
+        return super()._generate(messages, *args, **kwargs)
+
+
+def scripted(*turns: AIMessage | Exception) -> ScriptedChatModel:
+    """A model that answers each call with the next of `turns`, or raises it and goes on with
+    the turn after."""
+
+    def play(turn: AIMessage | Exception) -> AIMessage:
+        if isinstance(turn, Exception):
+            raise turn
+        return turn
+
+    # A generator would end at the raise. map() serves the next turn after it.
+    return ScriptedChatModel(messages=map(play, turns))
+
+
+def tool_calls(*calls: tuple[str, dict[str, Any]], billed: bool = True) -> AIMessage:
+    """An assistant turn that calls tools, each `(name, arguments)`, with CHAT_USAGE."""
+    message = AIMessage(
+        content="",
+        tool_calls=[
+            {"name": name, "args": arguments, "id": uuid.uuid4().hex[:8], "type": "tool_call"}
+            for name, arguments in calls
+        ],
+    )
+    if billed:
+        message.usage_metadata = {"input_tokens": 100, "output_tokens": 20, "total_tokens": 120}
+        message.response_metadata = {"cost": 0.0001}
+    return message
+
+
+def reply(
+    text: str,
+    *,
+    item_ids: list[str] | None = None,
+    chunk_ids: list[str] | None = None,
+    question: str | None = None,
+) -> AIMessage:
+    """An assistant turn that answers through the reply tool."""
+    arguments = {
+        "reply": text,
+        "item_ids": item_ids or [],
+        "chunk_ids": chunk_ids or [],
+        "question": question,
+    }
+    return tool_calls(("AssistantReply", arguments))
+
+
+def completion_with_tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    """A chat completion whose message calls one tool, as OpenRouter returns it."""
+    return {
+        "id": "gen-test",
+        "object": "chat.completion",
+        "created": 1_790_000_000,
+        "model": CHAT_MODEL,
+        "system_fingerprint": None,
+        "choices": [
+            {
+                "index": 0,
+                "finish_reason": "tool_calls",
+                "message": {
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [
+                        {
+                            "id": "call_1",
+                            "type": "function",
+                            "function": {"name": name, "arguments": json.dumps(arguments)},
+                        }
+                    ],
+                },
+            }
+        ],
+        "usage": USAGE,
+    }

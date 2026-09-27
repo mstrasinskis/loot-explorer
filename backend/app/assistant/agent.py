@@ -1,0 +1,184 @@
+"""The assistant's agent: LangChain's tool-calling agent on the chat model, with the tools, the
+call limits, and the grounding check of its structured reply."""
+
+import asyncio
+import uuid
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
+
+import httpx
+from langchain.agents import create_agent
+from langchain.agents.middleware import (
+    AgentMiddleware,
+    ModelCallLimitMiddleware,
+    ModelRequest,
+    ModelResponse,
+    ToolCallLimitMiddleware,
+)
+from langchain.agents.structured_output import ToolStrategy
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, BaseMessage
+from openrouter.errors import OpenRouterError
+from pydantic import BaseModel, Field
+
+from app.assistant.prompt import SYSTEM_PROMPT
+from app.assistant.tools import Billed, ToolContext, Trace, build_tools
+from app.config import Settings
+from app.errors import ApiError
+from app.llm.chat import read_usage
+from app.llm.openrouter import upstream_error_message
+
+MODEL_CALL_LIMIT = 6
+TOOL_CALL_LIMIT = 10
+# Each phase of a model call, as in httpx. The run's deadline bounds the whole request.
+MODEL_CALL_TIMEOUT_SECONDS = 30
+RUN_TIMEOUT_SECONDS = 90
+
+
+class AssistantReply(BaseModel):
+    """The answer. The model gives it by calling a tool of this shape, so it never answers in
+    free text. The field descriptions are part of what the model reads."""
+
+    reply: str = Field(description="The answer, in plain text")
+    item_ids: list[str] = Field(
+        default_factory=list,
+        description="The IDs of the items that the reply names, from the tool results of this turn",
+    )
+    chunk_ids: list[str] = Field(
+        default_factory=list,
+        description="The IDs of the knowledge-base chunks that the advice comes from",
+    )
+    question: str | None = Field(
+        default=None, description="One clarifying question, when the request is ambiguous"
+    )
+
+
+@dataclass
+class Answer:
+    """The reply after the grounding check: only IDs that the tools returned in this request."""
+
+    reply: str
+    question: str | None
+    item_ids: list[uuid.UUID]
+    chunk_ids: list[uuid.UUID]
+    # What the check dropped, for the request log
+    dropped_item_ids: list[str]
+    dropped_chunk_ids: list[str]
+
+
+class UsageMiddleware(AgentMiddleware):
+    """Notes each model call in the trace as it returns, with what it billed, so that a run that
+    fails partway still records its earlier calls."""
+
+    def __init__(self, trace: Trace, model: str) -> None:
+        super().__init__()
+        self.trace = trace
+        self.model = model
+
+    async def awrap_model_call(
+        self,
+        request: ModelRequest,
+        handler: Callable[[ModelRequest], Awaitable[ModelResponse]],
+    ) -> ModelResponse:
+        response = await handler(request)
+        self.trace.model_calls += 1
+        for message in response.result:
+            if isinstance(message, AIMessage):
+                usage = read_usage(message, self.model)
+                if usage is not None:
+                    self.trace.billed.append(Billed("chat", usage, None))
+        return response
+
+
+async def run_assistant(
+    model: BaseChatModel, settings: Settings, context: ToolContext, messages: list[BaseMessage]
+) -> Answer:
+    """Run the agent on the conversation, whose last message is the user's, and return its
+    grounded answer. The tools write `context.trace` as they run, and the middleware notes what
+    each model call billed.
+
+    Raises ApiError: `call_limit_exceeded` when a limit ended the run, `invalid_model_output`
+    when the model answered without the reply tool, `provider_timeout` on the run's deadline or
+    a model call's, and `provider_error` when a model call failed.
+    """
+    agent = create_agent(
+        model,
+        tools=build_tools(context),
+        system_prompt=SYSTEM_PROMPT,
+        middleware=[
+            # Both end the run instead of raising, so that the run's trace stays readable.
+            ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="end"),
+            ToolCallLimitMiddleware(run_limit=TOOL_CALL_LIMIT, exit_behavior="end"),
+            UsageMiddleware(context.trace, settings.chat_model),
+        ],
+        # Explicit, so that the scripted model of the tests answers the way the real one does.
+        # LangChain would otherwise ask this model's provider for JSON output on the last turn.
+        response_format=ToolStrategy(AssistantReply),
+    )
+    try:
+        async with asyncio.timeout(RUN_TIMEOUT_SECONDS):
+            state = await agent.ainvoke({"messages": messages})
+    except TimeoutError:
+        raise ApiError(
+            "provider_timeout",
+            f"The assistant did not answer within {RUN_TIMEOUT_SECONDS} seconds.",
+        ) from None
+    except httpx.TimeoutException:
+        raise ApiError("provider_timeout", "OpenRouter did not answer in time.") from None
+    except OpenRouterError as error:
+        api_key = (
+            settings.openrouter_api_key.get_secret_value() if settings.openrouter_api_key else ""
+        )
+        raise ApiError(
+            "provider_error", upstream_error_message(error.raw_response, api_key)
+        ) from error
+    except httpx.HTTPError as error:
+        raise ApiError(
+            "provider_error", f"OpenRouter request failed: {type(error).__name__}"
+        ) from error
+    reply = state.get("structured_response")
+    if reply is None:
+        raise _no_reply_error(state["messages"], context.trace.model_calls)
+    return ground(reply, context.trace)
+
+
+def _no_reply_error(messages: list[BaseMessage], model_calls: int) -> ApiError:
+    """Why the run ended without a reply: a limit ended it, or the model answered without the
+    reply tool, which `tool_choice` forbids. The run's messages hold every tool call the model
+    asked for, the blocked ones included."""
+    requested = sum(
+        len(message.tool_calls) for message in messages if isinstance(message, AIMessage)
+    )
+    if model_calls >= MODEL_CALL_LIMIT or requested > TOOL_CALL_LIMIT:
+        return ApiError(
+            "call_limit_exceeded", "The assistant reached its call limit without answering."
+        )
+    return ApiError("invalid_model_output", "The model answered without the reply tool.")
+
+
+def ground(reply: AssistantReply, trace: Trace) -> Answer:
+    """Keep only the item IDs that a tool returned in this request, and the chunk IDs that the
+    knowledge-base search returned. An ID that does not parse is dropped too."""
+    item_ids, dropped_items = _known(reply.item_ids, trace.items)
+    chunk_ids, dropped_chunks = _known(reply.chunk_ids, trace.chunks)
+    return Answer(reply.reply, reply.question, item_ids, chunk_ids, dropped_items, dropped_chunks)
+
+
+def _known(
+    cited: list[str], known: Mapping[uuid.UUID, object]
+) -> tuple[list[uuid.UUID], list[str]]:
+    """The IDs in `cited` that `known` holds, once each and in order, and the rest."""
+    kept: list[uuid.UUID] = []
+    dropped: list[str] = []
+    for text in cited:
+        try:
+            cited_id = uuid.UUID(text)
+        except ValueError:
+            # Clipped to an ID's length, because it is model output.
+            dropped.append(text[:36])
+            continue
+        if cited_id not in known:
+            dropped.append(text)
+        elif cited_id not in kept:
+            kept.append(cited_id)
+    return kept, dropped

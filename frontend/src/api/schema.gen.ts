@@ -44,6 +44,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assistant/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Messages
+         * @description Ask the assistant, with the conversation so far.
+         *
+         *     It answers from the account's catalog and the knowledge base, through its tools, and cites
+         *     the items and the chunks it draws on. A tool's failure is not an error of the request: the
+         *     reply reports it. Each model call and each embedding that the provider billed counts in
+         *     `GET /api/usage`, in a failed request too.
+         */
+        post: operations["send_messages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -219,6 +244,44 @@ export interface components {
             /** Itemcount */
             itemCount: number;
         };
+        /** AssistantRequest */
+        AssistantRequest: {
+            /**
+             * Messages
+             * @description The conversation so far, oldest first, with the user's new message last. The server keeps nothing between requests.
+             */
+            messages: components["schemas"]["ChatMessage"][];
+        };
+        /** AssistantResponse */
+        AssistantResponse: {
+            /**
+             * Items
+             * @description The items that the reply names: only ones a tool returned in this request
+             */
+            items: components["schemas"]["CitedItem"][];
+            /**
+             * Question
+             * @description A clarifying question, when the request was ambiguous. Null otherwise.
+             */
+            question: string | null;
+            /**
+             * Reply
+             * @description The answer, in plain text
+             */
+            reply: string;
+            /**
+             * Sources
+             * @description The chunks that the advice comes from
+             */
+            sources: components["schemas"]["Source"][];
+            /**
+             * Toolcalls
+             * @description In call order
+             */
+            toolCalls: components["schemas"]["ToolCall"][];
+            /** @description The sum over the run's model calls and its tools' embeddings, under the chat model's name. Null when the provider billed nothing. */
+            usage: components["schemas"]["Usage"] | null;
+        };
         /** Body_recognize */
         Body_recognize: {
             /**
@@ -234,6 +297,26 @@ export interface components {
              * @description The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.
              */
             image: string;
+        };
+        /** ChatMessage */
+        ChatMessage: {
+            /** Content */
+            content: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+        };
+        /** CitedItem */
+        CitedItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** CreateAccountResponse */
         CreateAccountResponse: {
@@ -339,7 +422,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "unsupported_image" | "image_too_large" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "provider_error" | "provider_timeout" | "not_configured";
+            code: "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "unsupported_image" | "image_too_large" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "call_limit_exceeded" | "provider_error" | "provider_timeout" | "not_configured";
             /**
              * Details
              * @description The problems of a failed validation, with `invalid_request`. Null otherwise.
@@ -550,6 +633,59 @@ export interface components {
             usage: components["schemas"]["Usage"] | null;
         };
         /**
+         * Source
+         * @description A knowledge-base chunk that the reply draws on.
+         */
+        Source: {
+            /**
+             * Chunkid
+             * Format: uuid
+             */
+            chunkId: string;
+            /**
+             * Documentpath
+             * @description The document's path in the library
+             */
+            documentPath: string;
+            /**
+             * Sectionpath
+             * @description The chunk's section in the document
+             */
+            sectionPath: string;
+            /**
+             * Title
+             * @description The document's title
+             */
+            title: string;
+        };
+        /**
+         * ToolCall
+         * @description One call of a tool during the run.
+         */
+        ToolCall: {
+            /**
+             * Arguments
+             * @description What the model passed, as it passed it
+             */
+            arguments: {
+                [key: string]: unknown;
+            };
+            /** Durationms */
+            durationMs: number;
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "error";
+            /**
+             * Summary
+             * @description Such as `3 items`, or `failed`
+             */
+            summary: string;
+        };
+        /**
          * UnsavedItem
          * @description The embedding template's fields of an item that is not saved yet, with the types and
          *     limits of the item API.
@@ -710,6 +846,87 @@ export interface operations {
             };
             /** @description forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    send_messages: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `saccus`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantResponse"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description call_limit_exceeded, invalid_model_output, provider_error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_timeout */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };

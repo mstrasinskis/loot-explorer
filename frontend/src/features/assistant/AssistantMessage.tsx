@@ -1,0 +1,98 @@
+import type React from 'react';
+import { Link } from 'react-router-dom';
+import type { Item } from '../../itemTypes';
+import { routes } from '../../routes';
+import { ItemAvatar } from '../inventory';
+import type { AssistantResponse, ToolCall } from './assistantApi';
+
+/** A tool call with a key of its own, because the API gives the calls none. */
+export type ToolCallRow = ToolCall & { id: number };
+
+export type Turn =
+  | { id: number; role: 'user'; content: string }
+  | { id: number; role: 'assistant'; answer: AssistantResponse; toolCalls: ToolCallRow[] };
+
+type AssistantMessageProps = {
+  turn: Turn;
+  /** The catalog, for the thumbnails of the cited items. */
+  itemsById: Map<string, Item>;
+};
+
+const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) => {
+  if (turn.role === 'user') {
+    return (
+      <div
+        data-test-id="assistant-message-user"
+        className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl bg-primary px-4 py-2 text-primary-foreground"
+      >
+        {turn.content}
+      </div>
+    );
+  }
+
+  const { reply, question, items, sources } = turn.answer;
+  return (
+    <div
+      data-test-id="assistant-message-assistant"
+      className="mr-auto flex max-w-[85%] flex-col gap-3 rounded-2xl border border-border bg-card px-4 py-3"
+    >
+      <p className="whitespace-pre-wrap">{reply}</p>
+      {question !== null && (
+        <p data-test-id="assistant-question" className="theme-subtle-text italic">
+          {question}
+        </p>
+      )}
+      {items.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {items.map(({ id, name }) => {
+            const item = itemsById.get(id);
+            return (
+              <li key={id}>
+                <Link
+                  data-test-id="assistant-item-card"
+                  to={routes.inventoryItem(id)}
+                  className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 transition-colors hover:bg-accent"
+                >
+                  {item !== undefined && (
+                    <ItemAvatar item={item} photo={item.thumbnail} size="default" />
+                  )}
+                  <span className="text-sm font-medium">{name}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {sources.length > 0 && (
+        <ul className="flex flex-col gap-1">
+          {sources.map((source) => (
+            <li
+              key={source.chunkId}
+              data-test-id="assistant-source"
+              className="theme-subtle-text text-xs"
+            >
+              Source: {source.title} · {source.sectionPath}
+            </li>
+          ))}
+        </ul>
+      )}
+      {turn.toolCalls.length > 0 && (
+        <details data-test-id="assistant-tool-calls" className="text-xs">
+          <summary className="theme-subtle-text cursor-pointer">
+            {turn.toolCalls.length === 1 ? '1 tool call' : `${turn.toolCalls.length} tool calls`}
+          </summary>
+          <ul className="mt-2 flex flex-col gap-1">
+            {turn.toolCalls.map((call) => (
+              <li key={call.id} className="rounded-lg bg-muted/50 px-2 py-1 font-mono">
+                {call.name}({JSON.stringify(call.arguments)}) → {call.status}, {call.summary},{' '}
+                {call.durationMs} ms
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+};
+
+export default AssistantMessage;

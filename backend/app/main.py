@@ -17,10 +17,13 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.accounts.router import router as accounts_router
 from app.accounts.tokens import REDACT_TOKENS
+from app.assistant.agent import MODEL_CALL_TIMEOUT_SECONDS
+from app.assistant.router import router as assistant_router
 from app.catalog.router import router as catalog_router
 from app.config import Settings, get_settings
 from app.db import create_engine
 from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse, FieldError
+from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.recognition.router import router as recognition_router
 from app.responses import AsciiJSONResponse
@@ -153,14 +156,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Fails without POSTGRES_PASSWORD. The engine connects only when a query needs it.
         engine = create_engine(settings)
+        app.state.engine = engine
         # Async sessions cannot lazy-load, so queries load what they need explicitly, and
         # loaded objects stay readable after a commit.
         app.state.sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
+        # The first request that needs the knowledge-base store opens it, on the engine.
+        app.state.knowledge_store = None
         try:
             # One client for the app's lifetime, so connections to OpenRouter are reused.
             async with httpx.AsyncClient(timeout=settings.openrouter_timeout_seconds) as client:
                 app.state.http_client = client
                 app.state.embeddings = OpenRouterEmbeddings(client, settings)
+                try:
+                    app.state.chat_model = build_chat_model(
+                        client, settings, timeout_seconds=MODEL_CALL_TIMEOUT_SECONDS
+                    )
+                except ApiError:
+                    # No key. The assistant then answers not_configured, as recognition does.
+                    app.state.chat_model = None
                 yield
         finally:
             await engine.dispose()
@@ -194,6 +207,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.include_router(router)
     app.include_router(accounts_router)
+    app.include_router(assistant_router)
     app.include_router(catalog_router)
     app.include_router(recognition_router)
     app.include_router(search_router)
