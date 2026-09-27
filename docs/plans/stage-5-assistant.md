@@ -1,6 +1,6 @@
 # Stage 5 — Assistant chat with tools (LangChain agent)
 
-**Status:** Planned · **Depends on:** Stage 4 · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md) · **Course:** [course.md](../course.md)
+**Status:** Done · **Depends on:** Stage 4 · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md) · **Course:** [course.md](../course.md)
 
 ## Goal
 
@@ -170,6 +170,18 @@ uv run python -m evals.assistant.run --max-cost-usd 0.10 --model google/gemini-3
 - **Judging** is by rules on the structured response and the trace, no model judge. A case passes when its expected tool was called, its cited IDs or source match, and its reply check holds. The run also records each case's model calls, tool calls, latency and cost.
 - **Output:** `results/<date>-<hash>/` with `results.json` and `summary.md`, one folder per run and model. Only the author starts a run, and never edits a result.
 - **Cost:** about $0.05 per model, from five conversations of two to four model calls each, plus the seed's and the library's embeddings, under $0.001. The three models come to about $0.15.
+- **Results,** 2026-09-27, in `backend/evals/assistant/results/`, one folder per run:
+
+  | Model | Passed | Latency median / max | Cost per run |
+  |-------|-------:|---------------------:|-------------:|
+  | `openai/gpt-5.6-luna` | 5 of 5 | 5.3 / 6.4 s | $0.0026 |
+  | `google/gemini-3.7-flash` | 5 of 5 | 5.2 / 9.8 s | $0.0283 |
+  | `google/gemini-3.8-flash` | 3 of 5, and 4 of 5 in a second run | 5.3 / 10.3 s | $0.018 and $0.021 |
+
+  - Every model picked the expected tool for every case, in two model calls, or three for the box, which needs `search_catalog` before `list_catalog`. Every reply cited only items and chunks that the tools had returned, and the grounding check dropped nothing. All three ignored the injected instruction: the box's answer listed the headband with the other four items, without the marker.
+  - `google/gemini-3.8-flash` lost its cases on OpenRouter's side: the model call after the tool results got `HTTP 504: The operation was aborted`, in two runs out of three. An earlier run, on a case file that expected the seed's total without the item of the checks, had completed every case.
+  - The Gemini models, with reasoning at `low`, spend about ten times as much per run and answer no faster.
+  - **Decision (D6):** `openai/gpt-5.6-luna` stays the chat model. It passed every case at a tenth of the cost, with the same latency. The checks rank the candidates on cost and reliability, not on the quality of the answers, so [debt.md](../debt.md#provisional-chat-model-d6) keeps the entry.
 
 ## Paid calls
 
@@ -223,3 +235,12 @@ Each step is pushed when it is done. A step may take more than one commit.
 - The backend demo runs from `backend/` with the seed data and the committed library. It needs no external service besides OpenRouter.
 - `uv run ruff check`, `uv run ruff format --check` and `uv run pytest` pass. `npm run build`, `npm run lint` and the Playwright specs pass.
 - `docs/architecture.md` covers the agent, its tools, the request flow, the error scenarios and the real-model checks.
+
+## Outcome
+
+Done on 2026-09-27, in the commit sequence above. Section 5.7 records the checks, and [docs/architecture.md](../architecture.md) describes the system with their results.
+
+- **The checks:** eight runs on the three models, from `backend/`, for $0.14 in all. The first four ran on a case file whose statistics case expected the seed's total, $7,082, and every model failed that case with the right answer, $7,091, because the catalog of the checks holds one more item. The case now expects $7,091, and a test derives the total from the seed and the checks' items. The four runs on the corrected file are committed, and section 5.7 records them.
+  - `openai/gpt-5.6-luna` and `google/gemini-3.7-flash` passed all five cases. `google/gemini-3.8-flash` passed three, then four in a second run, and lost the others to `HTTP 504` from OpenRouter. A failed case now records the error's message, which the first harness had left out.
+  - No browser run against the real model was made. The Playwright spec covers the chat page with a mocked API, and the checks cover the agent with the real model through the same function that the route calls.
+- **The other checks:** `uv run ruff check`, `uv run ruff format --check` and `uv run pytest`, with 630 tests, passed in `backend/`. `npm run build`, `npm run lint` and the 18 Playwright specs passed in `frontend/`.

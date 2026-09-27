@@ -43,7 +43,7 @@ Top marks need at least two medium and one hard optional task. The plan already 
 
 - **Medium:**
   - user accounts and personalization: the Stage 3a token accounts, done
-  - token usage and cost, done: each billed call writes a usage record, and Settings shows the total and average tokens and cost. Stage 3a records recognition, Stage 4 the embeddings, and Stage 5 adds the assistant's calls.
+  - token usage and cost, done: each billed call writes a usage record, and Settings shows the total and average tokens and cost. Stage 3a records recognition, Stage 4 the embeddings, and Stage 5 the assistant's calls.
   - rate limiting and key management: the Stage 3b daily limit per account, and the key that only the backend holds, with its prepaid balance as the hard cap ([ADR-0002](adr/0002-recognition-on-backend.md))
 - **Hard:**
   - hybrid search: Stage 4, done, over the knowledge base. The catalog's own full-text channel left on 2026-09-27, because the eval showed that it changed no score.

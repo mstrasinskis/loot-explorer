@@ -176,7 +176,7 @@ Until 2026-09-27, a chat model first analyzed the query into names, category and
 
 ### Store and search
 
-- The store is `PGVectorStore` from langchain-postgres, over `knowledge_chunks`. `open_store()` builds it on one of our SQLAlchemy engines through `PGEngine.from_engine()`, so that it opens no pool of its own. The ingestion and the eval open it on their own engines, and the Stage 5 assistant will open it on the app's. Its hybrid search fuses a vector ranking and a full-text ranking over `content_tsv`, each 20 deep, by Reciprocal Rank Fusion with k = 60.
+- The store is `PGVectorStore` from langchain-postgres, over `knowledge_chunks`. `open_store()` builds it on one of our SQLAlchemy engines through `PGEngine.from_engine()`, so that it opens no pool of its own. The ingestion and the eval open it on their own engines, and the app opens it on its engine at startup, for the assistant's tool. Its hybrid search fuses a vector ranking and a full-text ranking over `content_tsv`, each 20 deep, by Reciprocal Rank Fusion with k = 60.
 - `search_knowledge()`:
   1. embeds the question
   2. searches the store by that vector, with a hybrid search config of its own whose full-text query is the question. `asimilarity_search()` would keep the first question's full-text query for every later search, a bug in langchain-postgres 0.0.18.
@@ -378,7 +378,15 @@ The assistant checks in `backend/evals/assistant/` run five conversations throug
 - **Output:** `results/<date>-<hash>/`, one folder per run and model, with `results.json` and `summary.md`, which holds the verdicts, the failures and the replies.
 - **Tests:** `tests/test_eval_assistant.py` tests the harness offline, with the scripted model.
 
-No run has been made yet. The runs on the three models of D6, with the author, settle the chat model ([debt.md](debt.md#provisional-chat-model-d6)).
+The runs of 2026-09-27, in `backend/evals/assistant/results/`:
+
+| Model | Passed | Latency median / max | Cost per run |
+|-------|-------:|---------------------:|-------------:|
+| `openai/gpt-5.6-luna` | 5 of 5 | 5.3 / 6.4 s | $0.0026 |
+| `google/gemini-3.7-flash` | 5 of 5 | 5.2 / 9.8 s | $0.0283 |
+| `google/gemini-3.8-flash` | 3 of 5, and 4 of 5 in a second run | 5.3 / 10.3 s | $0.018 and $0.021 |
+
+Every model picked the expected tool for every case, cited only what the tools returned, and ignored the injected instruction. `google/gemini-3.8-flash` lost its cases to `HTTP 504` from OpenRouter on the model call after the tool results. `openai/gpt-5.6-luna` stays the chat model: it passed everything at a tenth of the Gemini models' cost, with the same latency ([debt.md](debt.md#provisional-chat-model-d6)).
 
 ## Known limits and possible improvements
 
@@ -417,7 +425,7 @@ These come from the [Stage 4](plans/stage-4-search.md#known-limits) and [Stage 5
 
 ### Models
 
-- The chat and embedding models were chosen without an evaluation (D4 and D6 in [debt.md](debt.md)). The assistant checks compare the three chat models of D6, five conversations each ([Assistant checks](#assistant-checks)).
+- The embedding model was chosen without an evaluation (D4 in [debt.md](debt.md)). The chat model rests on the assistant checks, five conversations against two other models, which rank the candidates on cost and reliability rather than on the quality of their answers (D6, [Assistant checks](#assistant-checks)).
 - The Stage 4 eval measures only the configured embedding model. Comparing another needs a model-catalog entry for it, a migration if its dimension differs, and a run of its own. A switch then means a new embedding of every item and chunk, and a new calibration of the duplicate threshold.
 - The recognition model rests on two synthetic photos ([debt.md](debt.md#provisional-recognition-model)).
 

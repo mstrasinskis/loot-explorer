@@ -11,8 +11,9 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
   - The app starts with an account: it creates one, or takes the token of an existing one. The token and the settings live in `localStorage`.
   - The catalog lives on the server, with the items in Postgres and the photos in files. The app reads and writes it through the API, and the browser keeps no catalog data.
   - Recognition, the embeddings and the assistant's model calls go through the backend, which holds the OpenRouter key. The browser never contacts OpenRouter.
+  - The assistant is a LangChain agent with four read-only tools: it searches and lists the catalog, searches the knowledge base and sums the catalog up. The chat page shows each answer's tool calls and sources.
   - The catalog search and the knowledge base, a library of advice in `backend/knowledge/` that a command ingests, have no endpoint of their own. The assistant's tools call both.
-- **Next:** [Stage 5](docs/plans/stage-5-assistant.md) adds the assistant chat, a LangChain agent whose tools search and list the catalog, search the knowledge base and sum the catalog up. Its endpoint, its chat page, which replaced the search bar, and its real-model checks are in. The checks' runs on the three chat models, and the stage's wrap-up, follow.
+- **Next:** [Stage 6](docs/plans/stage-6-release.md), the release and the demonstration, is a proposal: a review of the user journey, the regression checks, the documentation and the review material, without a deployment. [Stage 3b](docs/plans/stage-3-catalog-storage.md), account deletion and a daily limit, follows in the next sprint.
 
 | Document | Purpose |
 |----------|---------|

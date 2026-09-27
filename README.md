@@ -8,8 +8,8 @@ It is a non-commercial project, built primarily for its author, and also the aut
 
 | Directory | Contents |
 |-----------|----------|
-| [frontend/](frontend/) | The React app: capture, review, the item catalog and settings |
-| [backend/](backend/) | The FastAPI app. It will own every AI provider call. It serves a health check, token accounts, an item API with photos, photo recognition, and the usage statistics. |
+| [frontend/](frontend/) | The React app: capture, review, the item catalog, the assistant chat and settings |
+| [backend/](backend/) | The FastAPI app. It makes every AI provider call. It serves a health check, token accounts, an item API with photos, photo recognition, the duplicate check, the assistant chat, and the usage statistics. |
 | [docs/](docs/) | The roadmap, stage plans, decisions (ADRs), backlog and debt register |
 
 Each application can be installed, run and tested from a copy of its own directory.
