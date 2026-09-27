@@ -68,7 +68,7 @@ async def save_item(
 ) -> Item:
     """Create or replace an item. The server sets the times and normalizes the fields.
 
-    A replace keeps the creation time and the detected snapshot.
+    A replace keeps the creation time.
     """
     embeddings: OpenRouterEmbeddings = request.app.state.embeddings
     stored, created, text = await service.save_item(session, account.id, id, item, embeddings.model)

@@ -185,7 +185,6 @@ const CapturePreview: React.FC = () => {
             storedIn: item.storedIn,
             isContainer: item.isContainer,
             isPresent: item.isPresent === true,
-            detected: item.detected,
           },
           photo: item.croppedPhoto,
         });

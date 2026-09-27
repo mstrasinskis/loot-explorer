@@ -121,7 +121,7 @@ export interface paths {
          * Save Item
          * @description Create or replace an item. The server sets the times and normalizes the fields.
          *
-         *     A replace keeps the creation time and the detected snapshot.
+         *     A replace keeps the creation time.
          */
         put: operations["save_item"];
         post?: never;
@@ -311,44 +311,6 @@ export interface components {
              */
             token: string;
         };
-        /**
-         * DetectedFields
-         * @description The item's recognition fields as they were when it was created.
-         */
-        DetectedFields: {
-            /**
-             * Category
-             * @enum {string}
-             */
-            category: "accessories" | "bags" | "cable" | "care" | "cleaning" | "clothing" | "electronics" | "footwear" | "furniture" | "hobbies" | "home" | "kitchen" | "mobility" | "paper" | "pets" | "sports" | "storage" | "textiles" | "tools" | "other";
-            /** Color */
-            color: string;
-            /** Description */
-            description: string;
-            /** Longdescription */
-            longDescription: string | null;
-            /** Material */
-            material: string;
-            /** Name */
-            name: string;
-            /**
-             * Orientation
-             * @enum {string}
-             */
-            orientation: "horizontal" | "vertical" | "diagonal-forward" | "diagonal-backward" | "neutral";
-            /**
-             * Size
-             * @enum {string}
-             */
-            size: "XS" | "S" | "M" | "L" | "XL";
-            /** Tags */
-            tags: string[];
-            /**
-             * Weight
-             * @description Kilograms
-             */
-            weight: number;
-        };
         /** DetectedItem */
         DetectedItem: {
             /**
@@ -497,7 +459,6 @@ export interface components {
             creationTime: number;
             /** Description */
             description: string;
-            detected: components["schemas"]["DetectedFields"];
             /**
              * Id
              * Format: uuid
@@ -588,8 +549,6 @@ export interface components {
             color: string;
             /** Description */
             description: string;
-            /** @description Only a create uses it. Without it, the server copies the item's own fields. */
-            detected?: components["schemas"]["DetectedFields"] | null;
             /** Iscontainer */
             isContainer: boolean;
             /** Ispresent */

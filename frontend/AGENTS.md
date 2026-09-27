@@ -51,7 +51,7 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
   - `home/`: the item list on `/inventory`, with the search bar. `itemListHistory.ts` keeps the search in the list's history entry state, never in the URL. An item opened from the list marks its own entry, and its back button then goes back to the list's entry, which brings the search back.
   - `capture/`: the capture review. It asks `POST /api/items/duplicates` which stored items the pending ones may be, and never while it saves, because each save refreshes the item queries.
 - `src/components/app/`: app shell, and `LoadError`, the failed-load message with a retry button. `src/components/fields/`: reusable form fields. `src/components/ui/`: shadcn primitives.
-- `src/itemTypes.ts`: the types `Item` and `ItemDetectedFields`.
+- `src/itemTypes.ts`: the type `Item`.
 - `src/itemStore.ts`: every catalog read and write, through the item API, and item normalization.
 - `src/itemQueries.ts`: the TanStack Query hooks over `itemStore.ts` and `api/searchApi.ts`.
   - Every item query key starts with `ITEM_QUERY_KEY`, and the mutation hooks invalidate it.
@@ -87,8 +87,7 @@ For anything not listed here, read the code rather than old notes.
 - **Failures:** a failed load shows `LoadError` with a retry button. A failed save or delete shows an alert and stays on the screen, so the user's input is not lost.
 - **Canvas work:** use `imageUtils.ts`. Never duplicate canvas logic in components.
 - **Normalization:** normalize on read and on write with the domain helpers, such as `normalizeItemCategory`, `normalizeAnnualUsageFrequency`, `normalizeStoredIn` and the cost and date utilities, not with inline checks.
-  - `../backend/app/catalog/normalization.py` ports `normalizeItem()`, `createDetectedSnapshot()` and the helpers they call. After changing one of them, run `node scripts/exportNormalizationGolden.mjs` and update the port in the same commit, or the backend's parity tests fail.
-- **`item.detected`** is the AI snapshot frozen at capture by `createDetectedSnapshot()`. Keep that function in sync with `ItemDetectedFieldKeys` in `itemTypes.ts`.
+  - `../backend/app/catalog/normalization.py` ports `normalizeItem()` and the helpers it calls. After changing one of them, run `node scripts/exportNormalizationGolden.mjs` and update the port in the same commit, or the backend's parity tests fail.
 - **Versioned persistence:** changing persisted settings needs a `useUserStore` version bump with a migration. `Item` changes go through the backend, whose checklist is in `../backend/AGENTS.md`.
 - **Pitfalls:**
   - `purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE` (`-1`) means the date is unknown. Check for it before any date math.
@@ -98,7 +97,7 @@ For anything not listed here, read the code rather than old notes.
 **Adding or changing an item field** means updating the whole path, in this order:
 
 1. `itemTypes.ts`: the type
-2. `itemStore.ts`: `normalizeItem`, and `createDetectedSnapshot` if the field is AI-detected
+2. `itemStore.ts`: `normalizeItem`
 3. the domain file
 4. the field component, if the field needs one, and the section dialog in `sections/`, its draft helpers in `sections/*FormFields.tsx` where the section has them, and the section schema in `sections/sectionFormSchemas.ts`
 5. `home/itemList/homeItemListUtils.ts`, if the field is sortable

@@ -1262,238 +1262,6 @@
       }
     },
     {
-      "function": "createDetectedSnapshot",
-      "name": "a complete item",
-      "args": [
-        {
-          "id": "3f6c2a8e-5b1d-4c7a-9e2f-8a4b6d1c0e57",
-          "creationTime": 1790121600000,
-          "lastEditedTime": 1790164800000,
-          "name": "Canvas tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "purchaseDate": 1774656000000,
-          "purchaseDateInput": "date",
-          "purchasePrice": 25,
-          "annualUpkeep": 0,
-          "annualUsageFrequency": 7,
-          "usageFrequencyInput": {"mode":"stable"},
-          "storedIn": "9b2e4f71-0c3a-4d8e-b6f5-2a7c1e9d4b30",
-          "isContainer": false,
-          "isPresent": false,
-          "category": "bags",
-          "weight": 0.3,
-          "volumeEstimate": {
-            "dimensionsCm": {"width":40,"height":42,"depth":10},
-            "compressibility": "high",
-            "confidence": 0.7
-          },
-          "orientation": "vertical"
-        }
-      ],
-      "expected": {
-        "name": "Canvas tote bag",
-        "description": "A beige canvas tote bag with two long shoulder straps.",
-        "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-        "size": "M",
-        "tags": ["tote","shopping"],
-        "color": "beige",
-        "material": "canvas",
-        "weight": 0.3,
-        "category": "bags",
-        "orientation": "vertical"
-      }
-    },
-    {
-      "function": "createDetectedSnapshot",
-      "name": "the orientation is normalized",
-      "args": [
-        {
-          "id": "3f6c2a8e-5b1d-4c7a-9e2f-8a4b6d1c0e57",
-          "creationTime": 1790121600000,
-          "lastEditedTime": 1790164800000,
-          "name": "Canvas tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "purchaseDate": 1774656000000,
-          "purchaseDateInput": "date",
-          "purchasePrice": 25,
-          "annualUpkeep": 0,
-          "annualUsageFrequency": 7,
-          "usageFrequencyInput": {"mode":"stable"},
-          "storedIn": "9b2e4f71-0c3a-4d8e-b6f5-2a7c1e9d4b30",
-          "isContainer": false,
-          "isPresent": false,
-          "category": "bags",
-          "weight": 0.3,
-          "volumeEstimate": {
-            "dimensionsCm": {"width":40,"height":42,"depth":10},
-            "compressibility": "high",
-            "confidence": 0.7
-          },
-          "orientation": "sideways"
-        }
-      ],
-      "expected": {
-        "name": "Canvas tote bag",
-        "description": "A beige canvas tote bag with two long shoulder straps.",
-        "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-        "size": "M",
-        "tags": ["tote","shopping"],
-        "color": "beige",
-        "material": "canvas",
-        "weight": 0.3,
-        "category": "bags",
-        "orientation": "neutral"
-      }
-    },
-    {
-      "function": "createDetectedSnapshot",
-      "name": "a missing orientation becomes neutral",
-      "args": [
-        {
-          "id": "3f6c2a8e-5b1d-4c7a-9e2f-8a4b6d1c0e57",
-          "creationTime": 1790121600000,
-          "lastEditedTime": 1790164800000,
-          "name": "Canvas tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "purchaseDate": 1774656000000,
-          "purchaseDateInput": "date",
-          "purchasePrice": 25,
-          "annualUpkeep": 0,
-          "annualUsageFrequency": 7,
-          "usageFrequencyInput": {"mode":"stable"},
-          "storedIn": "9b2e4f71-0c3a-4d8e-b6f5-2a7c1e9d4b30",
-          "isContainer": false,
-          "isPresent": false,
-          "category": "bags",
-          "weight": 0.3,
-          "volumeEstimate": {
-            "dimensionsCm": {"width":40,"height":42,"depth":10},
-            "compressibility": "high",
-            "confidence": 0.7
-          }
-        }
-      ],
-      "expected": {
-        "name": "Canvas tote bag",
-        "description": "A beige canvas tote bag with two long shoulder straps.",
-        "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-        "size": "M",
-        "tags": ["tote","shopping"],
-        "color": "beige",
-        "material": "canvas",
-        "weight": 0.3,
-        "category": "bags",
-        "orientation": "neutral"
-      }
-    },
-    {
-      "function": "createDetectedSnapshot",
-      "name": "the other fields are copied as they are",
-      "args": [
-        {
-          "id": "3f6c2a8e-5b1d-4c7a-9e2f-8a4b6d1c0e57",
-          "creationTime": 1790121600000,
-          "lastEditedTime": 1790164800000,
-          "name": "Canvas tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "XXL",
-          "tags": ["tote","shopping"],
-          "color": null,
-          "material": "canvas",
-          "purchaseDate": 1774656000000,
-          "purchaseDateInput": "date",
-          "purchasePrice": 25,
-          "annualUpkeep": 0,
-          "annualUsageFrequency": 7,
-          "usageFrequencyInput": {"mode":"stable"},
-          "storedIn": "9b2e4f71-0c3a-4d8e-b6f5-2a7c1e9d4b30",
-          "isContainer": false,
-          "isPresent": false,
-          "category": "gadgets",
-          "weight": "0.3",
-          "volumeEstimate": {
-            "dimensionsCm": {"width":40,"height":42,"depth":10},
-            "compressibility": "high",
-            "confidence": 0.7
-          },
-          "orientation": "vertical"
-        }
-      ],
-      "expected": {
-        "name": "Canvas tote bag",
-        "description": "A beige canvas tote bag with two long shoulder straps.",
-        "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-        "size": "XXL",
-        "tags": ["tote","shopping"],
-        "color": null,
-        "material": "canvas",
-        "weight": "0.3",
-        "category": "gadgets",
-        "orientation": "vertical"
-      }
-    },
-    {
-      "function": "createDetectedSnapshot",
-      "name": "a missing longDescription stays missing",
-      "args": [
-        {
-          "id": "3f6c2a8e-5b1d-4c7a-9e2f-8a4b6d1c0e57",
-          "creationTime": 1790121600000,
-          "lastEditedTime": 1790164800000,
-          "name": "Canvas tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "purchaseDate": 1774656000000,
-          "purchaseDateInput": "date",
-          "purchasePrice": 25,
-          "annualUpkeep": 0,
-          "annualUsageFrequency": 7,
-          "usageFrequencyInput": {"mode":"stable"},
-          "storedIn": "9b2e4f71-0c3a-4d8e-b6f5-2a7c1e9d4b30",
-          "isContainer": false,
-          "isPresent": false,
-          "category": "bags",
-          "weight": 0.3,
-          "volumeEstimate": {
-            "dimensionsCm": {"width":40,"height":42,"depth":10},
-            "compressibility": "high",
-            "confidence": 0.7
-          },
-          "orientation": "vertical"
-        }
-      ],
-      "expected": {
-        "name": "Canvas tote bag",
-        "description": "A beige canvas tote bag with two long shoulder straps.",
-        "size": "M",
-        "tags": ["tote","shopping"],
-        "color": "beige",
-        "material": "canvas",
-        "weight": 0.3,
-        "category": "bags",
-        "orientation": "vertical"
-      }
-    },
-    {
       "function": "normalizeItem",
       "name": "a complete item is unchanged",
       "args": [
@@ -1524,19 +1292,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -1566,19 +1322,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -1612,19 +1356,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -1654,19 +1386,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -1700,19 +1420,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -1742,19 +1450,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -1788,19 +1484,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -1830,19 +1514,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -1876,19 +1548,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -1918,19 +1578,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -1964,19 +1612,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -2006,19 +1642,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -2052,19 +1676,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -2094,19 +1706,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -2140,19 +1740,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -2182,19 +1770,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -2228,19 +1804,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -2270,19 +1834,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -2316,19 +1868,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -2358,19 +1898,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -2404,19 +1932,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -2446,19 +1962,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -2492,19 +1996,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -2534,19 +2026,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -2580,19 +2060,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -2622,19 +2090,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -2668,19 +2124,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -2710,19 +2154,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -2755,19 +2187,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -2797,18 +2217,6 @@
           "confidence": 0.7
         },
         "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        },
         "lastEditedTime": 1790121600000
       }
     },
@@ -2843,19 +2251,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -2885,19 +2281,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -2931,19 +2315,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -2973,19 +2345,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -3017,19 +2377,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -3058,18 +2406,6 @@
           "confidence": 0.7
         },
         "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        },
         "lastEditedTime": 1790208000000
       }
     },
@@ -3104,19 +2440,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -3146,19 +2470,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -3193,18 +2505,6 @@
             "confidence": 0.7
           },
           "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          },
           "isDead": true
         }
       ],
@@ -3235,19 +2535,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -3282,18 +2570,6 @@
             "confidence": 0.7
           },
           "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          },
           "isDead": false
         }
       ],
@@ -3324,19 +2600,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -3370,19 +2634,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "sideways",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "sideways"
         }
       ],
       "expected": {
@@ -3412,19 +2664,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "neutral",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "neutral"
       }
     },
     {
@@ -3457,19 +2697,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -3499,18 +2727,6 @@
           "confidence": 0.7
         },
         "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        },
         "purchaseDateInput": "date"
       }
     },
@@ -3545,19 +2761,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -3587,19 +2791,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -3633,19 +2825,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -3675,19 +2855,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -3721,19 +2889,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -3763,19 +2919,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -3809,19 +2953,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -3851,19 +2983,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -3897,19 +3017,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -3939,19 +3047,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -3985,19 +3081,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -4027,19 +3111,7 @@
           "compressibility": "none",
           "confidence": 0
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -4073,19 +3145,7 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
+          "orientation": "vertical"
         }
       ],
       "expected": {
@@ -4115,19 +3175,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -4161,108 +3209,8 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          }
-        }
-      ],
-      "expected": {
-        "id": "3f6c2a8e-5b1d-4c7a-9e2f-8a4b6d1c0e57",
-        "creationTime": 1790121600000,
-        "lastEditedTime": 1790164800000,
-        "name": "Canvas tote bag",
-        "description": "A beige canvas tote bag with two long shoulder straps.",
-        "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-        "size": "M",
-        "tags": ["tote","shopping"],
-        "color": "beige",
-        "material": "canvas",
-        "purchaseDate": 1774656000000,
-        "purchaseDateInput": "date",
-        "purchasePrice": 25,
-        "annualUpkeep": 0,
-        "annualUsageFrequency": 7,
-        "usageFrequencyInput": {"mode":"stable"},
-        "storedIn": "9b2e4f71-0c3a-4d8e-b6f5-2a7c1e9d4b30",
-        "isContainer": false,
-        "isPresent": false,
-        "category": "bags",
-        "weight": 0.3,
-        "volumeEstimate": {
-          "dimensionsCm": {"width":40,"height":42,"depth":10},
-          "compressibility": "high",
-          "confidence": 0.7
-        },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
           "orientation": "vertical"
         }
-      }
-    },
-    {
-      "function": "normalizeItem",
-      "name": "detected is copied without normalization",
-      "args": [
-        {
-          "id": "3f6c2a8e-5b1d-4c7a-9e2f-8a4b6d1c0e57",
-          "creationTime": 1790121600000,
-          "lastEditedTime": 1790164800000,
-          "name": "Canvas tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "purchaseDate": 1774656000000,
-          "purchaseDateInput": "date",
-          "purchasePrice": 25,
-          "annualUpkeep": 0,
-          "annualUsageFrequency": 7,
-          "usageFrequencyInput": {"mode":"stable"},
-          "storedIn": "9b2e4f71-0c3a-4d8e-b6f5-2a7c1e9d4b30",
-          "isContainer": false,
-          "isPresent": false,
-          "category": "bags",
-          "weight": 0.3,
-          "volumeEstimate": {
-            "dimensionsCm": {"width":40,"height":42,"depth":10},
-            "compressibility": "high",
-            "confidence": 0.7
-          },
-          "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "gadgets",
-            "orientation": "sideways"
-          }
-        }
       ],
       "expected": {
         "id": "3f6c2a8e-5b1d-4c7a-9e2f-8a4b6d1c0e57",
@@ -4291,19 +3239,7 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "gadgets",
-          "orientation": "sideways"
-        }
+        "orientation": "vertical"
       }
     },
     {
@@ -4338,18 +3274,6 @@
             "confidence": 0.7
           },
           "orientation": "vertical",
-          "detected": {
-            "name": "Tote bag",
-            "description": "A beige canvas tote bag with two long shoulder straps.",
-            "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-            "size": "M",
-            "tags": ["tote","shopping"],
-            "color": "beige",
-            "material": "canvas",
-            "weight": 0.3,
-            "category": "bags",
-            "orientation": "vertical"
-          },
           "thumbnail": "data:image/jpeg;base64,AAAA",
           "note": "kept"
         }
@@ -4382,18 +3306,6 @@
           "confidence": 0.7
         },
         "orientation": "vertical",
-        "detected": {
-          "name": "Tote bag",
-          "description": "A beige canvas tote bag with two long shoulder straps.",
-          "longDescription": "A sturdy beige canvas tote bag with two long shoulder straps and an open top.",
-          "size": "M",
-          "tags": ["tote","shopping"],
-          "color": "beige",
-          "material": "canvas",
-          "weight": 0.3,
-          "category": "bags",
-          "orientation": "vertical"
-        },
         "thumbnail": "data:image/jpeg;base64,AAAA",
         "note": "kept"
       }
@@ -4401,10 +3313,9 @@
     {
       "function": "normalizeItem",
       "name": "a minimal item gets every default",
-      "args": [{"id":"3f6c2a8e-5b1d-4c7a-9e2f-8a4b6d1c0e57","detected":{"tags":[]}}],
+      "args": [{"id":"3f6c2a8e-5b1d-4c7a-9e2f-8a4b6d1c0e57"}],
       "expected": {
         "id": "3f6c2a8e-5b1d-4c7a-9e2f-8a4b6d1c0e57",
-        "detected": {"tags":[]},
         "isPresent": false,
         "lastEditedTime": 1790208000000,
         "purchaseDateInput": "date",

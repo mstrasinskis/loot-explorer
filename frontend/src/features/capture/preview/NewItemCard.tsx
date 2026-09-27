@@ -82,8 +82,6 @@ const pendingToItem = (pending: PendingItem): Item => ({
   volumeEstimate: pending.volumeEstimate,
   orientation: pending.orientation,
   usageFrequencyInput: pending.usageFrequencyInput,
-
-  detected: pending.detected,
 });
 
 const ContentSection: React.FC<{

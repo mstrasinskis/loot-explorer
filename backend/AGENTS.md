@@ -62,7 +62,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `service.py`: `recognize_image()`, the OpenRouter call, with usage and the error mapping
   - `router.py`: `POST /api/recognize`
 - `app/catalog/`: the item catalog, from Stage 3a.
-  - `normalization.py`: `normalize_item()` and `create_detected_snapshot()`, ported from `../frontend/src/itemStore.ts` with the domain normalizers they call
+  - `normalization.py`: `normalize_item()`, ported from `../frontend/src/itemStore.ts` with the domain normalizers it calls
   - `schemas.py`: `ItemInput` and `Item`, with the text limits and `StorableText`. `Item.thumbnail` turns the stored JPEG into a data URL.
   - `photos.py`: thumbnails, and every operation on the photo files in `PHOTO_DIR`
   - `service.py`: the queries, each filtered by the account. `save_item()` normalizes an item, upserts it, and deletes its embedding entry if it is stale. It returns the text to embed, or None for a current entry. `save_photo()` and `delete_item()` order the file operations around the commit, so a row never names a missing file.
@@ -160,8 +160,8 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - No transaction stays open during a model call, because it keeps a pooled connection busy for the whole call ([ADR-0007](../docs/adr/0007-postgres-pgvector.md)). A query before a model call needs a commit after it.
 - **Adding an item field** follows the checklist in `../frontend/AGENTS.md`, and on this side:
   1. `Item` in `app/models.py`, and a migration
-  2. `ItemFields` in `app/catalog/schemas.py`, and `DetectedFields` if the field is AI-detected. The column must have the field's name, because `save_item()` maps the fields to the columns by name.
-  3. `app/catalog/normalization.py`, with `DETECTED_FIELDS`, and the regenerated golden cases
+  2. `ItemFields` in `app/catalog/schemas.py`. The column must have the field's name, because `save_item()` maps the fields to the columns by name.
+  3. `app/catalog/normalization.py`, and the regenerated golden cases
   4. the items in `seed/items.json`, if the field is required
   5. `openapi.json`, and the frontend types from `npm run api:types`
 - **From Stage 4:** search and the assistant use LangChain, with `ChatOpenRouter` as the chat model ([ADR-0005](../docs/adr/0005-langchain-without-langgraph.md)).

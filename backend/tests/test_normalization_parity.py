@@ -24,7 +24,6 @@ FUNCTIONS: dict[str, Callable[..., object]] = {
     "normalizeStoredIn": normalization.normalize_stored_in,
     "normalizeIsContainer": normalization.normalize_is_container,
     "normalizeItemVolumeEstimate": normalization.normalize_item_volume_estimate,
-    "createDetectedSnapshot": normalization.create_detected_snapshot,
     "normalizeItem": lambda item: normalization.normalize_item(item, GOLDEN["now"]),
 }
 
@@ -49,11 +48,6 @@ def json_types(value: object) -> object:
     raise TypeError(f"{value!r} is not a JSON value.")
 
 
-def first_item_input() -> dict[str, Any]:
-    case = next(case for case in CASES if case["function"] == "normalizeItem")
-    return copy.deepcopy(case["args"][0])
-
-
 @pytest.mark.parametrize(
     "case", CASES, ids=[f"{case['function']}: {case['name']}" for case in CASES]
 )
@@ -69,17 +63,6 @@ def test_normalization_matches_typescript(case: dict[str, Any]) -> None:
 
 def test_every_function_has_cases() -> None:
     assert {case["function"] for case in CASES} == FUNCTIONS.keys()
-
-
-def test_detected_and_its_tags_are_copies() -> None:
-    item = first_item_input()
-
-    normalized = normalization.normalize_item(item, GOLDEN["now"])
-    snapshot = normalization.create_detected_snapshot(item)
-
-    assert normalized["detected"] is not item["detected"]
-    assert normalized["detected"]["tags"] is not item["detected"]["tags"]
-    assert snapshot["tags"] is not item["tags"]
 
 
 def test_defaults_are_new_objects_each_time() -> None:

@@ -11,7 +11,6 @@ import {
 import { getItemColorSwatchStyle, normalizeItemColor } from '../../../itemColor';
 import { MAX_IMAGE_SIZE } from '../../../constants';
 import { cropImage, resizeImage } from '../../../utils/imageUtils';
-import { createDetectedSnapshot } from '../../../itemStore';
 import { NO_STORED_IN_CONTAINER } from '../../../itemStorageLocation';
 import { DEFAULT_ITEM_SIZE, ITEM_SIZES, type ItemSize } from '../../inventory/itemFormSchema';
 import type { DetectedItem } from '../services/recognitionApi';
@@ -169,21 +168,6 @@ export const buildPendingItems = async (
         isContainer: false,
         isPresent: false,
         ignored: false,
-        detected: createDetectedSnapshot({
-          id: '',
-          creationTime: 0,
-          lastEditedTime: 0,
-          purchaseDate: 0,
-          purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
-          annualUpkeep: 0,
-          annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
-          usageFrequencyInput: DEFAULT_USAGE_FREQUENCY_INPUT,
-          storedIn: NO_STORED_IN_CONTAINER,
-          isContainer: false,
-          isPresent: false,
-          thumbnail: undefined,
-          ...itemValues,
-        }),
       };
     }),
   );

@@ -80,9 +80,9 @@ node scripts/exportNormalizationGolden.mjs   # in frontend/
   - `function`: the TypeScript function. `normalizeItem` is `normalizeItemForRead()`, which only calls it.
   - `name`: unique within the function
   - `args`: the arguments, only JSON values, because nothing else can reach the API
-  - `expected`: the return value after `JSON.stringify()`. A key whose value was `undefined` is therefore absent, as when `createDetectedSnapshot()` gets an item without `longDescription`.
+  - `expected`: the return value after `JSON.stringify()`. A key whose value was `undefined` is therefore absent.
 
 The cases pin some behavior that is easy to get wrong:
 
 - Values that are 0.01 from a usage frequency option in decimal fall on either side of the epsilon in floating point: 7.01 and 182.64 snap to an option, and 0.26 does not.
-- `normalizeItem()` keeps keys it does not know. It leaves `size`, `purchaseDate`, `creationTime` and the `detected` snapshot as they are.
+- `normalizeItem()` keeps keys it does not know. It leaves `size`, `purchaseDate` and `creationTime` as they are.

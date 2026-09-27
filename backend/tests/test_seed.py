@@ -50,7 +50,7 @@ async def test_seed_loads_into_a_new_account(
     # Not even redacted, because the log filter would leave the prefix.
     assert "saccus_" not in caplog.text
     items = await list_items(api, token)
-    # The server adds the times, the detected snapshot and the thumbnail.
+    # The server adds the times and the thumbnail.
     assert [
         {key: item[key] for key in seed_item}
         for item, seed_item in zip(items, SEED_ITEMS, strict=True)

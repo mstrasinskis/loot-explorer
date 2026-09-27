@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from app.catalog.normalization import create_detected_snapshot, normalize_item
+from app.catalog.normalization import normalize_item
 from app.recognition.constants import (
     CATEGORIES,
     COLORS,
@@ -33,7 +33,6 @@ def test_ids_run_in_order_from_the_first() -> None:
 def test_normalization_keeps_the_item(item: dict[str, Any]) -> None:
     """The server normalizes every write, so a seed item must already be in normal form."""
     stored = {**item, "creationTime": NOW_MS, "lastEditedTime": NOW_MS}
-    stored["detected"] = create_detected_snapshot(stored)
     assert normalize_item(stored, NOW_MS) == stored
 
 

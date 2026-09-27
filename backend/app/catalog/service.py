@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.catalog import photos
 from app.catalog.normalization import (
     NO_STORED_IN_CONTAINER,
-    create_detected_snapshot,
     normalize_item,
 )
 from app.catalog.schemas import ItemFields, ItemInput
@@ -51,18 +50,13 @@ async def save_item(
     """Create or replace an item, as saveItemWithPhoto() did. Return it, whether it was created,
     and the text to embed, or None when its embedding entry is current.
 
-    The server sets the times. A replace keeps the creation time and the detected snapshot, and
-    deletes a stale entry, so a search never meets a vector of old text.
+    The server sets the times. A replace keeps the creation time and deletes a stale entry, so a
+    search never meets a vector of old text.
     """
     now = unix_ms(datetime.now(UTC))
-    fields = item.model_dump(mode="json", exclude={"detected"})
+    fields = item.model_dump(mode="json")
     fields |= {"id": str(item_id), "creationTime": now, "lastEditedTime": now}
-    detected = (
-        item.detected.model_dump(mode="json")
-        if item.detected is not None
-        else create_detected_snapshot(fields)
-    )
-    normalized = normalize_item(fields | {"detected": detected}, now)
+    normalized = normalize_item(fields, now)
     # The columns have the names of the API model's fields.
     columns = {name: normalized[field.alias] for name, field in ItemFields.model_fields.items()}
 
@@ -76,7 +70,6 @@ async def save_item(
         id=item_id,
         creation_time=now,
         last_edited_time=now,
-        detected=normalized["detected"],
         **columns,
     )
     replaced = {name: insert_item.excluded[name] for name in [*columns, "last_edited_time"]}

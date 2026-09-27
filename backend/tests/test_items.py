@@ -1,7 +1,6 @@
 """The item API: saving, reading and deleting items, validation, normalization, and isolation
 between accounts."""
 
-import copy
 import math
 from datetime import UTC, datetime
 from typing import Any
@@ -15,27 +14,11 @@ from tests.items import ITEM, get_item, list_items, new_id, put_item
 
 pytestmark = pytest.mark.anyio
 
-SNAPSHOT_FIELDS = (
-    "name",
-    "description",
-    "longDescription",
-    "size",
-    "tags",
-    "color",
-    "material",
-    "weight",
-    "category",
-    "orientation",
-)
 NOT_FOUND = {"error": {"code": "not_found", "message": "No item has this ID."}, "usage": None}
 
 
 def now_ms() -> int:
     return unix_ms(datetime.now(UTC))
-
-
-def snapshot(item: dict[str, Any]) -> dict[str, Any]:
-    return {key: copy.deepcopy(item[key]) for key in SNAPSHOT_FIELDS}
 
 
 def without(item: dict[str, Any], key: str) -> dict[str, Any]:
@@ -53,13 +36,11 @@ async def test_put_creates_an_item_that_the_other_routes_return(api: httpx.Async
     assert response.status_code == 201
     item = response.json()
     assert before <= item["creationTime"] <= after
-    # Without a detected snapshot in the body, the server copies the item's own fields.
     assert item == ITEM | {
         "id": item_id,
         "creationTime": item["creationTime"],
         "lastEditedTime": item["creationTime"],
         "thumbnail": None,
-        "detected": snapshot(ITEM),
     }
     read = await get_item(api, token, item_id)
     assert read.status_code == 200
@@ -67,19 +48,13 @@ async def test_put_creates_an_item_that_the_other_routes_return(api: httpx.Async
     assert await list_items(api, token) == [item]
 
 
-async def test_put_replaces_an_item_but_keeps_its_creation_time_and_snapshot(
-    api: httpx.AsyncClient,
-) -> None:
+async def test_put_replaces_an_item_but_keeps_its_creation_time(api: httpx.AsyncClient) -> None:
     token = await create_account(api)
     item_id = new_id()
-    recognized = snapshot(ITEM) | {"name": "Tote bag", "size": "L"}
-    created = (await put_item(api, token, item_id, ITEM | {"detected": recognized})).json()
-    assert created["detected"] == recognized
+    created = (await put_item(api, token, item_id, ITEM)).json()
 
     before = now_ms()
-    response = await put_item(
-        api, token, item_id, ITEM | {"name": "Beach bag", "detected": snapshot(ITEM)}
-    )
+    response = await put_item(api, token, item_id, ITEM | {"name": "Beach bag"})
     after = now_ms()
 
     assert response.status_code == 200
@@ -268,9 +243,6 @@ INVALID_ITEMS: dict[str, dict[str, Any]] = {
     # Postgres cannot store either, and JSON can escape both.
     "nul": ITEM | {"name": "Tote\x00bag"},
     "unpaired_surrogate": ITEM | {"tags": ["tote \ud83d"]},
-    "invalid_snapshot": ITEM | {"detected": snapshot(ITEM) | {"size": "XXL"}},
-    "text_in_snapshot": ITEM | {"detected": snapshot(ITEM) | {"weight": "0.3"}},
-    "incomplete_snapshot": ITEM | {"detected": without(snapshot(ITEM), "name")},
 }
 
 

@@ -25,20 +25,6 @@ const PURCHASE_DATE = 1774656000000; // 2026-03-28T00:00:00Z
 const ITEM_ID = '3f6c2a8e-5b1d-4c7a-9e2f-8a4b6d1c0e57';
 const CONTAINER_ID = '9b2e4f71-0c3a-4d8e-b6f5-2a7c1e9d4b30';
 
-// What recognition returned. The user renamed the item afterwards.
-const detectedSnapshot = () => ({
-  name: 'Tote bag',
-  description: 'A beige canvas tote bag with two long shoulder straps.',
-  longDescription: 'A sturdy beige canvas tote bag with two long shoulder straps and an open top.',
-  size: 'M',
-  tags: ['tote', 'shopping'],
-  color: 'beige',
-  material: 'canvas',
-  weight: 0.3,
-  category: 'bags',
-  orientation: 'vertical',
-});
-
 const baseItem = () => ({
   id: ITEM_ID,
   creationTime: CREATION_TIME,
@@ -67,7 +53,6 @@ const baseItem = () => ({
     confidence: 0.7,
   },
   orientation: 'vertical',
-  detected: detectedSnapshot(),
 });
 
 const withItem = (changes) => ({ ...baseItem(), ...changes });
@@ -265,30 +250,6 @@ const buildCases = ({ categories, orientations, frequencies, compressibilities }
   add('normalizeItemVolumeEstimate', 'an array', [baseVolume()]);
   add('normalizeItemVolumeEstimate', 'a string', 'large');
 
-  const itemWithoutDetected = () => withoutKeys(baseItem(), 'detected');
-  add('createDetectedSnapshot', 'a complete item', itemWithoutDetected());
-  add('createDetectedSnapshot', 'the orientation is normalized', {
-    ...itemWithoutDetected(),
-    orientation: 'sideways',
-  });
-  add(
-    'createDetectedSnapshot',
-    'a missing orientation becomes neutral',
-    withoutKeys(itemWithoutDetected(), 'orientation'),
-  );
-  add('createDetectedSnapshot', 'the other fields are copied as they are', {
-    ...itemWithoutDetected(),
-    category: 'gadgets',
-    size: 'XXL',
-    weight: '0.3',
-    color: null,
-  });
-  add(
-    'createDetectedSnapshot',
-    'a missing longDescription stays missing',
-    withoutKeys(itemWithoutDetected(), 'longDescription'),
-  );
-
   const itemCase = (name, item) => add('normalizeItem', name, item);
   itemCase('a complete item is unchanged', baseItem());
   itemCase('a present gets a zero price', withItem({ isPresent: true }));
@@ -367,16 +328,10 @@ const buildCases = ({ categories, orientations, frequencies, compressibilities }
   itemCase('isContainer true is kept', withItem({ isContainer: true }));
   itemCase('isContainer is true only for the boolean true', withItem({ isContainer: 'yes' }));
   itemCase(
-    'detected is copied without normalization',
-    withItem({
-      detected: { ...detectedSnapshot(), category: 'gadgets', orientation: 'sideways' },
-    }),
-  );
-  itemCase(
     'other keys pass through',
     withItem({ thumbnail: 'data:image/jpeg;base64,AAAA', note: 'kept' }),
   );
-  itemCase('a minimal item gets every default', { id: ITEM_ID, detected: { tags: [] } });
+  itemCase('a minimal item gets every default', { id: ITEM_ID });
 
   return cases;
 };
@@ -472,7 +427,6 @@ const main = async () => {
       normalizeStoredIn: itemStorageLocation.normalizeStoredIn,
       normalizeIsContainer: itemStorageLocation.normalizeIsContainer,
       normalizeItemVolumeEstimate: itemVolumeEstimate.normalizeItemVolumeEstimate,
-      createDetectedSnapshot: itemStore.createDetectedSnapshot,
       normalizeItem: itemStore.normalizeItemForRead,
     };
     const cases = buildCases({

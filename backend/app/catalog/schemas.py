@@ -69,21 +69,6 @@ UsageFrequencyInput = Annotated[
 ]
 
 
-class DetectedFields(StrictApiModel):
-    """The item's recognition fields as they were when it was created."""
-
-    name: Name
-    description: Description
-    long_description: LongDescription | None
-    size: Size
-    tags: Tags
-    color: ShortText
-    material: ShortText
-    weight: float = Field(description="Kilograms")
-    category: Category
-    orientation: Orientation
-
-
 class ItemFields(StrictApiModel):
     """The fields that a client sets. The columns of the `items` table have their names."""
 
@@ -118,11 +103,6 @@ class ItemFields(StrictApiModel):
 class ItemInput(ItemFields):
     """An item as a client saves it."""
 
-    detected: DetectedFields | None = Field(
-        default=None,
-        description="Only a create uses it. Without it, the server copies the item's own fields.",
-    )
-
 
 class Item(ItemFields):
     """A saved item."""
@@ -133,7 +113,6 @@ class Item(ItemFields):
     thumbnail: str | None = Field(
         description="A `data:image/jpeg;base64,…` URL, or null while the item has no photo"
     )
-    detected: DetectedFields
 
     @field_validator("thumbnail", mode="before")
     @classmethod

@@ -6,7 +6,7 @@ type ApiItem = components['schemas']['Item'];
 /** A stored item as the API returns it, with an ID of its own. */
 export const makeApiItem = (name: string, fields: Partial<ApiItem> = {}): ApiItem => {
   const now = Date.now();
-  const item: Omit<ApiItem, 'detected'> = {
+  return {
     id: randomUUID(),
     creationTime: now,
     lastEditedTime: now,
@@ -36,20 +36,5 @@ export const makeApiItem = (name: string, fields: Partial<ApiItem> = {}): ApiIte
     orientation: 'neutral',
     thumbnail: null,
     ...fields,
-  };
-  return {
-    detected: {
-      name: item.name,
-      description: item.description,
-      longDescription: item.longDescription,
-      size: item.size,
-      tags: item.tags,
-      color: item.color,
-      material: item.material,
-      category: item.category,
-      weight: item.weight,
-      orientation: item.orientation,
-    },
-    ...item,
   };
 };

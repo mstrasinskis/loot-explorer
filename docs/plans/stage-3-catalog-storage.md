@@ -122,7 +122,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
 | `tags` | `text[]` | |
 | `purchase_date` | `bigint` | `-1` means unknown |
 | `purchase_price`, `annual_upkeep`, `annual_usage_frequency`, `weight` | `double precision` | |
-| `usage_frequency_input`, `volume_estimate`, `detected` | `jsonb` | |
+| `usage_frequency_input`, `volume_estimate` | `jsonb` | |
 | `stored_in` | `text` | `''` means no container. No foreign key, as today. |
 | `is_container`, `is_present` | `boolean` | |
 | `thumbnail` | `bytea` | JPEG, nullable |
@@ -187,14 +187,13 @@ Times in the API are Unix milliseconds, as in the frontend today.
       "confidence": 0.7
     },
     "orientation": "vertical",
-    "thumbnail": "data:image/jpeg;base64,…",
-    "detected": { "name": "Canvas tote bag", "…": "the other snapshot fields" }
+    "thumbnail": "data:image/jpeg;base64,…"
   }
   ```
 
-- **`ItemInput`** is `Item` without `id`, `creationTime`, `lastEditedTime` and `thumbnail`, and with `detected` optional.
-  - **Create:** the server sets both times. It takes `detected` from the body, or else snapshots the input, as `saveItemWithPhoto()` does.
-  - **Replace:** the server keeps `creationTime` and the stored `detected`, and sets `lastEditedTime`.
+- **`ItemInput`** is `Item` without `id`, `creationTime`, `lastEditedTime` and `thumbnail`. *(The `detected` snapshot of the recognized values, which `Item` carried and `ItemInput` took optionally, was removed on 2026-09-27: nothing read it.)*
+  - **Create:** the server sets both times.
+  - **Replace:** the server keeps `creationTime` and sets `lastEditedTime`.
   - **Validation** returns 400 `invalid_request` for unknown fields, wrong types, unknown enum values, NaN or infinite numbers, and strings over the safety limits. It also rejects integers that a JavaScript number cannot hold exactly, and text that Postgres cannot store: NUL characters and unpaired surrogates.
     - The models are strict: `true` is not a number, and `"5"` is not a number.
     - `category`, `size`, `orientation` and `compressibility` use the enums that `openapi.json` already publishes for recognition. `color` and `material` stay free strings, as in `db.ts`.
@@ -216,7 +215,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
 
 ### 3a.6 Normalization parity
 
-- The backend normalizes on write with a port of `normalizeItem()` and `createDetectedSnapshot()` from `frontend/src/itemStore.ts`, and of the domain normalizers they call.
+- The backend normalizes on write with a port of `normalizeItem()` from `frontend/src/itemStore.ts`, and of the domain normalizers it calls.
 - **Golden fixtures,** as in Stage 1:
   - `frontend/scripts/exportNormalizationGolden.mjs` loads the TypeScript modules through Vite's SSR loader, runs every case, and writes `backend/tests/fixtures/golden/normalization_cases.json`.
   - It stubs `Date.now()`, because `normalizeItem()` falls back to it for `lastEditedTime`.

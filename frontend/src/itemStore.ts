@@ -1,6 +1,6 @@
 import { ApiRequestError, apiRequest, apiRequestBlob } from './api/client';
 import type { components } from './api/schema.gen';
-import type { Item, ItemDetectedFields } from './itemTypes';
+import type { Item } from './itemTypes';
 import { normalizeAnnualUsageFrequency } from './annualUsageFrequency';
 import { normalizeUsageFrequencyInput } from './usageFrequencyInput';
 import { normalizeItemCategory } from './itemCategory';
@@ -18,27 +18,10 @@ import { normalizeItemOrientation } from './itemOrientation';
 
 const normalizePhoto = (photo: string): string => photo.trim();
 
-type CompleteItemInput = Omit<Item, 'detected'> & {
-  detected: ItemDetectedFields;
-};
-
-export const createDetectedSnapshot = (item: Omit<Item, 'detected'>): ItemDetectedFields => ({
-  name: item.name,
-  description: item.description,
-  longDescription: item.longDescription,
-  size: item.size,
-  tags: [...item.tags],
-  color: item.color,
-  material: item.material,
-  weight: item.weight,
-  category: item.category,
-  orientation: normalizeItemOrientation(item.orientation),
-});
-
-const normalizeItem = (item: CompleteItemInput): Item => {
+const normalizeItem = (item: Item): Item => {
   const itemWithoutLegacyState = {
     ...item,
-  } as CompleteItemInput & { isDead?: unknown };
+  } as Item & { isDead?: unknown };
   delete itemWithoutLegacyState.isDead;
   const isPresent = normalizeItemIsPresent(item.isPresent);
   const fallbackEditedTime = Number.isFinite(item.creationTime) ? item.creationTime : Date.now();
@@ -47,10 +30,6 @@ const normalizeItem = (item: CompleteItemInput): Item => {
   return {
     ...itemWithoutLegacyState,
     isPresent,
-    detected: {
-      ...item.detected,
-      tags: [...item.detected.tags],
-    },
     lastEditedTime: Number.isFinite(item.lastEditedTime) ? item.lastEditedTime : fallbackEditedTime,
     purchaseDateInput: normalizePurchaseDateInput(
       item.purchaseDateInput,
@@ -81,7 +60,6 @@ const fromApiItem = ({
   thumbnail,
   annualUsageFrequency,
   usageFrequencyInput,
-  detected,
   ...item
 }: ApiItem): Item =>
   normalizeItemForRead({
@@ -90,7 +68,6 @@ const fromApiItem = ({
     thumbnail: thumbnail ?? undefined,
     annualUsageFrequency: normalizeAnnualUsageFrequency(annualUsageFrequency),
     usageFrequencyInput: normalizeUsageFrequencyInput(usageFrequencyInput),
-    detected: { ...detected, longDescription: detected.longDescription ?? undefined },
   });
 
 // The API rejects unknown fields, so the input names each field it sends.
@@ -115,7 +92,6 @@ const toItemInput = (item: Item): ApiItemInput => ({
   weight: item.weight,
   volumeEstimate: item.volumeEstimate,
   orientation: item.orientation,
-  detected: { ...item.detected, longDescription: item.detected.longDescription ?? null },
 });
 
 const itemPath = (itemId: string): string => `/api/items/${encodeURIComponent(itemId)}`;

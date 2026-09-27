@@ -49,20 +49,6 @@ _ANNUAL_USAGE_FREQUENCY_EPSILON = 0.01
 # storedIn of an item without a known storage location.
 NO_STORED_IN_CONTAINER = ""
 
-# ItemDetectedFieldKeys in frontend/src/itemTypes.ts: the fields of the recognition snapshot.
-DETECTED_FIELDS = (
-    "name",
-    "description",
-    "longDescription",
-    "size",
-    "tags",
-    "color",
-    "material",
-    "weight",
-    "category",
-    "orientation",
-)
-
 
 def _option[T: str](value: object, options: tuple[T, ...], default: T) -> T:
     for option in options:
@@ -180,22 +166,11 @@ def normalize_item_volume_estimate(value: object) -> JsonObject:
     }
 
 
-def create_detected_snapshot(item: JsonObject) -> JsonObject:
-    """The recognition fields, frozen when the item is created.
-
-    A field the item lacks stays absent, as an undefined one disappears from JSON.
-    """
-    snapshot = {key: item[key] for key in DETECTED_FIELDS if key in item}
-    snapshot["tags"] = list(item["tags"])
-    snapshot["orientation"] = normalize_item_orientation(item.get("orientation"))
-    return snapshot
-
-
 def normalize_item(item: JsonObject, now_ms: float) -> JsonObject:
     """normalizeItem(). `now_ms` stands in for Date.now(), the last fallback for lastEditedTime.
 
     Keys it does not know pass through, and the legacy isDead field is dropped. It leaves size,
-    purchaseDate, creationTime and the detected snapshot as they are.
+    purchaseDate and creationTime as they are.
     """
     is_present = normalize_item_is_present(item.get("isPresent"))
     last_edited_time = _finite_number(item.get("lastEditedTime"))
@@ -204,11 +179,9 @@ def normalize_item(item: JsonObject, now_ms: float) -> JsonObject:
         last_edited_time = creation_time if creation_time is not None else now_ms
     stored_in = normalize_stored_in(item.get("storedIn"))
     weight = js_number(item.get("weight"))
-    detected = item["detected"]
 
     return {key: value for key, value in item.items() if key != "isDead"} | {
         "isPresent": is_present,
-        "detected": {**detected, "tags": list(detected["tags"])},
         "lastEditedTime": last_edited_time,
         "purchaseDateInput": normalize_purchase_date_input(item.get("purchaseDateInput")),
         "purchasePrice": normalize_item_purchase_price(item.get("purchasePrice"), is_present),

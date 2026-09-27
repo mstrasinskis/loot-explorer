@@ -77,7 +77,7 @@ The goal of the first version is to allow users to create and edit their item li
   * Language.
   * OpenRouter API key. *(Superseded: the key is server-owned; see [ADR-0002](adr/0002-recognition-on-backend.md).)*
 * **Item:** 
-  * Fields have "manual", "auto", and "ui" prefixes/postfixes to manage user overrides versus AI generation.
+  * Fields have "manual", "auto", and "ui" prefixes/postfixes to manage user overrides versus AI generation. *(Superseded: a field has one value, which the user edits in place. The snapshot of the recognized values that Stage 3a stored as `detected` was removed on 2026-09-27, because nothing read it.)*
   * `Id`: uuid.
   * `Title auto` / `Title manual` / `Title ui`.
   * `Description auto` / `Description manual` / `Description ui`.

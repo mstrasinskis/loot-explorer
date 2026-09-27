@@ -33,21 +33,4 @@ export interface Item {
   volumeEstimate: ItemVolumeEstimate;
   orientation: ItemOrientation;
   thumbnail?: string;
-  detected: ItemDetectedFields;
 }
-
-// Subset of Item fields that the AI detection snapshot tracks.
-// Derived from Item so any relevant field additions stay in sync.
-type ItemDetectedFieldKeys =
-  | 'name'
-  | 'description'
-  | 'longDescription'
-  | 'size'
-  | 'tags'
-  | 'color'
-  | 'material'
-  | 'weight'
-  | 'category'
-  | 'orientation';
-
-export type ItemDetectedFields = Pick<Item, ItemDetectedFieldKeys>;

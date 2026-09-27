@@ -5,7 +5,7 @@ Synthetic items for a demo account and for the evals of later stages. `uv run py
 ## Files
 
 - **`items.json`:** 56 items, as a JSON array in the order of their IDs. Each object holds `id` and the fields of an `ItemInput` (section 3a.4 of the plan).
-  - The server sets the times, and it snapshots `detected` from the input, as it does for any item created without one.
+  - The server sets the times.
   - The format follows the plan. If the item model of step 9 differs, update this file and `tests/test_seed_data.py` with it.
 - **`photos/<id>.jpg`:** photos of 8 items, cropped from the synthetic eval photos `demo-clothing-01` and `demo-many-stuff-01` in `../evals/recognition/images/`.
 

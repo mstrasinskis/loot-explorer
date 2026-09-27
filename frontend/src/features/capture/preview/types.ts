@@ -1,5 +1,5 @@
 import type { AnnualUsageFrequency } from '../../../annualUsageFrequency';
-import type { Item, ItemDetectedFields } from '../../../itemTypes';
+import type { Item } from '../../../itemTypes';
 import type { PurchaseDateInput } from '../../../itemPurchaseDate';
 import type { UsageFrequencyInput } from '../../../usageFrequencyInput';
 import type { DetectedItem } from '../services/recognitionApi';
@@ -19,7 +19,6 @@ export interface PendingItem extends DetectedItem {
   isContainer: boolean;
   isPresent: boolean;
   ignored: boolean;
-  detected: ItemDetectedFields;
 }
 
 export interface CaptureLocationState {

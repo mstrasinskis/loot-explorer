@@ -184,120 +184,6 @@
         "title": "CreateAccountResponse",
         "type": "object"
       },
-      "DetectedFields": {
-        "additionalProperties": false,
-        "description": "The item's recognition fields as they were when it was created.",
-        "properties": {
-          "category": {
-            "enum": [
-              "accessories",
-              "bags",
-              "cable",
-              "care",
-              "cleaning",
-              "clothing",
-              "electronics",
-              "footwear",
-              "furniture",
-              "hobbies",
-              "home",
-              "kitchen",
-              "mobility",
-              "paper",
-              "pets",
-              "sports",
-              "storage",
-              "textiles",
-              "tools",
-              "other"
-            ],
-            "title": "Category",
-            "type": "string"
-          },
-          "color": {
-            "maxLength": 100,
-            "title": "Color",
-            "type": "string"
-          },
-          "description": {
-            "maxLength": 2000,
-            "title": "Description",
-            "type": "string"
-          },
-          "longDescription": {
-            "anyOf": [
-              {
-                "maxLength": 20000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Longdescription"
-          },
-          "material": {
-            "maxLength": 100,
-            "title": "Material",
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 200,
-            "title": "Name",
-            "type": "string"
-          },
-          "orientation": {
-            "enum": [
-              "horizontal",
-              "vertical",
-              "diagonal-forward",
-              "diagonal-backward",
-              "neutral"
-            ],
-            "title": "Orientation",
-            "type": "string"
-          },
-          "size": {
-            "enum": [
-              "XS",
-              "S",
-              "M",
-              "L",
-              "XL"
-            ],
-            "title": "Size",
-            "type": "string"
-          },
-          "tags": {
-            "items": {
-              "maxLength": 100,
-              "type": "string"
-            },
-            "maxItems": 50,
-            "title": "Tags",
-            "type": "array"
-          },
-          "weight": {
-            "description": "Kilograms",
-            "title": "Weight",
-            "type": "number"
-          }
-        },
-        "required": [
-          "name",
-          "description",
-          "longDescription",
-          "size",
-          "tags",
-          "color",
-          "material",
-          "weight",
-          "category",
-          "orientation"
-        ],
-        "title": "DetectedFields",
-        "type": "object"
-      },
       "DetectedItem": {
         "properties": {
           "box_2d": {
@@ -677,9 +563,6 @@
             "title": "Description",
             "type": "string"
           },
-          "detected": {
-            "$ref": "#/components/schemas/DetectedFields"
-          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -845,8 +728,7 @@
           "id",
           "creationTime",
           "lastEditedTime",
-          "thumbnail",
-          "detected"
+          "thumbnail"
         ],
         "title": "Item",
         "type": "object"
@@ -900,17 +782,6 @@
             "maxLength": 2000,
             "title": "Description",
             "type": "string"
-          },
-          "detected": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/DetectedFields"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Only a create uses it. Without it, the server copies the item's own fields."
           },
           "isContainer": {
             "title": "Iscontainer",
@@ -1907,7 +1778,7 @@
         "summary": "Read Item"
       },
       "put": {
-        "description": "Create or replace an item. The server sets the times and normalizes the fields.\n\nA replace keeps the creation time and the detected snapshot.",
+        "description": "Create or replace an item. The server sets the times and normalizes the fields.\n\nA replace keeps the creation time.",
         "operationId": "save_item",
         "parameters": [
           {
