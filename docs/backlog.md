@@ -53,10 +53,7 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 
 ## Dead code and cleanup
 
-- `useCounterStore` in `frontend/src/store.ts` is unused example code.
 - The `inlineSections` and `showIgnoreButton` props of `frontend/src/features/capture/preview/NewItemCard.tsx` served only the deleted `AddItemForm.tsx`. Reuse them for manual entry or remove them once that decision is made.
-- `frontend/src/assets/hero.png` and `frontend/src/assets/vite.svg` are Vite template leftovers that nothing references.
-- There are two `cn` helpers. `frontend/src/lib/utils.ts` is the shadcn alias and has 29 importers. `frontend/src/utils/cn.ts` has 3. Switch those three to `@/lib/utils` and delete `frontend/src/utils/cn.ts`.
 - The `<title>` in `frontend/index.html` is still `saccus-app`.
 
 ## Deployment

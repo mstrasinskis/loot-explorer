@@ -1,7 +1,7 @@
 import type React from 'react';
 import PresentIcon from './PresentIcon';
 import { Badge } from '../../components/ui/badge';
-import { cn } from '../../utils/cn';
+import { cn } from '@/lib/utils';
 
 interface PresentBadgeProps {
   testId?: string;
