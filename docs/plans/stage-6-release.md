@@ -51,6 +51,16 @@ Deliver a reproducible end-to-end experience: photo upload, review, catalog and 
 - Account deletion is not in the journey: it belongs to Stage 3b, in the next sprint.
 - **Record:** the Outcome lists what worked, what failed, and each fix or entry.
 
+**Results, 2026-09-27:** the journey ran in the built-in browser at a phone's viewport, on a throwaway stack, for $0.03. Every step worked, and nothing was fixed.
+
+- **Start screen:** the check origin still held the token of the Stage 5 check's account, which the new database did not know. The first request got 401, and the start screen opened with the notice, the token filled in. Opening the catalog with it said that the server does not know the token. "Create a new catalog" showed the new token once, behind the checkbox that unlocks Continue, and opened the empty catalog. The seed then went into that account by a script, so that no token was printed.
+- **Capture:** `demo-clothing-01.jpg` gave 37 items in 29 s, for 13,173 tokens and 2.6 ¢. The duplicate check marked 14 of them with the seed items they may be, in 1.2 s. A name that the catalog already had came with a number, "beige trench coat 2". One item was renamed, one's category changed, one ignored, and "Add 36 Items" saved the rest: the catalog showed 92 items.
+- **Catalog:** the renamed item opened from the list, its price was edited, and the delete dialog removed it: 91 items.
+- **Assistant:** "Where is my Kindle?" cited the Kindle Paperwhite in the Nightstand's drawer. "Show all my blue things" listed seven, the new ones included. "What do I never use, and what is my catalog worth?" gave $8,930 and 40 never-used items, each cited. "How do I wash my wool sweater?" cited two sections of the wool knitwear document, and the follow-up "Can I iron it?" cited the care label symbols. Each answer took 3 to 9 s and showed its tool call.
+- **Settings:** 91 items, and the usage of the check: 58 billed requests, 64.6K tokens, 3.2 ¢.
+- **Failures:** a text file picked as the photo gets the alert "Photo capture failed", and the list stays. With the backend stopped, a chat request shows "Can't reach the Saccus server" with Retry, and after the restart the retry answered as usual: "Which jackets do I have?", with five cited items.
+- **Observations, not fixed:** after the save, the catalog opened scrolled far down, at the review's scroll position, and the "Photo capture failed" alert speaks of the camera when a file was picked. Both are in the [backlog](../backlog.md).
+
 ## 6.3 Documentation
 
 - **`docs/demo.md`,** the demo script: what a reviewer does, in order, with the expected outcome of each step. First the setup, from the clone to a running app with the seed catalog and the knowledge base. Then the demo: the recognition of a demo photo, the review, the catalog, the assistant's questions and Settings. It names the demo photos and the questions to ask, says what each answer cites, and says what costs credits and about how much.
