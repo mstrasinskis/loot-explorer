@@ -24,7 +24,6 @@ ITEM: dict[str, Any] = {
     "annualUsageFrequency": 7,
     "storedIn": "",
     "isContainer": False,
-    "isPresent": False,
     "category": "bags",
     "weight": 0.3,
     "volumeEstimate": {

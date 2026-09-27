@@ -32,7 +32,6 @@ IDs are shortened to their last two digits.
 | Containers | 01 wardrobe, 02 shoe rack, 03 nightstand, 04 storage box, 05 drawer organizer, 06 toolbox, 07 suitcase |
 | Stored in a container | 27 items. The suitcase 07 is itself in the wardrobe 01, one level of nesting. |
 | Near-duplicates | 13 and 14, black T-shirts. 32 and 33, USB-C cables. |
-| Presents | 12, 26, 28, 37, 40, 45 |
 | Unknown purchase date | 02, 06, 17, 35, 36, 45, 48, 55, 56 |
 | Approximate date ("owned for") | 04, 11, 21 |
 | Never used | 35, 37, 45, 50 |

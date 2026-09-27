@@ -76,7 +76,6 @@ class Item(Base):
     # The container's item ID, or '' for none. No foreign key, as in the frontend.
     stored_in: Mapped[str]
     is_container: Mapped[bool]
-    is_present: Mapped[bool]
     weight: Mapped[float]
     volume_estimate: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # The JPEG thumbnail, and the photo's file name in the account's photo directory, with its

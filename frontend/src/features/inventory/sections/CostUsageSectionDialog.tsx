@@ -52,7 +52,6 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({
   const { watch, setValue } = form;
   const { isSubmitting, isDirty } = form.formState;
 
-  const isPresent = watch('isPresent');
   const purchasePrice = watch('purchasePrice');
   const annualUpkeep = watch('annualUpkeep');
   const purchaseDateInput = watch('purchaseDateInput');
@@ -95,10 +94,8 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({
           <div className="max-h-[60vh] overflow-y-auto">
             <div className="flex flex-col gap-6 px-1 py-2">
               <PriceModeControl
-                isPresent={isPresent}
                 purchasePrice={purchasePrice}
                 annualUpkeep={annualUpkeep}
-                onIsPresent={(v) => setValue('isPresent', v, { shouldDirty: true })}
                 onPurchasePrice={(v) => setValue('purchasePrice', v, { shouldDirty: true })}
                 onAnnualUpkeep={(v) => setValue('annualUpkeep', v, { shouldDirty: true })}
                 priceTestId="item-cost-edit-price-input"

@@ -62,14 +62,13 @@ class ItemFields(StrictApiModel):
         description="Unix milliseconds, or -1 when unknown",
     )
     purchase_date_input: PurchaseDateInput
-    purchase_price: float = Field(description="US dollars. A present's price becomes 0.")
+    purchase_price: float = Field(description="US dollars. A negative price becomes 0.")
     annual_upkeep: float = Field(description="US dollars a year, rounded to a whole number")
     annual_usage_frequency: float = Field(
         description="Days between uses, snapped to one of the frontend's options. 0 means never."
     )
     stored_in: ShortText = Field(description="The ID of the item that holds this one, or ''")
     is_container: bool
-    is_present: bool
     category: Category
     weight: float = Field(description="Kilograms")
     volume_estimate: VolumeEstimate

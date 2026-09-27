@@ -3,9 +3,8 @@ import type { components } from './api/schema.gen';
 import type { Item } from './itemTypes';
 import { normalizeAnnualUsageFrequency } from './annualUsageFrequency';
 import { normalizeItemCategory } from './itemCategory';
-import { normalizeItemIsPresent, normalizeItemPurchasePrice } from './itemPresent';
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from './itemPurchaseDate';
-import { normalizeAnnualUpkeep } from './utils/itemCostUtils';
+import { normalizeAnnualUpkeep, normalizeItemPurchasePrice } from './utils/itemCostUtils';
 import { dataUrlToBlob, fileToDataUrl } from './utils/imageUtils';
 import {
   NO_STORED_IN_CONTAINER,
@@ -21,19 +20,17 @@ const normalizeItem = (item: Item): Item => {
     ...item,
   } as Item & { isDead?: unknown };
   delete itemWithoutLegacyState.isDead;
-  const isPresent = normalizeItemIsPresent(item.isPresent);
   const fallbackEditedTime = Number.isFinite(item.creationTime) ? item.creationTime : Date.now();
   const storedIn = normalizeStoredIn(item.storedIn);
 
   return {
     ...itemWithoutLegacyState,
-    isPresent,
     lastEditedTime: Number.isFinite(item.lastEditedTime) ? item.lastEditedTime : fallbackEditedTime,
     purchaseDateInput: normalizePurchaseDateInput(
       item.purchaseDateInput,
       LEGACY_PURCHASE_DATE_INPUT,
     ),
-    purchasePrice: normalizeItemPurchasePrice(item.purchasePrice, isPresent),
+    purchasePrice: normalizeItemPurchasePrice(item.purchasePrice),
     annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
     annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
     storedIn: storedIn === item.id ? NO_STORED_IN_CONTAINER : storedIn,
@@ -80,7 +77,6 @@ const toItemInput = (item: Item): ApiItemInput => ({
   annualUsageFrequency: item.annualUsageFrequency,
   storedIn: item.storedIn,
   isContainer: item.isContainer,
-  isPresent: item.isPresent,
   category: item.category,
   weight: item.weight,
   volumeEstimate: item.volumeEstimate,

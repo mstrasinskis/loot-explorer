@@ -1,7 +1,6 @@
 import type React from 'react';
 import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency';
 import type { Item } from '../../../itemTypes';
-import { PRESENT_LABEL } from '../../../itemPresent';
 import ColorSwatch from '../../inventory/ColorSwatch';
 import ItemDetailChip from '../../inventory/ItemDetailChip';
 import ItemMaterialChip from '../../inventory/ItemMaterialChip';
@@ -9,11 +8,9 @@ import ItemSizeChip from '../../inventory/ItemSizeChip';
 import ItemCategoryChip from '../../inventory/ItemCategoryChip';
 import ItemTagChip from '../../inventory/ItemTagChip';
 import ItemWeightChip from '../../inventory/ItemWeightChip';
-import PresentBadge from '../../inventory/PresentBadge';
 import ContainerBadge from '../../inventory/ContainerBadge';
 import ItemAvatar from '../../inventory/ItemAvatar';
 import { formatItemAge } from './homeItemListUtils';
-import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
 import { Card, CardContent, CardFooter, CardHeader } from '../../../components/ui/card';
 import { MoneyAmount } from '../../../components/MoneyIcon';
 import { useUserStore } from '../../../store';
@@ -35,7 +32,6 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
   costPerUse,
   onOpen,
 }) => {
-  const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);
   const rate = useUserStore((s) => s.moneyConversionRate);
 
   return (
@@ -107,20 +103,14 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
                   data-test-id={`item-price-${item.id}`}
                   className="text-slate-600 dark:text-slate-300"
                 >
-                  {item.isPresent === true ? (
-                    PRESENT_LABEL
-                  ) : (
-                    <MoneyAmount usd={item.purchasePrice || 0} rate={rate} />
-                  )}
+                  <MoneyAmount usd={item.purchasePrice || 0} rate={rate} />
                 </span>
-                {(!item.isPresent || annualUpkeep > 0) && (
-                  <span
-                    data-test-id={`item-monthly-cost-${item.id}`}
-                    className="text-slate-600 dark:text-slate-300"
-                  >
-                    <MoneyAmount usd={monthlyOwnershipCost} rate={rate} suffix="/mo" />
-                  </span>
-                )}
+                <span
+                  data-test-id={`item-monthly-cost-${item.id}`}
+                  className="text-slate-600 dark:text-slate-300"
+                >
+                  <MoneyAmount usd={monthlyOwnershipCost} rate={rate} suffix="/mo" />
+                </span>
                 <span
                   data-test-id={`item-cost-per-use-${item.id}`}
                   className="text-slate-600 dark:text-slate-300"
@@ -133,7 +123,6 @@ const HomeItemCard: React.FC<HomeItemCardProps> = ({
           <CardFooter>
             {/*Status Icons*/}
             <div data-test-id={`status-icons`}>
-              {item.isPresent && <PresentBadge testId={`item-present-badge-${item.id}`} />}
               {item.isContainer && <ContainerBadge testId={`item-container-badge-${item.id}`} />}
             </div>
           </CardFooter>

@@ -28,8 +28,6 @@ import { routes } from '../../routes';
 
 type SectionId = 'basic' | 'cost' | 'physical';
 
-const ITEM_DETAIL_PRESENT_PRICE_LABEL = '🎁 Present';
-
 const PageBlock: React.FC<{ alt?: boolean; testId?: string; children: React.ReactNode }> = ({
   alt,
   testId,
@@ -241,13 +239,7 @@ const ItemDetail: React.FC = () => {
             <div className="flex flex-wrap gap-x-8 gap-y-5">
               <Field
                 label="Estimated Price"
-                value={
-                  item.isPresent === true ? (
-                    ITEM_DETAIL_PRESENT_PRICE_LABEL
-                  ) : (
-                    <MoneyAmount usd={item.purchasePrice || 0} rate={rate} />
-                  )
-                }
+                value={<MoneyAmount usd={item.purchasePrice || 0} rate={rate} />}
                 testId="item-detail-price"
                 capitalize={false}
               />

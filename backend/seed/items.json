@@ -15,7 +15,6 @@
     "annualUsageFrequency": 1,
     "storedIn": "",
     "isContainer": true,
-    "isPresent": false,
     "category": "furniture",
     "weight": 68,
     "volumeEstimate": {
@@ -40,7 +39,6 @@
     "annualUsageFrequency": 1,
     "storedIn": "",
     "isContainer": true,
-    "isPresent": false,
     "category": "furniture",
     "weight": 3.2,
     "volumeEstimate": {
@@ -65,7 +63,6 @@
     "annualUsageFrequency": 1,
     "storedIn": "",
     "isContainer": true,
-    "isPresent": false,
     "category": "furniture",
     "weight": 11,
     "volumeEstimate": {
@@ -90,7 +87,6 @@
     "annualUsageFrequency": 91.31,
     "storedIn": "",
     "isContainer": true,
-    "isPresent": false,
     "category": "storage",
     "weight": 1.6,
     "volumeEstimate": {
@@ -115,7 +111,6 @@
     "annualUsageFrequency": 2,
     "storedIn": "",
     "isContainer": true,
-    "isPresent": false,
     "category": "storage",
     "weight": 0.4,
     "volumeEstimate": {
@@ -140,7 +135,6 @@
     "annualUsageFrequency": 60.88,
     "storedIn": "",
     "isContainer": true,
-    "isPresent": false,
     "category": "tools",
     "weight": 2.1,
     "volumeEstimate": {
@@ -165,7 +159,6 @@
     "annualUsageFrequency": 91.31,
     "storedIn": "5eed0000-0000-4000-8000-000000000001",
     "isContainer": true,
-    "isPresent": false,
     "category": "bags",
     "weight": 3.4,
     "volumeEstimate": {
@@ -190,7 +183,6 @@
     "annualUsageFrequency": 7,
     "storedIn": "5eed0000-0000-4000-8000-000000000001",
     "isContainer": false,
-    "isPresent": false,
     "category": "clothing",
     "weight": 1.1,
     "volumeEstimate": {
@@ -215,7 +207,6 @@
     "annualUsageFrequency": 7,
     "storedIn": "5eed0000-0000-4000-8000-000000000001",
     "isContainer": false,
-    "isPresent": false,
     "category": "clothing",
     "weight": 0.8,
     "volumeEstimate": {
@@ -240,7 +231,6 @@
     "annualUsageFrequency": 14,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "clothing",
     "weight": 0.4,
     "volumeEstimate": {
@@ -265,7 +255,6 @@
     "annualUsageFrequency": 182.63,
     "storedIn": "5eed0000-0000-4000-8000-000000000001",
     "isContainer": false,
-    "isPresent": false,
     "category": "clothing",
     "weight": 0.9,
     "volumeEstimate": {
@@ -290,7 +279,6 @@
     "annualUsageFrequency": 7,
     "storedIn": "5eed0000-0000-4000-8000-000000000001",
     "isContainer": false,
-    "isPresent": true,
     "category": "clothing",
     "weight": 0.8,
     "volumeEstimate": {
@@ -315,7 +303,6 @@
     "annualUsageFrequency": 7,
     "storedIn": "5eed0000-0000-4000-8000-000000000001",
     "isContainer": false,
-    "isPresent": false,
     "category": "clothing",
     "weight": 0.18,
     "volumeEstimate": {
@@ -340,7 +327,6 @@
     "annualUsageFrequency": 14,
     "storedIn": "5eed0000-0000-4000-8000-000000000001",
     "isContainer": false,
-    "isPresent": false,
     "category": "clothing",
     "weight": 0.16,
     "volumeEstimate": {
@@ -365,7 +351,6 @@
     "annualUsageFrequency": 14,
     "storedIn": "5eed0000-0000-4000-8000-000000000001",
     "isContainer": false,
-    "isPresent": false,
     "category": "clothing",
     "weight": 0.25,
     "volumeEstimate": {
@@ -390,7 +375,6 @@
     "annualUsageFrequency": 3.5,
     "storedIn": "5eed0000-0000-4000-8000-000000000001",
     "isContainer": false,
-    "isPresent": false,
     "category": "clothing",
     "weight": 0.7,
     "volumeEstimate": {
@@ -415,7 +399,6 @@
     "annualUsageFrequency": 14,
     "storedIn": "5eed0000-0000-4000-8000-000000000001",
     "isContainer": false,
-    "isPresent": false,
     "category": "clothing",
     "weight": 0.6,
     "volumeEstimate": {
@@ -440,7 +423,6 @@
     "annualUsageFrequency": 7,
     "storedIn": "5eed0000-0000-4000-8000-000000000001",
     "isContainer": false,
-    "isPresent": false,
     "category": "clothing",
     "weight": 0.55,
     "volumeEstimate": {
@@ -465,7 +447,6 @@
     "annualUsageFrequency": 3.5,
     "storedIn": "5eed0000-0000-4000-8000-000000000002",
     "isContainer": false,
-    "isPresent": false,
     "category": "footwear",
     "weight": 0.9,
     "volumeEstimate": {
@@ -490,7 +471,6 @@
     "annualUsageFrequency": 3.5,
     "storedIn": "5eed0000-0000-4000-8000-000000000002",
     "isContainer": false,
-    "isPresent": false,
     "category": "footwear",
     "weight": 1.3,
     "volumeEstimate": {
@@ -515,7 +495,6 @@
     "annualUsageFrequency": 30.44,
     "storedIn": "5eed0000-0000-4000-8000-000000000002",
     "isContainer": false,
-    "isPresent": false,
     "category": "footwear",
     "weight": 1.8,
     "volumeEstimate": {
@@ -540,7 +519,6 @@
     "annualUsageFrequency": 14,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "accessories",
     "weight": 0.5,
     "volumeEstimate": {
@@ -565,7 +543,6 @@
     "annualUsageFrequency": 1,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "accessories",
     "weight": 0.12,
     "volumeEstimate": {
@@ -590,7 +567,6 @@
     "annualUsageFrequency": 7,
     "storedIn": "5eed0000-0000-4000-8000-000000000004",
     "isContainer": false,
-    "isPresent": false,
     "category": "accessories",
     "weight": 0.1,
     "volumeEstimate": {
@@ -615,7 +591,6 @@
     "annualUsageFrequency": 7,
     "storedIn": "5eed0000-0000-4000-8000-000000000004",
     "isContainer": false,
-    "isPresent": false,
     "category": "accessories",
     "weight": 0.12,
     "volumeEstimate": {
@@ -640,7 +615,6 @@
     "annualUsageFrequency": 14,
     "storedIn": "5eed0000-0000-4000-8000-000000000004",
     "isContainer": false,
-    "isPresent": true,
     "category": "accessories",
     "weight": 0.2,
     "volumeEstimate": {
@@ -665,7 +639,6 @@
     "annualUsageFrequency": 2,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "bags",
     "weight": 0.9,
     "volumeEstimate": {
@@ -690,7 +663,6 @@
     "annualUsageFrequency": 2,
     "storedIn": "5eed0000-0000-4000-8000-000000000003",
     "isContainer": false,
-    "isPresent": true,
     "category": "electronics",
     "weight": 0.2,
     "volumeEstimate": {
@@ -715,7 +687,6 @@
     "annualUsageFrequency": 1,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "electronics",
     "weight": 1.24,
     "volumeEstimate": {
@@ -740,7 +711,6 @@
     "annualUsageFrequency": 2,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "electronics",
     "weight": 0.32,
     "volumeEstimate": {
@@ -765,7 +735,6 @@
     "annualUsageFrequency": 60.88,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "electronics",
     "weight": 0.95,
     "volumeEstimate": {
@@ -790,7 +759,6 @@
     "annualUsageFrequency": 1,
     "storedIn": "5eed0000-0000-4000-8000-000000000005",
     "isContainer": false,
-    "isPresent": false,
     "category": "cable",
     "weight": 0.03,
     "volumeEstimate": {
@@ -815,7 +783,6 @@
     "annualUsageFrequency": 7,
     "storedIn": "5eed0000-0000-4000-8000-000000000005",
     "isContainer": false,
-    "isPresent": false,
     "category": "cable",
     "weight": 0.06,
     "volumeEstimate": {
@@ -840,7 +807,6 @@
     "annualUsageFrequency": 91.31,
     "storedIn": "5eed0000-0000-4000-8000-000000000007",
     "isContainer": false,
-    "isPresent": false,
     "category": "cable",
     "weight": 0.15,
     "volumeEstimate": {
@@ -865,7 +831,6 @@
     "annualUsageFrequency": 0,
     "storedIn": "5eed0000-0000-4000-8000-000000000005",
     "isContainer": false,
-    "isPresent": false,
     "category": "cable",
     "weight": 0.1,
     "volumeEstimate": {
@@ -890,7 +855,6 @@
     "annualUsageFrequency": 487,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "care",
     "weight": 0.35,
     "volumeEstimate": {
@@ -915,7 +879,6 @@
     "annualUsageFrequency": 0,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": true,
     "category": "care",
     "weight": 0.25,
     "volumeEstimate": {
@@ -940,7 +903,6 @@
     "annualUsageFrequency": 7,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "cleaning",
     "weight": 6.5,
     "volumeEstimate": {
@@ -965,7 +927,6 @@
     "annualUsageFrequency": 30.44,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "hobbies",
     "weight": 2.3,
     "volumeEstimate": {
@@ -990,7 +951,6 @@
     "annualUsageFrequency": 91.31,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": true,
     "category": "hobbies",
     "weight": 1.2,
     "volumeEstimate": {
@@ -1015,7 +975,6 @@
     "annualUsageFrequency": 1,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "home",
     "weight": 4.5,
     "volumeEstimate": {
@@ -1040,7 +999,6 @@
     "annualUsageFrequency": 14,
     "storedIn": "5eed0000-0000-4000-8000-000000000004",
     "isContainer": false,
-    "isPresent": false,
     "category": "home",
     "weight": 0.2,
     "volumeEstimate": {
@@ -1065,7 +1023,6 @@
     "annualUsageFrequency": 0.25,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "kitchen",
     "weight": 1.1,
     "volumeEstimate": {
@@ -1090,7 +1047,6 @@
     "annualUsageFrequency": 2,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "kitchen",
     "weight": 1,
     "volumeEstimate": {
@@ -1115,7 +1071,6 @@
     "annualUsageFrequency": 0,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": true,
     "category": "kitchen",
     "weight": 4.2,
     "volumeEstimate": {
@@ -1140,7 +1095,6 @@
     "annualUsageFrequency": 3.5,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "mobility",
     "weight": 13.5,
     "volumeEstimate": {
@@ -1165,7 +1119,6 @@
     "annualUsageFrequency": 3.5,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "mobility",
     "weight": 0.35,
     "volumeEstimate": {
@@ -1190,7 +1143,6 @@
     "annualUsageFrequency": 487,
     "storedIn": "5eed0000-0000-4000-8000-000000000003",
     "isContainer": false,
-    "isPresent": false,
     "category": "paper",
     "weight": 0.6,
     "volumeEstimate": {
@@ -1215,7 +1167,6 @@
     "annualUsageFrequency": 91.31,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "pets",
     "weight": 1.8,
     "volumeEstimate": {
@@ -1240,7 +1191,6 @@
     "annualUsageFrequency": 0,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "sports",
     "weight": 0.9,
     "volumeEstimate": {
@@ -1265,7 +1215,6 @@
     "annualUsageFrequency": 182.63,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "sports",
     "weight": 2.1,
     "volumeEstimate": {
@@ -1290,7 +1239,6 @@
     "annualUsageFrequency": 2,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "sports",
     "weight": 0.4,
     "volumeEstimate": {
@@ -1315,7 +1263,6 @@
     "annualUsageFrequency": 7,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "textiles",
     "weight": 1,
     "volumeEstimate": {
@@ -1340,7 +1287,6 @@
     "annualUsageFrequency": 91.31,
     "storedIn": "5eed0000-0000-4000-8000-000000000006",
     "isContainer": false,
-    "isPresent": false,
     "category": "tools",
     "weight": 1.5,
     "volumeEstimate": {
@@ -1365,7 +1311,6 @@
     "annualUsageFrequency": 60.88,
     "storedIn": "5eed0000-0000-4000-8000-000000000006",
     "isContainer": false,
-    "isPresent": false,
     "category": "tools",
     "weight": 0.6,
     "volumeEstimate": {
@@ -1390,7 +1335,6 @@
     "annualUsageFrequency": 487,
     "storedIn": "5eed0000-0000-4000-8000-000000000005",
     "isContainer": false,
-    "isPresent": false,
     "category": "other",
     "weight": 0.04,
     "volumeEstimate": {

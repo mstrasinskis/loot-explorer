@@ -68,14 +68,8 @@ def normalize_purchase_date_input(value: object) -> PurchaseDateInput:
     return _option(value, PURCHASE_DATE_INPUTS, LEGACY_PURCHASE_DATE_INPUT)
 
 
-def normalize_item_is_present(value: object) -> bool:
-    return value is True
-
-
-def normalize_item_purchase_price(purchase_price: object, is_present: bool) -> float:
-    """A present costs nothing, and a price is never negative."""
-    if is_present:
-        return 0.0
+def normalize_item_purchase_price(purchase_price: object) -> float:
+    """A price is never negative."""
     price = _finite_number(purchase_price)
     return max(0.0, price) if price is not None else 0.0
 
@@ -148,7 +142,6 @@ def normalize_item(item: JsonObject, now_ms: float) -> JsonObject:
     Keys it does not know pass through, and the legacy isDead field is dropped. It leaves size,
     purchaseDate and creationTime as they are.
     """
-    is_present = normalize_item_is_present(item.get("isPresent"))
     last_edited_time = _finite_number(item.get("lastEditedTime"))
     if last_edited_time is None:
         creation_time = _finite_number(item.get("creationTime"))
@@ -157,10 +150,9 @@ def normalize_item(item: JsonObject, now_ms: float) -> JsonObject:
     weight = js_number(item.get("weight"))
 
     return {key: value for key, value in item.items() if key != "isDead"} | {
-        "isPresent": is_present,
         "lastEditedTime": last_edited_time,
         "purchaseDateInput": normalize_purchase_date_input(item.get("purchaseDateInput")),
-        "purchasePrice": normalize_item_purchase_price(item.get("purchasePrice"), is_present),
+        "purchasePrice": normalize_item_purchase_price(item.get("purchasePrice")),
         "annualUpkeep": normalize_annual_upkeep(item.get("annualUpkeep")),
         "annualUsageFrequency": normalize_annual_usage_frequency(item.get("annualUsageFrequency")),
         "storedIn": NO_STORED_IN_CONTAINER if stored_in == item.get("id") else stored_in,

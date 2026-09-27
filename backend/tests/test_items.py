@@ -76,8 +76,7 @@ async def test_put_normalizes_the_item_as_the_frontend_did(api: httpx.AsyncClien
         item_id,
         ITEM
         | {
-            "isPresent": True,
-            "purchasePrice": 12,
+            "purchasePrice": -12,
             "annualUpkeep": 2.5,
             "annualUsageFrequency": 7.004,
             "storedIn": f"  {container_id}\n",
@@ -87,7 +86,7 @@ async def test_put_normalizes_the_item_as_the_frontend_did(api: httpx.AsyncClien
 
     assert response.status_code == 201
     item = response.json()
-    # A present costs nothing.
+    # A price is never negative.
     assert item["purchasePrice"] == 0
     # Math.round() rounds halves up.
     assert item["annualUpkeep"] == 3
@@ -206,7 +205,7 @@ INVALID_ITEMS: dict[str, dict[str, Any]] = {
     "null_text": ITEM | {"description": None},
     "text_as_number": ITEM | {"weight": "0.3"},
     "boolean_as_number": ITEM | {"purchasePrice": True},
-    "number_as_boolean": ITEM | {"isPresent": 1},
+    "number_as_boolean": ITEM | {"isContainer": 1},
     "fraction_as_integer": ITEM | {"purchaseDate": 1.5},
     "unsafe_integer": ITEM | {"purchaseDate": 2**53},
     "not_a_number": ITEM | {"weight": math.nan},

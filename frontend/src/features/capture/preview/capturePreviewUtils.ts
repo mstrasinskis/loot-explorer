@@ -164,7 +164,6 @@ export const buildPendingItems = async (
         annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
         storedIn: NO_STORED_IN_CONTAINER,
         isContainer: false,
-        isPresent: false,
         ignored: false,
       };
     }),

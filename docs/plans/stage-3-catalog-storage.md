@@ -124,7 +124,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
 | `purchase_price`, `annual_upkeep`, `annual_usage_frequency`, `weight` | `double precision` | |
 | `volume_estimate` | `jsonb` | |
 | `stored_in` | `text` | `''` means no container. No foreign key, as today. |
-| `is_container`, `is_present` | `boolean` | |
+| `is_container` | `boolean` | |
 | `thumbnail` | `bytea` | JPEG, nullable |
 | `photo_file`, `photo_type` | `text` | the photo's file name and MIME type, nullable |
 
@@ -177,7 +177,6 @@ Times in the API are Unix milliseconds, as in the frontend today.
     "annualUsageFrequency": 7,
     "storedIn": "",
     "isContainer": false,
-    "isPresent": false,
     "category": "bags",
     "weight": 0.3,
     "volumeEstimate": {
@@ -189,7 +188,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
   }
   ```
 
-- **`ItemInput`** is `Item` without `id`, `creationTime`, `lastEditedTime` and `thumbnail`. *(The `detected` snapshot of the recognized values, which `Item` carried and `ItemInput` took optionally, was removed on 2026-09-27: nothing read it. The `orientation` went the same day: nothing showed it. So did the seasonal `usageFrequencyInput`: the cost model reads only `annualUsageFrequency`, and the months were editor state.)*
+- **`ItemInput`** is `Item` without `id`, `creationTime`, `lastEditedTime` and `thumbnail`. *(The `detected` snapshot of the recognized values, which `Item` carried and `ItemInput` took optionally, was removed on 2026-09-27: nothing read it. The `orientation` went the same day: nothing showed it. So did the seasonal `usageFrequencyInput`: the cost model reads only `annualUsageFrequency`, and the months were editor state. The `isPresent` flag went too: a present is an item with a price of 0.)*
   - **Create:** the server sets both times.
   - **Replace:** the server keeps `creationTime` and sets `lastEditedTime`.
   - **Validation** returns 400 `invalid_request` for unknown fields, wrong types, unknown enum values, NaN or infinite numbers, and strings over the safety limits. It also rejects integers that a JavaScript number cannot hold exactly, and text that Postgres cannot store: NUL characters and unpaired surrogates.
@@ -197,7 +196,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
     - `category`, `size` and `compressibility` use the enums that `openapi.json` already publishes for recognition. `color` and `material` stay free strings, as in `db.ts`.
     - The safety limits sit far above what the form produces: 200 characters for `name`, 2,000 for `description`, 20,000 for `longDescription`, 100 for `color`, `material` and `storedIn`, and at most 50 tags of 100 characters each.
     - Recognition clips its text to the same limits, so a recognized item always fits them. The item API takes the shared ones from `app/recognition/constants.py`.
-  - **Normalization:** values of the right type go through the ported `normalizeItem()` (3a.6). A present's price becomes 0, `annualUsageFrequency` snaps to an option, and `storedIn` never points to the item itself.
+  - **Normalization:** values of the right type go through the ported `normalizeItem()` (3a.6). A negative price becomes 0, `annualUsageFrequency` snaps to an option, and `storedIn` never points to the item itself.
 - **Errors:** two new codes, `unauthorized` (401) and `not_found` (404). Step 4 first moves the error model out of `app/recognition/` into `app/errors.py`, without changing `openapi.json`.
 - **Adding an item field** now also touches the backend: the ORM model and an Alembic migration, the API schema, the normalizer and its golden cases, and `npm run api:types`. `backend/AGENTS.md` gets that checklist, and the frontend checklist points to it.
 
@@ -221,7 +220,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
   - The script stays after 3a, because the frontend keeps normalizing on read. A change to a normalizer on either side regenerates the fixtures and updates the other side in the same commit.
 - **The cases cover:**
   - unknown enum values
-  - a present's price, and negative prices
+  - negative prices
   - rounding of `annualUpkeep`, including halves
   - usage frequencies within 0.01 of an option and just outside it
   - incomplete volume estimates, and confidence outside 0–1
@@ -259,7 +258,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
   - every category at least once
   - containers, and items stored in them
   - near-duplicates, such as two black T-shirts, for the Stage 4 duplicate check
-  - presents, unknown purchase dates, and never-used items
+  - unknown purchase dates and never-used items
 - **`backend/seed/photos/<id>.jpg`:** a few photos, cropped from the synthetic eval photos in `backend/evals/recognition/images/`.
 - **`uv run python -m app.seed`** creates a new account, loads the seed through the same service functions as the API, and prints the token to stdout once. It never logs the token.
 - A test loads the seed into the test database.

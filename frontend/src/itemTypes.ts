@@ -24,7 +24,6 @@ export interface Item {
   storedIn: string;
   // Marks this item as a selectable storage location for other items.
   isContainer: boolean;
-  isPresent: boolean;
   category: ItemCategory;
   weight: number;
   volumeEstimate: ItemVolumeEstimate;

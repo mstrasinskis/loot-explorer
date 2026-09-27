@@ -16,7 +16,6 @@ import AnnualUsageFrequencyField from '../AnnualUsageFrequencyField';
 import PriceModeControl from '../PriceModeControl';
 
 export type CostUsageDraft = {
-  isPresent: boolean;
   purchasePrice: string;
   annualUpkeep: string;
   annualUsageFrequency: AnnualUsageFrequency;
@@ -27,7 +26,6 @@ export type CostUsageDraft = {
 export const buildCostUsageDraft = (item: Item): CostUsageDraft => {
   const isUnknown = item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE;
   return {
-    isPresent: item.isPresent === true,
     purchasePrice: item.purchasePrice.toString(),
     annualUpkeep: item.annualUpkeep.toString(),
     annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
@@ -42,15 +40,9 @@ export const costUsageDraftToUpdates = (
   draft: CostUsageDraft,
 ): Pick<
   Item,
-  | 'isPresent'
-  | 'purchasePrice'
-  | 'annualUpkeep'
-  | 'annualUsageFrequency'
-  | 'purchaseDate'
-  | 'purchaseDateInput'
+  'purchasePrice' | 'annualUpkeep' | 'annualUsageFrequency' | 'purchaseDate' | 'purchaseDateInput'
 > => ({
-  isPresent: draft.isPresent,
-  purchasePrice: draft.isPresent ? 0 : parseFloat(draft.purchasePrice) || 0,
+  purchasePrice: parseFloat(draft.purchasePrice) || 0,
   annualUpkeep: normalizeAnnualUpkeep(Number(draft.annualUpkeep)),
   annualUsageFrequency: normalizeAnnualUsageFrequency(draft.annualUsageFrequency),
   purchaseDate:
@@ -74,10 +66,8 @@ const CostUsageSectionFormFields: React.FC<CostUsageSectionFormFieldsProps> = ({
   return (
     <div className={className ?? 'flex flex-col gap-6'}>
       <PriceModeControl
-        isPresent={draft.isPresent}
         purchasePrice={draft.purchasePrice}
         annualUpkeep={draft.annualUpkeep}
-        onIsPresent={(isPresent) => onChange({ ...draft, isPresent })}
         onPurchasePrice={(purchasePrice) => onChange({ ...draft, purchasePrice })}
         onAnnualUpkeep={(annualUpkeep) => onChange({ ...draft, annualUpkeep })}
         priceTestId="item-cost-edit-price-input"

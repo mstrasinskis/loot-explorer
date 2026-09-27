@@ -15,7 +15,6 @@ CASES = GOLDEN["cases"]
 FUNCTIONS: dict[str, Callable[..., object]] = {
     "normalizeItemCategory": normalization.normalize_item_category,
     "normalizePurchaseDateInput": normalization.normalize_purchase_date_input,
-    "normalizeItemIsPresent": normalization.normalize_item_is_present,
     "normalizeItemPurchasePrice": normalization.normalize_item_purchase_price,
     "normalizeAnnualUpkeep": normalization.normalize_annual_upkeep,
     "normalizeAnnualUsageFrequency": normalization.normalize_annual_usage_frequency,

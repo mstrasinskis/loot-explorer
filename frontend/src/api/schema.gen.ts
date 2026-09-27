@@ -461,8 +461,6 @@ export interface components {
             id: string;
             /** Iscontainer */
             isContainer: boolean;
-            /** Ispresent */
-            isPresent: boolean;
             /**
              * Lasteditedtime
              * @description Unix milliseconds, set by the server
@@ -486,7 +484,7 @@ export interface components {
             purchaseDateInput: "unknown" | "date" | "owned-for";
             /**
              * Purchaseprice
-             * @description US dollars. A present's price becomes 0.
+             * @description US dollars. A negative price becomes 0.
              */
             purchasePrice: number;
             /**
@@ -539,8 +537,6 @@ export interface components {
             description: string;
             /** Iscontainer */
             isContainer: boolean;
-            /** Ispresent */
-            isPresent: boolean;
             /** Longdescription */
             longDescription: string | null;
             /** Material */
@@ -559,7 +555,7 @@ export interface components {
             purchaseDateInput: "unknown" | "date" | "owned-for";
             /**
              * Purchaseprice
-             * @description US dollars. A present's price becomes 0.
+             * @description US dollars. A negative price becomes 0.
              */
             purchasePrice: number;
             /**

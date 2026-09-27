@@ -15,7 +15,6 @@ export interface PendingItem extends DetectedItem {
   annualUsageFrequency: AnnualUsageFrequency;
   storedIn: string;
   isContainer: boolean;
-  isPresent: boolean;
   ignored: boolean;
 }
 

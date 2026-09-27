@@ -560,10 +560,6 @@
             "title": "Iscontainer",
             "type": "boolean"
           },
-          "isPresent": {
-            "title": "Ispresent",
-            "type": "boolean"
-          },
           "lastEditedTime": {
             "description": "Unix milliseconds, set by the server",
             "title": "Lasteditedtime",
@@ -608,7 +604,7 @@
             "type": "string"
           },
           "purchasePrice": {
-            "description": "US dollars. A present's price becomes 0.",
+            "description": "US dollars. A negative price becomes 0.",
             "title": "Purchaseprice",
             "type": "number"
           },
@@ -674,7 +670,6 @@
           "annualUsageFrequency",
           "storedIn",
           "isContainer",
-          "isPresent",
           "category",
           "weight",
           "volumeEstimate",
@@ -740,10 +735,6 @@
             "title": "Iscontainer",
             "type": "boolean"
           },
-          "isPresent": {
-            "title": "Ispresent",
-            "type": "boolean"
-          },
           "longDescription": {
             "anyOf": [
               {
@@ -783,7 +774,7 @@
             "type": "string"
           },
           "purchasePrice": {
-            "description": "US dollars. A present's price becomes 0.",
+            "description": "US dollars. A negative price becomes 0.",
             "title": "Purchaseprice",
             "type": "number"
           },
@@ -837,7 +828,6 @@
           "annualUsageFrequency",
           "storedIn",
           "isContainer",
-          "isPresent",
           "category",
           "weight",
           "volumeEstimate"

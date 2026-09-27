@@ -15,7 +15,6 @@ export const basicSectionSchema = z.object({
 export type BasicSectionFormValues = z.infer<typeof basicSectionSchema>;
 
 export const costUsageSectionSchema = z.object({
-  isPresent: z.boolean(),
   purchasePrice: z.string(),
   annualUpkeep: z.string(),
   annualUsageFrequency: z.custom<AnnualUsageFrequency>(),

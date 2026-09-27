@@ -43,7 +43,6 @@ const baseItem = () => ({
   annualUsageFrequency: 7,
   storedIn: CONTAINER_ID,
   isContainer: false,
-  isPresent: false,
   category: 'bags',
   weight: 0.3,
   volumeEstimate: {
@@ -89,23 +88,15 @@ const buildCases = ({ categories, frequencies, compressibilities }) => {
   add('normalizePurchaseDateInput', 'null', null);
   add('normalizePurchaseDateInput', 'a number', 0);
 
-  add('normalizeItemIsPresent', 'true', true);
-  add('normalizeItemIsPresent', 'false', false);
-  add('normalizeItemIsPresent', 'the string true', 'true');
-  add('normalizeItemIsPresent', 'the number 1', 1);
-  add('normalizeItemIsPresent', 'null', null);
-
-  add('normalizeItemPurchasePrice', 'a price', 25, false);
-  add('normalizeItemPurchasePrice', 'a fractional price', 19.99, false);
-  add('normalizeItemPurchasePrice', 'a zero price', 0, false);
-  add('normalizeItemPurchasePrice', 'a negative price', -10, false);
-  add('normalizeItemPurchasePrice', 'a slightly negative price', -0.01, false);
-  add('normalizeItemPurchasePrice', 'a huge price', 1e21, false);
-  add('normalizeItemPurchasePrice', 'a present', 25, true);
-  add('normalizeItemPurchasePrice', 'a present with a negative price', -10, true);
-  add('normalizeItemPurchasePrice', 'a number string', '25', false);
-  add('normalizeItemPurchasePrice', 'a boolean', true, false);
-  add('normalizeItemPurchasePrice', 'null', null, false);
+  add('normalizeItemPurchasePrice', 'a price', 25);
+  add('normalizeItemPurchasePrice', 'a fractional price', 19.99);
+  add('normalizeItemPurchasePrice', 'a zero price', 0);
+  add('normalizeItemPurchasePrice', 'a negative price', -10);
+  add('normalizeItemPurchasePrice', 'a slightly negative price', -0.01);
+  add('normalizeItemPurchasePrice', 'a huge price', 1e21);
+  add('normalizeItemPurchasePrice', 'a number string', '25');
+  add('normalizeItemPurchasePrice', 'a boolean', true);
+  add('normalizeItemPurchasePrice', 'null', null);
 
   for (const upkeep of [0, 120, 120.4, 120.5, 121.5, 0.5, 2.5, 1.4999999999999998]) {
     add('normalizeAnnualUpkeep', `the upkeep ${upkeep}`, upkeep);
@@ -213,8 +204,6 @@ const buildCases = ({ categories, frequencies, compressibilities }) => {
 
   const itemCase = (name, item) => add('normalizeItem', name, item);
   itemCase('a complete item is unchanged', baseItem());
-  itemCase('a present gets a zero price', withItem({ isPresent: true }));
-  itemCase('isPresent is true only for the boolean true', withItem({ isPresent: 'true' }));
   itemCase('a negative price becomes zero', withItem({ purchasePrice: -10 }));
   itemCase('a fractional price is kept', withItem({ purchasePrice: 19.99 }));
   itemCase('annualUpkeep is rounded', withItem({ annualUpkeep: 12.5 }));
@@ -364,7 +353,6 @@ const main = async () => {
     const itemStore = await load('/src/itemStore.ts');
     const itemCategory = await load('/src/itemCategory.ts');
     const itemPurchaseDate = await load('/src/itemPurchaseDate.ts');
-    const itemPresent = await load('/src/itemPresent.ts');
     const itemCostUtils = await load('/src/utils/itemCostUtils.ts');
     const annualUsageFrequency = await load('/src/annualUsageFrequency.ts');
     const itemStorageLocation = await load('/src/itemStorageLocation.ts');
@@ -373,8 +361,7 @@ const main = async () => {
     const functions = {
       normalizeItemCategory: itemCategory.normalizeItemCategory,
       normalizePurchaseDateInput: itemPurchaseDate.normalizePurchaseDateInput,
-      normalizeItemIsPresent: itemPresent.normalizeItemIsPresent,
-      normalizeItemPurchasePrice: itemPresent.normalizeItemPurchasePrice,
+      normalizeItemPurchasePrice: itemCostUtils.normalizeItemPurchasePrice,
       normalizeAnnualUpkeep: itemCostUtils.normalizeAnnualUpkeep,
       normalizeAnnualUsageFrequency: annualUsageFrequency.normalizeAnnualUsageFrequency,
       normalizeStoredIn: itemStorageLocation.normalizeStoredIn,

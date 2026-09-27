@@ -10,7 +10,6 @@ import ItemSizeChip from '../../inventory/ItemSizeChip';
 import ItemCategoryChip from '../../inventory/ItemCategoryChip';
 import ItemTagChip from '../../inventory/ItemTagChip';
 import ItemWeightChip from '../../inventory/ItemWeightChip';
-import PresentBadge from '../../inventory/PresentBadge';
 import ItemAvatar from '../../inventory/ItemAvatar';
 import BasicSectionDialog from '../../inventory/sections/BasicSectionDialog';
 import PhysicalSectionDialog from '../../inventory/sections/PhysicalSectionDialog';
@@ -75,7 +74,6 @@ const pendingToItem = (pending: PendingItem): Item => ({
   annualUsageFrequency: pending.annualUsageFrequency,
   storedIn: pending.storedIn,
   isContainer: pending.isContainer,
-  isPresent: pending.isPresent,
   category: pending.category,
   weight: pending.weight,
   volumeEstimate: pending.volumeEstimate,
@@ -220,12 +218,6 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                   </div>
                 )}
               </button>
-              {item.isPresent && (
-                <PresentBadge
-                  testId={`capture-item-present-badge-${index + 1}`}
-                  className="left-1 top-1"
-                />
-              )}
             </div>
 
             {/* Sections */}
