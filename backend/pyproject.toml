@@ -8,6 +8,7 @@ dependencies = [
     "asyncpg>=0.31.0",
     "fastapi>=0.141.1",
     "httpx>=0.28.1",
+    "langchain>=1.4.2",
     "langchain-core>=1.6.5",
     "langchain-openrouter>=0.2.9",
     "langchain-postgres>=0.0.18",

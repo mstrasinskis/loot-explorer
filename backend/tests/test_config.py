@@ -84,6 +84,14 @@ def test_unknown_chat_model_is_rejected(make_settings: Callable[..., Settings]) 
         make_settings(chat_model="openai/not-a-model")
 
 
+@pytest.mark.parametrize("model", ["google/gemini-3.7-flash", "google/gemini-3.8-flash"])
+def test_the_other_chat_candidates_are_accepted(
+    make_settings: Callable[..., Settings], model: str
+) -> None:
+    # The Stage 5 real-model checks run with each candidate of D6 in docs/debt.md.
+    assert make_settings(chat_model=model).chat_model == model
+
+
 def test_unknown_embedding_model_is_rejected(make_settings: Callable[..., Settings]) -> None:
     with pytest.raises(ValidationError, match="must be a model listed"):
         make_settings(embedding_model="openai/not-a-model")
