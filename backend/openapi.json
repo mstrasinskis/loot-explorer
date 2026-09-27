@@ -225,14 +225,17 @@
         "additionalProperties": false,
         "properties": {
           "depth": {
+            "minimum": 0.0,
             "title": "Depth",
             "type": "number"
           },
           "height": {
+            "minimum": 0.0,
             "title": "Height",
             "type": "number"
           },
           "width": {
+            "minimum": 0.0,
             "title": "Width",
             "type": "number"
           }
@@ -424,12 +427,13 @@
         "description": "A saved item.",
         "properties": {
           "annualUpkeep": {
-            "description": "US dollars a year, rounded to a whole number",
+            "description": "US dollars a year",
+            "minimum": 0.0,
             "title": "Annualupkeep",
             "type": "number"
           },
           "annualUsageFrequency": {
-            "description": "Days between uses, snapped to one of the frontend's options. 0 means never.",
+            "description": "Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.",
             "title": "Annualusagefrequency",
             "type": "number"
           },
@@ -515,7 +519,8 @@
             "type": "string"
           },
           "purchasePrice": {
-            "description": "US dollars. A negative price becomes 0.",
+            "description": "US dollars",
+            "minimum": 0.0,
             "title": "Purchaseprice",
             "type": "number"
           },
@@ -531,8 +536,8 @@
             "type": "string"
           },
           "storedIn": {
-            "description": "The ID of the item that holds this one, or ''",
-            "maxLength": 100,
+            "description": "The ID of the item that holds this one, never the item's own, or ''",
+            "pattern": "^$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "title": "Storedin",
             "type": "string"
           },
@@ -562,6 +567,7 @@
           },
           "weight": {
             "description": "Kilograms",
+            "minimum": 0.0,
             "title": "Weight",
             "type": "number"
           }
@@ -596,12 +602,13 @@
         "description": "An item as a client saves it.",
         "properties": {
           "annualUpkeep": {
-            "description": "US dollars a year, rounded to a whole number",
+            "description": "US dollars a year",
+            "minimum": 0.0,
             "title": "Annualupkeep",
             "type": "number"
           },
           "annualUsageFrequency": {
-            "description": "Days between uses, snapped to one of the frontend's options. 0 means never.",
+            "description": "Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.",
             "title": "Annualusagefrequency",
             "type": "number"
           },
@@ -672,7 +679,8 @@
             "type": "string"
           },
           "purchasePrice": {
-            "description": "US dollars. A negative price becomes 0.",
+            "description": "US dollars",
+            "minimum": 0.0,
             "title": "Purchaseprice",
             "type": "number"
           },
@@ -688,8 +696,8 @@
             "type": "string"
           },
           "storedIn": {
-            "description": "The ID of the item that holds this one, or ''",
-            "maxLength": 100,
+            "description": "The ID of the item that holds this one, never the item's own, or ''",
+            "pattern": "^$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "title": "Storedin",
             "type": "string"
           },
@@ -707,6 +715,7 @@
           },
           "weight": {
             "description": "Kilograms",
+            "minimum": 0.0,
             "title": "Weight",
             "type": "number"
           }
@@ -990,6 +999,8 @@
           },
           "confidence": {
             "description": "From 0 to 1",
+            "maximum": 1.0,
+            "minimum": 0.0,
             "title": "Confidence",
             "type": "number"
           },
@@ -1502,7 +1513,7 @@
         "summary": "Read Item"
       },
       "put": {
-        "description": "Create or replace an item. The server sets the times and normalizes the fields.\n\nA replace keeps the creation time.",
+        "description": "Create or replace an item. The server sets the times.\n\nA replace keeps the creation time.",
         "operationId": "save_item",
         "parameters": [
           {

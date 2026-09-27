@@ -9,10 +9,6 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog import photos
-from app.catalog.normalization import (
-    NO_STORED_IN_CONTAINER,
-    normalize_item,
-)
 from app.catalog.schemas import ItemFields, ItemInput
 from app.models import Item
 from app.schemas import unix_ms
@@ -55,10 +51,8 @@ async def save_item(
     """
     now = unix_ms(datetime.now(UTC))
     fields = item.model_dump(mode="json")
-    fields |= {"id": str(item_id), "creationTime": now, "lastEditedTime": now}
-    normalized = normalize_item(fields, now)
     # The columns have the names of the API model's fields.
-    columns = {name: normalized[field.alias] for name, field in ItemFields.model_fields.items()}
+    columns = {name: fields[field.alias] for name, field in ItemFields.model_fields.items()}
 
     # Two requests that race to create one ID can both get 201. The upsert stores the right
     # row either way.
@@ -97,7 +91,7 @@ async def delete_item(
     await session.execute(
         update(Item)
         .where(Item.account_id == account_id, Item.stored_in == str(item_id))
-        .values(stored_in=NO_STORED_IN_CONTAINER)
+        .values(stored_in="")
     )
     photo_file = await session.scalar(
         delete(Item)

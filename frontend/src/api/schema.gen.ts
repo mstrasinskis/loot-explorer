@@ -119,7 +119,7 @@ export interface paths {
         get: operations["read_item"];
         /**
          * Save Item
-         * @description Create or replace an item. The server sets the times and normalizes the fields.
+         * @description Create or replace an item. The server sets the times.
          *
          *     A replace keeps the creation time.
          */
@@ -417,12 +417,12 @@ export interface components {
         Item: {
             /**
              * Annualupkeep
-             * @description US dollars a year, rounded to a whole number
+             * @description US dollars a year
              */
             annualUpkeep: number;
             /**
              * Annualusagefrequency
-             * @description Days between uses, snapped to one of the frontend's options. 0 means never.
+             * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
              */
             annualUsageFrequency: number;
             /**
@@ -467,7 +467,7 @@ export interface components {
             purchaseDateInput: "unknown" | "date" | "owned-for";
             /**
              * Purchaseprice
-             * @description US dollars. A negative price becomes 0.
+             * @description US dollars
              */
             purchasePrice: number;
             /**
@@ -477,7 +477,7 @@ export interface components {
             size: "XS" | "S" | "M" | "L" | "XL";
             /**
              * Storedin
-             * @description The ID of the item that holds this one, or ''
+             * @description The ID of the item that holds this one, never the item's own, or ''
              */
             storedIn: string;
             /** Tags */
@@ -501,12 +501,12 @@ export interface components {
         ItemInput: {
             /**
              * Annualupkeep
-             * @description US dollars a year, rounded to a whole number
+             * @description US dollars a year
              */
             annualUpkeep: number;
             /**
              * Annualusagefrequency
-             * @description Days between uses, snapped to one of the frontend's options. 0 means never.
+             * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
              */
             annualUsageFrequency: number;
             /**
@@ -536,7 +536,7 @@ export interface components {
             purchaseDateInput: "unknown" | "date" | "owned-for";
             /**
              * Purchaseprice
-             * @description US dollars. A negative price becomes 0.
+             * @description US dollars
              */
             purchasePrice: number;
             /**
@@ -546,7 +546,7 @@ export interface components {
             size: "XS" | "S" | "M" | "L" | "XL";
             /**
              * Storedin
-             * @description The ID of the item that holds this one, or ''
+             * @description The ID of the item that holds this one, never the item's own, or ''
              */
             storedIn: string;
             /** Tags */

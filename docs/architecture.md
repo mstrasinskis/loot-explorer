@@ -52,7 +52,7 @@ FastAPI app in backend/ ──► OpenRouter ──► the recognition and embed
 | Package | Responsibility |
 |---------|----------------|
 | `app/accounts/` | the token accounts |
-| `app/catalog/` | the item API, the item normalization and the photo files |
+| `app/catalog/` | the item API, its validation and the photo files |
 | `app/recognition/` | the recognition prompt, schema, call and validation |
 | `app/usage/` | the usage records and `GET /api/usage` |
 | `app/llm/` | the model catalog, and the chat and embedding clients |
@@ -78,7 +78,7 @@ On the frontend, each feature in `src/features/` has a public `index.ts`, the ca
 1. The frontend resizes the photo to at most 1,024 pixels, and re-encodes it through a canvas, which drops its EXIF data. It sends the result to `POST /api/recognize`.
 2. The backend checks the upload's size, and its type by its magic bytes. It sends the photo to the recognition model with the prompt and a strict JSON schema, then validates and normalizes the output and drops invalid items. It records the usage, and returns the items with their tokens and cost.
 3. The review crops each item from the original photo by its box. It sends the pending items to `POST /api/items/duplicates`, and warns about the stored items that each one may be ([Duplicate check](#duplicate-check)). The user edits, ignores or accepts each item.
-4. Each accepted item is saved with `PUT /api/items/{id}`, then its crop with `PUT /api/items/{id}/photo`. The server normalizes the item, stores the crop as a file and makes a 256-pixel thumbnail.
+4. Each accepted item is saved with `PUT /api/items/{id}`, then its crop with `PUT /api/items/{id}/photo`. The server validates the item, stores the crop as a file and makes a 256-pixel thumbnail.
 5. After the item commits, a background task embeds it ([Item embeddings](#item-embeddings)).
 
 ### Search

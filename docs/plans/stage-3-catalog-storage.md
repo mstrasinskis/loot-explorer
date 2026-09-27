@@ -195,9 +195,9 @@ Times in the API are Unix milliseconds, as in the frontend today.
     - `category`, `size` and `compressibility` use the enums that `openapi.json` already publishes for recognition. `color` and `material` stay free strings, as in `db.ts`.
     - The safety limits sit far above what the form produces: 200 characters for `name`, 2,000 for `description`, 100 for `color`, `material` and `storedIn`, and at most 50 tags of 100 characters each.
     - Recognition clips its text to the same limits, so a recognized item always fits them. The item API takes the shared ones from `app/recognition/constants.py`.
-  - **Normalization:** values of the right type go through the ported `normalizeItem()` (3a.6). A negative price becomes 0, `annualUsageFrequency` snaps to an option, and `storedIn` never points to the item itself.
+  - **Normalization:** values of the right type go through the ported `normalizeItem()` (3a.6). A negative price becomes 0, `annualUsageFrequency` snaps to an option, and `storedIn` never points to the item itself. *(Since 2026-09-27, the server validates instead: a negative price, upkeep, weight or dimension, a confidence outside 0–1, a usage frequency that is not one of the options, and a `storedIn` that is not an item ID or is the item's own get 400 `invalid_request`, each problem with a code of its own. The stored values are what the client sent, upkeep unrounded.)*
 - **Errors:** two new codes, `unauthorized` (401) and `not_found` (404). Step 4 first moves the error model out of `app/recognition/` into `app/errors.py`, without changing `openapi.json`.
-- **Adding an item field** now also touches the backend: the ORM model and an Alembic migration, the API schema, the normalizer and its golden cases, and `npm run api:types`. `backend/AGENTS.md` gets that checklist, and the frontend checklist points to it.
+- **Adding an item field** now also touches the backend: the ORM model and an Alembic migration, the API schema, the normalizer and its golden cases *(since 2026-09-27, the field's rules in the API schema instead)*, and `npm run api:types`. `backend/AGENTS.md` gets that checklist, and the frontend checklist points to it.
 
 ### 3a.5 Photos
 
@@ -210,6 +210,8 @@ Times in the API are Unix milliseconds, as in the frontend today.
 - Pillow and file access run in a worker thread, so they never block the event loop.
 
 ### 3a.6 Normalization parity
+
+*(On 2026-09-27, the port, its golden cases and the export script were removed: the server validates the item fields instead of normalizing them (3a.4), and the frontend trusts what the API returns, so neither side normalizes on read. The domain helpers stay only where a form parses its inputs.)*
 
 - The backend normalizes on write with a port of `normalizeItem()` from `frontend/src/itemStore.ts`, and of the domain normalizers it calls.
 - **Golden fixtures,** as in Stage 1:

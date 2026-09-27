@@ -1,4 +1,4 @@
-"""The item API: saving, reading and deleting items, validation, normalization, and isolation
+"""The item API: saving, reading and deleting items, validation, and isolation
 between accounts."""
 
 import math
@@ -68,37 +68,41 @@ async def test_put_replaces_an_item_but_keeps_its_creation_time(api: httpx.Async
     assert await list_items(api, token) == [replaced]
 
 
-async def test_put_normalizes_the_item_as_the_frontend_did(api: httpx.AsyncClient) -> None:
+async def test_put_stores_the_numbers_as_sent(api: httpx.AsyncClient) -> None:
     token = await create_account(api)
-    item_id = new_id()
-    container_id = new_id()
+    numbers = {
+        "purchasePrice": 12.99,
+        "annualUpkeep": 2.5,
+        "annualUsageFrequency": 182.63,
+        "weight": 0.35,
+        "storedIn": new_id(),
+    }
 
-    response = await put_item(
-        api,
-        token,
-        item_id,
-        ITEM
-        | {
-            "purchasePrice": -12,
-            "annualUpkeep": 2.5,
-            "annualUsageFrequency": 7.004,
-            "storedIn": f"  {container_id}\n",
-            "volumeEstimate": ITEM["volumeEstimate"] | {"confidence": 1.5},
-        },
-    )
+    response = await put_item(api, token, new_id(), ITEM | numbers)
 
     assert response.status_code == 201
-    item = response.json()
-    # A price is never negative.
-    assert item["purchasePrice"] == 0
-    # Math.round() rounds halves up.
-    assert item["annualUpkeep"] == 3
-    assert item["annualUsageFrequency"] == 7
-    assert item["storedIn"] == container_id
-    assert item["volumeEstimate"]["confidence"] == 0.5
-    # An item cannot hold itself.
-    replaced = await put_item(api, token, item_id, ITEM | {"storedIn": item_id})
-    assert replaced.json()["storedIn"] == ""
+    assert {key: response.json()[key] for key in numbers} == numbers
+
+
+async def test_an_item_cannot_hold_itself(api: httpx.AsyncClient) -> None:
+    token = await create_account(api)
+    item_id = new_id()
+
+    response = await put_item(api, token, item_id, ITEM | {"storedIn": item_id})
+
+    assert response.status_code == 400
+    assert response.json()["error"] == {
+        "code": "invalid_request",
+        "message": "body.storedIn: An item cannot hold itself",
+        "details": [
+            {
+                "field": "body.storedIn",
+                "code": "stored_in_self",
+                "message": "An item cannot hold itself",
+            }
+        ],
+    }
+    assert await list_items(api, token) == []
 
 
 async def test_list_is_ordered_by_id(api: httpx.AsyncClient) -> None:
@@ -189,7 +193,6 @@ async def test_put_accepts_values_at_the_limits(api: httpx.AsyncClient) -> None:
         "description": "d" * 2_000,
         "color": "c" * 100,
         "material": "m" * 100,
-        "storedIn": "s" * 100,
         "tags": ["t" * 100] * 50,
         "purchaseDate": 2**53 - 1,
     }
@@ -245,12 +248,41 @@ INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
     ),
     "long_color": (ITEM | {"color": "c" * 101}, "body.color", "string_too_long"),
     "long_material": (ITEM | {"material": "m" * 101}, "body.material", "string_too_long"),
-    "long_stored_in": (ITEM | {"storedIn": "s" * 101}, "body.storedIn", "string_too_long"),
     "too_many_tags": (ITEM | {"tags": ["tag"] * 51}, "body.tags", "too_long"),
     "long_tag": (ITEM | {"tags": ["t" * 101]}, "body.tags.0", "string_too_long"),
     # Postgres cannot store either, and JSON can escape both.
     "nul": (ITEM | {"name": "Tote\x00bag"}, "body.name", "nul_character"),
     "unpaired_surrogate": (ITEM | {"tags": ["tote \ud83d"]}, "body.tags.0", "unpaired_surrogate"),
+    # Until 2026-09-27, the server normalized these as the frontend once did.
+    "negative_price": (ITEM | {"purchasePrice": -12}, "body.purchasePrice", "greater_than_equal"),
+    "negative_upkeep": (ITEM | {"annualUpkeep": -1}, "body.annualUpkeep", "greater_than_equal"),
+    "unknown_usage_frequency": (
+        ITEM | {"annualUsageFrequency": 7.004},
+        "body.annualUsageFrequency",
+        "unknown_usage_frequency",
+    ),
+    "negative_weight": (ITEM | {"weight": -0.3}, "body.weight", "greater_than_equal"),
+    "negative_dimension": (
+        ITEM
+        | {"volumeEstimate": VOLUME | {"dimensionsCm": VOLUME["dimensionsCm"] | {"depth": -2}}},
+        "body.volumeEstimate.dimensionsCm.depth",
+        "greater_than_equal",
+    ),
+    "confidence_over_one": (
+        ITEM | {"volumeEstimate": VOLUME | {"confidence": 1.5}},
+        "body.volumeEstimate.confidence",
+        "less_than_equal",
+    ),
+    "stored_in_with_spaces": (
+        ITEM | {"storedIn": f"  {new_id()}\n"},
+        "body.storedIn",
+        "string_pattern_mismatch",
+    ),
+    "stored_in_not_an_id": (
+        ITEM | {"storedIn": "toolbox"},
+        "body.storedIn",
+        "string_pattern_mismatch",
+    ),
 }
 
 

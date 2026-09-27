@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from app.catalog.normalization import normalize_item
+from app.catalog.schemas import ItemInput
 from app.recognition.constants import (
     CATEGORIES,
     COLORS,
@@ -19,7 +19,6 @@ from app.uploads import detect_image_type
 SEED_DIR = Path(__file__).parent.parent / "seed"
 ITEMS: list[dict[str, Any]] = json.loads((SEED_DIR / "items.json").read_text(encoding="utf-8"))
 ITEMS_BY_ID = {item["id"]: item for item in ITEMS}
-NOW_MS = 1790208000000  # 2026-09-24T00:00:00Z
 
 
 def test_ids_run_in_order_from_the_first() -> None:
@@ -29,10 +28,9 @@ def test_ids_run_in_order_from_the_first() -> None:
 
 
 @pytest.mark.parametrize("item", ITEMS, ids=[item["name"] for item in ITEMS])
-def test_normalization_keeps_the_item(item: dict[str, Any]) -> None:
-    """The server normalizes every write, so a seed item must already be in normal form."""
-    stored = {**item, "creationTime": NOW_MS, "lastEditedTime": NOW_MS}
-    assert normalize_item(stored, NOW_MS) == stored
+def test_each_item_is_a_valid_input(item: dict[str, Any]) -> None:
+    """The seed loads through the item API's validation, as a client's item would."""
+    ItemInput.model_validate({key: value for key, value in item.items() if key != "id"})
 
 
 @pytest.mark.parametrize("item", ITEMS, ids=[item["name"] for item in ITEMS])

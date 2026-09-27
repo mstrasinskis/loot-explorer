@@ -9,7 +9,7 @@ from app.catalog.schemas import Item, ItemInput, ItemListResponse
 from app.config import Settings
 from app.db import SessionDep, SessionmakerDep
 from app.dependencies import CurrentAccount, require_client_header
-from app.errors import ApiError, error_responses
+from app.errors import ApiError, FieldError, error_responses
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.search.index import embed_item
 from app.uploads import ImageUpload, read_image
@@ -66,10 +66,17 @@ async def save_item(
     session: SessionDep,
     open_session: SessionmakerDep,
 ) -> Item:
-    """Create or replace an item. The server sets the times and normalizes the fields.
+    """Create or replace an item. The server sets the times.
 
     A replace keeps the creation time.
     """
+    if item.stored_in == str(id):
+        message = "An item cannot hold itself"
+        raise ApiError(
+            "invalid_request",
+            f"body.storedIn: {message}",
+            details=[FieldError(field="body.storedIn", code="stored_in_self", message=message)],
+        )
     embeddings: OpenRouterEmbeddings = request.app.state.embeddings
     stored, created, text = await service.save_item(session, account.id, id, item, embeddings.model)
     # After the response, so that a slow or failed embedding never holds up the save

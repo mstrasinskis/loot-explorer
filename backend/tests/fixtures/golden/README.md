@@ -16,11 +16,10 @@ The parity tests compare the Python port against these outputs of the TypeScript
 | `model_catalog.json` | The default model, and whether each model in `aiModels.ts` accepts `temperature` |
 | `validation_cases.json` | `parseRecognitionResponse()` run on crafted model outputs |
 | `service_cases.json` | `analyzeImage()` run on canned OpenRouter responses, with the expected backend response |
-| `normalization_cases.json` | The item normalizers run on crafted values |
 
 ## Recognition fixtures
 
-The TypeScript recognition code wrote every file except `normalization_cases.json` on 2026-09-24, before [Stage 1](../../../../docs/plans/stage-1-backend-recognition.md) moved recognition to the backend.
+The TypeScript recognition code wrote every file on 2026-09-24, before [Stage 1](../../../../docs/plans/stage-1-backend-recognition.md) moved recognition to the backend.
 
 - The code ran as the app ran it, with `@openrouter/sdk` 1.3.20. A stub `fetch` captured each request and returned a canned response.
 - `frontend/scripts/exportRecognitionGolden.mjs` generated the files, and commit 86c7086 added both. Step 10 of Stage 1 deleted the script together with the TypeScript code, so the TypeScript outputs can be regenerated only from a checkout of that commit.
@@ -67,23 +66,3 @@ The TypeScript code threw user-facing messages. The backend returns codes, and t
 - **Timeouts and the checks before the request,** such as a missing key, a malformed data URL or an oversized image. The backend has its own checks for these.
 - **The `user-agent` and `cookie` headers.** The SDK sent them only in Node, never in a browser.
 - **The SDK's own response validation.** It rejects a 200 body without a `system_fingerprint` key. The canned bodies always include one, and the backend does not check it.
-
-## `normalization_cases.json`
-
-`frontend/scripts/exportNormalizationGolden.mjs` writes this file. It runs the normalizers in `frontend/src/itemStore.ts` and the domain files through Vite's SSR loader, as the app runs them. The script stays, because the frontend keeps normalizing on read: a change to a normalizer on either side regenerates the file, and updates the other side in the same commit.
-
-```bash
-node scripts/exportNormalizationGolden.mjs   # in frontend/
-```
-
-- `now`: what the script's stubbed `Date.now()` returned. `normalizeItem()` falls back to it for `lastEditedTime`.
-- `cases`: each case has
-  - `function`: the TypeScript function. `normalizeItem` is `normalizeItemForRead()`, which only calls it.
-  - `name`: unique within the function
-  - `args`: the arguments, only JSON values, because nothing else can reach the API
-  - `expected`: the return value after `JSON.stringify()`. A key whose value was `undefined` is therefore absent.
-
-The cases pin some behavior that is easy to get wrong:
-
-- Values that are 0.01 from a usage frequency option in decimal fall on either side of the epsilon in floating point: 7.01 and 182.64 snap to an option, and 0.26 does not.
-- `normalizeItem()` keeps keys it does not know. It leaves `size`, `purchaseDate` and `creationTime` as they are.

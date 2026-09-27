@@ -1,4 +1,3 @@
-import type { AnnualUsageFrequency } from './annualUsageFrequency';
 import type { ItemSize } from './itemSize';
 import type { PurchaseDateInput } from './itemPurchaseDate';
 import type { ItemCategory } from './itemCategory';
@@ -18,7 +17,8 @@ export interface Item {
   purchaseDateInput: PurchaseDateInput;
   purchasePrice: number;
   annualUpkeep: number;
-  annualUsageFrequency: AnnualUsageFrequency;
+  // Days between uses, one of ANNUAL_USAGE_FREQUENCY_OPTIONS. 0 means never.
+  annualUsageFrequency: number;
   // References another item marked as a container. Empty string means no known storage location.
   storedIn: string;
   // Marks this item as a selectable storage location for other items.

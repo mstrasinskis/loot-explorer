@@ -44,12 +44,12 @@ class StrictApiModel(ApiModel):
 
 
 class DimensionsCm(StrictApiModel):
-    width: float
-    height: float
-    depth: float
+    width: float = Field(ge=0)
+    height: float = Field(ge=0)
+    depth: float = Field(ge=0)
 
 
 class VolumeEstimate(StrictApiModel):
     dimensions_cm: DimensionsCm
     compressibility: Compressibility
-    confidence: float = Field(description="From 0 to 1")
+    confidence: float = Field(ge=0, le=1, description="From 0 to 1")

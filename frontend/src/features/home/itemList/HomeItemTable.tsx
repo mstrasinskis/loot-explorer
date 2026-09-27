@@ -3,7 +3,6 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Copy, Check } from 'lucide-react';
 import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency';
 import type { Item } from '../../../itemTypes';
 import { formatVolumeDimensions, hasVolumeDimensions } from '../../../itemVolumeEstimate';
-import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
 import { formatUsdAsMoney } from '../../../utils/moneyUtils';
 import ItemAvatar from '../../inventory/ItemAvatar';
 import ItemCategoryChip from '../../inventory/ItemCategoryChip';
@@ -193,7 +192,7 @@ const HomeItemTable: React.FC<HomeItemTableProps> = ({ items, costPerUseById, on
       </TableHeader>
       <TableBody>
         {sortedItems.map((item) => {
-          const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);
+          const annualUpkeep = item.annualUpkeep;
           const priceLabel = formatUsdAsMoney(item.purchasePrice || 0, rate);
           const upkeepLabel =
             annualUpkeep > 0 ? `(upkeep ${formatUsdAsMoney(annualUpkeep, rate)}/yr)` : null;
