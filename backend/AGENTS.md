@@ -77,14 +77,16 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `template.py`: `render()`, the text that an item's embedding is made from, with its `TEMPLATE_VERSION`, and `text_hash()`
   - `index.py`: the embedding entries. `delete_stale_entry()` serves the save, `embed_item()` is its background task, and `embed_account()` embeds an account for the backfill and the seed. Every writer compares the text hashes under a row lock before its upsert, so an entry never holds a vector of old text.
   - `backfill.py`: the command `uv run python -m app.search.backfill`
-  - `catalog.py`: `search_catalog()`, the search itself: the account's items nearest to a query's embedding, at most ten. It has no endpoint: the Stage 5 assistant will call it as a tool, and the eval calls it.
+  - `catalog.py`: `search_catalog()`, the search itself: the account's items nearest to a query's embedding, at most ten. It has no endpoint: the assistant's `search_catalog` tool calls it, and the eval calls it.
   - `duplicates.py`: `find_duplicates()`, the stored items that unsaved ones may be. It embeds the unsaved items in one request, and `find_candidates()` compares each with the account's entries by cosine similarity. The eval calls `find_candidates()` for the similarities.
   - `schemas.py` and `router.py`: `POST /api/items/duplicates`. The route records the usage after its queries, because a record that fails leaves the session unusable.
 - `app/knowledge/`: the knowledge base, from Stage 4, on langchain-postgres's `PGVectorStore`.
   - `chunking.py`: `chunk_library()`, the chunks of the library in `knowledge/`. Each chunk's content starts with its title, section path and tags. `CHUNK_SETTING` is the one that the Stage 4 eval kept, and `CHUNKER_REVISION` changes with the content's format.
   - `store.py`: `open_store()`, the store over `knowledge_chunks` on the app's engine, and `hybrid_search_config()`. Each write of the store commits on a connection of its own.
   - `ingest.py`: the command `uv run python -m app.knowledge.ingest`. It embeds the chunks that the table lacks, then deletes the ones that no document produces. `chunk_id()` derives an ID from the embedding model, the chunker version, the document path and the content, so the table needs no model or hash column.
-  - `search.py`: `search_knowledge()`, which embeds the question, and `search_by_vector()`, which passes the store a config of its own. `asimilarity_search()` would keep the first question's full-text query for every later search. The eval embeds each question once, then calls `search_by_vector()`, and `to_result()` on the results of its vector-only search.
+  - `search.py`: `search_knowledge()`, which embeds the question, and `search_by_vector()`, which passes the store a config of its own. `asimilarity_search()` would keep the first question's full-text query for every later search. The eval embeds each question once, then calls `search_by_vector()`, and `to_result()` on the results of its vector-only search. The assistant's `search_knowledge_base` tool calls `search_by_vector()` too.
+- `app/assistant/`: the assistant chat, from Stage 5.
+  - `tools.py`: `build_tools()`, the four tools as closures over a `ToolContext`: the account, the app's session factory, the embeddings client, the knowledge-base store and the request's `Trace`. Each tool opens a session of its own, only reads, and returns JSON text, or `{"error": …}` when it fails, so the model never mistakes a failure for data. The trace holds each call, the items and chunks that the tools returned, which the grounding check needs, and what the provider billed, which the route records after the run. The docstrings are the descriptions that the model reads.
 - `migrations/`: the Alembic migrations. `env.py` takes the URL from `Settings`, or the connection that the tests pass. `alembic.ini` runs Ruff on each new migration.
 - `compose.yaml`: the local database, with the pinned image that the tests start too.
 - `tests/conftest.py`: the fixtures, including `make_settings` and `client`. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
@@ -110,6 +112,8 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/test_knowledge_ingest.py`: the ingestion: what it embeds, adds and deletes, a new setting or model, the libraries it refuses, a failed request, and what it prints.
 - `tests/test_knowledge_search.py`: the knowledge-base search: its results and usage, each question's own full-text query, and the vector channel.
 - `tests/knowledge.py`: the fixture library, `ingest_library()`, and `embed_with_fake_vectors()`, which answers with `DeterministicFakeEmbedding`'s vector for each text.
+- `tests/test_assistant_tools.py`: the assistant's tools on the seed catalog and the fixture library: the eval's listing cases as `list_catalog` checks, the filter rules and the cap, the seed's statistics, the error results, the trace, and the account's items only.
+- `tests/assistant.py`: the seed catalog in an account, a tool context on the test database, and the fixture library in the store.
 - `tests/fixtures/knowledge/`: the fixture library, two short documents.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/items.py`: `ITEM`, a valid item body, and helpers for the item requests.

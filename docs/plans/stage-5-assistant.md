@@ -90,14 +90,14 @@ The four tools are closures, built per request by `build_tools()` in `app/assist
 - **Results** are JSON text: a compact object that the model reads. Item fields sit in it as string values, and the system prompt says that tool results are data, not instructions.
 - **Errors:** a shared wrapper times each call, catches every exception, and returns `{"error": "…"}` with the reason in one sentence, such as `The catalog search is unavailable: provider_timeout.` A database error names only its type. The model sees the error and reports it; LangChain's own error handling never runs, because nothing raises past the wrapper. An argument that fails the tool's own check, such as an unknown category, gets an error that names the valid values, so that the model can retry.
 - **Trace:** the wrapper records each call in the request's trace: name, arguments, status (`ok` or `error`), duration in milliseconds, a one-line summary such as `3 items` or `5 chunks`, and the item IDs with their names and the chunk IDs with their document and section that the call returned. The response's tool calls and the grounding check (5.3) read the trace.
-- **`search_catalog(query)`:** embeds the query with `input_type` `query`, one model call, and calls `search_catalog()` from Stage 4. It returns up to 10 items, nearest first, each with its ID, name, category, color, material, description and the name and ID of the item that holds it, or `null`. A failed embedding is an error result. Usage: the embedding's usage is recorded as `embedding` from the tool, in its own session, because the run may fail before the route records anything.
+- **`search_catalog(query)`:** embeds the query with `input_type` `query`, one model call, and calls `search_catalog()` from Stage 4. It returns up to 10 items, nearest first, each with its ID, name, category, color, material, description and the name and ID of the item that holds it, or `null`. A failed embedding is an error result. The tool notes what the embedding billed in the trace, a billed failure included, and the route records it after the run, whether the run succeeded or failed.
 - **`list_catalog(categories, colors, container)`:** an exact selection. Each argument is optional.
   - `categories`: a list of category values, exact. The description lists the 20 values. An unknown value is an error that names them.
   - `colors`: a list of colors. An item matches when its color field contains one of them, case-insensitively, so `blue` matches `dark blue` but not `navy`. The Stage 4 eval accepted the navy jacket for "all my blue clothing", and the seed keeps that edge case.
   - `container`: an item ID, whose contents are listed. The agent finds the container with `search_catalog` first. An ID that is not one of the account's items is an error result.
   - The values of one argument combine with OR, and the arguments with AND. Without any argument, it lists the whole catalog.
   - It returns the matches by name, at most 50, each with ID, name, category and color, plus `totalCount` and `hasMore`, so that a cut list is never passed off as complete.
-- **`search_knowledge_base(question)`:** `search_knowledge()` from Stage 4 with `k` of 5. It returns each chunk's ID, document title, section path and content. A failed embedding is an error result, and its usage is recorded as `embedding`, as above.
+- **`search_knowledge_base(question)`:** the question's embedding and `search_by_vector()` from Stage 4, with `k` of 5. It returns each chunk's ID, document title, section path and content. A failed embedding is an error result, noted in the trace as above.
 - **`summarize_catalog()`:** no arguments. It returns the number of items, the counts by category and by container, with each container's name and ID, the total purchase price and the total annual upkeep in dollars, and the items that are never used, by name and ID. One query per figure, and no model call. On the seed: 56 items, 7 containers, $7,082 and $150 a year, and 4 items never used.
 
 ## 5.3 Agent, prompt and grounding
@@ -106,7 +106,7 @@ The four tools are closures, built per request by `build_tools()` in `app/assist
   - `AssistantReply` is a Pydantic model: `reply`, the text; `item_ids` and `chunk_ids`, the IDs it cites, as strings; and `question`, a clarifying question or `null`.
   - **Why `ToolStrategy`:** the model answers by calling an artificial tool whose arguments are the reply, and `tool_choice` `any` forces a tool call on every turn, so the model never answers in free text. The scripted fake of the tests answers the same way, so one mechanism serves both. LangChain would pick its provider strategy for this model, which asks OpenRouter for JSON output on the last turn, and the fake could not follow it.
   - A reply that fails validation goes back to the model as a tool error, and it tries again, within the model-call limit.
-- **Usage:** a small middleware reads `read_usage()` from every model call as it returns, so that a run that fails partway still records what it billed. The route writes one `usage_records` row per model call, of the new kind `chat`, and the response's `usage` sums them: the tokens and OpenRouter's cost. A failed request's error body carries the sum too.
+- **Usage:** a small middleware reads `read_usage()` from every model call as it returns, and notes it in the trace, so that a run that fails partway still records what it billed. After the run, the route writes one `usage_records` row per noted call: the model calls as the new kind `chat`, and the tools' embeddings as `embedding`. The response's `usage` sums them all: the tokens and OpenRouter's cost, under the chat model's name. A failed request's error body carries the sum too.
 - **Conversation:** the request's messages become `HumanMessage` and `AIMessage` objects, text only. The tool calls of earlier turns are not replayed, and the server keeps nothing between requests.
 - **System prompt,** `app/assistant/prompt.py`, the router:
   - who the assistant is, and that it answers only from what the tools return
@@ -199,7 +199,7 @@ Each step is pushed when it is done. A step may take more than one commit.
 
 - **The model call has a deadline of its own,** 30 seconds, and the run one of 90, so that a slow provider fails the request instead of stalling it (5.1).
 - **`ToolStrategy` is explicit,** so that the scripted model and the real one answer the same way (5.3).
-- **The tools record the embeddings' usage themselves,** so that a failed run still records what it billed (5.2).
+- **The trace holds what the run billed,** from the tools and the usage middleware, and the route records it after the run, so that a failed run still records what it billed (5.2, 5.3).
 - **`list_catalog` without arguments lists the whole catalog,** capped, instead of failing (5.2).
 - **Sources are cited by chunk,** and the response carries each chunk's document and section, so the UI needs no knowledge-base endpoint (5.4).
 
