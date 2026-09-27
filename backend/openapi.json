@@ -786,40 +786,6 @@
         "title": "RecognizeResponse",
         "type": "object"
       },
-      "SearchRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "query": {
-            "description": "What to look for, in the user's words. Not blank.",
-            "maxLength": 500,
-            "title": "Query",
-            "type": "string"
-          }
-        },
-        "required": [
-          "query"
-        ],
-        "title": "SearchRequest",
-        "type": "object"
-      },
-      "SearchResponse": {
-        "properties": {
-          "itemIds": {
-            "description": "The matching items, best first, at most 10: those with every word of the query, and those nearest to it in meaning, fused.",
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Itemids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "itemIds"
-        ],
-        "title": "SearchResponse",
-        "type": "object"
-      },
       "UnsavedItem": {
         "additionalProperties": false,
         "description": "The embedding template's fields of an item that is not saved yet, with the types and\nlimits of the item API.",
@@ -1980,90 +1946,6 @@
           }
         ],
         "summary": "Recognize"
-      }
-    },
-    "/api/search": {
-      "post": {
-        "description": "Search the account's items.\n\nThe query's embedding ranks the items by meaning, beside their words. A failed embedding\nrequest does not fail the search, which then ranks by the words alone. An embedding request\nthat the provider billed counts in `GET /api/usage`.",
-        "operationId": "search_items",
-        "parameters": [
-          {
-            "description": "Must be `saccus`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `saccus`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SearchRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SearchResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "Search Items"
       }
     },
     "/api/usage": {

@@ -1,19 +1,10 @@
 import type { Item } from '../../../itemTypes';
-import type { PurchaseDateInput } from '../../../itemPurchaseDate';
 import type { DetectedItem } from '../services/recognitionApi';
-import type { ItemSize } from '../../inventory/itemFormSchema';
 
-export interface PendingItem extends DetectedItem {
-  id: string;
-  description: string;
-  size: ItemSize;
+/** A recognized item under review: its fields, its box in the photo, and its cropped photo. */
+export interface PendingItem extends Omit<Item, 'creationTime' | 'lastEditedTime' | 'thumbnail'> {
+  box_2d: DetectedItem['box_2d'];
   croppedPhoto: string;
-  purchaseDate: number;
-  purchaseDateInput: PurchaseDateInput;
-  annualUpkeep: number;
-  annualUsageFrequency: number;
-  storedIn: string;
-  isContainer: boolean;
   ignored: boolean;
 }
 

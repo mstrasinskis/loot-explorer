@@ -1,12 +1,12 @@
 # Stage 3 — Accounts and catalog storage on the server
 
-**Status:** 3a Done, 3b Proposal · **Depends on:** Stage 1; D3 (3b) in the [roadmap](../roadmap.md) · **Decisions:** [ADR-0006](../adr/0006-token-accounts.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0008](../adr/0008-server-catalog.md)
+**Status:** 3a Done, 3b Proposal · **Depends on:** Stage 1 · **Decisions:** [ADR-0006](../adr/0006-token-accounts.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0008](../adr/0008-server-catalog.md)
 
 ## Goal
 
 Move the catalog to the server, so that search (Stage 4) and the assistant (Stage 5) can use it. Each catalog belongs to an anonymous token account.
 
-There are no users or stored catalogs yet, so nothing is migrated from browsers. The stage has two parts. 3a builds accounts, the storage and the API against seed data. 3b adds backups, account management and the protections a non-local deployment needs.
+There are no users or stored catalogs yet, so nothing is migrated from browsers. The stage has two parts. 3a builds accounts, the storage and the API against seed data. 3b adds account deletion and a daily limit per account.
 
 ## 3a — Accounts, item model, CRUD API, seed data
 
@@ -66,7 +66,7 @@ The frontend needs no new packages. Async tests use the pytest plugin that ships
   - `uv run alembic upgrade head` applies the migrations. The app never migrates on startup.
   - *(On 2026-09-27, the migrations of Stages 3 and 4 were squashed into one, `Create the schema`. No database held data yet, and one file now shows the whole schema.)*
   - 3a creates relational tables only. Stage 4 adds the `vector` extension and the embeddings table.
-- **Backups until 3b:** `pg_dump` plus a copy of `PHOTO_DIR`, both taken while the backend is stopped, so that they match. The backend README gives the commands for both, and for restoring into a fresh database.
+- **Backups until 3b:** `pg_dump` plus a copy of `PHOTO_DIR`, both taken while the backend is stopped, so that they match. The backend README gives the commands for both, and for restoring into a fresh database. *(Since 2026-09-27, when the export and import left 3b, this is the backup, full stop.)*
 - **Tests:**
   - A session-scoped fixture starts the image named in `compose.yaml` with testcontainers, so tests and development always use the same image. It runs the migrations once.
   - The container starts only when a test needs the database. The recognition and parity tests still run without Docker.
@@ -129,7 +129,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
 | `photo_file`, `photo_type` | `text` | the photo's file name and MIME type, nullable |
 
 - The text fields are plain columns, so Stage 4 can add a generated `tsvector` column over them.
-- Item IDs are unique within an account, not globally. A 3b backup can then be restored into a new account while the old account still exists.
+- Item IDs are unique within an account, not globally. A 3b backup can then be restored into a new account while the old account still exists. *(The export and import left 3b on 2026-09-27, and a dump restores into a fresh database. The uniqueness stays as it is.)*
 
 **`usage_records`**
 
@@ -279,7 +279,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
 - **Token storage:** `accountToken` in `useUserStore`, with a version bump from 9 to 10 and a migration.
 - **Settings:**
   - A new Account section shows the token, hidden, with show and copy buttons, plus the creation date and the item count. Sign out warns that the catalog cannot be reached without the token, then removes the token and clears the query cache.
-  - The Storage section is removed, with its IndexedDB export, import and usage figures. 3b brings export and import back through the API.
+  - The Storage section is removed, with its IndexedDB export, import and usage figures. 3b brings export and import back through the API. *(Not any more: the export and import left 3b on 2026-09-27.)*
   - The developer tool that clears all items is removed too. Deleting a whole catalog becomes 3b's account deletion.
   - AI statistics read `GET /api/usage`.
 - **Catalog switch,** in three steps:
@@ -348,7 +348,7 @@ Steps 8 to 12 change only the backend. Between steps 8 and 13, the branch's fron
 
 - The list returns every thumbnail inline. At 10–20 KB of base64 each, 500 items make a response of several megabytes. Pagination or a separate thumbnail endpoint can follow when a catalog grows that large.
 - An item and its photo are written by two requests. A new item is created before its photo, so a failed upload leaves it without the photo. A stored item gets its new photo first, so a failed item write leaves the new photo with the old fields. Either way the UI reports the error, and saving again repairs it.
-- A crash between a commit and a file deletion leaves an orphaned file, which can be a deleted item's photo. It stays on disk until the 3b sweep deletes it.
+- A crash between a commit and a file deletion leaves an orphaned file, which can be a deleted item's photo. It stays on disk until the 3b sweep deletes it. *(The sweep left 3b on 2026-09-27. Such a file stays until the operator deletes it by hand.)*
 - Two devices that edit the same item overwrite each other. The last save wins, without a warning. A version check needs a way to show the conflict in the UI, and the [backlog](../backlog.md#edit-conflicts-between-devices) holds it.
 - The API checks `storedIn` only against the item's own ID, as the frontend does. It can name a missing item or an item that is not a container, and two containers can name each other.
 - Recognition passes NUL characters and unpaired surrogates in the model output through, and the item API rejects them. Such an item cannot be saved until the user edits the text. Dropping them in recognition would be a deliberate parity change.
@@ -363,33 +363,15 @@ Done on 2026-09-25, in the commit sequence above.
   - After each write, the photo files matched the records. No request URL and no line of the backend log held a token.
 - **A fresh clone:** its `backend/` passed `uv sync`, `uv run ruff check`, `uv run ruff format --check` and `uv run pytest` without a `.env`.
 
-## 3b — Backup, account management, limits
+## 3b — Backup, account deletion, a daily limit
 
-- **Backup (export and import):** with no local catalogs to migrate, import exists only to restore backups. It stays for two reasons:
-  - The export is the only recovery for a lost token ([ADR-0006](../adr/0006-token-accounts.md)).
-  - It gives users a copy of their data (D3).
+*(Narrowed on 2026-09-27. Until then, 3b was to add export and import through the API with a byte-for-byte round trip, token rotation, a sweep of orphaned photos, and the limits of a public service: account creation per IP address, an invite code, storage quotas per account, a daily spending budget, and 429 for each. The course requires no deployment, and [debt.md](../debt.md) allows none before D3, so all of that served a deployment that this project does not plan. What stays is what the author's own machine needs, and the one limit that the course's optional rate-limiting task asks for.)*
 
-  The endpoints:
-  - `GET /api/export` returns the account's catalog, photos included, in the existing gzip JSON format (`schemaVersion: 2`). It never includes the token.
-  - `POST /api/import` restores a file into the current account. It is idempotent by item ID and reports how many items were created, updated and skipped. An item that already matches the file is skipped, so a repeated import changes nothing, not even the `lastEditedTime` that `PUT` would move.
-  - Settings → Storage offers export and import again, now through the API.
-  - Items and photos must survive a round trip byte for byte.
-- **Account management:**
-  - **Token rotation:** `POST /api/accounts/me/token` issues a new token, and the old one stops working at once. Rotation is the answer to a leaked token.
-  - **Account deletion:** `DELETE /api/accounts/me` deletes the account, its items and photos. From Stage 4 on, it also deletes the account's search index entries.
-- **Orphaned photos:** a sweep command deletes the photo files that no row names. It skips files younger than an hour, because an upload writes its file before the commit.
-- **Lost tokens:** there is no recovery for now, and the UI and the docs must say so.
-  - A lost token means lost access.
-  - The backup is the JSON export: create a new account and import the file.
-  - The operator can reissue a token with an admin CLI. This works only for an account the operator can identify, because nobody can prove that they own an anonymous account.
-- **Limits,** a release blocker in [debt.md](../debt.md):
-  - account creation per IP address per hour
-  - outside local development, an invite code, set by the operator, to sign up
-  - upload size, and items and photo storage per account
-  - recognition requests per account per day
-  - a daily spending budget for the server-owned OpenRouter key. The usage records cannot enforce it alone: a request that times out after the provider billed it leaves no record, and concurrent requests pass a check together. The hard cap is a credit limit on the key itself, set in OpenRouter, and the records drive the limits per account.
-  - exceeded limits return 429
-- **Privacy (D3):** write the ADR before any non-local deployment. The data is pseudonymous rather than anonymous ([ADR-0006](../adr/0006-token-accounts.md)). D3 is a release blocker in [debt.md](../debt.md).
+- **Backup:** `pg_dump` plus a copy of `PHOTO_DIR`, both taken while the backend is stopped, as the backend README has described since 3a. There is no export or import through the API. A dump restores the whole database into a fresh one, accounts included, so the same token opens the restored catalog.
+- **Account deletion:** `DELETE /api/accounts/me` deletes the account with its items, photos, embedding entries and usage records. Settings offers it next to sign-out, behind a confirmation that names the item count. Since 3a removed the clear-items tool, this is the only way to empty a catalog, and it is the answer to "how deletion works" in D3.
+- **Lost tokens:** there is no recovery. A lost token means a lost catalog, and the UI says so when it creates the account ([ADR-0006](../adr/0006-token-accounts.md)). The server stores only the token's hash, so not even the operator can read a token back.
+- **A daily limit:** each account may make a set number of requests that call a model per day: recognition, the embeddings of saved items, the duplicate check and, from Stage 5, the assistant. The usage records of 3a count them, and the number is a setting. A request over the limit returns 429 with an error code of its own, which the frontend explains. This is the course's optional rate limiting ([course.md](../course.md)). The hard cap on spending stays the key itself: its small prepaid balance, as Stage 1 decided. The records cannot cap spending alone: a request that times out after the provider billed it leaves no record, and concurrent requests pass the check together.
+- **Privacy (D3):** write the ADR before any deployment beyond the author's machine. The data is pseudonymous rather than anonymous ([ADR-0006](../adr/0006-token-accounts.md)). D3 blocks a deployment in [debt.md](../debt.md), and none is planned.
 
 ## Acceptance criteria
 
@@ -407,6 +389,6 @@ Done on 2026-09-25, in the commit sequence above.
 
 ### 3b
 
-- An export restores into a new account with all records and photos, while the old account still exists. Repeating the import changes nothing.
-- A rotated token stops working immediately. A deleted account leaves no records or files behind.
-- The retention, backup and lost-token behavior is documented, and tested where it can be.
+- A deleted account leaves no records or files behind, and its token stops working at once.
+- The day's limit returns 429 once it is reached, and the next day starts a new count. A test shows both.
+- The backup and the lost-token behavior are documented.

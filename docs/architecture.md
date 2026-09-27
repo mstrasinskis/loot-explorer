@@ -18,7 +18,7 @@ FastAPI app in backend/ ──► OpenRouter ──► the recognition and embed
 
 | Component | Role |
 |-----------|------|
-| **Frontend** | A React SPA. It prepares photos, and shows the capture review, the item list with its search bar, the item pages and the settings. TanStack Query caches the catalog in memory, and `localStorage` keeps only the token and the settings. |
+| **Frontend** | A React SPA. It prepares photos, and shows the capture review, the item list, the item pages and the settings. TanStack Query caches the catalog in memory, and `localStorage` keeps only the token and the settings. |
 | **Backend** | A FastAPI app. It authenticates each request, stores the catalog and its photos, makes every model call, and records what each call billed. It binds to `127.0.0.1`. |
 | **Database** | Postgres 18 with pgvector, in Docker. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). |
 | **Photo files** | One photo per item, in `PHOTO_DIR`: the crop that the review confirmed, or a photo that replaced it. The original photos are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
@@ -40,7 +40,7 @@ FastAPI app in backend/ ──► OpenRouter ──► the recognition and embed
 | Table | Holds |
 |-------|-------|
 | `accounts` | the SHA-256 hash of each account's token, never the token itself |
-| `items` | the catalog, one row per item, with its thumbnail and `search_tsv`, a generated full-text column |
+| `items` | the catalog, one row per item, with its thumbnail |
 | `item_embeddings` | one vector per item, with the model, the template version and the hash of the embedded text |
 | `knowledge_chunks` | the knowledge base's chunks, shared by all accounts |
 | `usage_records` | one row per model call that the provider billed, with its tokens and cost |
@@ -83,11 +83,8 @@ On the frontend, each feature in `src/features/` has a public `index.ts`, the ca
 
 ### Search
 
-1. The search bar sends the query to `POST /api/search` on submit, not while the user types. `POST` keeps the query out of URLs, and so out of the access log.
-2. The backend embeds the query, one model call.
-3. `search_catalog()` searches the account's items by the query's words and its embedding ([Catalog search](#catalog-search)).
-4. The backend records the usage of the call, and returns the item IDs in rank order.
-5. The frontend shows the items from its cache in that order, with their count. The query lives in the history entry's state, never in the URL, so Back from an item brings the results back.
+- `search_catalog()` finds the account's items nearest to a query's embedding ([Catalog search](#catalog-search)). It has no endpoint: the Stage 5 assistant will call it as a tool, and its chat replaces the search bar ([Stage 5](plans/stage-5-assistant.md)).
+- Until 2026-09-27, the item list had a search bar. It sent the query to `POST /api/search`, which embedded it, one model call, searched, recorded the usage and returned the item IDs in rank order.
 
 In the eval run of 2026-09-25, a search took 0.26 seconds at the median and 0.33 at most. Until 2026-09-27, a chat model analyzed the query first, which made a search two model calls and 1.25 seconds at the median ([Stage 4](plans/stage-4-search.md), sections 4.4 and 4.9).
 
@@ -106,20 +103,8 @@ In the eval run of 2026-09-25, a search took 0.26 seconds at the median and 0.33
 
 ## Catalog search
 
-### Channels
-
-Both channels take the raw query, and each is filtered by the account.
-
-- **Full text:** `plainto_tsquery('english', …)` over the query, so that an item needs every word, apart from stop words. `ts_rank_cd()` over `items.search_tsv` ranks the top 20. The column weights the name highest, then the description and the tags, then the category, the color and the material.
-  - With only some of the words, the eval's rain query ranked a backpack and a tent above a trench coat, because their long descriptions share more of its words.
-  - With every word, it changes none of the eval's scores. It stays for exact words, which the eval's queries do not test, and for hybrid search, one of the course's hard optional tasks.
-- **Vector:** the cosine distance between the query's embedding and the item embeddings, top 20.
-
-### Ranking
-
-- Reciprocal Rank Fusion orders the items: the full-text and the vector ranking each add 1 / (60 + rank) to an item's score. Ties break by name.
-- A search returns at most 10 items.
-- The eval kept k at 60 and both depths at 20.
+- `search_catalog()` ranks the account's items by the cosine distance between the query's embedding and the item embeddings, and returns at most 10. Ties break by name.
+- It has one channel. Until 2026-09-27, a full-text channel ranked the items that had every word of the query beside it, over a generated `tsvector` column, and Reciprocal Rank Fusion merged the two rankings. The eval showed that the full text changed no score: an item rarely has every word of a raw query, and with only some of the words the channel ranked wrong items above the right ones. The knowledge base keeps its hybrid search ([Store and search](#store-and-search)).
 
 Until 2026-09-27, a chat model first analyzed the query into names, category and color filters, a container and a reference item, and the search applied them. The analysis left ([Stage 4](plans/stage-4-search.md), section 4.4): it was the slower and costlier of a search's two calls, a wrong filter hid items, and the Stage 5 assistant gets `list_catalog`, an exact selection, for the listing queries that the filters served ([Stage 5](plans/stage-5-assistant.md)).
 
@@ -204,7 +189,7 @@ Until 2026-09-27, a chat model first analyzed the query into names, category and
 - An error has the body `{"error": {"code", "message", "details"}, "usage"}`, and its code sets the HTTP status. `message` is for developers. The frontend picks the text that the user sees by the code, and never shows `message`.
 - Two kinds of error have other bodies. A routing error, such as a 404 for an unknown path, keeps FastAPI's `{"detail": …}`, and an unhandled error, such as a database failure, is a plain-text 500.
 - A call that the provider billed writes its usage record even when it fails, and a failed request's error body carries the usage.
-- Pydantic checks every JSON request body on the backend, strictly, so an unknown field fails too, and a failed check answers 400 `invalid_request`. Its `details` list every problem with the field and the code of the rule it broke: Pydantic's error type, such as `missing` or `string_too_long`, or the app's own for a rule of its own, such as `nul_character`. Zod checks the item page's edit forms on the frontend.
+- Pydantic checks every JSON request body on the backend, strictly, so an unknown field fails too, and a failed check answers 400 `invalid_request`. Its `details` list every problem with the field and the code of the rule it broke: Pydantic's error type, such as `missing` or `string_too_long`, or the app's own for a rule of its own, such as `nul_character`. The frontend's item editor has no schema of its own: it parses its inputs into values that the API accepts.
 - The backend retries no model call. The frontend's queries retry network errors and 5xx answers three times, and never a 4xx.
 
 ### Any request
@@ -230,16 +215,6 @@ Until 2026-09-27, a chat model first analyzed the query into names, category and
 | OpenRouter fails or does not answer in time, or no key is configured | 502 `provider_error`, 504 `provider_timeout`, 503 `not_configured` | "Photo analysis is unavailable right now. Try again later." |
 
 The capture screen shows these messages under "Photo analysis unavailable", with a "Retry analysis" and a "Use another photo" button. The frontend's own deadline, 75 seconds, is longer than the backend's, so the backend's 504 arrives first.
-
-### Search
-
-No provider failure fails a search.
-
-| Scenario | Backend | The user sees |
-|----------|---------|---------------|
-| The query's embedding fails | Full text alone, and `embedding_error` on the log line | Results by the query's words alone |
-| Nothing matches | 200 without IDs | "No items match your search." |
-| The search itself fails, such as on a database error | 500 | "Couldn't search the items.", with a Retry button |
 
 ### Duplicate check and embeddings
 
@@ -269,7 +244,7 @@ The search eval in `backend/evals/search/` measures the catalog search, the know
   - 29 duplicate pairs: objects in the two Stage 2 photos that the seed catalog holds too. One of them is uncertain, and stays out of the scores.
   - the captured items: a capture round recognizes both photos once, and each captured item that matches a golden label is checked against the seed. An item of a pair should find its seed item, and any other should find none.
 - **Configurations:**
-  - catalog: full text only, vector only, and both fused, which is the app's search
+  - catalog: the vector search. The run of 2026-09-25 also scored full text alone and both fused, which `search_catalog()` ran until 2026-09-27.
   - knowledge base: full text only, vector only and the store's hybrid search, at each chunk setting
   - duplicates: thresholds from 0.50 to 0.95, in steps of 0.05
 - **Metrics:**
@@ -294,11 +269,11 @@ Catalog search, recall@5 by query class, then MRR@10 over all queries, and the l
 | Both, fused | 100% | 88% | 100% | 92% | 95% | 0.83 | 25% |
 | Hybrid | 100% | 100% | 81% | 92% | 93% | 0.97 | 82% |
 
-The hybrid configuration was the search with the query analysis, which left on 2026-09-27. Since then, the fused configuration is the app's search, and the eval has no hybrid one.
+The hybrid configuration was the search with the query analysis, and the fused one the search with a full-text channel. Both left on 2026-09-27, and `search_catalog()` has been the vector configuration since.
 
 - **The hybrid search ranks best.** A listing query gets its matches with a recall of 100%, while vector alone returns 10 items for every query. For a similarity query, vector alone ranks the named item itself first, and the hybrid search leaves it out.
 - **Vector alone finds more descriptive items,** because the analysis set a wrong category for two of those queries: `sports` for "cycling gear" and `paper` for "something to read in bed".
-- **Full text alone** finds little, because an item rarely has every word of a raw query. Fused with the vector ranking, it changes no score.
+- **Full text alone** finds little, because an item rarely has every word of a raw query. Fused with the vector ranking, it changes no score, so the channel left.
 - **Latency:** the hybrid search takes 1.25 s at the median and 1.97 s at most, because it waits for the analysis. Vector alone takes 0.26 s.
 
 Knowledge base: at both chunk settings, full text alone finds an expected section among the first five for 45% of the questions. Vector alone and the hybrid search find one for every question, and rank it first each time.
@@ -312,14 +287,13 @@ These come from the [Stage 4 plan](plans/stage-4-search.md#known-limits) and [de
 ### Search
 
 - **Optimistic scores:** the same 30 queries tune the search and score it. A held-out split would leave too few queries per class, so it needs more queries first.
-- **No exact listing:** the search ranks by relevance, and fills its 10 results from the vector channel, which ranks items at any distance. A listing query such as "all my blue clothing" therefore gets its matches among unrelated items, and loses some when there are more than 10: in the eval, the fused search lists them with a precision of 25% and a recall of 88%. A similarity cutoff, tried in the Stage 4 bench, cost the descriptive queries recall. The Stage 5 assistant gets `list_catalog`, an exact selection by category, color and container, for such queries ([Stage 5](plans/stage-5-assistant.md)).
-- **English only:** other languages need a multilingual embedding model, full-text configurations and eval queries per language ([backlog](backlog.md#multi-language-search-and-assistant)).
+- **No exact listing:** the search ranks by distance, and returns its 10 nearest items whatever their distance. A listing query such as "all my blue clothing" therefore gets its matches among unrelated items, and loses some when there are more than 10: in the eval, the vector search lists them with a precision of 25% and a recall of 88%. A similarity cutoff, tried in the Stage 4 bench, cost the descriptive queries recall. The Stage 5 assistant gets `list_catalog`, an exact selection by category, color and container, for such queries ([Stage 5](plans/stage-5-assistant.md)).
+- **English only:** other languages would need a multilingual embedding model, a full-text configuration of the knowledge base per language, and eval queries per language. None of that is planned.
 
 ### Freshness
 
 - Until the backfill runs, an item whose embedding failed is missing from the vector channel and the duplicate check. Nothing runs the backfill on a schedule yet.
 - Just after a save, the item's new embedding lags by one embedding request.
-- Search results in the UI are as fresh as the item list's cache, which every catalog write refreshes.
 
 ### Knowledge base
 
@@ -344,6 +318,6 @@ These come from the [Stage 4 plan](plans/stage-4-search.md#known-limits) and [de
 
 ### Before a deployment
 
-- **Abuse and spending limits:** anyone who reaches the API can create accounts and spend the server's OpenRouter credits. Until the Stage 3b limits exist, the backend binds to `127.0.0.1` ([debt.md](debt.md#abuse-and-spending-limits)).
+- **Abuse and spending limits:** anyone who reaches the API can create accounts and spend the server's OpenRouter credits. No stage plans the limits of a public service, so the backend binds to `127.0.0.1` ([debt.md](debt.md#abuse-and-spending-limits)). Stage 3b adds one limit, a daily count of the requests that call a model, per account.
 - **Privacy terms (D3):** the server stores catalogs and photos, and the data is pseudonymous, not anonymous. Until the terms are settled, demos use synthetic data only ([debt.md](debt.md#privacy-and-legal-terms-d3)).
-- **The token is the whole account:** anyone who has it can read and delete the catalog. It sits in `localStorage`, so a deployment needs a strict Content Security Policy (Stage 6), and Stage 3b adds token rotation and account deletion ([ADR-0006](adr/0006-token-accounts.md)).
+- **The token is the whole account:** anyone who has it can read and delete the catalog. It sits in `localStorage`, so a deployment would need a strict Content Security Policy. There is no token rotation: the answer to a leaked token is to delete the account, which Stage 3b adds, and start a new one ([ADR-0006](adr/0006-token-accounts.md)).

@@ -17,23 +17,9 @@ down_revision: str | Sequence[str] | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-ITEM_SEARCH_TSV = (
-    "setweight(to_tsvector('english'::regconfig, name), 'A'::\"char\")"
-    " || setweight(to_tsvector('english'::regconfig, description || ' '::text"
-    " || join_tags(tags)), 'B'::\"char\")"
-    " || setweight(to_tsvector('english'::regconfig, category || ' '::text || color"
-    " || ' '::text || material), 'C'::\"char\")"
-)
-
 
 def upgrade() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS vector")
-    # A generated column accepts only immutable functions, and array_to_string() is only stable.
-    # For text[], it is immutable.
-    op.execute(
-        "CREATE FUNCTION join_tags(tags text[]) RETURNS text LANGUAGE sql IMMUTABLE"
-        " RETURN array_to_string(tags, ' ')"
-    )
     op.create_table(
         "accounts",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -67,12 +53,6 @@ def upgrade() -> None:
         sa.Column("thumbnail", sa.LargeBinary(), nullable=True),
         sa.Column("photo_file", sa.Text(), nullable=True),
         sa.Column("photo_type", sa.Text(), nullable=True),
-        sa.Column(
-            "search_tsv",
-            postgresql.TSVECTOR(),
-            sa.Computed(ITEM_SEARCH_TSV, persisted=True),
-            nullable=False,
-        ),
         sa.ForeignKeyConstraint(["account_id"], ["accounts.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("account_id", "id"),
     )
@@ -129,5 +109,4 @@ def downgrade() -> None:
     op.drop_table("item_embeddings")
     op.drop_table("items")
     op.drop_table("accounts")
-    op.execute("DROP FUNCTION join_tags(text[])")
     # The extensions stay, because the upgrade may have found them installed.

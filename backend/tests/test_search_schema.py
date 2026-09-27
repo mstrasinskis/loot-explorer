@@ -1,4 +1,5 @@
-"""The search schema: the items' full text and the foreign key of their embedding entries."""
+"""The search schema: the foreign key of the embedding entries, which deletes them with their
+item and keeps them in their account."""
 
 import uuid
 from datetime import UTC, datetime
@@ -6,7 +7,7 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import func, insert, select, text
+from sqlalchemy import func, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -36,34 +37,6 @@ def entry(account_id: uuid.UUID, item_id: str) -> dict[str, Any]:
         "text_hash": bytes(32),
         "created_at": datetime(2026, 9, 25, tzinfo=UTC),
     }
-
-
-@pytest.mark.parametrize(
-    ("field", "weight"),
-    [
-        ("name", "A"),
-        ("description", "B"),
-        ("tags", "B"),
-        ("category", "C"),
-        ("color", "C"),
-        ("material", "C"),
-    ],
-)
-async def test_each_field_is_searchable_with_its_weight(
-    api: httpx.AsyncClient, db_connection: AsyncConnection, field: str, weight: str
-) -> None:
-    token, item_id = await create_account(api), new_id()
-    # One of the categories, and a word that the stemmer keeps as it is
-    word = "kitchen"
-    item = ITEM | {field: [word] if field == "tags" else word}
-    assert (await put_item(api, token, item_id, item)).status_code == 201
-
-    weights = await db_connection.scalars(
-        text("select weights from items, unnest(search_tsv) where id = :id and lexeme = :word"),
-        {"id": uuid.UUID(item_id), "word": word},
-    )
-
-    assert weights.all() == [[weight]]
 
 
 async def test_deleting_an_item_deletes_its_embedding(

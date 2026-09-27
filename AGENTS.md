@@ -7,12 +7,12 @@ Instructions for coding agents working in this repository. Agent instructions li
 Saccus is a personal inventory. The user photographs their belongings, AI recognizes them, the user reviews and saves them, and the app tracks ownership cost and usage. It is a non-commercial project, built primarily for its author.
 
 - **Today:**
-  - The app is a React SPA in `frontend/`. The FastAPI app in `backend/` serves a health check, token accounts, an item API with photos, `POST /api/recognize`, `POST /api/search`, the duplicate check `POST /api/items/duplicates`, and the usage statistics.
+  - The app is a React SPA in `frontend/`. The FastAPI app in `backend/` serves a health check, token accounts, an item API with photos, `POST /api/recognize`, the duplicate check `POST /api/items/duplicates`, and the usage statistics.
   - The app starts with an account: it creates one, or takes the token of an existing one. The token and the settings live in `localStorage`.
   - The catalog lives on the server, with the items in Postgres and the photos in files. The app reads and writes it through the API, and the browser keeps no catalog data.
-  - Recognition, search and the embeddings go through the backend, which holds the OpenRouter key. The browser never contacts OpenRouter.
-  - The knowledge base is a library of advice in `backend/knowledge/`, ingested by a command. No endpoint serves it yet.
-- **Next:** [Stage 5](docs/plans/stage-5-assistant.md) adds the assistant chat, a LangChain agent whose tools search the catalog and the knowledge base and get the weather.
+  - Recognition and the embeddings go through the backend, which holds the OpenRouter key. The browser never contacts OpenRouter.
+  - The catalog search and the knowledge base, a library of advice in `backend/knowledge/` that a command ingests, have no endpoint. The Stage 5 chat calls both as tools.
+- **Next:** [Stage 5](docs/plans/stage-5-assistant.md) adds the assistant chat, a LangChain agent whose tools search and list the catalog, search the knowledge base and sum the catalog up. The chat replaces the search bar.
 
 | Document | Purpose |
 |----------|---------|
@@ -20,8 +20,8 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
 | [docs/architecture.md](docs/architecture.md) | How the system works: components, request flows, search and RAG, error scenarios, known limits |
 | [docs/plans/](docs/plans/) | One plan per stage. Work on a stage follows its plan. |
 | [docs/adr/](docs/adr/) | Accepted decisions. They override `docs/prd.md` and older notes. |
-| [docs/backlog.md](docs/backlog.md) | Unscheduled work, such as account recovery |
-| [docs/debt.md](docs/debt.md) | Provisional decisions and release blockers |
+| [docs/backlog.md](docs/backlog.md) | Unscheduled work, such as edit conflicts between devices |
+| [docs/debt.md](docs/debt.md) | Provisional decisions, and what blocks a deployment |
 | [docs/course.md](docs/course.md) | Course requirements and where the plan covers them |
 
 ## Layout

@@ -45,7 +45,7 @@ class CatalogOutcome:
 
 @dataclass(frozen=True)
 class CatalogRun:
-    """A catalog case in every configuration."""
+    """A catalog case, with its outcome in each configuration. The catalog has one, "vector"."""
 
     case: str
     query_class: QueryClass

@@ -20,13 +20,9 @@ import { MoneyAmount } from '../../components/MoneyIcon';
 import { useUserStore } from '../../store';
 import { Button } from '../../components/ui/button';
 import LoadError from '../../components/app/LoadError';
-import BasicSectionDialog from './sections/BasicSectionDialog';
-import CostUsageSectionDialog from './sections/CostUsageSectionDialog';
-import PhysicalSectionDialog from './sections/PhysicalSectionDialog';
+import ItemEditDialog from './ItemEditDialog';
 import PhotoEditDialog from './PhotoEditDialog';
 import { routes } from '../../routes';
-
-type SectionId = 'basic' | 'cost' | 'physical';
 
 const PageBlock: React.FC<{ alt?: boolean; testId?: string; children: React.ReactNode }> = ({
   alt,
@@ -42,22 +38,12 @@ const PageBlock: React.FC<{ alt?: boolean; testId?: string; children: React.Reac
 
 const ContentSection: React.FC<{
   title: string;
-  onEdit?: () => void;
-  editTestId?: string;
   testId?: string;
   className?: string;
   children: React.ReactNode;
-}> = ({ title, onEdit, editTestId, testId, className, children }) => (
+}> = ({ title, testId, className, children }) => (
   <div data-test-id={testId} className={className}>
-    <div className="mb-3 flex items-center justify-between">
-      <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">{title}</h2>
-      {onEdit && (
-        <Button type="button" variant="ghost" size="sm" onClick={onEdit} data-test-id={editTestId}>
-          <PencilIcon className="h-4 w-4" aria-hidden="true" />
-          <span>Edit</span>
-        </Button>
-      )}
-    </div>
+    <h2 className="theme-subtle-text mb-3 text-xs font-black uppercase tracking-widest">{title}</h2>
     {children}
   </div>
 );
@@ -94,7 +80,7 @@ const ItemDetail: React.FC = () => {
 
   const { dialogNode, showAlert, showConfirm } = useAppDialog();
 
-  const [openSection, setOpenSection] = React.useState<SectionId | null>(null);
+  const [isEditorOpen, setIsEditorOpen] = React.useState(false);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false);
 
   const currentPhoto = itemPhoto ?? '';
@@ -194,15 +180,21 @@ const ItemDetail: React.FC = () => {
               )}
             </Button>
           </div>
+          <div className="mt-6 flex justify-center">
+            <Button
+              type="button"
+              variant="outline"
+              data-test-id="item-detail-edit-button"
+              onClick={() => setIsEditorOpen(true)}
+            >
+              <PencilIcon className="h-4 w-4" aria-hidden="true" />
+              <span>Edit</span>
+            </Button>
+          </div>
         </div>
 
         <div className="col-span-12 flex flex-col gap-8 md:col-span-9">
-          <ContentSection
-            title="Basic"
-            onEdit={() => setOpenSection('basic')}
-            editTestId="item-detail-edit-basic-button"
-            testId="item-detail-section-basic"
-          >
+          <ContentSection title="Basic" testId="item-detail-section-basic">
             <div className="flex flex-col gap-4">
               <h1
                 data-test-id="item-detail-name"
@@ -229,12 +221,7 @@ const ItemDetail: React.FC = () => {
             </div>
           </ContentSection>
 
-          <ContentSection
-            title="Cost & Usage"
-            onEdit={() => setOpenSection('cost')}
-            editTestId="item-detail-edit-cost-button"
-            testId="item-detail-section-cost"
-          >
+          <ContentSection title="Cost & Usage" testId="item-detail-section-cost">
             <div className="flex flex-wrap gap-x-8 gap-y-5">
               <Field
                 label="Estimated Price"
@@ -263,12 +250,7 @@ const ItemDetail: React.FC = () => {
             </div>
           </ContentSection>
 
-          <ContentSection
-            title="Physical"
-            onEdit={() => setOpenSection('physical')}
-            editTestId="item-detail-edit-physical-button"
-            testId="item-detail-section-physical"
-          >
+          <ContentSection title="Physical" testId="item-detail-section-physical">
             <div className="flex flex-wrap gap-3">
               <ItemDimensionsChip
                 volumeEstimate={item.volumeEstimate}
@@ -318,24 +300,11 @@ const ItemDetail: React.FC = () => {
         </div>
       </PageBlock>
 
-      {/* Section edit dialogs */}
-      <BasicSectionDialog
-        open={openSection === 'basic'}
-        onClose={() => setOpenSection(null)}
+      <ItemEditDialog
+        open={isEditorOpen}
+        onClose={() => setIsEditorOpen(false)}
         item={item}
-        photo={currentPhoto}
-      />
-      <CostUsageSectionDialog
-        open={openSection === 'cost'}
-        onClose={() => setOpenSection(null)}
-        item={item}
-        photo={currentPhoto}
-      />
-      <PhysicalSectionDialog
-        open={openSection === 'physical'}
-        onClose={() => setOpenSection(null)}
-        item={item}
-        photo={currentPhoto}
+        onSave={(fields) => saveItem({ item: { ...item, ...fields }, photo: currentPhoto })}
       />
 
       <PhotoEditDialog

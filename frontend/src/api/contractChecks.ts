@@ -1,8 +1,8 @@
 // Type-level checks that the API's recognition enums equal the frontend's own unions.
 // When the backend changes one, `tsc` fails here until the frontend follows.
-import type { ItemMaterial } from '../features/inventory';
 import type { ItemCategory } from '../itemCategory';
 import type { ItemColor } from '../itemColor';
+import type { ItemMaterial } from '../itemMaterial';
 import type { ItemSize } from '../itemSize';
 import type { VolumeCompressibility } from '../itemVolumeEstimate';
 import type { components } from './schema.gen';

@@ -1,36 +1,14 @@
-"""The API models of the search routes."""
+"""The API models of the duplicate check."""
 
 import uuid
 
 from pydantic import Field, field_validator
 from pydantic_core import PydanticCustomError
 
-from app.catalog.schemas import Description, Name, ShortText, StorableText, Tags
+from app.catalog.schemas import Description, Name, ShortText, Tags
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST
 from app.recognition.constants import Category
 from app.schemas import ApiModel, StrictApiModel
-
-MAX_QUERY_LENGTH = 500
-
-
-class SearchRequest(StrictApiModel):
-    query: StorableText = Field(
-        max_length=MAX_QUERY_LENGTH, description="What to look for, in the user's words. Not blank."
-    )
-
-    @field_validator("query")
-    @classmethod
-    def _check_not_blank(cls, value: str) -> str:
-        if not value.strip():
-            raise PydanticCustomError("blank", "The query must not be blank")
-        return value
-
-
-class SearchResponse(ApiModel):
-    item_ids: list[uuid.UUID] = Field(
-        description="The matching items, best first, at most 10: those with every word of the "
-        "query, and those nearest to it in meaning, fused."
-    )
 
 
 class UnsavedItem(StrictApiModel):

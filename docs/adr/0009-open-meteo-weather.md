@@ -1,8 +1,10 @@
 # ADR-0009: Open-Meteo for weather
 
-**Status:** Accepted · 2026-09-24
+**Status:** Retired · 2026-09-27, never implemented. Accepted on 2026-09-24.
 
-This ADR settles D5 from the [roadmap](../roadmap.md).
+This ADR settled D5 from the [roadmap](../roadmap.md).
+
+*(Retired on 2026-09-27: the author took the weather scenario out of the [Stage 5](../plans/stage-5-assistant.md) plan, and `summarize_catalog`, a catalog statistics tool, took the place of `get_weather`. Nothing ever called Open-Meteo, so nothing had to be removed. A weather tool would need a new ADR, because every new external service needs one. The text below is kept as decided.)*
 
 ## Context
 

@@ -164,6 +164,3 @@ export const sortHomeItems = (
 
   return sorted;
 };
-
-export const formatSearchSummary = (resultCount: number): string =>
-  `${resultCount} ${resultCount === 1 ? 'result' : 'results'}`;

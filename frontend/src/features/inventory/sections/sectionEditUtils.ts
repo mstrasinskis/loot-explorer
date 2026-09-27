@@ -1,8 +1,0 @@
-export const getNullableNumber = (value: string): number | null => {
-  if (value.trim() === '') return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-};
-
-export const getNumberInputValue = (value: number | null): string =>
-  value === null ? '' : String(value);

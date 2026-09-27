@@ -1,7 +1,6 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { MoneyNumberField } from '../../components/fields/MoneyNumberField';
-import { getNullableNumber, getNumberInputValue } from './sections/sectionEditUtils';
 import MoneyIcon from '../../components/MoneyIcon';
 
 export type PriceMode = 'price' | 'upkeep';
@@ -13,6 +12,14 @@ const MODES: { value: PriceMode; label: string }[] = [
   { value: 'price', label: 'Price' },
   { value: 'upkeep', label: 'Upkeep' },
 ];
+
+const getNullableNumber = (value: string): number | null => {
+  if (value.trim() === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const getNumberInputValue = (value: number | null): string => (value === null ? '' : String(value));
 
 type PriceModeControlProps = {
   purchasePrice: string;

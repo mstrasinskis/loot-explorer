@@ -7,8 +7,8 @@ Docker running, after the capture round:
     uv run python -m evals.search.run --max-cost-usd 0.05
 
 The run starts a Postgres container from the image in compose.yaml and migrates it. It loads the
-seed into a new account, searches each catalog query in each configuration, ingests the library at
-each chunk setting and searches it, and checks the captured items for duplicates. It writes
+seed into a new account, searches each catalog query, ingests the library at each chunk setting
+and searches it in each configuration, and checks the captured items for duplicates. It writes
 metrics.json and summary.md to results/<date>-<hash>/, where the hash is that of the
 configuration. Once the spend reaches the cap, the run makes no further calls and writes what it
 has.
@@ -80,13 +80,8 @@ CHUNK_SETTINGS = (ChunkSetting(size=500, overlap=50), ChunkSetting(size=1500, ov
 # From 0.50 to 0.95. The candidates are found once, at the lowest.
 THRESHOLDS = tuple(round(0.5 + 0.05 * step, 2) for step in range(10))
 
-# The catalog's configurations, then the knowledge-base store's hybrid search
-CONFIGURATION_LABELS = {
-    "full_text": "Full text",
-    "vector": "Vector",
-    "fused": "Both, fused",
-    "hybrid": "Hybrid",
-}
+# The catalog has one configuration, "vector", and the knowledge-base store all three.
+CONFIGURATION_LABELS = {"full_text": "Full text", "vector": "Vector", "hybrid": "Hybrid"}
 
 CostKind = Literal["seed", "catalog_query", "knowledge_question", "library", "captured_items"]
 COST_KINDS: dict[CostKind, str] = {
@@ -245,44 +240,29 @@ async def run_catalog(
     runs: list[CatalogRun],
     report: Callable[[str], None],
 ) -> None:
-    """Search each catalog query in each configuration, and add a run for each to `runs`.
+    """Search each catalog query by its embedding, and add a run for each to `runs`.
 
-    The query is embedded as in POST /api/search, and a failed request leaves the searches
-    without the vector. "fused" is the app's search.
+    A failed embedding request leaves the query without results, and its run records the error.
     """
     for number, case in enumerate(cases, start=1):
         started = time.perf_counter()
         embedding = await _call(embeddings.embed([case.query], input_type="query"))
-        vector = embedding.result[0] if embedding.result else None
-        # The query's embedding, whether the full-text channel runs, and how long the call that
-        # the configuration waits for took
-        searches = {
-            "full_text": (None, True, 0.0),
-            "vector": (vector, False, embedding.seconds),
-            "fused": (vector, True, embedding.seconds),
-        }
-        outcomes: dict[str, CatalogOutcome] = {}
-        for configuration, (query_vector, full_text, waited) in searches.items():
-            search_started = time.perf_counter()
-            item_ids = await catalog_search.search_catalog(
-                session, account_id, case.query, query_vector, full_text=full_text
-            )
-            latency = waited + time.perf_counter() - search_started
-            returned = [str(item_id) for item_id in item_ids]
-            outcomes[configuration] = CatalogOutcome(
-                returned, score_catalog(case, returned), round(latency, 3)
-            )
+        item_ids: list[uuid.UUID] = []
+        if embedding.result is not None:
+            item_ids = await catalog_search.search_catalog(session, account_id, embedding.result[0])
+        returned = [str(item_id) for item_id in item_ids]
+        latency = time.perf_counter() - started
+        outcome = CatalogOutcome(returned, score_catalog(case, returned), round(latency, 3))
         runs.append(
             CatalogRun(
                 case=case.id,
                 query_class=case.query_class,
                 embedding_error=embedding.error,
-                configurations=outcomes,
+                configurations={"vector": outcome},
             )
         )
         failure = f", embedding failed: {embedding.error}" if embedding.error is not None else ""
-        seconds = time.perf_counter() - started
-        report(f"[{number}/{len(cases)}] {case.id}: {seconds:.1f} s{failure}")
+        report(f"[{number}/{len(cases)}] {case.id}: {latency:.1f} s{failure}")
 
 
 async def _full_text(engine: AsyncEngine, question: str) -> list[Section]:
@@ -561,12 +541,7 @@ def describe_configuration(settings: Settings, eval_dir: Path, library_dir: Path
         "embedding_model": settings.embedding_model,
         "template_version": TEMPLATE_VERSION,
         "chunk_settings": [setting.version for setting in CHUNK_SETTINGS],
-        "catalog": {
-            "rrf_k": catalog_search.RRF_K,
-            "full_text_depth": catalog_search.FULL_TEXT_DEPTH,
-            "vector_depth": catalog_search.VECTOR_DEPTH,
-            "max_results": catalog_search.MAX_RESULTS,
-        },
+        "catalog": {"max_results": catalog_search.MAX_RESULTS},
         "knowledge": {
             "rrf_k": knowledge_store.RRF_K,
             "full_text_depth": knowledge_store.FULL_TEXT_DEPTH,
@@ -683,7 +658,7 @@ def _catalog_summary(
 
     failures = []
     for run in catalog["cases"]:
-        score = run["configurations"]["fused"]["score"]
+        score = run["configurations"]["vector"]["score"]
         if not (score["missed"] or score["irrelevant"]):
             continue
         case = run["case"]
@@ -695,7 +670,7 @@ def _catalog_summary(
         if run["embedding_error"] is not None:
             parts.append(f"The embedding failed: `{run['embedding_error']}`.")
         failures.append(" ".join(parts))
-    lines += ["", "### Fused search failures", ""]
+    lines += ["", "### Failures", ""]
     lines += failures or ["None."]
     return lines
 

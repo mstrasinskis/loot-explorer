@@ -14,19 +14,19 @@ Update it when a sprint's requirements arrive or change.
 - Stage 2 is not needed for it. Its simple eval on two synthetic photos ran in parallel with 3a and was done on 2026-09-24.
 - Stage 3b and the rest of Stage 6 follow in the next sprint.
 
-The course requires neither LangGraph nor a deployment. [ADR-0005](adr/0005-langchain-without-langgraph.md) therefore stands, and the Stage 6 deployment stays optional.
+The course requires neither LangGraph nor a deployment. [ADR-0005](adr/0005-langchain-without-langgraph.md) therefore stands, and Stage 6 plans no deployment.
 
 ### Required
 
 | Requirement | Where | How |
 |-------------|-------|-----|
-| RAG over a domain knowledge base, with chunking and embedding similarity search | [Stage 4](plans/stage-4-search.md), sections 4.4–4.5 | A library of advice on belongings, written for the repository and chunked by Markdown section. Hybrid search over it and over the catalog. |
-| At least three domain tools | [Stage 5](plans/stage-5-assistant.md) | `search_catalog`, `list_catalog`, `search_knowledge_base` and `get_weather`. Further tools are decided once these work. |
+| RAG over a domain knowledge base, with chunking and embedding similarity search | [Stage 4](plans/stage-4-search.md), sections 4.4–4.5 | A library of advice on belongings, written for the repository and chunked by Markdown section. Hybrid search over it. The catalog is searched by vector alone. |
+| At least three domain tools | [Stage 5](plans/stage-5-assistant.md) | `search_catalog`, `list_catalog`, `search_knowledge_base` and `summarize_catalog`. All four read the catalog or the knowledge base, so the assistant needs no external service besides OpenRouter. Further tools are decided once these work. |
 | A focused domain, with domain prompts and answers | Stages 1 and 5 | The recognition prompt, and the assistant's system prompt and structured answer |
 | Security that fits the domain | Stages 1, 3 and 5 | The server-held key ([ADR-0002](adr/0002-recognition-on-backend.md)), token accounts with per-account scoping ([ADR-0006](adr/0006-token-accounts.md)), read-only tools, prompt-injection rules and the grounding check |
 | LangChain with OpenRouter | Stages 4 and 5 | `ChatOpenRouter` ([ADR-0005](adr/0005-langchain-without-langgraph.md)). Recognition stays a direct `httpx` call. |
-| Error handling and input validation | Stages 1, 4 and 5 | Error mapping, explicit tool errors, call limits, Pydantic and Zod, conversation caps |
-| A web UI that shows sources, tool results and progress for long operations | [Stage 5](plans/stage-5-assistant.md), UI | A chat page in the React frontend |
+| Error handling and input validation | Stages 1, 4 and 5 | Error mapping, explicit tool errors, call limits, Pydantic, conversation caps |
+| A web UI that shows sources, tool results and progress for long operations | [Stage 5](plans/stage-5-assistant.md), UI | A chat page in the React frontend. It replaces the search bar, which left on 2026-09-27. |
 
 ### Deviations
 
@@ -35,7 +35,7 @@ Decided by the author on 2026-09-23:
 - **UI framework:** the course names Streamlit or Next.js. The project keeps its React frontend.
 - **SDK:** the course mentions an OpenAI-compatible SDK. `ChatOpenRouter` uses OpenRouter's own SDK. The wording is treated as non-binding.
 - **Multi-model support**, an optional task, is not offered. Each purpose has one configured model ([ADR-0003](adr/0003-single-recognition-model.md)).
-- **Multi-language support**, an optional task, is not planned now; see the [backlog](backlog.md).
+- **Multi-language support**, an optional task, is not planned. The catalog and the knowledge base are English only.
 
 ### Optional tasks
 
@@ -44,9 +44,9 @@ Top marks need at least two medium and one hard optional task. The plan already 
 - **Medium:**
   - user accounts and personalization: the Stage 3a token accounts, done
   - token usage and cost, done: each billed call writes a usage record, and Settings shows the total and average tokens and cost. Stage 3a records recognition, Stage 4 the embeddings, and Stage 5 adds the assistant's calls.
-  - rate limiting and key management: the Stage 3b limits and token rotation
+  - rate limiting and key management: the Stage 3b daily limit per account, and the key that only the backend holds, with its prepaid balance as the hard cap ([ADR-0002](adr/0002-recognition-on-backend.md))
 - **Hard:**
-  - hybrid search: Stage 4, done, over the catalog and the knowledge base
+  - hybrid search: Stage 4, done, over the knowledge base. The catalog's own full-text channel left on 2026-09-27, because the eval showed that it changed no score.
   - RAG evaluation: the Stage 4 eval, done. Its comparison of retrieval and chunking settings may also count as A/B testing of RAG strategies.
 
 ### Assessment
