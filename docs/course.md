@@ -12,9 +12,9 @@ Update it when a sprint's requirements arrive or change.
 
 - The deliverable needs Stages 1, 3a, 4 and 5, including the Stage 4 duplicate check, and the Stage 6 documentation listed under Assessment below.
 - Stage 2 is not needed for it. Its simple eval on two synthetic photos ran in parallel with 3a and was done on 2026-09-24.
-- Stage 3b and the rest of Stage 6 follow in the next sprint.
+- Stage 6 was done on 2026-09-28: the regression checks, the user journey review, the documentation and the fresh-clone check. Stage 3b follows in the next sprint.
 
-The course requires neither LangGraph nor a deployment. [ADR-0005](adr/0005-langchain-without-langgraph.md) therefore stands, and Stage 6 plans no deployment.
+The course requires neither LangGraph nor a deployment. [ADR-0005](adr/0005-langchain-without-langgraph.md) therefore stands, and Stage 6 made no deployment.
 
 ### Required
 
@@ -58,3 +58,15 @@ The review covers:
 - reflection on known problems and possible improvements
 
 The sprint deliverable therefore needs some Stage 6 documentation early: the architecture overview, the eval results and the known limitations. It also needs a short explanation of the RAG pipeline, the tools and the error scenarios.
+
+Where each item is answered, since Stage 6:
+
+| Review item | Where |
+|-------------|-------|
+| Understanding of RAG | [architecture.md](architecture.md#knowledge-base-rag): the library, the chunking, the ingestion, the store and the hybrid search, with the [Stage 4](plans/stage-4-search.md) eval that chose the settings |
+| Tool calling | [architecture.md](architecture.md#assistant): the agent, the system prompt as the router, the four tools and the grounding check |
+| Code organization | [architecture.md](architecture.md#components), and the code maps in [backend/AGENTS.md](../backend/AGENTS.md) and [frontend/AGENTS.md](../frontend/AGENTS.md) |
+| Error scenarios and edge cases | [architecture.md](architecture.md#error-scenarios), and the failures in the [demo script](demo.md) |
+| A working chat with a relevant knowledge base and security | [demo.md](demo.md), the [Stage 5](plans/stage-5-assistant.md) outcome, and [architecture.md](architecture.md#security) |
+| Quality results | [architecture.md](architecture.md#evaluation-and-checks): the search eval, the assistant checks and the Stage 6 regression checks, with the results folders under `backend/evals/` |
+| Reflection on known problems and possible improvements | [architecture.md](architecture.md#known-limits-and-possible-improvements), [debt.md](debt.md) and [backlog.md](backlog.md) |

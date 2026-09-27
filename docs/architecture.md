@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how Saccus works as of Stage 5: its components, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the error scenarios, the evaluation and the known limits. It is also the overview that the course review needs ([course.md](course.md#assessment)). Stage 6 completes the document.
+This document describes how Saccus works as of Stage 6: its components, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the error scenarios, the evaluation and the known limits. It is also the overview that the course review needs ([course.md](course.md#assessment)). [demo.md](demo.md) shows the system from the outside, step by step.
 
 The [ADRs](adr/) record why the system is built this way, and the [stage plans](plans/) hold the details. [frontend/AGENTS.md](../frontend/AGENTS.md) and [backend/AGENTS.md](../backend/AGENTS.md) map the code file by file.
 
@@ -387,6 +387,18 @@ The runs of 2026-09-27, in `backend/evals/assistant/results/`:
 | `google/gemini-3.8-flash` | 3 of 5, and 4 of 5 in a second run | 5.3 / 10.3 s | $0.018 and $0.021 |
 
 Every model picked the expected tool for every case, cited only what the tools returned, and ignored the injected instruction. `google/gemini-3.8-flash` lost its cases to `HTTP 504` from OpenRouter on the model call after the tool results. `openai/gpt-5.6-luna` stays the chat model: it passed everything at a tenth of the Gemini models' cost, with the same latency ([debt.md](debt.md#provisional-chat-model-d6)).
+
+### Regression checks
+
+Before the release, Stage 6 ran the three paid checks again on 2026-09-27, with the configured models only ([Stage 6](plans/stage-6-release.md), section 6.1). The backend and frontend suites passed too: Ruff, 630 tests, the build, the lint and the 18 Playwright specs. Nothing regressed.
+
+| Check | Result | Earlier run |
+|-------|--------|-------------|
+| Recognition eval ([Stage 2](plans/stage-2-recognition-eval.md)), `google/gemini-3.5-flash-lite` | Box score 0.94, F1 100%, category accuracy 98%, description score 0.59; 23.0 s median per call | 2026-09-24: 0.95, 100%, 99%, 0.57; 32.1 s |
+| Search eval ([Stage 4](plans/stage-4-search.md)) | Catalog recall@5 95% and MRR@10 0.83; knowledge base recall@5 100% and MRR@5 1.00; duplicates at 0.85: recall 93%, precision 96% | 2026-09-25: the same catalog and knowledge-base numbers; duplicates 93% and 90% |
+| Assistant checks ([Stage 5](plans/stage-5-assistant.md)), `openai/gpt-5.6-luna` | 5 of 5 | 2026-09-27: 5 of 5 |
+
+The recognition and search runs are new baselines rather than comparisons, because the prompt and the search configuration changed after the earlier runs. Their scores are within a point of the earlier ones. The results are in `backend/evals/*/results/`, and the plan records the comparison.
 
 ## Known limits and possible improvements
 
