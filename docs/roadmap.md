@@ -30,7 +30,7 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 | 3b | Catalog storage: account deletion and a daily limit | Proposal | 3a | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
 | 4 | Hybrid search, knowledge base and duplicate check (LangChain) | Done | 3a | [stage-4-search.md](plans/stage-4-search.md) |
 | 5 | Assistant chat with tools (LangChain agent) | Done | 4 | [stage-5-assistant.md](plans/stage-5-assistant.md) |
-| 6 | Release and demonstration | Proposal | 1–5 | [stage-6-release.md](plans/stage-6-release.md) |
+| 6 | Release and demonstration | Planned | 1–5 | [stage-6-release.md](plans/stage-6-release.md) |
 
 After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, because search is developed against seed data.
 
