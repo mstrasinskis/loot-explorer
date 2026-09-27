@@ -30,7 +30,6 @@ def model_item(label: str | None, description: str) -> dict[str, Any]:
         "expected_label": label,
         "name": "Item",
         "description": description,
-        "long_description": f"{description} It is handy every day.",
         "category": "other",
         "box_2d": [0, 0, 100, 100],
     }
@@ -145,9 +144,9 @@ def test_judge_scores_each_matched_item_and_writes_the_results(
     assert code == 0
     # The unmatched lamp has no golden, and the failed run has no items.
     assert sorted(state_of(call.request)["actual_output"] for call in route.calls) == [
-        "Description: A beige tote.\nLong description: A beige tote. It is handy every day.",
-        "Description: A black mug.\nLong description: A black mug. It is handy every day.",
-        "Description: A canvas tote.\nLong description: A canvas tote. It is handy every day.",
+        "Description: A beige tote.",
+        "Description: A black mug.",
+        "Description: A canvas tote.",
     ]
     request = route.calls[0].request
     assert request.headers["authorization"] == f"Bearer {TEST_API_KEY}"

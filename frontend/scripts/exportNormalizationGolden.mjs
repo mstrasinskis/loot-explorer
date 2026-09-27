@@ -31,7 +31,6 @@ const baseItem = () => ({
   lastEditedTime: LAST_EDITED_TIME,
   name: 'Canvas tote bag',
   description: 'A beige canvas tote bag with two long shoulder straps.',
-  longDescription: 'A sturdy beige canvas tote bag with two long shoulder straps and an open top.',
   size: 'M',
   tags: ['tote', 'shopping'],
   color: 'beige',

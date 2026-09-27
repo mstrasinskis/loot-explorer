@@ -52,7 +52,7 @@ SERVICE_CASES = load_golden("service_cases.json")
 #
 # Removed fields: the fields in REMOVED_FIELDS are gone from the output. The cases still hold
 # them, so the tests take them out of the expected items, and a bad value in one is ignored.
-REMOVED_FIELDS = ("orientation",)
+REMOVED_FIELDS = ("orientation", "longDescription")
 
 
 def without_removed_fields(item: dict[str, Any]) -> dict[str, Any]:
@@ -71,7 +71,6 @@ NOW_VALID: dict[str, list[dict[str, Any]]] = {
     "name_over_limit": [{}],
     "name_limit_counts_utf16_units_over": [{}],
     "description_over_limit": [{}],
-    "long_description_over_limit": [{}],
     "tags_one": [{}],
     "tags_six": [{}],
     "tags_empty": [{}],
@@ -84,7 +83,6 @@ NOW_VALID: dict[str, list[dict[str, Any]]] = {
     "items_over_limit": [{}] * 25,
     # Empty descriptions are kept, and empty tags are removed.
     "description_checked_before_long_description": [{}],
-    "long_description_checked_before_tags": [{}],
     "tag_empty": [{"tags": ["tote"]}],
     # Negative numbers become 0, and the confidence is clamped to 0-1.
     "weight_negative": [{"weight": 0}],
@@ -118,6 +116,9 @@ NOW_VALID: dict[str, list[dict[str, Any]]] = {
     # A removed field is ignored, whatever its value.
     "orientation_invalid": [{}],
     "orientation_missing": [{}],
+    "long_description_over_limit": [{}],
+    "long_description_missing": [{}],
+    "long_description_checked_before_tags": [{}],
 }
 # Cases that still fail, with another message. The check that failed first is gone, or it is the
 # confidence check, which now clamps a number to 0-1 and rejects only a value that is not a finite

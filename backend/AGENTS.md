@@ -139,7 +139,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - **Tests:**
   - Build the app with `create_app()` and settings from the `make_settings` fixture. Never construct `Settings` without `_env_file`, because that reads the real `backend/.env`.
   - Tests never reach the network. Mock every outbound request with respx, and use the dummy key from `conftest.py`.
-- **Recognition parity:** the port keeps the TypeScript behavior, quirks included, and `tests/test_recognition_parity.py` pins it. The deliberate changes so far: validation drops a bad item instead of failing the whole response, and the item orientation is gone.
+- **Recognition parity:** the port keeps the TypeScript behavior, quirks included, and `tests/test_recognition_parity.py` pins it. The deliberate changes so far: validation drops a bad item instead of failing the whole response, the item orientation is gone, and the long description was merged into the description.
   - Never fix a quirk in passing. A deliberate change is its own commit. It regenerates the snapshots of the prompt, the output schema and the request body with `uv run pytest tests/test_recognition_parity.py --update-golden`, and it lists the validation and service cases it changes in the test, because those two files are never edited.
   - On model output, use the `js_compat.py` helpers instead of `str.strip()`, `\s` or `json.loads()`.
 - **Normalization parity:** `app/catalog/normalization.py` returns what the TypeScript normalizers return, and `tests/test_normalization_parity.py` pins it to `normalization_cases.json`.

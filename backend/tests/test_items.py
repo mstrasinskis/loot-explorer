@@ -184,7 +184,6 @@ async def test_put_accepts_values_at_the_limits(api: httpx.AsyncClient) -> None:
     item = ITEM | {
         "name": "n" * 200,
         "description": "d" * 2_000,
-        "longDescription": "l" * 20_000,
         "color": "c" * 100,
         "material": "m" * 100,
         "storedIn": "s" * 100,
@@ -223,7 +222,6 @@ INVALID_ITEMS: dict[str, dict[str, Any]] = {
     "text_as_confidence": ITEM | {"volumeEstimate": ITEM["volumeEstimate"] | {"confidence": "0.7"}},
     "long_name": ITEM | {"name": "n" * 201},
     "long_description": ITEM | {"description": "d" * 2_001},
-    "long_long_description": ITEM | {"longDescription": "l" * 20_001},
     "long_color": ITEM | {"color": "c" * 101},
     "long_material": ITEM | {"material": "m" * 101},
     "long_stored_in": ITEM | {"storedIn": "s" * 101},

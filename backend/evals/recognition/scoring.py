@@ -37,7 +37,7 @@ class Run:
     error: str | None
     error_message: str | None
     # Each returned item: expected_label and iou, the label of its match and the IoU of their
-    # boxes or None, then its name, description, long_description, category and box_2d
+    # boxes or None, then its name, description, category and box_2d
     items: list[dict[str, Any]]
     dropped_items: int
     latency_seconds: float

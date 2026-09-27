@@ -264,10 +264,6 @@
             "title": "Description",
             "type": "string"
           },
-          "longDescription": {
-            "title": "Longdescription",
-            "type": "string"
-          },
           "material": {
             "enum": [
               "plastic",
@@ -327,7 +323,6 @@
           "box_2d",
           "name",
           "description",
-          "longDescription",
           "category",
           "size",
           "tags",
@@ -565,18 +560,6 @@
             "title": "Lasteditedtime",
             "type": "integer"
           },
-          "longDescription": {
-            "anyOf": [
-              {
-                "maxLength": 20000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Longdescription"
-          },
           "material": {
             "maxLength": 100,
             "title": "Material",
@@ -658,7 +641,6 @@
         "required": [
           "name",
           "description",
-          "longDescription",
           "size",
           "tags",
           "color",
@@ -735,18 +717,6 @@
             "title": "Iscontainer",
             "type": "boolean"
           },
-          "longDescription": {
-            "anyOf": [
-              {
-                "maxLength": 20000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Longdescription"
-          },
           "material": {
             "maxLength": 100,
             "title": "Material",
@@ -816,7 +786,6 @@
         "required": [
           "name",
           "description",
-          "longDescription",
           "size",
           "tags",
           "color",
@@ -972,18 +941,6 @@
             "title": "Key",
             "type": "string"
           },
-          "longDescription": {
-            "anyOf": [
-              {
-                "maxLength": 20000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Longdescription"
-          },
           "material": {
             "maxLength": 100,
             "title": "Material",
@@ -1008,7 +965,6 @@
           "key",
           "name",
           "description",
-          "longDescription",
           "category",
           "tags",
           "color",

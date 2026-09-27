@@ -86,7 +86,6 @@ async def call_model(
             {
                 "name": item.name,
                 "description": item.description,
-                "long_description": item.long_description,
                 "category": item.category,
                 "box_2d": list(item.box_2d),
             }

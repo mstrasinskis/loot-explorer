@@ -247,7 +247,6 @@ def test_eval_calls_every_model_in_rounds_and_writes_the_results(
             "iou": 1,
             "name": ITEM_OUTPUT["name"],
             "description": ITEM_OUTPUT["description"],
-            "long_description": ITEM_OUTPUT["longDescription"],
             "category": ITEM_OUTPUT["category"],
             "box_2d": ITEM_OUTPUT["box_2d"],
         }

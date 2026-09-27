@@ -9,7 +9,6 @@ from pydantic import AfterValidator, Field, field_validator
 from app.catalog.normalization import PurchaseDateInput
 from app.recognition.constants import (
     MAX_DESCRIPTION_LENGTH,
-    MAX_LONG_DESCRIPTION_LENGTH,
     MAX_NAME_LENGTH,
     MAX_TAG_LENGTH,
     MAX_TAGS,
@@ -39,7 +38,6 @@ def _check_storable(text: str) -> str:
 StorableText = Annotated[str, AfterValidator(_check_storable)]
 Name = Annotated[StorableText, Field(max_length=MAX_NAME_LENGTH)]
 Description = Annotated[StorableText, Field(max_length=MAX_DESCRIPTION_LENGTH)]
-LongDescription = Annotated[StorableText, Field(max_length=MAX_LONG_DESCRIPTION_LENGTH)]
 ShortText = Annotated[StorableText, Field(max_length=MAX_SHORT_TEXT_LENGTH)]
 Tags = Annotated[
     list[Annotated[StorableText, Field(max_length=MAX_TAG_LENGTH)]], Field(max_length=MAX_TAGS)
@@ -51,7 +49,6 @@ class ItemFields(StrictApiModel):
 
     name: Name
     description: Description
-    long_description: LongDescription | None
     size: Size
     tags: Tags
     color: ShortText

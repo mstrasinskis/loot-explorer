@@ -23,8 +23,10 @@ class EmbeddingModel:
 
 
 EMBEDDING_MODELS: dict[str, EmbeddingModel] = {
-    # The Stage 4 eval calibrated the threshold on 2026-09-25, as section 4.6 of its plan records.
+    # The Stage 4 eval calibrated the threshold on 2026-09-25 for template version 1, as section
+    # 4.6 of its plan records. Version 2 took it over on 2026-09-27 without a new calibration,
+    # which docs/debt.md lists.
     "voyageai/voyage-4-lite": EmbeddingModel(
-        dimension=1024, duplicate_threshold=0.85, duplicate_template_version=1
+        dimension=1024, duplicate_threshold=0.85, duplicate_template_version=2
     ),
 }

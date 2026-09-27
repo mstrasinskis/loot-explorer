@@ -44,7 +44,6 @@ def entry(account_id: uuid.UUID, item_id: str) -> dict[str, Any]:
         ("name", "A"),
         ("description", "B"),
         ("tags", "B"),
-        ("longDescription", "C"),
         ("category", "C"),
         ("color", "C"),
         ("material", "C"),

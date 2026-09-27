@@ -13,7 +13,6 @@ class DetectedItem(ApiModel):
     )
     name: str
     description: str
-    long_description: str
     category: Category
     size: Size
     tags: list[str]

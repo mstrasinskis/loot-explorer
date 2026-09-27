@@ -31,7 +31,6 @@ TEMPLATE_COLUMNS = (
     Item.name,
     Item.category,
     Item.description,
-    Item.long_description,
     Item.tags,
     Item.color,
     Item.material,

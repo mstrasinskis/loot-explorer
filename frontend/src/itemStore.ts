@@ -48,15 +48,9 @@ type ApiItemInput = components['schemas']['ItemInput'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
 
 // The API sends null where `Item` leaves a field out.
-const fromApiItem = ({
-  longDescription,
-  thumbnail,
-  annualUsageFrequency,
-  ...item
-}: ApiItem): Item =>
+const fromApiItem = ({ thumbnail, annualUsageFrequency, ...item }: ApiItem): Item =>
   normalizeItemForRead({
     ...item,
-    longDescription: longDescription ?? undefined,
     thumbnail: thumbnail ?? undefined,
     annualUsageFrequency: normalizeAnnualUsageFrequency(annualUsageFrequency),
   });
@@ -65,7 +59,6 @@ const fromApiItem = ({
 const toItemInput = (item: Item): ApiItemInput => ({
   name: item.name,
   description: item.description,
-  longDescription: item.longDescription ?? null,
   size: item.size,
   tags: item.tags,
   color: item.color,

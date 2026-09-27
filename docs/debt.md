@@ -15,6 +15,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 | [Provisional chat model (D6)](#provisional-chat-model-d6) | Nothing. The Stage 5 real-model checks settle it. |
 | [Provisional description judge](#provisional-description-judge) | Nothing. The Stage 2 model choice does not use its scores. |
 | [Provisional recognition model](#provisional-recognition-model) | Nothing. It rests on two synthetic photos. |
+| [Duplicate threshold not calibrated for template version 2](#duplicate-threshold-not-calibrated-for-template-version-2) | Nothing. The check warns with the threshold of version 1. |
 
 ## Privacy and legal terms (D3)
 
@@ -111,3 +112,9 @@ This file lists provisional decisions and known gaps that must not be forgotten.
   - The eval has only two synthetic photos, so its scores may not hold for other photos.
   - The top two models are close: a box score of 0.953 for the baseline against 0.944 for `google/gemini-3.8-flash`. More photos could change the order.
 - **To resolve:** add more synthetic photos to the eval, run it again, and record the outcome in an ADR.
+
+## Duplicate threshold not calibrated for template version 2
+
+- **Blocks:** nothing. The duplicate check only warns.
+- **Why it is open:** on 2026-09-27 the long description was merged into the description. That changed the recognition prompt and made version 2 of the embedding template. The duplicate threshold of 0.85 was calibrated for version 1 ([Stage 4](plans/stage-4-search.md), section 4.6) and was carried over. The captures and the results of both evals were made with the old prompt, and the description judge scored two descriptions.
+- **To resolve:** the author runs, in `backend/`, `uv run python -m evals.search.capture` and `uv run python -m evals.search.run` with the new prompt, calibrates the threshold again and records it in the Stage 4 plan, then `uv run python -m evals.recognition.run` and `uv run python -m evals.recognition.judge` for the Stage 2 plan. Then this entry goes.

@@ -8,7 +8,7 @@ from app.recognition.constants import CATEGORY_PROMPT_HINTS
 
 # Raise it with every change to the text, a category label's included. An entry of another
 # version is stale, and the backfill replaces it.
-TEMPLATE_VERSION = 1
+TEMPLATE_VERSION = 2
 
 
 class TemplateFields(Protocol):
@@ -21,8 +21,6 @@ class TemplateFields(Protocol):
     @property
     def description(self) -> str: ...
     @property
-    def long_description(self) -> str | None: ...
-    @property
     def tags(self) -> Sequence[str]: ...
     @property
     def color(self) -> str: ...
@@ -30,8 +28,8 @@ class TemplateFields(Protocol):
     def material(self) -> str: ...
 
 
-def _one_line(value: str | None) -> str:
-    return " ".join((value or "").split())
+def _one_line(value: str) -> str:
+    return " ".join(value.split())
 
 
 def render(item: TemplateFields) -> str:
@@ -41,7 +39,6 @@ def render(item: TemplateFields) -> str:
         ("Name", _one_line(item.name)),
         ("Category", CATEGORY_PROMPT_HINTS[item.category][0]),
         ("Description", _one_line(item.description)),
-        ("Details", _one_line(item.long_description)),
         ("Tags", ", ".join(tag for tag in map(_one_line, item.tags) if tag)),
         ("Color", _one_line(item.color)),
         ("Material", _one_line(item.material)),

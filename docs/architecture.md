@@ -128,7 +128,7 @@ On 2026-09-25, seven real searches took 1.4 to 2.2 seconds each, mostly for the 
 
 - **Filters:** the categories, the colors and the container narrow every channel. The container resolves to the account's container item whose color and name match it best, with a name score of at least 0.5. A name that resolves to nothing is dropped, and its words join the full-text query.
 - **Name:** `word_similarity()` from pg_trgm, between each of the names and the item's name. It tolerates typos and partial names: "kindel" scores 0.57 against "Kindle Paperwhite".
-- **Full text:** `plainto_tsquery('english', …)` over the names and the text, so that an item needs every word, apart from stop words. `ts_rank_cd()` over `items.search_tsv` ranks the top 20. The column weights the name highest, then the description and the tags, then the long description, the category, the color and the material.
+- **Full text:** `plainto_tsquery('english', …)` over the names and the text, so that an item needs every word, apart from stop words. `ts_rank_cd()` over `items.search_tsv` ranks the top 20. The column weights the name highest, then the description and the tags, then the category, the color and the material.
   - With only some of the words, the eval's rain query ranked a backpack and a tent above a trench coat, because their long descriptions share more of its words.
   - With every word, it changes none of the eval's scores. It stays for exact words, which the eval's queries do not test, and for hybrid search, one of the course's hard optional tasks.
 - **Vector:** the cosine distance between the query's embedding and the item embeddings, top 20. `similarTo` resolves like the container, but among all the account's items, so that "my white USB-C cable" picks the white one of two cables. The item that it resolves to leaves the results, and its stored embedding replaces the query's.
@@ -144,7 +144,7 @@ On 2026-09-25, seven real searches took 1.4 to 2.2 seconds each, mostly for the 
 
 ### Item embeddings
 
-- An item's embedding is made from a template, version 1, with one line per field and the empty fields left out. A long description adds a `Details:` line.
+- An item's embedding is made from a template, version 2, with one line per field and the empty fields left out.
 
   ```text
   Name: Canvas tote bag
@@ -165,7 +165,7 @@ On 2026-09-25, seven real searches took 1.4 to 2.2 seconds each, mostly for the 
 
 - `POST /api/items/duplicates` fills the same template from each pending item, and embeds them all in one request.
 - It compares each with the account's item embeddings by cosine similarity, and returns up to three stored items at or above the threshold, best first.
-- The threshold lives in the model catalog, with the embedding model and the template version that it was calibrated for. A test fails when the template version changes, so a template change forces a new calibration. The eval set it to 0.85, where the check finds 26 of the 28 captured items that show a seed item, and 26 of its 29 candidates are right.
+- The threshold lives in the model catalog, with the embedding model and the template version that it was calibrated for. A test fails when the template version changes, so a template change forces a new calibration. The eval set it to 0.85, where the check finds 26 of the 28 captured items that show a seed item, and 26 of its 29 candidates are right. That calibration was for template version 1, and version 2 took the threshold over until a new run ([debt.md](debt.md#duplicate-threshold-not-calibrated-for-template-version-2)).
 - The check only warns. Embeddings compare descriptions, not photos, so two identical black T-shirts look like duplicates too. The user decides, and nothing is merged or blocked.
 
 ## Knowledge base (RAG)

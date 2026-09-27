@@ -26,7 +26,6 @@ ITEM_OUTPUT: dict[str, Any] = {
     "box_2d": [120, 80, 640, 410],
     "name": "Canvas tote bag",
     "description": "A beige canvas tote bag.",
-    "longDescription": "A beige canvas tote bag with two long shoulder straps.",
     "category": "bags",
     "tags": ["tote", "shopping"],
     "color": "beige",

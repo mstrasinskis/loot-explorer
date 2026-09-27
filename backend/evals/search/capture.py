@@ -40,7 +40,6 @@ class CapturedItem:
     box_2d: tuple[float, ...]
     name: str
     description: str
-    long_description: str | None
     category: str
     tags: tuple[str, ...]
     color: str
@@ -69,7 +68,6 @@ def load_captures(captures_dir: Path) -> dict[str, Capture]:
                 box_2d=tuple(item["box_2d"]),
                 name=item["name"],
                 description=item["description"],
-                long_description=item["long_description"],
                 category=item["category"],
                 tags=tuple(item["tags"]),
                 color=item["color"],
@@ -128,7 +126,6 @@ async def capture_photos(
                         "box_2d": list(item.box_2d),
                         "name": item.name,
                         "description": item.description,
-                        "long_description": item.long_description,
                         "category": item.category,
                         "tags": item.tags,
                         "color": item.color,

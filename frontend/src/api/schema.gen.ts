@@ -335,8 +335,6 @@ export interface components {
             color: "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "black and white" | "multicolor";
             /** Description */
             description: string;
-            /** Longdescription */
-            longDescription: string;
             /**
              * Material
              * @enum {string}
@@ -466,8 +464,6 @@ export interface components {
              * @description Unix milliseconds, set by the server
              */
             lastEditedTime: number;
-            /** Longdescription */
-            longDescription: string | null;
             /** Material */
             material: string;
             /** Name */
@@ -537,8 +533,6 @@ export interface components {
             description: string;
             /** Iscontainer */
             isContainer: boolean;
-            /** Longdescription */
-            longDescription: string | null;
             /** Material */
             material: string;
             /** Name */
@@ -630,8 +624,6 @@ export interface components {
              * @description The client's ID for the item. Its result repeats it.
              */
             key: string;
-            /** Longdescription */
-            longDescription: string | null;
             /** Material */
             material: string;
             /** Name */

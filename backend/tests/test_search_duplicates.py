@@ -35,7 +35,7 @@ from tests.items import ITEM, new_id, put_item
 pytestmark = pytest.mark.anyio
 
 THRESHOLD = EMBEDDING_MODELS[EMBEDDING_MODEL].duplicate_threshold
-TEMPLATE_FIELDS = ("description", "longDescription", "category", "tags", "color", "material")
+TEMPLATE_FIELDS = ("description", "category", "tags", "color", "material")
 UPSTREAM_DOWN = httpx.Response(502, json={"error": {"code": 502, "message": "Upstream is down"}})
 # The unsaved items point this way, and the stored ones at some angle from it.
 TOTE = direction(1)
@@ -224,7 +224,6 @@ async def test_the_check_embeds_the_items_as_documents_in_one_billed_request(
     lamp = unsaved(
         "Desk lamp",
         description="An adjustable desk lamp",
-        longDescription="A black metal desk lamp with a hinged arm.",
         category="home",
         tags=["lamp", "", "desk "],
         color="black",
@@ -246,7 +245,6 @@ async def test_the_check_embeds_the_items_as_documents_in_one_billed_request(
             "Name: Desk lamp\n"
             "Category: Home\n"
             "Description: An adjustable desk lamp\n"
-            "Details: A black metal desk lamp with a hinged arm.\n"
             "Tags: lamp, desk\n"
             "Color: black",
         ],

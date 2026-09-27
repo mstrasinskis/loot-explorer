@@ -15,13 +15,7 @@ Use grouping rules for multi-part belongings:
 For each item, provide exactly:
 - box_2d: The bounding box as [ymin, xmin, ymax, xmax]. Use exactly the 0 to 1000 normalized scale. Always ensure ymax > ymin and xmax > xmin. The last two values are absolute corner coordinates, not width and height.
 - name: A title for the object. Identify the brand or model only if it is clearly visible.
-- longDescription: Provide a comprehensive description in 3-6 sentences. This must include: a physical description of the item's visual characteristics, any distinct physical traits, damages, or unique design elements, AND common use cases, applications, or scenarios where this item would be utilized.
-- description: One sentence describing this object instance for a user inventory.
-  Follow the style of these examples:
-  Item: Socks
-  Description: A pair of white cotton crew-length socks featuring two distinct horizontal black stripes at the ankle and reinforced black fabric at the toe and heel.
-  Item: Wallet
-  Description: A classic bifold wallet crafted from smooth, cognac-colored leather with visible perimeter stitching and a slim profile for pocket storage."
+- description: A description in 3-5 sentences for a user inventory. The first sentence says what the item is, as a list entry would. Then describe what is visible: colors, materials, pattern, shape, parts, text, damage or distinctive design details. End with what the item is typically used for.
 - category: Classify the item into exactly one category key from this list:
     - "accessories" (Accessories): Identify wearable accessories that are not primary clothing garments or shoes. Look for items like jewelry, watches, eyewear, hats, belts, wallets, umbrellas, and cold-weather accessories (scarves/gloves).
   - "bags" (Bags & Luggage): Identify items designed for carrying personal belongings. Look for visual cues like straps, handles, zippers, and compartments. Includes luggage, backpacks, purses, and protective carrying cases.

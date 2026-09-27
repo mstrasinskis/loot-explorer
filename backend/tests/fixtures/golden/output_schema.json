@@ -15,7 +15,6 @@
           "box_2d",
           "name",
           "description",
-          "longDescription",
           "category",
           "tags",
           "color",
@@ -39,9 +38,6 @@
             "type": "string"
           },
           "description": {
-            "type": "string"
-          },
-          "longDescription": {
             "type": "string"
           },
           "category": {

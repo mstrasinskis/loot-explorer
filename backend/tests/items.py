@@ -12,7 +12,6 @@ from tests.conftest import bearer
 ITEM: dict[str, Any] = {
     "name": "Canvas tote bag",
     "description": "Natural canvas shopping tote with long handles",
-    "longDescription": None,
     "size": "M",
     "tags": ["tote", "canvas", "shopping"],
     "color": "beige",

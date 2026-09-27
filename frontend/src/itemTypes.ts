@@ -19,7 +19,6 @@ export interface Item {
   purchasePrice: number;
   annualUpkeep: number;
   annualUsageFrequency: AnnualUsageFrequency;
-  longDescription?: string;
   // References another item marked as a container. Empty string means no known storage location.
   storedIn: string;
   // Marks this item as a selectable storage location for other items.

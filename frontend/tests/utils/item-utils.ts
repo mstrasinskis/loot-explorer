@@ -12,7 +12,6 @@ export const makeApiItem = (name: string, fields: Partial<ApiItem> = {}): ApiIte
     lastEditedTime: now,
     name,
     description: `A ${name.toLowerCase()}.`,
-    longDescription: null,
     size: 'M',
     tags: [],
     color: 'black',

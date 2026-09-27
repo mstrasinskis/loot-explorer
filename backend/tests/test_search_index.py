@@ -89,7 +89,6 @@ async def test_a_new_item_gets_its_entry(
         ("name", "Jute tote bag"),
         ("category", "storage"),
         ("description", "Jute shopping tote"),
-        ("longDescription", "Sewn from jute."),
         ("tags", ["jute"]),
         ("color", "brown"),
         ("material", "jute"),
@@ -246,8 +245,7 @@ async def test_the_log_holds_no_item_text(
     token, item_id = await create_account(api), new_id()
     item = ITEM | {
         "name": "Zanzibar lamp",
-        "description": "Quirky reading light",
-        "longDescription": "Found at a flea market",
+        "description": "Quirky reading light, found at a flea market",
         "tags": ["heirloom"],
         "color": "verdigris",
         "material": "pewter",

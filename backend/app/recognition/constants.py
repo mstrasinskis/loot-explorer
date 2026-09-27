@@ -174,7 +174,6 @@ CATEGORY_PROMPT_HINTS: dict[Category, tuple[str, str]] = {
 # can always be saved.
 MAX_NAME_LENGTH = 200
 MAX_DESCRIPTION_LENGTH = 2_000
-MAX_LONG_DESCRIPTION_LENGTH = 20_000
 MAX_TAG_LENGTH = 100
 MAX_TAGS = 50
 # box_2d uses a normalized 0-1000 scale.

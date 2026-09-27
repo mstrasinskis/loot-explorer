@@ -78,7 +78,7 @@ On 2026-09-24, the Stage 1 smoke test sent each synthetic photo once through the
 
 Merged or split items lower the box score and F1, because they do not match the expected boxes.
 
-The descriptions matter most for search: [Stage 4](stage-4-search.md) embeds each item's name, `description` and `longDescription` with a few shorter fields, and `longDescription` is most of that text. No metric scores the names, which are short. The author reads them by eye.
+The descriptions matter most for search: [Stage 4](stage-4-search.md) embeds each item's name and `description` with a few shorter fields, and the description is most of that text. No metric scores the names, which are short. The author reads them by eye. *(Until 2026-09-27 an item had a one-sentence `description` and a `longDescription` of 3–6 sentences, and the judge scored both. The results below were made with them. Since then there is one `description` of 3–5 sentences, and the judge scores it.)*
 
 ### Description judge
 
@@ -88,13 +88,13 @@ The author decided on 2026-09-24 to score the descriptions with Jev against the 
   - Jev generates no text. It answers typed questions about a JSON state with calibrated probabilities.
   - It runs on OpenRouter's Decisions API, `POST /api/alpha/decisions`, with the same key. So it adds no external service and needs no ADR.
 - **The metric:** deepeval's `JevEval`, with an adapter of our own that calls OpenRouter through httpx. deepeval's own Jev client calls TypeSafe's API with a separate key. The adapter takes the key from `Settings`, and respx mocks it in the tests.
-- **Input:** for each matched item, the state holds the model's `description` and `longDescription` as `actual_output`, and the golden description as `expected_output`.
+- **Input:** for each matched item, the state holds the model's `description` as `actual_output`, and the golden description as `expected_output`.
   - Jev sees no photo, so the golden stands in for it.
   - Unmatched items have no golden and are not judged. Recall already counts the misses.
 - **Questions:**
-  1. **Grounding**, with weight 2: a score on four levels, from "fabricated" to "fully supported". Does the golden support the visual details of the descriptions? A detail that contradicts the golden, such as a wrong color, gives the worst level. Uses are left out, because the prompt asks for them and the golden holds none.
-  2. **Coverage:** a score on four levels, from "none" to "all". How many of the golden's features do the descriptions mention?
-  3. **Specificity:** true or false. Does the long description name features of this item, rather than phrases that fit any item of its kind?
+  1. **Grounding**, with weight 2: a score on four levels, from "fabricated" to "fully supported". Does the golden support the visual details of the description? A detail that contradicts the golden, such as a wrong color, gives the worst level. Uses are left out, because the prompt asks for them and the golden holds none.
+  2. **Coverage:** a score on four levels, from "none" to "all". How many of the golden's features does the description mention?
+  3. **Specificity:** true or false. Does the description name features of this item, rather than phrases that fit any item of its kind?
 - **Item score:** `JevEval`'s weighted mean. A score's value is its expected level over the top level, and a true-or-false question's value is the probability of true. So the item score is (2 × grounding + coverage + specificity) / 4.
 - **Cost:** Jev charges $0.042 per million input tokens, and output is free. Judging about 1,200 items, from six models with three runs each, should cost a few cents.
 - **Provisional:** Jev is in beta, the Decisions API is alpha, and no one has checked Jev's scores against a person's labels ([debt.md](../debt.md)). The author decided on 2026-09-24 not to check them, because they do not decide the model ([decision rule](#decision-rule-and-candidates)).
@@ -143,7 +143,7 @@ On 2026-09-24, the author decided that the best model wins, with no thresholds, 
 - **Cost cap:** once the spend reaches `--max-cost-usd`, the harness makes no further calls. The real spend can pass the cap by one call, and by every call that timed out. OpenRouter bills those in full, because it does not cancel a request that does not stream, but they report no usage.
 - **Output:**
   - `results/<date>-<first 12 hex digits of the prompt hash>/` gets `summary.md`, a comparison table, and `metrics.json`, with every run. Both are committed.
-  - For each returned item, a run keeps the name, both descriptions, the category and the box, with `expected_label` and `iou`: the label of the ground-truth item it matched and the IoU of their boxes, or null. So the same item is easy to compare across models.
+  - For each returned item, a run keeps the name, the description, the category and the box, with `expected_label` and `iou`: the label of the ground-truth item it matched and the IoU of their boxes, or null. So the same item is easy to compare across models.
   - The prompt hash is a SHA-256 of the prompt text and the output schema, so results from different prompts are never compared silently. The harness never overwrites a results folder: another run of the same prompt on the same day gets a folder ending in `-2`, then `-3`.
   - The command prints the outcome, latency and cost of each call, never the model output.
 - **The judge** is a separate command that reads a results folder. So a change to the golden or to the questions needs no new recognition run.

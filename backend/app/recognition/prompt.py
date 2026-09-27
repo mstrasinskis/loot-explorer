@@ -3,9 +3,9 @@ from string import Template
 
 from app.recognition.constants import CATEGORY_PROMPT_HINTS, COLORS
 
-# The text started as the TypeScript prompt, quirks included, such as the stray quote after the
-# wallet example and the first category indented by four spaces. tests/fixtures/golden/prompt.txt
-# is its snapshot. A change to the prompt is its own commit: it regenerates the snapshot with
+# The text started as the TypeScript prompt, quirks included, such as the first category indented
+# by four spaces. tests/fixtures/golden/prompt.txt is its snapshot. A change to the prompt is its
+# own commit: it regenerates the snapshot with
 # `uv run pytest tests/test_recognition_parity.py --update-golden`, and it gets an evaluation run.
 _PROMPT_TEMPLATE = Template(
     """You are a precise object detection assistant for collecting user belongings.
@@ -25,13 +25,7 @@ Use grouping rules for multi-part belongings:
 For each item, provide exactly:
 - box_2d: The bounding box as [ymin, xmin, ymax, xmax]. Use exactly the 0 to 1000 normalized scale. Always ensure ymax > ymin and xmax > xmin. The last two values are absolute corner coordinates, not width and height.
 - name: A title for the object. Identify the brand or model only if it is clearly visible.
-- longDescription: Provide a comprehensive description in 3-6 sentences. This must include: a physical description of the item's visual characteristics, any distinct physical traits, damages, or unique design elements, AND common use cases, applications, or scenarios where this item would be utilized.
-- description: One sentence describing this object instance for a user inventory.
-  Follow the style of these examples:
-  Item: Socks
-  Description: A pair of white cotton crew-length socks featuring two distinct horizontal black stripes at the ankle and reinforced black fabric at the toe and heel.
-  Item: Wallet
-  Description: A classic bifold wallet crafted from smooth, cognac-colored leather with visible perimeter stitching and a slim profile for pocket storage."
+- description: A description in 3-5 sentences for a user inventory. The first sentence says what the item is, as a list entry would. Then describe what is visible: colors, materials, pattern, shape, parts, text, damage or distinctive design details. End with what the item is typically used for.
 - category: Classify the item into exactly one category key from this list:
   $categories
 - tags: An array of 2-5 lowercase keywords. Do not add color. Avoid synonyms.

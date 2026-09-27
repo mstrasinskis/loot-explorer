@@ -214,8 +214,7 @@ const ItemDetail: React.FC = () => {
               {item.description && (
                 <p
                   data-test-id="item-detail-description"
-                  title={item.description}
-                  className="line-clamp-2 font-medium leading-relaxed text-slate-600 dark:text-slate-300"
+                  className="font-medium leading-relaxed text-slate-600 dark:text-slate-300"
                 >
                   {item.description}
                 </p>
@@ -298,21 +297,6 @@ const ItemDetail: React.FC = () => {
           </div>
         </ContentSection>
       </PageBlock>
-
-      {/* Dev */}
-      {item.longDescription && (
-        <PageBlock testId="item-detail-section-dev">
-          <div className="hidden md:block md:col-span-3" />
-          <ContentSection title="Dev" className="col-span-12 md:col-span-9">
-            <p
-              data-test-id="item-detail-long-description"
-              className="font-medium leading-relaxed text-slate-600 dark:text-slate-300"
-            >
-              {item.longDescription}
-            </p>
-          </ContentSection>
-        </PageBlock>
-      )}
 
       {/* Actions */}
       <PageBlock testId="item-detail-section-actions">

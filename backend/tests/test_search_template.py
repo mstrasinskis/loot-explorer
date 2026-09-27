@@ -25,20 +25,10 @@ def test_an_item_gets_one_line_per_field_with_the_category_label() -> None:
     )
 
 
-def test_a_long_description_follows_the_description() -> None:
-    lines = rendered(longDescription="Sewn from heavy cotton.").splitlines()
-
-    assert lines[2:4] == [
-        "Description: Natural canvas shopping tote with long handles",
-        "Details: Sewn from heavy cotton.",
-    ]
-
-
 @pytest.mark.parametrize(
     ("field", "value", "label"),
     [
         ("description", "", "Description"),
-        ("longDescription", " \n", "Details"),
         ("tags", [], "Tags"),
         ("tags", ["", " "], "Tags"),
         ("color", "", "Color"),

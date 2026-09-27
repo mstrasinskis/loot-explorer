@@ -51,7 +51,7 @@ JUDGE_MODEL = "typesafe/jev-1.13"
 CONCURRENCY = 8
 OUTPUT_FILES = ("descriptions.json", "descriptions.md")
 
-# The state holds the model's two descriptions as actual_output and the golden one as
+# The state holds the model's description as actual_output and the golden one as
 # expected_output. Jev sees no photo, so the golden stands in for it.
 QUESTIONS = [
     Score(
@@ -74,7 +74,7 @@ QUESTIONS = [
         levels=["None", "A few", "Most", "All"],
     ),
     Noul(
-        "The long description in actual_output names concrete features of this particular item.",
+        "The description in actual_output names concrete features of this particular item.",
         true="It names features of the item, such as its colors, pattern, shape or parts.",
         false="It is mostly phrases that would fit any item of its kind.",
     ),
@@ -192,7 +192,6 @@ class Pending:
     round: int
     label: str
     description: str
-    long_description: str
     golden: str
 
 
@@ -224,7 +223,6 @@ def pending_items(results: dict[str, Any], goldens: dict[str, dict[str, str]]) -
                     round=run["round"],
                     label=label,
                     description=item["description"],
-                    long_description=item["long_description"],
                     golden=golden,
                 )
             )
@@ -258,7 +256,7 @@ async def judge_item(jev: OpenRouterJev, item: Pending) -> dict[str, Any]:
     test_case = LLMTestCase(
         # Required, but not sent: the questions read only the two outputs.
         input=item.label,
-        actual_output=f"Description: {item.description}\nLong description: {item.long_description}",
+        actual_output=f"Description: {item.description}",
         expected_output=item.golden,
     )
     try:

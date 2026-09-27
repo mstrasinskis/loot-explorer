@@ -4,7 +4,7 @@ import uuid
 
 from pydantic import Field, field_validator
 
-from app.catalog.schemas import Description, LongDescription, Name, ShortText, StorableText, Tags
+from app.catalog.schemas import Description, Name, ShortText, StorableText, Tags
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST
 from app.recognition.constants import Category
 from app.recognition.js_compat import js_trim
@@ -45,7 +45,6 @@ class UnsavedItem(StrictApiModel):
     key: ShortText = Field(description="The client's ID for the item. Its result repeats it.")
     name: Name
     description: Description
-    long_description: LongDescription | None
     category: Category
     tags: Tags
     color: ShortText

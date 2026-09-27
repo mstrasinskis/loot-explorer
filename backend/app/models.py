@@ -29,8 +29,8 @@ ITEM_SEARCH_TSV = (
     "setweight(to_tsvector('english'::regconfig, name), 'A'::\"char\")"
     " || setweight(to_tsvector('english'::regconfig, description || ' '::text"
     " || join_tags(tags)), 'B'::\"char\")"
-    " || setweight(to_tsvector('english'::regconfig, COALESCE(long_description, ''::text)"
-    " || ' '::text || category || ' '::text || color || ' '::text || material), 'C'::\"char\")"
+    " || setweight(to_tsvector('english'::regconfig, category || ' '::text || color"
+    " || ' '::text || material), 'C'::\"char\")"
 )
 
 
@@ -61,7 +61,6 @@ class Item(Base):
     last_edited_time: Mapped[int] = mapped_column(BigInteger)
     name: Mapped[str]
     description: Mapped[str]
-    long_description: Mapped[str | None]
     size: Mapped[str]
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text))
     color: Mapped[str]

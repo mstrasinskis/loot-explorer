@@ -38,7 +38,6 @@ EXPECTED_ITEM = {
     "box_2d": [120, 80, 640, 410],
     "name": "Canvas tote bag",
     "description": "A beige canvas tote bag.",
-    "longDescription": "A beige canvas tote bag with two long shoulder straps.",
     "category": "bags",
     "size": "M",
     "tags": ["tote", "shopping"],
@@ -153,7 +152,6 @@ def test_texts_and_tags_are_clipped_to_the_item_api_limits(client: TestClient) -
                 **ITEM_OUTPUT,
                 "name": "n" * 201,
                 "description": "d" * 2_001,
-                "longDescription": "l" * 20_001,
                 "tags": ["t" * 101, *tags],
             }
         )
@@ -162,7 +160,6 @@ def test_texts_and_tags_are_clipped_to_the_item_api_limits(client: TestClient) -
     [item] = response.json()["items"]
     assert item["name"] == "n" * 200
     assert item["description"] == "d" * 2_000
-    assert item["longDescription"] == "l" * 20_000
     assert item["tags"] == ["t" * 100, *tags[:49]]
 
 

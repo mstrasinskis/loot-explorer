@@ -126,7 +126,6 @@ The file is named `model_catalog.py` rather than `models.py`. In a FastAPI proje
       "box_2d": [120, 80, 640, 410],
       "name": "Canvas tote bag",
       "description": "…",
-      "longDescription": "…",
       "category": "bags",
       "tags": ["tote", "shopping"],
       "color": "beige",
@@ -151,7 +150,7 @@ The file is named `model_catalog.py` rather than `models.py`. In a FastAPI proje
 }
 ```
 
-- Item fields match today's TypeScript `DetectedItem` exactly, including `box_2d` as `[ymin, xmin, ymax, xmax]` on a 0–1000 scale.
+- Item fields match today's TypeScript `DetectedItem` exactly, including `box_2d` as `[ymin, xmin, ymax, xmax]` on a 0–1000 scale. *(Since 2026-09-27, `orientation` is gone and `longDescription` is merged into `description`.)*
 - `usage.model` is the configured model ID.
 - The token counts come from OpenRouter's snake_case `usage` (`prompt_tokens`, `completion_tokens`, `total_tokens`).
 - `costCents` is `round(usage.cost × 100, 6)`, the same as today's `roundCents`.
@@ -224,7 +223,7 @@ Port the TypeScript behavior exactly, quirks included. Improvements go in later,
 
 The fixtures' [README](../../backend/tests/fixtures/golden/README.md) describes the formats, the deliberate differences and what the fixtures do not cover.
 
-*(Since 2026-09-27, `prompt.txt`, `output_schema.json` and `request_body.json` are snapshots of the backend's own code. A deliberate change to the prompt or the schema regenerates them in the same commit with `uv run pytest tests/test_recognition_parity.py --update-golden`, so the diff shows the change. The first such change removed the item orientation. The validation and service cases stay the TypeScript outputs, and the parity test lists what deliberate changes altered.)*
+*(Since 2026-09-27, `prompt.txt`, `output_schema.json` and `request_body.json` are snapshots of the backend's own code. A deliberate change to the prompt or the schema regenerates them in the same commit with `uv run pytest tests/test_recognition_parity.py --update-golden`, so the diff shows the change. The first such changes removed the item orientation and merged the long description into the description. The validation and service cases stay the TypeScript outputs, and the parity test lists what deliberate changes altered.)*
 
 **Validation cases cover:**
 - reversed corners, which are normalized with min/max

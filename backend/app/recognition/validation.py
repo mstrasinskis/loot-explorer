@@ -22,7 +22,6 @@ from app.recognition.constants import (
     DEFAULT_SIZE,
     MATERIALS,
     MAX_DESCRIPTION_LENGTH,
-    MAX_LONG_DESCRIPTION_LENGTH,
     MAX_NAME_LENGTH,
     MAX_TAG_LENGTH,
     MAX_TAGS,
@@ -158,9 +157,6 @@ def _normalize_item(value: object) -> DetectedItem:
         name=_normalize_name(value.get("name")),
         description=_normalize_text(
             value.get("description"), "description", MAX_DESCRIPTION_LENGTH
-        ),
-        long_description=_normalize_text(
-            value.get("longDescription"), "longDescription", MAX_LONG_DESCRIPTION_LENGTH
         ),
         category=_find_option(value.get("category"), CATEGORIES) or DEFAULT_CATEGORY,
         size=_find_option(value.get("size"), SIZES) or DEFAULT_SIZE,

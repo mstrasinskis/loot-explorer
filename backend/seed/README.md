@@ -18,7 +18,7 @@ Synthetic items for a demo account and for the evals of later stages. `uv run py
   - the enums of `app/recognition/constants.py`
   - weights at or above the prompt's minimum for the size
   - 2–5 lowercase tags without colors or synonyms
-  - a `description` of one sentence and a `longDescription` of 3–6 sentences
+  - a `description` of 3–6 sentences. 35, 36, 55 and 56 have one sentence.
 - **Text** is original, in English and ASCII only.
 - **No injected instructions:** no item carries text aimed at a model, so the demo catalog stays clean. The Stage 5 check with an injected instruction needs an item of its own.
 
@@ -36,7 +36,7 @@ IDs are shortened to their last two digits.
 | Approximate date ("owned for") | 04, 11, 21 |
 | Never used | 35, 37, 45, 50 |
 | Annual upkeep | 08, 11, 20, 38, 39, 46 |
-| No `longDescription` | 35, 36, 55, 56 have `null` |
+| One-sentence `description` | 35, 36, 55, 56 |
 | Photos | 06, 08, 09, 12, 16, 22, 39, 54 |
 
 Some items were written with search and assistant questions in mind:
@@ -46,4 +46,4 @@ Some items were written with search and assistant questions in mind:
 - **Rain gear:** 08, 10, 21 and 22.
 - **Warm things:** 12, 24, 25, 26 and 53.
 - **"Where is my Kindle?":** 28, in the nightstand 03.
-- **Care questions:** most long descriptions say how the item is cleaned or looked after.
+- **Care questions:** most descriptions say how the item is cleaned or looked after.

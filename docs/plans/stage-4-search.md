@@ -119,7 +119,7 @@ The foreign key includes the account, so an entry cannot point into another acco
 
 - weight A: `name`
 - weight B: `description` and `tags`
-- weight C: `long_description`, `category`, `color` and `material`
+- weight C: `category`, `color` and `material`
 - A generated column accepts only immutable functions, and `array_to_string()` is only stable. The migration therefore adds a one-line SQL function, declared immutable, that joins the tags. For `text[]`, that declaration is true.
 - The ORM model defers the column, so the item API never loads it.
 
@@ -142,7 +142,7 @@ The foreign key includes the account, so an entry cannot point into another acco
 
 ## 4.3 Embedding text and index lifecycle
 
-- **Template,** version 1, in `app/search/template.py`: one line per field, in this order, with empty fields left out. For the example item of Stage 3a:
+- **Template,** version 2, in `app/search/template.py`: one line per field, in this order, with empty fields left out. For the example item of Stage 3a:
 
   ```text
   Name: Canvas tote bag
@@ -153,7 +153,7 @@ The foreign key includes the account, so an entry cannot point into another acco
   Material: canvas
   ```
 
-  - A long description goes in a `Details:` line after the description.
+  - *(Version 1, until 2026-09-27, put the long description in a `Details:` line after the description. Merging the two descriptions made version 2, with the lines above.)*
   - The category is its label from `CATEGORY_PROMPT_HINTS`, because a model knows "Bags & Luggage" better than `bags`. A label change is therefore a template change, and the comment in `constants.py` says so.
   - An entry is stale when its text hash, template version or model differs from what the item would get now.
   - The duplicate check (4.6) fills the same template from a recognized item.
@@ -271,6 +271,7 @@ The foreign key includes the account, so an entry cannot point into another acco
 - **Threshold:** in `EMBEDDING_MODELS`, with the model and the template version it was calibrated for (4.1). No setting and no request changes it.
   - **Calibration** uses the eval's labeled pairs (4.9): the highest threshold at which recall reaches 0.9, with the precision there reported next to it.
   - Step 12 calibrated 0.85 for `voyageai/voyage-4-lite` and template version 1, in a run on 2026-09-25. Of the 28 captured items that show a seed item, 26 find it among their candidates, a recall of 0.93, and 26 of the 29 candidates are right, a precision of 0.90. At 0.90, recall falls to 0.89.
+  - *(Template version 2 of 2026-09-27 took the threshold over without a new calibration. [debt.md](../debt.md#duplicate-threshold-not-calibrated-for-template-version-2) holds the entry.)*
   - Steps of 0.01 would give 0.89 by the same rule, with no wrong candidate from 0.87 up. That is 0.01 below the lowest similarity of a pair that it keeps, the bicycle's 0.8998, which fits 28 pairs too closely. The steps of 0.05 leave a margin of 0.05.
   - A test fails when the template version differs from the calibrated one, so a template change forces a new calibration. So does a new model, which needs an entry of its own.
 - **Warning only:** embeddings measure how alike two descriptions are, not whether two photos show one object. Two identical black T-shirts look like duplicates, so the UI warns and the user decides. Nothing is merged or blocked.
@@ -289,7 +290,7 @@ The foreign key includes the account, so an entry cannot point into another acco
   - **Why `POST`:** the query stays out of the URL, and so out of uvicorn's access log, which records URLs next to client IPs ([D3](../debt.md#privacy-and-legal-terms-d3)).
   - No provider failure fails a search. A failed analysis falls back to the raw query (4.4), and a failed query embedding drops the vector channel, with `embedding_error` in the request log.
 - **`POST /api/items/duplicates`:**
-  - The body is `{ "items": [{ "key", "name", "description", "longDescription", "category", "tags", "color", "material" }] }`, with 1 to 100 items and the types and limits of `ItemInput`. `key` is the client's ID for an unsaved item, a string of up to 100 characters, and each item needs a key of its own.
+  - The body is `{ "items": [{ "key", "name", "description", "category", "tags", "color", "material" }] }`, with 1 to 100 items and the types and limits of `ItemInput`. `key` is the client's ID for an unsaved item, a string of up to 100 characters, and each item needs a key of its own.
   - Each item gets a result, in the request's order, which repeats its key.
   - Errors: 504 `provider_timeout`, 502 `provider_error` and 503 `not_configured`, as with recognition.
 - **Both routes** need the token and `X-Requested-With`, and their bodies are `StrictApiModel`s, so an unknown field is a 400. `openapi.json` and the frontend types are regenerated in the same step.
