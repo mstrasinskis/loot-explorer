@@ -1,6 +1,6 @@
 # Saccus frontend
 
-The React app for Saccus: photo capture, review of recognized items, the item catalog and settings. It is a Vite single-page app built with React, TypeScript, Tailwind CSS and shadcn/ui.
+The React app for Saccus: photo capture, review of recognized items, the item catalog, the assistant chat and settings. It is a Vite single-page app built with React, TypeScript, Tailwind CSS and shadcn/ui.
 
 ## Setup
 

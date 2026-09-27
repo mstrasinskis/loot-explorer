@@ -71,6 +71,8 @@ Deliver a reproducible end-to-end experience: photo upload, review, catalog and 
 - **Known limitations and deferred features:** the architecture's Known limits, [debt.md](../debt.md) and the [backlog](../backlog.md) already hold them. The demo script and the README point at them, and nothing is copied.
 - **[course.md](../course.md):** the Assessment section maps each review item to the document that answers it.
 
+**Results, 2026-09-27:** written as listed. The demo script follows the journey of 6.2, with the texts that the app shows and the costs that the journey recorded. The frontend README's first line now mentions the assistant chat.
+
 ## 6.4 Review material
 
 - A fresh clone is the review copy. The check: `git clone` into a new directory, then the documentation alone. From the clone, `backend/` installs and its suite passes without a `.env`; with a `.env`, the seed, the ingestion and the server run; `frontend/` builds, and its specs pass.

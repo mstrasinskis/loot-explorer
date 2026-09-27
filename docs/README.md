@@ -9,6 +9,7 @@
 | [backlog.md](backlog.md) | Work not scheduled into any stage | Any time |
 | [debt.md](debt.md) | Provisional decisions and known gaps, with what each one blocks | A decision is taken provisionally, a gap is accepted, or an entry is resolved |
 | [course.md](course.md) | Course requirements, where the plan covers them, deliberate deviations | A sprint's requirements arrive or change |
+| [demo.md](demo.md) | The demo script: from a fresh clone to the demonstration, with the expected outcome and the cost of each step | The setup or the user journey changes |
 | [prd.md](prd.md) | Original product requirements (partly superseded; see the notes inside) | Rarely |
 
 Agent instructions live in `AGENTS.md` files, starting with [the one at the repository root](../AGENTS.md) ([ADR-0010](adr/0010-agents-md-files.md)).

@@ -10,7 +10,7 @@ It is a non-commercial project, built primarily for its author, and also the aut
 |-----------|----------|
 | [frontend/](frontend/) | The React app: capture, review, the item catalog, the assistant chat and settings |
 | [backend/](backend/) | The FastAPI app. It makes every AI provider call. It serves a health check, token accounts, an item API with photos, photo recognition, the duplicate check, the assistant chat, and the usage statistics. |
-| [docs/](docs/) | The roadmap, stage plans, decisions (ADRs), backlog and debt register |
+| [docs/](docs/) | The roadmap, the architecture overview, the demo script, stage plans, decisions (ADRs), backlog and debt register |
 
 Each application can be installed, run and tested from a copy of its own directory.
 
@@ -34,8 +34,12 @@ uv run alembic upgrade head
 uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
 ```
 
-The Vite dev server proxies `/api` to the backend. [backend/README.md](backend/README.md) also covers the other settings, the seed catalog, backups and tests.
+The Vite dev server proxies `/api` to the backend. [backend/README.md](backend/README.md) also covers the other settings, the seed catalog, the knowledge base, backups and tests.
+
+## Demonstration
+
+[docs/demo.md](docs/demo.md) takes a reviewer from a fresh clone to the demonstration: the setup, the seed catalog, the recognition of a demo photo, the review, the catalog, the assistant and the usage statistics, with the expected outcome of each step and what it costs. Everything in it is synthetic data.
 
 ## Documentation
 
-Start with the [roadmap](docs/roadmap.md). The [docs index](docs/README.md) explains how the documents fit together. Instructions for coding agents live in [AGENTS.md](AGENTS.md).
+Start with the [roadmap](docs/roadmap.md). The [architecture overview](docs/architecture.md) explains how the system works, with its evaluation results and its known limits. The [debt register](docs/debt.md) holds the provisional decisions, and the [backlog](docs/backlog.md) the deferred work. The [docs index](docs/README.md) explains how the documents fit together. Instructions for coding agents live in [AGENTS.md](AGENTS.md).

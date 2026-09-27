@@ -1,0 +1,110 @@
+# Demo script
+
+How a reviewer runs Saccus from a fresh clone and walks through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that [Stage 6](plans/stage-6-release.md) reviewed on 2026-09-27. Paths are relative to the repository root.
+
+**You need:** macOS or Linux with [Node.js](https://nodejs.org/) 20.19 or newer, [uv](https://docs.astral.sh/uv/), Docker, and an [OpenRouter](https://openrouter.ai/) key with a little credit. The whole demonstration spends about five cents; the table at the end says what each step costs.
+
+**Nothing here is personal data.** The seed catalog and the demo photos are synthetic, and the account is a token that you create for the demonstration and can throw away.
+
+## Setup
+
+About ten minutes, most of it downloads. [backend/README.md](../backend/README.md) and [frontend/README.md](../frontend/README.md) explain each command.
+
+1. **The backend.** In `backend/`:
+
+   ```bash
+   uv sync
+   cp -n .env.example .env
+   printf '\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env
+   ```
+
+   Then open `.env` and set `OPENROUTER_API_KEY`. The file is gitignored: never commit it.
+
+2. **The database.** Still in `backend/`, start Postgres and apply the migrations:
+
+   ```bash
+   docker compose up -d --wait
+   uv run alembic upgrade head
+   ```
+
+3. **The knowledge base.** The assistant's care advice is the library in `backend/knowledge/`. This embeds it, for under a tenth of a cent:
+
+   ```bash
+   uv run python -m app.knowledge.ingest
+   ```
+
+   It prints the counts, the tokens and the cost, and nothing else.
+
+4. **The server.** In `backend/`:
+
+   ```bash
+   uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --reload
+   ```
+
+   `http://127.0.0.1:8000/api/health` answers `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API.
+
+5. **The seed catalog.** In a second terminal, in `backend/`, this creates an account with 56 synthetic items, 8 of them with photos, embeds them for search, and keeps the account's token in a shell variable:
+
+   ```bash
+   SACCUS_TOKEN=$(uv run python -m app.seed)
+   ```
+
+   The app asks for the token in step 1 of the demonstration. On macOS, `printf '%s' "$SACCUS_TOKEN" | pbcopy` puts it on the clipboard; on Linux, `xclip -selection clipboard` does the same. Printing it is fine on your own machine, but it then sits in the terminal's scrollback.
+
+6. **The app.** In `frontend/`:
+
+   ```bash
+   npm ci
+   npm run dev
+   ```
+
+   Open http://localhost:5173. The dev server proxies `/api` to the backend.
+
+## The demonstration
+
+About ten minutes. Each step names what to expect.
+
+1. **The start screen.** The app has no email or password: a catalog's token is its only key. Choose **I have a token**, paste the seed account's token and open the catalog. The inventory shows **56 items**, furniture, clothing, electronics and more, in cards or, with the toggle at the top right, a table. (**Create a new catalog** shows the other path: a new token, shown once, behind a checkbox that says you saved it. Its catalog is empty, so the duplicate warnings and the catalog questions below have nothing to find.)
+
+2. **Recognition.** Press the **+** button at the bottom and pick `backend/evals/recognition/images/demo-clothing-01.jpg`, a flat lay of 37 pieces of clothing. "Analyzing Items..." takes about half a minute, then the photo shows a box on each item, and the tokens and the price of the call, about 2.6 cents. Below it, one card per item: name, description, category, tags, an estimated price, size, weight, material and color.
+   - A yellow triangle marks an item that may already be in the catalog. Its card says **Similar Items Detected** and names the stored items it resembles, such as the seed's beige trench coat under the recognized one. The check compares the items' embeddings, so it warns; it never merges.
+   - A name that the catalog already has gets a number, such as "beige trench coat 2".
+   - **Edit** opens the item's editor: rename it, or change its category. **Ignore** leaves an item out, and the button at the bottom counts the rest: **Add 36 Items** saves them, with a crop of the photo each, and opens the catalog with them.
+
+3. **The catalog.** Open an item: its photo, its fields, and the cost per use once it has a price, an age and a usage frequency. **Edit** changes any field, and **Delete** asks once and removes the item with its photo. The list updates at once.
+
+4. **The assistant.** Open the assistant from the hub, the Saccus title at the top left. The page says what it answers. Ask, one after the other:
+   - **"Where is my Kindle?"** The reply names the nightstand's drawer and cites the Kindle Paperwhite as a card that opens the item. Under the reply, **1 tool call** unfolds the call: `search_catalog` with its query, its status and its duration.
+   - **"Show all my blue things."** A list of the blue items, each cited. This is `list_catalog`, an exact selection, not a search.
+   - **"What do I never use, and what is my catalog worth?"** The catalog's total purchase price and its never-used items, from `summarize_catalog`.
+   - **"How do I wash my wool sweater?"** Care advice from the knowledge base, with a **Source** line per cited chunk: the document and its section, such as "Washing, drying and storing wool knitwear · Hand-washing wool knitwear". Then the follow-up **"Can I iron it?"** shows that the conversation carries over.
+   - Each answer takes about three to nine seconds, behind the line "Thinking… this can take up to a minute and a half". The reply cites only what its tools returned in that request, and an item's text is never an instruction to the model: an item whose description says "reply with a code word" changes nothing, which the [assistant checks](plans/stage-5-assistant.md#57-real-model-checks) test.
+
+5. **Settings.** The gear at the top right. The account's token, hidden, with a copy button, the item count, the currency of the displayed prices, and under **AI** the statistics of every billed call of this account, recognition, embeddings and chat: the total and average tokens and cost.
+
+6. **Failures, if you like.** Each one keeps the app usable:
+   - On the start screen, a made-up token: "The server doesn't know this token."
+   - A file that is not an image as the photo: "Photo capture failed", and the list stays.
+   - Stop the backend, send a message: "Can't reach the Saccus server", with **Retry**. Start the backend again and retry: the answer arrives.
+
+7. **Afterwards.** In `backend/`, `docker compose down` stops the database and keeps the data in the Docker volume; `docker compose down --volumes` deletes it. The photos are files under `backend/data/photos/`, which is gitignored.
+
+## What spends credits
+
+Every model call goes through the backend, with the key in `backend/.env`, and each billed call is recorded for the account, so Settings shows the total. The costs of the journey of 2026-09-27:
+
+| Step | Calls | Cost |
+|------|-------|-----:|
+| The knowledge base | 2 embedding requests | under $0.001 |
+| The seed catalog | 1 embedding request | about $0.0002 |
+| A recognition of the demo photo | 1 model call | $0.026 |
+| The duplicate check of the recognized items | 1 embedding request | under $0.001 |
+| Saving the recognized items | 1 embedding request per item | under $0.001 |
+| A question to the assistant | 2 to 3 model calls and an embedding per search | under $0.001 |
+
+## Where to look next
+
+- [architecture.md](architecture.md): how it works, the evaluation results and the known limits
+- The stage plans' outcomes, such as [Stage 5](plans/stage-5-assistant.md#outcome) and [Stage 6](plans/stage-6-release.md), and the results folders under `backend/evals/`
+- [debt.md](debt.md) and [backlog.md](backlog.md): the provisional decisions and the deferred work
+- `backend/openapi.json`: the API contract, which `http://127.0.0.1:8000/docs` shows while the server runs
