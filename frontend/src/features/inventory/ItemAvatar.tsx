@@ -11,7 +11,7 @@ type ItemAvatarProps = {
 const ItemAvatar: React.FC<ItemAvatarProps> = ({ item, photo, size = 'lg' }) => (
   <Avatar size={size}>
     <AvatarImage src={photo} alt={item.name} />
-    <AvatarFallback>{item.name}</AvatarFallback>
+    <AvatarFallback>{item.name.charAt(0)}</AvatarFallback>
   </Avatar>
 );
 
