@@ -8,7 +8,7 @@ Deliver a reproducible end-to-end experience: photo upload, review, catalog and 
 
 *(Narrowed on 2026-09-27: the deployment left the plan, with its reverse proxy, HTTPS, Content Security Policy and managed database. The course does not require one ([course.md](../course.md)), [debt.md](../debt.md) allows none before D3, and the limits it would need left Stage 3b the same day. The stage keeps the user journey review, the regression checks, the documentation and the review material. In the journey, the search became the assistant, because the search bar left the app that day.)*
 
-*(Detailed on 2026-09-28, for the sprint's deliverable of 2026-10-01. The deliverable is the repository: a reviewer clones it and follows the documentation. Nothing is packaged, and nothing is deployed.)*
+*(Detailed on 2026-09-27, for the sprint's deliverable of 2026-10-01. The deliverable is the repository: a reviewer clones it and follows the documentation. Nothing is packaged, and nothing is deployed.)*
 
 ## Scope
 
