@@ -55,7 +55,7 @@ FastAPI app in backend/ ──► OpenRouter ──► the recognition and embed
 | `app/catalog/` | the item API, its validation and the photo files |
 | `app/recognition/` | the recognition prompt, schema, call and validation |
 | `app/usage/` | the usage records and `GET /api/usage` |
-| `app/llm/` | the model catalog, and the chat and embedding clients |
+| `app/llm/` | the model catalog, the chat and embedding clients, and what every OpenRouter call shares |
 | `app/search/` | the item embeddings, the catalog search and the duplicate check |
 | `app/knowledge/` | the chunking, the store, the ingestion and the knowledge-base search |
 | `evals/` | the recognition eval of Stage 2 and the search eval of Stage 4 |

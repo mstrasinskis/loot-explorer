@@ -90,7 +90,7 @@ The author approves these before step 3 of the commit sequence. Steps 1 and 2 ne
   - Ruff: `TID` joins `select`, and `[tool.ruff.lint.flake8-tidy-imports.banned-api]` bans `langgraph`, with a message that points to ADR-0005. Step 3 checks that the rule also catches `from langgraph.graph import StateGraph`.
   - LangSmith: nothing sets its tracing variables, and `Settings` reads `.env` without copying it into the environment.
 - **Modules:**
-  - `app/llm/`: `model_catalog.py`, `chat.py` and `embeddings.py`
+  - `app/llm/`: `model_catalog.py`, `chat.py` and `embeddings.py` *(and, since 2026-09-27, `openrouter.py`: `APP_TITLE`, `round_cents()` and `upstream_error_message()`, which the clients imported from recognition until then)*
   - `app/search/`: `template.py`, `index.py` for the embedding lifecycle, `backfill.py`, `query.py` for `CatalogQuery` and its analysis, `catalog.py` for the search query, `duplicates.py`, `schemas.py` and `router.py`
   - `app/knowledge/`: `chunking.py`, `store.py`, `ingest.py` and `search.py`
   - `backend/knowledge/`: the library

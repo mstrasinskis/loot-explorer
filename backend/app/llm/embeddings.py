@@ -12,7 +12,7 @@ from pydantic import BaseModel, FiniteFloat, TypeAdapter, ValidationError
 from app.config import Settings
 from app.errors import ApiError
 from app.llm.model_catalog import EMBEDDING_MODELS
-from app.recognition.service import APP_TITLE, round_cents, upstream_error_message
+from app.llm.openrouter import APP_TITLE, round_cents, upstream_error_message
 from app.schemas import Usage
 
 EMBEDDING_TIMEOUT_SECONDS = 15

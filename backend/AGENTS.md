@@ -70,6 +70,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `service.py`: `record_usage()` and `summarize_usage()`, each for one account
   - `schemas.py` and `router.py`: `GET /api/usage`
 - `app/llm/`: the model clients, from Stage 4.
+  - `openrouter.py`: what every OpenRouter call shares: `APP_TITLE`, `round_cents()`, `decode_body()` and `upstream_error_message()`
   - `model_catalog.py`: the known models, each chat model with its lowest reasoning effort and each embedding model with its dimension and its duplicate threshold, with the template version that the threshold was calibrated for. `CHAT_MODEL` and `EMBEDDING_MODEL` must be among them.
   - `chat.py`: `build_chat_model()`, a `ChatOpenRouter` on an OpenRouter SDK client of our own, and `read_usage()`, which reads what a call billed from the model's reply. The Stage 5 assistant runs on it, and nothing calls it before then.
   - `embeddings.py`: `OpenRouterEmbeddings`, LangChain's `Embeddings` over OpenRouter's `/embeddings` on the app's HTTP client. `embed()` checks the vectors and returns what the request billed. LangChain's `aembed_*` methods drop the usage.

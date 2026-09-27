@@ -13,7 +13,8 @@ import httpx
 
 from app.config import Settings
 from app.errors import ApiError
-from app.recognition.js_compat import JsonParseError, js_number, js_round, js_trim, parse_json
+from app.llm.openrouter import APP_TITLE, decode_body, round_cents, upstream_error_message
+from app.recognition.js_compat import JsonParseError, js_number, js_trim, parse_json
 from app.recognition.model_catalog import supports_temperature
 from app.recognition.output_schema import OUTPUT_SCHEMA
 from app.recognition.prompt import build_recognition_prompt
@@ -22,21 +23,8 @@ from app.recognition.validation import InvalidModelOutputError, parse_recognitio
 from app.schemas import Usage
 
 OUTPUT_SCHEMA_NAME = "inventory_photo_analysis"
-# The header the TypeScript SDK sent for its appTitle option.
-APP_TITLE = "Saccus"
 
 _FENCES = re.compile(r"```json|```")
-_MAX_UPSTREAM_MESSAGE_LENGTH = 300
-
-
-def round_cents(usd: float) -> float:
-    """roundCents(): dollars to cents, rounded to six decimals."""
-    return js_round(usd * 100 * 1_000_000) / 1_000_000
-
-
-def _decode_body(response: httpx.Response) -> object:
-    # Like fetch(): UTF-8 whatever the declared charset, without a BOM, bad bytes replaced.
-    return parse_json(response.content.decode("utf-8-sig", errors="replace"))
 
 
 def _token_count(value: object) -> int:
@@ -76,20 +64,6 @@ def _response_text(content: object) -> str:
         for part in content
         if isinstance(part, dict) and isinstance(part.get("text"), str)
     )
-
-
-def upstream_error_message(response: httpx.Response, api_key: str) -> str:
-    message = f"OpenRouter returned HTTP {response.status_code}"
-    try:
-        payload = _decode_body(response)
-    except JsonParseError:
-        return f"{message}."
-    error = payload.get("error") if isinstance(payload, dict) else None
-    detail = error.get("message") if isinstance(error, dict) else None
-    if not isinstance(detail, str) or not detail:
-        return f"{message}."
-    detail = detail.replace(api_key, "<api key>")[:_MAX_UPSTREAM_MESSAGE_LENGTH]
-    return f"{message}: {detail}"
 
 
 def build_request_body(model: str, data_url: str) -> dict[str, object]:
@@ -162,7 +136,7 @@ async def recognize_image(
     if not response.is_success:
         raise ApiError("provider_error", upstream_error_message(response, api_key))
     try:
-        payload = _decode_body(response)
+        payload = decode_body(response)
     except JsonParseError as error:
         raise ApiError("provider_error", "OpenRouter returned unreadable JSON.") from error
     if not isinstance(payload, dict):

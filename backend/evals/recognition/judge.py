@@ -22,7 +22,7 @@ from typing import Any
 import httpx
 
 from app.config import Settings
-from app.recognition.service import APP_TITLE
+from app.llm.openrouter import APP_TITLE
 from evals.recognition.scoring import load_case
 
 # deepeval reads these on import. Without them it copies backend/.env, key included, into the
