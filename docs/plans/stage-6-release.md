@@ -1,6 +1,6 @@
 # Stage 6 — Release and demonstration
 
-**Status:** In progress · **Depends on:** Stages 1–5 · **Course:** [course.md](../course.md)
+**Status:** Done · **Depends on:** Stages 1–5 · **Course:** [course.md](../course.md)
 
 ## Goal
 
@@ -124,3 +124,14 @@ Each step is pushed when it is done.
 - The demos are reproducible without personal inventory data or committed credentials.
 - Known limitations, quality results and deferred features are documented.
 - The regression checks pass on the tree of the stage's last commit, and their results are committed.
+
+## Outcome
+
+Done on 2026-09-28, in the commit sequence above. Sections 6.1 to 6.4 record each step's results.
+
+- **The regression checks:** nothing regressed. The recognition eval, the search eval and the assistant checks ran on the configured models, and their results are committed. The backend and frontend suites passed. Nothing was fixed.
+- **The journey:** every step worked on a throwaway stack, at a phone's viewport. Two observations went to the [backlog](../backlog.md), unfixed: the catalog opens scrolled down after a save, and the alert for a non-image file speaks of the camera.
+- **The documentation:** [demo.md](../demo.md), the root README as the reviewer's entry point, the docs index, the regression results in the architecture overview, and the review map in [course.md](../course.md).
+- **The fresh clone:** installed and passed every check from the READMEs alone, and ran the seed, the ingestion and the server with a `.env`. The documentation needed no fix.
+- **Paid calls:** $0.18 in all, of the $1.50 allowed: the recognition eval $0.135 and its judge $0.005, the search eval $0.001, the assistant checks $0.004, the journey $0.033 with its library's ingestion, and the clone's ingestion and seed $0.001.
+- **The acceptance criteria:** met. The clone check covers the first and the third, the journey the second, the documentation the fourth. The code has not changed since the regression checks of 6.1: the later commits hold results and documents, and the clone check ran the suites again on the tree of 6.3.

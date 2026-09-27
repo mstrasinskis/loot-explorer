@@ -13,7 +13,7 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
   - Recognition, the embeddings and the assistant's model calls go through the backend, which holds the OpenRouter key. The browser never contacts OpenRouter.
   - The assistant is a LangChain agent with four read-only tools: it searches and lists the catalog, searches the knowledge base and sums the catalog up. The chat page shows each answer's tool calls and sources.
   - The catalog search and the knowledge base, a library of advice in `backend/knowledge/` that a command ingests, have no endpoint of their own. The assistant's tools call both.
-- **Next:** [Stage 6](docs/plans/stage-6-release.md), the release and the demonstration, is a proposal: a review of the user journey, the regression checks, the documentation and the review material, without a deployment. [Stage 3b](docs/plans/stage-3-catalog-storage.md), account deletion and a daily limit, follows in the next sprint.
+- **Next:** [Stage 3b](docs/plans/stage-3-catalog-storage.md), account deletion and a daily limit, in the next sprint. [Stage 6](docs/plans/stage-6-release.md), the release and the demonstration, was done on 2026-09-28: the root [README.md](README.md) is the reviewer's entry point, and [docs/demo.md](docs/demo.md) the demo script.
 
 | Document | Purpose |
 |----------|---------|
@@ -24,6 +24,7 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
 | [docs/backlog.md](docs/backlog.md) | Unscheduled work, such as edit conflicts between devices |
 | [docs/debt.md](docs/debt.md) | Provisional decisions, and what blocks a deployment |
 | [docs/course.md](docs/course.md) | Course requirements and where the plan covers them |
+| [docs/demo.md](docs/demo.md) | The demo script: the setup from a fresh clone, then the demonstration, step by step |
 
 ## Layout
 
