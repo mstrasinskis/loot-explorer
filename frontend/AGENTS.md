@@ -30,7 +30,7 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
   - Zustand 5 for persisted settings and the account token
   - TanStack Query 5 for API reads and writes. The catalog goes through the hooks in `src/itemQueries.ts`.
   - No browser database: the catalog lives on the backend, and TanStack Query caches it in memory only.
-- **Forms:** React Hook Form with Zod 4
+- **Forms:** controlled fields on `useState`. There is no form library and no schema library.
 - **UI:** shadcn/ui on Radix, Tailwind CSS 4, Lucide and Heroicons
 - **API types:** openapi-typescript. It declares a peer dependency on TypeScript 5, so `overrides` in `package.json` gives it the project's TypeScript 6. Remove the override once a release accepts TypeScript 6.
 - **Tests:** Playwright
@@ -50,6 +50,7 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
   - `account/`: the start screen, which creates a catalog or opens one by its token, `AccountGate`, `TokenField` and `useAccount()`.
   - `home/`: the item list on `/inventory`, with the search bar. `itemListHistory.ts` keeps the search in the list's history entry state, never in the URL. An item opened from the list marks its own entry, and its back button then goes back to the list's entry, which brings the search back.
   - `capture/`: the capture review. It asks `POST /api/items/duplicates` which stored items the pending ones may be, and never while it saves, because each save refreshes the item queries.
+  - `inventory/`: the item page, and `ItemEditDialog`, the one editor of an item's fields, which the item page and the capture cards open. `itemDraft.ts` turns an item into the editor's draft, and the draft back into the fields that the API accepts.
 - `src/components/app/`: app shell, and `LoadError`, the failed-load message with a retry button. `src/components/fields/`: reusable form fields. `src/components/ui/`: shadcn primitives.
 - `src/itemTypes.ts`: the type `Item`.
 - `src/itemStore.ts`: every catalog read and write, through the item API.
@@ -85,7 +86,7 @@ For anything not listed here, read the code rather than old notes.
 - **Photos:** a full photo comes from `GET /api/items/{id}/photo` and is kept as a data URL. Lists and the capture screen's similar items use `item.thumbnail`, and only the item page loads the full photo. When you change photo behavior, check both paths.
 - **Failures:** a failed load shows `LoadError` with a retry button. A failed save or delete shows an alert and stays on the screen, so the user's input is not lost.
 - **Canvas work:** use `imageUtils.ts`. Never duplicate canvas logic in components.
-- **No normalization on read:** the API validates every item it stores, so the app takes its fields as they are. A form parses its inputs with the domain helpers, such as `normalizeAnnualUpkeep` and `normalizeAnnualUsageFrequency`, and sends only values that the API accepts: the API's rules are in `../backend/app/catalog/schemas.py`.
+- **No normalization on read:** the API validates every item it stores, so the app takes its fields as they are. The editor's `itemDraft.ts` parses its inputs with the domain helpers, such as `normalizeAnnualUpkeep` and `normalizeAnnualUsageFrequency`, and sends only values that the API accepts: the API's rules are in `../backend/app/catalog/schemas.py`.
 - **Versioned persistence:** changing persisted settings needs a `useUserStore` version bump with a migration. `Item` changes go through the backend, whose checklist is in `../backend/AGENTS.md`.
 - **Pitfalls:**
   - `purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE` (`-1`) means the date is unknown. Check for it before any date math.
@@ -96,7 +97,7 @@ For anything not listed here, read the code rather than old notes.
 
 1. `itemTypes.ts`: the type
 2. the domain file
-3. the field component, if the field needs one, and the section dialog in `sections/`, its draft helpers in `sections/*FormFields.tsx` where the section has them, and the section schema in `sections/sectionFormSchemas.ts`
+3. `itemDraft.ts` and `ItemEditDialog.tsx` in `features/inventory/`, and a field component if the field needs one
 4. `home/itemList/homeItemListUtils.ts`, if the field is sortable
 5. the backend, which stores the items: its checklist is in `../backend/AGENTS.md`
 
@@ -107,7 +108,7 @@ For anything not listed here, read the code rather than old notes.
 - **Reusable field components** are controlled and value-based: `value` plus `onChange(value)`.
   - Their public props never expose DOM event or element types. Refs and events stay internal.
   - Parsing and formatting of typed inputs, such as money, stay separate from the typed value contract.
-- Zod schemas live in schema files, never in UI components. Fields may receive `invalid` and `errorMessage` for presentation only.
+- Fields may receive `invalid` and `errorMessage` for presentation only. The editor decides what is valid, and `itemDraft.ts` turns its draft into values that the API accepts.
 - Give every new user-visible interactive element a stable kebab-case `data-test-id`.
 
 ## Tests

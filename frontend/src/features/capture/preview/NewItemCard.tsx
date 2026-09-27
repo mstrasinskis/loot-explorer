@@ -2,8 +2,12 @@ import React from 'react';
 import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { PhotoIcon } from '@heroicons/react/24/outline';
 import { RulerDimensionLine, TriangleAlertIcon } from 'lucide-react';
-import type { Item } from '../../../itemTypes';
+import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency';
 import type { ItemVolumeEstimate } from '../../../itemVolumeEstimate';
+import { hasVolumeDimensions } from '../../../itemVolumeEstimate';
+import { useUserStore } from '../../../store';
+import { formatItemAge } from '../../../utils/itemAgeUtils';
+import { MoneyAmount } from '../../../components/MoneyIcon';
 import ItemColorChip from '../../inventory/ItemColorChip';
 import ItemMaterialChip from '../../inventory/ItemMaterialChip';
 import ItemSizeChip from '../../inventory/ItemSizeChip';
@@ -11,14 +15,8 @@ import ItemCategoryChip from '../../inventory/ItemCategoryChip';
 import ItemTagChip from '../../inventory/ItemTagChip';
 import ItemWeightChip from '../../inventory/ItemWeightChip';
 import ItemAvatar from '../../inventory/ItemAvatar';
-import BasicSectionDialog from '../../inventory/sections/BasicSectionDialog';
-import PhysicalSectionDialog from '../../inventory/sections/PhysicalSectionDialog';
+import ItemEditDialog from '../../inventory/ItemEditDialog';
 import PhotoEditDialog from '../../inventory/PhotoEditDialog';
-import { hasVolumeDimensions } from '../../../itemVolumeEstimate';
-import CostUsageSectionFormFields, {
-  buildCostUsageDraft,
-  costUsageDraftToUpdates,
-} from '../../inventory/sections/CostUsageSectionFormFields';
 import type { PendingItem, SimilarExistingItem } from './types';
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert';
 import { AvatarGroup } from '../../../components/ui/avatar';
@@ -55,52 +53,24 @@ const VolumeEstimateDisplay: React.FC<{ estimate: ItemVolumeEstimate }> = ({ est
   );
 };
 
-type SectionId = 'basic' | 'physical';
-
-const pendingToItem = (pending: PendingItem): Item => ({
-  id: pending.id,
-  creationTime: 0,
-  lastEditedTime: 0,
-  name: pending.name,
-  description: pending.description,
-  size: pending.size,
-  tags: pending.tags,
-  color: pending.color,
-  material: pending.material,
-  purchaseDate: pending.purchaseDate,
-  purchaseDateInput: pending.purchaseDateInput,
-  purchasePrice: pending.purchasePrice || 0,
-  annualUpkeep: pending.annualUpkeep,
-  annualUsageFrequency: pending.annualUsageFrequency,
-  storedIn: pending.storedIn,
-  isContainer: pending.isContainer,
-  category: pending.category,
-  weight: pending.weight,
-  volumeEstimate: pending.volumeEstimate,
-});
-
-const ContentSection: React.FC<{
-  title: string;
-  onEdit?: () => void;
-  children: React.ReactNode;
-}> = ({ title, onEdit, children }) => (
+const ContentSection: React.FC<{ title: string; children: React.ReactNode }> = ({
+  title,
+  children,
+}) => (
   <div>
-    <div className="mb-1.5 flex items-center justify-between">
-      <h4 className="theme-subtle-text text-[9px] font-black uppercase tracking-widest">{title}</h4>
-      {onEdit && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={onEdit}
-          className="h-6 gap-1 px-2 text-xs"
-        >
-          <PencilIcon className="h-3 w-3" aria-hidden="true" />
-          <span>Edit</span>
-        </Button>
-      )}
-    </div>
+    <h4 className="theme-subtle-text mb-1.5 text-[9px] font-black uppercase tracking-widest">
+      {title}
+    </h4>
     {children}
+  </div>
+);
+
+const Detail: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <div className="flex flex-col gap-0.5">
+    <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+      {label}
+    </span>
+    <span className="text-sm font-semibold">{children}</span>
   </div>
 );
 
@@ -119,14 +89,9 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
   onToggleIgnore,
   onUpdateItem,
 }) => {
-  const [openSection, setOpenSection] = React.useState<SectionId | null>(null);
+  const [isEditorOpen, setIsEditorOpen] = React.useState(false);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false);
-  const [costDraft, setCostDraft] = React.useState(() => buildCostUsageDraft(pendingToItem(item)));
-
-  const handleCostChange = (draft: ReturnType<typeof buildCostUsageDraft>) => {
-    setCostDraft(draft);
-    onUpdateItem(item.id, costUsageDraftToUpdates(draft));
-  };
+  const rate = useUserStore((s) => s.moneyConversionRate);
 
   const hasPhoto = item.croppedPhoto.trim() !== '';
 
@@ -134,7 +99,19 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
     <>
       <Card id={`capture-card-${item.id}`} className="py-0 gap-0">
         <CardContent className="p-6">
-          <div className="mb-4 flex justify-end">
+          <div className="mb-4 flex justify-end gap-2">
+            {!item.ignored && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-test-id={`capture-item-edit-button-${index + 1}`}
+                onClick={() => setIsEditorOpen(true)}
+              >
+                <PencilIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                Edit
+              </Button>
+            )}
             <Button
               type="button"
               variant={item.ignored ? 'default' : 'secondary'}
@@ -222,11 +199,7 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
 
             {/* Sections */}
             <div className="min-w-0 flex-1 flex flex-col gap-8">
-              {/* Basic */}
-              <ContentSection
-                title="Basic"
-                onEdit={!item.ignored ? () => setOpenSection('basic') : undefined}
-              >
+              <ContentSection title="Basic">
                 <div className="flex flex-col gap-1.5">
                   <h3
                     className={`theme-heading font-black text-xl leading-tight tracking-tight ${item.ignored ? 'line-through' : ''}`}
@@ -251,19 +224,24 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
 
               {!item.ignored && (
                 <>
-                  {/* Cost & Usage — inline form */}
                   <ContentSection title="Cost & Usage">
-                    <div className="rounded-2xl border border-border bg-muted/40 shadow p-3">
-                      <CostUsageSectionFormFields
-                        draft={costDraft}
-                        onChange={handleCostChange}
-                        className="space-y-3"
-                      />
+                    <div className="flex flex-wrap gap-x-6 gap-y-2">
+                      <Detail label="Estimated Price">
+                        <MoneyAmount usd={item.purchasePrice} rate={rate} />
+                      </Detail>
+                      {item.annualUpkeep > 0 && (
+                        <Detail label="Annual Upkeep">
+                          <MoneyAmount usd={item.annualUpkeep} rate={rate} suffix="/yr" />
+                        </Detail>
+                      )}
+                      <Detail label="Age">{formatItemAge(item.purchaseDate)}</Detail>
+                      <Detail label="Usage Frequency">
+                        {getAnnualUsageFrequencyLabel(item.annualUsageFrequency)}
+                      </Detail>
                     </div>
                   </ContentSection>
 
-                  {/* Physical */}
-                  <ContentSection title="Physical" onEdit={() => setOpenSection('physical')}>
+                  <ContentSection title="Physical">
                     <div className="flex flex-col gap-2">
                       <div className="flex flex-wrap gap-2">
                         <ItemSizeChip itemSize={item.size} />
@@ -292,33 +270,12 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
           onUpdateItem(item.id, { croppedPhoto: photo });
         }}
       />
-      <BasicSectionDialog
-        open={openSection === 'basic'}
-        onClose={() => setOpenSection(null)}
-        item={pendingToItem(item)}
-        photo={item.croppedPhoto}
-        onSave={async (updatedItem) => {
-          onUpdateItem(item.id, {
-            name: updatedItem.name,
-            description: updatedItem.description,
-            category: updatedItem.category,
-            tags: updatedItem.tags,
-          });
-        }}
-      />
-      <PhysicalSectionDialog
-        open={openSection === 'physical'}
-        onClose={() => setOpenSection(null)}
-        item={pendingToItem(item)}
-        photo={item.croppedPhoto}
-        onSave={async (updatedItem) => {
-          onUpdateItem(item.id, {
-            size: updatedItem.size,
-            weight: updatedItem.weight,
-            color: updatedItem.color,
-            material: updatedItem.material,
-            volumeEstimate: updatedItem.volumeEstimate,
-          });
+      <ItemEditDialog
+        open={isEditorOpen}
+        onClose={() => setIsEditorOpen(false)}
+        item={item}
+        onSave={async (fields) => {
+          onUpdateItem(item.id, fields);
         }}
       />
     </>

@@ -204,7 +204,7 @@ Until 2026-09-27, a chat model first analyzed the query into names, category and
 - An error has the body `{"error": {"code", "message", "details"}, "usage"}`, and its code sets the HTTP status. `message` is for developers. The frontend picks the text that the user sees by the code, and never shows `message`.
 - Two kinds of error have other bodies. A routing error, such as a 404 for an unknown path, keeps FastAPI's `{"detail": …}`, and an unhandled error, such as a database failure, is a plain-text 500.
 - A call that the provider billed writes its usage record even when it fails, and a failed request's error body carries the usage.
-- Pydantic checks every JSON request body on the backend, strictly, so an unknown field fails too, and a failed check answers 400 `invalid_request`. Its `details` list every problem with the field and the code of the rule it broke: Pydantic's error type, such as `missing` or `string_too_long`, or the app's own for a rule of its own, such as `nul_character`. Zod checks the item page's edit forms on the frontend.
+- Pydantic checks every JSON request body on the backend, strictly, so an unknown field fails too, and a failed check answers 400 `invalid_request`. Its `details` list every problem with the field and the code of the rule it broke: Pydantic's error type, such as `missing` or `string_too_long`, or the app's own for a rule of its own, such as `nul_character`. The frontend's item editor has no schema of its own: it parses its inputs into values that the API accepts.
 - The backend retries no model call. The frontend's queries retry network errors and 5xx answers three times, and never a 4xx.
 
 ### Any request

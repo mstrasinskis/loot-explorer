@@ -15,3 +15,8 @@ export const ITEM_MATERIALS = [
 ] as const;
 
 export type ItemMaterial = (typeof ITEM_MATERIALS)[number];
+
+const ITEM_MATERIAL_SET: ReadonlySet<string> = new Set(ITEM_MATERIALS);
+
+export const isItemMaterial = (value: string): value is ItemMaterial =>
+  ITEM_MATERIAL_SET.has(value);
