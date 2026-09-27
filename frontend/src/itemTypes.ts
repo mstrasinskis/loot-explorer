@@ -2,7 +2,6 @@ import type { AnnualUsageFrequency } from './annualUsageFrequency';
 import type { ItemSize } from './itemSize';
 import type { PurchaseDateInput } from './itemPurchaseDate';
 import type { ItemCategory } from './itemCategory';
-import type { UsageFrequencyInput } from './usageFrequencyInput';
 import type { ItemVolumeEstimate } from './itemVolumeEstimate';
 
 export interface Item {
@@ -21,7 +20,6 @@ export interface Item {
   annualUpkeep: number;
   annualUsageFrequency: AnnualUsageFrequency;
   longDescription?: string;
-  usageFrequencyInput: UsageFrequencyInput;
   // References another item marked as a container. Empty string means no known storage location.
   storedIn: string;
   // Marks this item as a selectable storage location for other items.

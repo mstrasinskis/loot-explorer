@@ -41,7 +41,6 @@ const baseItem = () => ({
   purchasePrice: 25,
   annualUpkeep: 0,
   annualUsageFrequency: 7,
-  usageFrequencyInput: { mode: 'stable' },
   storedIn: CONTAINER_ID,
   isContainer: false,
   isPresent: false,
@@ -64,7 +63,6 @@ const baseVolume = () => baseItem().volumeEstimate;
 const withVolume = (changes) => ({ ...baseVolume(), ...changes });
 const withDimensions = (changes) =>
   withVolume({ dimensionsCm: { ...baseVolume().dimensionsCm, ...changes } });
-const seasonal = (months) => ({ mode: 'seasonal', months });
 
 const buildCases = ({ categories, frequencies, compressibilities }) => {
   const cases = [];
@@ -134,33 +132,6 @@ const buildCases = ({ categories, frequencies, compressibilities }) => {
   add('normalizeAnnualUsageFrequency', 'a number string', '7');
   add('normalizeAnnualUsageFrequency', 'a boolean', true);
   add('normalizeAnnualUsageFrequency', 'null', null);
-
-  add('normalizeUsageFrequencyInput', 'never', { mode: 'never' });
-  add('normalizeUsageFrequencyInput', 'stable', { mode: 'stable' });
-  add('normalizeUsageFrequencyInput', 'stable drops other keys', {
-    mode: 'stable',
-    months: [7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7],
-  });
-  add('normalizeUsageFrequencyInput', 'seasonal', seasonal([0, 0, 0, 0, 0, 7, 7, 7, 0, 0, 0, 0]));
-  add(
-    'normalizeUsageFrequencyInput',
-    'seasonal zeroes invalid months',
-    seasonal([7, -1, 'x', null, true, 1.5, 0, [7], { days: 7 }, 0, 14, 30.44]),
-  );
-  add('normalizeUsageFrequencyInput', 'seasonal with 11 months', seasonal(Array(11).fill(7)));
-  add('normalizeUsageFrequencyInput', 'seasonal with 13 months', seasonal(Array(13).fill(7)));
-  add('normalizeUsageFrequencyInput', 'seasonal without months', { mode: 'seasonal' });
-  add('normalizeUsageFrequencyInput', 'seasonal with months as an object', {
-    mode: 'seasonal',
-    months: { 0: 7 },
-  });
-  add('normalizeUsageFrequencyInput', 'a mode in another case', { mode: 'Stable' });
-  add('normalizeUsageFrequencyInput', 'no mode', {});
-  add('normalizeUsageFrequencyInput', 'an array', [{ mode: 'stable' }]);
-  add('normalizeUsageFrequencyInput', 'a mode string', 'stable');
-  add('normalizeUsageFrequencyInput', 'null', null);
-  add('normalizeUsageFrequencyInput', 'zero', 0);
-  add('normalizeUsageFrequencyInput', 'a boolean', true);
 
   add('normalizeStoredIn', 'an ID', CONTAINER_ID);
   add('normalizeStoredIn', 'an ID with surrounding whitespace', `  ${CONTAINER_ID}\n\t`);
@@ -255,10 +226,6 @@ const buildCases = ({ categories, frequencies, compressibilities }) => {
   itemCase(
     'annualUsageFrequency far from every option becomes never',
     withItem({ annualUsageFrequency: 20 }),
-  );
-  itemCase(
-    'seasonal usage zeroes invalid months',
-    withItem({ usageFrequencyInput: seasonal([7, 7, -1, 'x', null, true, 1.5, 0, 0, 0, 14, 14]) }),
   );
   itemCase('storedIn is trimmed', withItem({ storedIn: `  ${CONTAINER_ID}\n` }));
   itemCase('storedIn equal to the item ID is cleared', withItem({ storedIn: ITEM_ID }));
@@ -400,7 +367,6 @@ const main = async () => {
     const itemPresent = await load('/src/itemPresent.ts');
     const itemCostUtils = await load('/src/utils/itemCostUtils.ts');
     const annualUsageFrequency = await load('/src/annualUsageFrequency.ts');
-    const usageFrequencyInput = await load('/src/usageFrequencyInput.ts');
     const itemStorageLocation = await load('/src/itemStorageLocation.ts');
     const itemVolumeEstimate = await load('/src/itemVolumeEstimate.ts');
 
@@ -411,7 +377,6 @@ const main = async () => {
       normalizeItemPurchasePrice: itemPresent.normalizeItemPurchasePrice,
       normalizeAnnualUpkeep: itemCostUtils.normalizeAnnualUpkeep,
       normalizeAnnualUsageFrequency: annualUsageFrequency.normalizeAnnualUsageFrequency,
-      normalizeUsageFrequencyInput: usageFrequencyInput.normalizeUsageFrequencyInput,
       normalizeStoredIn: itemStorageLocation.normalizeStoredIn,
       normalizeIsContainer: itemStorageLocation.normalizeIsContainer,
       normalizeItemVolumeEstimate: itemVolumeEstimate.normalizeItemVolumeEstimate,

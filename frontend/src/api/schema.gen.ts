@@ -506,8 +506,6 @@ export interface components {
              * @description A `data:image/jpeg;base64,…` URL, or null while the item has no photo
              */
             thumbnail: string | null;
-            /** Usagefrequencyinput */
-            usageFrequencyInput: components["schemas"]["NeverUsage"] | components["schemas"]["StableUsage"] | components["schemas"]["SeasonalUsage"];
             volumeEstimate: components["schemas"]["VolumeEstimate"];
             /**
              * Weight
@@ -576,8 +574,6 @@ export interface components {
             storedIn: string;
             /** Tags */
             tags: string[];
-            /** Usagefrequencyinput */
-            usageFrequencyInput: components["schemas"]["NeverUsage"] | components["schemas"]["StableUsage"] | components["schemas"]["SeasonalUsage"];
             volumeEstimate: components["schemas"]["VolumeEstimate"];
             /**
              * Weight
@@ -592,14 +588,6 @@ export interface components {
              * @description Ordered by ID
              */
             items: components["schemas"]["Item"][];
-        };
-        /** NeverUsage */
-        NeverUsage: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            mode: "never";
         };
         /** RecognizeResponse */
         RecognizeResponse: {
@@ -625,27 +613,6 @@ export interface components {
             itemIds: string[];
             /** @description The query that the search applied. A container or similarTo that resolved to no item is null in it, with its words in the text. Null when the analysis failed or found nothing to set, and the search used the raw query. */
             query: components["schemas"]["CatalogQuery"] | null;
-        };
-        /** SeasonalUsage */
-        SeasonalUsage: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            mode: "seasonal";
-            /**
-             * Months
-             * @description Days between uses in each month, from January. 0 means not used.
-             */
-            months: number[];
-        };
-        /** StableUsage */
-        StableUsage: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            mode: "stable";
         };
         /**
          * UnsavedItem

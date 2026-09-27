@@ -2,7 +2,7 @@
 
 import base64
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import AfterValidator, Field, field_validator
 
@@ -46,28 +46,6 @@ Tags = Annotated[
 ]
 
 
-class NeverUsage(StrictApiModel):
-    mode: Literal["never"]
-
-
-class StableUsage(StrictApiModel):
-    mode: Literal["stable"]
-
-
-class SeasonalUsage(StrictApiModel):
-    mode: Literal["seasonal"]
-    months: list[float] = Field(
-        min_length=12,
-        max_length=12,
-        description="Days between uses in each month, from January. 0 means not used.",
-    )
-
-
-UsageFrequencyInput = Annotated[
-    NeverUsage | StableUsage | SeasonalUsage, Field(discriminator="mode")
-]
-
-
 class ItemFields(StrictApiModel):
     """The fields that a client sets. The columns of the `items` table have their names."""
 
@@ -89,7 +67,6 @@ class ItemFields(StrictApiModel):
     annual_usage_frequency: float = Field(
         description="Days between uses, snapped to one of the frontend's options. 0 means never."
     )
-    usage_frequency_input: UsageFrequencyInput
     stored_in: ShortText = Field(description="The ID of the item that holds this one, or ''")
     is_container: bool
     is_present: bool

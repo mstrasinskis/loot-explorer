@@ -61,8 +61,7 @@ def test_the_set_covers_what_later_stages_need() -> None:
     assert any(item["storedIn"] for item in ITEMS)
     assert any(item["isPresent"] for item in ITEMS)
     assert any(item["purchaseDateInput"] == "unknown" for item in ITEMS)
-    modes = {item["usageFrequencyInput"]["mode"] for item in ITEMS}
-    assert modes == {"never", "stable", "seasonal"}
+    assert any(item["annualUsageFrequency"] == 0 for item in ITEMS)
 
 
 def test_each_photo_is_a_jpeg_of_a_seed_item() -> None:

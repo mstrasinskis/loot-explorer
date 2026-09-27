@@ -22,7 +22,6 @@ ITEM: dict[str, Any] = {
     "purchasePrice": 12,
     "annualUpkeep": 0,
     "annualUsageFrequency": 7,
-    "usageFrequencyInput": {"mode": "stable"},
     "storedIn": "",
     "isContainer": False,
     "isPresent": False,

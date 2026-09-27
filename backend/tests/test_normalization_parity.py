@@ -19,7 +19,6 @@ FUNCTIONS: dict[str, Callable[..., object]] = {
     "normalizeItemPurchasePrice": normalization.normalize_item_purchase_price,
     "normalizeAnnualUpkeep": normalization.normalize_annual_upkeep,
     "normalizeAnnualUsageFrequency": normalization.normalize_annual_usage_frequency,
-    "normalizeUsageFrequencyInput": normalization.normalize_usage_frequency_input,
     "normalizeStoredIn": normalization.normalize_stored_in,
     "normalizeIsContainer": normalization.normalize_is_container,
     "normalizeItemVolumeEstimate": normalization.normalize_item_volume_estimate,
@@ -64,11 +63,8 @@ def test_every_function_has_cases() -> None:
     assert {case["function"] for case in CASES} == FUNCTIONS.keys()
 
 
-def test_defaults_are_new_objects_each_time() -> None:
+def test_the_default_estimate_is_a_new_object_each_time() -> None:
     estimate = normalization.normalize_item_volume_estimate(None)
     estimate["dimensionsCm"]["width"] = 40
-    usage = normalization.normalize_usage_frequency_input(None)
-    usage["mode"] = "stable"
 
     assert normalization.normalize_item_volume_estimate(None)["dimensionsCm"]["width"] == 0
-    assert normalization.normalize_usage_frequency_input(None) == {"mode": "never"}

@@ -80,7 +80,6 @@ async def test_put_normalizes_the_item_as_the_frontend_did(api: httpx.AsyncClien
             "purchasePrice": 12,
             "annualUpkeep": 2.5,
             "annualUsageFrequency": 7.004,
-            "usageFrequencyInput": {"mode": "seasonal", "months": [-3, 7] + [0] * 10},
             "storedIn": f"  {container_id}\n",
             "volumeEstimate": ITEM["volumeEstimate"] | {"confidence": 1.5},
         },
@@ -93,7 +92,6 @@ async def test_put_normalizes_the_item_as_the_frontend_did(api: httpx.AsyncClien
     # Math.round() rounds halves up.
     assert item["annualUpkeep"] == 3
     assert item["annualUsageFrequency"] == 7
-    assert item["usageFrequencyInput"] == {"mode": "seasonal", "months": [0, 7] + [0] * 10}
     assert item["storedIn"] == container_id
     assert item["volumeEstimate"]["confidence"] == 0.5
     # An item cannot hold itself.
@@ -202,10 +200,6 @@ async def test_put_accepts_values_at_the_limits(api: httpx.AsyncClient) -> None:
     assert {key: saved[key] for key in item} == item
 
 
-def seasonal(months: list[object]) -> dict[str, object]:
-    return {"mode": "seasonal", "months": months}
-
-
 INVALID_ITEMS: dict[str, dict[str, Any]] = {
     "unknown_field": ITEM | {"thumbnail": None},
     "missing_field": without(ITEM, "name"),
@@ -228,9 +222,6 @@ INVALID_ITEMS: dict[str, dict[str, Any]] = {
         | {"dimensionsCm": ITEM["volumeEstimate"]["dimensionsCm"] | {"width": "38"}}
     },
     "text_as_confidence": ITEM | {"volumeEstimate": ITEM["volumeEstimate"] | {"confidence": "0.7"}},
-    "unknown_usage_mode": ITEM | {"usageFrequencyInput": {"mode": "weekly"}},
-    "eleven_months": ITEM | {"usageFrequencyInput": seasonal([7] * 11)},
-    "text_as_month": ITEM | {"usageFrequencyInput": seasonal(["7"] * 12)},
     "long_name": ITEM | {"name": "n" * 201},
     "long_description": ITEM | {"description": "d" * 2_001},
     "long_long_description": ITEM | {"longDescription": "l" * 20_001},

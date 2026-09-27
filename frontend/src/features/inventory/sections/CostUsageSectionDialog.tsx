@@ -58,7 +58,6 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({
   const purchaseDateInput = watch('purchaseDateInput');
   const purchaseDate = watch('purchaseDate');
   const annualUsageFrequency = watch('annualUsageFrequency');
-  const usageFrequencyInput = watch('usageFrequencyInput');
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
@@ -115,12 +114,8 @@ const CostUsageSectionDialog: React.FC<CostUsageSectionDialogProps> = ({
                 testIdPrefix="item-cost-edit-purchase-date"
               />
               <AnnualUsageFrequencyField
-                annualUsageFrequency={annualUsageFrequency}
-                usageFrequencyInput={usageFrequencyInput}
-                onChange={({ annualUsageFrequency: auf, usageFrequencyInput: ufi }) => {
-                  setValue('annualUsageFrequency', auf, { shouldDirty: true });
-                  setValue('usageFrequencyInput', ufi, { shouldDirty: true });
-                }}
+                value={annualUsageFrequency}
+                onChange={(value) => setValue('annualUsageFrequency', value, { shouldDirty: true })}
                 testIdPrefix="item-cost-edit-annual-usage-frequency"
               />
             </div>

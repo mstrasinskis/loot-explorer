@@ -98,23 +98,6 @@ def normalize_annual_usage_frequency(value: object) -> float:
     return DEFAULT_ANNUAL_USAGE_FREQUENCY
 
 
-def _seasonal_month(value: object) -> float:
-    number = _finite_number(value)
-    return number if number is not None and number >= 0 else 0.0
-
-
-def normalize_usage_frequency_input(value: object) -> JsonObject:
-    """A seasonal input needs 12 months. A month that is not a number of days becomes 0."""
-    if isinstance(value, dict):
-        mode = value.get("mode")
-        if mode in ("never", "stable"):
-            return {"mode": mode}
-        months = value.get("months")
-        if mode == "seasonal" and isinstance(months, list) and len(months) == 12:
-            return {"mode": "seasonal", "months": [_seasonal_month(month) for month in months]}
-    return {"mode": "never"}
-
-
 def normalize_stored_in(value: object) -> str:
     """The container's item ID, trimmed as JavaScript trims."""
     return js_trim(value) if isinstance(value, str) else NO_STORED_IN_CONTAINER
@@ -180,7 +163,6 @@ def normalize_item(item: JsonObject, now_ms: float) -> JsonObject:
         "purchasePrice": normalize_item_purchase_price(item.get("purchasePrice"), is_present),
         "annualUpkeep": normalize_annual_upkeep(item.get("annualUpkeep")),
         "annualUsageFrequency": normalize_annual_usage_frequency(item.get("annualUsageFrequency")),
-        "usageFrequencyInput": normalize_usage_frequency_input(item.get("usageFrequencyInput")),
         "storedIn": NO_STORED_IN_CONTAINER if stored_in == item.get("id") else stored_in,
         "isContainer": normalize_is_container(item.get("isContainer")),
         "category": normalize_item_category(item.get("category")),

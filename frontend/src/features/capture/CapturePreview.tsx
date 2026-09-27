@@ -178,7 +178,6 @@ const CapturePreview: React.FC = () => {
             purchasePrice: item.isPresent ? 0 : item.purchasePrice || 0,
             annualUpkeep: item.annualUpkeep,
             annualUsageFrequency: item.annualUsageFrequency,
-            usageFrequencyInput: item.usageFrequencyInput,
             category: item.category,
             volumeEstimate: item.volumeEstimate,
             storedIn: item.storedIn,

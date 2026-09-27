@@ -1,7 +1,6 @@
 import type React from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { DEFAULT_ANNUAL_USAGE_FREQUENCY } from '../../../annualUsageFrequency';
-import { DEFAULT_USAGE_FREQUENCY_INPUT } from '../../../usageFrequencyInput';
 import type { UnsavedItem } from '../../../api/searchApi';
 import type { Item } from '../../../itemTypes';
 import {
@@ -163,7 +162,6 @@ export const buildPendingItems = async (
         purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
         annualUpkeep: 0,
         annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
-        usageFrequencyInput: DEFAULT_USAGE_FREQUENCY_INPUT,
         storedIn: NO_STORED_IN_CONTAINER,
         isContainer: false,
         isPresent: false,

@@ -19,7 +19,6 @@ Synthetic items for a demo account and for the evals of later stages. `uv run py
   - weights at or above the prompt's minimum for the size
   - 2–5 lowercase tags without colors or synonyms
   - a `description` of one sentence and a `longDescription` of 3–6 sentences
-- **Seasonal usage:** `annualUsageFrequency` is what `calcAnnualFrequencyFromSeasonal()` in `frontend/src/usageFrequencyInput.ts` returns for the months. Recompute it when you change the months.
 - **Text** is original, in English and ASCII only.
 - **No injected instructions:** no item carries text aimed at a model, so the demo catalog stays clean. The Stage 5 check with an injected instruction needs an item of its own.
 
@@ -37,7 +36,6 @@ IDs are shortened to their last two digits.
 | Unknown purchase date | 02, 06, 17, 35, 36, 45, 48, 55, 56 |
 | Approximate date ("owned for") | 04, 11, 21 |
 | Never used | 35, 37, 45, 50 |
-| Seasonal | 08, 10, 12, 20, 21, 24, 25, 26, 42, 46, 47, 51, 53 |
 | Annual upkeep | 08, 11, 20, 38, 39, 46 |
 | No `longDescription` | 35, 36, 55, 56 have `null` |
 | Photos | 06, 08, 09, 12, 16, 22, 39, 54 |

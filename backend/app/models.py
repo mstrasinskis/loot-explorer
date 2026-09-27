@@ -73,7 +73,6 @@ class Item(Base):
     purchase_price: Mapped[float]
     annual_upkeep: Mapped[float]
     annual_usage_frequency: Mapped[float]
-    usage_frequency_input: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # The container's item ID, or '' for none. No foreign key, as in the frontend.
     stored_in: Mapped[str]
     is_container: Mapped[bool]

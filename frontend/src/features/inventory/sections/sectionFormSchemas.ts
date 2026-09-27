@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import type { ItemCategory } from '../../../itemCategory';
 import type { AnnualUsageFrequency } from '../../../annualUsageFrequency';
-import type { UsageFrequencyInput } from '../../../usageFrequencyInput';
 import type { PurchaseDateInput } from '../../../itemPurchaseDate';
 import type { ItemColor } from '../../../itemColor';
 import type { VolumeCompressibility } from '../../../itemVolumeEstimate';
@@ -20,7 +19,6 @@ export const costUsageSectionSchema = z.object({
   purchasePrice: z.string(),
   annualUpkeep: z.string(),
   annualUsageFrequency: z.custom<AnnualUsageFrequency>(),
-  usageFrequencyInput: z.custom<UsageFrequencyInput>(),
   purchaseDate: z.string(),
   purchaseDateInput: z.custom<PurchaseDateInput>(),
 });

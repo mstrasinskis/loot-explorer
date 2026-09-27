@@ -10,11 +10,6 @@ import {
   UNKNOWN_PURCHASE_DATE_VALUE,
   normalizePurchaseDateInput,
 } from '../../../itemPurchaseDate';
-import {
-  deriveUsageFrequencyInput,
-  normalizeUsageFrequencyInput,
-  type UsageFrequencyInput,
-} from '../../../usageFrequencyInput';
 import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputUtils';
 import PurchaseDateField from '../PurchaseDateField';
 import AnnualUsageFrequencyField from '../AnnualUsageFrequencyField';
@@ -25,7 +20,6 @@ export type CostUsageDraft = {
   purchasePrice: string;
   annualUpkeep: string;
   annualUsageFrequency: AnnualUsageFrequency;
-  usageFrequencyInput: UsageFrequencyInput;
   purchaseDate: string;
   purchaseDateInput: ReturnType<typeof normalizePurchaseDateInput>;
 };
@@ -37,7 +31,6 @@ export const buildCostUsageDraft = (item: Item): CostUsageDraft => {
     purchasePrice: item.purchasePrice.toString(),
     annualUpkeep: item.annualUpkeep.toString(),
     annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
-    usageFrequencyInput: deriveUsageFrequencyInput(item),
     purchaseDate: isUnknown ? '' : toDateInputValue(item.purchaseDate),
     purchaseDateInput: isUnknown
       ? 'unknown'
@@ -53,7 +46,6 @@ export const costUsageDraftToUpdates = (
   | 'purchasePrice'
   | 'annualUpkeep'
   | 'annualUsageFrequency'
-  | 'usageFrequencyInput'
   | 'purchaseDate'
   | 'purchaseDateInput'
 > => ({
@@ -61,7 +53,6 @@ export const costUsageDraftToUpdates = (
   purchasePrice: draft.isPresent ? 0 : parseFloat(draft.purchasePrice) || 0,
   annualUpkeep: normalizeAnnualUpkeep(Number(draft.annualUpkeep)),
   annualUsageFrequency: normalizeAnnualUsageFrequency(draft.annualUsageFrequency),
-  usageFrequencyInput: normalizeUsageFrequencyInput(draft.usageFrequencyInput),
   purchaseDate:
     draft.purchaseDateInput === 'unknown'
       ? UNKNOWN_PURCHASE_DATE_VALUE
@@ -99,9 +90,8 @@ const CostUsageSectionFormFields: React.FC<CostUsageSectionFormFieldsProps> = ({
         testIdPrefix="item-cost-edit-purchase-date"
       />
       <AnnualUsageFrequencyField
-        annualUsageFrequency={normalizeAnnualUsageFrequency(draft.annualUsageFrequency)}
-        usageFrequencyInput={draft.usageFrequencyInput}
-        onChange={(updates) => onChange({ ...draft, ...updates })}
+        value={normalizeAnnualUsageFrequency(draft.annualUsageFrequency)}
+        onChange={(annualUsageFrequency) => onChange({ ...draft, annualUsageFrequency })}
         testIdPrefix="item-cost-edit-annual-usage-frequency"
       />
     </div>

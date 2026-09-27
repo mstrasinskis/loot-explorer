@@ -2,7 +2,6 @@ import { ApiRequestError, apiRequest, apiRequestBlob } from './api/client';
 import type { components } from './api/schema.gen';
 import type { Item } from './itemTypes';
 import { normalizeAnnualUsageFrequency } from './annualUsageFrequency';
-import { normalizeUsageFrequencyInput } from './usageFrequencyInput';
 import { normalizeItemCategory } from './itemCategory';
 import { normalizeItemIsPresent, normalizeItemPurchasePrice } from './itemPresent';
 import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from './itemPurchaseDate';
@@ -37,7 +36,6 @@ const normalizeItem = (item: Item): Item => {
     purchasePrice: normalizeItemPurchasePrice(item.purchasePrice, isPresent),
     annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
     annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
-    usageFrequencyInput: normalizeUsageFrequencyInput(item.usageFrequencyInput),
     storedIn: storedIn === item.id ? NO_STORED_IN_CONTAINER : storedIn,
     isContainer: normalizeIsContainer(item.isContainer),
     category: normalizeItemCategory(item.category),
@@ -57,7 +55,6 @@ const fromApiItem = ({
   longDescription,
   thumbnail,
   annualUsageFrequency,
-  usageFrequencyInput,
   ...item
 }: ApiItem): Item =>
   normalizeItemForRead({
@@ -65,7 +62,6 @@ const fromApiItem = ({
     longDescription: longDescription ?? undefined,
     thumbnail: thumbnail ?? undefined,
     annualUsageFrequency: normalizeAnnualUsageFrequency(annualUsageFrequency),
-    usageFrequencyInput: normalizeUsageFrequencyInput(usageFrequencyInput),
   });
 
 // The API rejects unknown fields, so the input names each field it sends.
@@ -82,7 +78,6 @@ const toItemInput = (item: Item): ApiItemInput => ({
   purchasePrice: item.purchasePrice,
   annualUpkeep: item.annualUpkeep,
   annualUsageFrequency: item.annualUsageFrequency,
-  usageFrequencyInput: item.usageFrequencyInput,
   storedIn: item.storedIn,
   isContainer: item.isContainer,
   isPresent: item.isPresent,

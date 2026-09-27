@@ -1,7 +1,6 @@
 import type { AnnualUsageFrequency } from '../../../annualUsageFrequency';
 import type { Item } from '../../../itemTypes';
 import type { PurchaseDateInput } from '../../../itemPurchaseDate';
-import type { UsageFrequencyInput } from '../../../usageFrequencyInput';
 import type { DetectedItem } from '../services/recognitionApi';
 import type { ItemSize } from '../../inventory/itemFormSchema';
 
@@ -14,7 +13,6 @@ export interface PendingItem extends DetectedItem {
   purchaseDateInput: PurchaseDateInput;
   annualUpkeep: number;
   annualUsageFrequency: AnnualUsageFrequency;
-  usageFrequencyInput: UsageFrequencyInput;
   storedIn: string;
   isContainer: boolean;
   isPresent: boolean;

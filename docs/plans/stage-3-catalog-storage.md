@@ -122,7 +122,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
 | `tags` | `text[]` | |
 | `purchase_date` | `bigint` | `-1` means unknown |
 | `purchase_price`, `annual_upkeep`, `annual_usage_frequency`, `weight` | `double precision` | |
-| `usage_frequency_input`, `volume_estimate` | `jsonb` | |
+| `volume_estimate` | `jsonb` | |
 | `stored_in` | `text` | `''` means no container. No foreign key, as today. |
 | `is_container`, `is_present` | `boolean` | |
 | `thumbnail` | `bytea` | JPEG, nullable |
@@ -175,7 +175,6 @@ Times in the API are Unix milliseconds, as in the frontend today.
     "purchasePrice": 12,
     "annualUpkeep": 0,
     "annualUsageFrequency": 7,
-    "usageFrequencyInput": { "mode": "stable" },
     "storedIn": "",
     "isContainer": false,
     "isPresent": false,
@@ -190,7 +189,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
   }
   ```
 
-- **`ItemInput`** is `Item` without `id`, `creationTime`, `lastEditedTime` and `thumbnail`. *(The `detected` snapshot of the recognized values, which `Item` carried and `ItemInput` took optionally, was removed on 2026-09-27: nothing read it. The `orientation` went the same day: nothing showed it.)*
+- **`ItemInput`** is `Item` without `id`, `creationTime`, `lastEditedTime` and `thumbnail`. *(The `detected` snapshot of the recognized values, which `Item` carried and `ItemInput` took optionally, was removed on 2026-09-27: nothing read it. The `orientation` went the same day: nothing showed it. So did the seasonal `usageFrequencyInput`: the cost model reads only `annualUsageFrequency`, and the months were editor state.)*
   - **Create:** the server sets both times.
   - **Replace:** the server keeps `creationTime` and sets `lastEditedTime`.
   - **Validation** returns 400 `invalid_request` for unknown fields, wrong types, unknown enum values, NaN or infinite numbers, and strings over the safety limits. It also rejects integers that a JavaScript number cannot hold exactly, and text that Postgres cannot store: NUL characters and unpaired surrogates.
@@ -225,7 +224,6 @@ Times in the API are Unix milliseconds, as in the frontend today.
   - a present's price, and negative prices
   - rounding of `annualUpkeep`, including halves
   - usage frequencies within 0.01 of an option and just outside it
-  - each usage mode, and seasonal months with invalid entries
   - incomplete volume estimates, and confidence outside 0–1
   - `storedIn` with surrounding whitespace, and equal to the item's own ID
   - the `lastEditedTime` fallbacks
@@ -261,7 +259,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
   - every category at least once
   - containers, and items stored in them
   - near-duplicates, such as two black T-shirts, for the Stage 4 duplicate check
-  - presents, unknown purchase dates, and never-used and seasonal items
+  - presents, unknown purchase dates, and never-used items
 - **`backend/seed/photos/<id>.jpg`:** a few photos, cropped from the synthetic eval photos in `backend/evals/recognition/images/`.
 - **`uv run python -m app.seed`** creates a new account, loads the seed through the same service functions as the API, and prints the token to stdout once. It never logs the token.
 - A test loads the seed into the test database.
