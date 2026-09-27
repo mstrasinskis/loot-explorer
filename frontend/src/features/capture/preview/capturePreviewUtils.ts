@@ -1,65 +1,21 @@
 import type React from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import {
-  DEFAULT_ANNUAL_USAGE_FREQUENCY,
-  normalizeAnnualUsageFrequency,
-} from '../../../annualUsageFrequency';
-import {
-  DEFAULT_USAGE_FREQUENCY_INPUT,
-  deriveUsageFrequencyInput,
-  normalizeUsageFrequencyInput,
-} from '../../../usageFrequencyInput';
+import { DEFAULT_ANNUAL_USAGE_FREQUENCY } from '../../../annualUsageFrequency';
+import { DEFAULT_USAGE_FREQUENCY_INPUT } from '../../../usageFrequencyInput';
 import type { UnsavedItem } from '../../../api/searchApi';
 import type { Item } from '../../../itemTypes';
 import {
   DEFAULT_PURCHASE_DATE_INPUT,
-  LEGACY_PURCHASE_DATE_INPUT,
   UNKNOWN_PURCHASE_DATE_VALUE,
-  normalizePurchaseDateInput,
 } from '../../../itemPurchaseDate';
-import { getItemColorSwatchStyle, isItemColor, normalizeItemColor } from '../../../itemColor';
+import { getItemColorSwatchStyle, normalizeItemColor } from '../../../itemColor';
 import { MAX_IMAGE_SIZE } from '../../../constants';
 import { cropImage, resizeImage } from '../../../utils/imageUtils';
 import { createDetectedSnapshot } from '../../../itemStore';
-import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputUtils';
-import { normalizeAnnualUpkeep } from '../../../utils/itemCostUtils';
-import {
-  NO_STORED_IN_CONTAINER,
-  normalizeIsContainer,
-  normalizeStoredIn,
-} from '../../../itemStorageLocation';
-import {
-  DEFAULT_VOLUME_ESTIMATE,
-  hasVolumeDimensions,
-  normalizeItemVolumeEstimate,
-  type ItemVolumeEstimate,
-} from '../../../itemVolumeEstimate';
-import { normalizeItemOrientation } from '../../../itemOrientation';
-import {
-  DEFAULT_ITEM_COLOR,
-  DEFAULT_ITEM_SIZE,
-  ITEM_MATERIALS,
-  ITEM_SIZES,
-  type ItemFormData,
-  type ItemMaterial,
-  type ItemSize,
-} from '../../inventory/itemFormSchema';
+import { NO_STORED_IN_CONTAINER } from '../../../itemStorageLocation';
+import { DEFAULT_ITEM_SIZE, ITEM_SIZES, type ItemSize } from '../../inventory/itemFormSchema';
 import type { DetectedItem } from '../services/recognitionApi';
 import type { PendingItem } from './types';
-
-const buildVolumeEstimateFromFormData = (formData: ItemFormData): ItemVolumeEstimate => {
-  const width = parseFloat(formData.dimensionWidth);
-  const height = parseFloat(formData.dimensionHeight);
-  const depth = parseFloat(formData.dimensionDepth);
-  if (!(width > 0 && height > 0 && depth > 0) || !formData.compressibility) {
-    return DEFAULT_VOLUME_ESTIMATE;
-  }
-  return normalizeItemVolumeEstimate({
-    dimensionsCm: { width, height, depth },
-    compressibility: formData.compressibility,
-    confidence: formData.volumeConfidence,
-  });
-};
 
 const LIGHT_ITEM_COLORS = new Set([
   'white',
@@ -73,10 +29,6 @@ const LIGHT_ITEM_COLORS = new Set([
 ]);
 
 export const ITEM_BADGE_CORNER_TRANSLATE = 'translate(-23%, -23%)';
-
-export const isItemMaterial = (value: string): value is ItemMaterial => {
-  return (ITEM_MATERIALS as readonly string[]).includes(value);
-};
 
 const isCaptureItemSize = (value: string): value is ItemSize => {
   return (ITEM_SIZES as readonly string[]).includes(value);
@@ -95,38 +47,6 @@ const normalizeBaseName = (name: string): string => {
   const normalized = name.trim().replace(/\s+/g, ' ');
   return normalized || 'item';
 };
-
-export const getNormalizedFormValues = (formData: ItemFormData) => ({
-  name: formData.name,
-  description: formData.description.trim(),
-  size: formData.size,
-  tags: formData.tags
-    .split(',')
-    .map((tag) => tag.trim())
-    .filter((tag) => tag !== ''),
-  color: formData.color,
-  material: formData.material,
-  purchaseDate:
-    formData.purchaseDateInput === 'unknown'
-      ? UNKNOWN_PURCHASE_DATE_VALUE
-      : parseDateInputValue(formData.purchaseDate),
-  purchaseDateInput: formData.purchaseDateInput,
-  purchasePrice: formData.isPresent ? 0 : parseFloat(formData.purchasePrice) || 0,
-  annualUpkeep: normalizeAnnualUpkeep(Number(formData.annualUpkeep)),
-  annualUsageFrequency: normalizeAnnualUsageFrequency(formData.annualUsageFrequency),
-  usageFrequencyInput: normalizeUsageFrequencyInput(formData.usageFrequencyInput),
-  storedIn: normalizeStoredIn(formData.storedIn),
-  isContainer: normalizeIsContainer(formData.isContainer),
-  isPresent: formData.isPresent,
-  weight: parseFloat(formData.weight) || 0,
-  volumeEstimate: buildVolumeEstimateFromFormData(formData),
-  orientation: normalizeItemOrientation(formData.orientation),
-});
-
-export const getComparableFormValues = (formData: ItemFormData) => ({
-  ...getNormalizedFormValues(formData),
-  photo: formData.photo.trim(),
-});
 
 const clampPercent = (value: number): number => Math.max(0, Math.min(100, value));
 
@@ -267,37 +187,4 @@ export const buildPendingItems = async (
       };
     }),
   );
-};
-
-export const toEditingFormData = (item: PendingItem): ItemFormData => {
-  const ve = item.volumeEstimate;
-  return {
-    name: item.name,
-    description: item.description || '',
-    size: normalizeItemSize(item.size),
-    tags: item.tags.join(', '),
-    color: isItemColor(item.color) ? item.color : DEFAULT_ITEM_COLOR,
-    material: isItemMaterial(item.material) ? item.material : 'mixed',
-    purchaseDate:
-      item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE ? '' : toDateInputValue(item.purchaseDate),
-    purchaseDateInput:
-      item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE
-        ? 'unknown'
-        : normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
-    purchasePrice: (item.purchasePrice || 0).toString(),
-    annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep).toString(),
-    annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
-    usageFrequencyInput: deriveUsageFrequencyInput(item),
-    storedIn: normalizeStoredIn(item.storedIn),
-    isContainer: normalizeIsContainer(item.isContainer),
-    isPresent: item.isPresent === true,
-    weight: item.weight > 0 ? item.weight.toString() : '',
-    photo: item.croppedPhoto,
-    dimensionWidth: hasVolumeDimensions(ve) ? ve.dimensionsCm.width.toString() : '',
-    dimensionHeight: hasVolumeDimensions(ve) ? ve.dimensionsCm.height.toString() : '',
-    dimensionDepth: hasVolumeDimensions(ve) ? ve.dimensionsCm.depth.toString() : '',
-    compressibility: hasVolumeDimensions(ve) ? ve.compressibility : '',
-    volumeConfidence: hasVolumeDimensions(ve) ? ve.confidence : 0.5,
-    orientation: normalizeItemOrientation(item.orientation),
-  };
 };

@@ -13,4 +13,4 @@ export { default as ItemSizeChip } from './ItemSizeChip';
 export { default as ItemTagChip } from './ItemTagChip';
 export { default as ItemWeightChip } from './ItemWeightChip';
 export { default as ItemDimensionsChip } from './ItemDimensionsChip';
-export type { ItemFormData, ItemMaterial } from './itemFormSchema';
+export type { ItemMaterial } from './itemFormSchema';

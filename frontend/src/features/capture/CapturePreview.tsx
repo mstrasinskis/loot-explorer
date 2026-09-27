@@ -1,32 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpIcon } from '@heroicons/react/24/outline';
-import { MAX_IMAGE_SIZE } from '../../constants';
 import { useCamera } from '../../hooks/useCamera';
 import type { Item } from '../../itemTypes';
 import { useAllItems, useDuplicateCheck, useSaveItemWithPhoto } from '../../itemQueries';
 import { SERVER_UNREACHABLE_MESSAGE, ServerUnreachableError } from '../../api/client';
 import { analyzeImage } from './services/recognitionApi';
-import { fileToDataUrl, resizeImage, rotateImage } from '../../utils/imageUtils';
-import type { ItemFormData } from '../inventory/itemFormSchema';
+import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
 import AppHeader from '../../components/app/AppHeader';
-import CaptureEditorModal from './preview/CaptureEditorModal';
 import NewItemCard from './preview/NewItemCard';
 import CapturePhotoOverlay from './preview/CapturePhotoOverlay';
 import { useAppDialog } from '../../hooks/useAppDialog';
-import { createContainerOptions } from '../../itemStorageLocation';
 import {
   CapturePreviewAnalyzingView,
   CapturePreviewEmptyCaptureView,
 } from './preview/CapturePreviewStateViews';
-import {
-  buildPendingItems,
-  getComparableFormValues,
-  getNormalizedFormValues,
-  normalizeItemSize,
-  toUnsavedItem,
-} from './preview/capturePreviewUtils';
-import { rotateOrientation } from '../../itemOrientation';
+import { buildPendingItems, normalizeItemSize, toUnsavedItem } from './preview/capturePreviewUtils';
 import type { CaptureLocationState, PendingItem, SimilarExistingItem } from './preview/types';
 import { Button } from '../../components/ui/button';
 import { routes } from '../../routes';
@@ -53,10 +42,6 @@ const CapturePreview: React.FC = () => {
   const [totalTokens, setTotalTokens] = useState(0);
   const [totalCostCents, setTotalCostCents] = useState(0);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
-  const [editingItemId, setEditingItemId] = useState<string | null>(null);
-  const [editingFormData, setEditingFormData] = useState<ItemFormData | null>(null);
-  const [editingInitialFormData, setEditingInitialFormData] = useState<ItemFormData | null>(null);
-  const [isEditingPhoto, setIsEditingPhoto] = useState(false);
   const [isScrollTopVisible, setIsScrollTopVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const hasStartedAnalysis = React.useRef(false);
@@ -76,10 +61,6 @@ const CapturePreview: React.FC = () => {
   useEffect(() => {
     existingItemsRef.current = existingItems ?? [];
   }, [existingItems]);
-  const containerOptions = React.useMemo(
-    () => createContainerOptions(existingItems ?? []),
-    [existingItems],
-  );
 
   const unsavedItems = React.useMemo(() => pendingItems.map(toUnsavedItem), [pendingItems]);
   // Off while saving: each save refreshes the item queries, and a check would then repeat its
@@ -173,88 +154,6 @@ const CapturePreview: React.FC = () => {
     );
   };
 
-  const closeEditor = () => {
-    setEditingItemId(null);
-    setEditingFormData(null);
-    setEditingInitialFormData(null);
-    setIsEditingPhoto(false);
-  };
-
-  const handleEditorCapture = async () => {
-    try {
-      setIsEditingPhoto(true);
-      const file = await capturePhoto();
-      if (file) {
-        const photo = await resizeImage(file, MAX_IMAGE_SIZE);
-        setEditingFormData((previousData) =>
-          previousData ? { ...previousData, photo } : previousData,
-        );
-      }
-    } catch (error) {
-      console.error('Photo error:', error);
-      void showAlert({
-        title: 'Photo capture failed',
-        message: 'The camera could not provide a photo. Please try again.',
-        variant: 'danger',
-      });
-    } finally {
-      setIsEditingPhoto(false);
-    }
-  };
-
-  const handleEditorRotatePhoto = async (quarterTurns: number) => {
-    if (!editingFormData || editingFormData.photo.trim() === '') {
-      return;
-    }
-
-    try {
-      setIsEditingPhoto(true);
-      const rotatedPhoto = await rotateImage(editingFormData.photo, quarterTurns);
-      setEditingFormData((previousData) =>
-        previousData
-          ? {
-              ...previousData,
-              photo: rotatedPhoto,
-              orientation: rotateOrientation(previousData.orientation, quarterTurns),
-            }
-          : previousData,
-      );
-    } catch (error) {
-      console.error('Photo rotation error:', error);
-      void showAlert({
-        title: 'Photo rotation failed',
-        message: 'The photo could not be rotated. Please try again.',
-        variant: 'danger',
-      });
-    } finally {
-      setIsEditingPhoto(false);
-    }
-  };
-
-  const applyEditorChanges = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!editingItemId || !editingFormData) {
-      return;
-    }
-
-    const normalizedFormValues = getNormalizedFormValues(editingFormData);
-    setPendingItems((previousItems) =>
-      previousItems.map((item) => {
-        if (item.id !== editingItemId) {
-          return item;
-        }
-
-        return {
-          ...item,
-          ...normalizedFormValues,
-          croppedPhoto: editingFormData.photo,
-        };
-      }),
-    );
-
-    closeEditor();
-  };
-
   const saveAll = async () => {
     setIsSaving(true);
     try {
@@ -321,12 +220,6 @@ const CapturePreview: React.FC = () => {
     );
   }
 
-  const isEditorHydrated = editingInitialFormData !== null;
-  const hasEditorChanges =
-    isEditorHydrated && editingFormData !== null
-      ? JSON.stringify(getComparableFormValues(editingFormData)) !==
-        JSON.stringify(getComparableFormValues(editingInitialFormData))
-      : false;
   const activeItemsCount = pendingItems.filter((item) => !item.ignored).length;
 
   return (
@@ -466,25 +359,6 @@ const CapturePreview: React.FC = () => {
           </Button>
         </div>
 
-        {editingItemId && (
-          <CaptureEditorModal
-            editingFormData={editingFormData}
-            isEditorHydrated={isEditorHydrated}
-            hasEditorChanges={hasEditorChanges}
-            isEditingPhoto={isEditingPhoto}
-            containerOptions={containerOptions}
-            onClose={closeEditor}
-            onChange={(updates) =>
-              setEditingFormData((previousData) =>
-                previousData ? { ...previousData, ...updates } : previousData,
-              )
-            }
-            onCapturePhoto={handleEditorCapture}
-            onRotatePhotoLeft={() => handleEditorRotatePhoto(-1)}
-            onRotatePhotoRight={() => handleEditorRotatePhoto(1)}
-            onSubmit={applyEditorChanges}
-          />
-        )}
         <div
           className={`fixed bottom-4 right-4 z-40 transition-all duration-200 ${
             isScrollTopVisible

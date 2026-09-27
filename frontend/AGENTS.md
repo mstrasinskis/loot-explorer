@@ -100,12 +100,9 @@ For anything not listed here, read the code rather than old notes.
 1. `itemTypes.ts`: the type
 2. `itemStore.ts`: `normalizeItem`, and `createDetectedSnapshot` if the field is AI-detected
 3. the domain file
-4. `features/inventory/itemFormSchema.ts`
-5. the field component and `ItemEditorForm.tsx`
-6. the section dialog in `sections/`, its draft helpers in `sections/*FormFields.tsx` where the section has them, and the section schema in `sections/sectionFormSchemas.ts`
-7. `capturePreviewUtils.ts`: `getNormalizedFormValues` and `toEditingFormData`
-8. `home/itemList/homeItemListUtils.ts`, if the field is sortable
-9. the backend, which stores the items: its checklist is in `../backend/AGENTS.md`
+4. the field component, if the field needs one, and the section dialog in `sections/`, its draft helpers in `sections/*FormFields.tsx` where the section has them, and the section schema in `sections/sectionFormSchemas.ts`
+5. `home/itemList/homeItemListUtils.ts`, if the field is sortable
+6. the backend, which stores the items: its checklist is in `../backend/AGENTS.md`
 
 ## UI rules
 
