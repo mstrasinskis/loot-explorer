@@ -36,6 +36,7 @@ from tests.assistant import (
     CHAT_USAGE,
     EMBEDDING_USAGE_RECORD,
     ScriptedChatModel,
+    completion_with_tool_call,
     ingest_fixture_library,
     load_seed_account,
     make_context,
@@ -43,7 +44,7 @@ from tests.assistant import (
     scripted,
     tool_calls,
 )
-from tests.helpers import CHAT_MODEL, EMBEDDING_MODEL, OPENROUTER_URL, USAGE
+from tests.helpers import EMBEDDING_MODEL, OPENROUTER_URL
 from tests.knowledge import LIBRARY, SETTING
 
 pytestmark = pytest.mark.anyio
@@ -310,35 +311,6 @@ async def test_the_runs_deadline_is_a_provider_timeout(
 
     assert error.value.code == "provider_timeout"
     assert "0.05 seconds" in error.value.message
-
-
-def completion_with_tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-    """A chat completion whose message calls one tool, as OpenRouter returns it."""
-    return {
-        "id": "gen-test",
-        "object": "chat.completion",
-        "created": 1_790_000_000,
-        "model": CHAT_MODEL,
-        "system_fingerprint": None,
-        "choices": [
-            {
-                "index": 0,
-                "finish_reason": "tool_calls",
-                "message": {
-                    "role": "assistant",
-                    "content": None,
-                    "tool_calls": [
-                        {
-                            "id": "call_1",
-                            "type": "function",
-                            "function": {"name": name, "arguments": json.dumps(arguments)},
-                        }
-                    ],
-                },
-            }
-        ],
-        "usage": USAGE,
-    }
 
 
 async def test_the_real_client_answers_through_the_reply_tool(

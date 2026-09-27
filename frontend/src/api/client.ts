@@ -22,6 +22,7 @@ const ERROR_CODES: Record<ErrorCode, true> = {
   low_confidence: true,
   unsupported_content: true,
   invalid_model_output: true,
+  call_limit_exceeded: true,
   provider_error: true,
   provider_timeout: true,
   not_configured: true,

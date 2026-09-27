@@ -171,20 +171,22 @@ def embeddings_route() -> Iterator[respx.Route]:
 
 
 @pytest.fixture
-async def api(
-    make_settings: Callable[..., Settings],
-    db_connection: AsyncConnection,
-    embeddings_route: respx.Route,
-) -> AsyncIterator[httpx.AsyncClient]:
-    """A client for the app on the test database. It sends the client header, but no token.
-
-    The app's sessions, its background tasks' included, come from `joined_session()`. The app
-    runs on the tests' event loop, which asyncpg needs, so this is httpx over ASGI rather than
-    Starlette's TestClient. The ASGI transport returns a response only after the app's
-    background tasks, so a test sees what they wrote.
-    """
+def app(make_settings: Callable[..., Settings], db_connection: AsyncConnection) -> FastAPI:
+    """The app on the test database. Its sessions, its background tasks' and its tools' included,
+    come from `joined_session()`. A test adds overrides of its own before its first request."""
     app = create_app(make_settings())
     app.dependency_overrides[get_sessionmaker] = lambda: partial(joined_session, db_connection)
+    return app
+
+
+@pytest.fixture
+async def api(app: FastAPI, embeddings_route: respx.Route) -> AsyncIterator[httpx.AsyncClient]:
+    """A client for `app`. It sends the client header, but no token.
+
+    The app runs on the tests' event loop, which asyncpg needs, so this is httpx over ASGI
+    rather than Starlette's TestClient. The ASGI transport returns a response only after the
+    app's background tasks, so a test sees what they wrote.
+    """
     async with (
         app.router.lifespan_context(app),
         httpx.AsyncClient(

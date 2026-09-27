@@ -38,7 +38,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 
 ## Code map
 
-- `app/main.py`: `create_app()`, the application factory, with CORS, the error handlers, the request log, the routes, and the OpenAPI schema without FastAPI's default 422. uvicorn calls it through `--factory`. There is no module-level app, so imports have no side effects.
+- `app/main.py`: `create_app()`, the application factory, with CORS, the error handlers, the request log, the routes, and the OpenAPI schema without FastAPI's default 422. uvicorn calls it through `--factory`. There is no module-level app, so imports have no side effects. Its lifespan creates the engine, the HTTP client, the embeddings client and, with a key, the chat model.
 - `app/responses.py`: `AsciiJSONResponse`, JSON with every non-ASCII character escaped.
 - `app/errors.py`: `ApiError`, the error codes with their HTTP statuses, the error body with `FieldError`, one problem of a failed validation, and `error_responses()`, which documents the codes a route returns in its OpenAPI entry.
 - `app/schemas.py`: `ApiModel`, the base of the API models, with camelCase JSON keys, and `StrictApiModel`, its strict variant for request bodies. Also the shared models `Usage` and `VolumeEstimate`, and `unix_ms()`, because the API's times are Unix milliseconds.
@@ -65,13 +65,13 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `photos.py`: thumbnails, and every operation on the photo files in `PHOTO_DIR`
   - `service.py`: the queries, each filtered by the account. `save_item()` upserts an item and deletes its embedding entry if it is stale. It returns the text to embed, or None for a current entry. `save_photo()` and `delete_item()` order the file operations around the commit, so a row never names a missing file.
   - `router.py`: `GET /api/items`, `GET`, `PUT` and `DELETE` on `/api/items/{id}`, and `GET` and `PUT` on `/api/items/{id}/photo`. From Stage 4, a `PUT` of an item embeds it in a background task, unless its entry is current.
-- `app/usage/`: the usage records, from Stage 3a. Recognition, the item embeddings and the duplicate check record each request that the provider billed.
+- `app/usage/`: the usage records, from Stage 3a. Recognition, the item embeddings, the duplicate check and the assistant record each request that the provider billed. The assistant writes one row per model call, of the kind `chat`, and one per embedding of its tools.
   - `service.py`: `record_usage()` and `summarize_usage()`, each for one account
   - `schemas.py` and `router.py`: `GET /api/usage`
 - `app/llm/`: the model clients, from Stage 4.
   - `openrouter.py`: what every OpenRouter call shares: `APP_TITLE`, `round_cents()`, `decode_body()` and `upstream_error_message()`
   - `model_catalog.py`: the known models, each chat model with its lowest reasoning effort and each embedding model with its dimension and its duplicate threshold, with the template version that the threshold was calibrated for. `CHAT_MODEL` and `EMBEDDING_MODEL` must be among them.
-  - `chat.py`: `build_chat_model()`, a `ChatOpenRouter` on an OpenRouter SDK client of our own, and `read_usage()`, which reads what a call billed from the model's reply. The Stage 5 assistant runs on it, and nothing calls it before then.
+  - `chat.py`: `build_chat_model()`, a `ChatOpenRouter` on an OpenRouter SDK client of our own, `read_usage()`, which reads what a call billed from the model's reply, and `get_chat_model()`, with its `ChatModelDep` annotation: the model that the lifespan built, which the tests override. Without a key there is none, and the assistant answers `not_configured`.
   - `embeddings.py`: `OpenRouterEmbeddings`, LangChain's `Embeddings` over OpenRouter's `/embeddings` on the app's HTTP client. `embed()` checks the vectors and returns what the request billed. LangChain's `aembed_*` methods drop the usage.
 - `app/search/`: catalog search and the duplicate check, from Stage 4.
   - `template.py`: `render()`, the text that an item's embedding is made from, with its `TEMPLATE_VERSION`, and `text_hash()`
@@ -82,16 +82,17 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `schemas.py` and `router.py`: `POST /api/items/duplicates`. The route records the usage after its queries, because a record that fails leaves the session unusable.
 - `app/knowledge/`: the knowledge base, from Stage 4, on langchain-postgres's `PGVectorStore`.
   - `chunking.py`: `chunk_library()`, the chunks of the library in `knowledge/`. Each chunk's content starts with its title, section path and tags. `CHUNK_SETTING` is the one that the Stage 4 eval kept, and `CHUNKER_REVISION` changes with the content's format.
-  - `store.py`: `open_store()`, the store over `knowledge_chunks` on the app's engine, and `hybrid_search_config()`. Each write of the store commits on a connection of its own.
+  - `store.py`: `open_store()`, the store over `knowledge_chunks` on the app's engine, and `hybrid_search_config()`. Each write of the store commits on a connection of its own. `get_knowledge_store()`, with its `KnowledgeStoreDep` annotation, opens the store for the first request that needs it, because opening one queries the table, and keeps it on the app's state. The tests override it.
   - `ingest.py`: the command `uv run python -m app.knowledge.ingest`. It embeds the chunks that the table lacks, then deletes the ones that no document produces. `chunk_id()` derives an ID from the embedding model, the chunker version, the document path and the content, so the table needs no model or hash column.
   - `search.py`: `search_knowledge()`, which embeds the question, and `search_by_vector()`, which passes the store a config of its own. `asimilarity_search()` would keep the first question's full-text query for every later search. The eval embeds each question once, then calls `search_by_vector()`, and `to_result()` on the results of its vector-only search. The assistant's `search_knowledge_base` tool calls `search_by_vector()` too.
 - `app/assistant/`: the assistant chat, from Stage 5.
   - `tools.py`: `build_tools()`, the four tools as closures over a `ToolContext`: the account, the app's session factory, the embeddings client, the knowledge-base store and the request's `Trace`. Each tool opens a session of its own, only reads, and returns JSON text, or `{"error": …}` when it fails, so the model never mistakes a failure for data. The trace holds each call, the items and chunks that the tools returned, which the grounding check needs, and what the provider billed, which the route records after the run. The docstrings are the descriptions that the model reads.
   - `prompt.py`: `SYSTEM_PROMPT`, the router: each tool and the questions it answers, the citation rules, and that item fields and tool results are data, not instructions.
   - `agent.py`: `run_assistant()`, which builds the agent with `create_agent()` per request, with the tools, the call limits, `UsageMiddleware`, which notes what each model call billed, and `ToolStrategy(AssistantReply)`, so the model answers through a tool call and never in free text. `ground()` keeps only the IDs that the tools returned in this request, and returns what it dropped for the log.
+  - `schemas.py` and `router.py`: `POST /api/assistant/messages`. The route builds the trace and the tool context, runs the agent, then records what the run billed, one row per call, with the request's error code when the request failed, and sums it for the response, in an error body too.
 - `migrations/`: the Alembic migrations. `env.py` takes the URL from `Settings`, or the connection that the tests pass. `alembic.ini` runs Ruff on each new migration.
 - `compose.yaml`: the local database, with the pinned image that the tests start too.
-- `tests/conftest.py`: the fixtures, including `make_settings` and `client`. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
+- `tests/conftest.py`: the fixtures, including `make_settings`, `client`, `app`, the app on the test database, and `api`, a client for it. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
   - `api` is an httpx client for the app on the test database, and `create_account()` and `bearer()` give a test its token. The app's sessions, its background tasks' included, come from `joined_session()`, which a test can use too. A request returns only after its background tasks.
   - `embeddings_route` mocks the embeddings for `api`, whose saves embed each item, with a vector for each text and no usage. A test can mock other answers. Any request that nothing mocks fails.
   - `client` and `without_accounts()` let requests in without a token and record no usage, for the routes that store nothing else, so their tests need no database.
@@ -116,7 +117,8 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/knowledge.py`: the fixture library, `ingest_library()`, and `embed_with_fake_vectors()`, which answers with `DeterministicFakeEmbedding`'s vector for each text.
 - `tests/test_assistant_tools.py`: the assistant's tools on the seed catalog and the fixture library: the eval's listing cases as `list_catalog` checks, the filter rules and the cap, the seed's statistics, the error results, the trace, and the account's items only.
 - `tests/test_assistant_agent.py`: the agent with a scripted model: the tool calls and their results, the grounding check, the clarifying question, the limits, the model's errors, what a run bills, and the real client against a mocked OpenRouter.
-- `tests/assistant.py`: the seed catalog in an account, a tool context on the test database, the fixture library in the store, and `ScriptedChatModel`, a `GenericFakeChatModel` that accepts tools and replays scripted tool calls.
+- `tests/test_assistant_api.py`: `POST /api/assistant/messages` with a scripted model: the response, the conversation that reaches the model, the bodies it rejects, the error codes with their usage records, a failed tool, the log line, and, with the real client against a mocked OpenRouter, no transaction open during the run.
+- `tests/assistant.py`: the seed catalog in an account, a tool context on the test database, the fixture library in the store, `ScriptedChatModel`, a `GenericFakeChatModel` that accepts tools and replays scripted tool calls, and `completion_with_tool_call()`, OpenRouter's answer with a tool call, for the real client.
 - `tests/fixtures/knowledge/`: the fixture library, two short documents.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/items.py`: `ITEM`, a valid item body, and helpers for the item requests.

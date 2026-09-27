@@ -174,6 +174,11 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
     return [search_catalog, list_catalog, search_knowledge_base, summarize_catalog]
 
 
+def _count(number: int, noun: str) -> str:
+    """A call's summary, such as `1 item` or `3 items`, which the response reports."""
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
+
+
 def _brief(item: Item) -> dict[str, Any]:
     return {"id": str(item.id), "name": item.name, "category": item.category, "color": item.color}
 
@@ -208,7 +213,7 @@ async def _search(context: ToolContext, query: str) -> tuple[dict[str, Any], str
             | {"material": item.material, "description": item.description, "storedIn": stored_in}
         )
     context.trace.items.update({item.id: item.name for item in [*items, *holders.values()]})
-    return {"items": results}, f"{len(items)} items"
+    return {"items": results}, _count(len(items), "item")
 
 
 async def _find_container(session: AsyncSession, account_id: uuid.UUID, container: str) -> Item:
@@ -254,7 +259,7 @@ async def _list(
         "totalCount": total,
         "hasMore": total > len(items),
     }
-    return result, f"{total} items"
+    return result, _count(total, "item")
 
 
 async def _search_knowledge(context: ToolContext, question: str) -> tuple[dict[str, Any], str]:
@@ -270,7 +275,7 @@ async def _search_knowledge(context: ToolContext, question: str) -> tuple[dict[s
         }
         for result in results
     ]
-    return {"chunks": chunks}, f"{len(results)} chunks"
+    return {"chunks": chunks}, _count(len(results), "chunk")
 
 
 async def _summarize(context: ToolContext) -> tuple[dict[str, Any], str]:
@@ -324,4 +329,4 @@ async def _summarize(context: ToolContext) -> tuple[dict[str, Any], str]:
         "totalAnnualUpkeep": upkeep,
         "neverUsed": [{"id": str(item_id), "name": name} for item_id, name in unused],
     }
-    return result, f"{item_count} items"
+    return result, _count(item_count, "item")

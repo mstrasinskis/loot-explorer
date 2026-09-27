@@ -1,5 +1,8 @@
 """The knowledge-base store: langchain-postgres's PGVectorStore over knowledge_chunks."""
 
+from typing import Annotated
+
+from fastapi import Depends, Request
 from langchain_core.embeddings import Embeddings
 from langchain_postgres import PGEngine, PGVectorStore
 from langchain_postgres.v2.hybrid_search_config import HybridSearchConfig, reciprocal_rank_fusion
@@ -42,3 +45,15 @@ async def open_store(engine: AsyncEngine, embeddings: Embeddings) -> PGVectorSto
         metadata_json_column=None,
         hybrid_search_config=hybrid_search_config(),
     )
+
+
+async def get_knowledge_store(request: Request) -> PGVectorStore:
+    """The store on the app's engine, opened by the first request that needs it and kept on the
+    app's state, because opening one queries the table's columns. The tests override it."""
+    state = request.app.state
+    if state.knowledge_store is None:
+        state.knowledge_store = await open_store(state.engine, state.embeddings)
+    return state.knowledge_store
+
+
+KnowledgeStoreDep = Annotated[PGVectorStore, Depends(get_knowledge_store)]

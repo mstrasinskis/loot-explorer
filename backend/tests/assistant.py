@@ -1,6 +1,8 @@
 """Helpers for the assistant tests: the seed catalog in an account, a tool context on the test
-database, the fixture library in the knowledge-base store, and a scripted chat model."""
+database, the fixture library in the knowledge-base store, a scripted chat model, and a chat
+completion with a tool call for the real client."""
 
+import json
 import uuid
 from collections.abc import Iterator
 from functools import partial
@@ -26,7 +28,7 @@ from app.knowledge.store import open_store
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.schemas import Usage
 from tests.conftest import joined_session
-from tests.helpers import CHAT_MODEL, EMBEDDING_MODEL
+from tests.helpers import CHAT_MODEL, EMBEDDING_MODEL, USAGE
 from tests.knowledge import LIBRARY, SETTING, embed_with_fake_vectors
 
 # What each scripted model call bills
@@ -142,3 +144,32 @@ def reply(
         "question": question,
     }
     return tool_calls(("AssistantReply", arguments))
+
+
+def completion_with_tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    """A chat completion whose message calls one tool, as OpenRouter returns it."""
+    return {
+        "id": "gen-test",
+        "object": "chat.completion",
+        "created": 1_790_000_000,
+        "model": CHAT_MODEL,
+        "system_fingerprint": None,
+        "choices": [
+            {
+                "index": 0,
+                "finish_reason": "tool_calls",
+                "message": {
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [
+                        {
+                            "id": "call_1",
+                            "type": "function",
+                            "function": {"name": name, "arguments": json.dumps(arguments)},
+                        }
+                    ],
+                },
+            }
+        ],
+        "usage": USAGE,
+    }
