@@ -21,8 +21,14 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 - **Why:** the course asks for at least three tools ([course.md](course.md)). Stage 5 meets that with `search_catalog`, `list_catalog`, `search_knowledge_base` and `summarize_catalog`. Further tools are decided once those work.
 - **Candidates:**
   - an ownership-cost calculation, per use and per year. It must handle an unknown purchase date (`-1`) and never-used items (`annualUsageFrequency === 0`).
+  - an item's price, age and usage in what `search_catalog` and `list_catalog` return, or a tool for one item's details. In the Stage 5 local check of 2026-09-27, "Which of those is the most expensive?" got no answer, because the tools return no prices.
   - *(Catalog statistics, the other candidate, moved into Stage 5 as `summarize_catalog` on 2026-09-27, in the place of the weather tool.)*
 - **Where to start:** after Stage 5. Like the Stage 5 tools, a new tool only reads, and its account comes from the request.
+
+### Keep the assistant's conversation across pages
+
+- **Why:** the chat page keeps the conversation in its state ([Stage 5](plans/stage-5-assistant.md), section 5.5). Opening a cited item's page and coming back starts an empty chat, which the Stage 5 local check of 2026-09-27 ran into.
+- **Where to start:** a store for the conversation, as the inventory keeps its state, and a way to start a new conversation on purpose.
 
 ## Repository hygiene
 

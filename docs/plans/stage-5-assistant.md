@@ -223,6 +223,8 @@ Each step is pushed when it is done. A step may take more than one commit.
 - The color match is a substring, so `navy` is not `blue`, and `light blue` is.
 - The knowledge base is English, and the catalog's items are as the user or the recognition wrote them.
 - The real-model checks are five conversations, judged by rules, and their result depends on the model's mood on the day. They settle D6 provisionally, not as an eval would.
+- The catalog tools return an item's name, category, color, material, description and container, not its price, age or usage. "Which of those is the most expensive?" gets no answer beyond the totals of `summarize_catalog`.
+- The conversation lives in the chat page's state. Opening a cited item's page and coming back starts an empty chat.
 
 ## Acceptance criteria
 
@@ -242,5 +244,11 @@ Done on 2026-09-27, in the commit sequence above. Section 5.7 records the checks
 
 - **The checks:** eight runs on the three models, from `backend/`, for $0.14 in all. The first four ran on a case file whose statistics case expected the seed's total, $7,082, and every model failed that case with the right answer, $7,091, because the catalog of the checks holds one more item. The case now expects $7,091, and a test derives the total from the seed and the checks' items. The four runs on the corrected file are committed, and section 5.7 records them.
   - `openai/gpt-5.6-luna` and `google/gemini-3.7-flash` passed all five cases. `google/gemini-3.8-flash` passed three, then four in a second run, and lost the others to `HTTP 504` from OpenRouter. A failed case now records the error's message, which the first harness had left out.
-  - No browser run against the real model was made. The Playwright spec covers the chat page with a mocked API, and the checks cover the agent with the real model through the same function that the route calls.
+- **The local check:** a browser run through the whole stack, on the tree of the first merge into `main`, on a separate Compose project that it removed afterwards, with the app on an origin of its own. Its 21 billed calls cost $0.005: 15 model calls for $0.0043, and the embeddings of the seed, the library and the tool queries for the rest.
+  - The start screen created the account, a script seeded it with the 56 items, their 8 photos and their embeddings, and the ingestion added the library's 121 chunks. The inventory showed the 56 items.
+  - Seven questions in one conversation got their answers in 3 to 6 seconds, each with its tool calls listed and its items or sources cited: the Kindle in the Nightstand by `search_catalog`; the four blue things by `list_catalog({"colors":["blue"]})`; wool washing advice with three sections of the wool knitwear document; the catalog's $7,082 and its four never-used items by `summarize_catalog`. The progress line showed while a request ran, and a cited item's card opened its page.
+  - Two follow-ups, "Which of those is the most expensive?" and "How much did it cost?", got an honest "I can't determine" each, because the catalog tools return no prices (see Known limits).
+  - With the backend stopped, a message showed "Can't reach the Saccus server" with a retry button, and the retry got its answer once the backend was back.
+  - The check found that a cited item without a photo showed its whole name in the avatar's circle, over the card. The avatar's fallback is now the name's first letter, in the chat and wherever `ItemAvatar` shows an item without a photo. The build, the lint and the 18 specs passed again.
+  - No request URL held a token. No line of the backend log held a token, an `Authorization` header, a message or a reply: a request logs its message count, its model and tool call counts, the reply's length and the dropped IDs. No request got a 5xx.
 - **The other checks:** `uv run ruff check`, `uv run ruff format --check` and `uv run pytest`, with 630 tests, passed in `backend/`. `npm run build`, `npm run lint` and the 18 Playwright specs passed in `frontend/`.

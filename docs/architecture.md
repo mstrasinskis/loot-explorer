@@ -417,6 +417,8 @@ These come from the [Stage 4](plans/stage-4-search.md#known-limits) and [Stage 5
 - **English:** the knowledge base is English, and the items are as the user or the recognition wrote them.
 - **Five checks, judged by rules:** their result depends on the model's mood on the day. They settle the chat model provisionally, not as an eval would.
 - **Cost per request:** a request is two to four model calls, each with the whole conversation and the tool results so far, so it costs more than a search did. The limits cap a request at 6 model calls and 10 tool calls.
+- **No prices per item:** the catalog tools return an item's name, category, color, material, description and container, not its price, age or usage, so "which of those is the most expensive?" gets no answer beyond the totals of `summarize_catalog`.
+- **The conversation lives in the page:** the chat page keeps it in its state and sends it whole with each message, so opening a cited item and coming back starts an empty chat.
 
 ### Duplicate check
 
