@@ -332,8 +332,9 @@ class CaseRun:
     question: str
     passed: bool
     failures: list[str]
-    # The code of the run's error, when the agent did not answer
+    # The code and the message of the run's error, when the agent did not answer
     error: str | None
+    error_message: str | None
     reply: str | None
     clarifying_question: str | None
     item_ids: list[str]
@@ -373,11 +374,12 @@ async def run_case(
     trace = context.trace
     answer: Answer | None = None
     error: str | None = None
+    error_message: str | None = None
     started = time.perf_counter()
     try:
         answer = await run_assistant(model, settings, context, [HumanMessage(case.question)])
     except ApiError as api_error:
-        error = api_error.code
+        error, error_message = api_error.code, api_error.message
     seconds = time.perf_counter() - started
     failures = judge(case, answer, error, trace, names)
     return CaseRun(
@@ -386,6 +388,7 @@ async def run_case(
         passed=not failures,
         failures=failures,
         error=error,
+        error_message=error_message,
         reply=None if answer is None else answer.reply,
         clarifying_question=None if answer is None else answer.question,
         item_ids=[] if answer is None else [str(item_id) for item_id in answer.item_ids],
@@ -571,7 +574,7 @@ def _replies_summary(cases: list[dict[str, Any]]) -> list[str]:
     for run in cases:
         lines += ["", f"**{run['question']}** (`{run['case']}`)", ""]
         if run["reply"] is None:
-            lines.append(f"The run failed: `{run['error']}`.")
+            lines.append(f"The run failed with `{run['error']}`: {run['error_message']}")
             continue
         lines += [f"> {line}" for line in run["reply"].splitlines() or [""]]
         if run["clarifying_question"]:

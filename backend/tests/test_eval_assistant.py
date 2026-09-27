@@ -486,6 +486,7 @@ async def test_a_failed_case_is_recorded_and_the_run_goes_on(
         0,
         0,
     )
+    assert kindle.error_message == "OpenRouter request failed: ConnectError"
     assert kindle.failures == ["search_catalog was not called", "the run failed: provider_error"]
     assert blue.passed
     assert without_seconds(lines[2:]) == [
