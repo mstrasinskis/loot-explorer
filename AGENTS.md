@@ -10,14 +10,14 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
   - The app is a React SPA in `frontend/`. The FastAPI app in `backend/` serves a health check, token accounts, an item API with photos, `POST /api/recognize`, the duplicate check `POST /api/items/duplicates`, the assistant chat `POST /api/assistant/messages`, and the usage statistics.
   - The app starts with an account: it creates one, or takes the token of an existing one. The token and the settings live in `localStorage`.
   - The catalog lives on the server, with the items in Postgres and the photos in files. The app reads and writes it through the API, and the browser keeps no catalog data.
-  - Recognition and the embeddings go through the backend, which holds the OpenRouter key. The browser never contacts OpenRouter.
+  - Recognition, the embeddings and the assistant's model calls go through the backend, which holds the OpenRouter key. The browser never contacts OpenRouter.
   - The catalog search and the knowledge base, a library of advice in `backend/knowledge/` that a command ingests, have no endpoint of their own. The assistant's tools call both.
-- **Next:** [Stage 5](docs/plans/stage-5-assistant.md) adds the assistant chat, a LangChain agent whose tools search and list the catalog, search the knowledge base and sum the catalog up. Its endpoint is in, and the chat page, which replaces the search bar, follows.
+- **Next:** [Stage 5](docs/plans/stage-5-assistant.md) adds the assistant chat, a LangChain agent whose tools search and list the catalog, search the knowledge base and sum the catalog up. Its endpoint, its chat page, which replaced the search bar, and its real-model checks are in. The checks' runs on the three chat models, and the stage's wrap-up, follow.
 
 | Document | Purpose |
 |----------|---------|
 | [docs/roadmap.md](docs/roadmap.md) | Stages, status, open decisions |
-| [docs/architecture.md](docs/architecture.md) | How the system works: components, request flows, search and RAG, error scenarios, known limits |
+| [docs/architecture.md](docs/architecture.md) | How the system works: components, request flows, search and RAG, the assistant and its tools, error scenarios, known limits |
 | [docs/plans/](docs/plans/) | One plan per stage. Work on a stage follows its plan. |
 | [docs/adr/](docs/adr/) | Accepted decisions. They override `docs/prd.md` and older notes. |
 | [docs/backlog.md](docs/backlog.md) | Unscheduled work, such as edit conflicts between devices |
