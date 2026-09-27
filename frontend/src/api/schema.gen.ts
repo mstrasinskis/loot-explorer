@@ -365,6 +365,11 @@ export interface components {
              */
             code: "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "unsupported_image" | "image_too_large" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "provider_error" | "provider_timeout" | "not_configured";
             /**
+             * Details
+             * @description The problems of a failed validation, with `invalid_request`. Null otherwise.
+             */
+            details?: components["schemas"]["FieldError"][] | null;
+            /**
              * Message
              * @description For developers. The frontend picks the user-facing text by code.
              */
@@ -375,6 +380,27 @@ export interface components {
             error: components["schemas"]["ErrorDetail"];
             /** @description Null unless the provider billed the request */
             usage: components["schemas"]["Usage"] | null;
+        };
+        /**
+         * FieldError
+         * @description One problem of a failed validation.
+         */
+        FieldError: {
+            /**
+             * Code
+             * @description The rule that failed, one code per rule: Pydantic's error type, such as `missing`, `too_long` or `literal_error`, or the app's own, such as `nul_character`
+             */
+            code: string;
+            /**
+             * Field
+             * @description Where in the request, such as `body.name`, `body.tags.3` or `path.item_id`
+             */
+            field: string;
+            /**
+             * Message
+             * @description For developers
+             */
+            message: string;
         };
         /** HealthResponse */
         HealthResponse: {

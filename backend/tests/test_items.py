@@ -14,7 +14,10 @@ from tests.items import ITEM, get_item, list_items, new_id, put_item
 
 pytestmark = pytest.mark.anyio
 
-NOT_FOUND = {"error": {"code": "not_found", "message": "No item has this ID."}, "usage": None}
+NOT_FOUND = {
+    "error": {"code": "not_found", "message": "No item has this ID.", "details": None},
+    "usage": None,
+}
 
 
 def now_ms() -> int:
@@ -198,50 +201,91 @@ async def test_put_accepts_values_at_the_limits(api: httpx.AsyncClient) -> None:
     assert {key: saved[key] for key in item} == item
 
 
-INVALID_ITEMS: dict[str, dict[str, Any]] = {
-    "unknown_field": ITEM | {"thumbnail": None},
-    "missing_field": without(ITEM, "name"),
-    "null_text": ITEM | {"description": None},
-    "text_as_number": ITEM | {"weight": "0.3"},
-    "boolean_as_number": ITEM | {"purchasePrice": True},
-    "number_as_boolean": ITEM | {"isContainer": 1},
-    "fraction_as_integer": ITEM | {"purchaseDate": 1.5},
-    "unsafe_integer": ITEM | {"purchaseDate": 2**53},
-    "not_a_number": ITEM | {"weight": math.nan},
-    "infinity": ITEM | {"annualUpkeep": math.inf},
-    "unknown_category": ITEM | {"category": "toys"},
-    "unknown_size": ITEM | {"size": "XXL"},
-    "unknown_purchase_date_input": ITEM | {"purchaseDateInput": "soon"},
-    "unknown_compressibility": ITEM
-    | {"volumeEstimate": ITEM["volumeEstimate"] | {"compressibility": "some"}},
-    "text_as_dimension": ITEM
-    | {
-        "volumeEstimate": ITEM["volumeEstimate"]
-        | {"dimensionsCm": ITEM["volumeEstimate"]["dimensionsCm"] | {"width": "38"}}
-    },
-    "text_as_confidence": ITEM | {"volumeEstimate": ITEM["volumeEstimate"] | {"confidence": "0.7"}},
-    "long_name": ITEM | {"name": "n" * 201},
-    "long_description": ITEM | {"description": "d" * 2_001},
-    "long_color": ITEM | {"color": "c" * 101},
-    "long_material": ITEM | {"material": "m" * 101},
-    "long_stored_in": ITEM | {"storedIn": "s" * 101},
-    "too_many_tags": ITEM | {"tags": ["tag"] * 51},
-    "long_tag": ITEM | {"tags": ["t" * 101]},
+VOLUME = ITEM["volumeEstimate"]
+# Each invalid item with the field and the code of the failed rule that the error details name
+INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
+    "unknown_field": (ITEM | {"thumbnail": None}, "body.thumbnail", "extra_forbidden"),
+    "missing_field": (without(ITEM, "name"), "body.name", "missing"),
+    "null_text": (ITEM | {"description": None}, "body.description", "string_type"),
+    "text_as_number": (ITEM | {"weight": "0.3"}, "body.weight", "float_type"),
+    "boolean_as_number": (ITEM | {"purchasePrice": True}, "body.purchasePrice", "float_type"),
+    "number_as_boolean": (ITEM | {"isContainer": 1}, "body.isContainer", "bool_type"),
+    "fraction_as_integer": (ITEM | {"purchaseDate": 1.5}, "body.purchaseDate", "int_type"),
+    "unsafe_integer": (ITEM | {"purchaseDate": 2**53}, "body.purchaseDate", "less_than_equal"),
+    "not_a_number": (ITEM | {"weight": math.nan}, "body.weight", "finite_number"),
+    "infinity": (ITEM | {"annualUpkeep": math.inf}, "body.annualUpkeep", "finite_number"),
+    "unknown_category": (ITEM | {"category": "toys"}, "body.category", "literal_error"),
+    "unknown_size": (ITEM | {"size": "XXL"}, "body.size", "literal_error"),
+    "unknown_purchase_date_input": (
+        ITEM | {"purchaseDateInput": "soon"},
+        "body.purchaseDateInput",
+        "literal_error",
+    ),
+    "unknown_compressibility": (
+        ITEM | {"volumeEstimate": VOLUME | {"compressibility": "some"}},
+        "body.volumeEstimate.compressibility",
+        "literal_error",
+    ),
+    "text_as_dimension": (
+        ITEM
+        | {"volumeEstimate": VOLUME | {"dimensionsCm": VOLUME["dimensionsCm"] | {"width": "38"}}},
+        "body.volumeEstimate.dimensionsCm.width",
+        "float_type",
+    ),
+    "text_as_confidence": (
+        ITEM | {"volumeEstimate": VOLUME | {"confidence": "0.7"}},
+        "body.volumeEstimate.confidence",
+        "float_type",
+    ),
+    "long_name": (ITEM | {"name": "n" * 201}, "body.name", "string_too_long"),
+    "long_description": (
+        ITEM | {"description": "d" * 2_001},
+        "body.description",
+        "string_too_long",
+    ),
+    "long_color": (ITEM | {"color": "c" * 101}, "body.color", "string_too_long"),
+    "long_material": (ITEM | {"material": "m" * 101}, "body.material", "string_too_long"),
+    "long_stored_in": (ITEM | {"storedIn": "s" * 101}, "body.storedIn", "string_too_long"),
+    "too_many_tags": (ITEM | {"tags": ["tag"] * 51}, "body.tags", "too_long"),
+    "long_tag": (ITEM | {"tags": ["t" * 101]}, "body.tags.0", "string_too_long"),
     # Postgres cannot store either, and JSON can escape both.
-    "nul": ITEM | {"name": "Tote\x00bag"},
-    "unpaired_surrogate": ITEM | {"tags": ["tote \ud83d"]},
+    "nul": (ITEM | {"name": "Tote\x00bag"}, "body.name", "nul_character"),
+    "unpaired_surrogate": (ITEM | {"tags": ["tote \ud83d"]}, "body.tags.0", "unpaired_surrogate"),
 }
 
 
 @pytest.mark.parametrize("case", INVALID_ITEMS)
 async def test_put_rejects_an_invalid_item(api: httpx.AsyncClient, case: str) -> None:
     token = await create_account(api)
+    item, field, code = INVALID_ITEMS[case]
 
-    response = await put_item(api, token, new_id(), INVALID_ITEMS[case])
+    response = await put_item(api, token, new_id(), item)
 
     assert response.status_code == 400
-    assert response.json()["error"]["code"] == "invalid_request"
+    error = response.json()["error"]
+    assert error["code"] == "invalid_request"
+    assert [(detail["field"], detail["code"]) for detail in error["details"]] == [(field, code)]
     assert await list_items(api, token) == []
+
+
+async def test_the_error_details_name_every_problem(api: httpx.AsyncClient) -> None:
+    token = await create_account(api)
+
+    response = await put_item(api, token, new_id(), without(ITEM | {"weight": "0.3"}, "name"))
+
+    assert response.status_code == 400
+    assert response.json()["error"] == {
+        "code": "invalid_request",
+        "message": "body.name: Field required; body.weight: Input should be a valid number",
+        "details": [
+            {"field": "body.name", "code": "missing", "message": "Field required"},
+            {
+                "field": "body.weight",
+                "code": "float_type",
+                "message": "Input should be a valid number",
+            },
+        ],
+    }
 
 
 async def test_invalid_json_and_item_ids_are_rejected(api: httpx.AsyncClient) -> None:
@@ -258,7 +302,8 @@ async def test_invalid_json_and_item_ids_are_rejected(api: httpx.AsyncClient) ->
         await api.delete("/api/items/not-an-id", headers=bearer(token)),
     ]
 
-    for response in responses:
+    for response, code in zip(responses, ["json_invalid", *["uuid_parsing"] * 3], strict=True):
         assert response.status_code == 400, response.request.method
         assert response.json()["error"]["code"] == "invalid_request"
+        assert [detail["code"] for detail in response.json()["error"]["details"]] == [code]
     assert await list_items(api, token) == []

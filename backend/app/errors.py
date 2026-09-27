@@ -39,10 +39,27 @@ ERROR_STATUS: dict[ErrorCode, int] = {
 }
 
 
+class FieldError(ApiModel):
+    """One problem of a failed validation."""
+
+    field: str = Field(
+        description="Where in the request, such as `body.name`, `body.tags.3` or `path.item_id`"
+    )
+    code: str = Field(
+        description="The rule that failed, one code per rule: Pydantic's error type, such as "
+        "`missing`, `too_long` or `literal_error`, or the app's own, such as `nul_character`"
+    )
+    message: str = Field(description="For developers")
+
+
 class ErrorDetail(ApiModel):
     code: ErrorCode
     message: str = Field(
         description="For developers. The frontend picks the user-facing text by code."
+    )
+    details: list[FieldError] | None = Field(
+        default=None,
+        description="The problems of a failed validation, with `invalid_request`. Null otherwise.",
     )
 
 
@@ -52,13 +69,21 @@ class ErrorResponse(ApiModel):
 
 
 class ApiError(Exception):
-    """A failed request. `usage` is set when the provider billed the request."""
+    """A failed request. `usage` is set when the provider billed the request, and `details`
+    for a failed validation."""
 
-    def __init__(self, code: ErrorCode, message: str, usage: Usage | None = None) -> None:
+    def __init__(
+        self,
+        code: ErrorCode,
+        message: str,
+        usage: Usage | None = None,
+        details: list[FieldError] | None = None,
+    ) -> None:
         super().__init__(message)
         self.code: ErrorCode = code
         self.message = message
         self.usage = usage
+        self.details = details
 
 
 def error_responses(*codes: ErrorCode) -> dict[int | str, dict[str, Any]]:

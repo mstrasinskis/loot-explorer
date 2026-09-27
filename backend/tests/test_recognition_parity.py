@@ -310,8 +310,9 @@ def test_recognize_matches_typescript(client: TestClient, case: dict[str, Any]) 
             }
     else:
         assert set(body) == {"error", "usage"}
-        assert set(body["error"]) == {"code", "message"}
+        assert set(body["error"]) == {"code", "message", "details"}
         assert body["error"]["code"] == expected["code"]
+        assert body["error"]["details"] is None
         if expected["billed"]:
             assert body["usage"]["totalTokens"] == upstream_usage["total_tokens"]
         else:

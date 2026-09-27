@@ -4,7 +4,8 @@ import base64
 import uuid
 from typing import Annotated
 
-from pydantic import AfterValidator, Field, field_validator
+from pydantic import BeforeValidator, Field, StringConstraints, field_validator
+from pydantic_core import PydanticCustomError
 
 from app.catalog.normalization import PurchaseDateInput
 from app.recognition.constants import (
@@ -24,24 +25,29 @@ MAX_SHORT_TEXT_LENGTH = 100
 MAX_SAFE_INTEGER = 2**53 - 1
 
 
-def _check_storable(text: str) -> str:
-    # JSON can escape both, and Postgres text can hold neither.
-    if "\x00" in text:
-        raise ValueError("Text must not contain NUL characters")
-    try:
-        text.encode()
-    except UnicodeEncodeError:
-        raise ValueError("Text must not contain unpaired surrogates") from None
-    return text
+def _check_storable(value: object) -> object:
+    """Reject text that Postgres cannot store: JSON can escape both a NUL character and an
+    unpaired surrogate. It runs before Pydantic's own string checks, so that each rule fails
+    with a code of its own, and leaves anything but a string to those checks."""
+    if isinstance(value, str):
+        if "\x00" in value:
+            raise PydanticCustomError("nul_character", "Text must not contain NUL characters")
+        try:
+            value.encode()
+        except UnicodeEncodeError:
+            raise PydanticCustomError(
+                "unpaired_surrogate", "Text must not contain unpaired surrogates"
+            ) from None
+    return value
 
 
-StorableText = Annotated[str, AfterValidator(_check_storable)]
-Name = Annotated[StorableText, Field(max_length=MAX_NAME_LENGTH)]
-Description = Annotated[StorableText, Field(max_length=MAX_DESCRIPTION_LENGTH)]
-ShortText = Annotated[StorableText, Field(max_length=MAX_SHORT_TEXT_LENGTH)]
-Tags = Annotated[
-    list[Annotated[StorableText, Field(max_length=MAX_TAG_LENGTH)]], Field(max_length=MAX_TAGS)
-]
+Storable = BeforeValidator(_check_storable)
+StorableText = Annotated[str, Storable]
+Name = Annotated[str, StringConstraints(max_length=MAX_NAME_LENGTH), Storable]
+Description = Annotated[str, StringConstraints(max_length=MAX_DESCRIPTION_LENGTH), Storable]
+ShortText = Annotated[str, StringConstraints(max_length=MAX_SHORT_TEXT_LENGTH), Storable]
+Tag = Annotated[str, StringConstraints(max_length=MAX_TAG_LENGTH), Storable]
+Tags = Annotated[list[Tag], Field(max_length=MAX_TAGS)]
 
 
 class ItemFields(StrictApiModel):

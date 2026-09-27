@@ -3,6 +3,7 @@
 import uuid
 
 from pydantic import Field, field_validator
+from pydantic_core import PydanticCustomError
 
 from app.catalog.schemas import Description, Name, ShortText, StorableText, Tags
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST
@@ -23,7 +24,7 @@ class SearchRequest(StrictApiModel):
     def _check_not_blank(cls, value: str) -> str:
         # As the frontend's String.prototype.trim() sees it
         if not js_trim(value):
-            raise ValueError("The query must not be blank")
+            raise PydanticCustomError("blank", "The query must not be blank")
         return value
 
 
@@ -57,7 +58,7 @@ class DuplicatesRequest(StrictApiModel):
     @classmethod
     def _check_unique_keys(cls, items: list[UnsavedItem]) -> list[UnsavedItem]:
         if len({item.key for item in items}) < len(items):
-            raise ValueError("Each item needs a key of its own")
+            raise PydanticCustomError("duplicate_key", "Each item needs a key of its own")
         return items
 
 

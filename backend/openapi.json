@@ -326,6 +326,21 @@
             "title": "Code",
             "type": "string"
           },
+          "details": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FieldError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The problems of a failed validation, with `invalid_request`. Null otherwise.",
+            "title": "Details"
+          },
           "message": {
             "description": "For developers. The frontend picks the user-facing text by code.",
             "title": "Message",
@@ -361,6 +376,33 @@
           "usage"
         ],
         "title": "ErrorResponse",
+        "type": "object"
+      },
+      "FieldError": {
+        "description": "One problem of a failed validation.",
+        "properties": {
+          "code": {
+            "description": "The rule that failed, one code per rule: Pydantic's error type, such as `missing`, `too_long` or `literal_error`, or the app's own, such as `nul_character`",
+            "title": "Code",
+            "type": "string"
+          },
+          "field": {
+            "description": "Where in the request, such as `body.name`, `body.tags.3` or `path.item_id`",
+            "title": "Field",
+            "type": "string"
+          },
+          "message": {
+            "description": "For developers",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "code",
+          "message"
+        ],
+        "title": "FieldError",
         "type": "object"
       },
       "HealthResponse": {

@@ -318,6 +318,7 @@ def test_without_a_key_the_check_is_not_configured_and_calls_nobody(
     assert response.json()["error"] == {
         "code": "not_configured",
         "message": "OPENROUTER_API_KEY is not set.",
+        "details": None,
     }
 
 
@@ -326,20 +327,27 @@ def items_with(**fields: Any) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize(
-    "body",
+    ("body", "code"),
     [
-        {"items": []},
-        {"items": [unsaved(f"Tote {number}") for number in range(101)]},
-        {},
-        items_with() | {"limit": 3},
-        items_with(size="M"),
-        {"items": [{key: value for key, value in unsaved("Tote").items() if key != "material"}]},
-        items_with(key=5),
-        items_with(name="n" * 201),
-        items_with(name="a\x00b"),
-        items_with(category="gadgets"),
-        items_with(tags=["tag"] * 51),
-        {"items": [unsaved("Tote", key="same"), unsaved("Bag", key="same")]},
+        ({"items": []}, "too_short"),
+        ({"items": [unsaved(f"Tote {number}") for number in range(101)]}, "too_long"),
+        ({}, "missing"),
+        (items_with() | {"limit": 3}, "extra_forbidden"),
+        (items_with(size="M"), "extra_forbidden"),
+        (
+            {
+                "items": [
+                    {key: value for key, value in unsaved("Tote").items() if key != "material"}
+                ]
+            },
+            "missing",
+        ),
+        (items_with(key=5), "string_type"),
+        (items_with(name="n" * 201), "string_too_long"),
+        (items_with(name="a\x00b"), "nul_character"),
+        (items_with(category="gadgets"), "literal_error"),
+        (items_with(tags=["tag"] * 51), "too_long"),
+        ({"items": [unsaved("Tote", key="same"), unsaved("Bag", key="same")]}, "duplicate_key"),
     ],
     ids=[
         "no-items",
@@ -357,7 +365,7 @@ def items_with(**fields: Any) -> dict[str, Any]:
     ],
 )
 async def test_a_bad_body_is_rejected_before_any_model_call(
-    api: httpx.AsyncClient, embeddings_route: respx.Route, body: dict[str, Any]
+    api: httpx.AsyncClient, embeddings_route: respx.Route, body: dict[str, Any], code: str
 ) -> None:
     token = await create_account(api)
 
@@ -365,6 +373,7 @@ async def test_a_bad_body_is_rejected_before_any_model_call(
 
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "invalid_request"
+    assert [detail["code"] for detail in response.json()["error"]["details"]] == [code]
     assert embeddings_route.call_count == 0
 
 

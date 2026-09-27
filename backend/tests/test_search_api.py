@@ -145,17 +145,17 @@ async def test_a_failed_query_embedding_leaves_the_words_to_rank(
 
 
 @pytest.mark.parametrize(
-    "body",
+    ("body", "code"),
     [
-        {"query": ""},
-        {"query": " \t\n"},
-        {"query": "　"},
-        {"query": "k" * 501},
-        {"query": "a\x00b"},
-        {},
-        {"query": QUERY, "limit": 5},
-        {"query": 5},
-        {"query": None},
+        ({"query": ""}, "blank"),
+        ({"query": " \t\n"}, "blank"),
+        ({"query": "　"}, "blank"),
+        ({"query": "k" * 501}, "string_too_long"),
+        ({"query": "a\x00b"}, "nul_character"),
+        ({}, "missing"),
+        ({"query": QUERY, "limit": 5}, "extra_forbidden"),
+        ({"query": 5}, "string_type"),
+        ({"query": None}, "string_type"),
     ],
     ids=[
         "empty",
@@ -170,7 +170,7 @@ async def test_a_failed_query_embedding_leaves_the_words_to_rank(
     ],
 )
 async def test_a_bad_body_is_rejected_before_the_embedding_request(
-    api: httpx.AsyncClient, embeddings_route: respx.Route, body: dict[str, Any]
+    api: httpx.AsyncClient, embeddings_route: respx.Route, body: dict[str, Any], code: str
 ) -> None:
     token = await create_account(api)
 
@@ -178,6 +178,7 @@ async def test_a_bad_body_is_rejected_before_the_embedding_request(
 
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "invalid_request"
+    assert [detail["code"] for detail in response.json()["error"]["details"]] == [code]
     assert embeddings_route.call_count == 0
 
 
