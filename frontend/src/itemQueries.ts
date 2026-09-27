@@ -2,12 +2,11 @@ import {
   keepPreviousData,
   partialMatchKey,
   type QueryKey,
-  skipToken,
   useMutation,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { findDuplicates, searchItems, type UnsavedItem } from './api/searchApi';
+import { findDuplicates, type UnsavedItem } from './api/searchApi';
 import type { Item } from './itemTypes';
 import {
   deleteItemWithPhoto,
@@ -23,7 +22,6 @@ export const ITEM_QUERY_KEY = ['items'] as const;
 const itemQueryKeys = {
   all: [...ITEM_QUERY_KEY, 'all'] as const,
   byId: (itemId: string) => [...ITEM_QUERY_KEY, 'by-id', itemId] as const,
-  search: (query: string | null) => [...ITEM_QUERY_KEY, 'search', query] as const,
   duplicates: (items: UnsavedItem[]) => [...ITEM_QUERY_KEY, 'duplicates', items] as const,
   // Outside `ITEM_QUERY_KEY`, so that saving an item's fields does not download its photo again.
   // A photo upload updates this cache itself.
@@ -38,21 +36,12 @@ export const useItemById = (itemId: string) =>
 export const useItemPhoto = (itemId: string) =>
   useQuery({ queryKey: itemQueryKeys.photo(itemId), queryFn: () => getItemPhoto(itemId) });
 
-// A search and a duplicate check are billed model calls. They stay fresh until a catalog write
-// invalidates them, because with the default `staleTime` a window that regains focus would repeat
-// them.
-
-/** The search for `query`, or none for null. */
-export const useItemSearch = (query: string | null) =>
-  useQuery({
-    queryKey: itemQueryKeys.search(query),
-    queryFn: query === null ? skipToken : () => searchItems(query),
-    staleTime: Infinity,
-  });
-
 /**
  * The stored items that each of `items` may duplicate. An edit asks again, and the previous result
  * stays until the new one arrives.
+ *
+ * A duplicate check is a billed model call. It stays fresh until a catalog write invalidates it,
+ * because with the default `staleTime` a window that regains focus would repeat it.
  */
 export const useDuplicateCheck = (items: UnsavedItem[], enabled: boolean) =>
   useQuery({

@@ -65,7 +65,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `photos.py`: thumbnails, and every operation on the photo files in `PHOTO_DIR`
   - `service.py`: the queries, each filtered by the account. `save_item()` upserts an item and deletes its embedding entry if it is stale. It returns the text to embed, or None for a current entry. `save_photo()` and `delete_item()` order the file operations around the commit, so a row never names a missing file.
   - `router.py`: `GET /api/items`, `GET`, `PUT` and `DELETE` on `/api/items/{id}`, and `GET` and `PUT` on `/api/items/{id}/photo`. From Stage 4, a `PUT` of an item embeds it in a background task, unless its entry is current.
-- `app/usage/`: the usage records, from Stage 3a. Recognition, the item embeddings, search and the duplicate check record each request that the provider billed.
+- `app/usage/`: the usage records, from Stage 3a. Recognition, the item embeddings and the duplicate check record each request that the provider billed.
   - `service.py`: `record_usage()` and `summarize_usage()`, each for one account
   - `schemas.py` and `router.py`: `GET /api/usage`
 - `app/llm/`: the model clients, from Stage 4.
@@ -77,9 +77,9 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `template.py`: `render()`, the text that an item's embedding is made from, with its `TEMPLATE_VERSION`, and `text_hash()`
   - `index.py`: the embedding entries. `delete_stale_entry()` serves the save, `embed_item()` is its background task, and `embed_account()` embeds an account for the backfill and the seed. Every writer compares the text hashes under a row lock before its upsert, so an entry never holds a vector of old text.
   - `backfill.py`: the command `uv run python -m app.search.backfill`
-  - `catalog.py`: `search_catalog()`, the search itself: the full-text and vector channels over the raw query, and their fusion. `full_text=False` leaves out the full-text channel, for the eval.
+  - `catalog.py`: `search_catalog()`, the search itself: the full-text and vector channels over the raw query, and their fusion. `full_text=False` leaves out the full-text channel, for the eval. It has no endpoint: the Stage 5 assistant will call it as a tool.
   - `duplicates.py`: `find_duplicates()`, the stored items that unsaved ones may be. It embeds the unsaved items in one request, and `find_candidates()` compares each with the account's entries by cosine similarity. The eval calls `find_candidates()` for the similarities.
-  - `schemas.py` and `router.py`: `POST /api/search` and `POST /api/items/duplicates`. The search embeds the query, and searches by its words alone when the request fails. Both routes record the usage after their queries, because a record that fails leaves the session unusable.
+  - `schemas.py` and `router.py`: `POST /api/items/duplicates`. The route records the usage after its queries, because a record that fails leaves the session unusable.
 - `app/knowledge/`: the knowledge base, from Stage 4, on langchain-postgres's `PGVectorStore`.
   - `chunking.py`: `chunk_library()`, the chunks of the library in `knowledge/`. Each chunk's content starts with its title, section path and tags. `CHUNK_SETTING` is the one that the Stage 4 eval kept, and `CHUNKER_REVISION` changes with the content's format.
   - `store.py`: `open_store()`, the store over `knowledge_chunks` on the app's engine, and `hybrid_search_config()`. Each write of the store commits on a connection of its own.
@@ -105,7 +105,6 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/test_search_index.py`: the entries that a save and its background task write, two saves in a race, the usage, and the log line of a failure.
 - `tests/test_search_backfill.py`: the backfill, with stale entries, `--all`, accounts and batches, a failed request, an item saved during its request, and what it prints.
 - `tests/test_search_catalog.py`: the search on the test database: each channel, the fusion, the limit of ten, and isolation between accounts.
-- `tests/test_search_api.py`: `POST /api/search`: the query's embedding, the search without it, the usage records, the log line, and the results after an edit and a delete.
 - `tests/test_search_duplicates.py`: `POST /api/items/duplicates`: the candidates and the threshold, isolation between accounts, the embedding request and its failures, the bodies it rejects, and the log line.
 - `tests/test_knowledge_chunking.py`: the chunks of the fixture library, the second split, and the documents that cannot be chunked.
 - `tests/test_knowledge_ingest.py`: the ingestion: what it embeds, adds and deletes, a new setting or model, the libraries it refuses, a failed request, and what it prints.

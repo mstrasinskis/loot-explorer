@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 
 interface UseBackOnEscapeOptions {
   enabled?: boolean;
-  onBack?: () => void;
   to?: string;
 }
 
@@ -25,19 +24,10 @@ const isEditableElement = (element: Element | null): boolean => {
   return element.closest('[contenteditable]:not([contenteditable="false"])') !== null;
 };
 
-export const useBackOnEscape = ({
-  enabled = true,
-  onBack,
-  to = '/',
-}: UseBackOnEscapeOptions = {}) => {
+export const useBackOnEscape = ({ enabled = true, to = '/' }: UseBackOnEscapeOptions = {}) => {
   const navigate = useNavigate();
 
   const handleBack = useEffectEvent(() => {
-    if (onBack) {
-      onBack();
-      return;
-    }
-
     navigate(to);
   });
 

@@ -18,7 +18,7 @@ FastAPI app in backend/ ──► OpenRouter ──► the recognition and embed
 
 | Component | Role |
 |-----------|------|
-| **Frontend** | A React SPA. It prepares photos, and shows the capture review, the item list with its search bar, the item pages and the settings. TanStack Query caches the catalog in memory, and `localStorage` keeps only the token and the settings. |
+| **Frontend** | A React SPA. It prepares photos, and shows the capture review, the item list, the item pages and the settings. TanStack Query caches the catalog in memory, and `localStorage` keeps only the token and the settings. |
 | **Backend** | A FastAPI app. It authenticates each request, stores the catalog and its photos, makes every model call, and records what each call billed. It binds to `127.0.0.1`. |
 | **Database** | Postgres 18 with pgvector, in Docker. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). |
 | **Photo files** | One photo per item, in `PHOTO_DIR`: the crop that the review confirmed, or a photo that replaced it. The original photos are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
@@ -83,11 +83,8 @@ On the frontend, each feature in `src/features/` has a public `index.ts`, the ca
 
 ### Search
 
-1. The search bar sends the query to `POST /api/search` on submit, not while the user types. `POST` keeps the query out of URLs, and so out of the access log.
-2. The backend embeds the query, one model call.
-3. `search_catalog()` searches the account's items by the query's words and its embedding ([Catalog search](#catalog-search)).
-4. The backend records the usage of the call, and returns the item IDs in rank order.
-5. The frontend shows the items from its cache in that order, with their count. The query lives in the history entry's state, never in the URL, so Back from an item brings the results back.
+- `search_catalog()` searches the account's items by a query's words and its embedding ([Catalog search](#catalog-search)). It has no endpoint: the Stage 5 assistant will call it as a tool, and its chat replaces the search bar ([Stage 5](plans/stage-5-assistant.md)).
+- Until 2026-09-27, the item list had a search bar. It sent the query to `POST /api/search`, which embedded it, one model call, searched, recorded the usage and returned the item IDs in rank order.
 
 In the eval run of 2026-09-25, a search took 0.26 seconds at the median and 0.33 at most. Until 2026-09-27, a chat model analyzed the query first, which made a search two model calls and 1.25 seconds at the median ([Stage 4](plans/stage-4-search.md), sections 4.4 and 4.9).
 
@@ -231,16 +228,6 @@ Until 2026-09-27, a chat model first analyzed the query into names, category and
 
 The capture screen shows these messages under "Photo analysis unavailable", with a "Retry analysis" and a "Use another photo" button. The frontend's own deadline, 75 seconds, is longer than the backend's, so the backend's 504 arrives first.
 
-### Search
-
-No provider failure fails a search.
-
-| Scenario | Backend | The user sees |
-|----------|---------|---------------|
-| The query's embedding fails | Full text alone, and `embedding_error` on the log line | Results by the query's words alone |
-| Nothing matches | 200 without IDs | "No items match your search." |
-| The search itself fails, such as on a database error | 500 | "Couldn't search the items.", with a Retry button |
-
 ### Duplicate check and embeddings
 
 | Scenario | Backend | The user sees |
@@ -269,7 +256,7 @@ The search eval in `backend/evals/search/` measures the catalog search, the know
   - 29 duplicate pairs: objects in the two Stage 2 photos that the seed catalog holds too. One of them is uncertain, and stays out of the scores.
   - the captured items: a capture round recognizes both photos once, and each captured item that matches a golden label is checked against the seed. An item of a pair should find its seed item, and any other should find none.
 - **Configurations:**
-  - catalog: full text only, vector only, and both fused, which is the app's search
+  - catalog: full text only, vector only, and both fused, which `search_catalog()` runs
   - knowledge base: full text only, vector only and the store's hybrid search, at each chunk setting
   - duplicates: thresholds from 0.50 to 0.95, in steps of 0.05
 - **Metrics:**
@@ -294,7 +281,7 @@ Catalog search, recall@5 by query class, then MRR@10 over all queries, and the l
 | Both, fused | 100% | 88% | 100% | 92% | 95% | 0.83 | 25% |
 | Hybrid | 100% | 100% | 81% | 92% | 93% | 0.97 | 82% |
 
-The hybrid configuration was the search with the query analysis, which left on 2026-09-27. Since then, the fused configuration is the app's search, and the eval has no hybrid one.
+The hybrid configuration was the search with the query analysis, which left on 2026-09-27. Since then, the fused configuration is what `search_catalog()` runs, and the eval has no hybrid one.
 
 - **The hybrid search ranks best.** A listing query gets its matches with a recall of 100%, while vector alone returns 10 items for every query. For a similarity query, vector alone ranks the named item itself first, and the hybrid search leaves it out.
 - **Vector alone finds more descriptive items,** because the analysis set a wrong category for two of those queries: `sports` for "cycling gear" and `paper` for "something to read in bed".
@@ -319,7 +306,6 @@ These come from the [Stage 4 plan](plans/stage-4-search.md#known-limits) and [de
 
 - Until the backfill runs, an item whose embedding failed is missing from the vector channel and the duplicate check. Nothing runs the backfill on a schedule yet.
 - Just after a save, the item's new embedding lags by one embedding request.
-- Search results in the UI are as fresh as the item list's cache, which every catalog write refreshes.
 
 ### Knowledge base
 

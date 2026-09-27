@@ -185,30 +185,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Search Items
-         * @description Search the account's items.
-         *
-         *     The query's embedding ranks the items by meaning, beside their words. A failed embedding
-         *     request does not fail the search, which then ranks by the words alone. An embedding request
-         *     that the provider billed counts in `GET /api/usage`.
-         */
-        post: operations["search_items"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/usage": {
         parameters: {
             query?: never;
@@ -572,22 +548,6 @@ export interface components {
             items: components["schemas"]["DetectedItem"][];
             /** @description Null when the provider reported no usage */
             usage: components["schemas"]["Usage"] | null;
-        };
-        /** SearchRequest */
-        SearchRequest: {
-            /**
-             * Query
-             * @description What to look for, in the user's words. Not blank.
-             */
-            query: string;
-        };
-        /** SearchResponse */
-        SearchResponse: {
-            /**
-             * Itemids
-             * @description The matching items, best first, at most 10: those with every word of the query, and those nearest to it in meaning, fused.
-             */
-            itemIds: string[];
         };
         /**
          * UnsavedItem
@@ -1325,60 +1285,6 @@ export interface operations {
             };
             /** @description provider_timeout */
             504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    search_items: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `saccus`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SearchRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SearchResponse"];
-                };
-            };
-            /** @description invalid_request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };

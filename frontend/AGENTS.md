@@ -48,7 +48,7 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 - `src/pages/`: thin route components.
 - `src/features/{account,capture,inventory,home,settings}/`: each feature's `index.ts` is its public API. Import other features through their barrel, not through deep paths.
   - `account/`: the start screen, which creates a catalog or opens one by its token, `AccountGate`, `TokenField` and `useAccount()`.
-  - `home/`: the item list on `/inventory`, with the search bar. `itemListHistory.ts` keeps the search in the list's history entry state, never in the URL. An item opened from the list marks its own entry, and its back button then goes back to the list's entry, which brings the search back.
+  - `home/`: the item list on `/inventory`, with its card and table views.
   - `capture/`: the capture review. It asks `POST /api/items/duplicates` which stored items the pending ones may be, and never while it saves, because each save refreshes the item queries.
   - `inventory/`: the item page, and `ItemEditDialog`, the one editor of an item's fields, which the item page and the capture cards open. `itemDraft.ts` turns an item into the editor's draft, and the draft back into the fields that the API accepts.
 - `src/components/app/`: app shell, and `LoadError`, the failed-load message with a retry button. `src/components/fields/`: reusable form fields. `src/components/ui/`: shadcn primitives.
@@ -57,14 +57,14 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 - `src/itemQueries.ts`: the TanStack Query hooks over `itemStore.ts` and `api/searchApi.ts`.
   - Every item query key starts with `ITEM_QUERY_KEY`, and the mutation hooks invalidate it.
     - A successful delete leaves out the deleted item's own queries. Its page is still open, and their refetch would get 404.
-  - The search and the duplicate check are billed model calls, so they set `staleTime: Infinity`. Only a catalog write or a retry asks again.
+  - The duplicate check is a billed model call, so it sets `staleTime: Infinity`. Only a catalog write or a retry asks again.
   - The full photos have keys of their own, outside `ITEM_QUERY_KEY`, so that saving an item's fields does not download its photo again. The save hook updates that cache after an upload.
 - `src/store.ts`: `useUserStore`, persisted as `user-storage` (v10). It has no `partialize`, so all state is persisted, `accountToken` included.
 - `src/item*.ts`, `src/annualUsageFrequency.ts`: domain types, constants and the helpers that the forms parse their inputs with.
 - `src/features/capture/services/recognitionApi.ts`: `analyzeImage()`, which sends `POST /api/recognize` through `apiRequest()` and maps error codes to user-facing messages. The backend records the usage of each billed request, and Settings reads it from `GET /api/usage`.
 - `src/api/`: the backend API.
   - `client.ts`: `apiRequest()`, which adds `X-Requested-With` and the stored token to every request and returns the JSON body, and `apiRequestBlob()`, which returns the body as a blob, such as a photo. An error response throws `ApiRequestError`, with the status and `code`, and a missing response throws `ServerUnreachableError`. A 401 to the stored token calls `rejectAccountToken()`.
-  - `searchApi.ts`: `searchItems()`, for `POST /api/search`, and `findDuplicates()`, for `POST /api/items/duplicates`.
+  - `searchApi.ts`: `findDuplicates()`, for `POST /api/items/duplicates`.
   - `authState.ts`: every change of the stored token, from creating a catalog to signing out. `useAuthState` holds, in memory only, whether the server rejected the token and the new catalog whose token the start screen still shows.
   - `queryClient.ts`: the app's `QueryClient`, at module level, so that code outside React can clear the cache. Queries retry network errors and 5xx responses, never 4xx.
   - `schema.gen.ts`: the types generated from `../backend/openapi.json`. Never edit it by hand. Biome skips it.
@@ -113,7 +113,7 @@ For anything not listed here, read the code rather than old notes.
 
 ## Tests
 
-- **Do not add or update Playwright specs unless the active stage plan asks for them.** Stage 1 added the recognition spec, Stage 3a the start screen spec, and Stage 4 the search spec.
+- **Do not add or update Playwright specs unless the active stage plan asks for them.** Stage 1 added the recognition spec and Stage 3a the start screen spec. The Stage 4 search spec left with the search bar on 2026-09-27.
 - **Writing specs:**
   - Interact through visible controls and `data-test-id`. Playwright's `testIdAttribute` is set to `data-test-id`.
   - Reuse the helpers in `tests/utils/`.
@@ -121,7 +121,6 @@ For anything not listed here, read the code rather than old notes.
 - **Current state:**
   - Every spec mocks the API with `page.route`, so none needs a backend.
   - `tests/capture-recognition.spec.ts` covers recognition, the duplicate warning and the usage statistics. Before each test it stores a token and mocks `GET /api/items` and `POST /api/items/duplicates`, which the capture screen calls. The glob `**/api/items` does not match the second. Each test mocks `/api/recognize`, or `/api/usage` for the statistics.
-  - `tests/inventory-search.spec.ts` covers the search bar: the results with their order and summary, clearing, Back from an item, no results, and a failed search. It mocks the item list and `/api/search`, and for the item page, the item and its photo.
   - `tests/account-start.spec.ts` covers the start screen: creating a catalog, a known and an unknown token, and the notice after a 401. Where a test opens Settings, it mocks `/api/usage` too.
   - `tests/utils/account-utils.ts` has `makeToken()`, which generates a token at run time, and `storeAccountToken()`, which stores it before the app loads. A spec that opens the app past the start screen needs both.
   - `tests/utils/photo-utils.ts` has `uploadPhoto()`, which sends a file through the file chooser.
