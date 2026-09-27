@@ -42,12 +42,12 @@ Decided by the author on 2026-09-23:
 Top marks need at least two medium and one hard optional task. The plan already contains these candidates:
 
 - **Medium:**
-  - user accounts and personalization: the Stage 3a token accounts
-  - token usage and cost: Stages 4 and 5 record them, and the UI would have to show them
+  - user accounts and personalization: the Stage 3a token accounts, done
+  - token usage and cost, done: each billed call writes a usage record, and Settings shows the total and average tokens and cost. Stage 3a records recognition, Stage 4 the query analysis and the embeddings, and Stage 5 adds the assistant's calls.
   - rate limiting and key management: the Stage 3b limits and token rotation
 - **Hard:**
-  - hybrid search: Stage 4
-  - RAG evaluation: the Stage 4 eval. Its comparison of retrieval and chunking settings may also count as A/B testing of RAG strategies.
+  - hybrid search: Stage 4, done, over the catalog and the knowledge base
+  - RAG evaluation: the Stage 4 eval, done. Its comparison of retrieval and chunking settings may also count as A/B testing of RAG strategies.
 
 ### Assessment
 

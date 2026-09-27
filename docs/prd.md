@@ -15,7 +15,7 @@ This is a web application with no classic backend processing or server storage. 
 The app allows users to:
 * Enter and store ideally all items they own.
 * Add items via images (single or multiple items per image), with the app auto-generating titles and descriptions.
-* Search for items by description (e.g., "red sweater"). *(Not built yet; planned as [Stage 4](plans/stage-4-search.md).)*
+* Search for items by description (e.g., "red sweater"). *(Built in [Stage 4](plans/stage-4-search.md).)*
 * Calculate the monthly ownership cost for each item.
 * View general statistics: total number of items, total value (excluding outliers like apartments), and average item cost.
 * View top favorite items based on a "love" parameter, using monthly cost as a tie-breaker.

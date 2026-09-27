@@ -10,8 +10,9 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
   - The app is a React SPA in `frontend/`. The FastAPI app in `backend/` serves a health check, token accounts, an item API with photos, `POST /api/recognize`, `POST /api/search`, the duplicate check `POST /api/items/duplicates`, and the usage statistics.
   - The app starts with an account: it creates one, or takes the token of an existing one. The token and the settings live in `localStorage`.
   - The catalog lives on the server, with the items in Postgres and the photos in files. The app reads and writes it through the API, and the browser keeps no catalog data.
-  - Recognition goes through the backend, which holds the OpenRouter key. The browser never contacts OpenRouter.
-- **Next:** [Stage 4](docs/plans/stage-4-search.md) adds hybrid search, a knowledge base and the duplicate check.
+  - Recognition, search and the embeddings go through the backend, which holds the OpenRouter key. The browser never contacts OpenRouter.
+  - The knowledge base is a library of advice in `backend/knowledge/`, ingested by a command. No endpoint serves it yet.
+- **Next:** [Stage 5](docs/plans/stage-5-assistant.md) adds the assistant chat, a LangChain agent whose tools search the catalog and the knowledge base and get the weather.
 
 | Document | Purpose |
 |----------|---------|

@@ -1,6 +1,6 @@
 # Stage 4 — Hybrid search, knowledge base and duplicate check (LangChain)
 
-**Status:** In progress · **Depends on:** Stage 3a · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md) · **Course:** [course.md](../course.md)
+**Status:** Done · **Depends on:** Stage 3a · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md) · **Course:** [course.md](../course.md)
 
 ## Goal
 
@@ -411,6 +411,8 @@ On 2026-09-25, after step 6, the author moved to a new OpenRouter key and lifted
 
 The same day, the author had the agent run the capture round and the eval runs of step 12. The tuning bench of step 12 (4.9) spent about $0.07 on its query analyses. A trial run of the eval on the library's drafts cost $0.0068, and the run that 4.9 records $0.0069.
 
+On 2026-09-27, the author had the agent run the check of step 14. Its 19 requests cost $0.027, and the ingestion of the library $0.0005.
+
 | Call | Step | Estimate |
 |------|------|----------|
 | The embedding spike | 4 | under $0.001 |
@@ -426,7 +428,7 @@ The seed command also embeds the seed items, for about $0.0002, whenever the aut
 
 ## Commit sequence
 
-Each step is pushed when it is done. A step may take more than one commit, because moves and renames stay separate from behavior changes. `main` gets the stage in one merge, after step 14.
+Each step is pushed when it is done. A step may take more than one commit, because moves and renames stay separate from behavior changes. At the author's request, `main` got steps 1 to 13 in one merge on 2026-09-27, before step 14. Step 14 needs a merge of its own.
 
 The author accepted [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md) and the paid-call budget on 2026-09-25, before step 4.
 
@@ -469,6 +471,7 @@ The author accepted [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md)
 - A container is one level deep: "what is in my wardrobe" lists the suitcase, but not the travel adapter inside it.
 - An ambiguous container or `similarTo` name takes the best name match, without asking. The Stage 5 assistant can ask instead.
 - A wrong filter from the analysis, such as `blue` for a navy item, hides every item that it does not match. In step 12, `sports` for "cycling gear" hid the city bike and the bike helmet, which are `mobility` (4.9).
+- The analysis of a query can differ from one search to the next. In step 14, `clothing` for "warm things for a cold winter day" hid four of its five items, which the eval run had found without a filter.
 - The duplicate pairs are synthetic: one recognition round of two photos, by one model.
 - The knowledge base's full-text channel needs every word of the question, so it matched only 10 of the 22 questions (4.5).
 - The 22 knowledge-base questions tell neither the chunk settings nor the store's two sides apart, because the vector side alone ranks an expected section first for each of them (4.9).
@@ -487,3 +490,17 @@ The author accepted [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md)
 - `uv run ruff check`, `uv run ruff format --check` and `uv run pytest` pass. `npm run build`, `npm run lint` and the Playwright specs pass.
 - No backend module imports `langgraph`, and the Ruff rule that forbids it is in place.
 - `docs/architecture.md` covers the components, the search and RAG pipeline, the error scenarios, the eval results and the known limits.
+
+## Outcome
+
+Done on 2026-09-27, in the commit sequence above. Section 4.9 records the eval, and [docs/architecture.md](../architecture.md) describes the system with its results.
+
+- **The local check:** a scripted browser run went through the whole stack, on a separate Compose project that it removed afterwards. It ran on the tree of the first merge into `main`, and its 19 requests cost $0.027.
+  - The seed gave 56 items, each with its embedding. The ingestion added the library's 121 chunks in 2 requests, and a second run changed nothing and made no request.
+  - Five queries of the four classes each ranked an expected item first, in 1.0 to 2.1 seconds: "Where is my Kindle?", "All my blue clothing", "What's in my toolbox?", "warm things for a cold winter day" and "Things similar to my Chelsea boots". The search bar's summary named what the analysis applied, such as "3 results · Clothing · blue".
+  - For "warm things for a cold winter day", the analysis set `clothing`, which hid the beanie, the gloves, the scarf and the throw blanket (see Known limits).
+  - Back from an item page, the list showed the same results without a new search. Clearing the search brought back the whole catalog.
+  - A real recognition of `demo-clothing-01` found 37 items, and the review warned on 14 of them. Their 15 candidates were the 13 seed items that the golden labels pair with the photo's items, and, for a T-shirt, the seed's two black T-shirts, which no label pairs with it.
+  - A saved item got its embedding, and a search found it by its name and by its description. After its deletion, the search no longer found it.
+  - No request URL held a token or a query. No line of the backend log held a token, an `Authorization` header, a query or an item's text, and no request got a 5xx.
+- **The other checks:** a fresh clone's `backend/` passed `uv sync`, `uv run ruff check`, `uv run ruff format --check` and `uv run pytest`, with 1,027 tests, without a `.env`. On the merge, `npm run build`, `npm run lint` and the 19 Playwright specs passed.

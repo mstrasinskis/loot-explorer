@@ -332,7 +332,7 @@ These come from the [Stage 4 plan](plans/stage-4-search.md#known-limits) and [de
 ### Search
 
 - **Optimistic scores:** the same 30 queries tune the search and score it. A held-out split would leave too few queries per class, so it needs more queries first.
-- **Wrong filters:** a filter from the analysis, such as `blue` for a navy item, hides every item that it does not match. In the eval, `sports` for "cycling gear" hid the city bike and the bike helmet, which are `mobility`, and `paper` for "something to read in bed" hid the Kindle.
+- **Wrong filters:** a filter from the analysis, such as `blue` for a navy item, hides every item that it does not match. In the eval, `sports` for "cycling gear" hid the city bike and the bike helmet, which are `mobility`, and `paper` for "something to read in bed" hid the Kindle. The analysis of a query can also differ from one search to the next: in the end-to-end check, `clothing` for "warm things for a cold winter day" hid four of its five items, which the eval run had found without a filter.
 - **Padding:** a query with text fills its 10 results from the vector channel, which ranks items at any distance, even after its name matches. A cutoff 0.1 below the best similarity raised the eval's listing precision from 82% to 96%, but cost the descriptive queries some recall, so the cutoff waits for more queries.
 - **Containers are one level deep:** "what is in my wardrobe" lists the suitcase in it, but not the travel adapter in the suitcase. A recursive query could follow the nesting.
 - **Ambiguous names:** a container or `similarTo` name takes the best name match, without asking. The Stage 5 assistant can ask instead.
