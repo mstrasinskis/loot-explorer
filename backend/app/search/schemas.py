@@ -8,7 +8,6 @@ from pydantic_core import PydanticCustomError
 from app.catalog.schemas import Description, Name, ShortText, StorableText, Tags
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST
 from app.recognition.constants import Category
-from app.recognition.js_compat import js_trim
 from app.schemas import ApiModel, StrictApiModel
 
 MAX_QUERY_LENGTH = 500
@@ -22,8 +21,7 @@ class SearchRequest(StrictApiModel):
     @field_validator("query")
     @classmethod
     def _check_not_blank(cls, value: str) -> str:
-        # As the frontend's String.prototype.trim() sees it
-        if not js_trim(value):
+        if not value.strip():
             raise PydanticCustomError("blank", "The query must not be blank")
         return value
 

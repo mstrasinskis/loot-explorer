@@ -3,10 +3,8 @@ from string import Template
 
 from app.recognition.constants import CATEGORY_PROMPT_HINTS, COLORS
 
-# The text started as the TypeScript prompt, quirks included, such as the first category indented
-# by four spaces. tests/fixtures/golden/prompt.txt is its snapshot. A change to the prompt is its
-# own commit: it regenerates the snapshot with
-# `uv run pytest tests/test_recognition_parity.py --update-golden`, and it gets an evaluation run.
+# A change to the prompt is its own commit, and it gets an evaluation run: see
+# docs/plans/stage-2-recognition-eval.md.
 _PROMPT_TEMPLATE = Template(
     """You are a precise object detection assistant for collecting user belongings.
 Safety rules:

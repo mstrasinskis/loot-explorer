@@ -1,12 +1,12 @@
-"""Parse and normalize the model's recognition output.
+"""Check the model's recognition output and drop the unusable items.
 
-A port of the TypeScript validation, which the golden validation cases pin, with one deliberate
-change: only an unusable item is bad, and it is dropped instead of failing the whole response.
-_normalize_item() defines a bad item, and tests/test_recognition_parity.py lists the golden cases
-the change alters. Numbers come back as floats, the doubles JavaScript held.
+Only an unusable item is bad, and _normalize_item() says what that means. The other flaws are
+repaired: unknown enum values become the defaults, negative numbers become 0, a confidence over 1
+becomes 1, and text is trimmed and clipped.
 """
 
 import math
+import re
 from dataclasses import dataclass
 from typing import TypeGuard
 
@@ -29,9 +29,10 @@ from app.recognition.constants import (
     SIZES,
     SafetyReason,
 )
-from app.recognition.js_compat import collapse_js_whitespace, js_number, js_trim
 from app.recognition.schemas import DetectedItem
 from app.schemas import DimensionsCm, VolumeEstimate
+
+_WHITESPACE = re.compile(r"\s+")
 
 
 @dataclass(frozen=True)
@@ -63,10 +64,17 @@ def _find_option[T: str](value: object, options: tuple[T, ...]) -> T | None:
     return None
 
 
+def _finite_number(value: object) -> float | None:
+    """The value as a float if it is a finite number. A bool is not a number."""
+    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+        return None
+    return float(value)
+
+
 def _normalize_text(value: object, field_name: str, max_length: int) -> str:
     if not isinstance(value, str):
         raise InvalidModelOutputError(f"{field_name} must be a string.")
-    return collapse_js_whitespace(js_trim(value))[:max_length]
+    return _WHITESPACE.sub(" ", value.strip())[:max_length]
 
 
 def _normalize_name(value: object) -> str:
@@ -81,8 +89,8 @@ def _normalize_box(value: object) -> tuple[float, float, float, float]:
         raise InvalidModelOutputError("box_2d must be an array of four numbers.")
     coordinates: list[float] = []
     for entry in value:
-        number = js_number(entry)
-        if number is None or not math.isfinite(number):
+        number = _finite_number(entry)
+        if number is None:
             raise InvalidModelOutputError("box_2d must contain finite numbers.")
         coordinates.append(number)
     if not all(0 <= coordinate <= BOX_SCALE for coordinate in coordinates):
@@ -107,15 +115,15 @@ def _normalize_tags(value: object) -> list[str]:
 
 def _normalize_number(value: object, field_name: str) -> float:
     """A finite number. Negative values become 0."""
-    number = js_number(value)
-    if number is None or not math.isfinite(number):
+    number = _finite_number(value)
+    if number is None:
         raise InvalidModelOutputError(f"{field_name} must be a finite number.")
     return max(0.0, number)
 
 
 def _dimension(value: object) -> float | None:
-    number = js_number(value)
-    return max(0.0, number) if number is not None and math.isfinite(number) else None
+    number = _finite_number(value)
+    return None if number is None else max(0.0, number)
 
 
 def _normalize_volume_estimate(value: object) -> VolumeEstimate:
@@ -150,8 +158,7 @@ def _normalize_item(value: object) -> DetectedItem:
     if not _is_record(value):
         raise InvalidModelOutputError("Each detected item must be an object.")
 
-    # Keyword arguments are evaluated in order. The checks that can fail run in the order
-    # TypeScript ran them, so an item with several problems fails with the same message.
+    # The checks run in this order, so an item with several problems reports the first one.
     return DetectedItem(
         box_2d=_normalize_box(value.get("box_2d")),
         name=_normalize_name(value.get("name")),

@@ -1,5 +1,5 @@
-"""POST /api/recognize beyond the golden cases: the upload checks, the errors that canned
-responses cannot show, the response encoding and the request log."""
+"""POST /api/recognize against a mocked OpenRouter: the upload checks, the request it sends, what
+it makes of the model output, every error code, the response encoding and the request log."""
 
 import asyncio
 import base64

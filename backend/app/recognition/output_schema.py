@@ -1,9 +1,7 @@
 """The JSON schema sent to the model as `response_format`.
 
-It is a static dict, which started as the TypeScript schema, key order included, and
-tests/fixtures/golden/output_schema.json is its snapshot. It is not generated from Pydantic,
-because generated schemas bring in `$defs`, `$ref`, `title` keys and `anyOf` wrappers that
-strict structured-output providers may reject.
+It is a static dict, not generated from Pydantic, because generated schemas bring in `$defs`,
+`$ref`, `title` keys and `anyOf` wrappers that strict structured-output providers may reject.
 """
 
 from typing import Any

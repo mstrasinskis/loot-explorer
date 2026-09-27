@@ -52,11 +52,10 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `tokens.py`: making and hashing tokens, and `RedactTokens`, the log filter that `create_app()` adds to the app's and uvicorn's handlers
   - `service.py`: `create_account()` and `find_account()`
   - `schemas.py` and `router.py`: `POST /api/accounts` and `GET /api/accounts/me`
-- `app/recognition/`: photo recognition, ported from the TypeScript code in `frontend/`.
+- `app/recognition/`: photo recognition.
   - `constants.py`: the enums, their defaults and the text limits
   - `prompt.py` and `output_schema.py`: the prompt and the JSON schema that the model gets
   - `validation.py`: `parse_recognition_response()`, which checks and normalizes the model output and drops bad items
-  - `js_compat.py`: JavaScript's whitespace, numbers, `Math.round()` and `JSON.parse()`, which parity needs
   - `model_catalog.py`: the known models, and whether each accepts `temperature`. `RECOGNITION_MODEL` must be one of them.
   - `schemas.py`: the response models of `POST /api/recognize`
   - `service.py`: `recognize_image()`, the OpenRouter call, with usage and the error mapping
@@ -93,6 +92,8 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `embeddings_route` mocks the embeddings for `api`, whose saves embed each item, with a vector for each text and no usage. A test can mock other answers. Any request that nothing mocks fails.
   - `client` and `without_accounts()` let requests in without a token and record no usage, for the routes that store nothing else, so their tests need no database.
   - `knowledge_engine` is the engine for the knowledge-base store. It empties `knowledge_chunks` after the test, because the store's commits escape `db_connection`'s rollback.
+- `tests/test_recognize.py`: `POST /api/recognize` against a mocked OpenRouter: the upload checks, the request it sends, what it makes of the model output, every error code, the response encoding and the request log.
+- `tests/test_recognition_validation.py`: `parse_recognition_response()`: what it repairs, what makes an item bad, and the responses it rejects.
 - `tests/test_accounts.py`: accounts, the token check on every route, no transaction open during a model call, and the log filter.
 - `tests/test_items.py`: the item routes, with validation and isolation between accounts.
 - `tests/test_photos.py`: the photo routes, with the files on disk, the upload checks, and failed writes and commits.
@@ -111,10 +112,8 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/test_knowledge_search.py`: the knowledge-base search: its results and usage, each question's own full-text query, and the vector channel.
 - `tests/knowledge.py`: the fixture library, `ingest_library()`, and `embed_with_fake_vectors()`, which answers with `DeterministicFakeEmbedding`'s vector for each text.
 - `tests/fixtures/knowledge/`: the fixture library, two short documents.
-- `tests/golden.py`: `load_golden()`, which reads a golden fixture.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/items.py`: `ITEM`, a valid item body, and helpers for the item requests.
-- `tests/fixtures/golden/`: the golden fixtures of the parity tests: the backend's snapshots of the prompt, the output schema and the request body, and the outputs of the TypeScript recognition code. Its README describes the formats and how each file is regenerated. Never edit these files by hand, except for the `backend` annotations that the README describes.
 - `seed/`: the seed catalog, synthetic items and a few photos for a demo account and the evals. Its README holds the format and the rules. Never change an existing item ID, because the evals refer to them. `tests/test_seed_data.py` checks the data.
 - `app/seed.py`: the command `uv run python -m app.seed`. `load_seed()` creates an account, loads the seed into it through the service functions of the item API, and embeds the items. Without a key, or when the request fails, it says so on stderr, and the backfill embeds them later. The token goes only to stdout. `tests/test_seed.py` loads the seed into the test database.
 - `knowledge/`: the knowledge-base library, 15 Markdown documents of advice, each with a `title` and `tags` in its front matter. A model wrote them, and the author approved them before they were committed. A change to the advice needs the author's review too, because wrong care advice can damage belongings.
@@ -137,9 +136,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - **Tests:**
   - Build the app with `create_app()` and settings from the `make_settings` fixture. Never construct `Settings` without `_env_file`, because that reads the real `backend/.env`.
   - Tests never reach the network. Mock every outbound request with respx, and use the dummy key from `conftest.py`.
-- **Recognition parity:** the port keeps the TypeScript behavior, quirks included, and `tests/test_recognition_parity.py` pins it. The deliberate changes so far: validation drops a bad item instead of failing the whole response, the item orientation is gone, and the long description was merged into the description.
-  - Never fix a quirk in passing. A deliberate change is its own commit. It regenerates the snapshots of the prompt, the output schema and the request body with `uv run pytest tests/test_recognition_parity.py --update-golden`, and it lists the validation and service cases it changes in the test, because those two files are never edited.
-  - On model output, use the `js_compat.py` helpers instead of `str.strip()`, `\s` or `json.loads()`.
+- **Recognition output:** `parse_recognition_response()` repairs what it can and drops only an unusable item, and `tests/test_recognition_validation.py` states the rules. A change to the prompt or the output schema is its own commit, and it gets an evaluation run, as `docs/plans/stage-2-recognition-eval.md` describes.
 - **Item validation:** the item API rejects an invalid value instead of normalizing it, with a `FieldError` per problem. A rule of its own, such as the usage frequency options or `stored_in_self`, has a code of its own. The frontend trusts what the API returns and normalizes nothing on read.
 - **API contract:** after changing a route or an API model, run `uv run python -m app.openapi_export` and commit `openapi.json` with the change. `tests/test_openapi.py` fails while the file is stale. Then run `npm run api:types` in `../frontend/`, and commit the regenerated types in the same change.
 - **Request bodies:** a JSON body's model extends `StrictApiModel`, and so does every model nested in it, because strictness does not reach nested models. Text that the database stores uses `StorableText`, because Postgres cannot store NUL characters or unpaired surrogates.

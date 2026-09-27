@@ -225,6 +225,8 @@ The fixtures' [README](../../backend/tests/fixtures/golden/README.md) describes 
 
 *(Since 2026-09-27, `prompt.txt`, `output_schema.json` and `request_body.json` are snapshots of the backend's own code. A deliberate change to the prompt or the schema regenerates them in the same commit with `uv run pytest tests/test_recognition_parity.py --update-golden`, so the diff shows the change. The first such changes removed the item orientation and merged the long description into the description. The validation and service cases stay the TypeScript outputs, and the parity test lists what deliberate changes altered.)*
 
+*(Later on 2026-09-27, the parity apparatus went altogether: the golden fixtures, `js_compat.py`, `tests/test_recognition_parity.py` and `--update-golden`. The recognition code uses Python's own `str.strip()`, `\s`, `round()` and `json.loads()`, `tests/test_recognition_validation.py` states the validation rules in readable cases, and a change to the prompt or the schema shows in the diff of its module.)*
+
 **Validation cases cover:**
 - reversed corners, which are normalized with min/max
 - zero-area boxes and boxes smaller than 8 units, which are rejected
