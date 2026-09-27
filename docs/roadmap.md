@@ -28,7 +28,7 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 | 2 | Recognition evaluation and model choice | Done | 1 | [stage-2-recognition-eval.md](plans/stage-2-recognition-eval.md) |
 | 3a | Accounts and catalog storage: token accounts, Postgres, item model, CRUD API, seed data | Done | 1 | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
 | 3b | Catalog storage: backup, account management, limits | Proposal | 3a, D3 | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
-| 4 | Hybrid search, knowledge base and duplicate check (LangChain) | Proposal | 3a, D6 | [stage-4-search.md](plans/stage-4-search.md) |
+| 4 | Hybrid search, knowledge base and duplicate check (LangChain) | In progress | 3a | [stage-4-search.md](plans/stage-4-search.md) |
 | 5 | Assistant chat with tools (LangChain agent) | Proposal | 4 | [stage-5-assistant.md](plans/stage-5-assistant.md) |
 | 6 | Release and demonstration | Proposal | 1–5 | [stage-6-release.md](plans/stage-6-release.md) |
 
@@ -41,7 +41,6 @@ After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, becau
 | ID | Question | Decide before | Recommendation |
 |----|----------|---------------|----------------|
 | D3 | What are the privacy and legal terms for server-side storage? The PRD kept all data client-side "to avoid legal issues". | Any non-local deployment (3b) | Deferred as a release blocker. [debt.md](debt.md) lists what the ADR must cover. |
-| D6 | Which chat model do search and the assistant use? | Start of Stage 4 | A fast, inexpensive model with reliable tool calling and structured output, available through OpenRouter. Shortlist two or three when Stage 4 starts, and pick one with the Stage 5 real-model checks. Until an eval compares them, list the choice in [debt.md](debt.md). The author wants to revisit the embedding model (D4) at the same time. |
 
 ## Resolved decisions
 
@@ -52,6 +51,7 @@ After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, becau
 | D2 | Are confirmed item photos stored on the server or kept only in the browser? | On the server: the confirmed crops and their thumbnails. Original photos are not kept. | [ADR-0008](adr/0008-server-catalog.md) |
 | D4 | Which embedding provider and model? | `voyageai/voyage-4-lite` through OpenRouter, provisionally and without an evaluation | [Stage 4](plans/stage-4-search.md), [debt.md](debt.md) |
 | D5 | Which weather data provider? | Open-Meteo. Commercial use would need a paid plan or another provider. | [ADR-0009](adr/0009-open-meteo-weather.md), [debt.md](debt.md) |
+| D6 | Which chat model do search and the assistant use? | `openai/gpt-5.6-luna` through OpenRouter, provisionally and without an evaluation. The Stage 5 real-model checks compare it with `google/gemini-3.7-flash` and `google/gemini-3.8-flash`. | [Stage 4](plans/stage-4-search.md), [debt.md](debt.md) |
 
 ## ADRs
 
@@ -66,3 +66,4 @@ After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, becau
 - [ADR-0009](adr/0009-open-meteo-weather.md): Open-Meteo for weather
 - [ADR-0010](adr/0010-agents-md-files.md): agent instructions live in `AGENTS.md` files, as many as the code needs
 - [ADR-0011](adr/0011-gemini-flash-lite-recognition.md): `google/gemini-3.5-flash-lite` stays the recognition model, chosen by the Stage 2 eval
+- [ADR-0012](adr/0012-own-catalog-search-and-embeddings.md): the catalog search query and the embeddings client are our own code

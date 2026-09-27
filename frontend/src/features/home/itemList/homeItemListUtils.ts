@@ -1,3 +1,5 @@
+import type { CatalogQuery } from '../../../api/searchApi';
+import { getItemCategoryDetails } from '../../../itemCategory';
 import type { Item } from '../../../itemTypes';
 import { ITEM_SIZES, type ItemSize } from '../../../itemSize';
 import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../../itemPurchaseDate';
@@ -172,3 +174,14 @@ export const sortHomeItems = (
 
   return sorted;
 };
+
+// The number of results, then what the search applied beyond its words, such as
+// "3 results · Clothing · blue".
+export const formatSearchSummary = (resultCount: number, query: CatalogQuery | null): string =>
+  [
+    `${resultCount} ${resultCount === 1 ? 'result' : 'results'}`,
+    ...(query?.categories.map((category) => getItemCategoryDetails(category).label) ?? []),
+    ...(query?.colors ?? []),
+    ...(query?.container ? [`in ${query.container}`] : []),
+    ...(query?.similarTo ? [`like ${query.similarTo}`] : []),
+  ].join(' · ');

@@ -48,6 +48,9 @@ async def current_account(
     account = await find_account(session, credentials.credentials)
     if account is None:
         raise ApiError("unauthorized", "The account token is not valid.")
+    # Ends the lookup's transaction, so that a route can wait for a model without holding a
+    # database connection (ADR-0007). The account stays readable after the commit.
+    await session.commit()
     return account
 
 
@@ -67,8 +70,10 @@ def usage_recorder(request: Request, account: CurrentAccount, session: SessionDe
         try:
             await record_usage(session, account.id, kind, usage, error_code)
         except Exception as error:
-            # Only the type, because a database error's message can hold an account ID.
-            request.state.log_fields["usage_record_error"] = type(error).__name__
+            # Only the type, because a database error's message can hold an account ID. The
+            # first failure is the one to log, because it leaves the session unusable for the
+            # request's later records.
+            request.state.log_fields.setdefault("usage_record_error", type(error).__name__)
 
     return record
 

@@ -81,6 +81,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/items/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Duplicates
+         * @description Find the stored items that unsaved items may duplicate, for a warning.
+         *
+         *     The check compares descriptions, not photos, so two identical T-shirts look like duplicates
+         *     too. A stored item without an embedding yet is missed. The embedding request counts in
+         *     `GET /api/usage` when the provider billed it, a failed one included.
+         */
+        post: operations["check_duplicates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/items/{id}": {
         parameters: {
             query?: never;
@@ -161,6 +185,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search Items
+         * @description Search the account's items.
+         *
+         *     No provider failure fails a search. Without the analysis, the search uses the raw query, and
+         *     without the query's embedding, it skips the vector channel. Each call that the provider
+         *     billed counts in `GET /api/usage`.
+         */
+        post: operations["search_items"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/usage": {
         parameters: {
             query?: never;
@@ -210,6 +258,45 @@ export interface components {
              * @description The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.
              */
             image: string;
+        };
+        /**
+         * CatalogQuery
+         * @description What a catalog search looks for. The categories, colors and container filter the items:
+         *     each list matches any of its values, and each filter that is set must match. The names,
+         *     similarTo and text rank the items that pass. An empty list or null means that the query does
+         *     not say.
+         */
+        CatalogQuery: {
+            /**
+             * Categories
+             * @description The categories of the items that the query asks for, such as clothing for trousers. The keys, with their labels: accessories (Accessories), bags (Bags & Luggage), cable (Cables & Power), care (Health & Beauty), cleaning (Utility & Cleaning), clothing (Clothing), electronics (Electronics), footwear (Footwear), furniture (Furniture), hobbies (Hobbies, Toys & Collectibles), home (Home), kitchen (Kitchen), mobility (Mobility & Protective Gear), paper (Books, Media & Paper), pets (Pets), sports (Sports & Outdoors), storage (Containers & Storage), textiles (Linens & Textiles), tools (Tools & Hardware), other (Other)
+             */
+            categories: ("accessories" | "bags" | "cable" | "care" | "cleaning" | "clothing" | "electronics" | "footwear" | "furniture" | "hobbies" | "home" | "kitchen" | "mobility" | "paper" | "pets" | "sports" | "storage" | "textiles" | "tools" | "other")[];
+            /**
+             * Colors
+             * @description The colors of the items that the query asks for. Not the color of the container or of the item in similarTo.
+             */
+            colors: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "black and white" | "multicolor")[];
+            /**
+             * Container
+             * @description The name of the container whose contents the query asks for, as in "What is in my toolbox?". A color that describes the container belongs to its name, as in "blue storage box".
+             */
+            container: string | null;
+            /**
+             * Names
+             * @description Item names, brands or models that the query mentions, as written, such as "Kindle" in "Where is my Kindle?". Not kinds of things, such as "shoes".
+             */
+            names: string[];
+            /**
+             * Similarto
+             * @description The name of the item that the query asks for things like, as in "something like my denim jacket"
+             */
+            similarTo: string | null;
+            /**
+             * Text
+             * @description What the query describes, without the words of the other fields and without filler such as "where is", such as "keep me dry in the rain". Empty when the other fields hold everything.
+             */
+            text: string;
         };
         /** CreateAccountResponse */
         CreateAccountResponse: {
@@ -327,6 +414,32 @@ export interface components {
             height: number;
             /** Width */
             width: number;
+        };
+        /** Duplicates */
+        Duplicates: {
+            /**
+             * Candidates
+             * @description Up to three stored items that the item may be, the likeliest first
+             */
+            candidates: string[];
+            /** Key */
+            key: string;
+        };
+        /** DuplicatesRequest */
+        DuplicatesRequest: {
+            /**
+             * Items
+             * @description Each with a key of its own
+             */
+            items: components["schemas"]["UnsavedItem"][];
+        };
+        /** DuplicatesResponse */
+        DuplicatesResponse: {
+            /**
+             * Results
+             * @description One for each item, in the request's order
+             */
+            results: components["schemas"]["Duplicates"][];
         };
         /** ErrorDetail */
         ErrorDetail: {
@@ -551,6 +664,24 @@ export interface components {
             /** @description Null when the provider reported no usage */
             usage: components["schemas"]["Usage"] | null;
         };
+        /** SearchRequest */
+        SearchRequest: {
+            /**
+             * Query
+             * @description What to look for, in the user's words. Not blank.
+             */
+            query: string;
+        };
+        /** SearchResponse */
+        SearchResponse: {
+            /**
+             * Itemids
+             * @description The matching items, best first. A query with filters only lists every item that passes them, by name.
+             */
+            itemIds: string[];
+            /** @description The query that the search applied. A container or similarTo that resolved to no item is null in it, with its words in the text. Null when the analysis failed or found nothing to set, and the search used the raw query. */
+            query: components["schemas"]["CatalogQuery"] | null;
+        };
         /** SeasonalUsage */
         SeasonalUsage: {
             /**
@@ -573,6 +704,35 @@ export interface components {
             mode: "stable";
         };
         /**
+         * UnsavedItem
+         * @description The embedding template's fields of an item that is not saved yet, with the types and
+         *     limits of the item API.
+         */
+        UnsavedItem: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "accessories" | "bags" | "cable" | "care" | "cleaning" | "clothing" | "electronics" | "footwear" | "furniture" | "hobbies" | "home" | "kitchen" | "mobility" | "paper" | "pets" | "sports" | "storage" | "textiles" | "tools" | "other";
+            /** Color */
+            color: string;
+            /** Description */
+            description: string;
+            /**
+             * Key
+             * @description The client's ID for the item. Its result repeats it.
+             */
+            key: string;
+            /** Longdescription */
+            longDescription: string | null;
+            /** Material */
+            material: string;
+            /** Name */
+            name: string;
+            /** Tags */
+            tags: string[];
+        };
+        /**
          * Usage
          * @description What the provider billed for the request.
          */
@@ -586,7 +746,7 @@ export interface components {
             costCents: number;
             /**
              * Model
-             * @description The configured recognition model
+             * @description The configured model that served the request
              */
             model: string;
             /** Prompttokens */
@@ -767,6 +927,87 @@ export interface operations {
             };
             /** @description forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    check_duplicates: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `saccus`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicatesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicatesResponse"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_timeout */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1200,6 +1441,60 @@ export interface operations {
             };
             /** @description provider_timeout */
             504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    search_items: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `saccus`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResponse"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,6 +1,6 @@
-"""The database engine, the request session and the base of the ORM models."""
+"""The database engine, the sessions and the base of the ORM models."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Annotated, Any, ClassVar
 
 from fastapi import Depends, Request
@@ -36,9 +36,21 @@ def create_engine(settings: Settings) -> AsyncEngine:
     return create_async_engine(database_url(settings), hide_parameters=True)
 
 
-async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
+SessionFactory = Callable[[], AsyncSession]
+
+
+def get_sessionmaker(request: Request) -> SessionFactory:
+    """The factory of the app's sessions, which the tests override. A background task opens its
+    own session with it, so that the task does not depend on when FastAPI closes the request's."""
+    return request.app.state.sessionmaker
+
+
+SessionmakerDep = Annotated[SessionFactory, Depends(get_sessionmaker)]
+
+
+async def get_session(sessionmaker: SessionmakerDep) -> AsyncIterator[AsyncSession]:
     """Give a request one session. A write endpoint commits once, so its writes land together."""
-    async with request.app.state.sessionmaker() as session:
+    async with sessionmaker() as session:
         yield session
 
 

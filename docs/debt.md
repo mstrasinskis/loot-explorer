@@ -12,6 +12,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 | [Abuse and spending limits](#abuse-and-spending-limits) | The release: any deployment beyond the author's machine |
 | [Weather data for commercial use](#weather-data-for-commercial-use) | Any commercial use |
 | [Provisional embedding model (D4)](#provisional-embedding-model-d4) | Nothing. Revisit it with the chat model (D6). |
+| [Provisional chat model (D6)](#provisional-chat-model-d6) | Nothing. The Stage 5 real-model checks settle it. |
 | [Provisional description judge](#provisional-description-judge) | Nothing. The Stage 2 model choice does not use its scores. |
 | [Provisional recognition model](#provisional-recognition-model) | Nothing. It rests on two synthetic photos. |
 
@@ -58,7 +59,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 - **Decision for now:** `voyageai/voyage-4-lite` through OpenRouter, chosen on 2026-09-24 without an evaluation.
   - OpenRouter listed it at $0.02 per million input tokens. It was released in July 2026.
   - It supports 2048, 1024, 512 and 256 dimensions. OpenRouter lists no request parameters for it, so the model's default dimension applies.
-  - The first Stage 4 call confirms that dimension, which fixes the `vector(n)` column. Above 2,000 dimensions, an HNSW index would need `halfvec` ([ADR-0007](adr/0007-postgres-pgvector.md)).
+  - The Stage 4 spike confirmed a default of 1024 dimensions on 2026-09-25, so the columns are `vector(1024)`. Above 2,000 dimensions, an HNSW index would need `halfvec` ([ADR-0007](adr/0007-postgres-pgvector.md)).
 - **Why it is debt:**
   - The choice was not measured.
   - It is not the most common default either. That default is `openai/text-embedding-3-small`, which costs the same, has 1536 dimensions and is older.
@@ -71,6 +72,25 @@ This file lists provisional decisions and known gaps that must not be forgotten.
   - every item and knowledge-base chunk is embedded again
   - the duplicate threshold is calibrated again
 - **Worth trying:** a multimodal model, such as `google/gemini-embedding-2`, can embed photos as well as text. That might help the duplicate check tell similar items apart.
+
+## Provisional chat model (D6)
+
+- **Blocks:** nothing.
+- **Decision for now:** `openai/gpt-5.6-luna` through OpenRouter, chosen by the author on 2026-09-25 as the first version, without an evaluation.
+  - OpenRouter listed it at $0.20 per million input tokens and $1.20 per million output tokens. It was released in July 2026.
+  - Its reasoning can be switched off. The effort ranges from `none` to `max`, and the default is `medium`.
+  - OpenRouter serves it from OpenAI, Azure and Amazon Bedrock. Bedrock serves it without structured output ([Stage 4](plans/stage-4-search.md), section 4.1).
+- **Why it is debt:**
+  - The choice was not measured on our tasks.
+  - It is not the strongest candidate on OpenRouter's τ²-bench airline, which tests tool calling on the endpoints that serve OpenRouter's traffic. On 2026-09-25 it scored 70.7% at $0.009 per task, against 80.6% at $0.077 per task for `google/gemini-3.7-flash`.
+- **To resolve:**
+  - Run the Stage 5 real-model checks with `openai/gpt-5.6-luna`, `google/gemini-3.7-flash` and `google/gemini-3.8-flash`. OpenRouter had not yet measured `google/gemini-3.8-flash` on τ²-bench.
+  - Compare the checks' results, latency and cost.
+  - Record the choice in the Stage 5 plan.
+- **Cost of a switch:**
+  - a new `CHAT_MODEL` value
+  - the Stage 5 real-model checks run again
+  - new reasoning-effort values, if the code sets any. The Gemini Flash models above have no `none`, and their lowest effort is `low`.
 
 ## Provisional description judge
 

@@ -78,7 +78,7 @@ def _response_text(content: object) -> str:
     )
 
 
-def _upstream_error_message(response: httpx.Response, api_key: str) -> str:
+def upstream_error_message(response: httpx.Response, api_key: str) -> str:
     message = f"OpenRouter returned HTTP {response.status_code}"
     try:
         payload = _decode_body(response)
@@ -160,7 +160,7 @@ async def recognize_image(
 
     log["upstream_status"] = response.status_code
     if not response.is_success:
-        raise ApiError("provider_error", _upstream_error_message(response, api_key))
+        raise ApiError("provider_error", upstream_error_message(response, api_key))
     try:
         payload = _decode_body(response)
     except JsonParseError as error:

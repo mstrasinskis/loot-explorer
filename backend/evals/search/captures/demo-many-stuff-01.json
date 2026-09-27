@@ -1,0 +1,636 @@
+{
+  "model": "google/gemini-3.5-flash-lite",
+  "prompt_hash": "c93aa50f8e8435ccb3a1c2deae3823dc630b1678b1ee4a1bb6c4156e70f1b5ce",
+  "items": [
+    {
+      "label": "Bicycle",
+      "iou": 0.898,
+      "box_2d": [
+        25.0,
+        25.0,
+        438.0,
+        392.0
+      ],
+      "name": "Bicycle",
+      "description": "A dark green commuter bicycle equipped with thin road tires, a rear cargo rack, and a kickstand.",
+      "long_description": "This commuter bicycle features a sturdy dark green frame designed for urban riding and daily transport. It includes large-diameter wheels with smooth tires optimized for pavement efficiency, a rear rack for attaching bags, and a side kickstand for convenient parking. The handlebars are flat for an upright riding posture, making it an ideal vehicle for commuting to work or running errands around town.",
+      "category": "mobility",
+      "tags": [
+        "transport",
+        "commute",
+        "bike"
+      ],
+      "color": "olive",
+      "material": "metal"
+    },
+    {
+      "label": "Chair",
+      "iou": 0.987,
+      "box_2d": [
+        68.0,
+        387.0,
+        418.0,
+        525.0
+      ],
+      "name": "Chair",
+      "description": "A modern wooden dining chair with a curved backrest and a grey upholstered seat cushion.",
+      "long_description": "This elegant chair features a warm wooden frame with a gently curved backrest that offers ergonomic support. The seat is padded and upholstered in a neutral grey fabric for enhanced sitting comfort during meals or desk work. Its clean silhouette and tapered legs make it a versatile piece of furniture suitable for dining rooms, offices, or living spaces.",
+      "category": "furniture",
+      "tags": [
+        "seating",
+        "wood",
+        "dining"
+      ],
+      "color": "brown",
+      "material": "wood"
+    },
+    {
+      "label": "Upright vacuum cleaner",
+      "iou": 0.957,
+      "box_2d": [
+        30.0,
+        529.0,
+        426.0,
+        612.0
+      ],
+      "name": "Vacuum Cleaner",
+      "description": "An upright black vacuum cleaner featuring a transparent dirt canister and a long extension hose.",
+      "long_description": "This powerful upright vacuum cleaner is designed for deep cleaning carpets and hard floors throughout the home. It features a cyclonic filtration system with a clear dust cup to easily monitor debris levels. Equipped with specialized attachment tools and an extended reach hose, it effortlessly cleans tight corners, upholstery, and hard-to-reach areas.",
+      "category": "cleaning",
+      "tags": [
+        "cleaning",
+        "appliance",
+        "floor"
+      ],
+      "color": "black",
+      "material": "plastic"
+    },
+    {
+      "label": "Suitcase",
+      "iou": 0.985,
+      "box_2d": [
+        120.0,
+        638.0,
+        444.0,
+        744.0
+      ],
+      "name": "Suitcase",
+      "description": "A hard-shell navy blue rolling suitcase with a retractable handle and multi-directional wheels.",
+      "long_description": "This durable hardside suitcase provides reliable protection for clothing and travel essentials during trips. It features a textured dark exterior resistant to scuffs, a telescopic pull handle, and smooth-rolling spinner wheels for effortless airport navigation. Inside, compression straps and zippered compartments keep packed items organized and secure.",
+      "category": "bags",
+      "tags": [
+        "luggage",
+        "travel",
+        "trip"
+      ],
+      "color": "navy",
+      "material": "plastic"
+    },
+    {
+      "label": "Acoustic guitar",
+      "iou": 0.958,
+      "box_2d": [
+        80.0,
+        749.0,
+        472.0,
+        849.0
+      ],
+      "name": "Acoustic Guitar",
+      "description": "A wooden acoustic guitar resting on a metal stand with steel strings and a decorated soundhole.",
+      "long_description": "This classic acoustic guitar is crafted with a spruce top and mahogany back and sides, producing a warm, resonant tone. It features steel strings, a detailed rosette around the soundhole, and precise tuning pegs on the headstock. Ideal for practice, songwriting, or performance, it is a staple instrument for musicians of all skill levels.",
+      "category": "hobbies",
+      "tags": [
+        "music",
+        "instrument",
+        "string"
+      ],
+      "color": "brown",
+      "material": "wood"
+    },
+    {
+      "label": "Floor lamp",
+      "iou": 0.953,
+      "box_2d": [
+        30.0,
+        868.0,
+        472.0,
+        983.0
+      ],
+      "name": "Floor Lamp",
+      "description": "A tripod wooden floor lamp topped with a cylindrical white fabric lampshade.",
+      "long_description": "This contemporary floor lamp features a three-legged wooden tripod base that provides stable placement on any floor surface. It is topped with a soft white fabric drum shade that diffuses light evenly across the room. Perfect for living rooms or reading corners, it adds both functional illumination and warm aesthetic appeal to interior spaces.",
+      "category": "home",
+      "tags": [
+        "lighting",
+        "decor",
+        "lamp"
+      ],
+      "color": "beige",
+      "material": "wood"
+    },
+    {
+      "label": "Laptop",
+      "iou": 0.813,
+      "box_2d": [
+        414.0,
+        40.0,
+        591.0,
+        155.0
+      ],
+      "name": "Laptop",
+      "description": "A slim grey laptop computer shown open on a flat surface with a keyboard and trackpad.",
+      "long_description": "This portable laptop computer features a sleek metallic chassis, a high-resolution display, and a comfortable backlit keyboard. Designed for productivity, programming, or media consumption, it offers fast processing capabilities and long battery life. Its lightweight profile makes it an essential tool for remote work, studying, and professional tasks on the go.",
+      "category": "electronics",
+      "tags": [
+        "computer",
+        "tech",
+        "work"
+      ],
+      "color": "gray",
+      "material": "metal"
+    },
+    {
+      "label": "Keyboard",
+      "iou": 0.941,
+      "box_2d": [
+        555.0,
+        83.0,
+        642.0,
+        222.0
+      ],
+      "name": "Keyboard",
+      "description": "A wireless grey computer keyboard featuring a low-profile layout and chiclet keys.",
+      "long_description": "This wireless computer keyboard is engineered with quiet, low-profile chiclet keys for a comfortable and responsive typing experience. Its compact footprint saves desk space while maintaining a full set of function keys and a numeric keypad area. Ideal for office work or home setups, it connects seamlessly via Bluetooth or a USB receiver.",
+      "category": "electronics",
+      "tags": [
+        "peripheral",
+        "typing",
+        "wireless"
+      ],
+      "color": "gray",
+      "material": "plastic"
+    },
+    {
+      "label": "Toaster",
+      "iou": 0.971,
+      "box_2d": [
+        404.0,
+        192.0,
+        521.0,
+        269.0
+      ],
+      "name": "Toaster",
+      "description": "A two-slice stainless steel toaster with wide slots and control knobs for browning settings.",
+      "long_description": "This sleek two-slice toaster features a brushed stainless steel housing that complements modern kitchen countertops. It includes wide slots to accommodate bagels and thick artisan bread, alongside variable browning control dials. A removable crumb tray at the bottom ensures easy cleanup after daily breakfast preparations.",
+      "category": "kitchen",
+      "tags": [
+        "appliance",
+        "breakfast",
+        "cooking"
+      ],
+      "color": "silver",
+      "material": "metal"
+    },
+    {
+      "label": "Kettle",
+      "iou": 0.956,
+      "box_2d": [
+        414.0,
+        292.0,
+        535.0,
+        361.0
+      ],
+      "name": "Kettle",
+      "description": "An electric stainless steel kettle with a black handle, spout, and power base.",
+      "long_description": "This electric kettle rapidly boils water for tea, coffee, or cooking needs with a convenient one-touch switch. Made from polished stainless steel with durable black accents, it includes an automatic shut-off feature and boil-dry protection for safety. The cordless pitcher lifts off its 360-degree rotating base for easy pouring and serving.",
+      "category": "kitchen",
+      "tags": [
+        "appliance",
+        "beverage",
+        "heating"
+      ],
+      "color": "silver",
+      "material": "metal"
+    },
+    {
+      "label": "Frying pan",
+      "iou": 0.934,
+      "box_2d": [
+        464.0,
+        368.0,
+        565.0,
+        493.0
+      ],
+      "name": "Frying Pan",
+      "description": "A black non-stick frying pan with a long handle resting on the ground.",
+      "long_description": "This versatile non-stick frying pan is designed for everyday cooking tasks such as searing, frying, and saut\u00e9ing. It features an even-heating metal base coated with a durable non-stick layer that requires less oil and simplifies cleaning. The sturdy riveted handle stays cool during stovetop use, making meal preparation safe and efficient.",
+      "category": "kitchen",
+      "tags": [
+        "cookware",
+        "pan",
+        "cooking"
+      ],
+      "color": "black",
+      "material": "metal"
+    },
+    {
+      "label": "Cordless drill",
+      "iou": 0.957,
+      "box_2d": [
+        459.0,
+        500.0,
+        577.0,
+        572.0
+      ],
+      "name": "Drill",
+      "description": "A yellow and black cordless power drill with a keyless chuck and rechargeable battery pack.",
+      "long_description": "This cordless power drill is an indispensable tool for home repairs, DIY projects, and furniture assembly. It features a variable speed trigger, a directional switch, and a torque adjustment collar to prevent stripping screws. Powered by a detachable lithium-ion battery, it delivers high torque and freedom from power cords in any workspace.",
+      "category": "tools",
+      "tags": [
+        "power",
+        "diy",
+        "hardware"
+      ],
+      "color": "yellow",
+      "material": "plastic"
+    },
+    {
+      "label": "Toolbox",
+      "iou": 0.962,
+      "box_2d": [
+        462.0,
+        589.0,
+        628.0,
+        730.0
+      ],
+      "name": "Toolbox",
+      "description": "A heavy-duty black plastic toolbox with metal latches and a red carrying handle.",
+      "long_description": "This rugged toolbox is built to securely store and transport hand tools, fasteners, and hardware accessories. Constructed from high-impact black plastic, it features robust metal front latches and a comfortable red folding handle. An internal removable tray helps keep smaller items like drill bits and screws neatly organized.",
+      "category": "tools",
+      "tags": [
+        "storage",
+        "hardware",
+        "repair"
+      ],
+      "color": "black",
+      "material": "plastic"
+    },
+    {
+      "label": "Backpack",
+      "iou": 0.97,
+      "box_2d": [
+        469.0,
+        742.0,
+        684.0,
+        882.0
+      ],
+      "name": "Backpack",
+      "description": "A black canvas backpack featuring multiple exterior pockets, zippers, and padded shoulder straps.",
+      "long_description": "This versatile black backpack is designed for daily commuting, school, or outdoor travel. It offers a spacious main compartment with a laptop sleeve, alongside multiple zippered front and side pockets for smaller gear. Padded shoulder straps and a breathable back panel ensure comfortable carrying throughout the day.",
+      "category": "bags",
+      "tags": [
+        "backpack",
+        "bag",
+        "carry"
+      ],
+      "color": "black",
+      "material": "canvas"
+    },
+    {
+      "label": "Umbrella",
+      "iou": 0.952,
+      "box_2d": [
+        500.0,
+        904.0,
+        721.0,
+        960.0
+      ],
+      "name": "Umbrella",
+      "description": "A closed navy blue folding umbrella with a curved handle and a protective fabric sleeve.",
+      "long_description": "This compact folding umbrella provides reliable defense against unexpected rain showers and harsh sunlight. It features a water-resistant canopy secured by a strap, a sturdy central metal shaft, and a comfortable curved handle for a secure grip. Its portable size allows it to fit easily inside backpacks, briefcases, or glove compartments.",
+      "category": "accessories",
+      "tags": [
+        "rain",
+        "weather",
+        "gear"
+      ],
+      "color": "navy",
+      "material": "synthetic"
+    },
+    {
+      "label": "Basketball",
+      "iou": 0.966,
+      "box_2d": [
+        644.0,
+        34.0,
+        756.0,
+        113.0
+      ],
+      "name": "Basketball",
+      "description": "An orange leather basketball featuring black rubber seams and a textured grip surface.",
+      "long_description": "This regulation-size basketball is crafted with a pebbled leather exterior for superior grip during dribbling, passing, and shooting. Deep black rubber channels separate the panels to assist with finger alignment and ball control. Ideal for indoor hardwood courts or outdoor asphalt playgrounds, it is a staple equipment piece for team sports and recreation.",
+      "category": "sports",
+      "tags": [
+        "ball",
+        "sport",
+        "game"
+      ],
+      "color": "orange",
+      "material": "leather"
+    },
+    {
+      "label": "Soccer ball",
+      "iou": 0.966,
+      "box_2d": [
+        624.0,
+        155.0,
+        734.0,
+        233.0
+      ],
+      "name": "Soccer Ball",
+      "description": "A classic black and white panel soccer ball designed for outdoor turf and pitch play.",
+      "long_description": "This traditional soccer ball features stitched hexagonal and pentagonal panels in contrasting black and white for high visibility during matches. Built with a durable outer casing and a rubber bladder, it retains air pressure well and delivers consistent flight dynamics. Suitable for practice sessions, training drills, or recreational games in the park.",
+      "category": "sports",
+      "tags": [
+        "ball",
+        "soccer",
+        "sport"
+      ],
+      "color": "black and white",
+      "material": "synthetic"
+    },
+    {
+      "label": "Skateboard",
+      "iou": 0.977,
+      "box_2d": [
+        561.0,
+        259.0,
+        695.0,
+        505.0
+      ],
+      "name": "Skateboard",
+      "description": "A wooden skateboard featuring black grip tape on top and metal trucks with white wheels.",
+      "long_description": "This complete skateboard is designed for cruising, street skating, and performing tricks at the skatepark. It consists of a multi-ply maple wood deck covered in abrasive black grip tape for foot traction, durable aluminum trucks, and smooth polyurethane wheels. It is a popular mode of alternative transport and an action sport favorite.",
+      "category": "sports",
+      "tags": [
+        "skate",
+        "board",
+        "sport"
+      ],
+      "color": "black",
+      "material": "wood"
+    },
+    {
+      "label": "Sneakers",
+      "iou": 0.98,
+      "box_2d": [
+        761.0,
+        40.0,
+        917.0,
+        179.0
+      ],
+      "name": "Sneakers",
+      "description": "A pair of grey athletic running sneakers featuring white soles and black laces.",
+      "long_description": "These athletic running sneakers combine breathable mesh uppers with cushioned foam midsoles for optimal comfort during workouts. They feature durable rubber outsoles for traction on various surfaces, supportive overlays, and secure lace-up closures. Perfect for running, gym sessions, or casual everyday wear.",
+      "category": "footwear",
+      "tags": [
+        "shoes",
+        "footwear",
+        "athletic"
+      ],
+      "color": "gray",
+      "material": "synthetic"
+    },
+    {
+      "label": "Headphones",
+      "iou": 0.953,
+      "box_2d": [
+        734.0,
+        214.0,
+        849.0,
+        294.0
+      ],
+      "name": "Headphones",
+      "description": "A pair of over-ear black wireless headphones with cushioned ear cups and an adjustable headband.",
+      "long_description": "These over-ear wireless headphones deliver immersive sound quality with active noise cancellation technology. They feature plush memory foam ear cushions designed for hours of comfortable listening and a foldable headband for portability. Ideal for enjoying music, gaming, or taking calls without the restriction of cords.",
+      "category": "electronics",
+      "tags": [
+        "audio",
+        "music",
+        "wireless"
+      ],
+      "color": "black",
+      "material": "plastic"
+    },
+    {
+      "label": "Camera",
+      "iou": 0.974,
+      "box_2d": [
+        730.0,
+        335.0,
+        844.0,
+        402.0
+      ],
+      "name": "Camera",
+      "description": "A black mirrorless digital camera equipped with a zoom lens and a textured handgrip.",
+      "long_description": "This digital mirrorless camera captures high-resolution photographs and 4K video for photography enthusiasts and creators. It features interchangeable lens capability, a comfortable ergonomic grip, and manual exposure dials for precise creative control. Compact yet powerful, it is well-suited for travel photography, portraits, and vlogging.",
+      "category": "electronics",
+      "tags": [
+        "photography",
+        "camera",
+        "digital"
+      ],
+      "color": "black",
+      "material": "metal"
+    },
+    {
+      "label": "Book",
+      "iou": 0.967,
+      "box_2d": [
+        766.0,
+        392.0,
+        905.0,
+        497.0
+      ],
+      "name": "Book",
+      "description": "A closed hardcover book with a dark green cover resting flat on the ground.",
+      "long_description": "This hardcover book features a clean dark green cover and bound paper pages suitable for reading or journaling. It provides a classic tactile reading experience for literature, study notes, or personal diary entries. A timeless addition to any bookshelf, nightstand, or study desk.",
+      "category": "paper",
+      "tags": [
+        "reading",
+        "book",
+        "study"
+      ],
+      "color": "green",
+      "material": "paper"
+    },
+    {
+      "label": "Mug",
+      "iou": 0.969,
+      "box_2d": [
+        751.0,
+        527.0,
+        834.0,
+        579.0
+      ],
+      "name": "Mug",
+      "description": "A white ceramic coffee mug featuring a black rim and a comfortable handle.",
+      "long_description": "This ceramic mug is designed for enjoying hot beverages like coffee, tea, or hot chocolate. It features a sturdy handle for a secure grip and a smooth glazed finish that retains heat effectively. Its clean white design with a contrasting black rim makes it a stylish addition to any kitchen or office desk.",
+      "category": "kitchen",
+      "tags": [
+        "mug",
+        "drink",
+        "ceramic"
+      ],
+      "color": "white",
+      "material": "ceramic"
+    },
+    {
+      "label": "Water bottle",
+      "iou": 0.952,
+      "box_2d": [
+        708.0,
+        600.0,
+        856.0,
+        634.0
+      ],
+      "name": "Water Bottle",
+      "description": "an olive green insulated metal water bottle with a black cap and carrying loop.",
+      "long_description": "This reusable insulated water bottle keeps beverages cold for hours or hot throughout the day. Crafted from durable stainless steel with a matte olive green coating, it prevents condensation and offers a sweat-proof exterior. The leak-proof cap includes a convenient carrying loop, making it ideal for hiking, gym workouts, or daily hydration.",
+      "category": "sports",
+      "tags": [
+        "bottle",
+        "hydration",
+        "water"
+      ],
+      "color": "olive",
+      "material": "metal"
+    },
+    {
+      "label": "Flashlight",
+      "iou": 0.938,
+      "box_2d": [
+        858.0,
+        551.0,
+        939.0,
+        617.0
+      ],
+      "name": "Flashlight",
+      "description": "A compact black metal LED flashlight with a textured grip barrel and push button tail switch.",
+      "long_description": "This portable LED flashlight provides intense illumination for outdoor adventures, emergencies, or household repairs. Built from durable anodized aluminum, it features a textured barrel for a non-slip grip and multiple lighting modes. Its compact size allows it to fit easily into pockets, glove boxes, or emergency kits.",
+      "category": "tools",
+      "tags": [
+        "light",
+        "tool",
+        "emergency"
+      ],
+      "color": "black",
+      "material": "metal"
+    },
+    {
+      "label": "Desk fan",
+      "iou": 0.976,
+      "box_2d": [
+        648.0,
+        648.0,
+        814.0,
+        737.0
+      ],
+      "name": "Fan",
+      "description": "A small black electric desk fan featuring adjustable tilt angles and a circular protective cage.",
+      "long_description": "This compact desk fan delivers refreshing airflow for personal cooling in offices, bedrooms, or study areas. It features multiple fan speed settings, an oscillating or tiltable head to direct air precisely where needed, and a stable circular base. Its energy-efficient motor operates quietly, ensuring comfort without unwanted noise distraction.",
+      "category": "home",
+      "tags": [
+        "cooling",
+        "fan",
+        "appliance"
+      ],
+      "color": "black",
+      "material": "plastic"
+    },
+    {
+      "label": "Game controller",
+      "iou": 0.899,
+      "box_2d": [
+        849.0,
+        654.0,
+        932.0,
+        734.0
+      ],
+      "name": "Gamepad",
+      "description": "A wireless black gaming controller with dual analog sticks, directional pad, and action buttons.",
+      "long_description": "This ergonomic wireless gaming controller is designed for precise control during video game sessions. It features responsive analog thumbsticks, tactile shoulder bumpers, triggers, and a familiar button layout compatible with consoles or PCs. Textured grips ensure comfort during extended play sessions.",
+      "category": "hobbies",
+      "tags": [
+        "gaming",
+        "controller",
+        "play"
+      ],
+      "color": "black",
+      "material": "plastic"
+    },
+    {
+      "label": "Potted plant",
+      "iou": 0.924,
+      "box_2d": [
+        693.0,
+        777.0,
+        842.0,
+        875.0
+      ],
+      "name": "Plant",
+      "description": "A small green indoor houseplant potted in a minimalist white ceramic pot.",
+      "long_description": "This vibrant green houseplant adds a touch of nature and freshness to interior home or office decor. Planted in a clean white ceramic pot, it requires minimal maintenance and thrives in indirect indoor sunlight. Houseplants like this help improve indoor air quality and create a calming atmosphere.",
+      "category": "home",
+      "tags": [
+        "plant",
+        "decor",
+        "nature"
+      ],
+      "color": "green",
+      "material": "ceramic"
+    },
+    {
+      "label": "Scissors",
+      "iou": 0.976,
+      "box_2d": [
+        854.0,
+        764.0,
+        950.0,
+        834.0
+      ],
+      "name": "Scissors",
+      "description": "A pair of stainless steel crafting scissors with black ergonomic handles.",
+      "long_description": "These utility scissors feature sharp stainless steel blades for clean and precise cutting through paper, fabric, and cardboard. The symmetrical black handles are shaped for a comfortable grip during extended craft or office tasks. An essential tool for school projects, gift wrapping, and general household use.",
+      "category": "tools",
+      "tags": [
+        "cutting",
+        "craft",
+        "tool"
+      ],
+      "color": "black",
+      "material": "metal"
+    },
+    {
+      "label": "Alarm clock",
+      "iou": 0.949,
+      "box_2d": [
+        753.0,
+        882.0,
+        864.0,
+        939.0
+      ],
+      "name": "Alarm Clock",
+      "description": "A retro-style black twin-bell alarm clock featuring white clock face numbers and hands.",
+      "long_description": "This vintage-inspired alarm clock features a classic double-bell mechanical design that ensures a loud wake-up call in the mornings. It has a clear white dial with dark numerals and hands for easy readability at night or across the room. A great bedside table accessory combining nostalgic charm with reliable timekeeping.",
+      "category": "home",
+      "tags": [
+        "clock",
+        "time",
+        "decor"
+      ],
+      "color": "black",
+      "material": "metal"
+    }
+  ]
+}

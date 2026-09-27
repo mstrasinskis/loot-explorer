@@ -1,0 +1,143 @@
+"""The chunks of the knowledge-base library: the sections and their paths, the content, the
+second split, and the documents that cannot be chunked."""
+
+from pathlib import Path
+
+import pytest
+
+from app.knowledge.chunking import (
+    CHUNKER_REVISION,
+    ChunkSetting,
+    LibraryError,
+    chunk_document,
+    chunk_library,
+)
+from tests.knowledge import LIBRARY, SETTING
+
+BATTERIES = "Title: Looking after phone batteries\nSection: {}\nTags: electronics, batteries\n\n"
+WOOL = "Title: Caring for wool sweaters\nSection: {}\nTags: clothing, wool\n\n"
+
+
+def test_the_library_is_chunked_by_section_in_the_order_of_its_paths() -> None:
+    chunks = chunk_library(LIBRARY, SETTING)
+
+    assert [(chunk.document_path, chunk.section_path, chunk.content) for chunk in chunks] == [
+        (
+            "battery-care.md",
+            "Charging",
+            BATTERIES.format("Charging")
+            + "Charge a phone between 20 and 80 percent. Heat wears out a lithium-ion battery"
+            " faster than any charging habit.",
+        ),
+        (
+            "battery-care.md",
+            "Storing a spare phone",
+            BATTERIES.format("Storing a spare phone")
+            + "Store a spare phone half charged, in a cool place, and top it up every six months.",
+        ),
+        (
+            # The text before the first header has no section.
+            "wool-care.md",
+            "",
+            "Title: Caring for wool sweaters\nTags: clothing, wool\n\n"
+            "Wool keeps its shape and warmth when it is washed rarely and gently.",
+        ),
+        (
+            "wool-care.md",
+            "Washing wool",
+            WOOL.format("Washing wool")
+            + "Wash wool by hand in cool water with a wool detergent. Never wring it.\n\n"
+            "Rinse it in water of the same temperature, because a sudden change felts the fibers.",
+        ),
+        (
+            "wool-care.md",
+            "Drying wool",
+            WOOL.format("Drying wool")
+            + "Press the water out in a towel, then dry the sweater flat, away from heat and"
+            " sunlight.",
+        ),
+        (
+            "wool-care.md",
+            "Drying wool > Drying on a rack",
+            WOOL.format("Drying wool > Drying on a rack")
+            + "A mesh rack lets air reach both sides of the sweater, so it dries evenly.",
+        ),
+    ]
+
+
+def test_each_chunk_carries_its_title_and_the_version_of_its_setting() -> None:
+    chunks = chunk_library(LIBRARY, SETTING)
+
+    assert SETTING.version == f"v{CHUNKER_REVISION}-500-50"
+    assert {(chunk.document_path, chunk.title) for chunk in chunks} == {
+        ("battery-care.md", "Looking after phone batteries"),
+        ("wool-care.md", "Caring for wool sweaters"),
+    }
+    assert chunks[-1].metadata() == {
+        "document_path": "wool-care.md",
+        "title": "Caring for wool sweaters",
+        "section_path": "Drying wool > Drying on a rack",
+        "chunker_version": SETTING.version,
+    }
+
+
+def test_a_long_section_is_split_again_with_overlap_within_its_paragraphs() -> None:
+    chunks = chunk_document(LIBRARY / "wool-care.md", LIBRARY, ChunkSetting(size=60, overlap=20))
+
+    washing = [chunk.content for chunk in chunks if chunk.section_path == "Washing wool"]
+    # The third piece starts at the second paragraph, without the end of the first.
+    assert washing == [
+        WOOL.format("Washing wool")
+        + "Wash wool by hand in cool water with a wool detergent. Never",
+        WOOL.format("Washing wool") + "detergent. Never wring it.",
+        WOOL.format("Washing wool") + "Rinse it in water of the same temperature, because a sudden",
+        WOOL.format("Washing wool") + "because a sudden change felts the fibers.",
+    ]
+    assert {chunk.chunker_version for chunk in chunks} == {f"v{CHUNKER_REVISION}-60-20"}
+
+
+NO_FRONT_MATTER = "doc.md does not start with front matter between two --- lines."
+NO_TAGS = "doc.md has no tags, as a list such as [clothing, wool]."
+
+
+@pytest.mark.parametrize(
+    ("text", "error"),
+    [
+        ("# Care\n\nText.\n", NO_FRONT_MATTER),
+        ("---\ntitle: Care\ntags: [care]\n\nText.\n", NO_FRONT_MATTER),
+        ("---\ntags: [care]\n---\nText.\n", "doc.md has no title."),
+        ("---\ntitle:\ntags: [care]\n---\nText.\n", "doc.md has no title."),
+        ("---\ntitle: Care\n---\nText.\n", NO_TAGS),
+        ("---\ntitle: Care\ntags: care, wool\n---\nText.\n", NO_TAGS),
+        ("---\ntitle: Care\ntags: [ ]\n---\nText.\n", NO_TAGS),
+        ("---\ntitle: Care\ntags: [care, , wool]\n---\nText.\n", "doc.md has an empty tag."),
+        (
+            "---\ntitle: Care\nauthor: Me\ntags: [care]\n---\nText.\n",
+            "doc.md has an unexpected front matter line: 'author: Me'",
+        ),
+        (
+            "---\ntitle: Care\ntitle: Wool\ntags: [care]\n---\nText.\n",
+            "doc.md has an unexpected front matter line: 'title: Wool'",
+        ),
+        ("---\ntitle: Care\ntags: [care]\n---\n\n# Care\n", "doc.md has no text."),
+    ],
+)
+def test_a_document_that_cannot_be_chunked_raises(tmp_path: Path, text: str, error: str) -> None:
+    path = tmp_path / "doc.md"
+    path.write_text(text, encoding="utf-8")
+
+    with pytest.raises(LibraryError) as raised:
+        chunk_document(path, tmp_path, SETTING)
+
+    assert str(raised.value) == error
+
+
+def test_a_library_without_markdown_documents_raises(tmp_path: Path) -> None:
+    library = tmp_path / "knowledge"
+    library.mkdir()
+    (library / "notes.txt").write_text("Not a library document.", encoding="utf-8")
+
+    with pytest.raises(LibraryError) as raised:
+        chunk_library(library, SETTING)
+
+    assert str(raised.value) == "knowledge/ holds no Markdown documents."

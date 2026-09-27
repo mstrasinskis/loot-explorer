@@ -2,10 +2,13 @@ import path from 'node:path';
 import { expect, type Page, type Route, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { makeToken, storeAccountToken } from './utils/account-utils';
+import { makeApiItem } from './utils/item-utils';
 import { uploadPhoto } from './utils/photo-utils';
 
 type AccountResponse = components['schemas']['AccountResponse'];
 type DetectedItem = components['schemas']['DetectedItem'];
+type DuplicatesRequest = components['schemas']['DuplicatesRequest'];
+type DuplicatesResponse = components['schemas']['DuplicatesResponse'];
 type ErrorCode = components['schemas']['ErrorDetail']['code'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
@@ -48,11 +51,30 @@ const errorResponse = (code: ErrorCode, usage: ErrorResponse['usage'] = null): E
   usage,
 });
 
+/** Answer each duplicate check with the candidates that `findCandidates` gives each item. */
+const mockDuplicateCheck = async (
+  page: Page,
+  findCandidates: (item: DuplicatesRequest['items'][number]) => string[],
+): Promise<DuplicatesRequest[]> => {
+  const requests: DuplicatesRequest[] = [];
+  await page.route('**/api/items/duplicates', (route) => {
+    const request = route.request().postDataJSON() as DuplicatesRequest;
+    requests.push(request);
+    const response: DuplicatesResponse = {
+      results: request.items.map((item) => ({ key: item.key, candidates: findCandidates(item) })),
+    };
+    return route.fulfill({ json: response });
+  });
+  return requests;
+};
+
 test.beforeEach(async ({ page }) => {
   await storeAccountToken(page, TOKEN);
-  // The capture screen reads the catalog for similar items and for names already taken.
+  // The capture screen reads the catalog for names already taken and for the similar items.
   const catalog: ItemListResponse = { items: [] };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
+  // The glob above does not match this path. No stored item looks like a recognized one.
+  await mockDuplicateCheck(page, () => []);
 });
 
 const analyzeDemoPhoto = async (page: Page): Promise<void> => {
@@ -150,4 +172,71 @@ test('shows the usage that the server recorded', async ({ page }) => {
   await expect(page.getByTestId('settings-ai-average-tokens')).toHaveText('2,270 tokens');
   await expect(page.getByTestId('settings-ai-average-cost')).toHaveText('0.0321 ¢');
   expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${TOKEN}`);
+});
+
+test('warns about items that the catalog may already hold', async ({ page }) => {
+  const storedLamp = makeApiItem('Old desk lamp', { category: 'home' });
+  const catalog: ItemListResponse = { items: [storedLamp] };
+  await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
+  const checks = await mockDuplicateCheck(page, (item) =>
+    item.name === 'Desk lamp' ? [storedLamp.id] : [],
+  );
+  const response: RecognizeResponse = {
+    items: [
+      detectedItem('Desk lamp', [100, 100, 500, 400]),
+      detectedItem('Stapler', [550, 500, 900, 900]),
+    ],
+    usage: USAGE,
+  };
+  await page.route('**/api/recognize', (route) => route.fulfill({ json: response }));
+
+  await analyzeDemoPhoto(page);
+
+  await expect(page.getByTestId('capture-item-similar-list-1')).toBeVisible();
+  await page.getByTestId('capture-item-similar-row-1-1').hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Old desk lamp');
+  await expect(page.getByTestId('capture-item-similar-list-2')).toBeHidden();
+  expect(checks).toHaveLength(1);
+  expect(checks[0].items).toEqual(
+    ['Desk lamp', 'Stapler'].map((name) => ({
+      key: expect.any(String),
+      name,
+      description: `A ${name.toLowerCase()} on a desk.`,
+      longDescription: `A ${name.toLowerCase()} on a desk, photographed from above.`,
+      category: 'home',
+      tags: ['desk'],
+      color: 'black',
+      material: 'plastic',
+    })),
+  );
+});
+
+test('offers a retry when the duplicate check fails, and still adds the items', async ({
+  page,
+}) => {
+  let isFailing = true;
+  await page.route('**/api/items/duplicates', (route) =>
+    isFailing
+      ? route.fulfill({ status: 502, json: errorResponse('provider_error') })
+      : route.fallback(),
+  );
+  const response: RecognizeResponse = {
+    items: [detectedItem('Desk lamp', [100, 100, 500, 400])],
+    usage: USAGE,
+  };
+  await page.route('**/api/recognize', (route) => route.fulfill({ json: response }));
+
+  await analyzeDemoPhoto(page);
+
+  // The query client retries three times first, for about seven seconds.
+  await expect(page.getByTestId('capture-similar-check-error')).toContainText(
+    "Couldn't check whether you already have these items. You can still add them.",
+    { timeout: 15_000 },
+  );
+  await expect(page.getByRole('button', { name: 'Add 1 Items' })).toBeEnabled();
+  isFailing = false;
+  await page.getByTestId('capture-similar-check-retry').click();
+
+  await expect(page.getByTestId('capture-similar-check-error')).toBeHidden();
+  await expect(page.getByTestId('capture-item-similar-list-1')).toBeHidden();
 });

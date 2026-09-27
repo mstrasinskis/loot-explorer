@@ -6,6 +6,12 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy import make_url
 
+from app.llm.model_catalog import (
+    CHAT_MODELS,
+    DEFAULT_CHAT_MODEL,
+    DEFAULT_EMBEDDING_MODEL,
+    EMBEDDING_MODELS,
+)
 from app.recognition.model_catalog import DEFAULT_RECOGNITION_MODEL, RECOGNITION_MODELS
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -30,6 +36,8 @@ class Settings(BaseSettings):
 
     openrouter_api_key: SecretStr | None = None
     recognition_model: str = DEFAULT_RECOGNITION_MODEL
+    chat_model: str = DEFAULT_CHAT_MODEL
+    embedding_model: str = DEFAULT_EMBEDDING_MODEL
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_timeout_seconds: float = Field(default=60, gt=0)
     # The limit the browser client enforced before Stage 1 moved recognition here.
@@ -47,6 +55,20 @@ class Settings(BaseSettings):
         # Fails at startup rather than on the first recognition request.
         if value not in RECOGNITION_MODELS:
             raise ValueError("must be a model listed in app/recognition/model_catalog.py")
+        return value
+
+    @field_validator("chat_model")
+    @classmethod
+    def check_known_chat_model(cls, value: str) -> str:
+        if value not in CHAT_MODELS:
+            raise ValueError("must be a model listed in app/llm/model_catalog.py")
+        return value
+
+    @field_validator("embedding_model")
+    @classmethod
+    def check_known_embedding_model(cls, value: str) -> str:
+        if value not in EMBEDDING_MODELS:
+            raise ValueError("must be a model listed in app/llm/model_catalog.py")
         return value
 
     @field_validator("database_url")

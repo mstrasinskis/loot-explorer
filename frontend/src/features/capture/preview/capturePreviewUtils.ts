@@ -9,6 +9,7 @@ import {
   deriveUsageFrequencyInput,
   normalizeUsageFrequencyInput,
 } from '../../../usageFrequencyInput';
+import type { UnsavedItem } from '../../../api/searchApi';
 import type { Item } from '../../../itemTypes';
 import {
   DEFAULT_PURCHASE_DATE_INPUT,
@@ -72,8 +73,6 @@ const LIGHT_ITEM_COLORS = new Set([
 ]);
 
 export const ITEM_BADGE_CORNER_TRANSLATE = 'translate(-23%, -23%)';
-export const CAPTURE_SIMILAR_ITEM_THRESHOLD = 0.65;
-export const CAPTURE_SIMILAR_ITEM_LIMIT = 3;
 
 export const isItemMaterial = (value: string): value is ItemMaterial => {
   return (ITEM_MATERIALS as readonly string[]).includes(value);
@@ -155,30 +154,16 @@ export const getItemIndexBadgeStyle = (color: unknown): React.CSSProperties => {
   };
 };
 
-export const toComparableItem = (item: PendingItem): Item => ({
-  id: item.id,
-  creationTime: 0,
-  lastEditedTime: 0,
+// The embedding template's fields, for the duplicate check, keyed by the pending item's ID
+export const toUnsavedItem = (item: PendingItem): UnsavedItem => ({
+  key: item.id,
   name: item.name,
   description: item.description,
-  size: item.size,
+  longDescription: item.longDescription,
+  category: item.category,
   tags: item.tags,
   color: item.color,
   material: item.material,
-  purchaseDate: item.purchaseDate,
-  purchaseDateInput: item.purchaseDateInput,
-  purchasePrice: item.purchasePrice || 0,
-  annualUpkeep: item.annualUpkeep,
-  annualUsageFrequency: item.annualUsageFrequency,
-  usageFrequencyInput: item.usageFrequencyInput,
-  storedIn: item.storedIn,
-  isContainer: item.isContainer,
-  isPresent: item.isPresent === true,
-  category: item.category,
-  weight: item.weight,
-  volumeEstimate: item.volumeEstimate,
-  orientation: item.orientation,
-  detected: item.detected,
 });
 
 const resolveDetectedItemNames = (

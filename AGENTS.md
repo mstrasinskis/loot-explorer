@@ -7,7 +7,7 @@ Instructions for coding agents working in this repository. Agent instructions li
 Saccus is a personal inventory. The user photographs their belongings, AI recognizes them, the user reviews and saves them, and the app tracks ownership cost and usage. It is a non-commercial project, built primarily for its author.
 
 - **Today:**
-  - The app is a React SPA in `frontend/`. The FastAPI app in `backend/` serves a health check, token accounts, an item API with photos, `POST /api/recognize`, and the usage statistics.
+  - The app is a React SPA in `frontend/`. The FastAPI app in `backend/` serves a health check, token accounts, an item API with photos, `POST /api/recognize`, `POST /api/search`, the duplicate check `POST /api/items/duplicates`, and the usage statistics.
   - The app starts with an account: it creates one, or takes the token of an existing one. The token and the settings live in `localStorage`.
   - The catalog lives on the server, with the items in Postgres and the photos in files. The app reads and writes it through the API, and the browser keeps no catalog data.
   - Recognition goes through the backend, which holds the OpenRouter key. The browser never contacts OpenRouter.
@@ -16,6 +16,7 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
 | Document | Purpose |
 |----------|---------|
 | [docs/roadmap.md](docs/roadmap.md) | Stages, status, open decisions |
+| [docs/architecture.md](docs/architecture.md) | How the system works: components, request flows, search and RAG, error scenarios, known limits |
 | [docs/plans/](docs/plans/) | One plan per stage. Work on a stage follows its plan. |
 | [docs/adr/](docs/adr/) | Accepted decisions. They override `docs/prd.md` and older notes. |
 | [docs/backlog.md](docs/backlog.md) | Unscheduled work, such as manual item entry |
@@ -26,7 +27,7 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
 
 - `frontend/`: the React app. [frontend/AGENTS.md](frontend/AGENTS.md) has its commands, code map and rules.
 - `backend/`: the FastAPI app. [backend/AGENTS.md](backend/AGENTS.md) has its commands, code map and rules.
-- `docs/`: the roadmap, stage plans, ADRs, backlog, debt register and course notes.
+- `docs/`: the roadmap, the architecture overview, stage plans, ADRs, backlog, debt register and course notes.
 - `.agents/skills/` and `skills-lock.json`: installed agent skills, such as shadcn.
 - `.claude/settings.json` and `.gemini/settings.json`: settings for the agent tools.
 

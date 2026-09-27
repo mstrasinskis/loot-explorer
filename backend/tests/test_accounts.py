@@ -116,6 +116,26 @@ async def test_recognize_accepts_an_account_token(api: httpx.AsyncClient) -> Non
     assert len(response.json()["items"]) == 1
 
 
+async def test_no_transaction_is_open_while_a_route_waits_for_a_model(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    token = await create_account(api)
+    # The app's sessions run in savepoints of the test's connection, so an open savepoint is an
+    # open transaction of the app.
+    open_during_call: list[bool] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        open_during_call.append(db_connection.in_nested_transaction())
+        return httpx.Response(200, json=completion(model_output(ITEM_OUTPUT)))
+
+    with respx.mock:
+        respx.post(OPENROUTER_URL).mock(side_effect=answer)
+        response = await recognize(api, token)
+
+    assert response.status_code == 200
+    assert open_during_call == [False]
+
+
 @pytest.mark.parametrize("case", REJECTED_AUTHORIZATION)
 async def test_every_protected_route_rejects_a_request_without_a_valid_token(
     api: httpx.AsyncClient, make_settings: Callable[..., Settings], case: str

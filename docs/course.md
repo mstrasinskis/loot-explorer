@@ -20,7 +20,7 @@ The course requires neither LangGraph nor a deployment. [ADR-0005](adr/0005-lang
 
 | Requirement | Where | How |
 |-------------|-------|-----|
-| RAG over a domain knowledge base, with chunking and embedding similarity search | [Stage 4](plans/stage-4-search.md), items 4–5 | A library of advice on belongings, written for the repository and chunked by Markdown section. Hybrid search over it and over the catalog. |
+| RAG over a domain knowledge base, with chunking and embedding similarity search | [Stage 4](plans/stage-4-search.md), sections 4.4–4.5 | A library of advice on belongings, written for the repository and chunked by Markdown section. Hybrid search over it and over the catalog. |
 | At least three domain tools | [Stage 5](plans/stage-5-assistant.md) | `search_catalog`, `search_knowledge_base` and `get_weather`. Further tools are decided once these work. |
 | A focused domain, with domain prompts and answers | Stages 1 and 5 | The recognition prompt, and the assistant's system prompt and structured answer |
 | Security that fits the domain | Stages 1, 3 and 5 | The server-held key ([ADR-0002](adr/0002-recognition-on-backend.md)), token accounts with per-account scoping ([ADR-0006](adr/0006-token-accounts.md)), read-only tools, prompt-injection rules and the grounding check |

@@ -4,11 +4,34 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ARRAY, BigInteger, DateTime, ForeignKey, Identity, Text
-from sqlalchemy.dialects.postgresql import JSONB
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import (
+    ARRAY,
+    BigInteger,
+    Computed,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Identity,
+    Text,
+)
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
+
+# The dimension of every model in EMBEDDING_MODELS. Another one needs a migration.
+EMBEDDING_DIMENSION = 1024
+
+# Written as Postgres prints it back, casts included, so that Alembic sees no difference.
+# join_tags() is the migration's immutable array_to_string(), which a generated column needs.
+ITEM_SEARCH_TSV = (
+    "setweight(to_tsvector('english'::regconfig, name), 'A'::\"char\")"
+    " || setweight(to_tsvector('english'::regconfig, description || ' '::text"
+    " || join_tags(tags)), 'B'::\"char\")"
+    " || setweight(to_tsvector('english'::regconfig, COALESCE(long_description, ''::text)"
+    " || ' '::text || category || ' '::text || color || ' '::text || material), 'C'::\"char\")"
+)
 
 
 class Account(Base):
@@ -64,6 +87,54 @@ class Item(Base):
     thumbnail: Mapped[bytes | None]
     photo_file: Mapped[str | None]
     photo_type: Mapped[str | None]
+    # The full text of catalog search. Postgres writes it, and the item API never loads it.
+    search_tsv: Mapped[str] = mapped_column(
+        TSVECTOR, Computed(ITEM_SEARCH_TSV, persisted=True), deferred=True
+    )
+
+
+class ItemEmbedding(Base):
+    """An item's embedding for catalog search and the duplicate check, with what it was made from.
+
+    The foreign key includes the account, so an entry never points into another account.
+    """
+
+    __tablename__ = "item_embeddings"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_id", "item_id"], ["items.account_id", "items.id"], ondelete="CASCADE"
+        ),
+    )
+
+    account_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    item_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION))
+    model: Mapped[str]
+    template_version: Mapped[int]
+    # SHA-256 of the embedded text
+    text_hash: Mapped[bytes]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class KnowledgeChunk(Base):
+    """A chunk of the knowledge-base library, shared by all accounts.
+
+    The layout is the one that langchain-postgres's PGVectorStore reads and writes.
+    """
+
+    __tablename__ = "knowledge_chunks"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    content: Mapped[str]
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION))
+    # PGVectorStore writes it on insert, so it cannot be a generated column.
+    content_tsv: Mapped[str] = mapped_column(TSVECTOR)
+    # Relative to backend/knowledge/
+    document_path: Mapped[str]
+    title: Mapped[str]
+    # The headers, joined with " > "
+    section_path: Mapped[str]
+    chunker_version: Mapped[str]
 
 
 class UsageRecord(Base):
@@ -76,7 +147,7 @@ class UsageRecord(Base):
         ForeignKey("accounts.id", ondelete="CASCADE"), index=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    # "recognition" for now
+    # A UsageKind from app/usage/service.py
     kind: Mapped[str]
     model: Mapped[str]
     prompt_tokens: Mapped[int]

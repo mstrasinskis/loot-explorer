@@ -10,7 +10,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.config import Settings
-from app.db import database_url, get_session
+from app.db import database_url, get_session, get_sessionmaker
 from app.main import create_app
 from tests.conftest import alembic_config
 
@@ -42,7 +42,8 @@ async def test_request_session_connects_with_the_configured_password(
     app = create_app(make_settings(**postgres))
 
     async with app.router.lifespan_context(app):
-        async for session in get_session(Request({"type": "http", "app": app})):
+        sessionmaker = get_sessionmaker(Request({"type": "http", "app": app}))
+        async for session in get_session(sessionmaker):
             assert await session.scalar(text("select current_user")) == "saccus"
 
 
@@ -56,6 +57,8 @@ async def test_database_errors_hold_no_query_parameters(db_connection: AsyncConn
     assert "parameter-value" not in str(caught.value)
 
 
+@pytest.mark.filterwarnings("error")
 async def test_migrations_match_the_models(db_connection: AsyncConnection) -> None:
-    # Fails when a model changes without a migration.
+    # Fails when a model changes without a migration. Alembic only warns about a changed
+    # generated column, hence the filter.
     await db_connection.run_sync(lambda connection: command.check(alembic_config(connection)))

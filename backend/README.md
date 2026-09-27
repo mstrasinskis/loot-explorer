@@ -1,6 +1,6 @@
 # Saccus backend
 
-The FastAPI app for Saccus. Every call to an AI provider goes through it. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moved photo recognition here from the browser. It serves a health check, token accounts, the item catalog with its photos, `POST /api/recognize`, and the usage statistics.
+The FastAPI app for Saccus. Every call to an AI provider goes through it. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moved photo recognition here from the browser. It serves a health check, token accounts, the item catalog with its photos, `POST /api/recognize`, catalog search, and the usage statistics.
 
 ## Setup
 
@@ -36,6 +36,8 @@ Settings come from environment variables and from `backend/.env`. Environment va
 |----------|---------|-------|
 | `OPENROUTER_API_KEY` | none | Needed for recognition. The app starts without it. |
 | `RECOGNITION_MODEL` | `google/gemini-3.5-flash-lite` | OpenRouter model ID for recognition. It must be listed in `app/recognition/model_catalog.py`, or the app does not start. |
+| `CHAT_MODEL` | `openai/gpt-5.6-luna` | OpenRouter model ID for query analysis in search. It must be listed in `app/llm/model_catalog.py`, or the app does not start. |
+| `EMBEDDING_MODEL` | `voyageai/voyage-4-lite` | OpenRouter model ID for the embeddings of search. It must be listed in `app/llm/model_catalog.py`, or the app does not start. |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | |
 | `OPENROUTER_TIMEOUT_SECONDS` | `60` | |
 | `MAX_UPLOAD_BYTES` | `8388608` | Largest accepted photo, 8 MiB |
@@ -63,20 +65,23 @@ Bind the server only to `127.0.0.1`. Anyone who can reach it can create an accou
 - `GET /api/accounts/me` returns the account's `createdAt` and `itemCount`.
 - `GET /api/items` returns `{"items": [...]}`, the account's items ordered by ID. An item's `thumbnail` is a JPEG data URL, or `null` without a photo.
 - `GET /api/items/{id}` returns one item. A missing item gets 404 `not_found`, and so does another account's item.
-- `PUT /api/items/{id}` creates an item with 201, or replaces it with 200. The client generates the UUID. The server sets `creationTime` and `lastEditedTime` and normalizes the fields as the frontend does. A replace keeps the creation time and the `detected` snapshot.
+- `PUT /api/items/{id}` creates an item with 201, or replaces it with 200. The client generates the UUID. The server sets `creationTime` and `lastEditedTime` and normalizes the fields as the frontend does. A replace keeps the creation time and the `detected` snapshot. After the response, the server embeds the item for search, unless its name, category, descriptions, tags, color and material are unchanged. The embedding spends credits, and `GET /api/usage` counts it.
 - `DELETE /api/items/{id}` returns 204, also for a missing item. It deletes the item's photo too, and empties the `storedIn` of the items that the deleted one held.
 - `PUT /api/items/{id}/photo` takes a photo in the multipart field `image` and stores it as uploaded. It returns the item with a new `thumbnail`, which fits into 256 × 256 pixels. The item must exist. A photo over 25 megapixels gets 413 `image_too_large`, and one that cannot be decoded gets 415 `unsupported_image`.
 - `GET /api/items/{id}/photo` returns the photo with its MIME type. An item without a photo gets 404.
 - `POST /api/recognize` takes a photo in the multipart field `image` and returns the detected items with the usage that OpenRouter billed. Each request that OpenRouter billed is recorded, failed ones included.
+- `POST /api/search` takes `{"query": "…"}`, not blank and at most 500 characters, and returns `{"itemIds": [...], "query": ...}`: the account's matching items, best first, at most 10, and the `CatalogQuery` that the search applied. The chat model fills that query's filters and names, and the query's embedding ranks the items by meaning. `query` is `null` when the search used the raw query instead. No provider failure fails a search. Both calls spend credits, and `GET /api/usage` counts them.
+- `POST /api/items/duplicates` takes `{"items": [...]}`, 1 to 100 unsaved items, each with the fields of an item that its embedding is made from (`name`, `description`, `longDescription`, `category`, `tags`, `color` and `material`) and a `key` of its own. It returns `{"results": [{"key": "…", "candidates": [...]}]}`, a result for each item in the request's order: up to three of the account's items whose embeddings are alike enough, the likeliest first. The capture review warns with them. The items are embedded in one request, which spends credits, and `GET /api/usage` counts it, a failed one included.
 - `GET /api/usage` returns the account's `requestCount`, `totalTokens` and `totalCents` over the recorded requests, with the times of the first and the last, `firstRequestAt` and `lastRequestAt`. Both times are `null` while there are no records.
 - Every endpoint except the health check requires the header `X-Requested-With: saccus`. Every endpoint except the health check and `POST /api/accounts` also requires the token, in an `Authorization: Bearer` header. A missing or invalid token gets 401 `unauthorized`.
 - Every error response has the shape `{"error": {"code": "...", "message": "..."}, "usage": null}`, where `usage` is set when the provider billed the request. `ERROR_STATUS` in `app/errors.py` lists the codes with their statuses. Section 1.2 of the [Stage 1 plan](../docs/plans/stage-1-backend-recognition.md) describes the recognition codes, and section 3a.4 of the [Stage 3 plan](../docs/plans/stage-3-catalog-storage.md) the item model and its validation.
 
-To try recognition by hand, which calls the model and spends credits, create an account and send a photo with its token. The variable keeps the token out of the terminal and the shell history.
+To try recognition by hand, which calls the model and spends credits, create an account and send a photo with its token. The variable keeps the token out of the terminal and the shell history. A search goes the same way, best in an account from the seed below.
 
 ```bash
 SACCUS_TOKEN=$(curl -s -X POST -H 'X-Requested-With: saccus' http://127.0.0.1:8000/api/accounts | uv run python -c 'import json, sys; print(json.load(sys.stdin)["token"])')
 curl -H 'X-Requested-With: saccus' -H "Authorization: Bearer $SACCUS_TOKEN" -F image=@../frontend/tests/assets/demo-small-stuff-01.jpg http://127.0.0.1:8000/api/recognize
+curl -H 'X-Requested-With: saccus' -H "Authorization: Bearer $SACCUS_TOKEN" -H 'Content-Type: application/json' -d '{"query": "Where is my Kindle?"}' http://127.0.0.1:8000/api/search
 ```
 
 After changing the API, rewrite the contract and commit it. A test fails while the committed file is stale.
@@ -93,13 +98,25 @@ The ORM models live in `app/models.py`, on `Base` from `app/db.py`. After changi
 uv run alembic revision --autogenerate -m "Add the items table"
 ```
 
-A test fails while a model has no migration.
+A test fails while a model has no migration. Autogenerate cannot change the expression of a generated column, such as `items.search_tsv`, so that migration is written by hand.
 
-The seed catalog in [seed/](seed/) holds 56 synthetic items, 8 of them with photos. This command loads it into a new account, and prints the account's token to stdout and nothing else there. Each run creates another account. The variable keeps the token out of the terminal and the shell history.
+The seed catalog in [seed/](seed/) holds 56 synthetic items, 8 of them with photos. This command loads it into a new account, embeds its items for search, for about $0.0002, and prints the account's token to stdout and nothing else there. Without an OpenRouter key, or when the request fails, the items stay without embeddings, and stderr says so. Each run creates another account. The variable keeps the token out of the terminal and the shell history.
 
 ```bash
 SACCUS_TOKEN=$(uv run python -m app.seed)
 curl -H 'X-Requested-With: saccus' -H "Authorization: Bearer $SACCUS_TOKEN" http://127.0.0.1:8000/api/accounts/me
+```
+
+After a failed embedding an item has no embedding, and after a change of `EMBEDDING_MODEL` or of the template in `app/search/template.py` a stale one. The backfill embeds these items, account by account. It spends credits, and prints counts, tokens and cost. The first failed request stops it with exit status 1. `--all` re-embeds every item.
+
+```bash
+uv run python -m app.search.backfill
+```
+
+The knowledge base is the library in `knowledge/`, chunked and embedded into `knowledge_chunks`. The ingestion makes the table match the directory: it embeds and adds the chunks that the table lacks, then deletes the ones that no document produces any more. A second run therefore changes nothing and calls no model. Run it after a change to the library, to the chunker in `app/knowledge/chunking.py` or to `EMBEDDING_MODEL`. Embedding the whole library costs under $0.001. It prints counts, tokens and cost, and a failed request stops it with exit status 1, before it deletes anything.
+
+```bash
+uv run python -m app.knowledge.ingest
 ```
 
 Until Stage 3b adds an export, a backup is a database dump plus a copy of the photos. Stop the backend first, so that the two match. An item deleted between them would keep its row in the dump but lose its photo in the archive.
@@ -121,7 +138,7 @@ tar -xzf photos.tar.gz
 
 ## Logs
 
-The server logs one JSON line per request, with a request ID that the response also returns in the `X-Request-ID` header. A recognition request adds the model, the image size, the upstream status, the token counts, the cost, the output length and the error code. The log never holds the API key, an account token or ID, the image or the model output. As a second line of defense, a filter on the app's and uvicorn's log handlers, the access log included, replaces anything that looks like a token with `saccus_<redacted>`.
+The server logs one JSON line per request, with a request ID that the response also returns in the `X-Request-ID` header. A recognition request adds the model, the image size, the upstream status, the token counts, the cost, the output length and the error code. A search adds the query's length, `query_length`, the number of results, `result_count`, and the error code of a failed analysis, `analysis_error`, or of a failed query embedding, `embedding_error`. The request's line is written before a save's embedding, so a failed embedding logs a line of its own, `item embedding`, with `embedding_error`, its error code, or `embedding_store_error`, the type of the database error. The log never holds the API key, an account token or ID, the image, the model output, a search query or an item's text. As a second line of defense, a filter on the app's and uvicorn's log handlers, the access log included, replaces anything that looks like a token with `saccus_<redacted>`.
 
 ## Recognition eval
 
@@ -150,6 +167,30 @@ uv run python -m evals.recognition.judge evals/recognition/results/<folder>
 - It writes `descriptions.md` with the scores per model, and `descriptions.json` with the score of every item, into the results folder. Commit both. It never overwrites them.
 
 The plan defines the metrics and the judge's questions.
+
+## Search eval
+
+The [Stage 4](../docs/plans/stage-4-search.md#49-evaluation) eval measures the catalog search, the knowledge base and the duplicate check on the seed catalog. Both of its commands use the key in `.env` and spend credits.
+
+First, the capture round recognizes each of the two Stage 2 photos once with `RECOGNITION_MODEL`, for about $0.05. It writes `evals/search/captures/<photo>.json`: the recognized items, each with the golden label that its box matches. Commit the captures. A failed call writes nothing for its photo.
+
+```bash
+uv run python -m evals.search.capture
+```
+
+Then the eval runs on a throwaway Postgres from the image in `compose.yaml`, so it needs Docker, like the tests, and never touches the development database. It loads the seed into a new account and runs three phases.
+
+```bash
+uv run python -m evals.search.run --max-cost-usd 0.05
+```
+
+- The catalog phase searches each query in `evals/search/cases/catalog.json` four ways: full text, vector, both fused, and the whole hybrid search with the analysis.
+- The knowledge phase ingests the library at two chunk settings, 500 characters with 50 of overlap and 1500 with 150, and searches each question in `cases/knowledge.json` by full text, by vector and with the store's hybrid search.
+- The duplicate phase checks the captured items against the seed, at thresholds from 0.50 to 0.95.
+- Each call first checks the spend. Once it reaches `--max-cost-usd`, $0.05 by default, the run makes no further calls and writes what it has.
+- A failed analysis or query embedding is recorded with its case, and the searches go on without it. Any other failed request stops the run.
+- The console shows counts, latency and cost, never the model output.
+- The results go to `evals/search/results/<date>-<hash>/`, where the hash is that of the configuration: the models, the analysis prompt, the template, the search constants and the inputs. `summary.md` holds the tables, and `metrics.json` every case with its results. Commit both. The eval never overwrites a results folder.
 
 ## Tests and checks
 

@@ -50,6 +50,120 @@
         "title": "Body_save_photo",
         "type": "object"
       },
+      "CatalogQuery": {
+        "additionalProperties": false,
+        "description": "What a catalog search looks for. The categories, colors and container filter the items:\neach list matches any of its values, and each filter that is set must match. The names,\nsimilarTo and text rank the items that pass. An empty list or null means that the query does\nnot say.",
+        "properties": {
+          "categories": {
+            "description": "The categories of the items that the query asks for, such as clothing for trousers. The keys, with their labels: accessories (Accessories), bags (Bags & Luggage), cable (Cables & Power), care (Health & Beauty), cleaning (Utility & Cleaning), clothing (Clothing), electronics (Electronics), footwear (Footwear), furniture (Furniture), hobbies (Hobbies, Toys & Collectibles), home (Home), kitchen (Kitchen), mobility (Mobility & Protective Gear), paper (Books, Media & Paper), pets (Pets), sports (Sports & Outdoors), storage (Containers & Storage), textiles (Linens & Textiles), tools (Tools & Hardware), other (Other)",
+            "items": {
+              "enum": [
+                "accessories",
+                "bags",
+                "cable",
+                "care",
+                "cleaning",
+                "clothing",
+                "electronics",
+                "footwear",
+                "furniture",
+                "hobbies",
+                "home",
+                "kitchen",
+                "mobility",
+                "paper",
+                "pets",
+                "sports",
+                "storage",
+                "textiles",
+                "tools",
+                "other"
+              ],
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "colors": {
+            "description": "The colors of the items that the query asks for. Not the color of the container or of the item in similarTo.",
+            "items": {
+              "enum": [
+                "red",
+                "orange",
+                "yellow",
+                "green",
+                "blue",
+                "purple",
+                "pink",
+                "brown",
+                "navy",
+                "olive",
+                "maroon",
+                "black",
+                "white",
+                "gray",
+                "beige",
+                "silver",
+                "gold",
+                "rose gold",
+                "transparent",
+                "black and white",
+                "multicolor"
+              ],
+              "type": "string"
+            },
+            "title": "Colors",
+            "type": "array"
+          },
+          "container": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of the container whose contents the query asks for, as in \"What is in my toolbox?\". A color that describes the container belongs to its name, as in \"blue storage box\".",
+            "title": "Container"
+          },
+          "names": {
+            "description": "Item names, brands or models that the query mentions, as written, such as \"Kindle\" in \"Where is my Kindle?\". Not kinds of things, such as \"shoes\".",
+            "items": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "array"
+          },
+          "similarTo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of the item that the query asks for things like, as in \"something like my denim jacket\"",
+            "title": "Similarto"
+          },
+          "text": {
+            "description": "What the query describes, without the words of the other fields and without filler such as \"where is\", such as \"keep me dry in the rain\". Empty when the other fields hold everything.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "names",
+          "categories",
+          "colors",
+          "container",
+          "similarTo",
+          "text"
+        ],
+        "title": "CatalogQuery",
+        "type": "object"
+      },
       "CreateAccountResponse": {
         "properties": {
           "createdAt": {
@@ -374,6 +488,66 @@
           "depth"
         ],
         "title": "DimensionsCm",
+        "type": "object"
+      },
+      "Duplicates": {
+        "properties": {
+          "candidates": {
+            "description": "Up to three stored items that the item may be, the likeliest first",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "candidates"
+        ],
+        "title": "Duplicates",
+        "type": "object"
+      },
+      "DuplicatesRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "Each with a key of its own",
+            "items": {
+              "$ref": "#/components/schemas/UnsavedItem"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "DuplicatesRequest",
+        "type": "object"
+      },
+      "DuplicatesResponse": {
+        "properties": {
+          "results": {
+            "description": "One for each item, in the request's order",
+            "items": {
+              "$ref": "#/components/schemas/Duplicates"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "title": "DuplicatesResponse",
         "type": "object"
       },
       "ErrorDetail": {
@@ -942,6 +1116,52 @@
         "title": "RecognizeResponse",
         "type": "object"
       },
+      "SearchRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "description": "What to look for, in the user's words. Not blank.",
+            "maxLength": 500,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "SearchRequest",
+        "type": "object"
+      },
+      "SearchResponse": {
+        "properties": {
+          "itemIds": {
+            "description": "The matching items, best first. A query with filters only lists every item that passes them, by name.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Itemids",
+            "type": "array"
+          },
+          "query": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CatalogQuery"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The query that the search applied. A container or similarTo that resolved to no item is null in it, with its words in the text. Null when the analysis failed or found nothing to set, and the search used the raw query."
+          }
+        },
+        "required": [
+          "itemIds",
+          "query"
+        ],
+        "title": "SearchResponse",
+        "type": "object"
+      },
       "SeasonalUsage": {
         "additionalProperties": false,
         "properties": {
@@ -983,6 +1203,97 @@
         "title": "StableUsage",
         "type": "object"
       },
+      "UnsavedItem": {
+        "additionalProperties": false,
+        "description": "The embedding template's fields of an item that is not saved yet, with the types and\nlimits of the item API.",
+        "properties": {
+          "category": {
+            "enum": [
+              "accessories",
+              "bags",
+              "cable",
+              "care",
+              "cleaning",
+              "clothing",
+              "electronics",
+              "footwear",
+              "furniture",
+              "hobbies",
+              "home",
+              "kitchen",
+              "mobility",
+              "paper",
+              "pets",
+              "sports",
+              "storage",
+              "textiles",
+              "tools",
+              "other"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "color": {
+            "maxLength": 100,
+            "title": "Color",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "description": "The client's ID for the item. Its result repeats it.",
+            "maxLength": 100,
+            "title": "Key",
+            "type": "string"
+          },
+          "longDescription": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longdescription"
+          },
+          "material": {
+            "maxLength": 100,
+            "title": "Material",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Tags",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "description",
+          "longDescription",
+          "category",
+          "tags",
+          "color",
+          "material"
+        ],
+        "title": "UnsavedItem",
+        "type": "object"
+      },
       "Usage": {
         "description": "What the provider billed for the request.",
         "properties": {
@@ -996,7 +1307,7 @@
             "type": "number"
           },
           "model": {
-            "description": "The configured recognition model",
+            "description": "The configured model that served the request",
             "title": "Model",
             "type": "string"
           },
@@ -1307,6 +1618,120 @@
           }
         ],
         "summary": "List Items"
+      }
+    },
+    "/api/items/duplicates": {
+      "post": {
+        "description": "Find the stored items that unsaved items may duplicate, for a warning.\n\nThe check compares descriptions, not photos, so two identical T-shirts look like duplicates\ntoo. A stored item without an embedding yet is missed. The embedding request counts in\n`GET /api/usage` when the provider billed it, a failed one included.",
+        "operationId": "check_duplicates",
+        "parameters": [
+          {
+            "description": "Must be `saccus`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `saccus`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicatesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicatesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "provider_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_configured"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "provider_timeout"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Check Duplicates"
       }
     },
     "/api/items/{id}": {
@@ -1949,6 +2374,90 @@
           }
         ],
         "summary": "Recognize"
+      }
+    },
+    "/api/search": {
+      "post": {
+        "description": "Search the account's items.\n\nNo provider failure fails a search. Without the analysis, the search uses the raw query, and\nwithout the query's embedding, it skips the vector channel. Each call that the provider\nbilled counts in `GET /api/usage`.",
+        "operationId": "search_items",
+        "parameters": [
+          {
+            "description": "Must be `saccus`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `saccus`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Search Items"
       }
     },
     "/api/usage": {

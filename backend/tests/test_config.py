@@ -7,6 +7,9 @@ from sqlalchemy import URL
 
 from app import config
 from app.config import Settings
+from app.llm.model_catalog import EMBEDDING_MODELS
+from app.models import ItemEmbedding, KnowledgeChunk
+from app.search.template import TEMPLATE_VERSION
 
 
 def test_env_file_is_resolved_from_the_backend_directory() -> None:
@@ -20,6 +23,8 @@ def test_defaults() -> None:
 
     assert settings.openrouter_api_key is None
     assert settings.recognition_model == "google/gemini-3.5-flash-lite"
+    assert settings.chat_model == "openai/gpt-5.6-luna"
+    assert settings.embedding_model == "voyageai/voyage-4-lite"
     assert settings.openrouter_base_url == "https://openrouter.ai/api/v1"
     assert settings.openrouter_timeout_seconds == 60
     assert settings.max_upload_bytes == 8_388_608
@@ -72,6 +77,32 @@ def test_environment_wins_over_env_file(tmp_path: Path, monkeypatch: pytest.Monk
 def test_unknown_recognition_model_is_rejected(make_settings: Callable[..., Settings]) -> None:
     with pytest.raises(ValidationError, match="must be a model listed"):
         make_settings(recognition_model="openai/not-a-model")
+
+
+def test_unknown_chat_model_is_rejected(make_settings: Callable[..., Settings]) -> None:
+    with pytest.raises(ValidationError, match="must be a model listed"):
+        make_settings(chat_model="openai/not-a-model")
+
+
+def test_unknown_embedding_model_is_rejected(make_settings: Callable[..., Settings]) -> None:
+    with pytest.raises(ValidationError, match="must be a model listed"):
+        make_settings(embedding_model="openai/not-a-model")
+
+
+def test_every_embedding_model_fits_the_vector_columns() -> None:
+    # A model of another dimension needs a migration, and tests/test_db.py fails without one.
+    columns = (ItemEmbedding.__table__.c.embedding, KnowledgeChunk.__table__.c.embedding)
+
+    assert {model.dimension for model in EMBEDDING_MODELS.values()} == {
+        column.type.dim for column in columns
+    }
+
+
+def test_every_duplicate_threshold_was_calibrated_for_the_template() -> None:
+    # A template change makes the thresholds stale, so the eval must calibrate them again.
+    assert {model.duplicate_template_version for model in EMBEDDING_MODELS.values()} == {
+        TEMPLATE_VERSION
+    }
 
 
 def test_api_key_is_kept_secret(make_settings: Callable[..., Settings]) -> None:
