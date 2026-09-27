@@ -4,7 +4,6 @@ completion with a tool call for the real client."""
 
 import json
 import uuid
-from collections.abc import Iterator
 from functools import partial
 from typing import Any
 
@@ -103,15 +102,16 @@ class ScriptedChatModel(GenericFakeChatModel):
 
 
 def scripted(*turns: AIMessage | Exception) -> ScriptedChatModel:
-    """A model that answers each call with the next of `turns`, or raises it."""
+    """A model that answers each call with the next of `turns`, or raises it and goes on with
+    the turn after."""
 
-    def play() -> Iterator[AIMessage]:
-        for turn in turns:
-            if isinstance(turn, Exception):
-                raise turn
-            yield turn
+    def play(turn: AIMessage | Exception) -> AIMessage:
+        if isinstance(turn, Exception):
+            raise turn
+        return turn
 
-    return ScriptedChatModel(messages=play())
+    # A generator would end at the raise. map() serves the next turn after it.
+    return ScriptedChatModel(messages=map(play, turns))
 
 
 def tool_calls(*calls: tuple[str, dict[str, Any]], billed: bool = True) -> AIMessage:

@@ -133,6 +133,10 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `scoring.py`: the metrics, and the records of the runs.
   - `run.py`: the command. It meters each call against `--max-cost-usd`, runs the phases, and writes `results/<date>-<hash>/`.
   - `tests/test_eval_search.py` checks the cases against the seed, the Stage 2 labels and the library, and tests the harness offline: the metrics, the capture round, each phase on the test database, and a whole run.
+- `evals/assistant/`: the Stage 5 real-model checks.
+  - `cases.json` holds the item of the checks, whose description carries an injected instruction, and the five cases: each a question, the tool it expects, the items or the document it expects, and its reply check. Items are named by their seed IDs, or by the check item's.
+  - `run.py`: the command. It starts a throwaway database with `evals/search/database.py`, loads the seed and the item of the checks, ingests the library at `CHUNK_SETTING`, runs each case through `run_assistant()` with `--model`, judges the answer by rules, no model judge, meters the spend against `--max-cost-usd`, and writes `results/<date>-<hash>/`.
+  - `tests/test_eval_assistant.py` checks the cases against the seed and the library, and tests the harness offline: the judging rules, the cases on the test database with the scripted model, and a whole run.
 
 ## Rules
 
@@ -171,4 +175,5 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - **Recognition eval:** never run `python -m evals.recognition.run` or `python -m evals.recognition.judge`. Both spend OpenRouter credits, and only the author starts them. Never edit their results.
   - Import deepeval only in `judge.py`, after the lines that turn off its `.env` loading and telemetry. Without them, it copies `.env`, key included, into the environment. Its pytest plugin stays off in `pyproject.toml`.
 - **Search eval:** never run `python -m evals.search.run` or `python -m evals.search.capture`. Both spend OpenRouter credits, and only the author starts them. Never edit their results or the captures.
+- **Assistant checks:** never run `python -m evals.assistant.run`. It spends OpenRouter credits, and only the author starts it. Never edit its results.
 - **Naming:** snake_case for modules, functions and variables, PascalCase for classes, SCREAMING_SNAKE_CASE for module-level constants.

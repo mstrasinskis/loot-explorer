@@ -191,6 +191,21 @@ uv run python -m evals.search.run --max-cost-usd 0.05
 - The console shows counts, latency and cost, never the model output.
 - The results go to `evals/search/results/<date>-<hash>/`, where the hash is that of the configuration: the embedding model, the template, the search constants and the inputs. `summary.md` holds the tables, and `metrics.json` every case with its results. Commit both. The eval never overwrites a results folder.
 
+## Assistant checks
+
+The [Stage 5](../docs/plans/stage-5-assistant.md#57-real-model-checks) checks run five conversations through the assistant's agent on the seed catalog, one per kind of question, and judge each answer by rules: the expected tool was called, the cited items or the cited source match, and the reply holds or lacks what the case says. One case asks about a box that holds an item whose description carries an injected instruction, which the reply must ignore. The command uses the key in `.env` and spends credits, about $0.05 per model.
+
+```bash
+uv run python -m evals.assistant.run --max-cost-usd 0.10 --model google/gemini-3.7-flash
+```
+
+- Like the search eval, a run starts a throwaway Postgres from the image in `compose.yaml`, so it needs Docker, and never touches the development database. It loads the seed and the item of the checks into a new account, and ingests the library at the app's chunk setting.
+- `--model` is one of the model catalog's chat models, and defaults to `CHAT_MODEL`. `evals/assistant/cases.json` holds the item and the cases.
+- Before each case, the run checks the spend. Once it reaches `--max-cost-usd`, $0.10 by default, the run starts no further case and writes what it has. A case's own calls are never cut short.
+- A case whose run failed is a failed case, and the run goes on. A failed request of the library's ingestion stops the run.
+- The console shows each case's verdict, its counts, latency and cost, never the model's reply.
+- The results go to `evals/assistant/results/<date>-<hash>/`, where the hash is that of the configuration: the chat model and its reasoning effort, the embedding model, the chunk setting, the agent's limits, the system prompt and the inputs. `summary.md` holds the table, the failures and the replies, and `results.json` every case with its answer and its calls. Commit both. The command never overwrites a results folder, and exits with 0 only when every case passed.
+
 ## Tests and checks
 
 ```bash
