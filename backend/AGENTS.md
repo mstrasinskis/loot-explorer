@@ -128,7 +128,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 ## Rules
 
 - **Configuration:** read settings only through `Settings`. Never read `os.environ` directly.
-- **Local only:** bind the server to `127.0.0.1`. Anyone who reaches the API can create an account and spend the OpenRouter credits, until Stage 3b adds limits per account.
+- **Local only:** bind the server to `127.0.0.1`. Anyone who reaches the API can create an account and spend the OpenRouter credits, and no stage plans the limits of a public service.
 - **Authentication:** every route except `POST /api/accounts` and the health check depends on `current_account`, through a `CurrentAccount` parameter or in `dependencies`.
   - List `require_client_header` first in the route's `dependencies`, so the client header is checked before the token.
   - `tests/test_accounts.py` collects the routes from the app, and fails for any route that answers without a valid token.

@@ -54,7 +54,7 @@ uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --relo
 
 `http://127.0.0.1:8000/api/health` returns `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API. In development, the frontend's Vite server proxies `/api` to this address. The app never migrates the database on startup, so run `uv run alembic upgrade head` after pulling new migrations.
 
-Bind the server only to `127.0.0.1`. Anyone who can reach it can create an account and spend the OpenRouter credits, until Stage 3b adds limits per account.
+Bind the server only to `127.0.0.1`. Anyone who can reach it can create an account and spend the OpenRouter credits, and no stage plans the limits of a public service.
 
 ## API
 
@@ -117,7 +117,7 @@ The knowledge base is the library in `knowledge/`, chunked and embedded into `kn
 uv run python -m app.knowledge.ingest
 ```
 
-Until Stage 3b adds an export, a backup is a database dump plus a copy of the photos. Stop the backend first, so that the two match. An item deleted between them would keep its row in the dump but lose its photo in the archive.
+A backup is a database dump plus a copy of the photos. Stop the backend first, so that the two match. An item deleted between them would keep its row in the dump but lose its photo in the archive.
 
 ```bash
 docker compose exec -T db pg_dump --username=saccus --format=custom saccus > saccus.dump

@@ -33,6 +33,6 @@ Recognition (Stage 1) is a port of the TypeScript client. Golden fixtures pin it
   - A conversation is lost on a page reload unless the client stores it.
 - **No durable workflows:** the design has no resumable workflows and no human approval steps.
   - A new ADR must supersede this one if a later stage needs them, or if the course requires LangGraph itself (D0 in the [roadmap](../roadmap.md)).
-  - The draft's LangGraph design is kept in the [backlog](../backlog.md).
+  - The draft's LangGraph design is kept in the [backlog](../backlog.md). *(The backlog entry was deleted on 2026-09-27: durable conversations are not planned. A stage that needs them designs them anew.)*
 - **Locked dependency:** `langgraph` is still installed as a dependency of `langchain`, and `uv.lock` pins it like any other package. Upgrading `langchain` can change the agent's behavior. The Stage 5 tests with a scripted fake chat model catch such changes.
 - **Two OpenRouter clients:** recognition uses `httpx`, and search and the assistant use `ChatOpenRouter`. Both read the key from the same backend setting.

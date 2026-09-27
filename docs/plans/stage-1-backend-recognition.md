@@ -273,7 +273,7 @@ The fixtures' [README](../../backend/tests/fixtures/golden/README.md) describes 
   - CORS allowlist
   - the `X-Requested-With` requirement
   - a small prepaid balance on the OpenRouter key, which bounds what a bug or a leak can spend. The author decided on 2026-09-24 that no separate credit limit is needed.
-- **Public deployment** is blocked until access control and usage limits exist (Stage 3b and Stage 6).
+- **Public deployment** is blocked until access control and usage limits exist (Stage 3b and Stage 6). *(Since 2026-09-27 no stage plans a deployment, and [debt.md](../debt.md) says what one would need.)*
 
 ## 1.4 Connect the frontend
 

@@ -19,7 +19,7 @@ Finally, the stage moves the capture screen's duplicate check onto the item embe
 - the assistant, its tools and the `langchain` package (Stage 5). `langgraph` is not installed yet either.
 - an endpoint for the knowledge base. The Stage 5 assistant is its only user, and the eval calls its search directly.
 - approximate vector indexes, and GIN or trigram indexes (4.2)
-- queries and documents in other languages ([backlog](../backlog.md#multi-language-search-and-assistant))
+- queries and documents in other languages *(not planned since 2026-09-27, when their backlog entry left)*
 - comparing embedding models (D4) or chat models (D6). The eval runs with the configured models, and [debt.md](../debt.md) keeps both entries.
 
 ## Downloads

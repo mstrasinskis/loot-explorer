@@ -12,7 +12,7 @@ From Stage 3a the catalog lives on the server ([ADR-0006](0006-token-accounts.md
 
 The author prefers pgvector, for two reasons:
 
-- A later move to managed Postgres, such as Supabase, stays open.
+- A later move to managed Postgres, such as Supabase, stays open. *(It stayed open until 2026-09-27, when the move left the backlog: none is planned.)*
 - Postgres with pgvector is a widely used stack, worth practising.
 
 pgvector only makes sense if the whole catalog lives in Postgres. A SQLite catalog with a separate Postgres for vectors would mean two databases to keep in sync.
@@ -39,7 +39,7 @@ pgvector only makes sense if the whole catalog lives in Postgres. A SQLite catal
 - **Tests:** testcontainers starts the same image for the test session.
 - **Enforcement of the browser rule:**
   - From Stage 3a, a Biome `noRestrictedImports` rule in `frontend/` forbids `@supabase/*` packages.
-  - The Stage 6 Content Security Policy limits `connect-src` to the app's own origin. At run time the browser then cannot call any other service, Supabase included.
+  - The Stage 6 Content Security Policy limits `connect-src` to the app's own origin. At run time the browser then cannot call any other service, Supabase included. *(The deployment left Stage 6 on 2026-09-27, and the policy with it. A deployment would still need it.)*
 
 ## Consequences
 
@@ -63,4 +63,4 @@ pgvector only makes sense if the whole catalog lives in Postgres. A SQLite catal
   - pgvector applies filters after the index scan, so a per-account filter can return fewer results than requested. Iterative scans (`hnsw.iterative_scan`, pgvector 0.8 or later) are then needed.
 - **Backups** use `pg_dump`, plus a copy of the photo directory.
 - **Async SQLAlchemy** does not lazy-load relationships, so queries must load what they need explicitly.
-- **A managed Postgres,** such as Supabase, Neon or RDS, is a new external service and needs its own ADR. The [backlog](../backlog.md) lists what to check.
+- **A managed Postgres,** such as Supabase, Neon or RDS, is a new external service and needs its own ADR. The [backlog](../backlog.md) lists what to check. *(The backlog entry was deleted on 2026-09-27: no move is planned, and the database stays a container on the author's machine. The rule stands.)*

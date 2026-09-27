@@ -4,12 +4,12 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 
 - Add an entry when a decision is taken provisionally, or when a known gap is accepted for now.
 - When an entry is resolved, record the outcome where it belongs, usually in an ADR or a stage plan, and delete the entry.
-- Stage 6 cannot finish while an entry blocks the release.
+- No deployment can happen while an entry blocks one. Stage 6 plans none ([Stage 6](plans/stage-6-release.md)).
 
 | Entry | Blocks |
 |-------|--------|
-| [Privacy and legal terms (D3)](#privacy-and-legal-terms-d3) | The release: any deployment beyond the author's machine |
-| [Abuse and spending limits](#abuse-and-spending-limits) | The release: any deployment beyond the author's machine |
+| [Privacy and legal terms (D3)](#privacy-and-legal-terms-d3) | A deployment beyond the author's machine, which no stage plans |
+| [Abuse and spending limits](#abuse-and-spending-limits) | A deployment beyond the author's machine, which no stage plans |
 | [Provisional embedding model (D4)](#provisional-embedding-model-d4) | Nothing. Revisit it with the chat model (D6). |
 | [Provisional chat model (D6)](#provisional-chat-model-d6) | Nothing. The Stage 5 real-model checks settle it. |
 | [Provisional description judge](#provisional-description-judge) | Nothing. The Stage 2 model choice does not use its scores. |
@@ -18,7 +18,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 
 ## Privacy and legal terms (D3)
 
-- **Blocks:** the release. Nothing is deployed beyond the author's machine until this entry is resolved. That covers the Stage 3b limits for a non-local deployment and the Stage 6 deployment.
+- **Blocks:** a deployment. Nothing is deployed beyond the author's machine until this entry is resolved. No stage plans one since 2026-09-27 ([Stage 6](plans/stage-6-release.md)), so nothing waits for it.
 - **Why it is open:**
   - The PRD kept all data in the browser "to avoid legal issues".
   - From Stage 3a the server stores catalogs and their photos ([ADR-0008](adr/0008-server-catalog.md)).
@@ -32,16 +32,15 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 
 ## Abuse and spending limits
 
-- **Blocks:** the release. Nothing is deployed beyond the author's machine until the limits of [Stage 3b](plans/stage-3-catalog-storage.md) are in place.
+- **Blocks:** a deployment. Nothing is deployed beyond the author's machine until the limits of a public service exist.
 - **Why:**
   - Anyone who reaches the API can send photos to recognition, and the server's OpenRouter key pays for each one. From Stage 3a, anyone can also create an account and store items and photos.
   - The app bounds neither the number of requests nor the spending. The checks on the model output run only after a call is billed.
-- **To resolve:** implement the Stage 3b limits:
+- **To resolve:** no stage plans these limits since 2026-09-27, because no deployment is planned. [Stage 3b](plans/stage-3-catalog-storage.md) keeps one limit, a daily count of the requests that call a model, per account, and the key's small prepaid balance is the hard cap on spending. A deployment would also need at least:
   - sign-up per IP address, and by invite code outside local development
-  - upload size, and items and photo storage per account
-  - recognition requests per account per day
-  - a daily spending budget for the server's OpenRouter key, with a credit limit on the key itself as the hard cap
-  - 429 for an exceeded limit
+  - items and photo storage per account. The upload size is already capped.
+  - a daily spending budget for the server's OpenRouter key
+  - 429 for each exceeded limit
 - **Until then:** the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)).
 
 ## Provisional embedding model (D4)

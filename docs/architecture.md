@@ -288,7 +288,7 @@ These come from the [Stage 4 plan](plans/stage-4-search.md#known-limits) and [de
 
 - **Optimistic scores:** the same 30 queries tune the search and score it. A held-out split would leave too few queries per class, so it needs more queries first.
 - **No exact listing:** the search ranks by distance, and returns its 10 nearest items whatever their distance. A listing query such as "all my blue clothing" therefore gets its matches among unrelated items, and loses some when there are more than 10: in the eval, the vector search lists them with a precision of 25% and a recall of 88%. A similarity cutoff, tried in the Stage 4 bench, cost the descriptive queries recall. The Stage 5 assistant gets `list_catalog`, an exact selection by category, color and container, for such queries ([Stage 5](plans/stage-5-assistant.md)).
-- **English only:** other languages need a multilingual embedding model, a full-text configuration of the knowledge base per language, and eval queries per language ([backlog](backlog.md#multi-language-search-and-assistant)).
+- **English only:** other languages would need a multilingual embedding model, a full-text configuration of the knowledge base per language, and eval queries per language. None of that is planned.
 
 ### Freshness
 
@@ -318,6 +318,6 @@ These come from the [Stage 4 plan](plans/stage-4-search.md#known-limits) and [de
 
 ### Before a deployment
 
-- **Abuse and spending limits:** anyone who reaches the API can create accounts and spend the server's OpenRouter credits. Until the Stage 3b limits exist, the backend binds to `127.0.0.1` ([debt.md](debt.md#abuse-and-spending-limits)).
+- **Abuse and spending limits:** anyone who reaches the API can create accounts and spend the server's OpenRouter credits. No stage plans the limits of a public service, so the backend binds to `127.0.0.1` ([debt.md](debt.md#abuse-and-spending-limits)). Stage 3b adds one limit, a daily count of the requests that call a model, per account.
 - **Privacy terms (D3):** the server stores catalogs and photos, and the data is pseudonymous, not anonymous. Until the terms are settled, demos use synthetic data only ([debt.md](debt.md#privacy-and-legal-terms-d3)).
-- **The token is the whole account:** anyone who has it can read and delete the catalog. It sits in `localStorage`, so a deployment needs a strict Content Security Policy (Stage 6), and Stage 3b adds token rotation and account deletion ([ADR-0006](adr/0006-token-accounts.md)).
+- **The token is the whole account:** anyone who has it can read and delete the catalog. It sits in `localStorage`, so a deployment would need a strict Content Security Policy. There is no token rotation: the answer to a leaked token is to delete the account, which Stage 3b adds, and start a new one ([ADR-0006](adr/0006-token-accounts.md)).

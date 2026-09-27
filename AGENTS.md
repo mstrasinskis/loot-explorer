@@ -20,8 +20,8 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
 | [docs/architecture.md](docs/architecture.md) | How the system works: components, request flows, search and RAG, error scenarios, known limits |
 | [docs/plans/](docs/plans/) | One plan per stage. Work on a stage follows its plan. |
 | [docs/adr/](docs/adr/) | Accepted decisions. They override `docs/prd.md` and older notes. |
-| [docs/backlog.md](docs/backlog.md) | Unscheduled work, such as account recovery |
-| [docs/debt.md](docs/debt.md) | Provisional decisions and release blockers |
+| [docs/backlog.md](docs/backlog.md) | Unscheduled work, such as edit conflicts between devices |
+| [docs/debt.md](docs/debt.md) | Provisional decisions, and what blocks a deployment |
 | [docs/course.md](docs/course.md) | Course requirements and where the plan covers them |
 
 ## Layout

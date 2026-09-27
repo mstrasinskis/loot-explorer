@@ -14,7 +14,7 @@ Update it when a sprint's requirements arrive or change.
 - Stage 2 is not needed for it. Its simple eval on two synthetic photos ran in parallel with 3a and was done on 2026-09-24.
 - Stage 3b and the rest of Stage 6 follow in the next sprint.
 
-The course requires neither LangGraph nor a deployment. [ADR-0005](adr/0005-langchain-without-langgraph.md) therefore stands, and the Stage 6 deployment stays optional.
+The course requires neither LangGraph nor a deployment. [ADR-0005](adr/0005-langchain-without-langgraph.md) therefore stands, and Stage 6 plans no deployment.
 
 ### Required
 
@@ -35,7 +35,7 @@ Decided by the author on 2026-09-23:
 - **UI framework:** the course names Streamlit or Next.js. The project keeps its React frontend.
 - **SDK:** the course mentions an OpenAI-compatible SDK. `ChatOpenRouter` uses OpenRouter's own SDK. The wording is treated as non-binding.
 - **Multi-model support**, an optional task, is not offered. Each purpose has one configured model ([ADR-0003](adr/0003-single-recognition-model.md)).
-- **Multi-language support**, an optional task, is not planned now; see the [backlog](backlog.md).
+- **Multi-language support**, an optional task, is not planned. The catalog and the knowledge base are English only.
 
 ### Optional tasks
 
@@ -44,7 +44,7 @@ Top marks need at least two medium and one hard optional task. The plan already 
 - **Medium:**
   - user accounts and personalization: the Stage 3a token accounts, done
   - token usage and cost, done: each billed call writes a usage record, and Settings shows the total and average tokens and cost. Stage 3a records recognition, Stage 4 the embeddings, and Stage 5 adds the assistant's calls.
-  - rate limiting and key management: the Stage 3b limits and token rotation
+  - rate limiting and key management: the Stage 3b daily limit per account, and the key that only the backend holds, with its prepaid balance as the hard cap ([ADR-0002](adr/0002-recognition-on-backend.md))
 - **Hard:**
   - hybrid search: Stage 4, done, over the knowledge base. The catalog's own full-text channel left on 2026-09-27, because the eval showed that it changed no score.
   - RAG evaluation: the Stage 4 eval, done. Its comparison of retrieval and chunking settings may also count as A/B testing of RAG strategies.
