@@ -64,6 +64,7 @@ The frontend needs no new packages. Async tests use the pytest plugin that ships
 - **Migrations:**
   - Alembic lives in `backend/migrations/`, with `alembic.ini` in `backend/`. `env.py` builds the URL from `Settings`, so no password ever appears in `alembic.ini`.
   - `uv run alembic upgrade head` applies the migrations. The app never migrates on startup.
+  - *(On 2026-09-27, the migrations of Stages 3 and 4 were squashed into one, `Create the schema`. No database held data yet, and one file now shows the whole schema.)*
   - 3a creates relational tables only. Stage 4 adds the `vector` extension and the embeddings table.
 - **Backups until 3b:** `pg_dump` plus a copy of `PHOTO_DIR`, both taken while the backend is stopped, so that they match. The backend README gives the commands for both, and for restoring into a fresh database.
 - **Tests:**
