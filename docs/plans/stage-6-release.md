@@ -78,6 +78,8 @@ Deliver a reproducible end-to-end experience: photo upload, review, catalog and 
 - A fresh clone is the review copy. The check: `git clone` into a new directory, then the documentation alone. From the clone, `backend/` installs and its suite passes without a `.env`; with a `.env`, the seed, the ingestion and the server run; `frontend/` builds, and its specs pass.
 - No archive is committed. The clone holds no `.env`, because `.gitignore` excludes it, and the secret scan runs before every commit.
 
+**Results, 2026-09-28:** the branch, at the commit of 6.3, was cloned into a new directory and run from the READMEs alone. Without a `.env`, `backend/` installed, and Ruff and the 630 tests passed; `frontend/` installed, built, passed the lint and its 18 specs. With a `.env`, on a throwaway database: the migration, the ingestion, 15 documents in 121 chunks for $0.0005, the seed, 56 items and 8 photos for about $0.0002, and the server, whose health check answered and whose item list returned the 56 items to the seed's token. The clone held no `.env` and no data. Nothing stumbled, so the documentation did not change.
+
 ## Paid calls
 
 Only these steps call real models. On 2026-09-27 the author allowed up to $1.50 for the unattended work of this stage. The estimates come from the earlier runs.
@@ -89,6 +91,7 @@ Only these steps call real models. On 2026-09-27 the author allowed up to $1.50 
 | The search eval | 2 | about $0.01 |
 | The assistant checks: one model | 2 | about $0.01 |
 | The journey: the seed's embeddings, one recognition, the duplicate check, a few chat requests | 3 | about $0.05 |
+| The fresh-clone check: the ingestion and the seed | 5 | under $0.001 |
 | **Total** | | **about $0.25** |
 
 ## Commit sequence
