@@ -47,7 +47,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `app/openapi_export.py`: writes `openapi.json`, the committed API contract that the frontend generates its types from.
 - `app/config.py`: `Settings`, read from the environment and `backend/.env`.
 - `app/db.py`: `Base`, the base of the ORM models, which maps `str` to `text` and `float` to `double precision`, `create_engine()`, which adds `POSTGRES_PASSWORD` to `DATABASE_URL` and keeps query parameters out of its errors, `get_sessionmaker()`, the app's session factory, with its `SessionmakerDep` annotation, and `get_session()`, the request's session, with its `SessionDep` annotation. A background task opens its own session with the factory, and the tests override it. The lifespan in `app/main.py` creates the engine.
-- `app/models.py`: the ORM models, one per table. `migrations/env.py` imports it, so Alembic sees them all. From Stage 4, `ItemEmbedding` and `KnowledgeChunk` hold embeddings in `vector` columns of `EMBEDDING_DIMENSION`, and `Item.search_tsv` is the items' full text, a generated column that the item API never loads.
+- `app/models.py`: the ORM models, one per table. `migrations/env.py` imports it, so Alembic sees them all. From Stage 4, `ItemEmbedding` and `KnowledgeChunk` hold embeddings in `vector` columns of `EMBEDDING_DIMENSION`.
 - `app/accounts/`: token accounts, from Stage 3a.
   - `tokens.py`: making and hashing tokens, and `RedactTokens`, the log filter that `create_app()` adds to the app's and uvicorn's handlers
   - `service.py`: `create_account()` and `find_account()`
@@ -77,7 +77,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `template.py`: `render()`, the text that an item's embedding is made from, with its `TEMPLATE_VERSION`, and `text_hash()`
   - `index.py`: the embedding entries. `delete_stale_entry()` serves the save, `embed_item()` is its background task, and `embed_account()` embeds an account for the backfill and the seed. Every writer compares the text hashes under a row lock before its upsert, so an entry never holds a vector of old text.
   - `backfill.py`: the command `uv run python -m app.search.backfill`
-  - `catalog.py`: `search_catalog()`, the search itself: the full-text and vector channels over the raw query, and their fusion. `full_text=False` leaves out the full-text channel, for the eval. It has no endpoint: the Stage 5 assistant will call it as a tool.
+  - `catalog.py`: `search_catalog()`, the search itself: the account's items nearest to a query's embedding, at most ten. It has no endpoint: the Stage 5 assistant will call it as a tool, and the eval calls it.
   - `duplicates.py`: `find_duplicates()`, the stored items that unsaved ones may be. It embeds the unsaved items in one request, and `find_candidates()` compares each with the account's entries by cosine similarity. The eval calls `find_candidates()` for the similarities.
   - `schemas.py` and `router.py`: `POST /api/items/duplicates`. The route records the usage after its queries, because a record that fails leaves the session unusable.
 - `app/knowledge/`: the knowledge base, from Stage 4, on langchain-postgres's `PGVectorStore`.
@@ -100,11 +100,11 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/test_usage.py`: the records that recognition writes, the totals of `GET /api/usage`, and a record that cannot be written.
 - `tests/test_chat_model.py`: the chat model's request, headers and timeout, that it retries nothing, and its usage.
 - `tests/test_embeddings.py`: the embeddings' request, batches, deadline and usage, and the responses they reject.
-- `tests/test_search_schema.py`: the weights of `items.search_tsv`, and the foreign key of the embedding entries.
+- `tests/test_search_schema.py`: the foreign key of the embedding entries.
 - `tests/test_search_template.py`: the embedding text of an item and its hash.
 - `tests/test_search_index.py`: the entries that a save and its background task write, two saves in a race, the usage, and the log line of a failure.
 - `tests/test_search_backfill.py`: the backfill, with stale entries, `--all`, accounts and batches, a failed request, an item saved during its request, and what it prints.
-- `tests/test_search_catalog.py`: the search on the test database: each channel, the fusion, the limit of ten, and isolation between accounts.
+- `tests/test_search_catalog.py`: the search on the test database: the ranking, the limit of ten, and isolation between accounts.
 - `tests/test_search_duplicates.py`: `POST /api/items/duplicates`: the candidates and the threshold, isolation between accounts, the embedding request and its failures, the bodies it rejects, and the log line.
 - `tests/test_knowledge_chunking.py`: the chunks of the fixture library, the second split, and the documents that cannot be chunked.
 - `tests/test_knowledge_ingest.py`: the ingestion: what it embeds, adds and deletes, a new setting or model, the libraries it refuses, a failed request, and what it prints.
@@ -146,7 +146,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - Tests run against a real Postgres container, never SQLite. A test that needs the database is async, with `pytest.mark.anyio`, and creates its accounts through the API with `create_account()`.
   - A test that writes through the knowledge-base store uses `knowledge_engine`, because the store commits outside the test's transaction.
   - A model change needs a migration in the same commit. Review what `--autogenerate` writes. `tests/test_db.py` runs `alembic check`, which fails while a model has no migration.
-  - Alembic cannot autogenerate a change to a generated column's expression, and only warns about one. `tests/test_db.py` turns the warning into a failure. The model writes the expression as Postgres prints it back, casts included, because the check compares the two texts.
+  - Alembic cannot autogenerate a change to a generated column's expression, and only warns about one. `tests/test_db.py` turns the warning into a failure. A model with such a column writes the expression as Postgres prints it back, casts included, because the check compares the two texts.
   - Async sessions cannot lazy-load. Load what a query needs explicitly.
   - No transaction stays open during a model call, because it keeps a pooled connection busy for the whole call ([ADR-0007](../docs/adr/0007-postgres-pgvector.md)). A query before a model call needs a commit after it.
 - **Adding an item field** follows the checklist in `../frontend/AGENTS.md`, and on this side:

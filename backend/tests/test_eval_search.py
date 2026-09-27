@@ -327,7 +327,7 @@ def test_each_threshold_keeps_the_candidates_that_reach_it() -> None:
 
 def catalog_run(case: CatalogCase, returned: list[str], latency: float) -> CatalogRun:
     outcome = CatalogOutcome(returned, score_catalog(case, returned), latency)
-    return CatalogRun(case.id, case.query_class, None, {"fused": outcome})
+    return CatalogRun(case.id, case.query_class, None, {"vector": outcome})
 
 
 def test_catalog_metrics_are_means_by_query_class() -> None:
@@ -341,7 +341,7 @@ def test_catalog_metrics_are_means_by_query_class() -> None:
 
     # A class without cases has no mean.
     assert summarize_catalog(runs) == {
-        "fused": {
+        "vector": {
             "cases": 3,
             "recall_at_5": {
                 "name": 1,
@@ -557,7 +557,7 @@ def returned(run: CatalogRun) -> dict[str, list[str]]:
     return {name: outcome.returned for name, outcome in run.configurations.items()}
 
 
-async def test_each_catalog_configuration_searches_with_its_own_channels(
+async def test_the_catalog_phase_searches_by_the_querys_embedding(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
     embeddings_route: respx.Route,
@@ -567,13 +567,8 @@ async def test_each_catalog_configuration_searches_with_its_own_channels(
 
     run, lines = await search_the_tote(db_connection, make_settings(), token, tote)
 
-    assert returned(run) == {
-        # The query's words match the tote alone.
-        "full_text": [tote],
-        # Its embedding ranks the hose first and the tote last.
-        "vector": [hose, kindle, tote],
-        "fused": [tote, hose, kindle],
-    }
+    # The query's embedding ranks the hose first and the tote last.
+    assert returned(run) == {"vector": [hose, kindle, tote]}
     assert run.configurations["vector"].score.reciprocal_rank == 1 / 3
     assert run.embedding_error is None
     assert without_seconds(lines) == ["[1/1] tote: n s"]
@@ -590,8 +585,8 @@ async def test_a_failed_embedding_leaves_the_catalog_searches_without_the_vector
 
     run, lines = await search_the_tote(db_connection, make_settings(), token, tote)
 
-    # Without the embedding, the vector search has no channel left.
-    assert returned(run) == {"full_text": [tote], "vector": [], "fused": [tote]}
+    # Without the embedding, there is nothing to search by.
+    assert returned(run) == {"vector": []}
     assert run.embedding_error == "provider_error"
     assert without_seconds(lines) == ["[1/1] tote: n s, embedding failed: provider_error"]
 
@@ -943,9 +938,9 @@ def test_a_run_goes_through_every_phase_and_writes_the_results(
     assert folder.name.endswith(f"-{results['hash'][:12]}")
     assert results["stopped"] is None
     [kindle] = results["catalog"]["cases"]
-    assert list(kindle["configurations"]) == ["full_text", "vector", "fused"]
-    # The query's word is in the Kindle's name, which the full text weights highest.
-    assert kindle["configurations"]["full_text"]["returned"][0] == KINDLE
+    # Every text gets the same vector, so the search returns ten seed items, by name.
+    assert list(kindle["configurations"]) == ["vector"]
+    assert len(kindle["configurations"]["vector"]["returned"]) == 10
     assert results["knowledge"]["chunks"] == {"v1-500-50": 6, "v1-1500-150": 6}
     [drying] = results["knowledge"]["cases"]
     assert list(drying["settings"]) == ["v1-500-50", "v1-1500-150"]

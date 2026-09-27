@@ -40,7 +40,7 @@ FastAPI app in backend/ ──► OpenRouter ──► the recognition and embed
 | Table | Holds |
 |-------|-------|
 | `accounts` | the SHA-256 hash of each account's token, never the token itself |
-| `items` | the catalog, one row per item, with its thumbnail and `search_tsv`, a generated full-text column |
+| `items` | the catalog, one row per item, with its thumbnail |
 | `item_embeddings` | one vector per item, with the model, the template version and the hash of the embedded text |
 | `knowledge_chunks` | the knowledge base's chunks, shared by all accounts |
 | `usage_records` | one row per model call that the provider billed, with its tokens and cost |
@@ -83,7 +83,7 @@ On the frontend, each feature in `src/features/` has a public `index.ts`, the ca
 
 ### Search
 
-- `search_catalog()` searches the account's items by a query's words and its embedding ([Catalog search](#catalog-search)). It has no endpoint: the Stage 5 assistant will call it as a tool, and its chat replaces the search bar ([Stage 5](plans/stage-5-assistant.md)).
+- `search_catalog()` finds the account's items nearest to a query's embedding ([Catalog search](#catalog-search)). It has no endpoint: the Stage 5 assistant will call it as a tool, and its chat replaces the search bar ([Stage 5](plans/stage-5-assistant.md)).
 - Until 2026-09-27, the item list had a search bar. It sent the query to `POST /api/search`, which embedded it, one model call, searched, recorded the usage and returned the item IDs in rank order.
 
 In the eval run of 2026-09-25, a search took 0.26 seconds at the median and 0.33 at most. Until 2026-09-27, a chat model analyzed the query first, which made a search two model calls and 1.25 seconds at the median ([Stage 4](plans/stage-4-search.md), sections 4.4 and 4.9).
@@ -103,20 +103,8 @@ In the eval run of 2026-09-25, a search took 0.26 seconds at the median and 0.33
 
 ## Catalog search
 
-### Channels
-
-Both channels take the raw query, and each is filtered by the account.
-
-- **Full text:** `plainto_tsquery('english', …)` over the query, so that an item needs every word, apart from stop words. `ts_rank_cd()` over `items.search_tsv` ranks the top 20. The column weights the name highest, then the description and the tags, then the category, the color and the material.
-  - With only some of the words, the eval's rain query ranked a backpack and a tent above a trench coat, because their long descriptions share more of its words.
-  - With every word, it changes none of the eval's scores. It stays for exact words, which the eval's queries do not test, and for hybrid search, one of the course's hard optional tasks.
-- **Vector:** the cosine distance between the query's embedding and the item embeddings, top 20.
-
-### Ranking
-
-- Reciprocal Rank Fusion orders the items: the full-text and the vector ranking each add 1 / (60 + rank) to an item's score. Ties break by name.
-- A search returns at most 10 items.
-- The eval kept k at 60 and both depths at 20.
+- `search_catalog()` ranks the account's items by the cosine distance between the query's embedding and the item embeddings, and returns at most 10. Ties break by name.
+- It has one channel. Until 2026-09-27, a full-text channel ranked the items that had every word of the query beside it, over a generated `tsvector` column, and Reciprocal Rank Fusion merged the two rankings. The eval showed that the full text changed no score: an item rarely has every word of a raw query, and with only some of the words the channel ranked wrong items above the right ones. The knowledge base keeps its hybrid search ([Store and search](#store-and-search)).
 
 Until 2026-09-27, a chat model first analyzed the query into names, category and color filters, a container and a reference item, and the search applied them. The analysis left ([Stage 4](plans/stage-4-search.md), section 4.4): it was the slower and costlier of a search's two calls, a wrong filter hid items, and the Stage 5 assistant gets `list_catalog`, an exact selection, for the listing queries that the filters served ([Stage 5](plans/stage-5-assistant.md)).
 
@@ -256,7 +244,7 @@ The search eval in `backend/evals/search/` measures the catalog search, the know
   - 29 duplicate pairs: objects in the two Stage 2 photos that the seed catalog holds too. One of them is uncertain, and stays out of the scores.
   - the captured items: a capture round recognizes both photos once, and each captured item that matches a golden label is checked against the seed. An item of a pair should find its seed item, and any other should find none.
 - **Configurations:**
-  - catalog: full text only, vector only, and both fused, which `search_catalog()` runs
+  - catalog: the vector search. The run of 2026-09-25 also scored full text alone and both fused, which `search_catalog()` ran until 2026-09-27.
   - knowledge base: full text only, vector only and the store's hybrid search, at each chunk setting
   - duplicates: thresholds from 0.50 to 0.95, in steps of 0.05
 - **Metrics:**
@@ -281,11 +269,11 @@ Catalog search, recall@5 by query class, then MRR@10 over all queries, and the l
 | Both, fused | 100% | 88% | 100% | 92% | 95% | 0.83 | 25% |
 | Hybrid | 100% | 100% | 81% | 92% | 93% | 0.97 | 82% |
 
-The hybrid configuration was the search with the query analysis, which left on 2026-09-27. Since then, the fused configuration is what `search_catalog()` runs, and the eval has no hybrid one.
+The hybrid configuration was the search with the query analysis, and the fused one the search with a full-text channel. Both left on 2026-09-27, and `search_catalog()` has been the vector configuration since.
 
 - **The hybrid search ranks best.** A listing query gets its matches with a recall of 100%, while vector alone returns 10 items for every query. For a similarity query, vector alone ranks the named item itself first, and the hybrid search leaves it out.
 - **Vector alone finds more descriptive items,** because the analysis set a wrong category for two of those queries: `sports` for "cycling gear" and `paper` for "something to read in bed".
-- **Full text alone** finds little, because an item rarely has every word of a raw query. Fused with the vector ranking, it changes no score.
+- **Full text alone** finds little, because an item rarely has every word of a raw query. Fused with the vector ranking, it changes no score, so the channel left.
 - **Latency:** the hybrid search takes 1.25 s at the median and 1.97 s at most, because it waits for the analysis. Vector alone takes 0.26 s.
 
 Knowledge base: at both chunk settings, full text alone finds an expected section among the first five for 45% of the questions. Vector alone and the hybrid search find one for every question, and rank it first each time.
@@ -299,8 +287,8 @@ These come from the [Stage 4 plan](plans/stage-4-search.md#known-limits) and [de
 ### Search
 
 - **Optimistic scores:** the same 30 queries tune the search and score it. A held-out split would leave too few queries per class, so it needs more queries first.
-- **No exact listing:** the search ranks by relevance, and fills its 10 results from the vector channel, which ranks items at any distance. A listing query such as "all my blue clothing" therefore gets its matches among unrelated items, and loses some when there are more than 10: in the eval, the fused search lists them with a precision of 25% and a recall of 88%. A similarity cutoff, tried in the Stage 4 bench, cost the descriptive queries recall. The Stage 5 assistant gets `list_catalog`, an exact selection by category, color and container, for such queries ([Stage 5](plans/stage-5-assistant.md)).
-- **English only:** other languages need a multilingual embedding model, full-text configurations and eval queries per language ([backlog](backlog.md#multi-language-search-and-assistant)).
+- **No exact listing:** the search ranks by distance, and returns its 10 nearest items whatever their distance. A listing query such as "all my blue clothing" therefore gets its matches among unrelated items, and loses some when there are more than 10: in the eval, the vector search lists them with a precision of 25% and a recall of 88%. A similarity cutoff, tried in the Stage 4 bench, cost the descriptive queries recall. The Stage 5 assistant gets `list_catalog`, an exact selection by category, color and container, for such queries ([Stage 5](plans/stage-5-assistant.md)).
+- **English only:** other languages need a multilingual embedding model, a full-text configuration of the knowledge base per language, and eval queries per language ([backlog](backlog.md#multi-language-search-and-assistant)).
 
 ### Freshness
 

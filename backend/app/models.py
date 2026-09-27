@@ -8,7 +8,6 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     ARRAY,
     BigInteger,
-    Computed,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -22,16 +21,6 @@ from app.db import Base
 
 # The dimension of every model in EMBEDDING_MODELS. Another one needs a migration.
 EMBEDDING_DIMENSION = 1024
-
-# Written as Postgres prints it back, casts included, so that Alembic sees no difference.
-# join_tags() is the migration's immutable array_to_string(), which a generated column needs.
-ITEM_SEARCH_TSV = (
-    "setweight(to_tsvector('english'::regconfig, name), 'A'::\"char\")"
-    " || setweight(to_tsvector('english'::regconfig, description || ' '::text"
-    " || join_tags(tags)), 'B'::\"char\")"
-    " || setweight(to_tsvector('english'::regconfig, category || ' '::text || color"
-    " || ' '::text || material), 'C'::\"char\")"
-)
 
 
 class Account(Base):
@@ -82,10 +71,6 @@ class Item(Base):
     thumbnail: Mapped[bytes | None]
     photo_file: Mapped[str | None]
     photo_type: Mapped[str | None]
-    # The full text of catalog search. Postgres writes it, and the item API never loads it.
-    search_tsv: Mapped[str] = mapped_column(
-        TSVECTOR, Computed(ITEM_SEARCH_TSV, persisted=True), deferred=True
-    )
 
 
 class ItemEmbedding(Base):

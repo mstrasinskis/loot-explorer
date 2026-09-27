@@ -96,7 +96,7 @@ The ORM models live in `app/models.py`, on `Base` from `app/db.py`. After changi
 uv run alembic revision --autogenerate -m "Add the items table"
 ```
 
-A test fails while a model has no migration. Autogenerate cannot change the expression of a generated column, such as `items.search_tsv`, so that migration is written by hand.
+A test fails while a model has no migration.
 
 The seed catalog in [seed/](seed/) holds 56 synthetic items, 8 of them with photos. This command loads it into a new account, embeds its items for search, for about $0.0002, and prints the account's token to stdout and nothing else there. Without an OpenRouter key, or when the request fails, the items stay without embeddings, and stderr says so. Each run creates another account. The variable keeps the token out of the terminal and the shell history.
 
@@ -182,11 +182,11 @@ Then the eval runs on a throwaway Postgres from the image in `compose.yaml`, so 
 uv run python -m evals.search.run --max-cost-usd 0.05
 ```
 
-- The catalog phase searches each query in `evals/search/cases/catalog.json` three ways: full text, vector, and both fused, which is the app's search.
+- The catalog phase searches each query in `evals/search/cases/catalog.json` by its embedding.
 - The knowledge phase ingests the library at two chunk settings, 500 characters with 50 of overlap and 1500 with 150, and searches each question in `cases/knowledge.json` by full text, by vector and with the store's hybrid search.
 - The duplicate phase checks the captured items against the seed, at thresholds from 0.50 to 0.95.
 - Each call first checks the spend. Once it reaches `--max-cost-usd`, $0.05 by default, the run makes no further calls and writes what it has.
-- A failed query embedding is recorded with its case, and the searches go on without it. Any other failed request stops the run.
+- A failed query embedding is recorded with its case, which then has no results. Any other failed request stops the run.
 - The console shows counts, latency and cost, never the model output.
 - The results go to `evals/search/results/<date>-<hash>/`, where the hash is that of the configuration: the embedding model, the template, the search constants and the inputs. `summary.md` holds the tables, and `metrics.json` every case with its results. Commit both. The eval never overwrites a results folder.
 
