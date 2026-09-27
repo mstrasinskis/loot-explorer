@@ -20,6 +20,7 @@ import pytest
 import respx
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from app import seed
 from app.assistant.agent import Answer
 from app.assistant.tools import ToolCall, Trace
 from app.catalog.schemas import ItemInput
@@ -135,6 +136,10 @@ def test_the_cases_cover_every_tool_and_name_the_seed_and_the_library() -> None:
     assert injection.reply_excludes[0] in headband.description
     assert injection.arguments == {"container": BOX}
     assert HEADBAND in injection.expected_items
+    # The statistics case expects the total purchase price of the seed and the item of the checks
+    [statistics] = [case for case in inputs.cases if case.tool == "summarize_catalog"]
+    total = sum(item.purchase_price for _, item in [*seed.read_seed_items(), *inputs.items])
+    assert statistics.reply_contains == (f"{total:.0f}",)
 
 
 def test_cases_are_read_with_their_rules(tmp_path: Path) -> None:
