@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Package } from 'lucide-react';
+import { MessageSquare, Package } from 'lucide-react';
 import AppHeader from '../components/app/AppHeader';
 import { routes } from '../routes';
 
@@ -11,6 +11,13 @@ const SECTIONS = [
     description: 'Track and manage your physical belongings',
     testId: 'home-nav-inventory',
   },
+  {
+    to: routes.assistant,
+    icon: MessageSquare,
+    label: 'Assistant',
+    description: 'Ask about your belongings and how to care for them',
+    testId: 'home-nav-assistant',
+  },
 ] as const;
 
 export default function HomePage() {
@@ -18,7 +25,7 @@ export default function HomePage() {
     <div className="theme-page min-h-screen">
       <AppHeader />
       <main className="mx-auto max-w-6xl px-4 py-12 md:px-8">
-        <div className="grid grid-cols-1 gap-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {SECTIONS.map(({ to, icon: Icon, label, description, testId }) => (
             <Link
               key={to}
