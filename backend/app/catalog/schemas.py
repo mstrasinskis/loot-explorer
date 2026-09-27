@@ -2,11 +2,11 @@
 
 import base64
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import AfterValidator, Field, field_validator
+from pydantic import AfterValidator, BeforeValidator, Field, StringConstraints, field_validator
+from pydantic_core import PydanticCustomError
 
-from app.catalog.normalization import PurchaseDateInput
 from app.recognition.constants import (
     MAX_DESCRIPTION_LENGTH,
     MAX_NAME_LENGTH,
@@ -23,25 +23,52 @@ MAX_SHORT_TEXT_LENGTH = 100
 # The largest integer that a JavaScript number holds exactly.
 MAX_SAFE_INTEGER = 2**53 - 1
 
+PurchaseDateInput = Literal["unknown", "date", "owned-for"]
 
-def _check_storable(text: str) -> str:
-    # JSON can escape both, and Postgres text can hold neither.
-    if "\x00" in text:
-        raise ValueError("Text must not contain NUL characters")
-    try:
-        text.encode()
-    except UnicodeEncodeError:
-        raise ValueError("Text must not contain unpaired surrogates") from None
-    return text
+# Days between uses, the options of the frontend's slider. Zero means never.
+ANNUAL_USAGE_FREQUENCY_OPTIONS = (0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1, 0.25)
+
+# An item ID as the API writes it, or empty
+STORED_IN_PATTERN = r"^$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
 
 
-StorableText = Annotated[str, AfterValidator(_check_storable)]
-Name = Annotated[StorableText, Field(max_length=MAX_NAME_LENGTH)]
-Description = Annotated[StorableText, Field(max_length=MAX_DESCRIPTION_LENGTH)]
-ShortText = Annotated[StorableText, Field(max_length=MAX_SHORT_TEXT_LENGTH)]
-Tags = Annotated[
-    list[Annotated[StorableText, Field(max_length=MAX_TAG_LENGTH)]], Field(max_length=MAX_TAGS)
-]
+def _check_storable(value: object) -> object:
+    """Reject text that Postgres cannot store: JSON can escape both a NUL character and an
+    unpaired surrogate. It runs before Pydantic's own string checks, so that each rule fails
+    with a code of its own, and leaves anything but a string to those checks."""
+    if isinstance(value, str):
+        if "\x00" in value:
+            raise PydanticCustomError("nul_character", "Text must not contain NUL characters")
+        try:
+            value.encode()
+        except UnicodeEncodeError:
+            raise PydanticCustomError(
+                "unpaired_surrogate", "Text must not contain unpaired surrogates"
+            ) from None
+    return value
+
+
+Storable = BeforeValidator(_check_storable)
+StorableText = Annotated[str, Storable]
+Name = Annotated[str, StringConstraints(max_length=MAX_NAME_LENGTH), Storable]
+Description = Annotated[str, StringConstraints(max_length=MAX_DESCRIPTION_LENGTH), Storable]
+ShortText = Annotated[str, StringConstraints(max_length=MAX_SHORT_TEXT_LENGTH), Storable]
+Tag = Annotated[str, StringConstraints(max_length=MAX_TAG_LENGTH), Storable]
+Tags = Annotated[list[Tag], Field(max_length=MAX_TAGS)]
+
+
+def _check_usage_frequency(value: float) -> float:
+    if value not in ANNUAL_USAGE_FREQUENCY_OPTIONS:
+        options = ", ".join(str(option) for option in ANNUAL_USAGE_FREQUENCY_OPTIONS)
+        raise PydanticCustomError(
+            "unknown_usage_frequency",
+            "Must be one of the usage frequency options: {options}",
+            {"options": options},
+        )
+    return value
+
+
+AnnualUsageFrequency = Annotated[float, AfterValidator(_check_usage_frequency)]
 
 
 class ItemFields(StrictApiModel):
@@ -59,15 +86,19 @@ class ItemFields(StrictApiModel):
         description="Unix milliseconds, or -1 when unknown",
     )
     purchase_date_input: PurchaseDateInput
-    purchase_price: float = Field(description="US dollars. A negative price becomes 0.")
-    annual_upkeep: float = Field(description="US dollars a year, rounded to a whole number")
-    annual_usage_frequency: float = Field(
-        description="Days between uses, snapped to one of the frontend's options. 0 means never."
+    purchase_price: float = Field(ge=0, description="US dollars")
+    annual_upkeep: float = Field(ge=0, description="US dollars a year")
+    annual_usage_frequency: AnnualUsageFrequency = Field(
+        description="Days between uses, one of the options of the frontend's slider: "
+        "0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never."
     )
-    stored_in: ShortText = Field(description="The ID of the item that holds this one, or ''")
+    stored_in: str = Field(
+        pattern=STORED_IN_PATTERN,
+        description="The ID of the item that holds this one, never the item's own, or ''",
+    )
     is_container: bool
     category: Category
-    weight: float = Field(description="Kilograms")
+    weight: float = Field(ge=0, description="Kilograms")
     volume_estimate: VolumeEstimate
 
 

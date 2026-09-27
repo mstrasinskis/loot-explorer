@@ -3,13 +3,14 @@
 import uuid
 
 from pydantic import Field, field_validator
+from pydantic_core import PydanticCustomError
 
 from app.catalog.schemas import Description, Name, ShortText, StorableText, Tags
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST
 from app.recognition.constants import Category
-from app.recognition.js_compat import js_trim
 from app.schemas import ApiModel, StrictApiModel
-from app.search.query import MAX_QUERY_LENGTH, CatalogQuery
+
+MAX_QUERY_LENGTH = 500
 
 
 class SearchRequest(StrictApiModel):
@@ -20,21 +21,15 @@ class SearchRequest(StrictApiModel):
     @field_validator("query")
     @classmethod
     def _check_not_blank(cls, value: str) -> str:
-        # As the frontend's String.prototype.trim() sees it
-        if not js_trim(value):
-            raise ValueError("The query must not be blank")
+        if not value.strip():
+            raise PydanticCustomError("blank", "The query must not be blank")
         return value
 
 
 class SearchResponse(ApiModel):
     item_ids: list[uuid.UUID] = Field(
-        description="The matching items, best first. A query with filters only lists every "
-        "item that passes them, by name."
-    )
-    query: CatalogQuery | None = Field(
-        description="The query that the search applied. A container or similarTo that resolved "
-        "to no item is null in it, with its words in the text. Null when the analysis failed or "
-        "found nothing to set, and the search used the raw query."
+        description="The matching items, best first, at most 10: those with every word of the "
+        "query, and those nearest to it in meaning, fused."
     )
 
 
@@ -61,7 +56,7 @@ class DuplicatesRequest(StrictApiModel):
     @classmethod
     def _check_unique_keys(cls, items: list[UnsavedItem]) -> list[UnsavedItem]:
         if len({item.key for item in items}) < len(items):
-            raise ValueError("Each item needs a key of its own")
+            raise PydanticCustomError("duplicate_key", "Each item needs a key of its own")
         return items
 
 

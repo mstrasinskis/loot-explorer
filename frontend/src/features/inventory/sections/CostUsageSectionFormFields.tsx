@@ -5,11 +5,7 @@ import {
   normalizeAnnualUsageFrequency,
   type AnnualUsageFrequency,
 } from '../../../annualUsageFrequency';
-import {
-  LEGACY_PURCHASE_DATE_INPUT,
-  UNKNOWN_PURCHASE_DATE_VALUE,
-  normalizePurchaseDateInput,
-} from '../../../itemPurchaseDate';
+import { type PurchaseDateInput, UNKNOWN_PURCHASE_DATE_VALUE } from '../../../itemPurchaseDate';
 import { parseDateInputValue, toDateInputValue } from '../../../utils/dateInputUtils';
 import PurchaseDateField from '../PurchaseDateField';
 import AnnualUsageFrequencyField from '../AnnualUsageFrequencyField';
@@ -20,7 +16,7 @@ export type CostUsageDraft = {
   annualUpkeep: string;
   annualUsageFrequency: AnnualUsageFrequency;
   purchaseDate: string;
-  purchaseDateInput: ReturnType<typeof normalizePurchaseDateInput>;
+  purchaseDateInput: PurchaseDateInput;
 };
 
 export const buildCostUsageDraft = (item: Item): CostUsageDraft => {
@@ -30,9 +26,7 @@ export const buildCostUsageDraft = (item: Item): CostUsageDraft => {
     annualUpkeep: item.annualUpkeep.toString(),
     annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
     purchaseDate: isUnknown ? '' : toDateInputValue(item.purchaseDate),
-    purchaseDateInput: isUnknown
-      ? 'unknown'
-      : normalizePurchaseDateInput(item.purchaseDateInput, LEGACY_PURCHASE_DATE_INPUT),
+    purchaseDateInput: isUnknown ? 'unknown' : item.purchaseDateInput,
   };
 };
 
@@ -44,7 +38,7 @@ export const costUsageDraftToUpdates = (
 > => ({
   purchasePrice: parseFloat(draft.purchasePrice) || 0,
   annualUpkeep: normalizeAnnualUpkeep(Number(draft.annualUpkeep)),
-  annualUsageFrequency: normalizeAnnualUsageFrequency(draft.annualUsageFrequency),
+  annualUsageFrequency: draft.annualUsageFrequency,
   purchaseDate:
     draft.purchaseDateInput === 'unknown'
       ? UNKNOWN_PURCHASE_DATE_VALUE
@@ -80,7 +74,7 @@ const CostUsageSectionFormFields: React.FC<CostUsageSectionFormFieldsProps> = ({
         testIdPrefix="item-cost-edit-purchase-date"
       />
       <AnnualUsageFrequencyField
-        value={normalizeAnnualUsageFrequency(draft.annualUsageFrequency)}
+        value={draft.annualUsageFrequency}
         onChange={(annualUsageFrequency) => onChange({ ...draft, annualUsageFrequency })}
         testIdPrefix="item-cost-edit-annual-usage-frequency"
       />

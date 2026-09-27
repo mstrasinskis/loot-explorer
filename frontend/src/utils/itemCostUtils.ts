@@ -14,9 +14,6 @@ const sanitizeFiniteNumber = (value: number, fallback: number): number => {
   return Number.isFinite(value) ? value : fallback;
 };
 
-export const normalizeItemPurchasePrice = (purchasePrice: number): number =>
-  Math.max(0, sanitizeFiniteNumber(purchasePrice, 0));
-
 export const normalizeAnnualUpkeep = (annualUpkeep: unknown): number => {
   if (typeof annualUpkeep !== 'number') {
     return 0;

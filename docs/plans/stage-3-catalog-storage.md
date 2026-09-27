@@ -64,6 +64,7 @@ The frontend needs no new packages. Async tests use the pytest plugin that ships
 - **Migrations:**
   - Alembic lives in `backend/migrations/`, with `alembic.ini` in `backend/`. `env.py` builds the URL from `Settings`, so no password ever appears in `alembic.ini`.
   - `uv run alembic upgrade head` applies the migrations. The app never migrates on startup.
+  - *(On 2026-09-27, the migrations of Stages 3 and 4 were squashed into one, `Create the schema`. No database held data yet, and one file now shows the whole schema.)*
   - 3a creates relational tables only. Stage 4 adds the `vector` extension and the embeddings table.
 - **Backups until 3b:** `pg_dump` plus a copy of `PHOTO_DIR`, both taken while the backend is stopped, so that they match. The backend README gives the commands for both, and for restoring into a fresh database.
 - **Tests:**
@@ -189,14 +190,14 @@ Times in the API are Unix milliseconds, as in the frontend today.
 - **`ItemInput`** is `Item` without `id`, `creationTime`, `lastEditedTime` and `thumbnail`. *(The `detected` snapshot of the recognized values, which `Item` carried and `ItemInput` took optionally, was removed on 2026-09-27: nothing read it. The `orientation` went the same day: nothing showed it. So did the seasonal `usageFrequencyInput`: the cost model reads only `annualUsageFrequency`, and the months were editor state. The `isPresent` flag went too: a present is an item with a price of 0. And the `longDescription` was merged into the `description`: one text of 3–5 sentences, which the item page shows in full.)*
   - **Create:** the server sets both times.
   - **Replace:** the server keeps `creationTime` and sets `lastEditedTime`.
-  - **Validation** returns 400 `invalid_request` for unknown fields, wrong types, unknown enum values, NaN or infinite numbers, and strings over the safety limits. It also rejects integers that a JavaScript number cannot hold exactly, and text that Postgres cannot store: NUL characters and unpaired surrogates.
+  - **Validation** returns 400 `invalid_request` for unknown fields, wrong types, unknown enum values, NaN or infinite numbers, and strings over the safety limits. It also rejects integers that a JavaScript number cannot hold exactly, and text that Postgres cannot store: NUL characters and unpaired surrogates. *(Since 2026-09-27, the error's `details` list every problem with the field and the code of the rule it broke, such as `missing`, `string_too_long`, `literal_error` or `nul_character`, one code per rule.)*
     - The models are strict: `true` is not a number, and `"5"` is not a number.
     - `category`, `size` and `compressibility` use the enums that `openapi.json` already publishes for recognition. `color` and `material` stay free strings, as in `db.ts`.
     - The safety limits sit far above what the form produces: 200 characters for `name`, 2,000 for `description`, 100 for `color`, `material` and `storedIn`, and at most 50 tags of 100 characters each.
     - Recognition clips its text to the same limits, so a recognized item always fits them. The item API takes the shared ones from `app/recognition/constants.py`.
-  - **Normalization:** values of the right type go through the ported `normalizeItem()` (3a.6). A negative price becomes 0, `annualUsageFrequency` snaps to an option, and `storedIn` never points to the item itself.
+  - **Normalization:** values of the right type go through the ported `normalizeItem()` (3a.6). A negative price becomes 0, `annualUsageFrequency` snaps to an option, and `storedIn` never points to the item itself. *(Since 2026-09-27, the server validates instead: a negative price, upkeep, weight or dimension, a confidence outside 0–1, a usage frequency that is not one of the options, and a `storedIn` that is not an item ID or is the item's own get 400 `invalid_request`, each problem with a code of its own. The stored values are what the client sent, upkeep unrounded.)*
 - **Errors:** two new codes, `unauthorized` (401) and `not_found` (404). Step 4 first moves the error model out of `app/recognition/` into `app/errors.py`, without changing `openapi.json`.
-- **Adding an item field** now also touches the backend: the ORM model and an Alembic migration, the API schema, the normalizer and its golden cases, and `npm run api:types`. `backend/AGENTS.md` gets that checklist, and the frontend checklist points to it.
+- **Adding an item field** now also touches the backend: the ORM model and an Alembic migration, the API schema, the normalizer and its golden cases *(since 2026-09-27, the field's rules in the API schema instead)*, and `npm run api:types`. `backend/AGENTS.md` gets that checklist, and the frontend checklist points to it.
 
 ### 3a.5 Photos
 
@@ -209,6 +210,8 @@ Times in the API are Unix milliseconds, as in the frontend today.
 - Pillow and file access run in a worker thread, so they never block the event loop.
 
 ### 3a.6 Normalization parity
+
+*(On 2026-09-27, the port, its golden cases and the export script were removed: the server validates the item fields instead of normalizing them (3a.4), and the frontend trusts what the API returns, so neither side normalizes on read. The domain helpers stay only where a form parses its inputs.)*
 
 - The backend normalizes on write with a port of `normalizeItem()` from `frontend/src/itemStore.ts`, and of the domain normalizers it calls.
 - **Golden fixtures,** as in Stage 1:

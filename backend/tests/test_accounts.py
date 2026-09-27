@@ -49,7 +49,7 @@ def now_ms() -> int:
 
 
 def error(code: str, message: str) -> dict[str, object]:
-    return {"error": {"code": code, "message": message}, "usage": None}
+    return {"error": {"code": code, "message": message, "details": None}, "usage": None}
 
 
 def api_operations(app: FastAPI) -> set[tuple[str, str]]:

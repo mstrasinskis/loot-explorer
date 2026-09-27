@@ -3,16 +3,14 @@ from string import Template
 
 from app.recognition.constants import CATEGORY_PROMPT_HINTS, COLORS
 
-# The text started as the TypeScript prompt, quirks included, such as the first category indented
-# by four spaces. tests/fixtures/golden/prompt.txt is its snapshot. A change to the prompt is its
-# own commit: it regenerates the snapshot with
-# `uv run pytest tests/test_recognition_parity.py --update-golden`, and it gets an evaluation run.
+# A change to the prompt is its own commit, and it gets an evaluation run: see
+# docs/plans/stage-2-recognition-eval.md.
 _PROMPT_TEMPLATE = Template(
     """You are a precise object detection assistant for collecting user belongings.
 Safety rules:
 - Only analyze ordinary, non-sensitive photos of personal belongings.
 - If the image contains nudity, sexual content, graphic injury, real people as the primary subject, identity documents, payment cards, passwords, medical records, or other highly sensitive personal information, do not list any items and return {"items":[],"safetyBlock":{"reason":"sensitive_content","message":"This photo includes sensitive content or personal information. Use a photo that only shows belongings."}}.
-- If the photo quality is not enough unreliable for safe inventory recognition, return {"items":[],"safetyBlock":{"reason":"low_confidence","message":"This photo is too unclear to analyze safely. Retake it with the items fully visible."}}.
+- If the photo quality is not good enough for safe inventory recognition, return {"items":[],"safetyBlock":{"reason":"low_confidence","message":"This photo is too unclear to analyze safely. Retake it with the items fully visible."}}.
 - Never identify people and never transcribe sensitive text.
 - For a normal result, return "safetyBlock": null.
 
@@ -27,7 +25,7 @@ For each item, provide exactly:
 - name: A title for the object. Identify the brand or model only if it is clearly visible.
 - description: A description in 3-5 sentences for a user inventory. The first sentence says what the item is, as a list entry would. Then describe what is visible: colors, materials, pattern, shape, parts, text, damage or distinctive design details. End with what the item is typically used for.
 - category: Classify the item into exactly one category key from this list:
-  $categories
+$categories
 - tags: An array of 2-5 lowercase keywords. Do not add color. Avoid synonyms.
 - color: The single lowercase most dominant color of the item. You must choose exactly one from this list: $colors.
 - material: The primary material of the item. You must choose exactly one from this list: ["plastic", "metal", "glass", "wood", "ceramic", "paper", "rubber", "leather", "cotton", "wool", "canvas", "synthetic", "mixed"]. If it does not clearly fit any, output "mixed".

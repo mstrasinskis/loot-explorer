@@ -20,12 +20,11 @@ from app.accounts.tokens import REDACT_TOKENS
 from app.catalog.router import router as catalog_router
 from app.config import Settings, get_settings
 from app.db import create_engine
-from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse
+from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse, FieldError
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.recognition.router import router as recognition_router
 from app.responses import AsciiJSONResponse
 from app.schemas import Usage
-from app.search.query import QueryAnalyzer
 from app.search.router import router as search_router
 from app.usage.router import router as usage_router
 
@@ -45,10 +44,16 @@ def health() -> HealthResponse:
 
 
 def error_response(
-    request: Request, code: ErrorCode, message: str, usage: Usage | None = None
+    request: Request,
+    code: ErrorCode,
+    message: str,
+    usage: Usage | None = None,
+    details: list[FieldError] | None = None,
 ) -> Response:
     request.state.log_fields["error_code"] = code
-    body = ErrorResponse(error=ErrorDetail(code=code, message=message), usage=usage)
+    body = ErrorResponse(
+        error=ErrorDetail(code=code, message=message, details=details), usage=usage
+    )
     status = ERROR_STATUS[code]
     # A 401 must name the scheme that authenticates (RFC 9110).
     headers = {"WWW-Authenticate": "Bearer"} if status == 401 else None
@@ -57,16 +62,23 @@ def error_response(
 
 async def handle_api_error(request: Request, exc: Exception) -> Response:
     assert isinstance(exc, ApiError)
-    return error_response(request, exc.code, exc.message, exc.usage)
+    return error_response(request, exc.code, exc.message, exc.usage, exc.details)
 
 
 async def handle_validation_error(request: Request, exc: Exception) -> Response:
     assert isinstance(exc, RequestValidationError)
-    # Only where and what, never the input, which can be image bytes.
-    problems = "; ".join(
-        f"{'.'.join(str(part) for part in error['loc'])}: {error['msg']}" for error in exc.errors()
-    )
-    return error_response(request, "invalid_request", problems)
+    # Only where and what, never the input, which can be image bytes. The code is the rule
+    # that failed: Pydantic's error type, or the type of the PydanticCustomError of our own rule.
+    details = [
+        FieldError(
+            field=".".join(str(part) for part in error["loc"]),
+            code=error["type"],
+            message=error["msg"],
+        )
+        for error in exc.errors()
+    ]
+    message = "; ".join(f"{detail.field}: {detail.message}" for detail in details)
+    return error_response(request, "invalid_request", message, details=details)
 
 
 async def handle_http_exception(request: Request, exc: Exception) -> Response:
@@ -149,7 +161,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             async with httpx.AsyncClient(timeout=settings.openrouter_timeout_seconds) as client:
                 app.state.http_client = client
                 app.state.embeddings = OpenRouterEmbeddings(client, settings)
-                app.state.query_analyzer = QueryAnalyzer(client, settings)
                 yield
         finally:
             await engine.dispose()

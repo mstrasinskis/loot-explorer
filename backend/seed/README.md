@@ -12,7 +12,7 @@ Synthetic items for a demo account and for the evals of later stages. `uv run py
 ## Rules
 
 - **IDs never change.** They count up from `5eed0000-0000-4000-8000-000000000001`, and the evals name their expected items by them. A new item goes at the end with the next number. A removed item's number is never reused.
-- **Normal form:** every item is already what `normalizeItem()` returns, so the server stores it unchanged. `tests/test_seed_data.py` checks this with the Python port, along with the IDs, the enums, the `storedIn` references and the photos.
+- **Valid input:** every item passes the item API's validation, `ItemInput`, because the seed loads through it. `tests/test_seed_data.py` checks this, along with the IDs, the enums, the `storedIn` references and the photos.
 - **Dates:** `purchaseDate` is noon UTC of the day, so the day stays the same in nearly every time zone. An unknown date is `-1`, as everywhere else.
 - **Values** look like recognition output:
   - the enums of `app/recognition/constants.py`

@@ -39,4 +39,4 @@ To call a backend on another origin, copy `.env.example` to `.env` and set `VITE
 
 Items can be marked with `isContainer: true` when they represent a real storage place, such as a box, shelf, drawer, bag or case. Other items can then store the container item's UUID in `storedIn`, which keeps the relationship stable even when the container is renamed.
 
-New items default to `storedIn: ""` and `isContainer: false`. Older stored items that do not have these fields are normalized to those defaults when read.
+New items default to `storedIn: ""` and `isContainer: false`. The API requires both fields, and rejects a `storedIn` that is not an item ID or is the item's own.

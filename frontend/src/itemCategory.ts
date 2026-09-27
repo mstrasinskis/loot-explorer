@@ -131,15 +131,6 @@ export const ITEM_CATEGORIES = [
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number]['key'];
 export type ItemCategoryIconName = (typeof ITEM_CATEGORIES)[number]['icon'];
 
-export const DEFAULT_ITEM_CATEGORY: ItemCategory = 'other';
-
-export const normalizeItemCategory = (value: unknown): ItemCategory => {
-  if (typeof value === 'string' && ITEM_CATEGORIES.some((c) => c.key === value)) {
-    return value as ItemCategory;
-  }
-  return DEFAULT_ITEM_CATEGORY;
-};
-
 export const getItemCategoryDetails = (key: ItemCategory) =>
   ITEM_CATEGORIES.find((c) => c.key === key) as (typeof ITEM_CATEGORIES)[number];
 

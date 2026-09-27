@@ -1,11 +1,8 @@
-"""The OpenRouter call behind POST /api/recognize.
-
-A port of the TypeScript analyzeImage(). The error codes replace its user-facing messages, and
-the golden service cases pin the mapping.
-"""
+"""The OpenRouter call behind POST /api/recognize."""
 
 import asyncio
 import base64
+import json
 import math
 import re
 
@@ -13,7 +10,7 @@ import httpx
 
 from app.config import Settings
 from app.errors import ApiError
-from app.recognition.js_compat import JsonParseError, js_number, js_round, js_trim, parse_json
+from app.llm.openrouter import APP_TITLE, round_cents, upstream_error_message
 from app.recognition.model_catalog import supports_temperature
 from app.recognition.output_schema import OUTPUT_SCHEMA
 from app.recognition.prompt import build_recognition_prompt
@@ -22,35 +19,19 @@ from app.recognition.validation import InvalidModelOutputError, parse_recognitio
 from app.schemas import Usage
 
 OUTPUT_SCHEMA_NAME = "inventory_photo_analysis"
-# The header the TypeScript SDK sent for its appTitle option.
-APP_TITLE = "Saccus"
 
 _FENCES = re.compile(r"```json|```")
-_MAX_UPSTREAM_MESSAGE_LENGTH = 300
-
-
-def round_cents(usd: float) -> float:
-    """roundCents(): dollars to cents, rounded to six decimals."""
-    return js_round(usd * 100 * 1_000_000) / 1_000_000
-
-
-def _decode_body(response: httpx.Response) -> object:
-    # Like fetch(): UTF-8 whatever the declared charset, without a BOM, bad bytes replaced.
-    return parse_json(response.content.decode("utf-8-sig", errors="replace"))
 
 
 def _token_count(value: object) -> int:
-    number = js_number(value)
-    return int(number) if number is not None and number.is_integer() and number >= 0 else 0
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
 
 
 def _cost_cents(value: object) -> float:
-    cost = js_number(value)
-    # TypeScript counted a missing or null cost as zero.
-    if cost is None:
+    # A missing or null cost counts as zero.
+    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
         return 0.0
-    cents = round_cents(cost)
-    return cents if math.isfinite(cents) else 0.0
+    return round_cents(value)
 
 
 def _read_usage(value: object, model: str) -> Usage | None:
@@ -66,7 +47,7 @@ def _read_usage(value: object, model: str) -> Usage | None:
 
 
 def _response_text(content: object) -> str:
-    """getResponseText(): a string as is, or the text parts joined."""
+    """The message's text: a string as is, or its text parts joined."""
     if isinstance(content, str):
         return content
     if not isinstance(content, list):
@@ -76,20 +57,6 @@ def _response_text(content: object) -> str:
         for part in content
         if isinstance(part, dict) and isinstance(part.get("text"), str)
     )
-
-
-def upstream_error_message(response: httpx.Response, api_key: str) -> str:
-    message = f"OpenRouter returned HTTP {response.status_code}"
-    try:
-        payload = _decode_body(response)
-    except JsonParseError:
-        return f"{message}."
-    error = payload.get("error") if isinstance(payload, dict) else None
-    detail = error.get("message") if isinstance(error, dict) else None
-    if not isinstance(detail, str) or not detail:
-        return f"{message}."
-    detail = detail.replace(api_key, "<api key>")[:_MAX_UPSTREAM_MESSAGE_LENGTH]
-    return f"{message}: {detail}"
 
 
 def build_request_body(model: str, data_url: str) -> dict[str, object]:
@@ -162,8 +129,8 @@ async def recognize_image(
     if not response.is_success:
         raise ApiError("provider_error", upstream_error_message(response, api_key))
     try:
-        payload = _decode_body(response)
-    except JsonParseError as error:
+        payload = response.json()
+    except ValueError as error:
         raise ApiError("provider_error", "OpenRouter returned unreadable JSON.") from error
     if not isinstance(payload, dict):
         raise ApiError("provider_error", "OpenRouter returned an unexpected response.")
@@ -192,12 +159,12 @@ async def recognize_image(
     text = _response_text(message.get("content"))
     # Never log the output itself.
     log["output_chars"] = len(text)
-    json_text = js_trim(_FENCES.sub("", text))
+    json_text = _FENCES.sub("", text).strip()
     if not json_text:
         raise ApiError("invalid_model_output", "The model returned no output.", usage)
     try:
-        output = parse_recognition_response(parse_json(json_text))
-    except JsonParseError as error:
+        output = parse_recognition_response(json.loads(json_text))
+    except json.JSONDecodeError as error:
         raise ApiError(
             "invalid_model_output", "The model output is not valid JSON.", usage
         ) from error

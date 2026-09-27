@@ -1,7 +1,6 @@
 import { apiRequest } from './client';
 import type { components } from './schema.gen';
 
-export type CatalogQuery = components['schemas']['CatalogQuery'];
 export type SearchResponse = components['schemas']['SearchResponse'];
 export type UnsavedItem = components['schemas']['UnsavedItem'];
 type DuplicatesResponse = components['schemas']['DuplicatesResponse'];
@@ -9,7 +8,7 @@ type DuplicatesResponse = components['schemas']['DuplicatesResponse'];
 // The limit of `SearchRequest.query` in the contract.
 export const MAX_SEARCH_QUERY_LENGTH = 500;
 
-/** Search the catalog. Each search makes two billed model calls. */
+/** Search the catalog. Each search makes one billed model call, the query's embedding. */
 export const searchItems = (query: string): Promise<SearchResponse> =>
   apiRequest<SearchResponse>('/api/search', { method: 'POST', json: { query } });
 

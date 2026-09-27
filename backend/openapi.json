@@ -50,120 +50,6 @@
         "title": "Body_save_photo",
         "type": "object"
       },
-      "CatalogQuery": {
-        "additionalProperties": false,
-        "description": "What a catalog search looks for. The categories, colors and container filter the items:\neach list matches any of its values, and each filter that is set must match. The names,\nsimilarTo and text rank the items that pass. An empty list or null means that the query does\nnot say.",
-        "properties": {
-          "categories": {
-            "description": "The categories of the items that the query asks for, such as clothing for trousers. The keys, with their labels: accessories (Accessories), bags (Bags & Luggage), cable (Cables & Power), care (Health & Beauty), cleaning (Utility & Cleaning), clothing (Clothing), electronics (Electronics), footwear (Footwear), furniture (Furniture), hobbies (Hobbies, Toys & Collectibles), home (Home), kitchen (Kitchen), mobility (Mobility & Protective Gear), paper (Books, Media & Paper), pets (Pets), sports (Sports & Outdoors), storage (Containers & Storage), textiles (Linens & Textiles), tools (Tools & Hardware), other (Other)",
-            "items": {
-              "enum": [
-                "accessories",
-                "bags",
-                "cable",
-                "care",
-                "cleaning",
-                "clothing",
-                "electronics",
-                "footwear",
-                "furniture",
-                "hobbies",
-                "home",
-                "kitchen",
-                "mobility",
-                "paper",
-                "pets",
-                "sports",
-                "storage",
-                "textiles",
-                "tools",
-                "other"
-              ],
-              "type": "string"
-            },
-            "title": "Categories",
-            "type": "array"
-          },
-          "colors": {
-            "description": "The colors of the items that the query asks for. Not the color of the container or of the item in similarTo.",
-            "items": {
-              "enum": [
-                "red",
-                "orange",
-                "yellow",
-                "green",
-                "blue",
-                "purple",
-                "pink",
-                "brown",
-                "navy",
-                "olive",
-                "maroon",
-                "black",
-                "white",
-                "gray",
-                "beige",
-                "silver",
-                "gold",
-                "rose gold",
-                "transparent",
-                "black and white",
-                "multicolor"
-              ],
-              "type": "string"
-            },
-            "title": "Colors",
-            "type": "array"
-          },
-          "container": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The name of the container whose contents the query asks for, as in \"What is in my toolbox?\". A color that describes the container belongs to its name, as in \"blue storage box\".",
-            "title": "Container"
-          },
-          "names": {
-            "description": "Item names, brands or models that the query mentions, as written, such as \"Kindle\" in \"Where is my Kindle?\". Not kinds of things, such as \"shoes\".",
-            "items": {
-              "type": "string"
-            },
-            "title": "Names",
-            "type": "array"
-          },
-          "similarTo": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The name of the item that the query asks for things like, as in \"something like my denim jacket\"",
-            "title": "Similarto"
-          },
-          "text": {
-            "description": "What the query describes, without the words of the other fields and without filler such as \"where is\", such as \"keep me dry in the rain\". Empty when the other fields hold everything.",
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "names",
-          "categories",
-          "colors",
-          "container",
-          "similarTo",
-          "text"
-        ],
-        "title": "CatalogQuery",
-        "type": "object"
-      },
       "CreateAccountResponse": {
         "properties": {
           "createdAt": {
@@ -339,14 +225,17 @@
         "additionalProperties": false,
         "properties": {
           "depth": {
+            "minimum": 0.0,
             "title": "Depth",
             "type": "number"
           },
           "height": {
+            "minimum": 0.0,
             "title": "Height",
             "type": "number"
           },
           "width": {
+            "minimum": 0.0,
             "title": "Width",
             "type": "number"
           }
@@ -440,6 +329,21 @@
             "title": "Code",
             "type": "string"
           },
+          "details": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FieldError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The problems of a failed validation, with `invalid_request`. Null otherwise.",
+            "title": "Details"
+          },
           "message": {
             "description": "For developers. The frontend picks the user-facing text by code.",
             "title": "Message",
@@ -477,6 +381,33 @@
         "title": "ErrorResponse",
         "type": "object"
       },
+      "FieldError": {
+        "description": "One problem of a failed validation.",
+        "properties": {
+          "code": {
+            "description": "The rule that failed, one code per rule: Pydantic's error type, such as `missing`, `too_long` or `literal_error`, or the app's own, such as `nul_character`",
+            "title": "Code",
+            "type": "string"
+          },
+          "field": {
+            "description": "Where in the request, such as `body.name`, `body.tags.3` or `path.item_id`",
+            "title": "Field",
+            "type": "string"
+          },
+          "message": {
+            "description": "For developers",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "code",
+          "message"
+        ],
+        "title": "FieldError",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -496,12 +427,13 @@
         "description": "A saved item.",
         "properties": {
           "annualUpkeep": {
-            "description": "US dollars a year, rounded to a whole number",
+            "description": "US dollars a year",
+            "minimum": 0.0,
             "title": "Annualupkeep",
             "type": "number"
           },
           "annualUsageFrequency": {
-            "description": "Days between uses, snapped to one of the frontend's options. 0 means never.",
+            "description": "Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.",
             "title": "Annualusagefrequency",
             "type": "number"
           },
@@ -587,7 +519,8 @@
             "type": "string"
           },
           "purchasePrice": {
-            "description": "US dollars. A negative price becomes 0.",
+            "description": "US dollars",
+            "minimum": 0.0,
             "title": "Purchaseprice",
             "type": "number"
           },
@@ -603,8 +536,8 @@
             "type": "string"
           },
           "storedIn": {
-            "description": "The ID of the item that holds this one, or ''",
-            "maxLength": 100,
+            "description": "The ID of the item that holds this one, never the item's own, or ''",
+            "pattern": "^$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "title": "Storedin",
             "type": "string"
           },
@@ -634,6 +567,7 @@
           },
           "weight": {
             "description": "Kilograms",
+            "minimum": 0.0,
             "title": "Weight",
             "type": "number"
           }
@@ -668,12 +602,13 @@
         "description": "An item as a client saves it.",
         "properties": {
           "annualUpkeep": {
-            "description": "US dollars a year, rounded to a whole number",
+            "description": "US dollars a year",
+            "minimum": 0.0,
             "title": "Annualupkeep",
             "type": "number"
           },
           "annualUsageFrequency": {
-            "description": "Days between uses, snapped to one of the frontend's options. 0 means never.",
+            "description": "Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.",
             "title": "Annualusagefrequency",
             "type": "number"
           },
@@ -744,7 +679,8 @@
             "type": "string"
           },
           "purchasePrice": {
-            "description": "US dollars. A negative price becomes 0.",
+            "description": "US dollars",
+            "minimum": 0.0,
             "title": "Purchaseprice",
             "type": "number"
           },
@@ -760,8 +696,8 @@
             "type": "string"
           },
           "storedIn": {
-            "description": "The ID of the item that holds this one, or ''",
-            "maxLength": 100,
+            "description": "The ID of the item that holds this one, never the item's own, or ''",
+            "pattern": "^$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "title": "Storedin",
             "type": "string"
           },
@@ -779,6 +715,7 @@
           },
           "weight": {
             "description": "Kilograms",
+            "minimum": 0.0,
             "title": "Weight",
             "type": "number"
           }
@@ -868,29 +805,17 @@
       "SearchResponse": {
         "properties": {
           "itemIds": {
-            "description": "The matching items, best first. A query with filters only lists every item that passes them, by name.",
+            "description": "The matching items, best first, at most 10: those with every word of the query, and those nearest to it in meaning, fused.",
             "items": {
               "format": "uuid",
               "type": "string"
             },
             "title": "Itemids",
             "type": "array"
-          },
-          "query": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CatalogQuery"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The query that the search applied. A container or similarTo that resolved to no item is null in it, with its words in the text. Null when the analysis failed or found nothing to set, and the search used the raw query."
           }
         },
         "required": [
-          "itemIds",
-          "query"
+          "itemIds"
         ],
         "title": "SearchResponse",
         "type": "object"
@@ -1074,6 +999,8 @@
           },
           "confidence": {
             "description": "From 0 to 1",
+            "maximum": 1.0,
+            "minimum": 0.0,
             "title": "Confidence",
             "type": "number"
           },
@@ -1586,7 +1513,7 @@
         "summary": "Read Item"
       },
       "put": {
-        "description": "Create or replace an item. The server sets the times and normalizes the fields.\n\nA replace keeps the creation time.",
+        "description": "Create or replace an item. The server sets the times.\n\nA replace keeps the creation time.",
         "operationId": "save_item",
         "parameters": [
           {
@@ -2057,7 +1984,7 @@
     },
     "/api/search": {
       "post": {
-        "description": "Search the account's items.\n\nNo provider failure fails a search. Without the analysis, the search uses the raw query, and\nwithout the query's embedding, it skips the vector channel. Each call that the provider\nbilled counts in `GET /api/usage`.",
+        "description": "Search the account's items.\n\nThe query's embedding ranks the items by meaning, beside their words. A failed embedding\nrequest does not fail the search, which then ranks by the words alone. An embedding request\nthat the provider billed counts in `GET /api/usage`.",
         "operationId": "search_items",
         "parameters": [
           {

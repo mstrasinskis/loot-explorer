@@ -1,13 +1,7 @@
-import type { CatalogQuery } from '../../../api/searchApi';
-import { getItemCategoryDetails } from '../../../itemCategory';
 import type { Item } from '../../../itemTypes';
 import { ITEM_SIZES, type ItemSize } from '../../../itemSize';
 import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../../itemPurchaseDate';
-import {
-  calculateCostPerUse,
-  calculateMonthlyOwnershipCost,
-  normalizeAnnualUpkeep,
-} from '../../../utils/itemCostUtils';
+import { calculateCostPerUse, calculateMonthlyOwnershipCost } from '../../../utils/itemCostUtils';
 
 const NAME_SORT_LOCALE_OPTIONS: Intl.CollatorOptions = { sensitivity: 'base' };
 
@@ -62,11 +56,7 @@ export const createMonthlyCostById = (items: Item[]): Map<string, number> => {
     if (item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE) continue;
     result.set(
       item.id,
-      calculateMonthlyOwnershipCost(
-        item.purchasePrice || 0,
-        item.purchaseDate,
-        normalizeAnnualUpkeep(item.annualUpkeep),
-      ),
+      calculateMonthlyOwnershipCost(item.purchasePrice || 0, item.purchaseDate, item.annualUpkeep),
     );
   }
   return result;
@@ -82,7 +72,7 @@ export const createCostPerUseById = (items: Item[]): Map<string, number> => {
       calculateCostPerUse(
         item.purchasePrice || 0,
         item.purchaseDate,
-        normalizeAnnualUpkeep(item.annualUpkeep),
+        item.annualUpkeep,
         item.annualUsageFrequency,
       ),
     );
@@ -175,13 +165,5 @@ export const sortHomeItems = (
   return sorted;
 };
 
-// The number of results, then what the search applied beyond its words, such as
-// "3 results · Clothing · blue".
-export const formatSearchSummary = (resultCount: number, query: CatalogQuery | null): string =>
-  [
-    `${resultCount} ${resultCount === 1 ? 'result' : 'results'}`,
-    ...(query?.categories.map((category) => getItemCategoryDetails(category).label) ?? []),
-    ...(query?.colors ?? []),
-    ...(query?.container ? [`in ${query.container}`] : []),
-    ...(query?.similarTo ? [`like ${query.similarTo}`] : []),
-  ].join(' · ');
+export const formatSearchSummary = (resultCount: number): string =>
+  `${resultCount} ${resultCount === 1 ? 'result' : 'results'}`;

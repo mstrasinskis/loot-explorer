@@ -1,59 +1,20 @@
 import { ApiRequestError, apiRequest, apiRequestBlob } from './api/client';
 import type { components } from './api/schema.gen';
 import type { Item } from './itemTypes';
-import { normalizeAnnualUsageFrequency } from './annualUsageFrequency';
-import { normalizeItemCategory } from './itemCategory';
-import { LEGACY_PURCHASE_DATE_INPUT, normalizePurchaseDateInput } from './itemPurchaseDate';
-import { normalizeAnnualUpkeep, normalizeItemPurchasePrice } from './utils/itemCostUtils';
 import { dataUrlToBlob, fileToDataUrl } from './utils/imageUtils';
-import {
-  NO_STORED_IN_CONTAINER,
-  normalizeIsContainer,
-  normalizeStoredIn,
-} from './itemStorageLocation';
-import { normalizeItemVolumeEstimate } from './itemVolumeEstimate';
 
 const normalizePhoto = (photo: string): string => photo.trim();
-
-const normalizeItem = (item: Item): Item => {
-  const itemWithoutLegacyState = {
-    ...item,
-  } as Item & { isDead?: unknown };
-  delete itemWithoutLegacyState.isDead;
-  const fallbackEditedTime = Number.isFinite(item.creationTime) ? item.creationTime : Date.now();
-  const storedIn = normalizeStoredIn(item.storedIn);
-
-  return {
-    ...itemWithoutLegacyState,
-    lastEditedTime: Number.isFinite(item.lastEditedTime) ? item.lastEditedTime : fallbackEditedTime,
-    purchaseDateInput: normalizePurchaseDateInput(
-      item.purchaseDateInput,
-      LEGACY_PURCHASE_DATE_INPUT,
-    ),
-    purchasePrice: normalizeItemPurchasePrice(item.purchasePrice),
-    annualUpkeep: normalizeAnnualUpkeep(item.annualUpkeep),
-    annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
-    storedIn: storedIn === item.id ? NO_STORED_IN_CONTAINER : storedIn,
-    isContainer: normalizeIsContainer(item.isContainer),
-    category: normalizeItemCategory(item.category),
-    weight: typeof item.weight === 'number' ? item.weight : 0,
-    volumeEstimate: normalizeItemVolumeEstimate(item.volumeEstimate),
-  };
-};
-
-export const normalizeItemForRead = (item: Item): Item => normalizeItem(item);
 
 type ApiItem = components['schemas']['Item'];
 type ApiItemInput = components['schemas']['ItemInput'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
 
-// The API sends null where `Item` leaves a field out.
-const fromApiItem = ({ thumbnail, annualUsageFrequency, ...item }: ApiItem): Item =>
-  normalizeItemForRead({
-    ...item,
-    thumbnail: thumbnail ?? undefined,
-    annualUsageFrequency: normalizeAnnualUsageFrequency(annualUsageFrequency),
-  });
+// The API validates every item it stores, so the app takes its fields as they are. It sends null
+// where `Item` leaves the thumbnail out.
+const fromApiItem = ({ thumbnail, ...item }: ApiItem): Item => ({
+  ...item,
+  thumbnail: thumbnail ?? undefined,
+});
 
 // The API rejects unknown fields, so the input names each field it sends.
 const toItemInput = (item: Item): ApiItemInput => ({

@@ -90,7 +90,7 @@ The author approves these before step 3 of the commit sequence. Steps 1 and 2 ne
   - Ruff: `TID` joins `select`, and `[tool.ruff.lint.flake8-tidy-imports.banned-api]` bans `langgraph`, with a message that points to ADR-0005. Step 3 checks that the rule also catches `from langgraph.graph import StateGraph`.
   - LangSmith: nothing sets its tracing variables, and `Settings` reads `.env` without copying it into the environment.
 - **Modules:**
-  - `app/llm/`: `model_catalog.py`, `chat.py` and `embeddings.py`
+  - `app/llm/`: `model_catalog.py`, `chat.py` and `embeddings.py` *(and, since 2026-09-27, `openrouter.py`: `APP_TITLE`, `round_cents()` and `upstream_error_message()`, which the clients imported from recognition until then)*
   - `app/search/`: `template.py`, `index.py` for the embedding lifecycle, `backfill.py`, `query.py` for `CatalogQuery` and its analysis, `catalog.py` for the search query, `duplicates.py`, `schemas.py` and `router.py`
   - `app/knowledge/`: `chunking.py`, `store.py`, `ingest.py` and `search.py`
   - `backend/knowledge/`: the library
@@ -98,7 +98,7 @@ The author approves these before step 3 of the commit sequence. Steps 1 and 2 ne
 
 ## 4.2 Schema
 
-One migration, in step 5.
+One migration, in step 5. *(Squashed into the initial migration, `Create the schema`, on 2026-09-27, together with the Stage 3 migrations, because no database held data yet.)*
 
 - **Extensions:** `CREATE EXTENSION IF NOT EXISTS` for `vector` and `pg_trgm`. Creating `vector` needs a superuser. The local `saccus` role is the image's superuser, and so is the test container's user. A database without that right needs an administrator to create the extension first.
 
@@ -174,6 +174,8 @@ The foreign key includes the account, so an entry cannot point into another acco
 - **Seed:** `app.seed` embeds the seed items in one request after loading them, and records the usage for the new account. Without an OpenRouter key, or when the request fails, it leaves the embeddings out and says so on stderr, because stdout carries the token. The backfill adds them later. The seed tests mock the request.
 
 ## 4.4 Hybrid catalog search
+
+*(On 2026-09-27, the query analysis left the search, and with it the filters, the name channel, the container and `similarTo`. `search_catalog(session, account_id, query, embedding)` now takes the raw query and runs the full-text and the vector channel over it, fused: the eval's "fused" configuration, which scored a recall@5 of 95% in step 12 against the hybrid search's 93%. The analysis was the slower and costlier of a search's two calls, a wrong filter hid items (Known limits), and the Stage 5 assistant gets `list_catalog`, an exact selection, for the listing queries instead ([Stage 5](stage-5-assistant.md)). `app/search/query.py`, the `pg_trgm` extension and the usage kind `query_analysis` went with it.)*
 
 - **`CatalogQuery`,** in `app/search/query.py`, describes one search:
 
@@ -289,6 +291,7 @@ The foreign key includes the account, so an entry cannot point into another acco
   - `itemIds` come in rank order. `query` is the `CatalogQuery` that the search applied, so that the UI can show the filters. A container or `similarTo` that resolved to nothing is `null` in it, with its words in `text`. `query` itself is `null` when the analysis failed or set nothing.
   - **Why `POST`:** the query stays out of the URL, and so out of uvicorn's access log, which records URLs next to client IPs ([D3](../debt.md#privacy-and-legal-terms-d3)).
   - No provider failure fails a search. A failed analysis falls back to the raw query (4.4), and a failed query embedding drops the vector channel, with `embedding_error` in the request log.
+  - *(Since 2026-09-27, the response is `{ "itemIds": […] }`, without `query`, and the summary shows the count alone. The analysis left the search (4.4), so the query's embedding is a search's one model call, and `analysis_error` is gone from the log line.)*
 - **`POST /api/items/duplicates`:**
   - The body is `{ "items": [{ "key", "name", "description", "category", "tags", "color", "material" }] }`, with 1 to 100 items and the types and limits of `ItemInput`. `key` is the client's ID for an unsaved item, a string of up to 100 characters, and each item needs a key of its own.
   - Each item gets a result, in the request's order, which repeats its key.
@@ -336,7 +339,7 @@ The eval lives in `backend/evals/search/`, next to the Stage 2 eval.
   - A failed call writes nothing for its photo, and a run starts only when each photo that a pair names has its capture.
   - The round ran on 2026-09-25 with `google/gemini-3.5-flash-lite`, for $0.051. It found 37 items on `demo-clothing-01` and 30 on `demo-many-stuff-01`, and each item matched a different golden label with an IoU of at least 0.72. Each of the 29 pairs therefore has its captured item, and the other 38 items have no duplicate in the seed.
 - **Configurations:**
-  - Catalog: full text only, vector only, both fused without the analysis, and the whole hybrid search.
+  - Catalog: full text only, vector only, both fused without the analysis, and the whole hybrid search. *(Since 2026-09-27, without the hybrid configuration: the fused search is the app's, and the eval searches each query three ways.)*
   - Knowledge base: full text only, vector only and the store's hybrid search, at each chunk setting.
   - Duplicates: thresholds from 0.50 to 0.95, in steps of 0.05.
 - **Metrics:**
@@ -473,6 +476,7 @@ The author accepted [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md)
 - An ambiguous container or `similarTo` name takes the best name match, without asking. The Stage 5 assistant can ask instead.
 - A wrong filter from the analysis, such as `blue` for a navy item, hides every item that it does not match. In step 12, `sports` for "cycling gear" hid the city bike and the bike helmet, which are `mobility` (4.9).
 - The analysis of a query can differ from one search to the next. In step 14, `clothing` for "warm things for a cold winter day" hid four of its five items, which the eval run had found without a filter.
+- *(On 2026-09-27, the analysis left the search, and with it the container, the name resolution and the filters, so the four limits above are gone. A listing query now gets the fused ranking, which pads its matches with items at any distance, until the Stage 5 `list_catalog` tool (4.4).)*
 - The duplicate pairs are synthetic: one recognition round of two photos, by one model.
 - The knowledge base's full-text channel needs every word of the question, so it matched only 10 of the 22 questions (4.5).
 - The 22 knowledge-base questions tell neither the chunk settings nor the store's two sides apart, because the vector side alone ranks an expected section first for each of them (4.9).

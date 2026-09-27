@@ -29,7 +29,6 @@ const shiftDate = (baseDate: Date, updater: (date: Date) => void): number => {
 };
 
 export const DEFAULT_PURCHASE_DATE_INPUT: PurchaseDateInput = 'unknown';
-export const LEGACY_PURCHASE_DATE_INPUT: PurchaseDateInput = 'date';
 export const DEFAULT_OWNED_FOR_PRESET: OwnedForPreset = '0';
 
 export const OWNED_FOR_PRESET_DEFINITIONS: ReadonlyArray<OwnedForPresetDefinition> = [
@@ -104,17 +103,6 @@ export const OWNED_FOR_PRESET_DEFINITIONS: ReadonlyArray<OwnedForPresetDefinitio
 const OWNED_FOR_PRESET_DEFINITION_BY_VALUE = new Map(
   OWNED_FOR_PRESET_DEFINITIONS.map((definition) => [definition.value, definition]),
 );
-
-export const normalizePurchaseDateInput = (
-  value: unknown,
-  fallback: PurchaseDateInput = LEGACY_PURCHASE_DATE_INPUT,
-): PurchaseDateInput => {
-  if (value === 'unknown' || value === 'owned-for' || value === 'date') {
-    return value;
-  }
-
-  return fallback;
-};
 
 const normalizeNow = (now: number | Date): Date => {
   if (now instanceof Date) {

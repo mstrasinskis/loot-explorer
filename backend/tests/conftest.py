@@ -33,21 +33,6 @@ TEST_API_KEY = "test-openrouter-key"
 TEST_POSTGRES_PASSWORD = "test-postgres-password"
 
 
-def pytest_addoption(parser: pytest.Parser) -> None:
-    parser.addoption(
-        "--update-golden",
-        action="store_true",
-        default=False,
-        help="Rewrite the snapshots in tests/fixtures/golden before comparing against them.",
-    )
-
-
-@pytest.fixture
-def update_golden(request: pytest.FixtureRequest) -> bool:
-    """Whether a snapshot test rewrites its fixture first. Only the recognition snapshots do."""
-    return bool(request.config.getoption("--update-golden"))
-
-
 @pytest.fixture(autouse=True)
 def isolate_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keep variables exported in the developer's shell out of the tests."""

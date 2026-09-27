@@ -1,5 +1,5 @@
-"""POST /api/recognize beyond the golden cases: the upload checks, the errors that canned
-responses cannot show, the response encoding and the request log."""
+"""POST /api/recognize against a mocked OpenRouter: the upload checks, the request it sends, what
+it makes of the model output, every error code, the response encoding and the request log."""
 
 import asyncio
 import base64
@@ -89,7 +89,7 @@ def sent_data_url(route: respx.Route) -> str:
 
 
 def error(code: str, message: str, usage: dict[str, Any] | None = None) -> dict[str, Any]:
-    return {"error": {"code": code, "message": message}, "usage": usage}
+    return {"error": {"code": code, "message": message, "details": None}, "usage": usage}
 
 
 def test_valid_photo_returns_items_and_usage(client: TestClient) -> None:
@@ -205,7 +205,8 @@ def test_invalid_request_is_rejected_before_the_provider_call(
 
     assert response.status_code == 400
     # The message names the field and the problem, never the submitted value.
-    assert response.json() == error("invalid_request", message)
+    assert response.json()["error"]["code"] == "invalid_request"
+    assert response.json()["error"]["message"] == message
     assert "text-instead-of-a-file" not in response.text
 
 

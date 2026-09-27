@@ -97,7 +97,7 @@ const HomeItemList: React.FC = () => {
   return (
     <section data-test-id="home-item-list" data-home-view-mode={resolvedHomeItemViewMode}>
       <div className="mx-auto max-w-6xl space-y-4 px-4 pt-6 md:px-8">
-        {/* It searches on submit, not while typing, because each search makes two model calls. */}
+        {/* It searches on submit, not while typing, because each search makes a billed model call. */}
         <search>
           <form
             data-test-id="item-search-form"
@@ -140,7 +140,7 @@ const HomeItemList: React.FC = () => {
                   )
                 : searchResults && (
                     <span data-test-id="item-search-summary">
-                      {formatSearchSummary(searchResults.length, search.data?.query ?? null)}
+                      {formatSearchSummary(searchResults.length)}
                     </span>
                   )}
             </span>

@@ -29,7 +29,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - pydantic-settings for configuration
 - httpx for outbound HTTP
 - Pillow for decoding photo uploads and making thumbnails
-- **Database:** Postgres 18 with pgvector and pg_trgm, run by Docker Compose from `compose.yaml`. SQLAlchemy 2 async with asyncpg, and Alembic for the migrations.
+- **Database:** Postgres 18 with pgvector, run by Docker Compose from `compose.yaml`. SQLAlchemy 2 async with asyncpg, and Alembic for the migrations.
 - **LangChain,** for search from Stage 4: `langchain-core`, `langchain-openrouter` for the chat model, `langchain-postgres` for the knowledge-base store and `langchain-text-splitters` for chunking. `pgvector` gives SQLAlchemy the `Vector` column type.
   - The `openrouter` SDK under `langchain-openrouter` pins pydantic below 2.13, so pydantic stays on 2.12 until the SDK allows a newer one.
 - **Tests:** pytest, with respx mocking httpx. testcontainers starts a throwaway Postgres, and anyio's plugin runs the async tests.
@@ -40,7 +40,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 
 - `app/main.py`: `create_app()`, the application factory, with CORS, the error handlers, the request log, the routes, and the OpenAPI schema without FastAPI's default 422. uvicorn calls it through `--factory`. There is no module-level app, so imports have no side effects.
 - `app/responses.py`: `AsciiJSONResponse`, JSON with every non-ASCII character escaped.
-- `app/errors.py`: `ApiError`, the error codes with their HTTP statuses, the error body, and `error_responses()`, which documents the codes a route returns in its OpenAPI entry.
+- `app/errors.py`: `ApiError`, the error codes with their HTTP statuses, the error body with `FieldError`, one problem of a failed validation, and `error_responses()`, which documents the codes a route returns in its OpenAPI entry.
 - `app/schemas.py`: `ApiModel`, the base of the API models, with camelCase JSON keys, and `StrictApiModel`, its strict variant for request bodies. Also the shared models `Usage` and `VolumeEstimate`, and `unix_ms()`, because the API's times are Unix milliseconds.
 - `app/dependencies.py`: `require_client_header`, the `X-Requested-With` check, and `current_account` with its `CurrentAccount` annotation, the account whose `Authorization: Bearer` token the request carries. It commits its lookup, so that a route starts with no transaction open. `bearer_token` declares the scheme in `openapi.json`. `usage_recorder`, with its `UsageRecorder` annotation, records what the provider billed for a request of the account. A record that cannot be written adds `usage_record_error` to the request log line, and the request still succeeds.
 - `app/uploads.py`: `ImageUpload`, the multipart parameter of an image, `read_image()`, the checks that every image upload gets, and `detect_image_type()`, which reads an upload's magic bytes.
@@ -52,36 +52,34 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `tokens.py`: making and hashing tokens, and `RedactTokens`, the log filter that `create_app()` adds to the app's and uvicorn's handlers
   - `service.py`: `create_account()` and `find_account()`
   - `schemas.py` and `router.py`: `POST /api/accounts` and `GET /api/accounts/me`
-- `app/recognition/`: photo recognition, ported from the TypeScript code in `frontend/`.
+- `app/recognition/`: photo recognition.
   - `constants.py`: the enums, their defaults and the text limits
   - `prompt.py` and `output_schema.py`: the prompt and the JSON schema that the model gets
   - `validation.py`: `parse_recognition_response()`, which checks and normalizes the model output and drops bad items
-  - `js_compat.py`: JavaScript's whitespace, numbers, `Math.round()` and `JSON.parse()`, which parity needs
   - `model_catalog.py`: the known models, and whether each accepts `temperature`. `RECOGNITION_MODEL` must be one of them.
   - `schemas.py`: the response models of `POST /api/recognize`
   - `service.py`: `recognize_image()`, the OpenRouter call, with usage and the error mapping
   - `router.py`: `POST /api/recognize`
 - `app/catalog/`: the item catalog, from Stage 3a.
-  - `normalization.py`: `normalize_item()`, ported from `../frontend/src/itemStore.ts` with the domain normalizers it calls
-  - `schemas.py`: `ItemInput` and `Item`, with the text limits and `StorableText`. `Item.thumbnail` turns the stored JPEG into a data URL.
+  - `schemas.py`: `ItemInput` and `Item`, with the text limits, `StorableText` and the rules of the numeric fields, such as the usage frequency options and the `storedIn` pattern. `Item.thumbnail` turns the stored JPEG into a data URL.
   - `photos.py`: thumbnails, and every operation on the photo files in `PHOTO_DIR`
-  - `service.py`: the queries, each filtered by the account. `save_item()` normalizes an item, upserts it, and deletes its embedding entry if it is stale. It returns the text to embed, or None for a current entry. `save_photo()` and `delete_item()` order the file operations around the commit, so a row never names a missing file.
+  - `service.py`: the queries, each filtered by the account. `save_item()` upserts an item and deletes its embedding entry if it is stale. It returns the text to embed, or None for a current entry. `save_photo()` and `delete_item()` order the file operations around the commit, so a row never names a missing file.
   - `router.py`: `GET /api/items`, `GET`, `PUT` and `DELETE` on `/api/items/{id}`, and `GET` and `PUT` on `/api/items/{id}/photo`. From Stage 4, a `PUT` of an item embeds it in a background task, unless its entry is current.
 - `app/usage/`: the usage records, from Stage 3a. Recognition, the item embeddings, search and the duplicate check record each request that the provider billed.
   - `service.py`: `record_usage()` and `summarize_usage()`, each for one account
   - `schemas.py` and `router.py`: `GET /api/usage`
-- `app/llm/`: the model clients for search, from Stage 4.
+- `app/llm/`: the model clients, from Stage 4.
+  - `openrouter.py`: what every OpenRouter call shares: `APP_TITLE`, `round_cents()`, `decode_body()` and `upstream_error_message()`
   - `model_catalog.py`: the known models, each chat model with its lowest reasoning effort and each embedding model with its dimension and its duplicate threshold, with the template version that the threshold was calibrated for. `CHAT_MODEL` and `EMBEDDING_MODEL` must be among them.
-  - `chat.py`: `build_chat_model()`, a `ChatOpenRouter` on an OpenRouter SDK client of our own, and `read_usage()`, which reads what a call billed from the model's reply
+  - `chat.py`: `build_chat_model()`, a `ChatOpenRouter` on an OpenRouter SDK client of our own, and `read_usage()`, which reads what a call billed from the model's reply. The Stage 5 assistant runs on it, and nothing calls it before then.
   - `embeddings.py`: `OpenRouterEmbeddings`, LangChain's `Embeddings` over OpenRouter's `/embeddings` on the app's HTTP client. `embed()` checks the vectors and returns what the request billed. LangChain's `aembed_*` methods drop the usage.
 - `app/search/`: catalog search and the duplicate check, from Stage 4.
   - `template.py`: `render()`, the text that an item's embedding is made from, with its `TEMPLATE_VERSION`, and `text_hash()`
   - `index.py`: the embedding entries. `delete_stale_entry()` serves the save, `embed_item()` is its background task, and `embed_account()` embeds an account for the backfill and the seed. Every writer compares the text hashes under a row lock before its upsert, so an entry never holds a vector of old text.
   - `backfill.py`: the command `uv run python -m app.search.backfill`
-  - `query.py`: `CatalogQuery`, what one search looks for, with the limits that it checks after parsing, and `QueryAnalyzer`, which fills one from the user's query with the chat model. The app builds one analyzer at startup.
-  - `catalog.py`: `search_catalog()`, the search itself: the filters, the container and `similarTo`, the name, full-text and vector channels, and their fusion. `full_text=False` leaves out the full-text channel, for the eval.
+  - `catalog.py`: `search_catalog()`, the search itself: the full-text and vector channels over the raw query, and their fusion. `full_text=False` leaves out the full-text channel, for the eval.
   - `duplicates.py`: `find_duplicates()`, the stored items that unsaved ones may be. It embeds the unsaved items in one request, and `find_candidates()` compares each with the account's entries by cosine similarity. The eval calls `find_candidates()` for the similarities.
-  - `schemas.py` and `router.py`: `POST /api/search` and `POST /api/items/duplicates`. The search runs the analysis and the query's embedding at once, and searches without either when it fails. Both routes record the usage after their queries, because a record that fails leaves the session unusable.
+  - `schemas.py` and `router.py`: `POST /api/search` and `POST /api/items/duplicates`. The search embeds the query, and searches by its words alone when the request fails. Both routes record the usage after their queries, because a record that fails leaves the session unusable.
 - `app/knowledge/`: the knowledge base, from Stage 4, on langchain-postgres's `PGVectorStore`.
   - `chunking.py`: `chunk_library()`, the chunks of the library in `knowledge/`. Each chunk's content starts with its title, section path and tags. `CHUNK_SETTING` is the one that the Stage 4 eval kept, and `CHUNKER_REVISION` changes with the content's format.
   - `store.py`: `open_store()`, the store over `knowledge_chunks` on the app's engine, and `hybrid_search_config()`. Each write of the store commits on a connection of its own.
@@ -94,8 +92,10 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `embeddings_route` mocks the embeddings for `api`, whose saves embed each item, with a vector for each text and no usage. A test can mock other answers. Any request that nothing mocks fails.
   - `client` and `without_accounts()` let requests in without a token and record no usage, for the routes that store nothing else, so their tests need no database.
   - `knowledge_engine` is the engine for the knowledge-base store. It empties `knowledge_chunks` after the test, because the store's commits escape `db_connection`'s rollback.
+- `tests/test_recognize.py`: `POST /api/recognize` against a mocked OpenRouter: the upload checks, the request it sends, what it makes of the model output, every error code, the response encoding and the request log.
+- `tests/test_recognition_validation.py`: `parse_recognition_response()`: what it repairs, what makes an item bad, and the responses it rejects.
 - `tests/test_accounts.py`: accounts, the token check on every route, no transaction open during a model call, and the log filter.
-- `tests/test_items.py`: the item routes, with validation, normalization, and isolation between accounts.
+- `tests/test_items.py`: the item routes, with validation and isolation between accounts.
 - `tests/test_photos.py`: the photo routes, with the files on disk, the upload checks, and failed writes and commits.
 - `tests/test_usage.py`: the records that recognition writes, the totals of `GET /api/usage`, and a record that cannot be written.
 - `tests/test_chat_model.py`: the chat model's request, headers and timeout, that it retries nothing, and its usage.
@@ -104,19 +104,16 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/test_search_template.py`: the embedding text of an item and its hash.
 - `tests/test_search_index.py`: the entries that a save and its background task write, two saves in a race, the usage, and the log line of a failure.
 - `tests/test_search_backfill.py`: the backfill, with stale entries, `--all`, accounts and batches, a failed request, an item saved during its request, and what it prints.
-- `tests/test_search_query.py`: `CatalogQuery`'s schema and limits, and the analysis: its request, its failures and its deadline.
-- `tests/test_search_catalog.py`: the search on the test database: each channel, the fusion, the filters, the container, `similarTo`, and isolation between accounts.
-- `tests/test_search_api.py`: `POST /api/search`: the two model calls at once, the search without each, the usage records, the log line, and the results after an edit and a delete.
+- `tests/test_search_catalog.py`: the search on the test database: each channel, the fusion, the limit of ten, and isolation between accounts.
+- `tests/test_search_api.py`: `POST /api/search`: the query's embedding, the search without it, the usage records, the log line, and the results after an edit and a delete.
 - `tests/test_search_duplicates.py`: `POST /api/items/duplicates`: the candidates and the threshold, isolation between accounts, the embedding request and its failures, the bodies it rejects, and the log line.
 - `tests/test_knowledge_chunking.py`: the chunks of the fixture library, the second split, and the documents that cannot be chunked.
 - `tests/test_knowledge_ingest.py`: the ingestion: what it embeds, adds and deletes, a new setting or model, the libraries it refuses, a failed request, and what it prints.
 - `tests/test_knowledge_search.py`: the knowledge-base search: its results and usage, each question's own full-text query, and the vector channel.
 - `tests/knowledge.py`: the fixture library, `ingest_library()`, and `embed_with_fake_vectors()`, which answers with `DeterministicFakeEmbedding`'s vector for each text.
 - `tests/fixtures/knowledge/`: the fixture library, two short documents.
-- `tests/golden.py`: `load_golden()`, which reads a golden fixture.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/items.py`: `ITEM`, a valid item body, and helpers for the item requests.
-- `tests/fixtures/golden/`: the golden fixtures of the parity tests: the backend's snapshots of the prompt, the output schema and the request body, and the outputs of the TypeScript recognition code and item normalizers. Its README describes the formats and how each file is regenerated. Never edit these files by hand, except for the `backend` annotations that the README describes.
 - `seed/`: the seed catalog, synthetic items and a few photos for a demo account and the evals. Its README holds the format and the rules. Never change an existing item ID, because the evals refer to them. `tests/test_seed_data.py` checks the data.
 - `app/seed.py`: the command `uv run python -m app.seed`. `load_seed()` creates an account, loads the seed into it through the service functions of the item API, and embeds the items. Without a key, or when the request fails, it says so on stderr, and the backfill embeds them later. The token goes only to stdout. `tests/test_seed.py` loads the seed into the test database.
 - `knowledge/`: the knowledge-base library, 15 Markdown documents of advice, each with a `title` and `tags` in its front matter. A model wrote them, and the author approved them before they were committed. A change to the advice needs the author's review too, because wrong care advice can damage belongings.
@@ -139,16 +136,11 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - **Tests:**
   - Build the app with `create_app()` and settings from the `make_settings` fixture. Never construct `Settings` without `_env_file`, because that reads the real `backend/.env`.
   - Tests never reach the network. Mock every outbound request with respx, and use the dummy key from `conftest.py`.
-- **Recognition parity:** the port keeps the TypeScript behavior, quirks included, and `tests/test_recognition_parity.py` pins it. The deliberate changes so far: validation drops a bad item instead of failing the whole response, the item orientation is gone, and the long description was merged into the description.
-  - Never fix a quirk in passing. A deliberate change is its own commit. It regenerates the snapshots of the prompt, the output schema and the request body with `uv run pytest tests/test_recognition_parity.py --update-golden`, and it lists the validation and service cases it changes in the test, because those two files are never edited.
-  - On model output, use the `js_compat.py` helpers instead of `str.strip()`, `\s` or `json.loads()`.
-- **Normalization parity:** `app/catalog/normalization.py` returns what the TypeScript normalizers return, and `tests/test_normalization_parity.py` pins it to `normalization_cases.json`.
-  - Unlike the recognition fixtures, this file is regenerated, because the frontend keeps normalizing on read. Run `node scripts/exportNormalizationGolden.mjs` in `../frontend/`.
-  - A change to a normalizer on either side updates the other side and the fixture in the same commit.
-  - Use the `js_compat.py` helpers instead of `str.strip()`, `round()`, or a number check that accepts `bool`.
+- **Recognition output:** `parse_recognition_response()` repairs what it can and drops only an unusable item, and `tests/test_recognition_validation.py` states the rules. A change to the prompt or the output schema is its own commit, and it gets an evaluation run, as `docs/plans/stage-2-recognition-eval.md` describes.
+- **Item validation:** the item API rejects an invalid value instead of normalizing it, with a `FieldError` per problem. A rule of its own, such as the usage frequency options or `stored_in_self`, has a code of its own. The frontend trusts what the API returns and normalizes nothing on read.
 - **API contract:** after changing a route or an API model, run `uv run python -m app.openapi_export` and commit `openapi.json` with the change. `tests/test_openapi.py` fails while the file is stale. Then run `npm run api:types` in `../frontend/`, and commit the regenerated types in the same change.
 - **Request bodies:** a JSON body's model extends `StrictApiModel`, and so does every model nested in it, because strictness does not reach nested models. Text that the database stores uses `StorableText`, because Postgres cannot store NUL characters or unpaired surrogates.
-- **Errors:** raise `ApiError` with a code from `ErrorCode` in `app/errors.py`, so the response has the `{error: {code, message}, usage}` shape. A new code needs its status in `ERROR_STATUS`. A route lists every code it returns in `error_responses()`. A failed validation returns 400 `invalid_request`, never FastAPI's 422. `message` is for developers and must hold no secret: redact anything that comes from upstream.
+- **Errors:** raise `ApiError` with a code from `ErrorCode` in `app/errors.py`, so the response has the `{error: {code, message, details}, usage}` shape. A new code needs its status in `ERROR_STATUS`. A route lists every code it returns in `error_responses()`. A failed validation returns 400 `invalid_request`, never FastAPI's 422, with a `FieldError` per problem in `details`, whose `code` is the failed rule's: Pydantic's error type, or the type of a `PydanticCustomError`. A validator of our own therefore raises `PydanticCustomError` with a code of its own, never `ValueError`, whose problems would all share `value_error`. `message` is for developers and must hold no secret: redact anything that comes from upstream.
 - **Logging:** add fields to the request log line through `request.state.log_fields`. Never log the API key, the `Authorization` header, an account token or ID, image bytes or base64 data, or the model output. Log the output's length instead. The token filter is the second line of defense, not a reason to log a token.
   - A photo's path holds the account ID, and the server logs the message of an unhandled exception. File operations therefore go through `app/catalog/photos.py`, which raises file errors again without the path.
 - **Database:**
@@ -160,10 +152,9 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - No transaction stays open during a model call, because it keeps a pooled connection busy for the whole call ([ADR-0007](../docs/adr/0007-postgres-pgvector.md)). A query before a model call needs a commit after it.
 - **Adding an item field** follows the checklist in `../frontend/AGENTS.md`, and on this side:
   1. `Item` in `app/models.py`, and a migration
-  2. `ItemFields` in `app/catalog/schemas.py`. The column must have the field's name, because `save_item()` maps the fields to the columns by name.
-  3. `app/catalog/normalization.py`, and the regenerated golden cases
-  4. the items in `seed/items.json`, if the field is required
-  5. `openapi.json`, and the frontend types from `npm run api:types`
+  2. `ItemFields` in `app/catalog/schemas.py`, with the field's rules. The column must have the field's name, because `save_item()` maps the fields to the columns by name.
+  3. the items in `seed/items.json`, if the field is required
+  4. `openapi.json`, and the frontend types from `npm run api:types`
 - **From Stage 4:** search and the assistant use LangChain, with `ChatOpenRouter` as the chat model ([ADR-0005](../docs/adr/0005-langchain-without-langgraph.md)).
   - Never import `langgraph`. LangChain's agents run on it internally, and that is fine. Graphs, interrupts and checkpointers are out of scope. Ruff's `banned-api` rule, TID251, fails on any import of it.
   - Build chat models with `build_chat_model()`, never with `ChatOpenRouter()` alone. The client it builds itself retries server errors for up to an hour, even with `max_retries=0`.

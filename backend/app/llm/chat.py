@@ -12,7 +12,7 @@ from openrouter.utils.logger import NoOpLogger
 from app.config import Settings
 from app.errors import ApiError
 from app.llm.model_catalog import CHAT_MODELS
-from app.recognition.service import APP_TITLE, round_cents
+from app.llm.openrouter import APP_TITLE, round_cents
 from app.schemas import Usage
 
 # ChatOpenRouter's max_retries=0 keeps the SDK's default, which retries server errors and lost

@@ -4,7 +4,6 @@ import type { components } from '../src/api/schema.gen';
 import { makeToken, storeAccountToken } from './utils/account-utils';
 import { makeApiItem } from './utils/item-utils';
 
-type CatalogQuery = components['schemas']['CatalogQuery'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
 type SearchResponse = components['schemas']['SearchResponse'];
@@ -14,14 +13,6 @@ const DENIM_JACKET = makeApiItem('Denim jacket', { category: 'clothing', color: 
 const KINDLE = makeApiItem('Kindle Paperwhite', { category: 'electronics' });
 const RAIN_JACKET = makeApiItem('Rain jacket', { category: 'clothing', color: 'blue' });
 const WOOL_SCARF = makeApiItem('Wool scarf', { category: 'clothing', color: 'red' });
-const NO_FILTERS: CatalogQuery = {
-  names: [],
-  categories: [],
-  colors: [],
-  container: null,
-  similarTo: null,
-  text: '',
-};
 
 test.beforeEach(async ({ page }) => {
   await storeAccountToken(page, TOKEN);
@@ -47,11 +38,10 @@ const searchFor = async (page: Page, query: string): Promise<void> => {
 // The names of the item cards, in their order on the screen
 const cardNames = (page: Page) => page.getByTestId(/^item-name-/);
 
-test('shows the results in rank order with the filters the search applied', async ({ page }) => {
+test('shows the results in rank order', async ({ page }) => {
   const requests = await mockSearch(page, {
     // The second ID is an item deleted since the list loaded.
     itemIds: [RAIN_JACKET.id, randomUUID(), DENIM_JACKET.id],
-    query: { ...NO_FILTERS, categories: ['clothing'], colors: ['blue'], text: 'jacket for rain' },
   });
   await page.goto('/inventory');
   await expect(cardNames(page)).toHaveCount(4);
@@ -60,7 +50,7 @@ test('shows the results in rank order with the filters the search applied', asyn
   await searchFor(page, '  a blue jacket for rain  ');
 
   await expect(cardNames(page)).toHaveText(['Rain jacket', 'Denim jacket']);
-  await expect(page.getByTestId('item-search-summary')).toHaveText('2 results · Clothing · blue');
+  await expect(page.getByTestId('item-search-summary')).toHaveText('2 results');
   await expect(page.getByTestId('item-count-display')).toBeHidden();
   await expect(page).toHaveURL(/\/inventory$/);
   expect(requests).toHaveLength(1);
@@ -77,7 +67,7 @@ test('shows the results in rank order with the filters the search applied', asyn
 });
 
 test('clears the search', async ({ page }) => {
-  await mockSearch(page, { itemIds: [KINDLE.id], query: { ...NO_FILTERS, names: ['Kindle'] } });
+  await mockSearch(page, { itemIds: [KINDLE.id] });
   await page.goto('/inventory');
   await searchFor(page, 'Where is my Kindle?');
   await expect(cardNames(page)).toHaveText(['Kindle Paperwhite']);
@@ -92,10 +82,7 @@ test('clears the search', async ({ page }) => {
 });
 
 test('brings the results back after an item', async ({ page }) => {
-  const requests = await mockSearch(page, {
-    itemIds: [RAIN_JACKET.id, WOOL_SCARF.id],
-    query: { ...NO_FILTERS, similarTo: 'denim jacket' },
-  });
+  const requests = await mockSearch(page, { itemIds: [RAIN_JACKET.id, WOOL_SCARF.id] });
   await page.route(`**/api/items/${RAIN_JACKET.id}`, (route) =>
     route.fulfill({ json: RAIN_JACKET }),
   );
@@ -112,7 +99,7 @@ test('brings the results back after an item', async ({ page }) => {
   await page.getByTestId('item-detail-back-home-link').click();
 
   await expect(cardNames(page)).toHaveText(['Rain jacket', 'Wool scarf']);
-  await expect(page.getByTestId('item-search-summary')).toHaveText('2 results · like denim jacket');
+  await expect(page.getByTestId('item-search-summary')).toHaveText('2 results');
   await expect(page.getByTestId('item-search-input')).toHaveValue('something like my denim jacket');
 
   await page.getByTestId(`item-card-${RAIN_JACKET.id}`).click();
@@ -126,13 +113,13 @@ test('brings the results back after an item', async ({ page }) => {
 });
 
 test('says when nothing matches', async ({ page }) => {
-  await mockSearch(page, { itemIds: [], query: { ...NO_FILTERS, container: 'toolbox' } });
+  await mockSearch(page, { itemIds: [] });
   await page.goto('/inventory');
 
   await searchFor(page, "What's in my toolbox?");
 
   await expect(page.getByTestId('item-search-no-results')).toBeVisible();
-  await expect(page.getByTestId('item-search-summary')).toHaveText('0 results · in toolbox');
+  await expect(page.getByTestId('item-search-summary')).toHaveText('0 results');
   await expect(cardNames(page)).toHaveCount(0);
 });
 
@@ -143,7 +130,7 @@ test('retries a failed search', async ({ page }) => {
       // What the dev proxy sends while the backend is down
       return route.fulfill({ status: 500, contentType: 'text/plain', body: '' });
     }
-    const response: SearchResponse = { itemIds: [KINDLE.id], query: null };
+    const response: SearchResponse = { itemIds: [KINDLE.id] };
     return route.fulfill({ json: response });
   });
   await page.goto('/inventory');

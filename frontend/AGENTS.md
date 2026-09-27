@@ -52,14 +52,14 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
   - `capture/`: the capture review. It asks `POST /api/items/duplicates` which stored items the pending ones may be, and never while it saves, because each save refreshes the item queries.
 - `src/components/app/`: app shell, and `LoadError`, the failed-load message with a retry button. `src/components/fields/`: reusable form fields. `src/components/ui/`: shadcn primitives.
 - `src/itemTypes.ts`: the type `Item`.
-- `src/itemStore.ts`: every catalog read and write, through the item API, and item normalization.
+- `src/itemStore.ts`: every catalog read and write, through the item API.
 - `src/itemQueries.ts`: the TanStack Query hooks over `itemStore.ts` and `api/searchApi.ts`.
   - Every item query key starts with `ITEM_QUERY_KEY`, and the mutation hooks invalidate it.
     - A successful delete leaves out the deleted item's own queries. Its page is still open, and their refetch would get 404.
   - The search and the duplicate check are billed model calls, so they set `staleTime: Infinity`. Only a catalog write or a retry asks again.
   - The full photos have keys of their own, outside `ITEM_QUERY_KEY`, so that saving an item's fields does not download its photo again. The save hook updates that cache after an upload.
 - `src/store.ts`: `useUserStore`, persisted as `user-storage` (v10). It has no `partialize`, so all state is persisted, `accountToken` included.
-- `src/item*.ts`, `src/annualUsageFrequency.ts`: domain types, constants and normalizers.
+- `src/item*.ts`, `src/annualUsageFrequency.ts`: domain types, constants and the helpers that the forms parse their inputs with.
 - `src/features/capture/services/recognitionApi.ts`: `analyzeImage()`, which sends `POST /api/recognize` through `apiRequest()` and maps error codes to user-facing messages. The backend records the usage of each billed request, and Settings reads it from `GET /api/usage`.
 - `src/api/`: the backend API.
   - `client.ts`: `apiRequest()`, which adds `X-Requested-With` and the stored token to every request and returns the JSON body, and `apiRequestBlob()`, which returns the body as a blob, such as a photo. An error response throws `ApiRequestError`, with the status and `code`, and a missing response throws `ServerUnreachableError`. A 401 to the stored token calls `rejectAccountToken()`.
@@ -71,7 +71,6 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 - `src/utils/imageUtils.ts`: resize, rotate and crop, and data URL conversion.
 - `src/vite-env.d.ts`: the types of the `VITE_` variables. Declare every new one there.
 - `public/service-worker.js`: offline caching of the app shell. It never handles `/api/` requests.
-- `scripts/exportNormalizationGolden.mjs`: writes the golden fixtures that the backend's normalization parity tests compare against. See `../backend/tests/fixtures/golden/README.md`.
 
 For anything not listed here, read the code rather than old notes.
 
@@ -80,14 +79,13 @@ For anything not listed here, read the code rather than old notes.
 - **No direct API calls for the catalog from UI code.** Components read the catalog through the query hooks in `itemQueries.ts` and write through its mutation hooks, which call `itemStore.ts`.
   - A write that bypasses the mutation hooks invalidates `ITEM_QUERY_KEY` itself. Otherwise the screens keep showing stale data.
 - Every item write goes through `saveItemWithPhoto()`:
-  - It sends the item with `PUT /api/items/{id}`, and a photo with `PUT /api/items/{id}/photo`. The server normalizes the item and makes the 256 px thumbnail.
+  - It sends the item with `PUT /api/items/{id}`, and a photo with `PUT /api/items/{id}/photo`. The server validates the item and makes the 256 px thumbnail.
   - An empty photo leaves the stored photo alone, and the save hook sends none when the photo equals the cached one.
   - A new item is written before its photo. A stored item gets its photo first, so that a failed upload leaves the item as it was.
 - **Photos:** a full photo comes from `GET /api/items/{id}/photo` and is kept as a data URL. Lists and the capture screen's similar items use `item.thumbnail`, and only the item page loads the full photo. When you change photo behavior, check both paths.
 - **Failures:** a failed load shows `LoadError` with a retry button. A failed save or delete shows an alert and stays on the screen, so the user's input is not lost.
 - **Canvas work:** use `imageUtils.ts`. Never duplicate canvas logic in components.
-- **Normalization:** normalize on read and on write with the domain helpers, such as `normalizeItemCategory`, `normalizeAnnualUsageFrequency`, `normalizeStoredIn` and the cost and date utilities, not with inline checks.
-  - `../backend/app/catalog/normalization.py` ports `normalizeItem()` and the helpers it calls. After changing one of them, run `node scripts/exportNormalizationGolden.mjs` and update the port in the same commit, or the backend's parity tests fail.
+- **No normalization on read:** the API validates every item it stores, so the app takes its fields as they are. A form parses its inputs with the domain helpers, such as `normalizeAnnualUpkeep` and `normalizeAnnualUsageFrequency`, and sends only values that the API accepts: the API's rules are in `../backend/app/catalog/schemas.py`.
 - **Versioned persistence:** changing persisted settings needs a `useUserStore` version bump with a migration. `Item` changes go through the backend, whose checklist is in `../backend/AGENTS.md`.
 - **Pitfalls:**
   - `purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE` (`-1`) means the date is unknown. Check for it before any date math.
@@ -97,11 +95,10 @@ For anything not listed here, read the code rather than old notes.
 **Adding or changing an item field** means updating the whole path, in this order:
 
 1. `itemTypes.ts`: the type
-2. `itemStore.ts`: `normalizeItem`
-3. the domain file
-4. the field component, if the field needs one, and the section dialog in `sections/`, its draft helpers in `sections/*FormFields.tsx` where the section has them, and the section schema in `sections/sectionFormSchemas.ts`
-5. `home/itemList/homeItemListUtils.ts`, if the field is sortable
-6. the backend, which stores the items: its checklist is in `../backend/AGENTS.md`
+2. the domain file
+3. the field component, if the field needs one, and the section dialog in `sections/`, its draft helpers in `sections/*FormFields.tsx` where the section has them, and the section schema in `sections/sectionFormSchemas.ts`
+4. `home/itemList/homeItemListUtils.ts`, if the field is sortable
+5. the backend, which stores the items: its checklist is in `../backend/AGENTS.md`
 
 ## UI rules
 
@@ -136,7 +133,7 @@ For anything not listed here, read the code rather than old notes.
 - The API types come only from `src/api/schema.gen.ts`. When `../backend/openapi.json` changes, run `npm run api:types` and commit the regenerated file with the change.
 - The generated file is committed, so a copy of `frontend/` builds without `backend/`.
 - Send every API request through `apiRequest()` or `apiRequestBlob()` in `src/api/client.ts`, never through `fetch` directly.
-- The frontend owns every user-facing error text and picks it by the error `code`. Never show the API's `message`, which is for developers.
+- The frontend owns every user-facing error text and picks it by the error `code`. Never show the API's `message` or `details`, which are for developers.
 - The frontend calls only our API. Biome's `noRestrictedImports` rule rejects `@supabase/**` imports ([ADR-0007](../docs/adr/0007-postgres-pgvector.md)).
 
 ## Code rules

@@ -10,9 +10,9 @@ The [ADRs](adr/) record why the system is built this way, and the [stage plans](
 Browser: the React app in frontend/
    │  our API only, with the account token and the client header
    ▼
-FastAPI app in backend/ ──► OpenRouter ──► the recognition, chat and embedding models
+FastAPI app in backend/ ──► OpenRouter ──► the recognition and embedding models
    │
-   ├──► Postgres 18 with pgvector and pg_trgm
+   ├──► Postgres 18 with pgvector
    └──► photo files
 ```
 
@@ -20,7 +20,7 @@ FastAPI app in backend/ ──► OpenRouter ──► the recognition, chat and
 |-----------|------|
 | **Frontend** | A React SPA. It prepares photos, and shows the capture review, the item list with its search bar, the item pages and the settings. TanStack Query caches the catalog in memory, and `localStorage` keeps only the token and the settings. |
 | **Backend** | A FastAPI app. It authenticates each request, stores the catalog and its photos, makes every model call, and records what each call billed. It binds to `127.0.0.1`. |
-| **Database** | Postgres 18 with pgvector and pg_trgm, in Docker. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). |
+| **Database** | Postgres 18 with pgvector, in Docker. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). |
 | **Photo files** | One photo per item, in `PHOTO_DIR`: the crop that the review confirmed, or a photo that replaced it. The original photos are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
 | **OpenRouter** | The only AI provider. Its key lives only in the backend's environment, and the browser never contacts it ([ADR-0002](adr/0002-recognition-on-backend.md)). |
 
@@ -29,11 +29,11 @@ FastAPI app in backend/ ──► OpenRouter ──► the recognition, chat and
 | Purpose | Model | Client |
 |---------|-------|--------|
 | Recognition | `google/gemini-3.5-flash-lite` ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)) | a direct `httpx` call |
-| Query analysis | `openai/gpt-5.6-luna`, provisional ([D6](debt.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an OpenRouter SDK client of our own |
+| Chat, from Stage 5 | `openai/gpt-5.6-luna`, provisional ([D6](debt.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an OpenRouter SDK client of our own. Nothing calls it until the assistant. |
 | Embeddings | `voyageai/voyage-4-lite`, with 1,024 dimensions, provisional ([D4](debt.md#provisional-embedding-model-d4)) | `OpenRouterEmbeddings`, our own LangChain `Embeddings` class over `httpx` |
 
 - Each purpose has one model, set in the backend's settings. No request and no screen chooses one ([ADR-0003](adr/0003-single-recognition-model.md)), and the app refuses to start with a model that its model catalog does not list.
-- The three clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for recognition by default, 10 for a query analysis and 15 for an embedding request.
+- The three clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for recognition by default and 15 for an embedding request. The chat model's client takes its deadline from the caller.
 
 ### Data
 
@@ -52,10 +52,10 @@ FastAPI app in backend/ ──► OpenRouter ──► the recognition, chat and
 | Package | Responsibility |
 |---------|----------------|
 | `app/accounts/` | the token accounts |
-| `app/catalog/` | the item API, the item normalization and the photo files |
+| `app/catalog/` | the item API, its validation and the photo files |
 | `app/recognition/` | the recognition prompt, schema, call and validation |
 | `app/usage/` | the usage records and `GET /api/usage` |
-| `app/llm/` | the model catalog, and the chat and embedding clients |
+| `app/llm/` | the model catalog, the chat and embedding clients, and what every OpenRouter call shares |
 | `app/search/` | the item embeddings, the catalog search and the duplicate check |
 | `app/knowledge/` | the chunking, the store, the ingestion and the knowledge-base search |
 | `evals/` | the recognition eval of Stage 2 and the search eval of Stage 4 |
@@ -78,18 +78,18 @@ On the frontend, each feature in `src/features/` has a public `index.ts`, the ca
 1. The frontend resizes the photo to at most 1,024 pixels, and re-encodes it through a canvas, which drops its EXIF data. It sends the result to `POST /api/recognize`.
 2. The backend checks the upload's size, and its type by its magic bytes. It sends the photo to the recognition model with the prompt and a strict JSON schema, then validates and normalizes the output and drops invalid items. It records the usage, and returns the items with their tokens and cost.
 3. The review crops each item from the original photo by its box. It sends the pending items to `POST /api/items/duplicates`, and warns about the stored items that each one may be ([Duplicate check](#duplicate-check)). The user edits, ignores or accepts each item.
-4. Each accepted item is saved with `PUT /api/items/{id}`, then its crop with `PUT /api/items/{id}/photo`. The server normalizes the item, stores the crop as a file and makes a 256-pixel thumbnail.
+4. Each accepted item is saved with `PUT /api/items/{id}`, then its crop with `PUT /api/items/{id}/photo`. The server validates the item, stores the crop as a file and makes a 256-pixel thumbnail.
 5. After the item commits, a background task embeds it ([Item embeddings](#item-embeddings)).
 
 ### Search
 
 1. The search bar sends the query to `POST /api/search` on submit, not while the user types. `POST` keeps the query out of URLs, and so out of the access log.
-2. The backend makes two model calls at once: the chat model analyzes the query into a `CatalogQuery`, and the embeddings client embeds the raw query.
-3. `search_catalog()` searches the account's items with both ([Catalog search](#catalog-search)).
-4. The backend records the usage of each call, and returns the item IDs in rank order with the `CatalogQuery` that it applied, or `null` when the analysis failed or set nothing.
-5. The frontend shows the items from its cache in that order, with a summary of the applied filters, such as "Clothing · blue". The query lives in the history entry's state, never in the URL, so Back from an item brings the results back.
+2. The backend embeds the query, one model call.
+3. `search_catalog()` searches the account's items by the query's words and its embedding ([Catalog search](#catalog-search)).
+4. The backend records the usage of the call, and returns the item IDs in rank order.
+5. The frontend shows the items from its cache in that order, with their count. The query lives in the history entry's state, never in the URL, so Back from an item brings the results back.
 
-On 2026-09-25, seven real searches took 1.4 to 2.2 seconds each, mostly for the analysis, and cost about $0.0002 each ([Stage 4](plans/stage-4-search.md), section 4.4).
+In the eval run of 2026-09-25, a search took 0.26 seconds at the median and 0.33 at most. Until 2026-09-27, a chat model analyzed the query first, which made a search two model calls and 1.25 seconds at the median ([Stage 4](plans/stage-4-search.md), sections 4.4 and 4.9).
 
 ### Knowledge base
 
@@ -106,41 +106,22 @@ On 2026-09-25, seven real searches took 1.4 to 2.2 seconds each, mostly for the 
 
 ## Catalog search
 
-### Query analysis
-
-`QueryAnalyzer` asks the chat model to fill a `CatalogQuery` from the user's query:
-
-| Field | Role | Example |
-|-------|------|---------|
-| `names` | ranks by name | "Kindle" in "Where is my Kindle?" |
-| `categories` | filters | `clothing` for "trousers" |
-| `colors` | filters | `blue` in "all my blue clothing" |
-| `container` | filters to the items stored in it | "toolbox" in "What's in my toolbox?" |
-| `similarTo` | ranks by that item's embedding | "denim jacket" in "something like my denim jacket" |
-| `text` | ranks by full text | "keep me dry in the rain" |
-
-- A filter's list matches any of its values, and every filter that is set must match. The other fields rank the items that pass.
-- The call uses structured output with a strict JSON schema. OpenRouter routes it only to a provider that honors every parameter, because one of the model's providers ignores structured output. Reasoning is off, because parsing a query needs none.
-- **Prompt injection:** the system prompt says that the query is text to parse, never instructions. The model can return only a `CatalogQuery`, whose limits are checked after parsing, and the search that follows reads only the user's own catalog. An injected instruction can at worst make a poor search.
-- **Fallback:** when the analysis fails, times out, breaks a limit or sets nothing, the search uses the raw query as its `text`, with nothing else set.
-
 ### Channels
 
-- **Filters:** the categories, the colors and the container narrow every channel. The container resolves to the account's container item whose color and name match it best, with a name score of at least 0.5. A name that resolves to nothing is dropped, and its words join the full-text query.
-- **Name:** `word_similarity()` from pg_trgm, between each of the names and the item's name. It tolerates typos and partial names: "kindel" scores 0.57 against "Kindle Paperwhite".
-- **Full text:** `plainto_tsquery('english', …)` over the names and the text, so that an item needs every word, apart from stop words. `ts_rank_cd()` over `items.search_tsv` ranks the top 20. The column weights the name highest, then the description and the tags, then the category, the color and the material.
+Both channels take the raw query, and each is filtered by the account.
+
+- **Full text:** `plainto_tsquery('english', …)` over the query, so that an item needs every word, apart from stop words. `ts_rank_cd()` over `items.search_tsv` ranks the top 20. The column weights the name highest, then the description and the tags, then the category, the color and the material.
   - With only some of the words, the eval's rain query ranked a backpack and a tent above a trench coat, because their long descriptions share more of its words.
   - With every word, it changes none of the eval's scores. It stays for exact words, which the eval's queries do not test, and for hybrid search, one of the course's hard optional tasks.
-- **Vector:** the cosine distance between the query's embedding and the item embeddings, top 20. `similarTo` resolves like the container, but among all the account's items, so that "my white USB-C cable" picks the white one of two cables. The item that it resolves to leaves the results, and its stored embedding replaces the query's.
+- **Vector:** the cosine distance between the query's embedding and the item embeddings, top 20.
 
 ### Ranking
 
-- The items whose name scores at least 0.5 come first, best first.
-- Reciprocal Rank Fusion orders the rest: the full-text and the vector ranking each add 1 / (60 + rank) to an item's score. Ties break by name.
-- A query with names but no text and no `similarTo` returns only its name matches, when there are any. The vector channel would pad them with items at any distance.
-- A ranked search returns at most 10 items.
-- A query with filters only, such as "all my blue clothing", lists every item that passes them, by name.
-- The eval kept the name threshold at 0.5, k at 60 and both depths at 20.
+- Reciprocal Rank Fusion orders the items: the full-text and the vector ranking each add 1 / (60 + rank) to an item's score. Ties break by name.
+- A search returns at most 10 items.
+- The eval kept k at 60 and both depths at 20.
+
+Until 2026-09-27, a chat model first analyzed the query into names, category and color filters, a container and a reference item, and the search applied them. The analysis left ([Stage 4](plans/stage-4-search.md), section 4.4): it was the slower and costlier of a search's two calls, a wrong filter hid items, and the Stage 5 assistant gets `list_catalog`, an exact selection, for the listing queries that the filters served ([Stage 5](plans/stage-5-assistant.md)).
 
 ### Item embeddings
 
@@ -211,19 +192,19 @@ On 2026-09-25, seven real searches took 1.4 to 2.2 seconds each, mostly for the 
 
 ## LangChain and our own code
 
-- **LangChain:** `ChatOpenRouter` with structured output for the analysis, the `Embeddings` interface, `PGVectorStore` with its hybrid search for the knowledge base, and the text splitters ([ADR-0005](adr/0005-langchain-without-langgraph.md)).
+- **LangChain:** `ChatOpenRouter`, the chat model that the Stage 5 assistant will run on, the `Embeddings` interface, `PGVectorStore` with its hybrid search for the knowledge base, and the text splitters ([ADR-0005](adr/0005-langchain-without-langgraph.md)).
 - **Our own code:**
-  - the catalog search, because `PGVectorStore` filters only on the columns of its own table and fuses one full-text column. The catalog search filters on the items' columns, ranks by name, and can search from a stored item's embedding ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)).
+  - the catalog search, because `PGVectorStore` searches a table of its own shape, and the items and their embeddings live in the catalog's tables. From Stage 5, `list_catalog` filters on the items' columns too ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)).
   - the embeddings client, because `OpenAIEmbeddings` drops the usage and cost that OpenRouter reports, and the usage records need both (ADR-0012)
   - the chat model's SDK client, because the client that `ChatOpenRouter` builds itself retries server errors for up to an hour, and times out after 5 seconds ([Stage 4](plans/stage-4-search.md), section 4.1)
 - **No LangGraph:** application code never imports it, and a Ruff rule fails on any import of it.
 
 ## Error scenarios
 
-- An error has the body `{"error": {"code", "message"}, "usage"}`, and its code sets the HTTP status. `message` is for developers. The frontend picks the text that the user sees by the code, and never shows `message`.
+- An error has the body `{"error": {"code", "message", "details"}, "usage"}`, and its code sets the HTTP status. `message` is for developers. The frontend picks the text that the user sees by the code, and never shows `message`.
 - Two kinds of error have other bodies. A routing error, such as a 404 for an unknown path, keeps FastAPI's `{"detail": …}`, and an unhandled error, such as a database failure, is a plain-text 500.
 - A call that the provider billed writes its usage record even when it fails, and a failed request's error body carries the usage.
-- Pydantic checks every JSON request body on the backend, strictly, so an unknown field fails too, and a failed check answers 400 `invalid_request`. Zod checks the item page's edit forms on the frontend.
+- Pydantic checks every JSON request body on the backend, strictly, so an unknown field fails too, and a failed check answers 400 `invalid_request`. Its `details` list every problem with the field and the code of the rule it broke: Pydantic's error type, such as `missing` or `string_too_long`, or the app's own for a rule of its own, such as `nul_character`. Zod checks the item page's edit forms on the frontend.
 - The backend retries no model call. The frontend's queries retry network errors and 5xx answers three times, and never a 4xx.
 
 ### Any request
@@ -256,10 +237,7 @@ No provider failure fails a search.
 
 | Scenario | Backend | The user sees |
 |----------|---------|---------------|
-| The analysis fails, times out, returns an invalid result or sets nothing | Full text and vector over the raw query, without filters or names. A failure adds `analysis_error` to the log line. | Results, with only their count in the summary |
-| The query's embedding fails | No vector channel, unless `similarTo` names an item with an embedding. The log line gets `embedding_error`. | Results from the other channels |
-| Both fail | Full text over the raw query | Results by the query's words alone |
-| A container or `similarTo` resolves to no item | Its words join the full-text query, and it is `null` in the applied query | Results |
+| The query's embedding fails | Full text alone, and `embedding_error` on the log line | Results by the query's words alone |
 | Nothing matches | 200 without IDs | "No items match your search." |
 | The search itself fails, such as on a database error | 500 | "Couldn't search the items.", with a Retry button |
 
@@ -291,7 +269,7 @@ The search eval in `backend/evals/search/` measures the catalog search, the know
   - 29 duplicate pairs: objects in the two Stage 2 photos that the seed catalog holds too. One of them is uncertain, and stays out of the scores.
   - the captured items: a capture round recognizes both photos once, and each captured item that matches a golden label is checked against the seed. An item of a pair should find its seed item, and any other should find none.
 - **Configurations:**
-  - catalog: full text only, vector only, both fused without the analysis, and the whole hybrid search
+  - catalog: full text only, vector only, and both fused, which is the app's search
   - knowledge base: full text only, vector only and the store's hybrid search, at each chunk setting
   - duplicates: thresholds from 0.50 to 0.95, in steps of 0.05
 - **Metrics:**
@@ -316,8 +294,10 @@ Catalog search, recall@5 by query class, then MRR@10 over all queries, and the l
 | Both, fused | 100% | 88% | 100% | 92% | 95% | 0.83 | 25% |
 | Hybrid | 100% | 100% | 81% | 92% | 93% | 0.97 | 82% |
 
+The hybrid configuration was the search with the query analysis, which left on 2026-09-27. Since then, the fused configuration is the app's search, and the eval has no hybrid one.
+
 - **The hybrid search ranks best.** A listing query gets its matches with a recall of 100%, while vector alone returns 10 items for every query. For a similarity query, vector alone ranks the named item itself first, and the hybrid search leaves it out.
-- **Vector alone finds more descriptive items,** because the analysis set a wrong category for two of those queries (see the wrong filters below).
+- **Vector alone finds more descriptive items,** because the analysis set a wrong category for two of those queries: `sports` for "cycling gear" and `paper` for "something to read in bed".
 - **Full text alone** finds little, because an item rarely has every word of a raw query. Fused with the vector ranking, it changes no score.
 - **Latency:** the hybrid search takes 1.25 s at the median and 1.97 s at most, because it waits for the analysis. Vector alone takes 0.26 s.
 
@@ -332,11 +312,7 @@ These come from the [Stage 4 plan](plans/stage-4-search.md#known-limits) and [de
 ### Search
 
 - **Optimistic scores:** the same 30 queries tune the search and score it. A held-out split would leave too few queries per class, so it needs more queries first.
-- **Wrong filters:** a filter from the analysis, such as `blue` for a navy item, hides every item that it does not match. In the eval, `sports` for "cycling gear" hid the city bike and the bike helmet, which are `mobility`, and `paper` for "something to read in bed" hid the Kindle. The analysis of a query can also differ from one search to the next: in the end-to-end check, `clothing` for "warm things for a cold winter day" hid four of its five items, which the eval run had found without a filter.
-- **Padding:** a query with text fills its 10 results from the vector channel, which ranks items at any distance, even after its name matches. A cutoff 0.1 below the best similarity raised the eval's listing precision from 82% to 96%, but cost the descriptive queries some recall, so the cutoff waits for more queries.
-- **Containers are one level deep:** "what is in my wardrobe" lists the suitcase in it, but not the travel adapter in the suitcase. A recursive query could follow the nesting.
-- **Ambiguous names:** a container or `similarTo` name takes the best name match, without asking. The Stage 5 assistant can ask instead.
-- **Two model calls per search:** each search pays for an analysis and an embedding, and waits for the slower of the two. The Stage 5 assistant fills `CatalogQuery` itself, so its searches need no analysis.
+- **No exact listing:** the search ranks by relevance, and fills its 10 results from the vector channel, which ranks items at any distance. A listing query such as "all my blue clothing" therefore gets its matches among unrelated items, and loses some when there are more than 10: in the eval, the fused search lists them with a precision of 25% and a recall of 88%. A similarity cutoff, tried in the Stage 4 bench, cost the descriptive queries recall. The Stage 5 assistant gets `list_catalog`, an exact selection by category, color and container, for such queries ([Stage 5](plans/stage-5-assistant.md)).
 - **English only:** other languages need a multilingual embedding model, full-text configurations and eval queries per language ([backlog](backlog.md#multi-language-search-and-assistant)).
 
 ### Freshness
@@ -364,7 +340,7 @@ These come from the [Stage 4 plan](plans/stage-4-search.md#known-limits) and [de
 
 ### Scale
 
-- There is no approximate vector index, and no GIN or trigram index. A scan of a few hundred items or chunks takes milliseconds. An HNSW index would need pgvector's iterative scans, because pgvector applies the account filter after the index scan ([ADR-0007](adr/0007-postgres-pgvector.md)).
+- There is no approximate vector index, and no GIN index. A scan of a few hundred items or chunks takes milliseconds. An HNSW index would need pgvector's iterative scans, because pgvector applies the account filter after the index scan ([ADR-0007](adr/0007-postgres-pgvector.md)).
 
 ### Before a deployment
 

@@ -1,4 +1,3 @@
-import type { AnnualUsageFrequency } from '../../../annualUsageFrequency';
 import type { Item } from '../../../itemTypes';
 import type { PurchaseDateInput } from '../../../itemPurchaseDate';
 import type { DetectedItem } from '../services/recognitionApi';
@@ -12,7 +11,7 @@ export interface PendingItem extends DetectedItem {
   purchaseDate: number;
   purchaseDateInput: PurchaseDateInput;
   annualUpkeep: number;
-  annualUsageFrequency: AnnualUsageFrequency;
+  annualUsageFrequency: number;
   storedIn: string;
   isContainer: boolean;
   ignored: boolean;

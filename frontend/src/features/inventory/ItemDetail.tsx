@@ -2,7 +2,7 @@ import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { PencilIcon, PhotoIcon } from '@heroicons/react/24/outline';
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency';
-import { calculateCostPerUse, normalizeAnnualUpkeep } from '../../utils/itemCostUtils';
+import { calculateCostPerUse } from '../../utils/itemCostUtils';
 import { formatItemAge } from '../../utils/itemAgeUtils';
 import ItemCategoryChip from './ItemCategoryChip';
 import ItemColorChip from './ItemColorChip';
@@ -157,7 +157,7 @@ const ItemDetail: React.FC = () => {
     );
   }
 
-  const annualUpkeep = normalizeAnnualUpkeep(item.annualUpkeep);
+  const annualUpkeep = item.annualUpkeep;
   const costPerUse = calculateCostPerUse(
     item.purchasePrice || 0,
     item.purchaseDate,

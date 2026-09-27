@@ -2,7 +2,6 @@ import React from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { Item } from '../../../itemTypes';
-import { normalizeItemCategory } from '../../../itemCategory';
 import { CATEGORY_SELECT_OPTIONS_WITH_ICONS } from '../ItemCategoryChip';
 import { useSaveItemWithPhoto } from '../../../itemQueries';
 import { useAppDialog } from '../../../hooks/useAppDialog';
@@ -21,7 +20,7 @@ import { basicSectionSchema, type BasicSectionFormValues } from './sectionFormSc
 const buildDefaultValues = (item: Item): BasicSectionFormValues => ({
   name: item.name,
   description: item.description ?? '',
-  category: normalizeItemCategory(item.category),
+  category: item.category,
 });
 
 type BasicSectionDialogProps = {
