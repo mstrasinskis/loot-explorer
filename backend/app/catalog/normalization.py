@@ -14,10 +14,7 @@ from app.recognition.constants import (
     CATEGORIES,
     COMPRESSIBILITY_VALUES,
     DEFAULT_CATEGORY,
-    DEFAULT_ORIENTATION,
-    ORIENTATIONS,
     Category,
-    Orientation,
 )
 from app.recognition.js_compat import js_number, js_round, js_trim
 
@@ -65,10 +62,6 @@ def _finite_number(value: object) -> float | None:
 
 def normalize_item_category(value: object) -> Category:
     return _option(value, CATEGORIES, DEFAULT_CATEGORY)
-
-
-def normalize_item_orientation(value: object) -> Orientation:
-    return _option(value, ORIENTATIONS, DEFAULT_ORIENTATION)
 
 
 def normalize_purchase_date_input(value: object) -> PurchaseDateInput:
@@ -193,5 +186,4 @@ def normalize_item(item: JsonObject, now_ms: float) -> JsonObject:
         "category": normalize_item_category(item.get("category")),
         "weight": weight if weight is not None else 0.0,
         "volumeEstimate": normalize_item_volume_estimate(item.get("volumeEstimate")),
-        "orientation": normalize_item_orientation(item.get("orientation")),
     }

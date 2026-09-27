@@ -1,4 +1,11 @@
-"""The ported recognition code against the outputs of the TypeScript implementation."""
+"""The recognition code against its golden fixtures.
+
+The prompt, the output schema and the request body are snapshots of this code. A deliberate
+change to one of them regenerates its snapshot in the same commit, with
+`uv run pytest tests/test_recognition_parity.py --update-golden`, so the diff shows the change.
+The validation and service cases are the outputs of the TypeScript implementation and stay as
+they are: the lists below hold what deliberate changes altered.
+"""
 
 import base64
 import json
@@ -24,7 +31,7 @@ from app.recognition.validation import (
     parse_recognition_response,
 )
 from tests.conftest import TEST_API_KEY
-from tests.golden import GOLDEN_DIR, load_golden
+from tests.golden import GOLDEN_DIR, load_golden, save_golden
 from tests.helpers import (
     ITEM_OUTPUT,
     OPENROUTER_URL,
@@ -37,12 +44,26 @@ from tests.helpers import (
 VALIDATION_CASES = load_golden("validation_cases.json")
 SERVICE_CASES = load_golden("service_cases.json")
 
-# Golden cases that deliberate changes altered. The fixtures are never edited, so the new
+# Golden cases that deliberate changes altered. The case files are never edited, so the new
 # expectations live here.
 #
 # Dropping bad items: TypeScript failed the whole response on any invalid item, and limits and
 # unknown enum values made an item invalid. Now only an unusable item is bad, and it is dropped.
 #
+# Removed fields: the fields in REMOVED_FIELDS are gone from the output. The cases still hold
+# them, so the tests take them out of the expected items, and a bad value in one is ignored.
+REMOVED_FIELDS = ("orientation",)
+
+
+def without_removed_fields(item: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in item.items() if key not in REMOVED_FIELDS}
+
+
+def typescript_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The items TypeScript built, without the fields that are gone."""
+    return [without_removed_fields(item) for item in items]
+
+
 # Cases that now pass. Each lists, per input item, the values that the result changes. The other
 # values pass through as the model gave them.
 NOW_VALID: dict[str, list[dict[str, Any]]] = {
@@ -87,15 +108,16 @@ NOW_VALID: dict[str, list[dict[str, Any]]] = {
     "color_checked_before_material": [{"color": "multicolor", "material": "mixed"}],
     "material_invalid": [{"material": "mixed"}],
     "material_missing": [{"material": "mixed"}],
-    "material_checked_before_orientation": [{"material": "mixed", "orientation": "neutral"}],
-    "orientation_invalid": [{"orientation": "neutral"}],
-    "orientation_missing": [{"orientation": "neutral"}],
+    "material_checked_before_orientation": [{"material": "mixed"}],
     "volume_compressibility_invalid": [{"volume_estimate": {"compressibility": "none"}}],
     "volume_compressibility_uppercase": [{"volume_estimate": {"compressibility": "none"}}],
     "volume_compressibility_array": [{"volume_estimate": {"compressibility": "none"}}],
     "volume_compressibility_missing": [{"volume_estimate": {"compressibility": "none"}}],
     "one_invalid_item_fails_all": [{}, {"color": "multicolor"}],
     "safety_block_with_invalid_items": [{"color": "multicolor"}],
+    # A removed field is ignored, whatever its value.
+    "orientation_invalid": [{}],
+    "orientation_missing": [{}],
 }
 # Cases that still fail, with another message. The check that failed first is gone, or it is the
 # confidence check, which now clamps a number to 0-1 and rejects only a value that is not a finite
@@ -118,11 +140,17 @@ UNCHANGED_VALIDATION_CASES = [
 UNCHANGED_SERVICE_CASES = [case for case in SERVICE_CASES if case["name"] not in NOW_SUCCEEDS]
 
 
-def test_prompt_is_byte_identical() -> None:
-    assert build_recognition_prompt().encode() == (GOLDEN_DIR / "prompt.txt").read_bytes()
+def test_prompt_is_the_snapshot(update_golden: bool) -> None:
+    path = GOLDEN_DIR / "prompt.txt"
+    if update_golden:
+        path.write_bytes(build_recognition_prompt().encode())
+
+    assert build_recognition_prompt().encode() == path.read_bytes()
 
 
-def test_output_schema_is_identical_including_key_order() -> None:
+def test_output_schema_is_the_snapshot_including_key_order(update_golden: bool) -> None:
+    if update_golden:
+        save_golden("output_schema.json", OUTPUT_SCHEMA)
     golden = load_golden("output_schema.json")
 
     assert golden == OUTPUT_SCHEMA
@@ -184,7 +212,8 @@ def test_validation_matches_typescript(case: dict[str, Any]) -> None:
         value = case["input"]
 
     if expected["ok"]:
-        assert as_typescript_result(parse_recognition_response(value)) == expected["result"]
+        result = expected["result"] | {"items": typescript_items(expected["result"]["items"])}
+        assert as_typescript_result(parse_recognition_response(value)) == result
     else:
         with pytest.raises(InvalidModelOutputError) as error:
             parse_recognition_response(value)
@@ -216,12 +245,14 @@ def send_recognition(client: TestClient) -> httpx.Request:
     return route.calls.last.request
 
 
-def test_request_body_matches_the_sdk(client: TestClient) -> None:
+def test_request_body_is_the_snapshot(client: TestClient, update_golden: bool) -> None:
     body = json.loads(send_recognition(client).content)
 
     image = body["messages"][0]["content"][1]["image_url"]
     assert image["url"] == f"data:image/png;base64,{base64.b64encode(PNG_BYTES).decode()}"
     image["url"] = "<image data URL>"
+    if update_golden:
+        save_golden("request_body.json", body)
     assert body == load_golden("request_body.json")
     # Strict structured output follows the schema's key order, so it must survive the trip.
     sent_schema = body["response_format"]["json_schema"]["schema"]
@@ -261,12 +292,11 @@ def test_recognize_matches_typescript(client: TestClient, case: dict[str, Any]) 
     assert response.status_code == expected["status"]
 
     if typescript["ok"]:
+        items = typescript_items(typescript["result"]["items"])
         assert set(body) == {"items", "usage"}
-        assert body["items"] == typescript["result"]["items"]
+        assert body["items"] == items
         # Key order too, so the items look exactly like the ones TypeScript built.
-        assert [list(item) for item in body["items"]] == [
-            list(item) for item in typescript["result"]["items"]
-        ]
+        assert [list(item) for item in body["items"]] == [list(item) for item in items]
         if "usage" in expected:
             assert body["usage"] is None
         else:

@@ -345,11 +345,6 @@ export interface components {
             /** Name */
             name: string;
             /**
-             * Orientation
-             * @enum {string}
-             */
-            orientation: "horizontal" | "vertical" | "diagonal-forward" | "diagonal-backward" | "neutral";
-            /**
              * Purchaseprice
              * @description US dollars
              */
@@ -480,11 +475,6 @@ export interface components {
             /** Name */
             name: string;
             /**
-             * Orientation
-             * @enum {string}
-             */
-            orientation: "horizontal" | "vertical" | "diagonal-forward" | "diagonal-backward" | "neutral";
-            /**
              * Purchasedate
              * @description Unix milliseconds, or -1 when unknown
              */
@@ -559,11 +549,6 @@ export interface components {
             material: string;
             /** Name */
             name: string;
-            /**
-             * Orientation
-             * @enum {string}
-             */
-            orientation: "horizontal" | "vertical" | "diagonal-forward" | "diagonal-backward" | "neutral";
             /**
              * Purchasedate
              * @description Unix milliseconds, or -1 when unknown

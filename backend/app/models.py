@@ -67,7 +67,6 @@ class Item(Base):
     color: Mapped[str]
     material: Mapped[str]
     category: Mapped[str]
-    orientation: Mapped[str]
     # -1 means unknown.
     purchase_date: Mapped[int] = mapped_column(BigInteger)
     purchase_date_input: Mapped[str]

@@ -67,7 +67,6 @@ Material = Literal[
     "mixed",
 ]
 Size = Literal["XS", "S", "M", "L", "XL"]
-Orientation = Literal["horizontal", "vertical", "diagonal-forward", "diagonal-backward", "neutral"]
 Compressibility = Literal["high", "medium", "none"]
 SafetyReason = Literal["sensitive_content", "low_confidence", "unsupported_content"]
 
@@ -75,7 +74,6 @@ CATEGORIES: tuple[Category, ...] = get_args(Category)
 COLORS: tuple[Color, ...] = get_args(Color)
 MATERIALS: tuple[Material, ...] = get_args(Material)
 SIZES: tuple[Size, ...] = get_args(Size)
-ORIENTATIONS: tuple[Orientation, ...] = get_args(Orientation)
 COMPRESSIBILITY_VALUES: tuple[Compressibility, ...] = get_args(Compressibility)
 SAFETY_REASONS: tuple[SafetyReason, ...] = get_args(SafetyReason)
 
@@ -84,7 +82,6 @@ DEFAULT_CATEGORY: Category = "other"
 DEFAULT_SIZE: Size = "M"
 DEFAULT_COLOR: Color = "multicolor"
 DEFAULT_MATERIAL: Material = "mixed"
-DEFAULT_ORIENTATION: Orientation = "neutral"
 DEFAULT_COMPRESSIBILITY: Compressibility = "none"
 
 # The label and hint of each category, in CATEGORIES order. They can change without touching

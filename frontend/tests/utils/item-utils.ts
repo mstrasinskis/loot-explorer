@@ -33,7 +33,6 @@ export const makeApiItem = (name: string, fields: Partial<ApiItem> = {}): ApiIte
       compressibility: 'none',
       confidence: 0,
     },
-    orientation: 'neutral',
     thumbnail: null,
     ...fields,
   };

@@ -219,7 +219,6 @@ INVALID_ITEMS: dict[str, dict[str, Any]] = {
     "infinity": ITEM | {"annualUpkeep": math.inf},
     "unknown_category": ITEM | {"category": "toys"},
     "unknown_size": ITEM | {"size": "XXL"},
-    "unknown_orientation": ITEM | {"orientation": "upside-down"},
     "unknown_purchase_date_input": ITEM | {"purchaseDateInput": "soon"},
     "unknown_compressibility": ITEM
     | {"volumeEstimate": ITEM["volumeEstimate"] | {"compressibility": "some"}},

@@ -12,7 +12,6 @@ from app.recognition.constants import (
     COLORS,
     COMPRESSIBILITY_VALUES,
     MATERIALS,
-    ORIENTATIONS,
     SAFETY_REASONS,
     SIZES,
 )
@@ -60,7 +59,6 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                     "size",
                     "purchasePrice",
                     "volume_estimate",
-                    "orientation",
                 ],
                 "properties": {
                     "box_2d": {
@@ -86,7 +84,6 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                     "weight": {"type": "number"},
                     "purchasePrice": {"type": "number"},
                     "volume_estimate": _VOLUME_ESTIMATE_SCHEMA,
-                    "orientation": {"type": "string", "enum": list(ORIENTATIONS)},
                 },
             },
         },

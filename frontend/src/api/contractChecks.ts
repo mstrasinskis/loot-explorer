@@ -3,7 +3,6 @@
 import type { ItemMaterial } from '../features/inventory';
 import type { ItemCategory } from '../itemCategory';
 import type { ItemColor } from '../itemColor';
-import type { ItemOrientation } from '../itemOrientation';
 import type { ItemSize } from '../itemSize';
 import type { VolumeCompressibility } from '../itemVolumeEstimate';
 import type { components } from './schema.gen';
@@ -20,7 +19,6 @@ export type RecognitionEnumChecks = [
   Expect<Equals<ApiDetectedItem['category'], ItemCategory>>,
   Expect<Equals<ApiDetectedItem['color'], ItemColor>>,
   Expect<Equals<ApiDetectedItem['material'], ItemMaterial>>,
-  Expect<Equals<ApiDetectedItem['orientation'], ItemOrientation>>,
   Expect<Equals<ApiDetectedItem['size'], ItemSize>>,
   Expect<Equals<ApiVolumeEstimate['compressibility'], VolumeCompressibility>>,
 ];

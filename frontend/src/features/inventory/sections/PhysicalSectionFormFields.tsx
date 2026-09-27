@@ -1,6 +1,5 @@
 import type { Item } from '../../../itemTypes';
 import { isItemColor } from '../../../itemColor';
-import { normalizeItemOrientation, type ItemOrientation } from '../../../itemOrientation';
 import {
   DEFAULT_ITEM_COLOR,
   ITEM_MATERIALS,
@@ -24,14 +23,13 @@ export type PhysicalDraft = {
   dimensionDepth: string;
   compressibility: VolumeCompressibility | '';
   volumeConfidence: number;
-  orientation: ItemOrientation;
 };
 
 const isItemMaterial = (value: string): value is ItemMaterial =>
   (ITEM_MATERIALS as readonly string[]).includes(value);
 
 export const buildPhysicalDraft = (
-  item: Pick<Item, 'weight' | 'color' | 'material' | 'volumeEstimate' | 'orientation'>,
+  item: Pick<Item, 'weight' | 'color' | 'material' | 'volumeEstimate'>,
 ): PhysicalDraft => {
   const ve = item.volumeEstimate;
   return {
@@ -43,7 +41,6 @@ export const buildPhysicalDraft = (
     dimensionDepth: hasVolumeDimensions(ve) ? ve.dimensionsCm.depth.toString() : '',
     compressibility: hasVolumeDimensions(ve) ? ve.compressibility : '',
     volumeConfidence: hasVolumeDimensions(ve) ? ve.confidence : 0.5,
-    orientation: normalizeItemOrientation(item.orientation),
   };
 };
 
@@ -54,7 +51,6 @@ export const physicalDraftToUpdates = (
   color: ItemColor;
   material: ItemMaterial;
   volumeEstimate: ItemVolumeEstimate;
-  orientation: ItemOrientation;
 } => {
   const width = parseFloat(draft.dimensionWidth);
   const height = parseFloat(draft.dimensionHeight);
@@ -74,6 +70,5 @@ export const physicalDraftToUpdates = (
     color: draft.color,
     material: draft.material,
     volumeEstimate,
-    orientation: normalizeItemOrientation(draft.orientation),
   };
 };

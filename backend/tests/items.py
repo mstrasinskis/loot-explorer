@@ -33,7 +33,6 @@ ITEM: dict[str, Any] = {
         "compressibility": "high",
         "confidence": 0.7,
     },
-    "orientation": "vertical",
 }
 
 

@@ -291,17 +291,6 @@
             "title": "Name",
             "type": "string"
           },
-          "orientation": {
-            "enum": [
-              "horizontal",
-              "vertical",
-              "diagonal-forward",
-              "diagonal-backward",
-              "neutral"
-            ],
-            "title": "Orientation",
-            "type": "string"
-          },
           "purchasePrice": {
             "description": "US dollars",
             "title": "Purchaseprice",
@@ -346,8 +335,7 @@
           "material",
           "weight",
           "purchasePrice",
-          "volumeEstimate",
-          "orientation"
+          "volumeEstimate"
         ],
         "title": "DetectedItem",
         "type": "object"
@@ -603,17 +591,6 @@
             "title": "Name",
             "type": "string"
           },
-          "orientation": {
-            "enum": [
-              "horizontal",
-              "vertical",
-              "diagonal-forward",
-              "diagonal-backward",
-              "neutral"
-            ],
-            "title": "Orientation",
-            "type": "string"
-          },
           "purchaseDate": {
             "description": "Unix milliseconds, or -1 when unknown",
             "maximum": 9007199254740991.0,
@@ -724,7 +701,6 @@
           "category",
           "weight",
           "volumeEstimate",
-          "orientation",
           "id",
           "creationTime",
           "lastEditedTime",
@@ -811,17 +787,6 @@
           "name": {
             "maxLength": 200,
             "title": "Name",
-            "type": "string"
-          },
-          "orientation": {
-            "enum": [
-              "horizontal",
-              "vertical",
-              "diagonal-forward",
-              "diagonal-backward",
-              "neutral"
-            ],
-            "title": "Orientation",
             "type": "string"
           },
           "purchaseDate": {
@@ -921,8 +886,7 @@
           "isPresent",
           "category",
           "weight",
-          "volumeEstimate",
-          "orientation"
+          "volumeEstimate"
         ],
         "title": "ItemInput",
         "type": "object"

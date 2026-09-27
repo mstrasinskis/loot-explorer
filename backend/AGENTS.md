@@ -116,7 +116,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/golden.py`: `load_golden()`, which reads a golden fixture.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/items.py`: `ITEM`, a valid item body, and helpers for the item requests.
-- `tests/fixtures/golden/`: the outputs of the TypeScript recognition code and item normalizers, which the parity tests compare against. Its README describes the formats and how to regenerate `normalization_cases.json`. Never edit these files by hand, except for the `backend` annotations that the README describes.
+- `tests/fixtures/golden/`: the golden fixtures of the parity tests: the backend's snapshots of the prompt, the output schema and the request body, and the outputs of the TypeScript recognition code and item normalizers. Its README describes the formats and how each file is regenerated. Never edit these files by hand, except for the `backend` annotations that the README describes.
 - `seed/`: the seed catalog, synthetic items and a few photos for a demo account and the evals. Its README holds the format and the rules. Never change an existing item ID, because the evals refer to them. `tests/test_seed_data.py` checks the data.
 - `app/seed.py`: the command `uv run python -m app.seed`. `load_seed()` creates an account, loads the seed into it through the service functions of the item API, and embeds the items. Without a key, or when the request fails, it says so on stderr, and the backfill embeds them later. The token goes only to stdout. `tests/test_seed.py` loads the seed into the test database.
 - `knowledge/`: the knowledge-base library, 15 Markdown documents of advice, each with a `title` and `tags` in its front matter. A model wrote them, and the author approved them before they were committed. A change to the advice needs the author's review too, because wrong care advice can damage belongings.
@@ -139,8 +139,8 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - **Tests:**
   - Build the app with `create_app()` and settings from the `make_settings` fixture. Never construct `Settings` without `_env_file`, because that reads the real `backend/.env`.
   - Tests never reach the network. Mock every outbound request with respx, and use the dummy key from `conftest.py`.
-- **Recognition parity:** the port keeps the TypeScript behavior, quirks included, and `tests/test_recognition_parity.py` pins it. The one deliberate change so far: validation drops a bad item instead of failing the whole response.
-  - Never fix a quirk in passing. A deliberate change is its own commit, and it lists the golden cases it changes in the test, because the fixtures are never edited.
+- **Recognition parity:** the port keeps the TypeScript behavior, quirks included, and `tests/test_recognition_parity.py` pins it. The deliberate changes so far: validation drops a bad item instead of failing the whole response, and the item orientation is gone.
+  - Never fix a quirk in passing. A deliberate change is its own commit. It regenerates the snapshots of the prompt, the output schema and the request body with `uv run pytest tests/test_recognition_parity.py --update-golden`, and it lists the validation and service cases it changes in the test, because those two files are never edited.
   - On model output, use the `js_compat.py` helpers instead of `str.strip()`, `\s` or `json.loads()`.
 - **Normalization parity:** `app/catalog/normalization.py` returns what the TypeScript normalizers return, and `tests/test_normalization_parity.py` pins it to `normalization_cases.json`.
   - Unlike the recognition fixtures, this file is regenerated, because the frontend keeps normalizing on read. Run `node scripts/exportNormalizationGolden.mjs` in `../frontend/`.

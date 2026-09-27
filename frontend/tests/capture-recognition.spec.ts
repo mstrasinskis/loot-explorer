@@ -43,7 +43,6 @@ const detectedItem = (name: string, box: DetectedItem['box_2d']): DetectedItem =
     compressibility: 'none',
     confidence: 0.6,
   },
-  orientation: 'horizontal',
 });
 
 const errorResponse = (code: ErrorCode, usage: ErrorResponse['usage'] = null): ErrorResponse => ({

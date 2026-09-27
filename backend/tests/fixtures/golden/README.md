@@ -3,15 +3,15 @@
 The parity tests compare the Python port against these outputs of the TypeScript code in `frontend/`.
 
 - Never edit the files by hand. The one exception is the `backend` annotations in `service_cases.json`, which change only when the API contract changes on purpose.
-- A deliberate change to the recognition code leaves `validation_cases.json` and `service_cases.json` as they are. `tests/test_recognition_parity.py` lists each case that the change alters, with the new expectation.
+- A deliberate change to the recognition code regenerates `prompt.txt`, `output_schema.json` and `request_body.json`, which are snapshots of the backend's own code, with `uv run pytest tests/test_recognition_parity.py --update-golden` in `backend/`, so the diff shows the change. It leaves `validation_cases.json` and `service_cases.json` as they are: `tests/test_recognition_parity.py` lists each case that the change alters, with the new expectation.
 - The JSON files are pure ASCII. Every other character is written as a `\uXXXX` escape, so invisible ones such as U+FEFF stay visible.
 - `backend/.gitattributes` turns off line-ending conversion for this directory, so `prompt.txt` stays byte-exact on every platform.
 
 | File | Content |
 |------|---------|
-| `prompt.txt` | The prompt from `buildRecognitionPrompt()`, byte for byte, with no trailing newline |
-| `output_schema.json` | `RECOGNITION_RESPONSE_JSON_SCHEMA`, in its source key order |
-| `request_body.json` | The request body the SDK sent. The image data URL is replaced by `<image data URL>`. |
+| `prompt.txt` | The prompt from `build_recognition_prompt()`, byte for byte, with no trailing newline |
+| `output_schema.json` | `OUTPUT_SCHEMA`, in its source key order |
+| `request_body.json` | The request body the backend sends. The image data URL is replaced by `<image data URL>`. |
 | `request_headers.json` | The method, URL and headers the SDK sent. The key is replaced by `<api key>`. |
 | `model_catalog.json` | The default model, and whether each model in `aiModels.ts` accepts `temperature` |
 | `validation_cases.json` | `parseRecognitionResponse()` run on crafted model outputs |
@@ -23,7 +23,8 @@ The parity tests compare the Python port against these outputs of the TypeScript
 The TypeScript recognition code wrote every file except `normalization_cases.json` on 2026-09-24, before [Stage 1](../../../../docs/plans/stage-1-backend-recognition.md) moved recognition to the backend.
 
 - The code ran as the app ran it, with `@openrouter/sdk` 1.3.20. A stub `fetch` captured each request and returned a canned response.
-- `frontend/scripts/exportRecognitionGolden.mjs` generated the files, and commit 86c7086 added both. Step 10 of Stage 1 deleted the script together with the TypeScript code, so the files can be regenerated only from a checkout of that commit.
+- `frontend/scripts/exportRecognitionGolden.mjs` generated the files, and commit 86c7086 added both. Step 10 of Stage 1 deleted the script together with the TypeScript code, so the TypeScript outputs can be regenerated only from a checkout of that commit.
+- Since 2026-09-27, `prompt.txt`, `output_schema.json` and `request_body.json` are the backend's snapshots, regenerated as described above. The first regeneration removed the item orientation.
 
 ### `validation_cases.json`
 

@@ -173,7 +173,6 @@ const CapturePreview: React.FC = () => {
             color: item.color,
             material: item.material,
             weight: item.weight,
-            orientation: item.orientation,
             purchaseDate: item.purchaseDate,
             purchaseDateInput: item.purchaseDateInput,
             purchasePrice: item.isPresent ? 0 : item.purchasePrice || 0,

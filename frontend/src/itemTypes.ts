@@ -4,7 +4,6 @@ import type { PurchaseDateInput } from './itemPurchaseDate';
 import type { ItemCategory } from './itemCategory';
 import type { UsageFrequencyInput } from './usageFrequencyInput';
 import type { ItemVolumeEstimate } from './itemVolumeEstimate';
-import type { ItemOrientation } from './itemOrientation';
 
 export interface Item {
   id: string;
@@ -31,6 +30,5 @@ export interface Item {
   category: ItemCategory;
   weight: number;
   volumeEstimate: ItemVolumeEstimate;
-  orientation: ItemOrientation;
   thumbnail?: string;
 }

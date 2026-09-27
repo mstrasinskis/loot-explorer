@@ -170,66 +170,6 @@
       "expected": "other"
     },
     {
-      "function": "normalizeItemOrientation",
-      "name": "the orientation horizontal",
-      "args": ["horizontal"],
-      "expected": "horizontal"
-    },
-    {
-      "function": "normalizeItemOrientation",
-      "name": "the orientation vertical",
-      "args": ["vertical"],
-      "expected": "vertical"
-    },
-    {
-      "function": "normalizeItemOrientation",
-      "name": "the orientation diagonal-forward",
-      "args": ["diagonal-forward"],
-      "expected": "diagonal-forward"
-    },
-    {
-      "function": "normalizeItemOrientation",
-      "name": "the orientation diagonal-backward",
-      "args": ["diagonal-backward"],
-      "expected": "diagonal-backward"
-    },
-    {
-      "function": "normalizeItemOrientation",
-      "name": "the orientation neutral",
-      "args": ["neutral"],
-      "expected": "neutral"
-    },
-    {
-      "function": "normalizeItemOrientation",
-      "name": "an unknown orientation",
-      "args": ["sideways"],
-      "expected": "neutral"
-    },
-    {
-      "function": "normalizeItemOrientation",
-      "name": "an orientation in another case",
-      "args": ["Vertical"],
-      "expected": "neutral"
-    },
-    {
-      "function": "normalizeItemOrientation",
-      "name": "an empty string",
-      "args": [""],
-      "expected": "neutral"
-    },
-    {
-      "function": "normalizeItemOrientation",
-      "name": "null",
-      "args": [null],
-      "expected": "neutral"
-    },
-    {
-      "function": "normalizeItemOrientation",
-      "name": "a number",
-      "args": [1],
-      "expected": "neutral"
-    },
-    {
       "function": "normalizePurchaseDateInput",
       "name": "the input unknown",
       "args": ["unknown"],
@@ -1291,8 +1231,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -1321,8 +1260,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -1355,8 +1293,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -1385,8 +1322,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -1419,8 +1355,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -1449,8 +1384,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -1483,8 +1417,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -1513,8 +1446,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -1547,8 +1479,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -1577,8 +1508,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -1611,8 +1541,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -1641,8 +1570,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -1675,8 +1603,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -1705,8 +1632,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -1739,8 +1665,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -1769,8 +1694,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -1803,8 +1727,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -1833,8 +1756,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -1867,8 +1789,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -1897,8 +1818,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -1931,8 +1851,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -1961,8 +1880,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -1995,8 +1913,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -2025,8 +1942,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -2059,8 +1975,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -2089,8 +2004,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -2123,8 +2037,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -2153,8 +2066,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -2186,8 +2098,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -2216,7 +2127,6 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
         "lastEditedTime": 1790121600000
       }
     },
@@ -2250,8 +2160,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -2280,8 +2189,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -2314,8 +2222,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -2344,8 +2251,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -2376,8 +2282,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -2405,7 +2310,6 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
         "lastEditedTime": 1790208000000
       }
     },
@@ -2439,8 +2343,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -2469,8 +2372,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -2504,7 +2406,6 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
           "isDead": true
         }
       ],
@@ -2534,8 +2435,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -2569,7 +2469,6 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
           "isDead": false
         }
       ],
@@ -2599,8 +2498,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -2633,8 +2531,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "sideways"
+          }
         }
       ],
       "expected": {
@@ -2663,8 +2560,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "neutral"
+        }
       }
     },
     {
@@ -2696,8 +2592,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -2726,7 +2621,6 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
         "purchaseDateInput": "date"
       }
     },
@@ -2760,8 +2654,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -2790,8 +2683,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -2824,8 +2716,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -2854,8 +2745,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -2888,8 +2778,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -2918,8 +2807,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -2952,8 +2840,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -2982,8 +2869,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -3016,8 +2902,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -3046,8 +2931,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -3080,8 +2964,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":null},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -3110,8 +2993,7 @@
           "dimensionsCm": {"width":0,"height":0,"depth":0},
           "compressibility": "none",
           "confidence": 0
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -3144,8 +3026,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -3174,8 +3055,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -3208,8 +3088,7 @@
             "dimensionsCm": {"width":40,"height":42,"depth":10},
             "compressibility": "high",
             "confidence": 0.7
-          },
-          "orientation": "vertical"
+          }
         }
       ],
       "expected": {
@@ -3238,8 +3117,7 @@
           "dimensionsCm": {"width":40,"height":42,"depth":10},
           "compressibility": "high",
           "confidence": 0.7
-        },
-        "orientation": "vertical"
+        }
       }
     },
     {
@@ -3273,7 +3151,6 @@
             "compressibility": "high",
             "confidence": 0.7
           },
-          "orientation": "vertical",
           "thumbnail": "data:image/jpeg;base64,AAAA",
           "note": "kept"
         }
@@ -3305,7 +3182,6 @@
           "compressibility": "high",
           "confidence": 0.7
         },
-        "orientation": "vertical",
         "thumbnail": "data:image/jpeg;base64,AAAA",
         "note": "kept"
       }
@@ -3331,8 +3207,7 @@
           "dimensionsCm": {"width":0,"height":0,"depth":0},
           "compressibility": "none",
           "confidence": 0
-        },
-        "orientation": "neutral"
+        }
       }
     }
   ]

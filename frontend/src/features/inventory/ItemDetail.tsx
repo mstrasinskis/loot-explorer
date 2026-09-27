@@ -24,7 +24,6 @@ import BasicSectionDialog from './sections/BasicSectionDialog';
 import CostUsageSectionDialog from './sections/CostUsageSectionDialog';
 import PhysicalSectionDialog from './sections/PhysicalSectionDialog';
 import PhotoEditDialog from './PhotoEditDialog';
-import { rotateOrientation } from '../../itemOrientation';
 import { routes } from '../../routes';
 
 type SectionId = 'basic' | 'cost' | 'physical';
@@ -368,11 +367,8 @@ const ItemDetail: React.FC = () => {
         onClose={() => setIsPhotoModalOpen(false)}
         photo={currentPhoto}
         itemName={item.name}
-        onSave={async (photo, totalQuarterTurns) => {
-          await saveItem({
-            item: { ...item, orientation: rotateOrientation(item.orientation, totalQuarterTurns) },
-            photo,
-          });
+        onSave={async (photo) => {
+          await saveItem({ item, photo });
         }}
       />
 

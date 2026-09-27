@@ -138,8 +138,7 @@ The file is named `model_catalog.py` rather than `models.py`. In a FastAPI proje
         "dimensionsCm": { "width": 40, "height": 42, "depth": 10 },
         "compressibility": "high",
         "confidence": 0.7
-      },
-      "orientation": "vertical"
+      }
     }
   ],
   "usage": {
@@ -201,8 +200,8 @@ The backend replaces FastAPI's default validation handler, so every error, inclu
   - openapi-typescript 7 declares a peer dependency on TypeScript 5. An `overrides` entry in `package.json` gives it the project's TypeScript 6 instead.
   - The generated file is committed, so the frontend builds without `backend/`. Only regeneration needs the monorepo.
 - **Enums:**
-  - The backend owns the recognition enums: category, color, material, size, orientation and compressibility.
-  - `frontend/src/api/contractChecks.ts` asserts at type level that the generated unions equal `ItemCategory`, `ItemColor`, `ItemOrientation`, `ItemSize`, the material union and `VolumeCompressibility`. Any drift fails `tsc`.
+  - The backend owns the recognition enums: category, color, material, size and compressibility. *(The orientation was removed on 2026-09-27: nothing showed it.)*
+  - `frontend/src/api/contractChecks.ts` asserts at type level that the generated unions equal `ItemCategory`, `ItemColor`, `ItemSize`, the material union and `VolumeCompressibility`. Any drift fails `tsc`.
   - The frontend keeps display labels and icons.
 
 ## 1.3 Port the recognition service
@@ -224,6 +223,8 @@ Port the TypeScript behavior exactly, quirks included. Improvements go in later,
 | `service_cases.json` | `analyzeImage()` run on canned OpenRouter responses, plus a hand-written expected backend response | `POST /api/recognize` returns the expected status, code and usage, and the same items |
 
 The fixtures' [README](../../backend/tests/fixtures/golden/README.md) describes the formats, the deliberate differences and what the fixtures do not cover.
+
+*(Since 2026-09-27, `prompt.txt`, `output_schema.json` and `request_body.json` are snapshots of the backend's own code. A deliberate change to the prompt or the schema regenerates them in the same commit with `uv run pytest tests/test_recognition_parity.py --update-golden`, so the diff shows the change. The first such change removed the item orientation. The validation and service cases stay the TypeScript outputs, and the parity test lists what deliberate changes altered.)*
 
 **Validation cases cover:**
 - reversed corners, which are normalized with min/max

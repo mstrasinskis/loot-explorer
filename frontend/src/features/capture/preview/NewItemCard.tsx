@@ -15,7 +15,6 @@ import ItemAvatar from '../../inventory/ItemAvatar';
 import BasicSectionDialog from '../../inventory/sections/BasicSectionDialog';
 import PhysicalSectionDialog from '../../inventory/sections/PhysicalSectionDialog';
 import PhotoEditDialog from '../../inventory/PhotoEditDialog';
-import { rotateOrientation } from '../../../itemOrientation';
 import { hasVolumeDimensions } from '../../../itemVolumeEstimate';
 import CostUsageSectionFormFields, {
   buildCostUsageDraft,
@@ -80,7 +79,6 @@ const pendingToItem = (pending: PendingItem): Item => ({
   category: pending.category,
   weight: pending.weight,
   volumeEstimate: pending.volumeEstimate,
-  orientation: pending.orientation,
   usageFrequencyInput: pending.usageFrequencyInput,
 });
 
@@ -299,11 +297,8 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
         onClose={() => setIsPhotoModalOpen(false)}
         photo={item.croppedPhoto}
         itemName={item.name}
-        onSave={async (photo, totalQuarterTurns) => {
-          onUpdateItem(item.id, {
-            croppedPhoto: photo,
-            orientation: rotateOrientation(item.orientation, totalQuarterTurns),
-          });
+        onSave={async (photo) => {
+          onUpdateItem(item.id, { croppedPhoto: photo });
         }}
       />
       <BasicSectionDialog

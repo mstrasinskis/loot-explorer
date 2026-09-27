@@ -1,7 +1,10 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["items","safetyBlock"],
+  "required": [
+    "items",
+    "safetyBlock"
+  ],
   "properties": {
     "items": {
       "type": "array",
@@ -20,20 +23,27 @@
           "weight",
           "size",
           "purchasePrice",
-          "volume_estimate",
-          "orientation"
+          "volume_estimate"
         ],
         "properties": {
           "box_2d": {
             "type": "array",
             "description": "Bounding box corners [ymin, xmin, ymax, xmax] on a normalized 0-1000 scale; ymax must exceed ymin and xmax must exceed xmin.",
-            "items": {"type":"number"},
+            "items": {
+              "type": "number"
+            },
             "minItems": 4,
             "maxItems": 4
           },
-          "name": {"type":"string"},
-          "description": {"type":"string"},
-          "longDescription": {"type":"string"},
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "longDescription": {
+            "type": "string"
+          },
           "category": {
             "type": "string",
             "enum": [
@@ -59,8 +69,24 @@
               "other"
             ]
           },
-          "size": {"type":"string","enum":["XS","S","M","L","XL"]},
-          "tags": {"type":"array","items":{"type":"string"},"minItems":2,"maxItems":5},
+          "size": {
+            "type": "string",
+            "enum": [
+              "XS",
+              "S",
+              "M",
+              "L",
+              "XL"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 2,
+            "maxItems": 5
+          },
           "color": {
             "type": "string",
             "enum": [
@@ -105,26 +131,53 @@
               "mixed"
             ]
           },
-          "weight": {"type":"number"},
-          "purchasePrice": {"type":"number"},
+          "weight": {
+            "type": "number"
+          },
+          "purchasePrice": {
+            "type": "number"
+          },
           "volume_estimate": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["dimensions_cm","compressibility","confidence"],
+            "required": [
+              "dimensions_cm",
+              "compressibility",
+              "confidence"
+            ],
             "properties": {
               "dimensions_cm": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["width","height","depth"],
-                "properties": {"width":{"type":"number"},"height":{"type":"number"},"depth":{"type":"number"}}
+                "required": [
+                  "width",
+                  "height",
+                  "depth"
+                ],
+                "properties": {
+                  "width": {
+                    "type": "number"
+                  },
+                  "height": {
+                    "type": "number"
+                  },
+                  "depth": {
+                    "type": "number"
+                  }
+                }
               },
-              "compressibility": {"type":"string","enum":["high","medium","none"]},
-              "confidence": {"type":"number"}
+              "compressibility": {
+                "type": "string",
+                "enum": [
+                  "high",
+                  "medium",
+                  "none"
+                ]
+              },
+              "confidence": {
+                "type": "number"
+              }
             }
-          },
-          "orientation": {
-            "type": "string",
-            "enum": ["horizontal","vertical","diagonal-forward","diagonal-backward","neutral"]
           }
         }
       }
@@ -134,16 +187,27 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["reason","message"],
+          "required": [
+            "reason",
+            "message"
+          ],
           "properties": {
             "reason": {
               "type": "string",
-              "enum": ["sensitive_content","low_confidence","unsupported_content"]
+              "enum": [
+                "sensitive_content",
+                "low_confidence",
+                "unsupported_content"
+              ]
             },
-            "message": {"type":"string"}
+            "message": {
+              "type": "string"
+            }
           }
         },
-        {"type":"null"}
+        {
+          "type": "null"
+        }
       ]
     }
   }

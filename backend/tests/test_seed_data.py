@@ -12,7 +12,6 @@ from app.recognition.constants import (
     COLORS,
     COMPRESSIBILITY_VALUES,
     MATERIALS,
-    ORIENTATIONS,
     SIZES,
 )
 from app.uploads import detect_image_type
@@ -42,7 +41,6 @@ def test_values_are_ones_recognition_returns(item: dict[str, Any]) -> None:
     assert item["size"] in SIZES
     assert item["color"] in COLORS
     assert item["material"] in MATERIALS
-    assert item["orientation"] in ORIENTATIONS
     assert item["volumeEstimate"]["compressibility"] in COMPRESSIBILITY_VALUES
 
 

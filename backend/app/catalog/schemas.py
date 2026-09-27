@@ -14,7 +14,6 @@ from app.recognition.constants import (
     MAX_TAG_LENGTH,
     MAX_TAGS,
     Category,
-    Orientation,
     Size,
 )
 from app.schemas import ApiModel, StrictApiModel, VolumeEstimate
@@ -97,7 +96,6 @@ class ItemFields(StrictApiModel):
     category: Category
     weight: float = Field(description="Kilograms")
     volume_estimate: VolumeEstimate
-    orientation: Orientation
 
 
 class ItemInput(ItemFields):

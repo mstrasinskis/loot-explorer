@@ -52,7 +52,6 @@ const baseItem = () => ({
     compressibility: 'high',
     confidence: 0.7,
   },
-  orientation: 'vertical',
 });
 
 const withItem = (changes) => ({ ...baseItem(), ...changes });
@@ -67,7 +66,7 @@ const withDimensions = (changes) =>
   withVolume({ dimensionsCm: { ...baseVolume().dimensionsCm, ...changes } });
 const seasonal = (months) => ({ mode: 'seasonal', months });
 
-const buildCases = ({ categories, orientations, frequencies, compressibilities }) => {
+const buildCases = ({ categories, frequencies, compressibilities }) => {
   const cases = [];
   const add = (fn, name, ...args) => cases.push({ function: fn, name, args });
 
@@ -82,15 +81,6 @@ const buildCases = ({ categories, orientations, frequencies, compressibilities }
   add('normalizeItemCategory', 'a number', 3);
   add('normalizeItemCategory', 'a boolean', true);
   add('normalizeItemCategory', 'an array holding a category', ['bags']);
-
-  for (const orientation of orientations) {
-    add('normalizeItemOrientation', `the orientation ${orientation}`, orientation);
-  }
-  add('normalizeItemOrientation', 'an unknown orientation', 'sideways');
-  add('normalizeItemOrientation', 'an orientation in another case', 'Vertical');
-  add('normalizeItemOrientation', 'an empty string', '');
-  add('normalizeItemOrientation', 'null', null);
-  add('normalizeItemOrientation', 'a number', 1);
 
   for (const input of ['unknown', 'date', 'owned-for']) {
     add('normalizePurchaseDateInput', `the input ${input}`, input);
@@ -301,7 +291,7 @@ const buildCases = ({ categories, orientations, frequencies, compressibilities }
   itemCase('isDead false is removed too', withItem({ isDead: false }));
   itemCase(
     'unknown enum values fall back',
-    withItem({ category: 'gadgets', orientation: 'sideways', purchaseDateInput: 'someday' }),
+    withItem({ category: 'gadgets', purchaseDateInput: 'someday' }),
   );
   itemCase(
     'a missing purchaseDateInput becomes date',
@@ -406,7 +396,6 @@ const main = async () => {
     const load = (modulePath) => server.ssrLoadModule(modulePath);
     const itemStore = await load('/src/itemStore.ts');
     const itemCategory = await load('/src/itemCategory.ts');
-    const itemOrientation = await load('/src/itemOrientation.ts');
     const itemPurchaseDate = await load('/src/itemPurchaseDate.ts');
     const itemPresent = await load('/src/itemPresent.ts');
     const itemCostUtils = await load('/src/utils/itemCostUtils.ts');
@@ -417,7 +406,6 @@ const main = async () => {
 
     const functions = {
       normalizeItemCategory: itemCategory.normalizeItemCategory,
-      normalizeItemOrientation: itemOrientation.normalizeItemOrientation,
       normalizePurchaseDateInput: itemPurchaseDate.normalizePurchaseDateInput,
       normalizeItemIsPresent: itemPresent.normalizeItemIsPresent,
       normalizeItemPurchasePrice: itemPresent.normalizeItemPurchasePrice,
@@ -431,7 +419,6 @@ const main = async () => {
     };
     const cases = buildCases({
       categories: itemCategory.ITEM_CATEGORIES.map(({ key }) => key),
-      orientations: itemOrientation.ITEM_ORIENTATIONS,
       frequencies: annualUsageFrequency.ANNUAL_USAGE_FREQUENCY_OPTIONS.map(({ value }) => value),
       compressibilities: itemVolumeEstimate.VOLUME_COMPRESSIBILITY_OPTIONS.map(
         ({ value }) => value,

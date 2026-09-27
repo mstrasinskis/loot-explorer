@@ -14,7 +14,6 @@ import {
   normalizeStoredIn,
 } from './itemStorageLocation';
 import { normalizeItemVolumeEstimate } from './itemVolumeEstimate';
-import { normalizeItemOrientation } from './itemOrientation';
 
 const normalizePhoto = (photo: string): string => photo.trim();
 
@@ -44,7 +43,6 @@ const normalizeItem = (item: Item): Item => {
     category: normalizeItemCategory(item.category),
     weight: typeof item.weight === 'number' ? item.weight : 0,
     volumeEstimate: normalizeItemVolumeEstimate(item.volumeEstimate),
-    orientation: normalizeItemOrientation(item.orientation),
   };
 };
 
@@ -91,7 +89,6 @@ const toItemInput = (item: Item): ApiItemInput => ({
   category: item.category,
   weight: item.weight,
   volumeEstimate: item.volumeEstimate,
-  orientation: item.orientation,
 });
 
 const itemPath = (itemId: string): string => `/api/items/${encodeURIComponent(itemId)}`;
@@ -129,7 +126,7 @@ export const getItemPhoto = async (itemId: string): Promise<string | null> => {
  * the thumbnail.
  *
  * A new item must exist before its photo. A stored item gets its photo first, so that a failed
- * upload leaves the item as it was, orientation included.
+ * upload leaves the item as it was.
  */
 export const saveItemWithPhoto = async (
   item: Item,

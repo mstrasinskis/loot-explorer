@@ -51,7 +51,6 @@ EXPECTED_ITEM = {
         "compressibility": "high",
         "confidence": 0.7,
     },
-    "orientation": "vertical",
 }
 EXPECTED_USAGE = {
     "model": DEFAULT_RECOGNITION_MODEL,

@@ -165,7 +165,7 @@ On 2026-09-24, the author decided that the best model wins, with no thresholds, 
    ```
 
    Then run the judge on the results folder.
-4. Optionally iterate on the prompt with the top two or three models. Each prompt change is its own commit with a new results folder, which the judge scores too. Update the golden prompt and request-body fixtures deliberately.
+4. Optionally iterate on the prompt with the top two or three models. Each prompt change is its own commit with a new results folder, which the judge scores too. Update the golden prompt and request-body fixtures deliberately. *(Since 2026-09-27: `uv run pytest tests/test_recognition_parity.py --update-golden` regenerates them.)*
 5. Write the model-choice ADR with the decision rule and the results table. It is provisional, because it rests on two photos, so [debt.md](../debt.md) gets an entry. If another model wins, switch the `RECOGNITION_MODEL` default in a separate commit, updating the request-body fixture if temperature support differs.
 
 ## Commit sequence

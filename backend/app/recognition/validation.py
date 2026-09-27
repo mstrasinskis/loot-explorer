@@ -19,7 +19,6 @@ from app.recognition.constants import (
     DEFAULT_COLOR,
     DEFAULT_COMPRESSIBILITY,
     DEFAULT_MATERIAL,
-    DEFAULT_ORIENTATION,
     DEFAULT_SIZE,
     MATERIALS,
     MAX_DESCRIPTION_LENGTH,
@@ -27,7 +26,6 @@ from app.recognition.constants import (
     MAX_NAME_LENGTH,
     MAX_TAG_LENGTH,
     MAX_TAGS,
-    ORIENTATIONS,
     SAFETY_REASONS,
     SIZES,
     SafetyReason,
@@ -172,7 +170,6 @@ def _normalize_item(value: object) -> DetectedItem:
         weight=_normalize_number(value.get("weight"), "weight"),
         purchase_price=_normalize_number(value.get("purchasePrice"), "purchasePrice"),
         volume_estimate=_normalize_volume_estimate(value.get("volume_estimate")),
-        orientation=_find_option(value.get("orientation"), ORIENTATIONS) or DEFAULT_ORIENTATION,
     )
 
 

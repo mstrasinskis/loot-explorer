@@ -4,7 +4,6 @@ import type { AnnualUsageFrequency } from '../../../annualUsageFrequency';
 import type { UsageFrequencyInput } from '../../../usageFrequencyInput';
 import type { PurchaseDateInput } from '../../../itemPurchaseDate';
 import type { ItemColor } from '../../../itemColor';
-import type { ItemOrientation } from '../../../itemOrientation';
 import type { VolumeCompressibility } from '../../../itemVolumeEstimate';
 import type { ItemMaterial } from '../itemFormSchema';
 
@@ -37,7 +36,6 @@ export const physicalSectionSchema = z.object({
   dimensionDepth: z.string(),
   compressibility: z.custom<VolumeCompressibility | ''>(),
   volumeConfidence: z.number(),
-  orientation: z.custom<ItemOrientation>(),
 });
 
 export type PhysicalSectionFormValues = z.infer<typeof physicalSectionSchema>;

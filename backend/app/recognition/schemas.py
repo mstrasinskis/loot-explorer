@@ -2,7 +2,7 @@
 
 from pydantic import Field
 
-from app.recognition.constants import Category, Color, Material, Orientation, Size
+from app.recognition.constants import Category, Color, Material, Size
 from app.schemas import ApiModel, Usage, VolumeEstimate
 
 
@@ -22,7 +22,6 @@ class DetectedItem(ApiModel):
     weight: float = Field(description="Kilograms")
     purchase_price: float = Field(description="US dollars")
     volume_estimate: VolumeEstimate
-    orientation: Orientation
 
 
 class RecognizeResponse(ApiModel):
