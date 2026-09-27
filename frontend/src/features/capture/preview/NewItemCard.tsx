@@ -17,16 +17,6 @@ import PhysicalSectionDialog from '../../inventory/sections/PhysicalSectionDialo
 import PhotoEditDialog from '../../inventory/PhotoEditDialog';
 import { rotateOrientation } from '../../../itemOrientation';
 import { hasVolumeDimensions } from '../../../itemVolumeEstimate';
-import BasicSectionFormFields, {
-  buildBasicDraft,
-  basicDraftToUpdates,
-  type BasicDraft,
-} from '../../inventory/sections/BasicSectionFormFields';
-import PhysicalSectionFormFields, {
-  buildPhysicalDraft,
-  physicalDraftToUpdates,
-  type PhysicalDraft,
-} from '../../inventory/sections/PhysicalSectionFormFields';
 import CostUsageSectionFormFields, {
   buildCostUsageDraft,
   costUsageDraftToUpdates,
@@ -125,9 +115,7 @@ type NewItemCardProps = {
   item: PendingItem;
   index: number;
   similarItems: SimilarExistingItem[];
-  inlineSections?: ReadonlyArray<'basic' | 'cost' | 'physical'>;
-  showIgnoreButton?: boolean;
-  onToggleIgnore?: (id: string) => void;
+  onToggleIgnore: (id: string) => void;
   onUpdateItem: (id: string, updates: Partial<PendingItem>) => void;
 };
 
@@ -135,67 +123,45 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
   item,
   index,
   similarItems,
-  inlineSections = [],
-  showIgnoreButton = true,
   onToggleIgnore,
   onUpdateItem,
 }) => {
   const [openSection, setOpenSection] = React.useState<SectionId | null>(null);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false);
   const [costDraft, setCostDraft] = React.useState(() => buildCostUsageDraft(pendingToItem(item)));
-  const [basicDraft, setBasicDraft] = React.useState<BasicDraft>(() =>
-    buildBasicDraft(pendingToItem(item)),
-  );
-  const [physicalDraft, setPhysicalDraft] = React.useState<PhysicalDraft>(() =>
-    buildPhysicalDraft(pendingToItem(item)),
-  );
 
   const handleCostChange = (draft: ReturnType<typeof buildCostUsageDraft>) => {
     setCostDraft(draft);
     onUpdateItem(item.id, costUsageDraftToUpdates(draft));
   };
 
-  const handleBasicChange = (draft: BasicDraft) => {
-    setBasicDraft(draft);
-    onUpdateItem(item.id, basicDraftToUpdates(draft));
-  };
-
-  const handlePhysicalChange = (draft: PhysicalDraft) => {
-    setPhysicalDraft(draft);
-    onUpdateItem(item.id, physicalDraftToUpdates(draft));
-  };
-
-  const isBasicInline = inlineSections.includes('basic');
-  const isPhysicalInline = inlineSections.includes('physical');
   const hasPhoto = item.croppedPhoto.trim() !== '';
 
   return (
     <>
       <Card id={`capture-card-${item.id}`} className="py-0 gap-0">
         <CardContent className="p-6">
-          {showIgnoreButton && (
-            <div className="mb-4 flex justify-end">
-              <Button
-                type="button"
-                variant={item.ignored ? 'default' : 'secondary'}
-                size="sm"
-                data-test-id={`capture-item-ignore-toggle-${index + 1}`}
-                onClick={() => onToggleIgnore?.(item.id)}
-              >
-                {item.ignored ? (
-                  <>
-                    <CheckIcon className="h-3.5 w-3.5" />
-                    Keep
-                  </>
-                ) : (
-                  <>
-                    <XMarkIcon className="h-3.5 w-3.5" />
-                    Ignore
-                  </>
-                )}
-              </Button>
-            </div>
-          )}
+          <div className="mb-4 flex justify-end">
+            <Button
+              type="button"
+              variant={item.ignored ? 'default' : 'secondary'}
+              size="sm"
+              data-test-id={`capture-item-ignore-toggle-${index + 1}`}
+              onClick={() => onToggleIgnore(item.id)}
+            >
+              {item.ignored ? (
+                <>
+                  <CheckIcon className="h-3.5 w-3.5" />
+                  Keep
+                </>
+              ) : (
+                <>
+                  <XMarkIcon className="h-3.5 w-3.5" />
+                  Ignore
+                </>
+              )}
+            </Button>
+          </div>
 
           {similarItems.length > 0 && !item.ignored && (
             <Alert
@@ -272,38 +238,28 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
               {/* Basic */}
               <ContentSection
                 title="Basic"
-                onEdit={!item.ignored && !isBasicInline ? () => setOpenSection('basic') : undefined}
+                onEdit={!item.ignored ? () => setOpenSection('basic') : undefined}
               >
-                {isBasicInline ? (
-                  <div className="rounded-2xl border border-border bg-muted/40 shadow p-3">
-                    <BasicSectionFormFields
-                      draft={basicDraft}
-                      onChange={handleBasicChange}
-                      className="space-y-3"
-                    />
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-1.5">
-                    <h3
-                      className={`theme-heading font-black text-xl leading-tight tracking-tight ${item.ignored ? 'line-through' : ''}`}
+                <div className="flex flex-col gap-1.5">
+                  <h3
+                    className={`theme-heading font-black text-xl leading-tight tracking-tight ${item.ignored ? 'line-through' : ''}`}
+                  >
+                    {item.name}
+                  </h3>
+                  {item.description && (
+                    <p
+                      className={`line-clamp-2 text-xs leading-snug text-slate-600 dark:text-slate-300 ${item.ignored ? 'line-through' : ''}`}
                     >
-                      {item.name}
-                    </h3>
-                    {item.description && (
-                      <p
-                        className={`line-clamp-2 text-xs leading-snug text-slate-600 dark:text-slate-300 ${item.ignored ? 'line-through' : ''}`}
-                      >
-                        {item.description}
-                      </p>
-                    )}
-                    <div className="flex flex-wrap gap-1">
-                      <ItemCategoryChip category={item.category} />
-                      {item.tags.map((tag) => (
-                        <ItemTagChip key={tag} tag={tag} />
-                      ))}
-                    </div>
+                      {item.description}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-1">
+                    <ItemCategoryChip category={item.category} />
+                    {item.tags.map((tag) => (
+                      <ItemTagChip key={tag} tag={tag} />
+                    ))}
                   </div>
-                )}
+                </div>
               </ContentSection>
 
               {!item.ignored && (
@@ -320,31 +276,18 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                   </ContentSection>
 
                   {/* Physical */}
-                  <ContentSection
-                    title="Physical"
-                    onEdit={!isPhysicalInline ? () => setOpenSection('physical') : undefined}
-                  >
-                    {isPhysicalInline ? (
-                      <div className="rounded-2xl border border-border bg-muted/40 shadow p-3">
-                        <PhysicalSectionFormFields
-                          draft={physicalDraft}
-                          onChange={handlePhysicalChange}
-                          className="space-y-3"
-                        />
+                  <ContentSection title="Physical" onEdit={() => setOpenSection('physical')}>
+                    <div className="flex flex-col gap-2">
+                      <div className="flex flex-wrap gap-2">
+                        <ItemSizeChip itemSize={item.size} />
+                        <ItemWeightChip weight={item.weight} />
+                        <ItemMaterialChip material={item.material} />
+                        <ItemColorChip color={item.color} />
                       </div>
-                    ) : (
-                      <div className="flex flex-col gap-2">
-                        <div className="flex flex-wrap gap-2">
-                          <ItemSizeChip itemSize={item.size} />
-                          <ItemWeightChip weight={item.weight} />
-                          <ItemMaterialChip material={item.material} />
-                          <ItemColorChip color={item.color} />
-                        </div>
-                        {hasVolumeDimensions(item.volumeEstimate) && (
-                          <VolumeEstimateDisplay estimate={item.volumeEstimate} />
-                        )}
-                      </div>
-                    )}
+                      {hasVolumeDimensions(item.volumeEstimate) && (
+                        <VolumeEstimateDisplay estimate={item.volumeEstimate} />
+                      )}
+                    </div>
                   </ContentSection>
                 </>
               )}
@@ -365,39 +308,35 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
           });
         }}
       />
-      {!isBasicInline && (
-        <BasicSectionDialog
-          open={openSection === 'basic'}
-          onClose={() => setOpenSection(null)}
-          item={pendingToItem(item)}
-          photo={item.croppedPhoto}
-          onSave={async (updatedItem) => {
-            onUpdateItem(item.id, {
-              name: updatedItem.name,
-              description: updatedItem.description,
-              category: updatedItem.category,
-              tags: updatedItem.tags,
-            });
-          }}
-        />
-      )}
-      {!isPhysicalInline && (
-        <PhysicalSectionDialog
-          open={openSection === 'physical'}
-          onClose={() => setOpenSection(null)}
-          item={pendingToItem(item)}
-          photo={item.croppedPhoto}
-          onSave={async (updatedItem) => {
-            onUpdateItem(item.id, {
-              size: updatedItem.size,
-              weight: updatedItem.weight,
-              color: updatedItem.color,
-              material: updatedItem.material,
-              volumeEstimate: updatedItem.volumeEstimate,
-            });
-          }}
-        />
-      )}
+      <BasicSectionDialog
+        open={openSection === 'basic'}
+        onClose={() => setOpenSection(null)}
+        item={pendingToItem(item)}
+        photo={item.croppedPhoto}
+        onSave={async (updatedItem) => {
+          onUpdateItem(item.id, {
+            name: updatedItem.name,
+            description: updatedItem.description,
+            category: updatedItem.category,
+            tags: updatedItem.tags,
+          });
+        }}
+      />
+      <PhysicalSectionDialog
+        open={openSection === 'physical'}
+        onClose={() => setOpenSection(null)}
+        item={pendingToItem(item)}
+        photo={item.croppedPhoto}
+        onSave={async (updatedItem) => {
+          onUpdateItem(item.id, {
+            size: updatedItem.size,
+            weight: updatedItem.weight,
+            color: updatedItem.color,
+            material: updatedItem.material,
+            volumeEstimate: updatedItem.volumeEstimate,
+          });
+        }}
+      />
     </>
   );
 };
