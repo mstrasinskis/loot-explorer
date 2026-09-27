@@ -1,6 +1,7 @@
 """The assistant's agent with a scripted model on the test database: the tool calls and their
-results, the grounding check, the clarifying question, the limits, the model's errors, and what
-a run bills. One test runs the real client against a mocked OpenRouter."""
+results, the grounding check, the clarifying question, the limits, an answer without the reply
+tool, the model's errors, and what a run bills. One test runs the real client against a mocked
+OpenRouter."""
 
 import itertools
 import json
@@ -229,6 +230,24 @@ async def test_the_tool_call_limit_ends_the_run(
 
     assert error.value.code == "call_limit_exceeded"
     assert (context.trace.model_calls, context.trace.calls) == (1, [])
+
+
+async def test_an_answer_without_the_reply_tool_is_invalid_model_output(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    model = scripted(
+        tool_calls(("summarize_catalog", {})),
+        AIMessage(content="Free text, which tool_choice forbids."),
+    )
+
+    with pytest.raises(ApiError) as error:
+        await ask(model, make_settings(), context, "Anything")
+
+    assert (error.value.code, error.value.message) == (
+        "invalid_model_output",
+        "The model answered without the reply tool.",
+    )
+    assert (context.trace.model_calls, len(context.trace.calls)) == (2, 1)
 
 
 async def test_a_reply_that_fails_validation_goes_back_to_the_model(

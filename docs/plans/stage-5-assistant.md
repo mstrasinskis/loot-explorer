@@ -116,7 +116,7 @@ The four tools are closures, built per request by `build_tools()` in `app/assist
   - when the request or the filters are ambiguous, ask one clarifying question instead of guessing
   - no items or no advice: say so, and invent nothing
 - **Grounding check,** after the run: `item_ids` keeps only IDs that the trace holds, which the tools returned during this request for this account, and `chunk_ids` only IDs that `search_knowledge_base` returned. An ID that does not parse is dropped too. The request log line gets every dropped ID, under `dropped_item_ids` and `dropped_chunk_ids`. The items in the response carry the names from the trace, and the sources the document and section.
-- **Result:** `run_assistant()` returns the grounded reply, the trace and the usages, or raises `ApiError`: `call_limit_exceeded` when the run ended without a reply, `provider_timeout` on the run's deadline, and the model's own errors mapped as Stage 4 maps them.
+- **Result:** `run_assistant()` returns the grounded reply, the trace and the usages, or raises `ApiError`: `call_limit_exceeded` when a limit ended the run without a reply, `invalid_model_output` when the model ended it without the reply tool, which `tool_choice` forbids, `provider_timeout` on the run's deadline, and the model's own errors mapped as Stage 4 maps them.
 
 ## 5.4 API
 

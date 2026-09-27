@@ -97,8 +97,9 @@ async def run_assistant(
     grounded answer. The tools write `context.trace` as they run, and the middleware notes what
     each model call billed.
 
-    Raises ApiError: `call_limit_exceeded` when a limit ended the run, `provider_timeout` on the
-    run's deadline or a model call's, and `provider_error` when a model call failed.
+    Raises ApiError: `call_limit_exceeded` when a limit ended the run, `invalid_model_output`
+    when the model answered without the reply tool, `provider_timeout` on the run's deadline or
+    a model call's, and `provider_error` when a model call failed.
     """
     agent = create_agent(
         model,
@@ -137,10 +138,22 @@ async def run_assistant(
         ) from error
     reply = state.get("structured_response")
     if reply is None:
-        raise ApiError(
+        raise _no_reply_error(state["messages"], context.trace.model_calls)
+    return ground(reply, context.trace)
+
+
+def _no_reply_error(messages: list[BaseMessage], model_calls: int) -> ApiError:
+    """Why the run ended without a reply: a limit ended it, or the model answered without the
+    reply tool, which `tool_choice` forbids. The run's messages hold every tool call the model
+    asked for, the blocked ones included."""
+    requested = sum(
+        len(message.tool_calls) for message in messages if isinstance(message, AIMessage)
+    )
+    if model_calls >= MODEL_CALL_LIMIT or requested > TOOL_CALL_LIMIT:
+        return ApiError(
             "call_limit_exceeded", "The assistant reached its call limit without answering."
         )
-    return ground(reply, context.trace)
+    return ApiError("invalid_model_output", "The model answered without the reply tool.")
 
 
 def ground(reply: AssistantReply, trace: Trace) -> Answer:
