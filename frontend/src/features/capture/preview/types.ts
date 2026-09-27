@@ -1,7 +1,7 @@
 import type { Item } from '../../../itemTypes';
 import type { PurchaseDateInput } from '../../../itemPurchaseDate';
 import type { DetectedItem } from '../services/recognitionApi';
-import type { ItemSize } from '../../inventory/itemFormSchema';
+import type { ItemSize } from '../../../itemSize';
 
 export interface PendingItem extends DetectedItem {
   id: string;

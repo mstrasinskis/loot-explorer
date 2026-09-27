@@ -4,7 +4,7 @@ import type { AnnualUsageFrequency } from '../../../annualUsageFrequency';
 import type { PurchaseDateInput } from '../../../itemPurchaseDate';
 import type { ItemColor } from '../../../itemColor';
 import type { VolumeCompressibility } from '../../../itemVolumeEstimate';
-import type { ItemMaterial } from '../itemFormSchema';
+import type { ItemMaterial } from '../../../itemMaterial';
 
 export const basicSectionSchema = z.object({
   name: z.string().min(1, 'Name is required'),

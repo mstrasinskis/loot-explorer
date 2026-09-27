@@ -11,7 +11,7 @@ import { getItemColorSwatchStyle, normalizeItemColor } from '../../../itemColor'
 import { MAX_IMAGE_SIZE } from '../../../constants';
 import { cropImage, resizeImage } from '../../../utils/imageUtils';
 import { NO_STORED_IN_CONTAINER } from '../../../itemStorageLocation';
-import { DEFAULT_ITEM_SIZE, ITEM_SIZES, type ItemSize } from '../../inventory/itemFormSchema';
+import { DEFAULT_ITEM_SIZE, ITEM_SIZES, type ItemSize } from '../../../itemSize';
 import type { DetectedItem } from '../services/recognitionApi';
 import type { PendingItem } from './types';
 

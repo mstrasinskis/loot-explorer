@@ -1,11 +1,6 @@
 import type { Item } from '../../../itemTypes';
-import { isItemColor } from '../../../itemColor';
-import {
-  DEFAULT_ITEM_COLOR,
-  ITEM_MATERIALS,
-  type ItemColor,
-  type ItemMaterial,
-} from '../itemFormSchema';
+import { DEFAULT_ITEM_COLOR, isItemColor, type ItemColor } from '../../../itemColor';
+import { ITEM_MATERIALS, type ItemMaterial } from '../../../itemMaterial';
 import {
   DEFAULT_VOLUME_ESTIMATE,
   hasVolumeDimensions,
