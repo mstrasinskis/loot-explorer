@@ -11,7 +11,7 @@ The browser keeps these jobs: photo preparation (resize, rotate, crop), preview,
 **Out of scope:**
 - server-side catalog storage (Stage 3)
 - choosing the final model (Stage 2)
-- manual item entry ([backlog](../backlog.md))
+- manual item entry, which is not planned
 - changes to item fields or the Dexie schema
 - any public deployment
 

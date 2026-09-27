@@ -32,7 +32,7 @@ The Proof of Concept is complete, confirming that items can be recognized from p
 The goal of the first version is to allow users to create and edit their item list. The primary focus is on adding items via photo, as this is the most critical feature. All functionality must be covered by manually run E2E tests.
 1. **Add items by photo** — the main use case where one photo generates 0-to-many items. Users can review a list of found items, choose to add/ignore them, and edit titles, descriptions, dates, and prices.
 2. **Store items in local browser memory** (using IndexedDB due to heavy photo data). *(Superseded from Stage 3a: the server holds the catalog; see [ADR-0008](adr/0008-server-catalog.md).)*
-3. **Manually add items**. *(Removed in `61bd2fb`; tracked in the [backlog](backlog.md).)*
+3. **Manually add items**. *(Removed in `61bd2fb`. Not planned: the author decided on 2026-09-27 that items are added only through recognition.)*
 4. **View all items** (this will act as the temporary main screen).
 5. **View single item details**.
 6. **Edit a single item** (title, description, date, price).
