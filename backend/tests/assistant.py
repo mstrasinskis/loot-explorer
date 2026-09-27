@@ -1,12 +1,19 @@
 """Helpers for the assistant tests: the seed catalog in an account, a tool context on the test
-database, and the fixture library in the knowledge-base store."""
+database, the fixture library in the knowledge-base store, and a scripted chat model."""
 
 import uuid
+from collections.abc import Iterator
 from functools import partial
+from typing import Any
 
 import httpx
 import respx
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.outputs import ChatResult
+from langchain_core.tools import BaseTool
 from langchain_postgres import PGVectorStore
+from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app import seed
@@ -19,9 +26,13 @@ from app.knowledge.store import open_store
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.schemas import Usage
 from tests.conftest import joined_session
-from tests.helpers import EMBEDDING_MODEL
+from tests.helpers import CHAT_MODEL, EMBEDDING_MODEL
 from tests.knowledge import LIBRARY, SETTING, embed_with_fake_vectors
 
+# What each scripted model call bills
+CHAT_USAGE = Usage(
+    model=CHAT_MODEL, prompt_tokens=100, completion_tokens=20, total_tokens=120, cost_cents=0.01
+)
 EMBEDDING_USAGE_RECORD = Usage(
     model=EMBEDDING_MODEL,
     prompt_tokens=12,
@@ -66,3 +77,68 @@ async def ingest_fixture_library(
     chunks = chunk_library(LIBRARY, SETTING)
     await ingest.ingest(knowledge_engine, embeddings, chunks, ingest.IngestCounts())
     return await open_store(knowledge_engine, embeddings)
+
+
+class ScriptedChatModel(GenericFakeChatModel):
+    """A chat model that answers with scripted messages, and accepts tools, which
+    GenericFakeChatModel does not. It keeps the messages of each call and the names of the tools
+    it was bound to, so that a test can see what the agent sent."""
+
+    calls: list[list[BaseMessage]] = Field(default_factory=list)
+    tool_names: list[str] = Field(default_factory=list)
+    tool_choice: Any = None
+
+    def bind_tools(
+        self, tools: list[BaseTool], *, tool_choice: Any = None, **kwargs: Any
+    ) -> "ScriptedChatModel":
+        self.tool_names = [tool.name for tool in tools]
+        self.tool_choice = tool_choice
+        return self
+
+    def _generate(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> ChatResult:
+        self.calls.append(list(messages))
+        return super()._generate(messages, *args, **kwargs)
+
+
+def scripted(*turns: AIMessage | Exception) -> ScriptedChatModel:
+    """A model that answers each call with the next of `turns`, or raises it."""
+
+    def play() -> Iterator[AIMessage]:
+        for turn in turns:
+            if isinstance(turn, Exception):
+                raise turn
+            yield turn
+
+    return ScriptedChatModel(messages=play())
+
+
+def tool_calls(*calls: tuple[str, dict[str, Any]], billed: bool = True) -> AIMessage:
+    """An assistant turn that calls tools, each `(name, arguments)`, with CHAT_USAGE."""
+    message = AIMessage(
+        content="",
+        tool_calls=[
+            {"name": name, "args": arguments, "id": uuid.uuid4().hex[:8], "type": "tool_call"}
+            for name, arguments in calls
+        ],
+    )
+    if billed:
+        message.usage_metadata = {"input_tokens": 100, "output_tokens": 20, "total_tokens": 120}
+        message.response_metadata = {"cost": 0.0001}
+    return message
+
+
+def reply(
+    text: str,
+    *,
+    item_ids: list[str] | None = None,
+    chunk_ids: list[str] | None = None,
+    question: str | None = None,
+) -> AIMessage:
+    """An assistant turn that answers through the reply tool."""
+    arguments = {
+        "reply": text,
+        "item_ids": item_ids or [],
+        "chunk_ids": chunk_ids or [],
+        "question": question,
+    }
+    return tool_calls(("AssistantReply", arguments))

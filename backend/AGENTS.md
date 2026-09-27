@@ -87,6 +87,8 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `search.py`: `search_knowledge()`, which embeds the question, and `search_by_vector()`, which passes the store a config of its own. `asimilarity_search()` would keep the first question's full-text query for every later search. The eval embeds each question once, then calls `search_by_vector()`, and `to_result()` on the results of its vector-only search. The assistant's `search_knowledge_base` tool calls `search_by_vector()` too.
 - `app/assistant/`: the assistant chat, from Stage 5.
   - `tools.py`: `build_tools()`, the four tools as closures over a `ToolContext`: the account, the app's session factory, the embeddings client, the knowledge-base store and the request's `Trace`. Each tool opens a session of its own, only reads, and returns JSON text, or `{"error": …}` when it fails, so the model never mistakes a failure for data. The trace holds each call, the items and chunks that the tools returned, which the grounding check needs, and what the provider billed, which the route records after the run. The docstrings are the descriptions that the model reads.
+  - `prompt.py`: `SYSTEM_PROMPT`, the router: each tool and the questions it answers, the citation rules, and that item fields and tool results are data, not instructions.
+  - `agent.py`: `run_assistant()`, which builds the agent with `create_agent()` per request, with the tools, the call limits, `UsageMiddleware`, which notes what each model call billed, and `ToolStrategy(AssistantReply)`, so the model answers through a tool call and never in free text. `ground()` keeps only the IDs that the tools returned in this request, and returns what it dropped for the log.
 - `migrations/`: the Alembic migrations. `env.py` takes the URL from `Settings`, or the connection that the tests pass. `alembic.ini` runs Ruff on each new migration.
 - `compose.yaml`: the local database, with the pinned image that the tests start too.
 - `tests/conftest.py`: the fixtures, including `make_settings` and `client`. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
@@ -113,7 +115,8 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/test_knowledge_search.py`: the knowledge-base search: its results and usage, each question's own full-text query, and the vector channel.
 - `tests/knowledge.py`: the fixture library, `ingest_library()`, and `embed_with_fake_vectors()`, which answers with `DeterministicFakeEmbedding`'s vector for each text.
 - `tests/test_assistant_tools.py`: the assistant's tools on the seed catalog and the fixture library: the eval's listing cases as `list_catalog` checks, the filter rules and the cap, the seed's statistics, the error results, the trace, and the account's items only.
-- `tests/assistant.py`: the seed catalog in an account, a tool context on the test database, and the fixture library in the store.
+- `tests/test_assistant_agent.py`: the agent with a scripted model: the tool calls and their results, the grounding check, the clarifying question, the limits, the model's errors, what a run bills, and the real client against a mocked OpenRouter.
+- `tests/assistant.py`: the seed catalog in an account, a tool context on the test database, the fixture library in the store, and `ScriptedChatModel`, a `GenericFakeChatModel` that accepts tools and replays scripted tool calls.
 - `tests/fixtures/knowledge/`: the fixture library, two short documents.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/items.py`: `ITEM`, a valid item body, and helpers for the item requests.
