@@ -264,7 +264,13 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
           <div className="flex flex-wrap gap-x-8 gap-y-5">
             <Field
               label="Cost Per Use"
-              value={<MoneyAmount usd={costPerUse} rate={rate} suffix="/use" />}
+              value={
+                costPerUse === null ? (
+                  '—'
+                ) : (
+                  <MoneyAmount usd={costPerUse} rate={rate} suffix="/use" />
+                )
+              }
               testId="item-detail-cost-per-use"
               capitalize={false}
             />

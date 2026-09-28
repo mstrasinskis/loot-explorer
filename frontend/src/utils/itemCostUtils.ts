@@ -1,4 +1,5 @@
 import { DEFAULT_DAYS_BETWEEN_USES, normalizeDaysBetweenUses } from '../daysBetweenUses';
+import { UNKNOWN_PURCHASE_DATE_VALUE } from '../itemPurchaseDate';
 
 const MILLISECONDS_IN_DAY = 24 * 60 * 60 * 1000;
 const AVERAGE_DAYS_IN_MONTH = 30.4375;
@@ -60,15 +61,20 @@ const calculateYearsOwned = (purchaseDate: number, now: number = Date.now()): nu
   return Math.max(MIN_YEARS_OWNED_FOR_COST_PER_USE, yearsOwned);
 };
 
+/**
+ * The cost of one use: 0 for an item that is never used, and null when the purchase date is
+ * unknown, because the number of uses depends on how long the item has been owned.
+ */
 export const calculateCostPerUse = (
   purchasePrice: number,
   purchaseDate: number,
   annualUpkeep: number = 0,
   daysBetweenUses: number = DEFAULT_DAYS_BETWEEN_USES,
   now: number = Date.now(),
-): number => {
+): number | null => {
   const normalizedDays = normalizeDaysBetweenUses(daysBetweenUses);
   if (normalizedDays === 0) return 0;
+  if (purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE) return null;
   const safePrice = Math.max(0, sanitizeFiniteNumber(purchasePrice, 0));
   const safeAnnualUpkeep = normalizeAnnualUpkeep(annualUpkeep);
   const yearsOwned = calculateYearsOwned(purchaseDate, now);
