@@ -23,6 +23,8 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 
 `VITE_API_BASE_URL` in `.env` points the app at a backend on another origin instead. See `.env.example`.
 
+The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci --include=dev && npm run build` on a pinned Node, and publishes `dist/` as a static site, with `VITE_API_BASE_URL` set in Render's dashboard and never in the repository (Stage 7). Every path is rewritten to `/index.html`, and the files, the service worker included, are served before the rewrite.
+
 ## Stack
 
 - **App:** React 19, React Router 7, TypeScript 6 (strict), Vite 8, Biome 2
