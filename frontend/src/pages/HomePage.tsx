@@ -3,12 +3,16 @@ import AppHeader from '../components/app/AppHeader';
 import AssistantChat from '../features/assistant';
 import { CaptureButton } from '../features/capture';
 
-/** The home page: the assistant chat, with the item dialog over it while an item is open. */
+/**
+ * The home page: the assistant chat, the floating capture button, and the item dialog over them
+ * while an item is open.
+ */
 export default function HomePage() {
   return (
     <div className="theme-page min-h-screen">
       <AppHeader />
-      <AssistantChat addItemButton={<CaptureButton />} />
+      <AssistantChat />
+      <CaptureButton />
       <Outlet />
     </div>
   );

@@ -9,7 +9,10 @@ import { routes } from '../../routes';
 import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
 import type { CaptureLocationState } from './preview/types';
 
-/** The "+" that starts a capture: it opens the camera, then the review with the photo. */
+/**
+ * The "+" that starts a capture: it opens the camera, then the review with the photo. It floats
+ * at the bottom right of the page, under an open dialog's overlay.
+ */
 const CaptureButton: React.FC = () => {
   const navigate = useNavigate();
   const { capturePhoto } = useCamera();
@@ -46,9 +49,9 @@ const CaptureButton: React.FC = () => {
         title="Add Item"
         aria-label="Add Item"
         size="icon"
-        className="rounded-full"
+        className="fixed right-5 bottom-5 z-40 size-16 rounded-full shadow-lg shadow-black/40 md:right-8 md:bottom-8"
       >
-        <Plus aria-hidden="true" />
+        <Plus className="size-8" aria-hidden="true" />
       </Button>
       {dialogNode}
     </>

@@ -15,13 +15,8 @@ const toMessages = (turns: Turn[]): ChatMessage[] =>
       : { role: 'assistant', content: turn.answer.reply },
   );
 
-type AssistantChatProps = {
-  /** The button that starts a capture, at the start of the message row. */
-  addItemButton?: React.ReactNode;
-};
-
 /** The chat, the home page. The conversation lives here, and a reload starts a new one. */
-const AssistantChat: React.FC<AssistantChatProps> = ({ addItemButton }) => {
+const AssistantChat: React.FC = () => {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
   const nextId = useRef(0);
@@ -71,8 +66,9 @@ const AssistantChat: React.FC<AssistantChatProps> = ({ addItemButton }) => {
     }
   };
 
+  // The bottom padding keeps the message row clear of the floating capture button.
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6 md:px-8">
+    <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pt-6 pb-28 md:px-8 md:pb-32">
       <div>
         <h1 className="theme-heading text-2xl font-bold">Assistant</h1>
         <p className="theme-subtle-text mt-1 text-sm">
@@ -114,7 +110,6 @@ const AssistantChat: React.FC<AssistantChatProps> = ({ addItemButton }) => {
         <div ref={endRef} />
       </div>
       <form onSubmit={handleSubmit} className="flex items-end gap-2">
-        {addItemButton}
         <Textarea
           data-test-id="assistant-input"
           value={draft}
