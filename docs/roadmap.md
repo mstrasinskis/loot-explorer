@@ -31,6 +31,7 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 | 4 | Hybrid search, knowledge base and duplicate check (LangChain) | Done | 3a | [stage-4-search.md](plans/stage-4-search.md) |
 | 5 | Assistant chat with tools (LangChain agent) | Done | 4 | [stage-5-assistant.md](plans/stage-5-assistant.md) |
 | 6 | Release and demonstration | Done | 1–5 | [stage-6-release.md](plans/stage-6-release.md) |
+| 7 | Cloud deployment: Render and Supabase, prepared for the author to go live | In progress | 1–6 | [stage-7-cloud-deployment.md](plans/stage-7-cloud-deployment.md) |
 
 After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, because search is developed against seed data.
 
@@ -67,3 +68,4 @@ After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, becau
 - [ADR-0010](adr/0010-agents-md-files.md): agent instructions live in `AGENTS.md` files, as many as the code needs
 - [ADR-0011](adr/0011-gemini-flash-lite-recognition.md): `google/gemini-3.5-flash-lite` stays the recognition model, chosen by the Stage 2 eval
 - [ADR-0012](adr/0012-own-catalog-search-and-embeddings.md): the catalog search query and the embeddings client are our own code
+- [ADR-0013](adr/0013-render-and-supabase.md): Render runs the app and Supabase holds the data in the cloud, behind a photo store interface; local development keeps its Docker database
