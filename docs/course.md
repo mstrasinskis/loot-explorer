@@ -12,7 +12,7 @@ Update it when a sprint's requirements arrive or change.
 
 - The deliverable needs Stages 1, 3a, 4 and 5, including the Stage 4 duplicate check, and the Stage 6 documentation listed under Assessment below.
 - Stage 2 is not needed for it. Its simple eval on two synthetic photos ran in parallel with 3a and was done on 2026-09-24.
-- Stage 6 was done on 2026-09-28: the regression checks, the user journey review, the documentation and the fresh-clone check. Stage 3b follows in the next sprint.
+- Stage 6 was done on 2026-09-28: the regression checks, the user journey review, the documentation and the fresh-clone check. Stage 3b, account deletion, was done the same day, without the daily limit, which waits in the [backlog](backlog.md#a-daily-limit-per-account).
 
 The course requires neither LangGraph nor a deployment. [ADR-0005](adr/0005-langchain-without-langgraph.md) therefore stands, and Stage 6 made no deployment.
 

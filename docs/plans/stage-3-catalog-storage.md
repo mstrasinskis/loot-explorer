@@ -1,6 +1,6 @@
 # Stage 3 — Accounts and catalog storage on the server
 
-**Status:** 3a Done, 3b In progress · **Depends on:** Stage 1 · **Decisions:** [ADR-0006](../adr/0006-token-accounts.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0008](../adr/0008-server-catalog.md)
+**Status:** 3a Done, 3b Done · **Depends on:** Stage 1 · **Decisions:** [ADR-0006](../adr/0006-token-accounts.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0008](../adr/0008-server-catalog.md)
 
 ## Goal
 
@@ -427,6 +427,16 @@ Each step is pushed when it is done.
 - A failed directory removal after the commit leaves an account's photos as orphaned files, as a failed file deletion after an item's commit does. The operator deletes them by hand.
 - A dump taken before a deletion still holds the account, and restoring it brings the account back with a working token. Deleting from backups is the operator's business, and D3's.
 - The deletion has no grace period. The confirmation in Settings is the only safeguard.
+
+### Outcome
+
+Done on 2026-09-28, in the commit sequence above.
+
+- **Deletion:** `DELETE /api/accounts/me` deletes the account's row, the foreign keys take its items, their embedding entries and its usage records, and the photo directory goes after the commit. The three tests in `tests/test_accounts.py` show it on a real Postgres with real files: only another account's rows and files remain, an account without photos deletes cleanly, a failed directory removal keeps the files and names no path, and the token gets 401 at once. The route tests that collect every route cover the token and the client header. The contract and the generated types changed without a new error code.
+- **Settings:** "Delete catalog" next to sign-out, disabled until the account has loaded, with the confirmation that names the item count. On success the app signs out and moves to the hub, and on failure it shows an alert. The new spec in `tests/account-start.spec.ts` shows the confirmation, the request with the token, the start screen and the cleared token.
+- **Documentation:** the deletion flow, the cascade and the Known limits entry for accounts and backups in the architecture overview; the lost token and the backup in the backend README; D3 in [debt.md](../debt.md) and the roadmap; a dated note in ADR-0006; the demo script; and [course.md](../course.md).
+- **Paid calls:** none.
+- **The acceptance criteria:** met. The tests cover the first, the spec the second, and the documents the third.
 
 ## Acceptance criteria
 

@@ -8,12 +8,12 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
 
 - **Today:**
   - The app is a React SPA in `frontend/`. The FastAPI app in `backend/` serves a health check, token accounts, an item API with photos, `POST /api/recognize`, the duplicate check `POST /api/items/duplicates`, the assistant chat `POST /api/assistant/messages`, and the usage statistics.
-  - The app starts with an account: it creates one, or takes the token of an existing one. The token and the settings live in `localStorage`.
+  - The app starts with an account: it creates one, or takes the token of an existing one. The token and the settings live in `localStorage`. Settings signs out or deletes the account with everything it owns.
   - The catalog lives on the server, with the items in Postgres and the photos in files. The app reads and writes it through the API, and the browser keeps no catalog data.
   - Recognition, the embeddings and the assistant's model calls go through the backend, which holds the OpenRouter key. The browser never contacts OpenRouter.
   - The assistant is a LangChain agent with four read-only tools: it searches and lists the catalog, searches the knowledge base and sums the catalog up. The chat page shows each answer's tool calls and sources.
   - The catalog search and the knowledge base, a library of advice in `backend/knowledge/` that a command ingests, have no endpoint of their own. The assistant's tools call both.
-- **Next:** [Stage 3b](docs/plans/stage-3-catalog-storage.md), account deletion, is planned. Its daily limit left for the [backlog](docs/backlog.md) on 2026-09-28. [Stage 6](docs/plans/stage-6-release.md), the release and the demonstration, was done on 2026-09-28: the root [README.md](README.md) is the reviewer's entry point, and [docs/demo.md](docs/demo.md) the demo script.
+- **Next:** no stage is planned. [docs/backlog.md](docs/backlog.md) and [docs/debt.md](docs/debt.md) hold the open work, the daily limit per account among it. [Stage 6](docs/plans/stage-6-release.md), the release and the demonstration, and [Stage 3b](docs/plans/stage-3-catalog-storage.md), account deletion, were done on 2026-09-28: the root [README.md](README.md) is the reviewer's entry point, and [docs/demo.md](docs/demo.md) the demo script.
 
 | Document | Purpose |
 |----------|---------|
