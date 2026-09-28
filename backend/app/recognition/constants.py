@@ -66,15 +66,11 @@ Material = Literal[
     "synthetic",
     "mixed",
 ]
-Size = Literal["XS", "S", "M", "L", "XL"]
-Compressibility = Literal["high", "medium", "none"]
 SafetyReason = Literal["sensitive_content", "low_confidence", "unsupported_content"]
 
 CATEGORIES: tuple[Category, ...] = get_args(Category)
 COLORS: tuple[Color, ...] = get_args(Color)
 MATERIALS: tuple[Material, ...] = get_args(Material)
-SIZES: tuple[Size, ...] = get_args(Size)
-COMPRESSIBILITY_VALUES: tuple[Compressibility, ...] = get_args(Compressibility)
 SAFETY_REASONS: tuple[SafetyReason, ...] = get_args(SafetyReason)
 
 # Unknown enum values become these defaults instead of failing validation.

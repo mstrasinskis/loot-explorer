@@ -30,17 +30,8 @@ $categories
 - color: The single lowercase most dominant color of the item. You must choose exactly one from this list: $colors.
 - material: The primary material of the item. You must choose exactly one from this list: ["plastic", "metal", "glass", "wood", "ceramic", "paper", "rubber", "leather", "cotton", "wool", "canvas", "synthetic", "mixed"]. If it does not clearly fit any, output "mixed".
 - weight: Estimate the weight of the item in kg (number).
-- size: Classify item size by approximate real-world dimensions. You must output exactly one enum from this list: ["XS", "S", "M", "L", "XL"].
-    - XS = palm-sized (keys, jewelry, watch, SD card, USB drive, ring).
-    - S = handheld (phone, wallet, mug, t-shirt, sunglasses). Minimum weight 0.1kg.
-    - M = backpack-sized (laptop, shoes, hoodie, toaster, shoebox). Minimum weight 0.3kg.
-    - L = two-handed lift (microwave, chair, guitar, suitcase, bike). Minimum weight 1.5kg.
-    - XL = furniture/oversized (sofa, fridge, motorbike). Minimum weight 5kg.
 - purchasePrice: Estimate the approximate purchase price of the item in USD (number).
-- volume_estimate: Physical dimensions and packing volume for moving or storage planning:
-    - dimensions_cm: Estimated real-world { width, height, depth } in centimeters.
-    - compressibility: How compressible the item is. Choose one: "high" (clothing, bedding, sleeping bags), "medium" (soft bags, plush items, stuffed goods), "none" (rigid items: electronics, furniture, appliances).
-    - confidence: A 0.0\u20131.0 float. Use \u2265 0.85 when the item dimensions are clearly identifiable. Use 0.5\u20130.7 when relying on category knowledge alone. Use lower values when size is genuinely ambiguous.
+- dimensions_cm: The item's estimated real-world { width, height, depth } in centimeters.
 
 Return one JSON object matching the requested schema, with no markdown or surrounding text."""
 )

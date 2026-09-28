@@ -15,8 +15,7 @@ from app.recognition.validation import (
 )
 from tests.helpers import ITEM_OUTPUT, model_output
 
-VOLUME = ITEM_OUTPUT["volume_estimate"]
-DIMENSIONS = VOLUME["dimensions_cm"]
+DIMENSIONS = ITEM_OUTPUT["dimensions_cm"]
 
 
 def parse_item(**changes: Any) -> DetectedItem:
@@ -49,7 +48,6 @@ def test_a_valid_item_comes_back_as_it_was_with_floats() -> None:
         "material": "canvas",
         "weight": 0.3,
         "purchasePrice": 25.0,
-        # The item has no size, compressibility or confidence, so the output's are ignored.
         "dimensionsCm": {"width": 40.0, "height": 42.0, "depth": 10.0},
     }
 
@@ -94,7 +92,7 @@ def test_negative_numbers_become_zero() -> None:
     item = parse_item(
         weight=-1,
         purchasePrice=-5.5,
-        volume_estimate=VOLUME | {"dimensions_cm": DIMENSIONS | {"height": -3}},
+        dimensions_cm=DIMENSIONS | {"height": -3},
     )
 
     assert (item.weight, item.purchase_price) == (0.0, 0.0)
@@ -109,24 +107,12 @@ def test_negative_numbers_become_zero() -> None:
         ({"weight": math.nan}, "weight must be a finite number."),
         ({"purchasePrice": math.inf}, "purchasePrice must be a finite number."),
         (
-            {"volume_estimate": VOLUME | {"dimensions_cm": DIMENSIONS | {"width": "wide"}}},
-            "volume_estimate.dimensions_cm contains invalid values.",
+            {"dimensions_cm": DIMENSIONS | {"width": "wide"}},
+            "dimensions_cm contains invalid values.",
         ),
-        (
-            {"volume_estimate": VOLUME | {"dimensions_cm": None}},
-            "volume_estimate.dimensions_cm must be an object.",
-        ),
-        ({"volume_estimate": []}, "volume_estimate must be an object."),
+        ({"dimensions_cm": None}, "dimensions_cm must be an object."),
     ],
-    ids=[
-        "string",
-        "bool",
-        "nan",
-        "infinity",
-        "dimension-string",
-        "dimensions-null",
-        "volume-list",
-    ],
+    ids=["string", "bool", "nan", "infinity", "dimension-string", "dimensions-null"],
 )
 def test_a_number_that_is_not_finite_makes_the_item_bad(
     changes: dict[str, Any], message: str

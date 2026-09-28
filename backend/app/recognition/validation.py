@@ -123,18 +123,13 @@ def _dimension(value: object) -> float | None:
 
 
 def _normalize_dimensions(value: object) -> DimensionsCm:
-    """The dimensions from the volume estimate that the output schema asks for. Its other fields
-    are ignored."""
     if not _is_record(value):
-        raise InvalidModelOutputError("volume_estimate must be an object.")
-    dimensions = value.get("dimensions_cm")
-    if not _is_record(dimensions):
-        raise InvalidModelOutputError("volume_estimate.dimensions_cm must be an object.")
-    width = _dimension(dimensions.get("width"))
-    height = _dimension(dimensions.get("height"))
-    depth = _dimension(dimensions.get("depth"))
+        raise InvalidModelOutputError("dimensions_cm must be an object.")
+    width = _dimension(value.get("width"))
+    height = _dimension(value.get("height"))
+    depth = _dimension(value.get("depth"))
     if width is None or height is None or depth is None:
-        raise InvalidModelOutputError("volume_estimate.dimensions_cm contains invalid values.")
+        raise InvalidModelOutputError("dimensions_cm contains invalid values.")
     return DimensionsCm(width=width, height=height, depth=depth)
 
 
@@ -162,7 +157,7 @@ def _normalize_item(value: object) -> DetectedItem:
         material=_find_option(value.get("material"), MATERIALS) or DEFAULT_MATERIAL,
         weight=_normalize_number(value.get("weight"), "weight"),
         purchase_price=_normalize_number(value.get("purchasePrice"), "purchasePrice"),
-        dimensions_cm=_normalize_dimensions(value.get("volume_estimate")),
+        dimensions_cm=_normalize_dimensions(value.get("dimensions_cm")),
     )
 
 
