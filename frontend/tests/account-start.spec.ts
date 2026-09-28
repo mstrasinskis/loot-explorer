@@ -134,6 +134,30 @@ test('keeps the start screen for a malformed or unknown token', async ({ page })
   await expect(page.getByTestId('account-create-button')).toBeVisible();
 });
 
+test('deletes the catalog and comes back to the start screen', async ({ page }) => {
+  const token = makeToken();
+  await storeAccountToken(page, token);
+  await mockAccount(page, token);
+  // Registered after mockAccount, so Playwright tries it first, and it passes the reads on.
+  await page.route('**/api/accounts/me', (route) =>
+    route.request().method() === 'DELETE' ? route.fulfill({ status: 204 }) : route.fallback(),
+  );
+  const sentRequest = page.waitForRequest(
+    (request) => request.method() === 'DELETE' && request.url().endsWith('/api/accounts/me'),
+  );
+
+  await page.goto('/settings');
+  await page.getByTestId('settings-delete-account-button').click();
+  await expect(page.getByTestId('app-dialog-message')).toContainText('3 items');
+  await page.getByTestId('app-dialog-confirm-button').click();
+
+  await expect(page.getByTestId('account-create-button')).toBeVisible();
+  expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${token}`);
+  // Read in place: a reload would store the token again.
+  const stored = await page.evaluate(() => localStorage.getItem('user-storage') ?? '');
+  expect(stored).not.toContain(token);
+});
+
 test('brings back the start screen when the server rejects the stored token', async ({ page }) => {
   const token = makeToken();
   await storeAccountToken(page, token);

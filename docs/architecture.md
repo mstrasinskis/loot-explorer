@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how Saccus works as of Stage 6: its components, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the error scenarios, the evaluation and the known limits. It is also the overview that the course review needs ([course.md](course.md#assessment)). [demo.md](demo.md) shows the system from the outside, step by step.
+This document describes how Saccus works as of Stage 3b, which followed Stage 6: its components, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the error scenarios, the evaluation and the known limits. It is also the overview that the course review needs ([course.md](course.md#assessment)). [demo.md](demo.md) shows the system from the outside, step by step.
 
 The [ADRs](adr/) record why the system is built this way, and the [stage plans](plans/) hold the details. [frontend/AGENTS.md](../frontend/AGENTS.md) and [backend/AGENTS.md](../backend/AGENTS.md) map the code file by file.
 
@@ -45,13 +45,13 @@ FastAPI app in backend/ ──► OpenRouter ──► the recognition, chat and
 | `knowledge_chunks` | the knowledge base's chunks, shared by all accounts |
 | `usage_records` | one row per model call that the provider billed, with its kind (`recognition`, `embedding` or `chat`), its tokens and its cost |
 
-`items`, `item_embeddings` and `usage_records` hold the account's ID, and every query on them filters by it.
+`items`, `item_embeddings` and `usage_records` hold the account's ID, and every query on them filters by it. Their foreign keys cascade, so deleting an account deletes its rows in all three, and the backend then deletes its photo directory ([Account deletion](#account-deletion)).
 
 ### Code
 
 | Package | Responsibility |
 |---------|----------------|
-| `app/accounts/` | the token accounts |
+| `app/accounts/` | the token accounts and their deletion |
 | `app/catalog/` | the item API, its validation and the photo files |
 | `app/recognition/` | the recognition prompt, schema, call and validation |
 | `app/usage/` | the usage records and `GET /api/usage` |
@@ -103,6 +103,13 @@ In the eval run of 2026-09-25, a search took 0.26 seconds at the median and 0.33
 5. After the run, the grounding check keeps only the cited IDs that the trace holds, one usage record is written per call that the provider billed, and the log line gets the counts. The response carries the reply, the optional clarifying question, the cited items with their names, the cited sources with their document and section, the tool calls and the summed usage.
 6. The chat shows the answer with cards for its items, its sources, and a collapsible list of its tool calls. A card opens the item in a dialog over the chat, on a child route, so the conversation stays, and the dialog's arrows page through the answer's items.
 
+### Account deletion
+
+1. Settings asks for a confirmation that names the item count, then sends `DELETE /api/accounts/me`.
+2. The backend deletes the account's row. The foreign keys delete its items, their embedding entries and its usage records with it, and the transaction commits.
+3. After the commit, the backend deletes the account's photo directory, as it deletes an item's photo after the item's commit. A failed removal leaves orphaned files and an error without the path, never an account whose token still works.
+4. The app clears the token and its cache, as signing out does, and shows the start screen. The next request with the old token gets 401, because every request looks the token's hash up: there is no grace period and no way back.
+
 ### Commands
 
 | Command, in `backend/` | What it does |
@@ -134,7 +141,7 @@ Until 2026-09-27, a chat model first analyzed the query into names, category and
 - Each entry stores the model, the template version and the SHA-256 of the text. An entry is stale when any of them differs from what the item would get now.
 - **Save:** `save_item()` deletes a stale entry in the item's own transaction, so a search never meets a vector of old text. After the commit, a background task embeds the text, locks the item's row, checks that the text is still the same, and writes the entry. A second save during the task therefore never ends up with the first save's vector.
 - The embedding call goes to an external API, so it never runs inside a database transaction ([ADR-0007](adr/0007-postgres-pgvector.md)).
-- **Delete:** the foreign key deletes the entry with its item.
+- **Delete:** the foreign key deletes the entry with its item, and so with its account.
 - **Backfill:** `app.search.backfill` embeds every missing or stale entry. It repairs failed background tasks, and carries a new model or template to the stored items.
 
 ### Duplicate check
@@ -265,7 +272,7 @@ After the run, `item_ids` keeps only the IDs that the trace holds, which a tool 
 | Scenario | Backend | The user sees |
 |----------|---------|---------------|
 | The server is down or unreachable | — | "Can't reach the Saccus server. Check your connection and try again." |
-| The stored token is unknown, such as after a database reset | 401 `unauthorized` | The start screen, with "Your token was not accepted" and the token in its field |
+| The stored token is unknown, such as after a database reset, or after the account was deleted on another device | 401 `unauthorized` | The start screen, with "Your token was not accepted" and the token in its field |
 | A typed token is unknown | 401 `unauthorized` | "The server doesn't know this token. Check that you entered all of it." |
 | A request lacks the client header, such as a cross-site form | 403 `forbidden` | Nothing: the app always sends it |
 | A load fails | its status | A line such as "Couldn't load the items.", with a Retry button, after the retries |
@@ -448,8 +455,14 @@ These come from the [Stage 4](plans/stage-4-search.md#known-limits) and [Stage 5
 
 - There is no approximate vector index, and no GIN index. A scan of a few hundred items or chunks takes milliseconds. An HNSW index would need pgvector's iterative scans, because pgvector applies the account filter after the index scan ([ADR-0007](adr/0007-postgres-pgvector.md)).
 
+### Accounts and backups
+
+- **No recovery:** a lost token is a lost catalog. The server stores only the token's SHA-256 hash, so not even the operator can read one back ([ADR-0006](adr/0006-token-accounts.md)). A recovery would need a new ADR.
+- **The backup is the operator's:** `pg_dump` plus a copy of `PHOTO_DIR`, taken with the backend stopped, as the [backend README](../backend/README.md) describes. A dump holds every account, and restoring it brings each back, an account deleted after the dump included, with a token that works again. Deleting from backups is the operator's business, and part of D3 ([debt.md](debt.md#privacy-and-legal-terms-d3)).
+- **No grace period:** the confirmation in Settings is the only safeguard against deleting the wrong catalog. A failed directory removal after the commit leaves the photos as orphaned files for the operator.
+
 ### Before a deployment
 
-- **Abuse and spending limits:** anyone who reaches the API can create accounts and spend the server's OpenRouter credits, and an assistant request is up to six model calls. No stage plans the limits of a public service, so the backend binds to `127.0.0.1` ([debt.md](debt.md#abuse-and-spending-limits)). Stage 3b adds one limit, a daily count of the requests that call a model, per account.
+- **Abuse and spending limits:** anyone who reaches the API can create accounts and spend the server's OpenRouter credits, and an assistant request is up to six model calls. No stage plans the limits of a public service, so the backend binds to `127.0.0.1` ([debt.md](debt.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
 - **Privacy terms (D3):** the server stores catalogs and photos, and the data is pseudonymous, not anonymous. Until the terms are settled, demos use synthetic data only ([debt.md](debt.md#privacy-and-legal-terms-d3)).
-- **The token is the whole account:** anyone who has it can read and delete the catalog. It sits in `localStorage`, so a deployment would need a strict Content Security Policy. There is no token rotation: the answer to a leaked token is to delete the account, which Stage 3b adds, and start a new one ([ADR-0006](adr/0006-token-accounts.md)).
+- **The token is the whole account:** anyone who has it can read and delete the catalog. It sits in `localStorage`, so a deployment would need a strict Content Security Policy. There is no token rotation: the answer to a leaked token is to delete the account, which Settings offers since Stage 3b, and start a new one ([ADR-0006](adr/0006-token-accounts.md)).

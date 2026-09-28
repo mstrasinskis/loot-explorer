@@ -25,7 +25,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
   - Token accounts hold no names or emails, but the data is pseudonymous rather than anonymous ([ADR-0006](adr/0006-token-accounts.md)).
 - **To resolve:** write an ADR that covers:
   - what is stored, and for how long, the logs included. uvicorn's access log records client IPs next to the request paths, and from Stage 3a the paths hold item IDs.
-  - how deletion works, including in backups
+  - how deletion works in backups. Since Stage 3b, `DELETE /api/accounts/me` deletes an account with everything it owns, but a dump taken before still holds it ([architecture.md](architecture.md#accounts-and-backups)).
   - who operates the service, and where the data and its backups live
   - which third parties receive data: OpenRouter and the model providers behind it
 - **Until then:** demos use synthetic data only.
@@ -36,7 +36,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 - **Why:**
   - Anyone who reaches the API can send photos to recognition, and the server's OpenRouter key pays for each one. From Stage 3a, anyone can also create an account and store items and photos.
   - The app bounds neither the number of requests nor the spending. The checks on the model output run only after a call is billed.
-- **To resolve:** no stage plans these limits since 2026-09-27, because no deployment is planned. [Stage 3b](plans/stage-3-catalog-storage.md) keeps one limit, a daily count of the requests that call a model, per account, and the key's small prepaid balance is the hard cap on spending. A deployment would also need at least:
+- **To resolve:** no stage plans these limits since 2026-09-27, because no deployment is planned. The daily count of the requests that call a model, per account, left [Stage 3b](plans/stage-3-catalog-storage.md) on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account), and the key's small prepaid balance is the hard cap on spending. A deployment would need at least:
   - sign-up per IP address, and by invite code outside local development
   - items and photo storage per account. The upload size is already capped.
   - a daily spending budget for the server's OpenRouter key

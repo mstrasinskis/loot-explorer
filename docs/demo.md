@@ -80,14 +80,14 @@ About ten minutes. Each step names what to expect.
 
 4. **An item.** Open one of the blue things from its card: its photo, its fields, and the cost per use once it has a price, an age and a usage frequency. The item opens over the chat, and the arrows at its top, **1 of N**, page through the answer's items. **Edit** changes any field, and **Delete** asks once and removes the item with its photo. Close the item: the conversation is as you left it.
 
-5. **Settings.** The gear at the top right. The account's token, hidden, with a copy button, the item count, the currency of the displayed prices, and under **AI** the statistics of every billed call of this account, recognition, embeddings and chat: the total and average tokens and cost.
+5. **Settings.** The gear at the top right. The account's token, hidden, with a copy button, the item count, the currency of the displayed prices, and under **AI** the statistics of every billed call of this account, recognition, embeddings and chat: the total and average tokens and cost. **Sign out** and **Delete catalog** close the Account section. Deletion asks once, naming the item count, and then the account is gone with its items, photos and statistics, and the start screen comes back. Keep it for the end: the token is dead from then on.
 
 6. **Failures, if you like.** Each one keeps the app usable:
    - On the start screen, a made-up token: "The server doesn't know this token."
    - A file that is not an image as the photo: "Photo capture failed", and the chat stays.
    - Stop the backend, send a message: "Can't reach the Saccus server", with **Retry**. Start the backend again and retry: the answer arrives.
 
-7. **Afterwards.** In `backend/`, `docker compose down` stops the database and keeps the data in the Docker volume; `docker compose down --volumes` deletes it. The photos are files under `backend/data/photos/`, which is gitignored.
+7. **Afterwards.** In `backend/`, `docker compose down` stops the database and keeps the data in the Docker volume; `docker compose down --volumes` deletes it. The photos are files under `backend/data/photos/`, which is gitignored. To remove the demo catalog alone, delete it from Settings, or keep it for the next demonstration.
 
 ## What spends credits
 
