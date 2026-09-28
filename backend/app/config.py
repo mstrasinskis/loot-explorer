@@ -1,6 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -48,6 +48,12 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://saccus@127.0.0.1:5432/saccus"
     postgres_password: SecretStr | None = None
     photo_dir: Path = Path("data/photos")
+    # From Stage 7: the photos as files in PHOTO_DIR, or as objects in a private bucket of
+    # Supabase Storage, which the three settings below reach.
+    photo_store: Literal["directory", "supabase"] = "directory"
+    supabase_url: str | None = None
+    supabase_secret_key: SecretStr | None = None
+    supabase_storage_bucket: str = "photos"
 
     @field_validator("recognition_model")
     @classmethod
@@ -83,6 +89,12 @@ class Settings(BaseSettings):
     def resolve_photo_dir(cls, value: Path) -> Path:
         # Relative to backend/, wherever the server starts.
         return value if value.is_absolute() else BACKEND_DIR / value
+
+    @field_validator("supabase_url")
+    @classmethod
+    def strip_trailing_slash(cls, value: str | None) -> str | None:
+        # The photo store appends its paths to the URL.
+        return None if value is None else value.rstrip("/")
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod

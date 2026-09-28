@@ -32,6 +32,10 @@ def test_defaults() -> None:
     assert settings.database_url == "postgresql+asyncpg://saccus@127.0.0.1:5432/saccus"
     assert settings.postgres_password is None
     assert settings.photo_dir == config.BACKEND_DIR / "data" / "photos"
+    assert settings.photo_store == "directory"
+    assert settings.supabase_url is None
+    assert settings.supabase_secret_key is None
+    assert settings.supabase_storage_bucket == "photos"
 
 
 def test_cors_origins_are_comma_separated(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -134,6 +138,25 @@ def test_postgres_password_is_kept_secret(make_settings: Callable[..., Settings]
     settings = make_settings(postgres_password="dummy-value")
 
     assert "dummy-value" not in repr(settings)
+
+
+def test_supabase_secret_key_is_kept_secret(make_settings: Callable[..., Settings]) -> None:
+    settings = make_settings(supabase_secret_key="dummy-value")
+
+    assert "dummy-value" not in repr(settings)
+    assert settings.supabase_secret_key is not None
+    assert settings.supabase_secret_key.get_secret_value() == "dummy-value"
+
+
+def test_supabase_url_loses_its_trailing_slash(make_settings: Callable[..., Settings]) -> None:
+    settings = make_settings(supabase_url="https://example.supabase.co/")
+
+    assert settings.supabase_url == "https://example.supabase.co"
+
+
+def test_unknown_photo_store_is_rejected(make_settings: Callable[..., Settings]) -> None:
+    with pytest.raises(ValidationError, match="'directory' or 'supabase'"):
+        make_settings(photo_store="s3")
 
 
 def test_relative_photo_dir_is_resolved_from_the_backend_directory(

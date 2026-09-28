@@ -14,7 +14,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts.service import create_account
-from app.catalog.photos import DirectoryPhotoStore, PhotoStore
+from app.catalog.photos import PhotoStore, build_photo_store
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item, save_photo
 from app.config import BACKEND_DIR, Settings
@@ -67,7 +67,7 @@ async def main() -> None:
             httpx.AsyncClient() as http_client,
         ):
             embeddings = OpenRouterEmbeddings(http_client, settings)
-            photos = DirectoryPhotoStore(settings.photo_dir)
+            photos = build_photo_store(settings, http_client)
             token = await load_seed(session, photos, embeddings)
     finally:
         await engine.dispose()

@@ -38,7 +38,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 
 ## Code map
 
-- `app/main.py`: `create_app()`, the application factory, with CORS, the error handlers, the request log, the routes, and the OpenAPI schema without FastAPI's default 422. uvicorn calls it through `--factory`. There is no module-level app, so imports have no side effects. Its lifespan creates the engine, the HTTP client, the embeddings client and, with a key, the chat model.
+- `app/main.py`: `create_app()`, the application factory, with CORS, the error handlers, the request log, the routes, and the OpenAPI schema without FastAPI's default 422. uvicorn calls it through `--factory`. There is no module-level app, so imports have no side effects. Its lifespan creates the engine, the HTTP client, the photo store, the embeddings client and, with a key, the chat model.
 - `app/responses.py`: `AsciiJSONResponse`, JSON with every non-ASCII character escaped.
 - `app/errors.py`: `ApiError`, the error codes with their HTTP statuses, the error body with `FieldError`, one problem of a failed validation, and `error_responses()`, which documents the codes a route returns in its OpenAPI entry.
 - `app/schemas.py`: `ApiModel`, the base of the API models, with camelCase JSON keys, and `StrictApiModel`, its strict variant for request bodies. Also the shared models `Usage` and `DimensionsCm`, and `unix_ms()`, because the API's times are Unix milliseconds.
@@ -62,7 +62,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `router.py`: `POST /api/recognize`
 - `app/catalog/`: the item catalog, from Stage 3a.
   - `schemas.py`: `ItemInput` and `Item`, with the text limits, `StorableText` and the rules of the numeric fields, such as the usage frequency options and the `storedIn` pattern. `Item.thumbnail` turns the stored JPEG into a data URL.
-  - `photos.py`: thumbnails, `PhotoStore`, the interface of the photo storage, and `DirectoryPhotoStore`, the files in `PHOTO_DIR`, an account's directory included. The lifespan puts the store on `app.state.photos`, and the service functions take one.
+  - `photos.py`: thumbnails, `PhotoStore`, the interface of the photo storage, and its two stores: `DirectoryPhotoStore`, the files in `PHOTO_DIR`, an account's directory included, and `SupabasePhotoStore`, the objects in a private bucket of Supabase Storage, through its REST API on the app's HTTP client, for the cloud. `build_photo_store()` builds the one that `PHOTO_STORE` names, and the lifespan puts it on `app.state.photos`. The service functions take one. `PhotoStoreError` is a failed Storage request.
   - `service.py`: the queries, each filtered by the account. `save_item()` upserts an item and deletes its embedding entry if it is stale. It returns the text to embed, or None for a current entry. `save_photo()` and `delete_item()` order the store operations around the commit, so a row never names a missing photo.
   - `router.py`: `GET /api/items`, `GET`, `PUT` and `DELETE` on `/api/items/{id}`, and `GET` and `PUT` on `/api/items/{id}/photo`. From Stage 4, a `PUT` of an item embeds it in a background task, unless its entry is current.
 - `app/usage/`: the usage records, from Stage 3a. Recognition, the item embeddings, the duplicate check and the assistant record each request that the provider billed. The assistant writes one row per model call, of the kind `chat`, and one per embedding of its tools.
@@ -92,7 +92,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `schemas.py` and `router.py`: `POST /api/assistant/messages`. The route builds the trace and the tool context, runs the agent, then records what the run billed, one row per call, with the request's error code when the request failed, and sums it for the response, in an error body too.
 - `migrations/`: the Alembic migrations. `env.py` takes the URL from `Settings`, or the connection that the tests pass. `alembic.ini` runs Ruff on each new migration.
 - `compose.yaml`: the local database, with the pinned image that the tests start too.
-- `tests/conftest.py`: the fixtures, including `make_settings`, `client`, `app`, the app on the test database, and `api`, a client for it. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
+- `tests/conftest.py`: the fixtures, including `make_settings`, `client`, `app_settings`, `app`, the app on the test database with those settings, and `api`, a client for it. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
   - `api` is an httpx client for the app on the test database, and `create_account()` and `bearer()` give a test its token. The app's sessions, its background tasks' included, come from `joined_session()`, which a test can use too. A request returns only after its background tasks.
   - `embeddings_route` mocks the embeddings for `api`, whose saves embed each item, with a vector for each text and no usage. A test can mock other answers. Any request that nothing mocks fails.
   - `client` and `without_accounts()` let requests in without a token and record no usage, for the routes that store nothing else, so their tests need no database.
@@ -102,6 +102,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/test_accounts.py`: creating and deleting an account, the token check on every route, no transaction open during a model call, and the log filter.
 - `tests/test_items.py`: the item routes, with validation and isolation between accounts.
 - `tests/test_photos.py`: the photo routes, with the files on disk, the upload checks, and failed writes and commits.
+- `tests/test_supabase_photos.py`: the photo routes and the account deletion on the Supabase store, against a fake of the Storage API: what the store sends, the paged deletion of an account's objects, and its failures. Its `app_settings` puts `app` on that store.
 - `tests/test_usage.py`: the records that recognition writes, the totals of `GET /api/usage`, and a record that cannot be written.
 - `tests/test_chat_model.py`: the chat model's request, headers and timeout, that it retries nothing, and its usage.
 - `tests/test_embeddings.py`: the embeddings' request, batches, deadline and usage, and the responses they reject.
@@ -155,7 +156,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - **Request bodies:** a JSON body's model extends `StrictApiModel`, and so does every model nested in it, because strictness does not reach nested models. Text that the database stores uses `StorableText`, because Postgres cannot store NUL characters or unpaired surrogates.
 - **Errors:** raise `ApiError` with a code from `ErrorCode` in `app/errors.py`, so the response has the `{error: {code, message, details}, usage}` shape. A new code needs its status in `ERROR_STATUS`. A route lists every code it returns in `error_responses()`. A failed validation returns 400 `invalid_request`, never FastAPI's 422, with a `FieldError` per problem in `details`, whose `code` is the failed rule's: Pydantic's error type, or the type of a `PydanticCustomError`. A validator of our own therefore raises `PydanticCustomError` with a code of its own, never `ValueError`, whose problems would all share `value_error`. `message` is for developers and must hold no secret: redact anything that comes from upstream.
 - **Logging:** add fields to the request log line through `request.state.log_fields`. Never log the API key, the `Authorization` header, an account token or ID, image bytes or base64 data, or the model output. Log the output's length instead. The token filter is the second line of defense, not a reason to log a token.
-  - A photo's path holds the account ID, and the server logs the message of an unhandled exception. Photo operations therefore go through the stores in `app/catalog/photos.py`, which raise their errors without the path.
+  - A photo's path holds the account ID, and the server logs the message of an unhandled exception. Photo operations therefore go through the stores in `app/catalog/photos.py`, which raise their errors without the path: `PhotoStoreError` names the status and the operation, never the path or the response body.
 - **Database:**
   - Tests run against a real Postgres container, never SQLite. A test that needs the database is async, with `pytest.mark.anyio`, and creates its accounts through the API with `create_account()`.
   - A test that writes through the knowledge-base store uses `knowledge_engine`, because the store commits outside the test's transaction.

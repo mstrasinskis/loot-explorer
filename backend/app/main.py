@@ -19,7 +19,7 @@ from app.accounts.router import router as accounts_router
 from app.accounts.tokens import REDACT_TOKENS
 from app.assistant.agent import MODEL_CALL_TIMEOUT_SECONDS
 from app.assistant.router import router as assistant_router
-from app.catalog.photos import DirectoryPhotoStore
+from app.catalog.photos import build_photo_store
 from app.catalog.router import router as catalog_router
 from app.config import Settings, get_settings
 from app.db import create_engine
@@ -163,11 +163,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
         # The first request that needs the knowledge-base store opens it, on the engine.
         app.state.knowledge_store = None
-        app.state.photos = DirectoryPhotoStore(settings.photo_dir)
         try:
-            # One client for the app's lifetime, so connections to OpenRouter are reused.
+            # One client for the app's lifetime, so connections to OpenRouter, and to
+            # Supabase Storage, are reused.
             async with httpx.AsyncClient(timeout=settings.openrouter_timeout_seconds) as client:
                 app.state.http_client = client
+                # Fails when PHOTO_STORE=supabase has no URL or key.
+                app.state.photos = build_photo_store(settings, client)
                 app.state.embeddings = OpenRouterEmbeddings(client, settings)
                 try:
                     app.state.chat_model = build_chat_model(
