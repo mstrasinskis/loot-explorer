@@ -12,7 +12,7 @@
       "purchaseDateInput": "date",
       "purchasePrice": 9,
       "annualUpkeep": 0,
-      "annualUsageFrequency": 14,
+      "daysBetweenUses": 14,
       "storedIn": "5eed0000-0000-4000-8000-000000000004",
       "isContainer": false,
       "category": "accessories",

@@ -26,7 +26,7 @@ MAX_SAFE_INTEGER = 2**53 - 1
 PurchaseDateInput = Literal["unknown", "date", "owned-for"]
 
 # Days between uses, the options of the frontend's slider. Zero means never.
-ANNUAL_USAGE_FREQUENCY_OPTIONS = (0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1, 0.25)
+DAYS_BETWEEN_USES_OPTIONS = (0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1, 0.25)
 
 # An item ID as the API writes it, or empty
 STORED_IN_PATTERN = r"^$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
@@ -57,9 +57,9 @@ Tag = Annotated[str, StringConstraints(max_length=MAX_TAG_LENGTH), Storable]
 Tags = Annotated[list[Tag], Field(max_length=MAX_TAGS)]
 
 
-def _check_usage_frequency(value: float) -> float:
-    if value not in ANNUAL_USAGE_FREQUENCY_OPTIONS:
-        options = ", ".join(str(option) for option in ANNUAL_USAGE_FREQUENCY_OPTIONS)
+def _check_days_between_uses(value: float) -> float:
+    if value not in DAYS_BETWEEN_USES_OPTIONS:
+        options = ", ".join(str(option) for option in DAYS_BETWEEN_USES_OPTIONS)
         raise PydanticCustomError(
             "unknown_usage_frequency",
             "Must be one of the usage frequency options: {options}",
@@ -68,7 +68,7 @@ def _check_usage_frequency(value: float) -> float:
     return value
 
 
-AnnualUsageFrequency = Annotated[float, AfterValidator(_check_usage_frequency)]
+DaysBetweenUses = Annotated[float, AfterValidator(_check_days_between_uses)]
 
 
 class ItemFields(StrictApiModel):
@@ -88,7 +88,7 @@ class ItemFields(StrictApiModel):
     purchase_date_input: PurchaseDateInput
     purchase_price: float = Field(ge=0, description="US dollars")
     annual_upkeep: float = Field(ge=0, description="US dollars a year")
-    annual_usage_frequency: AnnualUsageFrequency = Field(
+    days_between_uses: DaysBetweenUses = Field(
         description="Days between uses, one of the options of the frontend's slider: "
         "0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never."
     )

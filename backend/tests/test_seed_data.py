@@ -58,7 +58,7 @@ def test_the_set_covers_what_later_stages_need() -> None:
     assert {item["category"] for item in ITEMS} == set(CATEGORIES)
     assert any(item["storedIn"] for item in ITEMS)
     assert any(item["purchaseDateInput"] == "unknown" for item in ITEMS)
-    assert any(item["annualUsageFrequency"] == 0 for item in ITEMS)
+    assert any(item["daysBetweenUses"] == 0 for item in ITEMS)
 
 
 def test_each_photo_is_a_jpeg_of_a_seed_item() -> None:

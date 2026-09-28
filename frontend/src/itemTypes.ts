@@ -17,8 +17,8 @@ export interface Item {
   purchaseDateInput: PurchaseDateInput;
   purchasePrice: number;
   annualUpkeep: number;
-  // Days between uses, one of ANNUAL_USAGE_FREQUENCY_OPTIONS. 0 means never.
-  annualUsageFrequency: number;
+  // Days between uses, one of DAYS_BETWEEN_USES_OPTIONS. 0 means never.
+  daysBetweenUses: number;
   // References another item marked as a container. Empty string means no known storage location.
   storedIn: string;
   // Marks this item as a selectable storage location for other items.

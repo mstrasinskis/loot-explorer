@@ -73,7 +73,7 @@ async def test_put_stores_the_numbers_as_sent(api: httpx.AsyncClient) -> None:
     numbers = {
         "purchasePrice": 12.99,
         "annualUpkeep": 2.5,
-        "annualUsageFrequency": 182.63,
+        "daysBetweenUses": 182.63,
         "weight": 0.35,
         "storedIn": new_id(),
     }
@@ -257,8 +257,8 @@ INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
     "negative_price": (ITEM | {"purchasePrice": -12}, "body.purchasePrice", "greater_than_equal"),
     "negative_upkeep": (ITEM | {"annualUpkeep": -1}, "body.annualUpkeep", "greater_than_equal"),
     "unknown_usage_frequency": (
-        ITEM | {"annualUsageFrequency": 7.004},
-        "body.annualUsageFrequency",
+        ITEM | {"daysBetweenUses": 7.004},
+        "body.daysBetweenUses",
         "unknown_usage_frequency",
     ),
     "negative_weight": (ITEM | {"weight": -0.3}, "body.weight", "greater_than_equal"),

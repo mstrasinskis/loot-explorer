@@ -1,7 +1,4 @@
-import {
-  type AnnualUsageFrequency,
-  normalizeAnnualUsageFrequency,
-} from '../../annualUsageFrequency';
+import { type DaysBetweenUses, normalizeDaysBetweenUses } from '../../daysBetweenUses';
 import type { ItemCategory } from '../../itemCategory';
 import { type ItemColor, normalizeItemColor } from '../../itemColor';
 import { isItemMaterial, type ItemMaterial } from '../../itemMaterial';
@@ -21,7 +18,7 @@ export type EditableItemFields = Pick<
   | 'annualUpkeep'
   | 'purchaseDateInput'
   | 'purchaseDate'
-  | 'annualUsageFrequency'
+  | 'daysBetweenUses'
   | 'weight'
   | 'material'
   | 'color'
@@ -38,7 +35,7 @@ export type ItemDraft = {
   purchaseDateInput: PurchaseDateInput;
   // The date input's value, empty while the date is unknown
   purchaseDate: string;
-  annualUsageFrequency: AnnualUsageFrequency;
+  daysBetweenUses: DaysBetweenUses;
   width: string;
   height: string;
   depth: string;
@@ -64,7 +61,7 @@ export const buildItemDraft = (item: EditableItemFields): ItemDraft => {
     annualUpkeep: toInput(item.annualUpkeep),
     purchaseDateInput: isDateUnknown ? 'unknown' : item.purchaseDateInput,
     purchaseDate: isDateUnknown ? '' : toDateInputValue(item.purchaseDate),
-    annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
+    daysBetweenUses: normalizeDaysBetweenUses(item.daysBetweenUses),
     width: toInput(width),
     height: toInput(height),
     depth: toInput(depth),
@@ -99,7 +96,7 @@ export const applyItemDraft = (item: EditableItemFields, draft: ItemDraft): Edit
     annualUpkeep: normalizeAnnualUpkeep(Number(draft.annualUpkeep)),
     purchaseDateInput: isDateUnknown ? 'unknown' : draft.purchaseDateInput,
     purchaseDate: isDateUnknown ? UNKNOWN_PURCHASE_DATE_VALUE : purchaseDate,
-    annualUsageFrequency: draft.annualUsageFrequency,
+    daysBetweenUses: draft.daysBetweenUses,
     weight: fromInput(draft.weight),
     material: draft.material,
     color: draft.color,

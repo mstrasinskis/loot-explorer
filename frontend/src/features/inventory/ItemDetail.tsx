@@ -1,6 +1,6 @@
 import React from 'react';
 import { PencilIcon, PhotoIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency';
+import { getDaysBetweenUsesLabel } from '../../daysBetweenUses';
 import { calculateCostPerUse } from '../../utils/itemCostUtils';
 import { formatItemAge } from '../../utils/itemAgeUtils';
 import ItemCategoryChip from './ItemCategoryChip';
@@ -151,7 +151,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
     item.purchasePrice || 0,
     item.purchaseDate,
     annualUpkeep,
-    item.annualUsageFrequency,
+    item.daysBetweenUses,
   );
 
   return (
@@ -236,8 +236,8 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
               />
               <Field
                 label="Usage Frequency"
-                value={getAnnualUsageFrequencyLabel(item.annualUsageFrequency)}
-                testId="item-detail-annual-usage-frequency"
+                value={getDaysBetweenUsesLabel(item.daysBetweenUses)}
+                testId="item-detail-days-between-uses"
               />
             </div>
           </ContentSection>

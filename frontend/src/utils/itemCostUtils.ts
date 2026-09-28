@@ -1,7 +1,4 @@
-import {
-  DEFAULT_ANNUAL_USAGE_FREQUENCY,
-  normalizeAnnualUsageFrequency,
-} from '../annualUsageFrequency';
+import { DEFAULT_DAYS_BETWEEN_USES, normalizeDaysBetweenUses } from '../daysBetweenUses';
 
 const MILLISECONDS_IN_DAY = 24 * 60 * 60 * 1000;
 const AVERAGE_DAYS_IN_MONTH = 30.4375;
@@ -67,15 +64,15 @@ export const calculateCostPerUse = (
   purchasePrice: number,
   purchaseDate: number,
   annualUpkeep: number = 0,
-  annualUsageFrequency: number = DEFAULT_ANNUAL_USAGE_FREQUENCY,
+  daysBetweenUses: number = DEFAULT_DAYS_BETWEEN_USES,
   now: number = Date.now(),
 ): number => {
-  const normalizedFrequency = normalizeAnnualUsageFrequency(annualUsageFrequency);
-  if (normalizedFrequency === 0) return 0;
+  const normalizedDays = normalizeDaysBetweenUses(daysBetweenUses);
+  if (normalizedDays === 0) return 0;
   const safePrice = Math.max(0, sanitizeFiniteNumber(purchasePrice, 0));
   const safeAnnualUpkeep = normalizeAnnualUpkeep(annualUpkeep);
   const yearsOwned = calculateYearsOwned(purchaseDate, now);
-  const annualUseCount = AVERAGE_DAYS_IN_YEAR / normalizedFrequency;
+  const annualUseCount = AVERAGE_DAYS_IN_YEAR / normalizedDays;
   const totalUses = Math.max(MIN_USES_FOR_COST_PER_USE, annualUseCount * yearsOwned);
 
   return (safePrice + safeAnnualUpkeep * yearsOwned) / totalUses;

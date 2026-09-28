@@ -60,7 +60,7 @@ class Item(Base):
     purchase_date_input: Mapped[str]
     purchase_price: Mapped[float]
     annual_upkeep: Mapped[float]
-    annual_usage_frequency: Mapped[float]
+    days_between_uses: Mapped[float]
     # The container's item ID, or '' for none. No foreign key, as in the frontend.
     stored_in: Mapped[str]
     is_container: Mapped[bool]

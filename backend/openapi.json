@@ -562,11 +562,6 @@
             "title": "Annualupkeep",
             "type": "number"
           },
-          "annualUsageFrequency": {
-            "description": "Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.",
-            "title": "Annualusagefrequency",
-            "type": "number"
-          },
           "category": {
             "enum": [
               "accessories",
@@ -602,6 +597,11 @@
             "description": "Unix milliseconds, set by the server",
             "title": "Creationtime",
             "type": "integer"
+          },
+          "daysBetweenUses": {
+            "description": "Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.",
+            "title": "Daysbetweenuses",
+            "type": "number"
           },
           "description": {
             "maxLength": 2000,
@@ -713,7 +713,7 @@
           "purchaseDateInput",
           "purchasePrice",
           "annualUpkeep",
-          "annualUsageFrequency",
+          "daysBetweenUses",
           "storedIn",
           "isContainer",
           "category",
@@ -735,11 +735,6 @@
             "description": "US dollars a year",
             "minimum": 0.0,
             "title": "Annualupkeep",
-            "type": "number"
-          },
-          "annualUsageFrequency": {
-            "description": "Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.",
-            "title": "Annualusagefrequency",
             "type": "number"
           },
           "category": {
@@ -772,6 +767,11 @@
             "maxLength": 100,
             "title": "Color",
             "type": "string"
+          },
+          "daysBetweenUses": {
+            "description": "Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.",
+            "title": "Daysbetweenuses",
+            "type": "number"
           },
           "description": {
             "maxLength": 2000,
@@ -861,7 +861,7 @@
           "purchaseDateInput",
           "purchasePrice",
           "annualUpkeep",
-          "annualUsageFrequency",
+          "daysBetweenUses",
           "storedIn",
           "isContainer",
           "category",

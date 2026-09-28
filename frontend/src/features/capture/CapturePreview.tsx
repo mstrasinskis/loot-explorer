@@ -176,7 +176,7 @@ const CapturePreview: React.FC = () => {
             purchaseDateInput: item.purchaseDateInput,
             purchasePrice: item.purchasePrice || 0,
             annualUpkeep: item.annualUpkeep,
-            annualUsageFrequency: item.annualUsageFrequency,
+            daysBetweenUses: item.daysBetweenUses,
             category: item.category,
             volumeEstimate: item.volumeEstimate,
             storedIn: item.storedIn,

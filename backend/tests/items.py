@@ -20,7 +20,7 @@ ITEM: dict[str, Any] = {
     "purchaseDateInput": "unknown",
     "purchasePrice": 12,
     "annualUpkeep": 0,
-    "annualUsageFrequency": 7,
+    "daysBetweenUses": 7,
     "storedIn": "",
     "isContainer": False,
     "category": "bags",

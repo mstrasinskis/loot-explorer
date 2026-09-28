@@ -121,7 +121,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
 | `name`, `description`, `size`, `color`, `material`, `category`, `purchase_date_input` | `text` | |
 | `tags` | `text[]` | |
 | `purchase_date` | `bigint` | `-1` means unknown |
-| `purchase_price`, `annual_upkeep`, `annual_usage_frequency`, `weight` | `double precision` | |
+| `purchase_price`, `annual_upkeep`, `days_between_uses`, `weight` | `double precision` | |
 | `volume_estimate` | `jsonb` | |
 | `stored_in` | `text` | `''` means no container. No foreign key, as today. |
 | `is_container` | `boolean` | |
@@ -173,7 +173,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
     "purchaseDateInput": "unknown",
     "purchasePrice": 12,
     "annualUpkeep": 0,
-    "annualUsageFrequency": 7,
+    "daysBetweenUses": 7,
     "storedIn": "",
     "isContainer": false,
     "category": "bags",
@@ -187,7 +187,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
   }
   ```
 
-- **`ItemInput`** is `Item` without `id`, `creationTime`, `lastEditedTime` and `thumbnail`. *(The `detected` snapshot of the recognized values, which `Item` carried and `ItemInput` took optionally, was removed on 2026-09-27: nothing read it. The `orientation` went the same day: nothing showed it. So did the seasonal `usageFrequencyInput`: the cost model reads only `annualUsageFrequency`, and the months were editor state. The `isPresent` flag went too: a present is an item with a price of 0. And the `longDescription` was merged into the `description`: one text of 3–5 sentences, which the item page shows in full.)*
+- **`ItemInput`** is `Item` without `id`, `creationTime`, `lastEditedTime` and `thumbnail`. *(The `detected` snapshot of the recognized values, which `Item` carried and `ItemInput` took optionally, was removed on 2026-09-27: nothing read it. The `orientation` went the same day: nothing showed it. So did the seasonal `usageFrequencyInput`: the cost model reads only `annualUsageFrequency`, and the months were editor state. The `isPresent` flag went too: a present is an item with a price of 0. And the `longDescription` was merged into the `description`: one text of 3–5 sentences, which the item page shows in full. On 2026-09-28, `annualUsageFrequency` was renamed `daysBetweenUses`, which says what it holds, with the same values: the days between two uses, and 0 for never. The initial migration was edited in place, because no database holds data that must survive.)*
   - **Create:** the server sets both times.
   - **Replace:** the server keeps `creationTime` and sets `lastEditedTime`.
   - **Validation** returns 400 `invalid_request` for unknown fields, wrong types, unknown enum values, NaN or infinite numbers, and strings over the safety limits. It also rejects integers that a JavaScript number cannot hold exactly, and text that Postgres cannot store: NUL characters and unpaired surrogates. *(Since 2026-09-27, the error's `details` list every problem with the field and the code of the rule it broke, such as `missing`, `string_too_long`, `literal_error` or `nul_character`, one code per rule.)*

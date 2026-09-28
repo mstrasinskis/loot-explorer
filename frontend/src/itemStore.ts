@@ -28,7 +28,7 @@ const toItemInput = (item: Item): ApiItemInput => ({
   purchaseDateInput: item.purchaseDateInput,
   purchasePrice: item.purchasePrice,
   annualUpkeep: item.annualUpkeep,
-  annualUsageFrequency: item.annualUsageFrequency,
+  daysBetweenUses: item.daysBetweenUses,
   storedIn: item.storedIn,
   isContainer: item.isContainer,
   category: item.category,

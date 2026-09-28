@@ -20,7 +20,7 @@ export const makeApiItem = (name: string, fields: Partial<ApiItem> = {}): ApiIte
     purchaseDateInput: 'unknown',
     purchasePrice: 20,
     annualUpkeep: 0,
-    annualUsageFrequency: 7,
+    daysBetweenUses: 7,
     storedIn: '',
     isContainer: false,
     category: 'other',

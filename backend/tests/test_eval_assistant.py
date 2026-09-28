@@ -171,7 +171,7 @@ def test_cases_with_a_bad_case_are_rejected(
 
 
 def test_an_invalid_item_of_the_checks_is_rejected(tmp_path: Path) -> None:
-    write_cases(tmp_path, KINDLE_CASE, items=[HEADBAND_ITEM | {"annualUsageFrequency": 12}])
+    write_cases(tmp_path, KINDLE_CASE, items=[HEADBAND_ITEM | {"daysBetweenUses": 12}])
 
     with pytest.raises(ValueError, match="unknown_usage_frequency"):
         load_cases(tmp_path / "cases.json")

@@ -2,7 +2,7 @@ import React from 'react';
 import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { PhotoIcon } from '@heroicons/react/24/outline';
 import { RulerDimensionLine, TriangleAlertIcon } from 'lucide-react';
-import { getAnnualUsageFrequencyLabel } from '../../../annualUsageFrequency';
+import { getDaysBetweenUsesLabel } from '../../../daysBetweenUses';
 import type { ItemVolumeEstimate } from '../../../itemVolumeEstimate';
 import { hasVolumeDimensions } from '../../../itemVolumeEstimate';
 import { useUserStore } from '../../../store';
@@ -236,7 +236,7 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                       )}
                       <Detail label="Age">{formatItemAge(item.purchaseDate)}</Detail>
                       <Detail label="Usage Frequency">
-                        {getAnnualUsageFrequencyLabel(item.annualUsageFrequency)}
+                        {getDaysBetweenUsesLabel(item.daysBetweenUses)}
                       </Detail>
                     </div>
                   </ContentSection>

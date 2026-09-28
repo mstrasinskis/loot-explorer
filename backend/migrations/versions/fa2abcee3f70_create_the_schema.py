@@ -45,7 +45,7 @@ def upgrade() -> None:
         sa.Column("purchase_date_input", sa.Text(), nullable=False),
         sa.Column("purchase_price", sa.Double(), nullable=False),
         sa.Column("annual_upkeep", sa.Double(), nullable=False),
-        sa.Column("annual_usage_frequency", sa.Double(), nullable=False),
+        sa.Column("days_between_uses", sa.Double(), nullable=False),
         sa.Column("stored_in", sa.Text(), nullable=False),
         sa.Column("is_container", sa.Boolean(), nullable=False),
         sa.Column("weight", sa.Double(), nullable=False),

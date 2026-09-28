@@ -486,11 +486,6 @@ export interface components {
              */
             annualUpkeep: number;
             /**
-             * Annualusagefrequency
-             * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
-             */
-            annualUsageFrequency: number;
-            /**
              * Category
              * @enum {string}
              */
@@ -502,6 +497,11 @@ export interface components {
              * @description Unix milliseconds, set by the server
              */
             creationTime: number;
+            /**
+             * Daysbetweenuses
+             * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
+             */
+            daysBetweenUses: number;
             /** Description */
             description: string;
             /**
@@ -570,17 +570,17 @@ export interface components {
              */
             annualUpkeep: number;
             /**
-             * Annualusagefrequency
-             * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
-             */
-            annualUsageFrequency: number;
-            /**
              * Category
              * @enum {string}
              */
             category: "accessories" | "bags" | "cable" | "care" | "cleaning" | "clothing" | "electronics" | "footwear" | "furniture" | "hobbies" | "home" | "kitchen" | "mobility" | "paper" | "pets" | "sports" | "storage" | "textiles" | "tools" | "other";
             /** Color */
             color: string;
+            /**
+             * Daysbetweenuses
+             * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
+             */
+            daysBetweenUses: number;
             /** Description */
             description: string;
             /** Iscontainer */
