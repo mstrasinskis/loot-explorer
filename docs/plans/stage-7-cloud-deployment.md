@@ -1,6 +1,6 @@
 # Stage 7 — Cloud deployment
 
-**Status:** In progress · **Depends on:** Stages 1–6 · **Decision:** [ADR-0013](../adr/0013-render-and-supabase.md)
+**Status:** Done · **Depends on:** Stages 1–6 · **Decision:** [ADR-0013](../adr/0013-render-and-supabase.md)
 
 ## Goal
 
@@ -31,7 +31,7 @@ Prepare Saccus to run in the cloud: the frontend and the backend on Render, the 
 
 ## 7.2 The backend image
 
-- **`backend/Dockerfile`:** `python:3.13-slim` and uv, both pinned by digest. It installs the locked dependencies without the dev group, then copies `app/`, `migrations/`, `alembic.ini`, `knowledge/` and `seed/`, compiles the bytecode, and runs as a user of its own. The command is uvicorn with the factory, on every interface of the container and Render's `PORT`.
+- **`backend/Dockerfile`:** `python:3.13-slim` and uv, both pinned by digest. It installs the locked dependencies without the dev group, then copies `app/`, `migrations/`, `alembic.ini`, `knowledge/` and `seed/`, compiles the bytecode, and runs as a user of its own, with the login shell and `~/.ssh` that Render's shell needs. The command is uvicorn with the factory, on every interface of the container and Render's `PORT`.
 - **`backend/.dockerignore`:** an allowlist. `.env`, `data/`, the tests, the evals, the caches and the documents never enter the build context.
 - **Local development does not use the image.** The backend keeps running on the host with uv, and the image is built locally only to check the Dockerfile.
 - **Check:** `docker build`, then the image against a throwaway Postgres container: the migrations through the image, the server, its health check, an account created through the API, and the memory of the running container.
@@ -50,8 +50,9 @@ The author's steps, written out in [deployment.md](../deployment.md):
 
 - A project in the EU, in Frankfurt, with a strong database password, which becomes `POSTGRES_PASSWORD`.
 - The session pooler's connection string, on port 5432, because Render has no outbound IPv6 and the direct connection is IPv6-only. `DATABASE_URL` is `postgresql+asyncpg://postgres.<project ref>@<pooler host>:5432/postgres?ssl=require`, without the password.
-- The `vector` extension. The first migration creates it with `CREATE EXTENSION IF NOT EXISTS vector`, and enabling it in the dashboard first is harmless.
-- A private bucket `photos`, with a file size limit of 8 MiB and the four image types that the API accepts.
+- The Data API closed: **Automatically expose new tables and functions** unchecked, the default for new projects since the end of May 2026, and **Enable Data API** off. The app never uses the REST and GraphQL endpoints that Supabase generates from the `public` schema, which holds its tables.
+- The `vector` extension, left to the first migration, which creates it with `CREATE EXTENSION IF NOT EXISTS vector` in `public`, where the backup's restore expects it. Enabling it in the dashboard would put it in `extensions`.
+- A private bucket `photos`, with a file size limit of 10 MB, above the API's own 8 MiB, and the four image types that the API accepts.
 - The project's URL and its secret key, `sb_secret_…`, for `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
 
 ## 7.5 Documentation
@@ -87,16 +88,21 @@ Each step is pushed when it is done.
 - **Local Docker stays as it is.** The author asked to keep it. The Dockerfile serves Render only, and `compose.yaml` runs only the database, as before.
 - **Two origins rather than one.** Stage 6 sketched a reverse proxy that serves `frontend/dist` and routes `/api/*`. A Render Static Site and a Web Service are two origins, and the app supports that since Stage 1 through `VITE_API_BASE_URL` and `CORS_ALLOWED_ORIGINS`.
 - **The ingestion runs before each deploy,** not by hand, because the library ships in the image and a deploy is when it can change.
+- **The Data API is closed.** Supabase generates REST and GraphQL endpoints from the `public` schema, which holds the app's tables. The runbook keeps new tables unexposed and turns the Data API off, and one of its checks confirms it from outside.
+- **The bucket's limit is 10 MB,** not 8 MiB: above the API's own limit, so the bucket never refuses a photo that the API accepted.
+- **The image's user has a login shell and `~/.ssh`,** which Render's shell and SSH need. The runbook loads the seed in that shell rather than from the author's machine, so the cloud's secrets stay in Render.
 
 ## Known limits
 
-- **Going live is gated.** The privacy terms (D3) and the abuse and spending limits still block a deployment beyond the author's machine ([debt.md](../debt.md)). The stage prepares; the author decides.
+- **Going live is gated.** The privacy terms (D3), the abuse and spending limits and the missing Content Security Policy block going live ([debt.md](../debt.md)). The stage prepares; the author decides.
 - **Supabase's Free plan pauses a project** after a week without database activity, and the app then fails until the author restores the project. It also has no automatic backups. The Pro plan removes both limits.
 - **The smallest Render instance has 512 MB.** In the local check, the container ran in about 115 MB at rest, before any model call, and the image is about 450 MB. If a large photo or the agent needs more, `plan` in `render.yaml` moves it to `1c-2g`.
-- **No Content Security Policy.** Stage 6 named one, with `connect-src` limited to the backend's origin, because the token sits in `localStorage`. Render's static site can set it in `render.yaml`, once the backend's URL is known.
+- **No Content Security Policy.** Stage 6 named one, with `connect-src` limited to the backend's origin, because the token sits in `localStorage`. Render's static site can set it in `render.yaml`, once the backend's URL is known. It blocks going live in [debt.md](../debt.md#no-content-security-policy).
 - **The two URLs are entered by hand,** and a renamed service means updating `CORS_ALLOWED_ORIGINS` and rebuilding the site with the new `VITE_API_BASE_URL`.
 - **One instance.** The backend runs as one container without a disk. A deploy replaces it after the health check, and the sessions in flight end.
 - **The pooler bounds the connections** to about 15 on the smallest compute. The engine's default pool fits, with nothing to spare for a second backend.
+- **The photos have no backup.** Supabase's database backups hold only the objects' metadata, and the runbook's dump only the tables ([backlog](../backlog.md#backups-of-the-clouds-photos)).
+- **The database's certificate is not verified.** `ssl=require` encrypts the connection without checking the server ([backlog](../backlog.md#verify-the-databases-certificate)).
 
 ## Acceptance criteria
 
@@ -109,4 +115,14 @@ Each step is pushed when it is done.
 
 ## Outcome
 
-*(Written when the stage is done.)*
+Done on 2026-09-28, in the commit sequence above, with three commits more: the photo test helpers moved to `tests/photos.py` before the Supabase store's tests used them, as a move of its own; a comment on why the Supabase store sends its key on two headers; and the image user's login shell and `~/.ssh`, for Render's shell.
+
+- **The photo store:** `PhotoStore` with `DirectoryPhotoStore` and `SupabasePhotoStore`, `PHOTO_STORE` and the Supabase settings, and `tests/test_supabase_photos.py` against a fake of the Storage API. The existing photo and account tests run unchanged on the directory store.
+- **The suites:** the backend's 643 tests passed on Postgres 18, with Ruff clean, and the whole suite also passed once on Postgres 17, in a copy of the backend. The frontend's code did not change. Its build passed as Render runs it, `npm ci --include=dev && npm run build` on Node 24.21.0, on the committed `frontend/` alone, with the backend's URL in the bundle.
+- **The image:** about 450 MB, and it builds for amd64, Render's platform, where its imports run. Against throwaway Postgres 18 and 17 containers, the last with TLS on, as Supabase has: the migrations through the image, over `ssl=require` with the connections encrypted; the health check; an account through the API, and 401 without a token; about 115 MB at rest; the pre-deploy command, which fails without an OpenRouter key, as a deploy should; and the seed inside the image.
+- **The backup:** the runbook's `pg_dump` and `pg_restore` between two throwaway Postgres 17 containers. The account, the revision and the six tables came back, and the dump also ran over TLS.
+- **The Blueprint:** its fields match Render's Blueprint reference: the plan names, `buildFilter`, `preDeployCommand`, `autoDeployTrigger`, and the static site's routes and headers.
+- **Not checked:** nothing ran against a real Render or Supabase account. The runbook's first run is its test, and its Supabase and Render steps follow the providers' documentation as of 2026-09-28.
+- **Paid calls:** none. The tests mock every request, and the checks ran without an OpenRouter key.
+- **Local development:** unchanged. `compose.yaml`, the tests and the evals are as before, and `PHOTO_STORE` defaults to `directory`.
+- **The acceptance criteria:** met for the repository: the suites, the store's tests against the fake, the image check, the Blueprint without a secret, the runbook and the documents. The runbook's own criterion, from empty accounts to a running app, is met once the author has run it.

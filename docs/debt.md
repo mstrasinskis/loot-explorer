@@ -4,12 +4,13 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 
 - Add an entry when a decision is taken provisionally, or when a known gap is accepted for now.
 - When an entry is resolved, record the outcome where it belongs, usually in an ADR or a stage plan, and delete the entry.
-- No deployment can happen while an entry blocks one. Stage 6 plans none ([Stage 6](plans/stage-6-release.md)).
+- Nothing goes live while an entry blocks it. [Stage 7](plans/stage-7-cloud-deployment.md) prepared the deployment on Render and Supabase, and going live is the author's step ([deployment.md](deployment.md#going-live)).
 
 | Entry | Blocks |
 |-------|--------|
-| [Privacy and legal terms (D3)](#privacy-and-legal-terms-d3) | A deployment beyond the author's machine, which no stage plans |
-| [Abuse and spending limits](#abuse-and-spending-limits) | A deployment beyond the author's machine, which no stage plans |
+| [Privacy and legal terms (D3)](#privacy-and-legal-terms-d3) | Going live on Render and Supabase, which Stage 7 prepared |
+| [Abuse and spending limits](#abuse-and-spending-limits) | Going live on Render and Supabase, which Stage 7 prepared |
+| [No Content Security Policy](#no-content-security-policy) | Going live on Render and Supabase, which Stage 7 prepared |
 | [Provisional embedding model (D4)](#provisional-embedding-model-d4) | Nothing. Revisit it with the chat model (D6). |
 | [Provisional chat model (D6)](#provisional-chat-model-d6) | Nothing. The Stage 5 checks confirmed it on 2026-09-27, and an eval of the answers would settle it. |
 | [Provisional description judge](#provisional-description-judge) | Nothing. The Stage 2 model choice does not use its scores. |
@@ -18,7 +19,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 
 ## Privacy and legal terms (D3)
 
-- **Blocks:** a deployment. Nothing is deployed beyond the author's machine until this entry is resolved. No stage plans one since 2026-09-27 ([Stage 6](plans/stage-6-release.md)), so nothing waits for it.
+- **Blocks:** going live. Stage 7 prepared the deployment on 2026-09-28, and no real data goes into the cloud until this entry is resolved. Until then, the author can accept it knowingly for a private trial with synthetic data ([deployment.md](deployment.md#going-live)).
 - **Why it is open:**
   - The PRD kept all data in the browser "to avoid legal issues".
   - From Stage 3a the server stores catalogs and their photos ([ADR-0008](adr/0008-server-catalog.md)).
@@ -26,22 +27,29 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 - **To resolve:** write an ADR that covers:
   - what is stored, and for how long, the logs included. uvicorn's access log records client IPs next to the request paths, and from Stage 3a the paths hold item IDs.
   - how deletion works in backups. Since Stage 3b, `DELETE /api/accounts/me` deletes an account with everything it owns, but a dump taken before still holds it ([architecture.md](architecture.md#accounts-and-backups)).
-  - who operates the service, and where the data and its backups live
-  - which third parties receive data: OpenRouter and the model providers behind it
+  - who operates the service, and where the data and its backups live. From Stage 7, Render runs the app and Supabase holds the database and the photos, both in Frankfurt ([ADR-0013](adr/0013-render-and-supabase.md)).
+  - which third parties receive data: OpenRouter and the model providers behind it, and from Stage 7 Render and Supabase
 - **Until then:** demos use synthetic data only.
 
 ## Abuse and spending limits
 
-- **Blocks:** a deployment. Nothing is deployed beyond the author's machine until the limits of a public service exist.
+- **Blocks:** going live. The Render URLs are public, and anyone who finds them can create accounts and spend the key's credits.
 - **Why:**
   - Anyone who reaches the API can send photos to recognition, and the server's OpenRouter key pays for each one. From Stage 3a, anyone can also create an account and store items and photos.
   - The app bounds neither the number of requests nor the spending. The checks on the model output run only after a call is billed.
-- **To resolve:** no stage plans these limits since 2026-09-27, because no deployment is planned. The daily count of the requests that call a model, per account, left [Stage 3b](plans/stage-3-catalog-storage.md) on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account), and the key's small prepaid balance is the hard cap on spending. A deployment would need at least:
+- **To resolve:** no stage plans these limits. Stage 7 prepared a deployment without them on 2026-09-28. The daily count of the requests that call a model, per account, left [Stage 3b](plans/stage-3-catalog-storage.md) on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account), and the key's small prepaid balance is the hard cap on spending. Going live for anyone but the author needs at least:
   - sign-up per IP address, and by invite code outside local development
   - items and photo storage per account. The upload size is already capped.
   - a daily spending budget for the server's OpenRouter key
   - 429 for each exceeded limit
-- **Until then:** the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)).
+- **Until then:** on the author's machine, the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)). In the cloud, the credit limit of the cloud's own OpenRouter key caps the spending, and the URLs are not shared ([deployment.md](deployment.md#going-live)).
+
+## No Content Security Policy
+
+- **Blocks:** going live.
+- **Why:** the token is the whole account, and it sits in `localStorage`, where any script that runs in the page can read it ([ADR-0006](adr/0006-token-accounts.md)). Stage 6 named a strict policy, with `connect-src` limited to the app's own origin. On Render the backend has an origin of its own, so the policy must name that one ([ADR-0007](adr/0007-postgres-pgvector.md)). The Render site sends only `X-Content-Type-Options` and `Referrer-Policy`.
+- **To resolve:** a `Content-Security-Policy` header for `/*` in the site's `headers` in `render.yaml`, with `connect-src` limited to the backend's origin, which is known once the Blueprint exists. Then a check of every screen under the policy, because the thumbnails and some icons are data URLs, and the service worker must still register.
+- **Until then:** the cloud holds synthetic data only, and the URLs are not shared.
 
 ## Provisional embedding model (D4)
 

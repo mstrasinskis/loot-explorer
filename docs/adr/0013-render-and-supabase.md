@@ -37,11 +37,11 @@ Two facts about the providers shaped the decision:
 
 ## Consequences
 
-- **Costs:** Render's smallest paid instance, and Supabase's Free plan to begin with. On the Free plan, Supabase pauses a project after a week without database activity, and the app then fails until the author restores it in the dashboard; the Pro plan does not pause, and adds daily backups. The Free plan has no automatic backups: a backup is `pg_dump` through the pooler plus a download of the bucket.
+- **Costs:** Render's smallest paid instance, and Supabase's Free plan to begin with. On the Free plan, Supabase pauses a project after a week without database activity, and the app then fails until the author restores it in the dashboard; the Pro plan does not pause, and adds daily backups. The Free plan has no automatic backups: a backup is `pg_dump` through the pooler plus a download of the bucket. *(When the stage ended, the dump was checked locally, and nothing downloads the bucket yet: the [backlog](../backlog.md#backups-of-the-clouds-photos) holds it.)*
 - **Secrets move to the providers' dashboards.** Render holds the OpenRouter key, the database password and the Supabase secret key. The repository's secret scan also finds a Supabase secret key.
 - **Supabase's key on the backend bypasses the bucket's policies.** That is the intent: authorization stays in the backend ([ADR-0006](0006-token-accounts.md)), and the bucket is private.
 - **Deleting an account lists the bucket.** The directory store removes a directory; the Supabase store lists the account's prefix and deletes what it finds, page by page. A failed deletion after the commit leaves orphaned objects, as it left orphaned files.
-- **Two Postgres versions.** Supabase runs Postgres 17 and the container Postgres 18. The migrations are plain SQL that both run, and the tests run on 18 only.
+- **Two Postgres versions.** Supabase runs Postgres 17 and the container Postgres 18. The migrations are plain SQL that both run, and the tests run on 18 only. *(Before the stage ended, the whole suite also passed once on Postgres 17, and the image migrated a Postgres 17 over TLS.)*
 - **The pooler bounds the connections.** In session mode each client connection holds a server connection, and the smallest compute allows about 15 of them. The engine's default pool opens at most 15, and the pre-deploy command a few more for a moment.
 - **Render's proxy** ends a response after 100 minutes and serves the site from its CDN. The assistant's 90-second runs and the recognition's 60-second deadline fit easily.
 - **The tests never reach Supabase.** The Supabase store is tested against a fake of the Storage API with respx, and the real bucket is exercised only by the go-live checklist.
