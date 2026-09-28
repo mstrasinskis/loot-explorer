@@ -26,8 +26,10 @@ COPY knowledge/ knowledge/
 COPY seed/ seed/
 RUN python -m compileall -q app migrations
 
-# The server runs as a user of its own, who owns nothing in the image.
-RUN useradd --system --create-home saccus
+# The server runs as a user of its own, who owns nothing in the image but a home. Render's shell
+# and SSH need that user to have a login shell and a ~/.ssh directory.
+RUN useradd --system --create-home --shell /bin/bash saccus \
+    && install -d -m 0700 -o saccus -g saccus /home/saccus/.ssh
 USER saccus
 
 # Render sets PORT. The container listens on every interface, behind Render's proxy.
