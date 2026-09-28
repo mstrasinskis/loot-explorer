@@ -25,7 +25,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
   - Token accounts hold no names or emails, but the data is pseudonymous rather than anonymous ([ADR-0006](adr/0006-token-accounts.md)).
 - **To resolve:** write an ADR that covers:
   - what is stored, and for how long, the logs included. uvicorn's access log records client IPs next to the request paths, and from Stage 3a the paths hold item IDs.
-  - how deletion works, including in backups
+  - how deletion works in backups. Since Stage 3b, `DELETE /api/accounts/me` deletes an account with everything it owns, but a dump taken before still holds it ([architecture.md](architecture.md#accounts-and-backups)).
   - who operates the service, and where the data and its backups live
   - which third parties receive data: OpenRouter and the model providers behind it
 - **Until then:** demos use synthetic data only.

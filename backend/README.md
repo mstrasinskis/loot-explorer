@@ -61,7 +61,7 @@ Bind the server only to `127.0.0.1`. Anyone who can reach it can create an accou
 `openapi.json` is the API contract. While the server runs, `http://127.0.0.1:8000/docs` shows it.
 
 - `GET /api/health` returns `{"status": "ok"}`.
-- `POST /api/accounts` creates an account and returns 201 with `{"token": "saccus_…", "createdAt": …}`. The token is the account's only credential, and no other response holds it. Times are Unix milliseconds.
+- `POST /api/accounts` creates an account and returns 201 with `{"token": "saccus_…", "createdAt": …}`. The token is the account's only credential, and no other response holds it. The server stores only its hash, so a lost token cannot be recovered, and neither can its catalog. Times are Unix milliseconds.
 - `GET /api/accounts/me` returns the account's `createdAt` and `itemCount`.
 - `DELETE /api/accounts/me` returns 204. It deletes the account with its items, photos, embedding entries and usage records, and the token stops working at once: the next request gets 401 `unauthorized`.
 - `GET /api/items` returns `{"items": [...]}`, the account's items ordered by ID. An item's `thumbnail` is a JPEG data URL, or `null` without a photo.
@@ -119,14 +119,14 @@ The knowledge base is the library in `knowledge/`, chunked and embedded into `kn
 uv run python -m app.knowledge.ingest
 ```
 
-A backup is a database dump plus a copy of the photos. Stop the backend first, so that the two match. An item deleted between them would keep its row in the dump but lose its photo in the archive.
+A backup is a database dump plus a copy of the photos. Stop the backend first, so that the two match. An item deleted between them would keep its row in the dump but lose its photo in the archive. A dump holds every account, and restoring it brings each back, an account deleted after the dump included, with a token that works again.
 
 ```bash
 docker compose exec -T db pg_dump --username=saccus --format=custom saccus > saccus.dump
 tar -czf photos.tar.gz data/photos
 ```
 
-To restore them into a new, empty database, skip the migrations, because the dump holds the schema:
+To restore them, start from an empty database: `docker compose down --volumes` deletes the current one. Skip the migrations, because the dump holds the schema:
 
 ```bash
 docker compose up -d --wait

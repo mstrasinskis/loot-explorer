@@ -40,7 +40,7 @@ After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, becau
 
 | ID | Question | Decide before | Recommendation |
 |----|----------|---------------|----------------|
-| D3 | What are the privacy and legal terms for server-side storage? The PRD kept all data client-side "to avoid legal issues". | Any deployment beyond the author's machine. None is planned. | Deferred. [debt.md](debt.md) lists what the ADR must cover. |
+| D3 | What are the privacy and legal terms for server-side storage? The PRD kept all data client-side "to avoid legal issues". | Any deployment beyond the author's machine. None is planned. | Deferred. [debt.md](debt.md) lists what the ADR must cover. Since Stage 3b, deletion is answered for the live data, not for backups. |
 
 ## Resolved decisions
 
