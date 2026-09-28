@@ -1,5 +1,5 @@
 import React from 'react';
-import { PencilIcon, PhotoIcon } from '@heroicons/react/24/outline';
+import { PencilIcon, PhotoIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency';
 import { calculateCostPerUse } from '../../utils/itemCostUtils';
 import { formatItemAge } from '../../utils/itemAgeUtils';
@@ -183,17 +183,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
               )}
             </Button>
           </div>
-          <div className="mt-6 flex justify-center">
-            <Button
-              type="button"
-              variant="outline"
-              data-test-id="item-detail-edit-button"
-              onClick={() => setIsEditorOpen(true)}
-            >
-              <PencilIcon className="h-4 w-4" aria-hidden="true" />
-              <span>Edit</span>
-            </Button>
-          </div>
         </div>
 
         <div className="col-span-12 flex flex-col gap-8 md:col-span-9">
@@ -288,11 +277,21 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
         <div className="col-span-12 flex flex-wrap items-center justify-center gap-3">
           <Button
             type="button"
+            variant="outline"
+            data-test-id="item-detail-edit-button"
+            onClick={() => setIsEditorOpen(true)}
+          >
+            <PencilIcon className="h-4 w-4" aria-hidden="true" />
+            <span>Edit</span>
+          </Button>
+          <Button
+            type="button"
             onClick={handleDelete}
             data-test-id="delete-item-button"
             variant="destructive"
           >
-            Delete
+            <TrashIcon className="h-4 w-4" aria-hidden="true" />
+            <span>Delete</span>
           </Button>
         </div>
         <div className="col-span-12 mt-4 text-center text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
