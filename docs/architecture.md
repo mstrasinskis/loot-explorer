@@ -449,6 +449,6 @@ These come from the [Stage 4](plans/stage-4-search.md#known-limits) and [Stage 5
 
 ### Before a deployment
 
-- **Abuse and spending limits:** anyone who reaches the API can create accounts and spend the server's OpenRouter credits, and an assistant request is up to six model calls. No stage plans the limits of a public service, so the backend binds to `127.0.0.1` ([debt.md](debt.md#abuse-and-spending-limits)). Stage 3b adds one limit, a daily count of the requests that call a model, per account.
+- **Abuse and spending limits:** anyone who reaches the API can create accounts and spend the server's OpenRouter credits, and an assistant request is up to six model calls. No stage plans the limits of a public service, so the backend binds to `127.0.0.1` ([debt.md](debt.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
 - **Privacy terms (D3):** the server stores catalogs and photos, and the data is pseudonymous, not anonymous. Until the terms are settled, demos use synthetic data only ([debt.md](debt.md#privacy-and-legal-terms-d3)).
 - **The token is the whole account:** anyone who has it can read and delete the catalog. It sits in `localStorage`, so a deployment would need a strict Content Security Policy. There is no token rotation: the answer to a leaked token is to delete the account, which Stage 3b adds, and start a new one ([ADR-0006](adr/0006-token-accounts.md)).

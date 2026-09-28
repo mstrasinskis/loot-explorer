@@ -13,7 +13,7 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
   - Recognition, the embeddings and the assistant's model calls go through the backend, which holds the OpenRouter key. The browser never contacts OpenRouter.
   - The assistant is a LangChain agent with four read-only tools: it searches and lists the catalog, searches the knowledge base and sums the catalog up. The chat page shows each answer's tool calls and sources.
   - The catalog search and the knowledge base, a library of advice in `backend/knowledge/` that a command ingests, have no endpoint of their own. The assistant's tools call both.
-- **Next:** [Stage 3b](docs/plans/stage-3-catalog-storage.md), account deletion and a daily limit, in the next sprint. [Stage 6](docs/plans/stage-6-release.md), the release and the demonstration, was done on 2026-09-28: the root [README.md](README.md) is the reviewer's entry point, and [docs/demo.md](docs/demo.md) the demo script.
+- **Next:** [Stage 3b](docs/plans/stage-3-catalog-storage.md), account deletion, is planned. Its daily limit left for the [backlog](docs/backlog.md) on 2026-09-28. [Stage 6](docs/plans/stage-6-release.md), the release and the demonstration, was done on 2026-09-28: the root [README.md](README.md) is the reviewer's entry point, and [docs/demo.md](docs/demo.md) the demo script.
 
 | Document | Purpose |
 |----------|---------|

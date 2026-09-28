@@ -35,6 +35,12 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 - **Why:** the Stage 6 journey review of 2026-09-27 ([plan](plans/stage-6-release.md), section 6.2) saw two things that a reviewer may notice. After "Add N Items" the catalog opens scrolled far down, at the scroll position of the review, because nothing scrolls to the top on that navigation. And when the picked file is not an image, the alert says that the camera could not provide a photo, though no camera was involved.
 - **Where to start:** a scroll to the top when the capture review navigates to the catalog, in `frontend/src/features/capture/CapturePreview.tsx`, and a second wording in `handleStartCapture` of `frontend/src/pages/InventoryPage.tsx` for a file that cannot be read as an image.
 
+### A daily limit per account
+
+- **Why:** [Stage 3b](plans/stage-3-catalog-storage.md) proposed a bound on the requests that call a model, per account and day, as the course's optional rate-limiting task ([course.md](course.md)). On 2026-09-28 the author decided to run without a limit for now, and the limit left the stage. The key's small prepaid balance stays the hard cap on spending ([debt.md](debt.md#abuse-and-spending-limits)).
+- **The design, as decided while detailing 3b:** count the account's `usage_records` of the UTC day, which are the billed calls that Settings already shows, so an assistant question counts each of its model calls, and every saved item its embedding. The number is a setting. A dependency after `require_client_header` counts and commits, and refuses `POST /api/recognize`, `POST /api/items/duplicates` and `POST /api/assistant/messages` with 429 and a code of its own before any model call. A save at the limit keeps the item and skips its embedding in `embed_item`, with a log line, for the backfill. The seed and the backfill stay unlimited. The frontend adds the code to its maps in `src/api/client.ts`, `src/features/capture/services/recognitionApi.ts` and `src/features/assistant/assistantApi.ts`, and an explicit branch for the duplicate check, whose error has no map.
+- **Where to start:** `backend/app/dependencies.py` for the dependency, `backend/app/usage/service.py` for the count, `backend/app/search/index.py` for the save. The DB-less tests override the dependency in `without_accounts()` of `backend/tests/conftest.py`.
+
 ## Repository hygiene
 
 - **Secret scanning:** an optional pre-commit hook, for example gitleaks, that blocks committed keys. It adds to the `.gitignore` rules; it does not replace them.
