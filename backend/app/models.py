@@ -37,7 +37,7 @@ class Item(Base):
     """An item of an account's catalog. The columns are the fields of the API's `Item`.
 
     The client generates the ID, so it is unique only within the account. The times are Unix
-    milliseconds, and the JSON columns hold the API's JSON, camelCase keys included.
+    milliseconds, and `dimensions_cm` holds the API's JSON object.
     """
 
     __tablename__ = "items"
@@ -50,14 +50,12 @@ class Item(Base):
     last_edited_time: Mapped[int] = mapped_column(BigInteger)
     name: Mapped[str]
     description: Mapped[str]
-    size: Mapped[str]
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text))
     color: Mapped[str]
     material: Mapped[str]
     category: Mapped[str]
     # -1 means unknown.
     purchase_date: Mapped[int] = mapped_column(BigInteger)
-    purchase_date_input: Mapped[str]
     purchase_price: Mapped[float]
     annual_upkeep: Mapped[float]
     days_between_uses: Mapped[float]
@@ -65,7 +63,7 @@ class Item(Base):
     stored_in: Mapped[str]
     is_container: Mapped[bool]
     weight: Mapped[float]
-    volume_estimate: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    dimensions_cm: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # The JPEG thumbnail, and the photo's file name in the account's photo directory, with its
     # MIME type. An item without a photo has none of them.
     thumbnail: Mapped[bytes | None]

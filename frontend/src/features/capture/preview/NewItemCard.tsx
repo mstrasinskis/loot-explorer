@@ -1,17 +1,15 @@
 import React from 'react';
 import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { PhotoIcon } from '@heroicons/react/24/outline';
-import { RulerDimensionLine, TriangleAlertIcon } from 'lucide-react';
+import { TriangleAlertIcon } from 'lucide-react';
 import { getDaysBetweenUsesLabel } from '../../../daysBetweenUses';
-import type { ItemVolumeEstimate } from '../../../itemVolumeEstimate';
-import { hasVolumeDimensions } from '../../../itemVolumeEstimate';
 import { useUserStore } from '../../../store';
 import { formatItemAge } from '../../../utils/itemAgeUtils';
 import { MoneyAmount } from '../../../components/MoneyIcon';
 import ItemColorChip from '../../inventory/ItemColorChip';
 import ItemMaterialChip from '../../inventory/ItemMaterialChip';
-import ItemSizeChip from '../../inventory/ItemSizeChip';
 import ItemCategoryChip from '../../inventory/ItemCategoryChip';
+import ItemDimensionsChip from '../../inventory/ItemDimensionsChip';
 import ItemTagChip from '../../inventory/ItemTagChip';
 import ItemWeightChip from '../../inventory/ItemWeightChip';
 import ItemAvatar from '../../inventory/ItemAvatar';
@@ -20,7 +18,6 @@ import PhotoEditDialog from '../../inventory/PhotoEditDialog';
 import type { PendingItem, SimilarExistingItem } from './types';
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert';
 import { AvatarGroup } from '../../../components/ui/avatar';
-import { Badge } from '../../../components/ui/badge';
 import { Button } from '../../../components/ui/button';
 import { Card, CardContent } from '../../../components/ui/card';
 import {
@@ -29,29 +26,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '../../../components/ui/tooltip';
-
-const fmtNum = (n: number): string =>
-  n % 1 === 0 ? n.toString() : parseFloat(n.toFixed(1)).toString();
-
-const VolumeEstimateDisplay: React.FC<{ estimate: ItemVolumeEstimate }> = ({ estimate }) => {
-  const { dimensionsCm: d, compressibility } = estimate;
-
-  return (
-    <div className="mt-2">
-      <div className="flex flex-wrap gap-1">
-        <Badge variant="outline" className="gap-1 px-2 py-1 text-[10px] font-semibold">
-          <RulerDimensionLine className="h-3 w-3 shrink-0" aria-hidden="true" />
-          {fmtNum(d.width)} × {fmtNum(d.height)} × {fmtNum(d.depth)} cm
-        </Badge>
-        {compressibility !== 'none' && (
-          <Badge variant="secondary" className="px-2 py-1 text-[10px] font-semibold">
-            {compressibility} compression
-          </Badge>
-        )}
-      </div>
-    </div>
-  );
-};
 
 const ContentSection: React.FC<{ title: string; children: React.ReactNode }> = ({
   title,
@@ -242,16 +216,11 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                   </ContentSection>
 
                   <ContentSection title="Physical">
-                    <div className="flex flex-col gap-2">
-                      <div className="flex flex-wrap gap-2">
-                        <ItemSizeChip itemSize={item.size} />
-                        <ItemWeightChip weight={item.weight} />
-                        <ItemMaterialChip material={item.material} />
-                        <ItemColorChip color={item.color} />
-                      </div>
-                      {hasVolumeDimensions(item.volumeEstimate) && (
-                        <VolumeEstimateDisplay estimate={item.volumeEstimate} />
-                      )}
+                    <div className="flex flex-wrap gap-2">
+                      <ItemDimensionsChip dimensions={item.dimensionsCm} />
+                      <ItemWeightChip weight={item.weight} />
+                      <ItemMaterialChip material={item.material} />
+                      <ItemColorChip color={item.color} />
                     </div>
                   </ContentSection>
                 </>

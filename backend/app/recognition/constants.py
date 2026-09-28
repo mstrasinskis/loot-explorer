@@ -79,10 +79,8 @@ SAFETY_REASONS: tuple[SafetyReason, ...] = get_args(SafetyReason)
 
 # Unknown enum values become these defaults instead of failing validation.
 DEFAULT_CATEGORY: Category = "other"
-DEFAULT_SIZE: Size = "M"
 DEFAULT_COLOR: Color = "multicolor"
 DEFAULT_MATERIAL: Material = "mixed"
-DEFAULT_COMPRESSIBILITY: Compressibility = "none"
 
 # The label and hint of each category, in CATEGORIES order. They can change without touching
 # the frontend's display labels. The embedding text in app/search/template.py holds the label

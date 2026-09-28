@@ -131,13 +131,8 @@ The file is named `model_catalog.py` rather than `models.py`. In a FastAPI proje
       "color": "beige",
       "material": "canvas",
       "weight": 0.3,
-      "size": "M",
       "purchasePrice": 25,
-      "volumeEstimate": {
-        "dimensionsCm": { "width": 40, "height": 42, "depth": 10 },
-        "compressibility": "high",
-        "confidence": 0.7
-      }
+      "dimensionsCm": { "width": 40, "height": 42, "depth": 10 }
     }
   ],
   "usage": {
@@ -199,8 +194,8 @@ The backend replaces FastAPI's default validation handler, so every error, inclu
   - openapi-typescript 7 declares a peer dependency on TypeScript 5. An `overrides` entry in `package.json` gives it the project's TypeScript 6 instead.
   - The generated file is committed, so the frontend builds without `backend/`. Only regeneration needs the monorepo.
 - **Enums:**
-  - The backend owns the recognition enums: category, color, material, size and compressibility. *(The orientation was removed on 2026-09-27: nothing showed it.)*
-  - `frontend/src/api/contractChecks.ts` asserts at type level that the generated unions equal `ItemCategory`, `ItemColor`, `ItemSize`, the material union and `VolumeCompressibility`. Any drift fails `tsc`.
+  - The backend owns the recognition enums: category, color and material. *(The orientation was removed on 2026-09-27: nothing showed it. The size and the compressibility went on 2026-09-28: an item keeps only its dimensions in centimeters.)*
+  - `frontend/src/api/contractChecks.ts` asserts at type level that the generated unions equal `ItemCategory`, `ItemColor` and the material union. Any drift fails `tsc`.
   - The frontend keeps display labels and icons.
 
 ## 1.3 Port the recognition service

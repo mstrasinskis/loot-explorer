@@ -245,9 +245,9 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
           <ContentSection title="Physical" testId="item-detail-section-physical">
             <div className="flex flex-wrap gap-3">
               <ItemDimensionsChip
-                volumeEstimate={item.volumeEstimate}
+                dimensions={item.dimensionsCm}
                 size="lg"
-                testId="item-detail-size"
+                testId="item-detail-dimensions"
               />
               <ItemWeightChip weight={item.weight} size="lg" testId="item-detail-weight" />
               <ItemMaterialChip material={item.material} size="lg" testId="item-detail-material" />

@@ -31,17 +31,12 @@ const detectedItem = (name: string, box: DetectedItem['box_2d']): DetectedItem =
   name,
   description: `A ${name.toLowerCase()} on a desk.`,
   category: 'home',
-  size: 'S',
   tags: ['desk'],
   color: 'black',
   material: 'plastic',
   weight: 0.5,
   purchasePrice: 20,
-  volumeEstimate: {
-    dimensionsCm: { width: 20, height: 10, depth: 5 },
-    compressibility: 'none',
-    confidence: 0.6,
-  },
+  dimensionsCm: { width: 20, height: 10, depth: 5 },
 });
 
 const errorResponse = (code: ErrorCode, usage: ErrorResponse['usage'] = null): ErrorResponse => ({

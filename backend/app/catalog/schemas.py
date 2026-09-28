@@ -2,7 +2,7 @@
 
 import base64
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import AfterValidator, BeforeValidator, Field, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
@@ -13,17 +13,14 @@ from app.recognition.constants import (
     MAX_TAG_LENGTH,
     MAX_TAGS,
     Category,
-    Size,
 )
-from app.schemas import ApiModel, StrictApiModel, VolumeEstimate
+from app.schemas import ApiModel, DimensionsCm, StrictApiModel
 
 # The limit of the free-text fields that recognition does not fill. Recognition clips the other
 # fields to the limits it shares with the item API, so a recognized item always fits.
 MAX_SHORT_TEXT_LENGTH = 100
 # The largest integer that a JavaScript number holds exactly.
 MAX_SAFE_INTEGER = 2**53 - 1
-
-PurchaseDateInput = Literal["unknown", "date", "owned-for"]
 
 # Days between uses, the options of the frontend's slider. Zero means never.
 DAYS_BETWEEN_USES_OPTIONS = (0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1, 0.25)
@@ -76,7 +73,6 @@ class ItemFields(StrictApiModel):
 
     name: Name
     description: Description
-    size: Size
     tags: Tags
     color: ShortText
     material: ShortText
@@ -85,7 +81,6 @@ class ItemFields(StrictApiModel):
         le=MAX_SAFE_INTEGER,
         description="Unix milliseconds, or -1 when unknown",
     )
-    purchase_date_input: PurchaseDateInput
     purchase_price: float = Field(ge=0, description="US dollars")
     annual_upkeep: float = Field(ge=0, description="US dollars a year")
     days_between_uses: DaysBetweenUses = Field(
@@ -99,7 +94,7 @@ class ItemFields(StrictApiModel):
     is_container: bool
     category: Category
     weight: float = Field(ge=0, description="Kilograms")
-    volume_estimate: VolumeEstimate
+    dimensions_cm: DimensionsCm
 
 
 class ItemInput(ItemFields):

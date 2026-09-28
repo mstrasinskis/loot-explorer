@@ -1,11 +1,7 @@
 import type React from 'react';
 import { RulerDimensionLine } from 'lucide-react';
 import { Badge } from '../../components/ui/badge';
-import {
-  formatVolumeDimensions,
-  hasVolumeDimensions,
-  type ItemVolumeEstimate,
-} from '../../itemVolumeEstimate';
+import { formatDimensions, hasDimensions, type ItemDimensions } from '../../itemDimensions';
 
 type ChipSize = 'default' | 'lg' | 'xl';
 
@@ -16,19 +12,17 @@ const sizeClass: Record<ChipSize, string> = {
 };
 
 type ItemDimensionsChipProps = {
-  volumeEstimate: ItemVolumeEstimate;
+  dimensions: ItemDimensions;
   size?: ChipSize;
   testId?: string;
 };
 
 const ItemDimensionsChip: React.FC<ItemDimensionsChipProps> = ({
-  volumeEstimate,
+  dimensions,
   size = 'default',
   testId,
 }) => {
-  const label = hasVolumeDimensions(volumeEstimate)
-    ? `${formatVolumeDimensions(volumeEstimate)} cm`
-    : '—';
+  const label = hasDimensions(dimensions) ? `${formatDimensions(dimensions)} cm` : '—';
 
   return (
     <Badge variant="outline" data-test-id={testId} className={sizeClass[size]}>

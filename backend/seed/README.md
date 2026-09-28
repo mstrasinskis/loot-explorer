@@ -16,7 +16,6 @@ Synthetic items for a demo account and for the evals of later stages. `uv run py
 - **Dates:** `purchaseDate` is noon UTC of the day, so the day stays the same in nearly every time zone. An unknown date is `-1`, as everywhere else.
 - **Values** look like recognition output:
   - the enums of `app/recognition/constants.py`
-  - weights at or above the prompt's minimum for the size
   - 2–5 lowercase tags without colors or synonyms
   - a `description` of 3–6 sentences. 35, 36, 55 and 56 have one sentence.
 - **Text** is original, in English and ASCII only.
@@ -33,7 +32,6 @@ IDs are shortened to their last two digits.
 | Stored in a container | 27 items. The suitcase 07 is itself in the wardrobe 01, one level of nesting. |
 | Near-duplicates | 13 and 14, black T-shirts. 32 and 33, USB-C cables. |
 | Unknown purchase date | 02, 06, 17, 35, 36, 45, 48, 55, 56 |
-| Approximate date ("owned for") | 04, 11, 21 |
 | Never used | 35, 37, 45, 50 |
 | Annual upkeep | 08, 11, 20, 38, 39, 46 |
 | One-sentence `description` | 35, 36, 55, 56 |

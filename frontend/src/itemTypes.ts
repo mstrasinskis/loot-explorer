@@ -1,7 +1,5 @@
-import type { ItemSize } from './itemSize';
-import type { PurchaseDateInput } from './itemPurchaseDate';
 import type { ItemCategory } from './itemCategory';
-import type { ItemVolumeEstimate } from './itemVolumeEstimate';
+import type { ItemDimensions } from './itemDimensions';
 
 export interface Item {
   id: string;
@@ -9,12 +7,11 @@ export interface Item {
   lastEditedTime: number;
   name: string;
   description: string;
-  size: ItemSize;
   tags: string[];
   color: string;
   material: string;
+  // Unix milliseconds, or UNKNOWN_PURCHASE_DATE_VALUE
   purchaseDate: number;
-  purchaseDateInput: PurchaseDateInput;
   purchasePrice: number;
   annualUpkeep: number;
   // Days between uses, one of DAYS_BETWEEN_USES_OPTIONS. 0 means never.
@@ -25,6 +22,6 @@ export interface Item {
   isContainer: boolean;
   category: ItemCategory;
   weight: number;
-  volumeEstimate: ItemVolumeEstimate;
+  dimensionsCm: ItemDimensions;
   thumbnail?: string;
 }

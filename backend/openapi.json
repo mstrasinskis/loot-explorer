@@ -279,6 +279,9 @@
             "title": "Description",
             "type": "string"
           },
+          "dimensionsCm": {
+            "$ref": "#/components/schemas/DimensionsCm"
+          },
           "material": {
             "enum": [
               "plastic",
@@ -307,26 +310,12 @@
             "title": "Purchaseprice",
             "type": "number"
           },
-          "size": {
-            "enum": [
-              "XS",
-              "S",
-              "M",
-              "L",
-              "XL"
-            ],
-            "title": "Size",
-            "type": "string"
-          },
           "tags": {
             "items": {
               "type": "string"
             },
             "title": "Tags",
             "type": "array"
-          },
-          "volumeEstimate": {
-            "$ref": "#/components/schemas/VolumeEstimate"
           },
           "weight": {
             "description": "Kilograms",
@@ -339,19 +328,19 @@
           "name",
           "description",
           "category",
-          "size",
           "tags",
           "color",
           "material",
           "weight",
           "purchasePrice",
-          "volumeEstimate"
+          "dimensionsCm"
         ],
         "title": "DetectedItem",
         "type": "object"
       },
       "DimensionsCm": {
         "additionalProperties": false,
+        "description": "An item's width, height and depth in centimeters.",
         "properties": {
           "depth": {
             "minimum": 0.0,
@@ -608,6 +597,9 @@
             "title": "Description",
             "type": "string"
           },
+          "dimensionsCm": {
+            "$ref": "#/components/schemas/DimensionsCm"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -639,31 +631,11 @@
             "title": "Purchasedate",
             "type": "integer"
           },
-          "purchaseDateInput": {
-            "enum": [
-              "unknown",
-              "date",
-              "owned-for"
-            ],
-            "title": "Purchasedateinput",
-            "type": "string"
-          },
           "purchasePrice": {
             "description": "US dollars",
             "minimum": 0.0,
             "title": "Purchaseprice",
             "type": "number"
-          },
-          "size": {
-            "enum": [
-              "XS",
-              "S",
-              "M",
-              "L",
-              "XL"
-            ],
-            "title": "Size",
-            "type": "string"
           },
           "storedIn": {
             "description": "The ID of the item that holds this one, never the item's own, or ''",
@@ -692,9 +664,6 @@
             "description": "A `data:image/jpeg;base64,\u2026` URL, or null while the item has no photo",
             "title": "Thumbnail"
           },
-          "volumeEstimate": {
-            "$ref": "#/components/schemas/VolumeEstimate"
-          },
           "weight": {
             "description": "Kilograms",
             "minimum": 0.0,
@@ -705,12 +674,10 @@
         "required": [
           "name",
           "description",
-          "size",
           "tags",
           "color",
           "material",
           "purchaseDate",
-          "purchaseDateInput",
           "purchasePrice",
           "annualUpkeep",
           "daysBetweenUses",
@@ -718,7 +685,7 @@
           "isContainer",
           "category",
           "weight",
-          "volumeEstimate",
+          "dimensionsCm",
           "id",
           "creationTime",
           "lastEditedTime",
@@ -778,6 +745,9 @@
             "title": "Description",
             "type": "string"
           },
+          "dimensionsCm": {
+            "$ref": "#/components/schemas/DimensionsCm"
+          },
           "isContainer": {
             "title": "Iscontainer",
             "type": "boolean"
@@ -799,31 +769,11 @@
             "title": "Purchasedate",
             "type": "integer"
           },
-          "purchaseDateInput": {
-            "enum": [
-              "unknown",
-              "date",
-              "owned-for"
-            ],
-            "title": "Purchasedateinput",
-            "type": "string"
-          },
           "purchasePrice": {
             "description": "US dollars",
             "minimum": 0.0,
             "title": "Purchaseprice",
             "type": "number"
-          },
-          "size": {
-            "enum": [
-              "XS",
-              "S",
-              "M",
-              "L",
-              "XL"
-            ],
-            "title": "Size",
-            "type": "string"
           },
           "storedIn": {
             "description": "The ID of the item that holds this one, never the item's own, or ''",
@@ -840,9 +790,6 @@
             "title": "Tags",
             "type": "array"
           },
-          "volumeEstimate": {
-            "$ref": "#/components/schemas/VolumeEstimate"
-          },
           "weight": {
             "description": "Kilograms",
             "minimum": 0.0,
@@ -853,12 +800,10 @@
         "required": [
           "name",
           "description",
-          "size",
           "tags",
           "color",
           "material",
           "purchaseDate",
-          "purchaseDateInput",
           "purchasePrice",
           "annualUpkeep",
           "daysBetweenUses",
@@ -866,7 +811,7 @@
           "isContainer",
           "category",
           "weight",
-          "volumeEstimate"
+          "dimensionsCm"
         ],
         "title": "ItemInput",
         "type": "object"
@@ -1153,37 +1098,6 @@
           "lastRequestAt"
         ],
         "title": "UsageResponse",
-        "type": "object"
-      },
-      "VolumeEstimate": {
-        "additionalProperties": false,
-        "properties": {
-          "compressibility": {
-            "enum": [
-              "high",
-              "medium",
-              "none"
-            ],
-            "title": "Compressibility",
-            "type": "string"
-          },
-          "confidence": {
-            "description": "From 0 to 1",
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "Confidence",
-            "type": "number"
-          },
-          "dimensionsCm": {
-            "$ref": "#/components/schemas/DimensionsCm"
-          }
-        },
-        "required": [
-          "dimensionsCm",
-          "compressibility",
-          "confidence"
-        ],
-        "title": "VolumeEstimate",
         "type": "object"
       }
     },

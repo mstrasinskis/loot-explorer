@@ -3,12 +3,9 @@
 import type { ItemCategory } from '../itemCategory';
 import type { ItemColor } from '../itemColor';
 import type { ItemMaterial } from '../itemMaterial';
-import type { ItemSize } from '../itemSize';
-import type { VolumeCompressibility } from '../itemVolumeEstimate';
 import type { components } from './schema.gen';
 
 type ApiDetectedItem = components['schemas']['DetectedItem'];
-type ApiVolumeEstimate = components['schemas']['VolumeEstimate'];
 
 // True only for identical types. A plain `extends` would accept a subset.
 type Equals<A, B> =
@@ -19,6 +16,4 @@ export type RecognitionEnumChecks = [
   Expect<Equals<ApiDetectedItem['category'], ItemCategory>>,
   Expect<Equals<ApiDetectedItem['color'], ItemColor>>,
   Expect<Equals<ApiDetectedItem['material'], ItemMaterial>>,
-  Expect<Equals<ApiDetectedItem['size'], ItemSize>>,
-  Expect<Equals<ApiVolumeEstimate['compressibility'], VolumeCompressibility>>,
 ];

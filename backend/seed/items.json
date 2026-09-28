@@ -3,12 +3,10 @@
     "id": "5eed0000-0000-4000-8000-000000000001",
     "name": "Bedroom wardrobe",
     "description": "A freestanding wardrobe with a matte white finish, two hinged doors and simple bar handles. Inside it has a full-width hanging rail, two adjustable shelves and one deep drawer at the base. The panels are laminated particleboard, and the back is a thin fiberboard sheet. It stands in the bedroom and holds most of the everyday clothing, with the suitcase on the top shelf.",
-    "size": "XL",
     "tags": ["wardrobe", "bedroom", "shelves"],
     "color": "white",
     "material": "wood",
     "purchaseDate": 1628942400000,
-    "purchaseDateInput": "date",
     "purchasePrice": 349,
     "annualUpkeep": 0,
     "daysBetweenUses": 1,
@@ -16,22 +14,16 @@
     "isContainer": true,
     "category": "furniture",
     "weight": 68,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 100, "height": 200, "depth": 58},
-      "compressibility": "none",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 100, "height": 200, "depth": 58}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000002",
     "name": "Hallway shoe rack",
     "description": "A narrow three-tier rack made of powder-coated steel tubes, with slatted shelves that let dirt fall through. Each tier fits three pairs of adult shoes side by side. It stands by the front door, so everyday shoes and boots stay in one place. The frame is light enough to lift with one hand when the floor underneath needs cleaning.",
-    "size": "L",
     "tags": ["shoe rack", "hallway", "organizer"],
     "color": "black",
     "material": "metal",
     "purchaseDate": -1,
-    "purchaseDateInput": "unknown",
     "purchasePrice": 39,
     "annualUpkeep": 0,
     "daysBetweenUses": 1,
@@ -39,22 +31,16 @@
     "isContainer": true,
     "category": "furniture",
     "weight": 3.2,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 70, "height": 75, "depth": 30},
-      "compressibility": "none",
-      "confidence": 0.75
-    }
+    "dimensionsCm": {"width": 70, "height": 75, "depth": 30}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000003",
     "name": "Nightstand",
     "description": "A compact bedside table with a warm walnut veneer, a single soft-close drawer and an open lower shelf. The top has room for a lamp, a phone and a book. It stands next to the bed and keeps reading material and small evening items within reach. Rounded edges and tapered legs give it a mid-century look.",
-    "size": "L",
     "tags": ["nightstand", "bedroom", "drawer"],
     "color": "brown",
     "material": "wood",
     "purchaseDate": 1642680000000,
-    "purchaseDateInput": "date",
     "purchasePrice": 129,
     "annualUpkeep": 0,
     "daysBetweenUses": 1,
@@ -62,22 +48,16 @@
     "isContainer": true,
     "category": "furniture",
     "weight": 11,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 45, "height": 55, "depth": 40},
-      "compressibility": "none",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 45, "height": 55, "depth": 40}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000004",
     "name": "Blue storage box",
     "description": "A shallow 40-liter box of translucent blue polypropylene with a snap-on lid and two latching handles. Its low profile lets it slide under the bed frame. It holds the hats, gloves and scarves that are not needed in summer, together with the holiday string lights. It gets opened when the seasons change and again in December.",
-    "size": "L",
     "tags": ["box", "under-bed", "seasonal"],
     "color": "blue",
     "material": "plastic",
     "purchaseDate": 1727179200000,
-    "purchaseDateInput": "owned-for",
     "purchasePrice": 18,
     "annualUpkeep": 0,
     "daysBetweenUses": 91.31,
@@ -85,22 +65,16 @@
     "isContainer": true,
     "category": "storage",
     "weight": 1.6,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 80, "height": 18, "depth": 45},
-      "compressibility": "none",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 80, "height": 18, "depth": 45}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000005",
     "name": "Desk drawer organizer",
     "description": "A modular tray insert of matte gray plastic, divided into six compartments of different sizes. It sits in the top drawer of the desk and keeps charging cables, spare keys and other small items in order. The compartments are shallow, so everything is visible when the drawer opens. It wipes clean with a damp cloth.",
-    "size": "M",
     "tags": ["organizer", "drawer", "desk"],
     "color": "gray",
     "material": "plastic",
     "purchaseDate": 1676116800000,
-    "purchaseDateInput": "date",
     "purchasePrice": 14,
     "annualUpkeep": 0,
     "daysBetweenUses": 2,
@@ -108,22 +82,16 @@
     "isContainer": true,
     "category": "storage",
     "weight": 0.4,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 40, "height": 5, "depth": 30},
-      "compressibility": "none",
-      "confidence": 0.65
-    }
+    "dimensionsCm": {"width": 40, "height": 5, "depth": 30}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000006",
     "name": "Toolbox",
     "description": "A sturdy toolbox molded from black polypropylene, with a bright red handle across the lid and two metal draw latches at the front. A removable tray on top holds screws and small bits, and the main compartment below fits a cordless drill and hand tools. The lid has a shallow channel for a pencil. It comes out for furniture assembly, repairs and picture hanging.",
-    "size": "L",
     "tags": ["toolbox", "repair", "diy"],
     "color": "black",
     "material": "plastic",
     "purchaseDate": -1,
-    "purchaseDateInput": "unknown",
     "purchasePrice": 32,
     "annualUpkeep": 0,
     "daysBetweenUses": 60.88,
@@ -131,22 +99,16 @@
     "isContainer": true,
     "category": "tools",
     "weight": 2.1,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 48, "height": 24, "depth": 26},
-      "compressibility": "none",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 48, "height": 24, "depth": 26}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000007",
     "name": "Navy hard-shell suitcase",
     "description": "A cabin-sized suitcase with a ribbed polycarbonate shell in dark navy blue, four double spinner wheels and a telescopic aluminum handle. The shell opens into two halves with compression straps and a zippered divider. A combination lock is built into the side. It fits most airline overhead bins and is used for weekend trips and short business travel. Between trips it sits on the top shelf of the wardrobe with the travel adapter packed inside.",
-    "size": "L",
     "tags": ["suitcase", "carry-on", "travel"],
     "color": "navy",
     "material": "plastic",
     "purchaseDate": 1683028800000,
-    "purchaseDateInput": "date",
     "purchasePrice": 149,
     "annualUpkeep": 0,
     "daysBetweenUses": 91.31,
@@ -154,22 +116,16 @@
     "isContainer": true,
     "category": "bags",
     "weight": 3.4,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 38, "height": 55, "depth": 23},
-      "compressibility": "none",
-      "confidence": 0.85
-    }
+    "dimensionsCm": {"width": 38, "height": 55, "depth": 23}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000008",
     "name": "Beige trench coat",
     "description": "A classic knee-length trench coat in water-resistant cotton gabardine, with a double row of dark buttons, shoulder epaulettes and buckled cuff straps. A self-tie belt cinches the waist. The tightly woven fabric sheds light rain and blocks wind, which makes it a good layer for cool, drizzly spring and autumn days. It dresses up jeans as well as office wear.",
-    "size": "M",
     "tags": ["coat", "trench", "outerwear"],
     "color": "beige",
     "material": "cotton",
     "purchaseDate": 1665230400000,
-    "purchaseDateInput": "date",
     "purchasePrice": 180,
     "annualUpkeep": 15,
     "daysBetweenUses": 7,
@@ -177,22 +133,16 @@
     "isContainer": false,
     "category": "clothing",
     "weight": 1.1,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 55, "height": 105, "depth": 4},
-      "compressibility": "high",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 55, "height": 105, "depth": 4}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000009",
     "name": "Blue denim jacket",
     "description": "A classic trucker-style jacket in mid-blue cotton denim with contrast stitching, metal shank buttons and two button-flap chest pockets. The cut ends at the hip, with adjustable button tabs at the waist. It is a light layer for mild days and pairs with T-shirts, hoodies and chinos. The denim has softened with wear and shows light fading at the seams.",
-    "size": "M",
     "tags": ["jacket", "denim", "casual"],
     "color": "blue",
     "material": "cotton",
     "purchaseDate": 1681560000000,
-    "purchaseDateInput": "date",
     "purchasePrice": 79,
     "annualUpkeep": 0,
     "daysBetweenUses": 7,
@@ -200,22 +150,16 @@
     "isContainer": false,
     "category": "clothing",
     "weight": 0.8,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 55, "height": 65, "depth": 3},
-      "compressibility": "high",
-      "confidence": 0.75
-    }
+    "dimensionsCm": {"width": 55, "height": 65, "depth": 3}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000010",
     "name": "Yellow rain jacket",
     "description": "A lightweight hooded shell made of coated nylon, with fully taped seams, a storm flap over the front zipper and elastic cuffs. The high-visibility yellow stands out in gray weather and on a bike. It packs into its own chest pocket, so it travels in a backpack on uncertain days. It keeps out heavy rain but adds little warmth, so it goes over a sweater in cold weather.",
-    "size": "M",
     "tags": ["jacket", "rain", "waterproof"],
     "color": "yellow",
     "material": "synthetic",
     "purchaseDate": 1742644800000,
-    "purchaseDateInput": "date",
     "purchasePrice": 95,
     "annualUpkeep": 0,
     "daysBetweenUses": 14,
@@ -223,22 +167,16 @@
     "isContainer": false,
     "category": "clothing",
     "weight": 0.4,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 60, "height": 75, "depth": 3},
-      "compressibility": "high",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 60, "height": 75, "depth": 3}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000011",
     "name": "Navy wool blazer",
     "description": "A tailored blazer in fine navy wool with notch lapels, two gold-tone front buttons and matching buttons on the cuffs. It has two flap pockets, a chest pocket and a half lining in navy satin. It is the go-to piece for weddings, job interviews and formal dinners, over a white shirt or a fine knit. It needs dry cleaning rather than machine washing.",
-    "size": "M",
     "tags": ["blazer", "formal", "tailoring"],
     "color": "navy",
     "material": "wool",
     "purchaseDate": 1632484800000,
-    "purchaseDateInput": "owned-for",
     "purchasePrice": 220,
     "annualUpkeep": 20,
     "daysBetweenUses": 182.63,
@@ -246,22 +184,16 @@
     "isContainer": false,
     "category": "clothing",
     "weight": 0.9,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 55, "height": 75, "depth": 5},
-      "compressibility": "medium",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 55, "height": 75, "depth": 5}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000012",
     "name": "Green cable-knit sweater",
     "description": "A heavyweight pullover hand-knitted from forest-green wool in a braided cable pattern, with ribbed cuffs, hem and crew neck. The dense knit traps heat, so it is one of the warmest layers for cold days and chilly evenings. It was a gift and has no care label, so it gets washed by hand in cold water with wool detergent and dried flat. Some pilling appears under the arms after long wear.",
-    "size": "M",
     "tags": ["sweater", "cable-knit", "hand-knitted"],
     "color": "green",
     "material": "wool",
     "purchaseDate": 1735041600000,
-    "purchaseDateInput": "date",
     "purchasePrice": 0,
     "annualUpkeep": 0,
     "daysBetweenUses": 7,
@@ -269,22 +201,16 @@
     "isContainer": false,
     "category": "clothing",
     "weight": 0.8,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 55, "height": 65, "depth": 5},
-      "compressibility": "high",
-      "confidence": 0.75
-    }
+    "dimensionsCm": {"width": 55, "height": 65, "depth": 5}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000013",
     "name": "Black crew-neck T-shirt",
     "description": "A plain crew-neck T-shirt in midweight black cotton jersey with a ribbed collar and a straight hem. It has no print or logo, so it works on its own or under a jacket or shirt. It is part of the everyday rotation and goes through the wash with dark colors. The black has faded slightly after many washes.",
-    "size": "S",
     "tags": ["t-shirt", "basics", "crew-neck"],
     "color": "black",
     "material": "cotton",
     "purchaseDate": 1709985600000,
-    "purchaseDateInput": "date",
     "purchasePrice": 15,
     "annualUpkeep": 0,
     "daysBetweenUses": 7,
@@ -292,22 +218,16 @@
     "isContainer": false,
     "category": "clothing",
     "weight": 0.18,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 50, "height": 70, "depth": 1},
-      "compressibility": "high",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 50, "height": 70, "depth": 1}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000014",
     "name": "Black slim-fit T-shirt",
     "description": "A crew-neck T-shirt in soft black organic cotton jersey, cut slimmer through the body and sleeves. Compared with a standard tee, it sits closer to the body and has a slightly longer hem. It is worn on its own in warm weather or as a base layer under a sweater. The fabric is lighter and has kept its deep black color.",
-    "size": "S",
     "tags": ["t-shirt", "basics", "slim-fit"],
     "color": "black",
     "material": "cotton",
     "purchaseDate": 1749902400000,
-    "purchaseDateInput": "date",
     "purchasePrice": 22,
     "annualUpkeep": 0,
     "daysBetweenUses": 14,
@@ -315,22 +235,16 @@
     "isContainer": false,
     "category": "clothing",
     "weight": 0.16,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 48, "height": 72, "depth": 1},
-      "compressibility": "high",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 48, "height": 72, "depth": 1}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000015",
     "name": "Light blue polo shirt",
     "description": "A pique-knit polo in light sky blue with a soft ribbed collar, a two-button placket and short sleeves with ribbed bands. The breathable textured cotton keeps it comfortable on warm days. It is a smart-casual choice for summer dinners and relaxed office days. A small embroidered logo sits on the chest.",
-    "size": "S",
     "tags": ["polo", "shirt", "smart-casual"],
     "color": "blue",
     "material": "cotton",
     "purchaseDate": 1746273600000,
-    "purchaseDateInput": "date",
     "purchasePrice": 45,
     "annualUpkeep": 0,
     "daysBetweenUses": 14,
@@ -338,22 +252,16 @@
     "isContainer": false,
     "category": "clothing",
     "weight": 0.25,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 50, "height": 70, "depth": 1},
-      "compressibility": "high",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 50, "height": 70, "depth": 1}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000016",
     "name": "Blue straight-leg jeans",
     "description": "Classic five-pocket jeans in medium-weight blue denim with a straight leg, a zip fly and copper rivets. Light whiskering at the hips and a slightly faded wash give them a worn-in look. They are the most-worn pair in the wardrobe and go with anything from T-shirts to a blazer. They are washed inside out in cold water to keep the color.",
-    "size": "M",
     "tags": ["jeans", "straight-leg", "casual"],
     "color": "blue",
     "material": "cotton",
     "purchaseDate": 1706356800000,
-    "purchaseDateInput": "date",
     "purchasePrice": 69,
     "annualUpkeep": 0,
     "daysBetweenUses": 3.5,
@@ -361,22 +269,16 @@
     "isContainer": false,
     "category": "clothing",
     "weight": 0.7,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 40, "height": 105, "depth": 2},
-      "compressibility": "high",
-      "confidence": 0.75
-    }
+    "dimensionsCm": {"width": 40, "height": 105, "depth": 2}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000017",
     "name": "Olive cargo pants",
     "description": "Relaxed-fit utility pants in olive cotton twill with two bellows cargo pockets on the thighs, slanted front pockets and elastic cuffs at the ankles. Reinforced knees and sturdy stitching make them suited to hiking, festivals and weekend chores. The pockets hold a phone, keys and a snack without a bag. They wash well at 40 degrees.",
-    "size": "M",
     "tags": ["cargo", "pants", "utility"],
     "color": "olive",
     "material": "cotton",
     "purchaseDate": -1,
-    "purchaseDateInput": "unknown",
     "purchasePrice": 55,
     "annualUpkeep": 0,
     "daysBetweenUses": 14,
@@ -384,22 +286,16 @@
     "isContainer": false,
     "category": "clothing",
     "weight": 0.6,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 40, "height": 100, "depth": 3},
-      "compressibility": "high",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 40, "height": 100, "depth": 3}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000018",
     "name": "Beige chinos",
     "description": "Slim cotton twill trousers in a light khaki beige, with a flat front, slanted side pockets and two welt pockets at the back. A touch of stretch in the fabric keeps them comfortable through a long day. They sit between jeans and suit trousers, so they work at the office as well as at a weekend lunch. They need a quick iron after washing.",
-    "size": "M",
     "tags": ["chinos", "pants", "smart-casual"],
     "color": "beige",
     "material": "cotton",
     "purchaseDate": 1739620800000,
-    "purchaseDateInput": "date",
     "purchasePrice": 59,
     "annualUpkeep": 0,
     "daysBetweenUses": 7,
@@ -407,22 +303,16 @@
     "isContainer": false,
     "category": "clothing",
     "weight": 0.55,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 40, "height": 102, "depth": 2},
-      "compressibility": "high",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 40, "height": 102, "depth": 2}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000019",
     "name": "White leather sneakers",
     "description": "Minimalist low-top sneakers in smooth white leather with tonal stitching, flat white laces and a stitched rubber cupsole. The clean design goes with jeans, chinos and summer dresses alike. The leather wipes clean with a damp cloth, and the soles get a scrub with a soft brush when they turn gray. They are the everyday shoes from spring to autumn.",
-    "size": "M",
     "tags": ["sneakers", "low-top", "casual"],
     "color": "white",
     "material": "leather",
     "purchaseDate": 1716033600000,
-    "purchaseDateInput": "date",
     "purchasePrice": 120,
     "annualUpkeep": 0,
     "daysBetweenUses": 3.5,
@@ -430,22 +320,16 @@
     "isContainer": false,
     "category": "footwear",
     "weight": 0.9,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 30, "height": 12, "depth": 20},
-      "compressibility": "none",
-      "confidence": 0.75
-    }
+    "dimensionsCm": {"width": 30, "height": 12, "depth": 20}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000020",
     "name": "Brown Chelsea boots",
     "description": "Ankle-high Chelsea boots in oiled brown leather with elastic gussets on both sides, a pull tab at the back and a grippy rubber sole. They slip on without laces and keep feet dry on wet pavements. The leather gets a coat of wax polish at the start of each autumn, which keeps it supple and water-repellent. They are the default shoes for the cold and wet months.",
-    "size": "M",
     "tags": ["boots", "chelsea", "slip-on"],
     "color": "brown",
     "material": "leather",
     "purchaseDate": 1697889600000,
-    "purchaseDateInput": "date",
     "purchasePrice": 165,
     "annualUpkeep": 10,
     "daysBetweenUses": 3.5,
@@ -453,22 +337,16 @@
     "isContainer": false,
     "category": "footwear",
     "weight": 1.3,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 30, "height": 20, "depth": 12},
-      "compressibility": "none",
-      "confidence": 0.75
-    }
+    "dimensionsCm": {"width": 30, "height": 20, "depth": 12}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000021",
     "name": "Green rain boots",
     "description": "Tall wellington boots made of natural rubber in dark forest green, with a lug-treaded sole and an adjustable buckle strap at the calf. They are fully waterproof up to the knee, so puddles, muddy parks and flooded paths are no problem. A cotton lining makes them comfortable with thick socks in cold weather. They get rinsed with water and dried away from direct heat.",
-    "size": "M",
     "tags": ["boots", "rain", "waterproof"],
     "color": "green",
     "material": "rubber",
     "purchaseDate": 1774353600000,
-    "purchaseDateInput": "owned-for",
     "purchasePrice": 60,
     "annualUpkeep": 0,
     "daysBetweenUses": 30.44,
@@ -476,22 +354,16 @@
     "isContainer": false,
     "category": "footwear",
     "weight": 1.8,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 35, "height": 40, "depth": 12},
-      "compressibility": "none",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 35, "height": 40, "depth": 12}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000022",
     "name": "Navy umbrella",
     "description": "A full-size stick umbrella with a dark navy polyester canopy on a flexible fiberglass frame, which bends in strong gusts instead of breaking. The curved handle is wrapped in soft-touch rubber and hooks over an arm or a chair back. The canopy spans about 105 cm, enough to keep a backpack dry as well. It hangs by the front door for rainy commutes.",
-    "size": "M",
     "tags": ["umbrella", "rain", "windproof"],
     "color": "navy",
     "material": "synthetic",
     "purchaseDate": 1730548800000,
-    "purchaseDateInput": "date",
     "purchasePrice": 35,
     "annualUpkeep": 0,
     "daysBetweenUses": 14,
@@ -499,22 +371,16 @@
     "isContainer": false,
     "category": "accessories",
     "weight": 0.5,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 8, "height": 88, "depth": 8},
-      "compressibility": "none",
-      "confidence": 0.75
-    }
+    "dimensionsCm": {"width": 8, "height": 88, "depth": 8}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000023",
     "name": "Brown leather wallet",
     "description": "A compact bifold wallet in smooth brown leather that has darkened to a rich patina at the fold. Inside it has six card slots, two slip pockets and a snap-closed coin pocket. It fits a front pocket without much bulk. It is carried every day with cards, a little cash and a transit pass.",
-    "size": "S",
     "tags": ["wallet", "bifold", "cards"],
     "color": "brown",
     "material": "leather",
     "purchaseDate": 1654948800000,
-    "purchaseDateInput": "date",
     "purchasePrice": 55,
     "annualUpkeep": 0,
     "daysBetweenUses": 1,
@@ -522,22 +388,16 @@
     "isContainer": false,
     "category": "accessories",
     "weight": 0.12,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 11, "height": 9, "depth": 2},
-      "compressibility": "none",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 11, "height": 9, "depth": 2}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000024",
     "name": "Rust knit beanie",
     "description": "A warm winter hat knitted from soft merino wool in a deep rust red, with a ribbed body, a wide turn-up cuff and a fluffy pom-pom. It covers the ears fully, which makes it the hat of choice for frosty mornings and winter walks. It is washed by hand and dried flat to keep its shape. Out of season it waits in the storage box under the bed.",
-    "size": "S",
     "tags": ["beanie", "pom-pom", "winter"],
     "color": "red",
     "material": "wool",
     "purchaseDate": 1701518400000,
-    "purchaseDateInput": "date",
     "purchasePrice": 28,
     "annualUpkeep": 0,
     "daysBetweenUses": 7,
@@ -545,22 +405,16 @@
     "isContainer": false,
     "category": "accessories",
     "weight": 0.1,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 22, "height": 25, "depth": 2},
-      "compressibility": "high",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 22, "height": 25, "depth": 2}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000025",
     "name": "Black leather gloves",
     "description": "Slim-fitting gloves in supple black leather with a warm fleece lining and conductive panels on the thumb and index finger, so a phone works without taking them off. A short knitted cuff keeps wind out of the sleeves. They are worn on cold commutes and winter evenings. The leather gets conditioner once a season to stop it from cracking.",
-    "size": "S",
     "tags": ["gloves", "winter", "touchscreen"],
     "color": "black",
     "material": "leather",
     "purchaseDate": 1669464000000,
-    "purchaseDateInput": "date",
     "purchasePrice": 45,
     "annualUpkeep": 0,
     "daysBetweenUses": 7,
@@ -568,22 +422,16 @@
     "isContainer": false,
     "category": "accessories",
     "weight": 0.12,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 12, "height": 24, "depth": 2},
-      "compressibility": "medium",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 12, "height": 24, "depth": 2}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000026",
     "name": "Paisley wool scarf",
     "description": "A generous rectangular scarf in fine wool with an intricate paisley pattern in red, blue, ochre and cream, finished with short fringes at both ends. It wraps twice around the neck for warmth or hangs loosely over a coat. It was a birthday present and adds color to plain winter outfits. It gets dry-cleaned at the end of each winter before going into storage.",
-    "size": "S",
     "tags": ["scarf", "paisley", "winter"],
     "color": "multicolor",
     "material": "wool",
     "purchaseDate": 1615723200000,
-    "purchaseDateInput": "date",
     "purchasePrice": 0,
     "annualUpkeep": 0,
     "daysBetweenUses": 14,
@@ -591,22 +439,16 @@
     "isContainer": false,
     "category": "accessories",
     "weight": 0.2,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 70, "height": 180, "depth": 1},
-      "compressibility": "high",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 70, "height": 180, "depth": 1}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000027",
     "name": "Black laptop backpack",
     "description": "A 22-liter daypack in black water-resistant polyester, with a padded sleeve that fits a 14-inch laptop, a front organizer pocket and two mesh side pockets. The back panel and shoulder straps are padded with breathable mesh. It carries the laptop, a lunch box and a rain jacket on the daily commute. The zippers have a coating that keeps out light rain.",
-    "size": "M",
     "tags": ["backpack", "laptop", "commute"],
     "color": "black",
     "material": "synthetic",
     "purchaseDate": 1693051200000,
-    "purchaseDateInput": "date",
     "purchasePrice": 85,
     "annualUpkeep": 0,
     "daysBetweenUses": 2,
@@ -614,22 +456,16 @@
     "isContainer": false,
     "category": "bags",
     "weight": 0.9,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 30, "height": 45, "depth": 18},
-      "compressibility": "medium",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 30, "height": 45, "depth": 18}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000028",
     "name": "Kindle Paperwhite",
     "description": "An Amazon Kindle Paperwhite e-reader with a flush-front black plastic body and a 6.8-inch E Ink display that reads like paper, even in direct sunlight. The adjustable warm light makes it comfortable to read in bed without disturbing anyone. It is waterproof, holds thousands of books and runs for weeks on a charge through its USB-C port. It usually sits in the nightstand drawer and comes along on trips and train rides.",
-    "size": "S",
     "tags": ["e-reader", "books", "reading"],
     "color": "black",
     "material": "plastic",
     "purchaseDate": 1766664000000,
-    "purchaseDateInput": "date",
     "purchasePrice": 0,
     "annualUpkeep": 0,
     "daysBetweenUses": 2,
@@ -637,22 +473,16 @@
     "isContainer": false,
     "category": "electronics",
     "weight": 0.2,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 12, "height": 17, "depth": 1},
-      "compressibility": "none",
-      "confidence": 0.9
-    }
+    "dimensionsCm": {"width": 12, "height": 17, "depth": 1}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000029",
     "name": "MacBook Air 13-inch",
     "description": "A thin and light Apple MacBook Air with a 13-inch display, a silver aluminum unibody and a backlit keyboard with a fingerprint sensor. It runs silently without a fan and lasts a full working day on battery. It is the main computer for work, study and photo editing, and it travels in the backpack. It charges through either of its two USB-C ports.",
-    "size": "M",
     "tags": ["laptop", "work", "portable"],
     "color": "silver",
     "material": "metal",
     "purchaseDate": 1707566400000,
-    "purchaseDateInput": "date",
     "purchasePrice": 1099,
     "annualUpkeep": 0,
     "daysBetweenUses": 1,
@@ -660,22 +490,16 @@
     "isContainer": false,
     "category": "electronics",
     "weight": 1.24,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 30, "height": 1, "depth": 21},
-      "compressibility": "none",
-      "confidence": 0.9
-    }
+    "dimensionsCm": {"width": 30, "height": 1, "depth": 21}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000030",
     "name": "Noise-cancelling headphones",
     "description": "Over-ear Bluetooth headphones in matte black with memory-foam ear cushions, a padded folding headband and active noise cancellation. The battery lasts about 30 hours, and a 3.5 mm cable works when it runs flat. They block out the noise of trains, planes and open-plan offices, and the built-in microphones handle calls. They travel in a hard zip case.",
-    "size": "M",
     "tags": ["headphones", "wireless", "noise-cancelling"],
     "color": "black",
     "material": "plastic",
     "purchaseDate": 1700827200000,
-    "purchaseDateInput": "date",
     "purchasePrice": 249,
     "annualUpkeep": 0,
     "daysBetweenUses": 2,
@@ -683,22 +507,16 @@
     "isContainer": false,
     "category": "electronics",
     "weight": 0.32,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 17, "height": 20, "depth": 8},
-      "compressibility": "none",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 17, "height": 20, "depth": 8}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000031",
     "name": "Mirrorless camera",
     "description": "An interchangeable-lens mirrorless camera with a compact black magnesium body, an electronic viewfinder and a tilting touchscreen, fitted with a 24-70 mm standard zoom. It shoots 24-megapixel stills and 4K video. It comes out for holidays, family events and weekend photo walks. The kit includes a spare battery and a padded shoulder strap.",
-    "size": "M",
     "tags": ["camera", "photography", "mirrorless"],
     "color": "black",
     "material": "mixed",
     "purchaseDate": 1657368000000,
-    "purchaseDateInput": "date",
     "purchasePrice": 1299,
     "annualUpkeep": 0,
     "daysBetweenUses": 60.88,
@@ -706,22 +524,16 @@
     "isContainer": false,
     "category": "electronics",
     "weight": 0.95,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 13, "height": 10, "depth": 12},
-      "compressibility": "none",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 13, "height": 10, "depth": 12}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000032",
     "name": "USB-C charging cable",
     "description": "A basic one-meter cable with USB-C plugs at both ends and a smooth white jacket. It supports fast charging up to 60 W and USB 2.0 data speeds. It lives in the desk drawer and comes out every day to charge a phone and headphones. The jacket has started to yellow slightly near the plugs.",
-    "size": "XS",
     "tags": ["cable", "usb-c", "charging"],
     "color": "white",
     "material": "plastic",
     "purchaseDate": 1726315200000,
-    "purchaseDateInput": "date",
     "purchasePrice": 12,
     "annualUpkeep": 0,
     "daysBetweenUses": 1,
@@ -729,22 +541,16 @@
     "isContainer": false,
     "category": "cable",
     "weight": 0.03,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 10, "height": 10, "depth": 2},
-      "compressibility": "medium",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 10, "height": 10, "depth": 2}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000033",
     "name": "Braided USB-C cable",
     "description": "A two-meter cable with a durable black nylon-braided jacket, aluminum plug housings and a hook-and-loop cable tie. It supports 100 W power delivery, enough to charge the laptop, and fast data transfer. The extra length reaches from a floor socket to the sofa or a hotel bed. It is sturdier than a standard charging cable and resists kinks.",
-    "size": "XS",
     "tags": ["cable", "usb-c", "braided"],
     "color": "black",
     "material": "synthetic",
     "purchaseDate": 1737201600000,
-    "purchaseDateInput": "date",
     "purchasePrice": 19,
     "annualUpkeep": 0,
     "daysBetweenUses": 7,
@@ -752,22 +558,16 @@
     "isContainer": false,
     "category": "cable",
     "weight": 0.06,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 12, "height": 12, "depth": 3},
-      "compressibility": "medium",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 12, "height": 12, "depth": 3}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000034",
     "name": "Universal travel adapter",
     "description": "A compact all-in-one plug adapter in white plastic with slide-out prongs for European, British, American and Australian sockets, plus two USB-A ports and one USB-C port for charging phones at the same time. A built-in fuse protects connected devices. It stays packed in the suitcase so it is never forgotten before a trip abroad. It does not convert voltage, so it only suits dual-voltage devices.",
-    "size": "S",
     "tags": ["adapter", "travel", "plug"],
     "color": "white",
     "material": "plastic",
     "purchaseDate": 1683028800000,
-    "purchaseDateInput": "date",
     "purchasePrice": 25,
     "annualUpkeep": 0,
     "daysBetweenUses": 91.31,
@@ -775,22 +575,16 @@
     "isContainer": false,
     "category": "cable",
     "weight": 0.15,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 7, "height": 5, "depth": 5},
-      "compressibility": "none",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 7, "height": 5, "depth": 5}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000035",
     "name": "HDMI cable",
     "description": "A black 2 m high-speed HDMI cable, still bundled with its original twist tie.",
-    "size": "XS",
     "tags": ["cable", "hdmi", "spare"],
     "color": "black",
     "material": "plastic",
     "purchaseDate": -1,
-    "purchaseDateInput": "unknown",
     "purchasePrice": 9,
     "annualUpkeep": 0,
     "daysBetweenUses": 0,
@@ -798,22 +592,16 @@
     "isContainer": false,
     "category": "cable",
     "weight": 0.1,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 12, "height": 12, "depth": 3},
-      "compressibility": "medium",
-      "confidence": 0.6
-    }
+    "dimensionsCm": {"width": 12, "height": 12, "depth": 3}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000036",
     "name": "First-aid kit",
     "description": "A red zippered first-aid kit with bandages, antiseptic wipes, tape and small scissors.",
-    "size": "S",
     "tags": ["first-aid", "medical", "emergency"],
     "color": "red",
     "material": "synthetic",
     "purchaseDate": -1,
-    "purchaseDateInput": "unknown",
     "purchasePrice": 20,
     "annualUpkeep": 0,
     "daysBetweenUses": 487,
@@ -821,22 +609,16 @@
     "isContainer": false,
     "category": "care",
     "weight": 0.35,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 18, "height": 12, "depth": 6},
-      "compressibility": "medium",
-      "confidence": 0.6
-    }
+    "dimensionsCm": {"width": 18, "height": 12, "depth": 6}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000037",
     "name": "Eau de parfum",
     "description": "A faceted clear glass bottle holding 50 ml of eau de parfum, with a gold-colored spray cap. The scent is floral, with notes of jasmine and bergamot. It was a present and has stayed sealed in its box, because the scent is not a favorite. It could be given away to someone who likes floral perfumes.",
-    "size": "S",
     "tags": ["perfume", "floral", "sealed"],
     "color": "transparent",
     "material": "glass",
     "purchaseDate": 1739534400000,
-    "purchaseDateInput": "date",
     "purchasePrice": 0,
     "annualUpkeep": 0,
     "daysBetweenUses": 0,
@@ -844,22 +626,16 @@
     "isContainer": false,
     "category": "care",
     "weight": 0.25,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 6, "height": 10, "depth": 4},
-      "compressibility": "none",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 6, "height": 10, "depth": 4}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000038",
     "name": "Upright vacuum cleaner",
     "description": "A corded upright vacuum with a transparent cyclonic dust canister, a washable filter and a motorized brush roll for carpets. An onboard hose and crevice tool reach stairs, corners and upholstery. It cleans the whole apartment once a week. The canister empties with one button, and the filter needs rinsing about once a month.",
-    "size": "L",
     "tags": ["vacuum", "bagless", "floor-care"],
     "color": "black",
     "material": "plastic",
     "purchaseDate": 1647691200000,
-    "purchaseDateInput": "date",
     "purchasePrice": 229,
     "annualUpkeep": 20,
     "daysBetweenUses": 7,
@@ -867,22 +643,16 @@
     "isContainer": false,
     "category": "cleaning",
     "weight": 6.5,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 30, "height": 110, "depth": 30},
-      "compressibility": "none",
-      "confidence": 0.75
-    }
+    "dimensionsCm": {"width": 30, "height": 110, "depth": 30}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000039",
     "name": "Acoustic guitar",
     "description": "A full-size steel-string acoustic guitar with a solid spruce top in a natural finish, mahogany back and sides, a rosewood fretboard and a black teardrop pickguard. It rests on a floor stand in the living room. It gets played now and then to practice chords and old songs, and it gets new strings about twice a year. It needs retuning after long breaks and in dry winter air.",
-    "size": "L",
     "tags": ["guitar", "music", "instrument"],
     "color": "beige",
     "material": "wood",
     "purchaseDate": 1560600000000,
-    "purchaseDateInput": "date",
     "purchasePrice": 399,
     "annualUpkeep": 25,
     "daysBetweenUses": 30.44,
@@ -890,22 +660,16 @@
     "isContainer": false,
     "category": "hobbies",
     "weight": 2.3,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 40, "height": 104, "depth": 12},
-      "compressibility": "none",
-      "confidence": 0.85
-    }
+    "dimensionsCm": {"width": 40, "height": 104, "depth": 12}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000040",
     "name": "Cooperative board game",
     "description": "A square game box holding a folding board, wooden pieces, cards and a rule book for a strategy game in which all players work together against the game. A session takes about 45 minutes and suits ages ten and up. It comes out at family visits and game nights with friends. All the pieces are still complete.",
-    "size": "M",
     "tags": ["board game", "cooperative", "game night"],
     "color": "multicolor",
     "material": "paper",
     "purchaseDate": 1703505600000,
-    "purchaseDateInput": "date",
     "purchasePrice": 0,
     "annualUpkeep": 0,
     "daysBetweenUses": 91.31,
@@ -913,22 +677,16 @@
     "isContainer": false,
     "category": "hobbies",
     "weight": 1.2,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 30, "height": 30, "depth": 7},
-      "compressibility": "none",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 30, "height": 30, "depth": 7}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000041",
     "name": "Tripod floor lamp",
     "description": "A mid-century-style floor lamp with three tapered walnut-stained legs and a large drum shade in cream linen that spreads a soft, warm light. A foot switch on the cord turns it on and off. It stands in a corner of the living room next to the sofa and takes a standard screw-in bulb. The legs unscrew for moving.",
-    "size": "L",
     "tags": ["lamp", "tripod", "living room"],
     "color": "beige",
     "material": "mixed",
     "purchaseDate": 1636804800000,
-    "purchaseDateInput": "date",
     "purchasePrice": 89,
     "annualUpkeep": 0,
     "daysBetweenUses": 1,
@@ -936,22 +694,16 @@
     "isContainer": false,
     "category": "home",
     "weight": 4.5,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 45, "height": 150, "depth": 45},
-      "compressibility": "none",
-      "confidence": 0.75
-    }
+    "dimensionsCm": {"width": 45, "height": 150, "depth": 45}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000042",
     "name": "LED string lights",
     "description": "Two hundred tiny warm white LEDs on a flexible copper wire, with a plug-in adapter that has eight light modes and a six-hour timer. They wrap around a Christmas tree, a window frame or a shelf. They come out every December for the holidays and go back into the storage box in January. The wire tangles easily, so it gets wound around a piece of cardboard for storage.",
-    "size": "S",
     "tags": ["lights", "holiday", "decoration"],
     "color": "gold",
     "material": "metal",
     "purchaseDate": 1700913600000,
-    "purchaseDateInput": "date",
     "purchasePrice": 16,
     "annualUpkeep": 0,
     "daysBetweenUses": 14,
@@ -959,22 +711,16 @@
     "isContainer": false,
     "category": "home",
     "weight": 0.2,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 15, "height": 15, "depth": 5},
-      "compressibility": "medium",
-      "confidence": 0.6
-    }
+    "dimensionsCm": {"width": 15, "height": 15, "depth": 5}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000043",
     "name": "Electric kettle",
     "description": "A cordless kettle in brushed stainless steel with a black handle, a flip-top lid and a water level window on the side. It boils 1.7 liters in about four minutes on its swivel base and switches off automatically. It makes tea and coffee several times a day. Limescale builds up quickly in hard water, so it gets descaled with citric acid once a month.",
-    "size": "M",
     "tags": ["kettle", "tea", "appliance"],
     "color": "silver",
     "material": "metal",
     "purchaseDate": 1673092800000,
-    "purchaseDateInput": "date",
     "purchasePrice": 45,
     "annualUpkeep": 0,
     "daysBetweenUses": 0.25,
@@ -982,22 +728,16 @@
     "isContainer": false,
     "category": "kitchen",
     "weight": 1.1,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 22, "height": 25, "depth": 16},
-      "compressibility": "none",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 22, "height": 25, "depth": 16}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000044",
     "name": "Nonstick frying pan",
     "description": "A 28 cm aluminum frying pan with a black stone-effect nonstick coating, a thick induction-ready base and a riveted handle that stays cool on the stove. It handles eggs, pancakes, stir-fries and fish with very little oil. It gets washed by hand with a soft sponge, and metal utensils stay away from it to protect the coating. With that care the coating should last a few years.",
-    "size": "M",
     "tags": ["frying pan", "cookware", "nonstick"],
     "color": "black",
     "material": "metal",
     "purchaseDate": 1744459200000,
-    "purchaseDateInput": "date",
     "purchasePrice": 39,
     "annualUpkeep": 0,
     "daysBetweenUses": 2,
@@ -1005,22 +745,16 @@
     "isContainer": false,
     "category": "kitchen",
     "weight": 1,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 28, "height": 5, "depth": 50},
-      "compressibility": "none",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 28, "height": 5, "depth": 50}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000045",
     "name": "Fondue set",
     "description": "A complete fondue set with a red enameled cast iron pot, a wrought iron stand with a gel burner and six color-coded fondue forks. It serves four to six people for cheese, chocolate or broth fondue. It was a housewarming present and has never been used, although it would suit a cozy winter dinner party. The box takes up a whole shelf in the kitchen cabinet.",
-    "size": "L",
     "tags": ["fondue", "dinner party", "cookware"],
     "color": "red",
     "material": "metal",
     "purchaseDate": -1,
-    "purchaseDateInput": "unknown",
     "purchasePrice": 0,
     "annualUpkeep": 0,
     "daysBetweenUses": 0,
@@ -1028,22 +762,16 @@
     "isContainer": false,
     "category": "kitchen",
     "weight": 4.2,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 35, "height": 25, "depth": 35},
-      "compressibility": "none",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 35, "height": 25, "depth": 35}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000046",
     "name": "City bike",
     "description": "A hybrid city bike with a matte olive-green aluminum frame, 28-inch wheels, hydraulic disc brakes and an eight-speed hub gear. A rear rack carries panniers or a crate, and the kickstand and fenders make it practical for everyday rides. It is used for commuting and weekend rides from spring to autumn, and it stays in the bike storage room in winter. It gets a chain clean and a brake check every spring.",
-    "size": "L",
     "tags": ["bicycle", "commute", "cycling"],
     "color": "olive",
     "material": "metal",
     "purchaseDate": 1649505600000,
-    "purchaseDateInput": "date",
     "purchasePrice": 749,
     "annualUpkeep": 60,
     "daysBetweenUses": 3.5,
@@ -1051,22 +779,16 @@
     "isContainer": false,
     "category": "mobility",
     "weight": 13.5,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 175, "height": 105, "depth": 60},
-      "compressibility": "none",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 175, "height": 105, "depth": 60}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000047",
     "name": "Bike helmet",
     "description": "A lightweight in-mold helmet with a matte black shell, 18 vents, a dial-adjusted retention system and a small rechargeable LED light at the back. The pads inside are removable and washable. It is worn on every bike ride, so its season follows the bike. It has never been in a crash, which would mean replacing it.",
-    "size": "M",
     "tags": ["helmet", "cycling", "safety"],
     "color": "black",
     "material": "plastic",
     "purchaseDate": 1649505600000,
-    "purchaseDateInput": "date",
     "purchasePrice": 70,
     "annualUpkeep": 0,
     "daysBetweenUses": 3.5,
@@ -1074,22 +796,16 @@
     "isContainer": false,
     "category": "mobility",
     "weight": 0.35,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 22, "height": 16, "depth": 28},
-      "compressibility": "none",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 22, "height": 16, "depth": 28}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000048",
     "name": "Hardcover novel",
     "description": "A clothbound hardcover edition in dark green with gold-stamped lettering on the spine and a ribbon bookmark. The pages have yellowed slightly and a few corners are folded. It is a classic adventure story of about 400 pages. It has been read once and waits in the nightstand to be lent to a friend.",
-    "size": "S",
     "tags": ["novel", "hardcover", "classic"],
     "color": "green",
     "material": "paper",
     "purchaseDate": -1,
-    "purchaseDateInput": "unknown",
     "purchasePrice": 25,
     "annualUpkeep": 0,
     "daysBetweenUses": 487,
@@ -1097,22 +813,16 @@
     "isContainer": false,
     "category": "paper",
     "weight": 0.6,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 15, "height": 23, "depth": 4},
-      "compressibility": "none",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 15, "height": 23, "depth": 4}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000049",
     "name": "Cat carrier",
     "description": "A hard-shell pet carrier in gray plastic with a steel wire front door, a second door on top for easier loading and ventilation slots on both sides. It fits a cat of up to about 7 kg. It comes out for vet visits and trips to the pet sitter. A folded towel inside makes it more comfortable, and it gets disinfected after each use.",
-    "size": "L",
     "tags": ["carrier", "cat", "vet"],
     "color": "gray",
     "material": "plastic",
     "purchaseDate": 1621684800000,
-    "purchaseDateInput": "date",
     "purchasePrice": 42,
     "annualUpkeep": 0,
     "daysBetweenUses": 91.31,
@@ -1120,22 +830,16 @@
     "isContainer": false,
     "category": "pets",
     "weight": 1.8,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 48, "height": 32, "depth": 32},
-      "compressibility": "none",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 48, "height": 32, "depth": 32}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000050",
     "name": "Yoga mat",
     "description": "A 183 x 61 cm yoga mat of non-slip foam in lavender purple, 6 mm thick, with a textured surface on both sides and an elastic carrying strap. It was bought for a home workout routine that never started, and it is still rolled up in its strap. It would suit yoga, stretching or floor exercises. The foam is light and easy to wipe clean.",
-    "size": "M",
     "tags": ["yoga", "mat", "fitness"],
     "color": "purple",
     "material": "synthetic",
     "purchaseDate": 1735992000000,
-    "purchaseDateInput": "date",
     "purchasePrice": 29,
     "annualUpkeep": 0,
     "daysBetweenUses": 0,
@@ -1143,22 +847,16 @@
     "isContainer": false,
     "category": "sports",
     "weight": 0.9,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 61, "height": 12, "depth": 12},
-      "compressibility": "medium",
-      "confidence": 0.75
-    }
+    "dimensionsCm": {"width": 61, "height": 12, "depth": 12}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000051",
     "name": "Two-person tent",
     "description": "A lightweight backpacking tent for two with a green ripstop polyester rainfly, two aluminum poles and a mesh inner tent with doors on both sides. It pitches in about ten minutes and packs down into a stuff sack about 45 cm long. It handles summer rain and wind on campsites and hiking trips. It must be dried completely before storage to prevent mildew.",
-    "size": "M",
     "tags": ["tent", "camping", "hiking"],
     "color": "green",
     "material": "synthetic",
     "purchaseDate": 1687608000000,
-    "purchaseDateInput": "date",
     "purchasePrice": 189,
     "annualUpkeep": 0,
     "daysBetweenUses": 182.63,
@@ -1166,22 +864,16 @@
     "isContainer": false,
     "category": "sports",
     "weight": 2.1,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 45, "height": 15, "depth": 15},
-      "compressibility": "medium",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 45, "height": 15, "depth": 15}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000052",
     "name": "Insulated water bottle",
     "description": "A 750 ml double-walled vacuum bottle in matte black stainless steel that keeps drinks cold for a day and hot for about twelve hours. The screw-on lid has a sturdy carry loop, and a small carabiner clips it to a backpack. It goes to the gym, on hikes and to work almost every day. It gets washed by hand, because the powder coating does not survive the dishwasher.",
-    "size": "S",
     "tags": ["bottle", "insulated", "hydration"],
     "color": "black",
     "material": "metal",
     "purchaseDate": 1720267200000,
-    "purchaseDateInput": "date",
     "purchasePrice": 32,
     "annualUpkeep": 0,
     "daysBetweenUses": 2,
@@ -1189,22 +881,16 @@
     "isContainer": false,
     "category": "sports",
     "weight": 0.4,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 8, "height": 26, "depth": 8},
-      "compressibility": "none",
-      "confidence": 0.85
-    }
+    "dimensionsCm": {"width": 8, "height": 26, "depth": 8}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000053",
     "name": "Wool throw blanket",
     "description": "A 130 x 170 cm throw woven from lambswool in a charcoal and light gray herringbone pattern, with short knotted fringes on two sides. It lies on the sofa in the colder months and is the first thing to grab on a chilly evening with a book or a film. It is warm without being heavy. It gets aired out regularly and washed on a wool cycle only when needed.",
-    "size": "M",
     "tags": ["blanket", "herringbone", "sofa"],
     "color": "gray",
     "material": "wool",
     "purchaseDate": 1700308800000,
-    "purchaseDateInput": "date",
     "purchasePrice": 79,
     "annualUpkeep": 0,
     "daysBetweenUses": 7,
@@ -1212,22 +898,16 @@
     "isContainer": false,
     "category": "textiles",
     "weight": 1,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 130, "height": 170, "depth": 1},
-      "compressibility": "high",
-      "confidence": 0.7
-    }
+    "dimensionsCm": {"width": 130, "height": 170, "depth": 1}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000054",
     "name": "Cordless drill",
     "description": "A compact 18-volt drill driver with a yellow and black housing, a rubber-grip handle, a two-speed gearbox and a 13 mm keyless chuck. A slide-on lithium-ion battery powers it, and a built-in LED lights up the work area. It drills holes for shelves and picture hooks and drives screws when assembling furniture. It lives in the toolbox with its charger and a small set of bits.",
-    "size": "M",
     "tags": ["drill", "power tool", "diy"],
     "color": "yellow",
     "material": "plastic",
     "purchaseDate": 1662811200000,
-    "purchaseDateInput": "date",
     "purchasePrice": 119,
     "annualUpkeep": 0,
     "daysBetweenUses": 91.31,
@@ -1235,22 +915,16 @@
     "isContainer": false,
     "category": "tools",
     "weight": 1.5,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 20, "height": 22, "depth": 7},
-      "compressibility": "none",
-      "confidence": 0.8
-    }
+    "dimensionsCm": {"width": 20, "height": 22, "depth": 7}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000055",
     "name": "Screwdriver set",
     "description": "A set of eight screwdrivers with red and black handles in slotted, Phillips and Torx sizes.",
-    "size": "S",
     "tags": ["screwdrivers", "hand tools", "repair"],
     "color": "red",
     "material": "metal",
     "purchaseDate": -1,
-    "purchaseDateInput": "unknown",
     "purchasePrice": 25,
     "annualUpkeep": 0,
     "daysBetweenUses": 60.88,
@@ -1258,22 +932,16 @@
     "isContainer": false,
     "category": "tools",
     "weight": 0.6,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 25, "height": 5, "depth": 10},
-      "compressibility": "none",
-      "confidence": 0.6
-    }
+    "dimensionsCm": {"width": 25, "height": 5, "depth": 10}
   },
   {
     "id": "5eed0000-0000-4000-8000-000000000056",
     "name": "Spare house keys",
     "description": "A spare set of two house keys on a plain steel key ring with a blue plastic tag.",
-    "size": "XS",
     "tags": ["keys", "spare", "key ring"],
     "color": "silver",
     "material": "metal",
     "purchaseDate": -1,
-    "purchaseDateInput": "unknown",
     "purchasePrice": 12,
     "annualUpkeep": 0,
     "daysBetweenUses": 487,
@@ -1281,10 +949,6 @@
     "isContainer": false,
     "category": "other",
     "weight": 0.04,
-    "volumeEstimate": {
-      "dimensionsCm": {"width": 6, "height": 9, "depth": 1},
-      "compressibility": "none",
-      "confidence": 0.6
-    }
+    "dimensionsCm": {"width": 6, "height": 9, "depth": 1}
   }
 ]

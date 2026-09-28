@@ -1,16 +1,16 @@
 import type React from 'react';
 import { cn } from '@/lib/utils';
-import type { PurchaseDateInput } from '../../itemPurchaseDate';
+import type { PurchaseDateMode } from '../../itemPurchaseDate';
 
-const MODES: { value: PurchaseDateInput; label: string }[] = [
+const MODES: { value: PurchaseDateMode; label: string }[] = [
   { value: 'unknown', label: 'Unknown' },
   { value: 'owned-for', label: 'Approximate' },
   { value: 'date', label: 'Purchase Date' },
 ];
 
 type PurchaseDateModeSwitchProps = {
-  value: PurchaseDateInput;
-  onChange: (value: PurchaseDateInput) => void;
+  value: PurchaseDateMode;
+  onChange: (value: PurchaseDateMode) => void;
   testIdPrefix: string;
 };
 

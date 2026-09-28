@@ -1,4 +1,4 @@
-import type React from 'react';
+import React from 'react';
 import PurchaseDateModeSwitch from './PurchaseDateModeSwitch';
 import {
   DEFAULT_OWNED_FOR_PRESET,
@@ -6,7 +6,7 @@ import {
   getOwnedForPresetForPurchaseDate,
   getOwnedForPresetFriendlyLabel,
   getPurchaseDateTimestampForOwnedForPreset,
-  type PurchaseDateInput,
+  type PurchaseDateMode,
 } from '../../itemPurchaseDate';
 import {
   getTodayDateInputValue,
@@ -17,19 +17,17 @@ import { SliderField } from '../../components/fields/SliderField';
 import { TextField } from '../../components/fields/TextField';
 
 type PurchaseDateFieldProps = {
-  purchaseDateInput: PurchaseDateInput;
-  purchaseDate: string;
-  onChange: (updates: { purchaseDateInput: PurchaseDateInput; purchaseDate: string }) => void;
+  // The date input's value, empty while the date is unknown
+  value: string;
+  onChange: (value: string) => void;
   testIdPrefix: string;
 };
 
-const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
-  purchaseDateInput,
-  purchaseDate,
-  onChange,
-  testIdPrefix,
-}) => {
-  const parsedPurchaseDate = parseDateInputValue(purchaseDate);
+// The mode is the field's own state, because the item stores only the date. A known date
+// therefore opens as a date, however it was entered.
+const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({ value, onChange, testIdPrefix }) => {
+  const [mode, setMode] = React.useState<PurchaseDateMode>(value ? 'date' : 'unknown');
+  const parsedPurchaseDate = parseDateInputValue(value);
   const selectedOwnedForPreset = Number.isNaN(parsedPurchaseDate)
     ? DEFAULT_OWNED_FOR_PRESET
     : getOwnedForPresetForPurchaseDate(parsedPurchaseDate);
@@ -42,21 +40,17 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
   const updateOwnedForPreset = (presetIndex: number) => {
     const presetDefinition =
       OWNED_FOR_PRESET_DEFINITIONS[presetIndex] ?? OWNED_FOR_PRESET_DEFINITIONS[0];
-    onChange({
-      purchaseDateInput: 'owned-for',
-      purchaseDate: toDateInputValue(
-        getPurchaseDateTimestampForOwnedForPreset(presetDefinition.value),
-      ),
-    });
+    onChange(toDateInputValue(getPurchaseDateTimestampForOwnedForPreset(presetDefinition.value)));
   };
 
-  const handleModeChange = (nextMode: PurchaseDateInput) => {
-    if (nextMode === purchaseDateInput) {
+  const handleModeChange = (nextMode: PurchaseDateMode) => {
+    if (nextMode === mode) {
       return;
     }
+    setMode(nextMode);
 
     if (nextMode === 'unknown') {
-      onChange({ purchaseDateInput: 'unknown', purchaseDate: '' });
+      onChange('');
       return;
     }
 
@@ -65,29 +59,23 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
         ? DEFAULT_OWNED_FOR_PRESET
         : getOwnedForPresetForPurchaseDate(parsedPurchaseDate);
 
-      onChange({
-        purchaseDateInput: 'owned-for',
-        purchaseDate: toDateInputValue(getPurchaseDateTimestampForOwnedForPreset(nextPreset)),
-      });
+      onChange(toDateInputValue(getPurchaseDateTimestampForOwnedForPreset(nextPreset)));
       return;
     }
 
-    onChange({
-      purchaseDateInput: 'date',
-      purchaseDate: Number.isNaN(parsedPurchaseDate) ? todayDateInputValue : purchaseDate,
-    });
+    onChange(Number.isNaN(parsedPurchaseDate) ? todayDateInputValue : value);
   };
 
   return (
     <div className="flex flex-col gap-2">
       <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Owned since</span>
       <PurchaseDateModeSwitch
-        value={purchaseDateInput}
+        value={mode}
         onChange={handleModeChange}
         testIdPrefix={testIdPrefix}
       />
 
-      {purchaseDateInput === 'unknown' ? null : purchaseDateInput === 'owned-for' ? (
+      {mode === 'unknown' ? null : mode === 'owned-for' ? (
         <>
           <p
             data-test-id={`${testIdPrefix}-owned-for-label`}
@@ -127,14 +115,9 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({
         <TextField
           type="date"
           ariaLabel="Purchase Date"
-          value={purchaseDate}
+          value={value}
           max={todayDateInputValue}
-          onChange={(nextPurchaseDate) => {
-            onChange({
-              purchaseDateInput: 'date',
-              purchaseDate: nextPurchaseDate,
-            });
-          }}
+          onChange={onChange}
           testId={`${testIdPrefix}-input`}
         />
       )}

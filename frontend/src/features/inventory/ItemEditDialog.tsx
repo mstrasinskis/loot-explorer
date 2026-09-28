@@ -50,7 +50,7 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
     event.preventDefault();
     setIsSaving(true);
     try {
-      await onSave(applyItemDraft(item, draft));
+      await onSave(applyItemDraft(draft));
     } catch (error) {
       console.error('Update error:', error);
       void showAlert({
@@ -105,9 +105,8 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
               upkeepTestId="item-edit-annual-upkeep-input"
             />
             <PurchaseDateField
-              purchaseDateInput={draft.purchaseDateInput}
-              purchaseDate={draft.purchaseDate}
-              onChange={update}
+              value={draft.purchaseDate}
+              onChange={(purchaseDate) => update({ purchaseDate })}
               testIdPrefix="item-edit-purchase-date"
             />
             <DaysBetweenUsesField

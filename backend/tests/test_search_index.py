@@ -117,7 +117,12 @@ async def test_a_change_to_a_template_field_replaces_the_entry(
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [("purchasePrice", 30), ("size", "L"), ("storedIn", new_id()), ("isContainer", True)],
+    [
+        ("purchasePrice", 30),
+        ("dimensionsCm", {"width": 40, "height": 45, "depth": 3}),
+        ("storedIn", new_id()),
+        ("isContainer", True),
+    ],
 )
 async def test_a_change_to_another_field_keeps_the_entry(
     api: httpx.AsyncClient,

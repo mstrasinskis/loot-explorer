@@ -20,12 +20,10 @@ const fromApiItem = ({ thumbnail, ...item }: ApiItem): Item => ({
 const toItemInput = (item: Item): ApiItemInput => ({
   name: item.name,
   description: item.description,
-  size: item.size,
   tags: item.tags,
   color: item.color,
   material: item.material,
   purchaseDate: item.purchaseDate,
-  purchaseDateInput: item.purchaseDateInput,
   purchasePrice: item.purchasePrice,
   annualUpkeep: item.annualUpkeep,
   daysBetweenUses: item.daysBetweenUses,
@@ -33,7 +31,7 @@ const toItemInput = (item: Item): ApiItemInput => ({
   isContainer: item.isContainer,
   category: item.category,
   weight: item.weight,
-  volumeEstimate: item.volumeEstimate,
+  dimensionsCm: item.dimensionsCm,
 });
 
 const itemPath = (itemId: string): string => `/api/items/${encodeURIComponent(itemId)}`;

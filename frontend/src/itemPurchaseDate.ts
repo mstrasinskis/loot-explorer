@@ -1,4 +1,6 @@
-export type PurchaseDateInput = 'unknown' | 'date' | 'owned-for';
+// How the editor takes the purchase date: not at all, as a time owned, or as a date. The item
+// stores only the date.
+export type PurchaseDateMode = 'unknown' | 'date' | 'owned-for';
 
 export const UNKNOWN_PURCHASE_DATE_VALUE = -1;
 
@@ -28,7 +30,6 @@ const shiftDate = (baseDate: Date, updater: (date: Date) => void): number => {
   return shiftedDate.getTime();
 };
 
-export const DEFAULT_PURCHASE_DATE_INPUT: PurchaseDateInput = 'unknown';
 export const DEFAULT_OWNED_FOR_PRESET: OwnedForPreset = '0';
 
 export const OWNED_FOR_PRESET_DEFINITIONS: ReadonlyArray<OwnedForPresetDefinition> = [

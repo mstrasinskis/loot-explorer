@@ -12,12 +12,10 @@ from tests.conftest import bearer
 ITEM: dict[str, Any] = {
     "name": "Canvas tote bag",
     "description": "Natural canvas shopping tote with long handles",
-    "size": "M",
     "tags": ["tote", "canvas", "shopping"],
     "color": "beige",
     "material": "canvas",
     "purchaseDate": -1,
-    "purchaseDateInput": "unknown",
     "purchasePrice": 12,
     "annualUpkeep": 0,
     "daysBetweenUses": 7,
@@ -25,11 +23,7 @@ ITEM: dict[str, Any] = {
     "isContainer": False,
     "category": "bags",
     "weight": 0.3,
-    "volumeEstimate": {
-        "dimensionsCm": {"width": 38, "height": 42, "depth": 2},
-        "compressibility": "high",
-        "confidence": 0.7,
-    },
+    "dimensionsCm": {"width": 38, "height": 42, "depth": 2},
 }
 
 

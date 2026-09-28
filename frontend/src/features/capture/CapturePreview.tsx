@@ -15,7 +15,7 @@ import {
   CapturePreviewAnalyzingView,
   CapturePreviewEmptyCaptureView,
 } from './preview/CapturePreviewStateViews';
-import { buildPendingItems, normalizeItemSize, toUnsavedItem } from './preview/capturePreviewUtils';
+import { buildPendingItems, toUnsavedItem } from './preview/capturePreviewUtils';
 import type { CaptureLocationState, PendingItem, SimilarExistingItem } from './preview/types';
 import { Button } from '../../components/ui/button';
 import { routes } from '../../routes';
@@ -167,18 +167,16 @@ const CapturePreview: React.FC = () => {
             lastEditedTime: now,
             name: item.name,
             description: item.description || '',
-            size: normalizeItemSize(item.size),
             tags: item.tags,
             color: item.color,
             material: item.material,
             weight: item.weight,
             purchaseDate: item.purchaseDate,
-            purchaseDateInput: item.purchaseDateInput,
             purchasePrice: item.purchasePrice || 0,
             annualUpkeep: item.annualUpkeep,
             daysBetweenUses: item.daysBetweenUses,
             category: item.category,
-            volumeEstimate: item.volumeEstimate,
+            dimensionsCm: item.dimensionsCm,
             storedIn: item.storedIn,
             isContainer: item.isContainer,
           },

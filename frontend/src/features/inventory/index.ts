@@ -8,7 +8,6 @@ export { default as ContainerBadge } from './ContainerBadge';
 export { default as ItemColorChip } from './ItemColorChip';
 export { default as ItemDetailChip } from './ItemDetailChip';
 export { default as ItemMaterialChip } from './ItemMaterialChip';
-export { default as ItemSizeChip } from './ItemSizeChip';
 export { default as ItemTagChip } from './ItemTagChip';
 export { default as ItemWeightChip } from './ItemWeightChip';
 export { default as ItemDimensionsChip } from './ItemDimensionsChip';
