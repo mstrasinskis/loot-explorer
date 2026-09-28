@@ -19,3 +19,7 @@ export const readAccount = (token?: string): Promise<AccountResponse> =>
   apiRequest<AccountResponse>('/api/accounts/me', { token });
 
 export const useAccount = () => useQuery({ queryKey: ['account'], queryFn: () => readAccount() });
+
+/** Delete the account of the stored token, with everything it owns. The token dies with it. */
+export const deleteAccount = (): Promise<void> =>
+  apiRequest<void>('/api/accounts/me', { method: 'DELETE' });

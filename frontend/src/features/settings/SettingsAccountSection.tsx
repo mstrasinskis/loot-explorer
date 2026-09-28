@@ -1,16 +1,23 @@
+import { useMutation } from '@tanstack/react-query';
 import type React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { signOut } from '../../api/authState';
 import LoadError from '../../components/app/LoadError';
 import { Button } from '../../components/ui/button';
 import { useAppDialog } from '../../hooks/useAppDialog';
+import { routes } from '../../routes';
 import { useUserStore } from '../../store';
-import { TokenField, useAccount } from '../account';
+import { deleteAccount, TokenField, useAccount } from '../account';
 
 const SettingsAccountSection: React.FC = () => {
   // Never null here, because the start screen shows while no token is stored.
   const accountToken = useUserStore((state) => state.accountToken) ?? '';
   const { data: account, error, isError, isFetching, refetch } = useAccount();
-  const { dialogNode, showConfirm } = useAppDialog();
+  const { dialogNode, showAlert, showConfirm } = useAppDialog();
+  const { mutateAsync: deleteCatalog, isPending: isDeleting } = useMutation({
+    mutationFn: deleteAccount,
+  });
+  const navigate = useNavigate();
 
   const handleSignOut = async () => {
     const confirmed = await showConfirm({
@@ -21,6 +28,32 @@ const SettingsAccountSection: React.FC = () => {
       confirmLabel: 'Sign out',
     });
     if (confirmed) signOut();
+  };
+
+  const handleDelete = async () => {
+    const count = account?.itemCount ?? 0;
+    const confirmed = await showConfirm({
+      title: 'Delete this catalog?',
+      message: `This permanently deletes the catalog with its ${count} ${count === 1 ? 'item' : 'items'}, their photos and the AI statistics. The token stops working at once.`,
+      variant: 'danger',
+      confirmLabel: 'Delete catalog',
+    });
+    if (!confirmed) return;
+    try {
+      await deleteCatalog();
+    } catch (error) {
+      console.error('Delete error:', error);
+      void showAlert({
+        title: 'Delete failed',
+        message: 'The catalog could not be deleted. Please try again.',
+        variant: 'danger',
+      });
+      return;
+    }
+    // The start screen shows once the token is gone. The URL goes to the hub, so that the next
+    // catalog opens there rather than in the deleted one's Settings.
+    signOut();
+    navigate(routes.home);
   };
 
   return (
@@ -55,14 +88,25 @@ const SettingsAccountSection: React.FC = () => {
         <p className="text-sm text-slate-500 dark:text-slate-400">Loading...</p>
       )}
 
-      <Button
-        type="button"
-        variant="destructive"
-        onClick={() => void handleSignOut()}
-        data-test-id="settings-sign-out-button"
-      >
-        Sign out
-      </Button>
+      <div className="flex flex-wrap gap-3">
+        <Button
+          type="button"
+          variant="destructive"
+          onClick={() => void handleSignOut()}
+          data-test-id="settings-sign-out-button"
+        >
+          Sign out
+        </Button>
+        <Button
+          type="button"
+          variant="destructive"
+          disabled={!account || isDeleting}
+          onClick={() => void handleDelete()}
+          data-test-id="settings-delete-account-button"
+        >
+          Delete catalog
+        </Button>
+      </div>
       {dialogNode}
     </div>
   );
