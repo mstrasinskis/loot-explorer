@@ -34,6 +34,11 @@ const errorResponse: ErrorResponse = {
   usage: null,
 };
 
+const notFoundResponse: ErrorResponse = {
+  error: { code: 'not_found', message: 'Developer text that the UI never shows.' },
+  usage: null,
+};
+
 /** Answer each request with the next of `answers`, and keep the requests as they arrive. */
 const mockAssistant = async (
   page: Page,
@@ -91,7 +96,7 @@ test('shows the answer with its items, sources and tool calls, and sends the who
     { json: answer('Which boots do you mean?', { question: 'The Chelsea boots, or others?' }) },
   ]);
   const sentRequest = page.waitForRequest('**/api/assistant/messages');
-  await page.goto('/assistant');
+  await page.goto('/');
 
   await ask(page, 'How do I care for my boots?');
 
@@ -102,7 +107,7 @@ test('shows the answer with its items, sources and tool calls, and sends the who
   await expect(reply).toContainText('Your Brown Chelsea boots want a leather conditioner.');
   const card = page.getByTestId('assistant-item-card');
   await expect(card).toContainText('Brown Chelsea boots');
-  await expect(card).toHaveAttribute('href', `/inventory/item/${BOOTS.id}`);
+  await expect(card).toHaveAttribute('href', `/item/${BOOTS.id}`);
   await expect(page.getByTestId('assistant-source')).toContainText('Leather care · Boots');
   const toolCalls = page.getByTestId('assistant-tool-calls');
   await expect(toolCalls).toContainText('1 tool call');
@@ -141,7 +146,7 @@ test('shows a progress line and disables the input while a request runs', async 
     await released;
     await route.fulfill({ json: answer('Two items.') });
   });
-  await page.goto('/assistant');
+  await page.goto('/');
 
   await ask(page, 'What do I own?');
 
@@ -163,7 +168,7 @@ test('shows a failed request with a retry button that sends the conversation aga
     { status: 502, json: errorResponse },
     { json: answer('Two items.') },
   ]);
-  await page.goto('/assistant');
+  await page.goto('/');
 
   await ask(page, 'What do I own?');
 
@@ -181,11 +186,55 @@ test('shows a failed request with a retry button that sends the conversation aga
   ]);
 });
 
-test('the hub links to the assistant', async ({ page }) => {
+test('opens a cited item over the chat, pages through the answer, and keeps the conversation', async ({
+  page,
+}) => {
+  const sneakers = makeApiItem('White sneakers', { category: 'footwear', color: 'white' });
+  const catalog: ItemListResponse = { items: [BOOTS, sneakers] };
+  await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
+  for (const item of [BOOTS, sneakers]) {
+    await page.route(`**/api/items/${item.id}`, (route) => route.fulfill({ json: item }));
+    await page.route(`**/api/items/${item.id}/photo`, (route) =>
+      route.fulfill({ status: 404, json: notFoundResponse }),
+    );
+  }
+  await mockAssistant(page, [
+    {
+      json: answer('You have Brown Chelsea boots and White sneakers.', {
+        items: [BOOTS, sneakers].map(({ id, name }) => ({ id, name })),
+      }),
+    },
+  ]);
   await page.goto('/');
+  await ask(page, 'Show all my footwear');
+  const cards = page.getByTestId('assistant-item-card');
+  await expect(cards).toHaveCount(2);
 
-  await page.getByTestId('home-nav-assistant').click();
+  await cards.first().click();
 
-  await expect(page).toHaveURL('/assistant');
-  await expect(page.getByTestId('assistant-input')).toBeVisible();
+  const dialog = page.getByTestId('item-dialog');
+  await expect(dialog.getByTestId('item-detail-name')).toHaveText('Brown Chelsea boots');
+  await expect(page).toHaveURL(`/item/${BOOTS.id}`);
+  await expect(dialog.getByTestId('item-dialog-position')).toHaveText('1 of 2');
+  await expect(dialog.getByTestId('item-dialog-previous')).toBeDisabled();
+
+  await dialog.getByTestId('item-dialog-next').click();
+
+  await expect(dialog.getByTestId('item-detail-name')).toHaveText('White sneakers');
+  await expect(page).toHaveURL(`/item/${sneakers.id}`);
+  await expect(dialog.getByTestId('item-dialog-position')).toHaveText('2 of 2');
+  await expect(dialog.getByTestId('item-dialog-next')).toBeDisabled();
+
+  await dialog.getByTestId('item-dialog-previous').click();
+
+  await expect(dialog.getByTestId('item-detail-name')).toHaveText('Brown Chelsea boots');
+
+  await dialog.getByTestId('item-dialog-close').click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL('/');
+  await expect(page.getByTestId('assistant-message-user')).toContainText('Show all my footwear');
+  await expect(page.getByTestId('assistant-message-assistant')).toContainText(
+    'You have Brown Chelsea boots and White sneakers.',
+  );
 });

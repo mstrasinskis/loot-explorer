@@ -5,6 +5,7 @@ import { makeToken, storeAccountToken } from './utils/account-utils';
 type AccountResponse = components['schemas']['AccountResponse'];
 type CreateAccountResponse = components['schemas']['CreateAccountResponse'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
+type ItemListResponse = components['schemas']['ItemListResponse'];
 type UsageResponse = components['schemas']['UsageResponse'];
 
 const CREATED_AT = Date.UTC(2026, 8, 24, 12);
@@ -41,6 +42,12 @@ const enterToken = async (page: Page, token: string): Promise<void> => {
   await page.getByTestId('account-token-submit-button').click();
 };
 
+test.beforeEach(async ({ page }) => {
+  // The chat on the home page reads the catalog for the thumbnails of the cited items.
+  const catalog: ItemListResponse = { items: [] };
+  await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
+});
+
 test('creates a catalog, and opens it once the user saved the token', async ({ page }) => {
   const token = makeToken();
   await mockAccountCreation(page, token);
@@ -66,7 +73,7 @@ test('creates a catalog, and opens it once the user saved the token', async ({ p
   await page.getByTestId('account-new-token-saved-checkbox').click();
   await continueButton.click();
 
-  await expect(page.getByTestId('home-nav-inventory')).toBeVisible();
+  await expect(page.getByTestId('assistant-input')).toBeVisible();
 });
 
 test('stores a new token before the user confirms saving it', async ({ page }) => {
@@ -77,7 +84,7 @@ test('stores a new token before the user confirms saving it', async ({ page }) =
   await expect(page.getByTestId('account-new-token-form')).toBeVisible();
   await page.reload();
 
-  await expect(page.getByTestId('home-nav-inventory')).toBeVisible();
+  await expect(page.getByTestId('assistant-input')).toBeVisible();
 });
 
 test('opens the catalog of a token that the server knows', async ({ page }) => {
@@ -94,7 +101,7 @@ test('opens the catalog of a token that the server knows', async ({ page }) => {
   // Pasted with the whitespace around it.
   await enterToken(page, ` ${token}\n`);
 
-  await expect(page.getByTestId('home-nav-inventory')).toBeVisible();
+  await expect(page.getByTestId('assistant-input')).toBeVisible();
   expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${token}`);
 
   await page.goto('/settings');

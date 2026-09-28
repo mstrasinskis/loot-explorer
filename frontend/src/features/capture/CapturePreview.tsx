@@ -185,7 +185,7 @@ const CapturePreview: React.FC = () => {
           photo: item.croppedPhoto,
         });
       }
-      navigate(routes.inventory);
+      navigate(routes.home);
     } catch (error) {
       setIsSaving(false);
       console.error('Save error:', error);
@@ -208,7 +208,7 @@ const CapturePreview: React.FC = () => {
           onOpenCamera={() => {
             void handleManualCapture();
           }}
-          onCancel={() => navigate(routes.inventory)}
+          onCancel={() => navigate(routes.home)}
         />
         {dialogNode}
       </>
@@ -227,7 +227,7 @@ const CapturePreview: React.FC = () => {
           </h2>
           <Button
             variant="secondary"
-            onClick={() => navigate(routes.inventory)}
+            onClick={() => navigate(routes.home)}
             className="absolute right-0"
           >
             Cancel

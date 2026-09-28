@@ -18,7 +18,7 @@ FastAPI app in backend/ ──► OpenRouter ──► the recognition, chat and
 
 | Component | Role |
 |-----------|------|
-| **Frontend** | A React SPA. It prepares photos, and shows the capture review, the item list, the item pages, the assistant chat and the settings. TanStack Query caches the catalog in memory, the chat lives in its page's memory, and `localStorage` keeps only the token and the settings. |
+| **Frontend** | A React SPA. It prepares photos, and shows the assistant chat as its home page, the items in a dialog over the chat, the capture review and the settings. There is no list of the whole catalog: the user reaches an item through an answer's cards. TanStack Query caches the catalog in memory, the chat lives in its page's memory, and `localStorage` keeps only the token and the settings. |
 | **Backend** | A FastAPI app. It authenticates each request, stores the catalog and its photos, runs the assistant's agent, makes every model call, and records what each call billed. It binds to `127.0.0.1`. |
 | **Database** | Postgres 18 with pgvector, in Docker. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). |
 | **Photo files** | One photo per item, in `PHOTO_DIR`: the crop that the review confirmed, or a photo that replaced it. The original photos are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
@@ -96,12 +96,12 @@ In the eval run of 2026-09-25, a search took 0.26 seconds at the median and 0.33
 
 ### Assistant chat
 
-1. The chat page sends the conversation, the user's and the assistant's turns as text, to `POST /api/assistant/messages`: the whole conversation, or its last 20 messages when it is longer. The server keeps nothing between requests.
+1. The chat sends the conversation, the user's and the assistant's turns as text, to `POST /api/assistant/messages`: the whole conversation, or its last 20 messages when it is longer. The server keeps nothing between requests.
 2. The backend checks the header and the token, and needs the chat model, which the app built at startup. Without a key, it answers 503 `not_configured`.
 3. It builds the agent for the request: the model, the four tools bound to the account, the system prompt, the call limits, the usage middleware and the structured reply ([Assistant](#assistant)).
 4. The agent runs. Each model call returns tool calls or the reply. Each tool opens a session of its own and commits before it returns, so that no transaction is open while the model thinks, and records its call and what it returned in the request's trace.
 5. After the run, the grounding check keeps only the cited IDs that the trace holds, one usage record is written per call that the provider billed, and the log line gets the counts. The response carries the reply, the optional clarifying question, the cited items with their names, the cited sources with their document and section, the tool calls and the summed usage.
-6. The page shows the answer with cards for its items, which open the item page, its sources, and a collapsible list of its tool calls.
+6. The chat shows the answer with cards for its items, its sources, and a collapsible list of its tool calls. A card opens the item in a dialog over the chat, on a child route, so the conversation stays, and the dialog's arrows page through the answer's items.
 
 ### Account deletion
 
@@ -437,7 +437,8 @@ These come from the [Stage 4](plans/stage-4-search.md#known-limits) and [Stage 5
 - **Five checks, judged by rules:** their result depends on the model's mood on the day. They settle the chat model provisionally, not as an eval would.
 - **Cost per request:** a request is two to four model calls, each with the whole conversation and the tool results so far, so it costs more than a search did. The limits cap a request at 6 model calls and 10 tool calls.
 - **No prices per item:** the catalog tools return an item's name, category, color, material, description and container, not its price, age or usage, so "which of those is the most expensive?" gets no answer beyond the totals of `summarize_catalog`.
-- **The conversation lives in the page:** the chat page keeps it in its state and sends it whole with each message, so opening a cited item and coming back starts an empty chat.
+- **The conversation lives in the page:** the chat keeps it in its state and sends it whole with each message. An item opens over the chat and keeps it, but a reload, the capture screen and Settings start an empty chat.
+- **No catalog list:** since 2026-09-28 no page lists the whole catalog. The user reaches an item through an answer's cards or by its URL, and browses by asking the assistant, whose `list_catalog` makes an exact selection.
 
 ### Duplicate check
 

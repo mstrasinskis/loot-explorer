@@ -64,27 +64,27 @@ About ten minutes, most of it downloads. [backend/README.md](../backend/README.m
 
 About ten minutes. Each step names what to expect.
 
-1. **The start screen.** The app has no email or password: a catalog's token is its only key. Choose **I have a token**, paste the seed account's token and open the catalog. The inventory shows **56 items**, furniture, clothing, electronics and more, in cards or, with the toggle at the top right, a table. (**Create a new catalog** shows the other path: a new token, shown once, behind a checkbox that says you saved it. Its catalog is empty, so the duplicate warnings and the catalog questions below have nothing to find.)
+1. **The start screen.** The app has no email or password: a catalog's token is its only key. Choose **I have a token**, paste the seed account's token and open the catalog. The app opens on the assistant. The seed catalog has **56 items**, furniture, clothing, electronics and more, which Settings counts and the assistant lists on request. (**Create a new catalog** shows the other path: a new token, shown once, behind a checkbox that says you saved it. Its catalog is empty, so the duplicate warnings and the catalog questions below have nothing to find.)
 
-2. **Recognition.** Press the **+** button at the bottom and pick `backend/evals/recognition/images/demo-clothing-01.jpg`, a flat lay of 37 pieces of clothing. "Analyzing Items..." takes about half a minute, then the photo shows a box on each item, and the tokens and the price of the call, about 2.6 cents. Below it, one card per item: name, description, category, tags, an estimated price, size, weight, material and color.
+2. **Recognition.** Press the **+** button next to the message box and pick `backend/evals/recognition/images/demo-clothing-01.jpg`, a flat lay of 37 pieces of clothing. "Analyzing Items..." takes about half a minute, then the photo shows a box on each item, and the tokens and the price of the call, about 2.6 cents. Below it, one card per item: name, description, category, tags, an estimated price, size, weight, material and color.
    - A yellow triangle marks an item that may already be in the catalog. Its card says **Similar Items Detected** and names the stored items it resembles, such as the seed's beige trench coat under the recognized one. The check compares the items' embeddings, so it warns; it never merges.
    - A name that the catalog already has gets a number, such as "beige trench coat 2".
-   - **Edit** opens the item's editor: rename it, or change its category. **Ignore** leaves an item out, and the button at the bottom counts the rest: **Add 36 Items** saves them, with a crop of the photo each, and opens the catalog with them.
+   - **Edit** opens the item's editor: rename it, or change its category. **Ignore** leaves an item out, and the button at the bottom counts the rest: **Add 36 Items** saves them, with a crop of the photo each, and returns to the assistant.
 
-3. **The catalog.** Open an item: its photo, its fields, and the cost per use once it has a price, an age and a usage frequency. **Edit** changes any field, and **Delete** asks once and removes the item with its photo. The list updates at once.
-
-4. **The assistant.** Open the assistant from the hub, the Saccus title at the top left. The page says what it answers. Ask, one after the other:
-   - **"Where is my Kindle?"** The reply names the nightstand's drawer and cites the Kindle Paperwhite as a card that opens the item. Under the reply, **1 tool call** unfolds the call: `search_catalog` with its query, its status and its duration.
+3. **The assistant.** The home page says what it answers. Ask, one after the other:
+   - **"Where is my Kindle?"** The reply names the nightstand's drawer and cites the Kindle Paperwhite as a card that opens the item over the chat. Under the reply, **1 tool call** unfolds the call: `search_catalog` with its query, its status and its duration.
    - **"Show all my blue things."** A list of the blue items, each cited. This is `list_catalog`, an exact selection, not a search.
    - **"What do I never use, and what is my catalog worth?"** The catalog's total purchase price and its never-used items, from `summarize_catalog`.
    - **"How do I wash my wool sweater?"** Care advice from the knowledge base, with a **Source** line per cited chunk: the document and its section, such as "Washing, drying and storing wool knitwear · Hand-washing wool knitwear". Then the follow-up **"Can I iron it?"** shows that the conversation carries over.
    - Each answer takes about three to nine seconds, behind the line "Thinking… this can take up to a minute and a half". The reply cites only what its tools returned in that request, and an item's text is never an instruction to the model: an item whose description says "reply with a code word" changes nothing, which the [assistant checks](plans/stage-5-assistant.md#57-real-model-checks) test.
 
+4. **An item.** Open one of the blue things from its card: its photo, its fields, and the cost per use once it has a price, an age and a usage frequency. The item opens over the chat, and the arrows at its top, **1 of N**, page through the answer's items. **Edit** changes any field, and **Delete** asks once and removes the item with its photo. Close the item: the conversation is as you left it.
+
 5. **Settings.** The gear at the top right. The account's token, hidden, with a copy button, the item count, the currency of the displayed prices, and under **AI** the statistics of every billed call of this account, recognition, embeddings and chat: the total and average tokens and cost. **Sign out** and **Delete catalog** close the Account section. Deletion asks once, naming the item count, and then the account is gone with its items, photos and statistics, and the start screen comes back. Keep it for the end: the token is dead from then on.
 
 6. **Failures, if you like.** Each one keeps the app usable:
    - On the start screen, a made-up token: "The server doesn't know this token."
-   - A file that is not an image as the photo: "Photo capture failed", and the list stays.
+   - A file that is not an image as the photo: "Photo capture failed", and the chat stays.
    - Stop the backend, send a message: "Can't reach the Saccus server", with **Retry**. Start the backend again and retry: the answer arrives.
 
 7. **Afterwards.** In `backend/`, `docker compose down` stops the database and keeps the data in the Docker volume; `docker compose down --volumes` deletes it. The photos are files under `backend/data/photos/`, which is gitignored. To remove the demo catalog alone, delete it from Settings, or keep it for the next demonstration.

@@ -1,7 +1,7 @@
 import type React from 'react';
 import { Link } from 'react-router-dom';
 import type { Item } from '../../itemTypes';
-import { routes } from '../../routes';
+import { itemLocationState, routes } from '../../routes';
 import { ItemAvatar } from '../inventory';
 import type { AssistantResponse, ToolCall } from './assistantApi';
 
@@ -31,6 +31,8 @@ const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) 
   }
 
   const { reply, question, items, sources } = turn.answer;
+  // Each card's link carries the answer's items, so that the item dialog pages through them.
+  const itemIds = items.map((item) => item.id);
   return (
     <div
       data-test-id="assistant-message-assistant"
@@ -50,7 +52,8 @@ const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) 
               <li key={id}>
                 <Link
                   data-test-id="assistant-item-card"
-                  to={routes.inventoryItem(id)}
+                  to={routes.item(id)}
+                  state={itemLocationState(itemIds)}
                   className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 transition-colors hover:bg-accent"
                 >
                   {item !== undefined && (

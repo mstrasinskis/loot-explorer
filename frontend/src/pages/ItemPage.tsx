@@ -1,16 +1,25 @@
-import AppHeader from '../components/app/AppHeader';
-import BackLinkButton from '../components/app/BackLinkButton';
-import ItemDetail from '../features/inventory';
-import { routes } from '../routes';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ItemDialog } from '../features/inventory';
+import { itemLocationState, readItemIds, routes } from '../routes';
 
 export default function ItemPage() {
-  return (
-    <div className="theme-page min-h-screen">
-      <AppHeader />
-      <div className="mx-auto max-w-6xl px-4 pt-4 md:px-8 md:pt-6">
-        <BackLinkButton to={routes.inventory} testId="item-detail-back-home-link" />
-      </div>
-      <ItemDetail />
-    </div>
-  );
+  const { id = '' } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const itemIds = readItemIds(location.state);
+
+  // Opened from the chat, the dialog closes by going back to it. Opened by its URL, it has
+  // nothing to go back to, so the chat replaces it.
+  const close = () => {
+    if (location.key === 'default') {
+      navigate(routes.home, { replace: true });
+    } else {
+      navigate(-1);
+    }
+  };
+  // The arrows replace the history entry, so that going back still closes the dialog.
+  const open = (itemId: string) =>
+    navigate(routes.item(itemId), { replace: true, state: itemLocationState(itemIds) });
+
+  return <ItemDialog itemId={id} itemIds={itemIds} onClose={close} onOpen={open} />;
 }

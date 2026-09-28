@@ -50,8 +50,8 @@ const SettingsAccountSection: React.FC = () => {
       });
       return;
     }
-    // The start screen shows once the token is gone. The URL goes to the hub, so that the next
-    // catalog opens there rather than in the deleted one's Settings.
+    // The start screen shows once the token is gone. The URL goes to the home page, so that
+    // the next catalog opens there rather than in the deleted one's Settings.
     signOut();
     navigate(routes.home);
   };

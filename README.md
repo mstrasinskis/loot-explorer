@@ -8,7 +8,7 @@ It is a non-commercial project, built primarily for its author, and also the aut
 
 | Directory | Contents |
 |-----------|----------|
-| [frontend/](frontend/) | The React app: capture, review, the item catalog, the assistant chat and settings |
+| [frontend/](frontend/) | The React app: capture, review, the assistant chat with the item pages over it, and settings |
 | [backend/](backend/) | The FastAPI app. It makes every AI provider call. It serves a health check, token accounts, an item API with photos, photo recognition, the duplicate check, the assistant chat, and the usage statistics. |
 | [docs/](docs/) | The roadmap, the architecture overview, the demo script, stage plans, decisions (ADRs), backlog and debt register |
 
@@ -38,7 +38,7 @@ The Vite dev server proxies `/api` to the backend. [backend/README.md](backend/R
 
 ## Demonstration
 
-[docs/demo.md](docs/demo.md) takes a reviewer from a fresh clone to the demonstration: the setup, the seed catalog, the recognition of a demo photo, the review, the catalog, the assistant and the usage statistics, with the expected outcome of each step and what it costs. Everything in it is synthetic data.
+[docs/demo.md](docs/demo.md) takes a reviewer from a fresh clone to the demonstration: the setup, the seed catalog, the recognition of a demo photo, the review, the assistant, an item and the usage statistics, with the expected outcome of each step and what it costs. Everything in it is synthetic data.
 
 ## Documentation
 

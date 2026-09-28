@@ -1,6 +1,5 @@
 import React from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { PencilIcon, PhotoIcon } from '@heroicons/react/24/outline';
+import { PencilIcon, PhotoIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { getAnnualUsageFrequencyLabel } from '../../annualUsageFrequency';
 import { calculateCostPerUse } from '../../utils/itemCostUtils';
 import { formatItemAge } from '../../utils/itemAgeUtils';
@@ -22,7 +21,6 @@ import { Button } from '../../components/ui/button';
 import LoadError from '../../components/app/LoadError';
 import ItemEditDialog from './ItemEditDialog';
 import PhotoEditDialog from './PhotoEditDialog';
-import { routes } from '../../routes';
 
 const PageBlock: React.FC<{ alt?: boolean; testId?: string; children: React.ReactNode }> = ({
   alt,
@@ -67,11 +65,16 @@ const Field: React.FC<{
   </div>
 );
 
-const ItemDetail: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const itemQuery = useItemById(id || '');
-  const photoQuery = useItemPhoto(id || '');
+type ItemDetailProps = {
+  itemId: string;
+  /** Called once the item is deleted. */
+  onDeleted: () => void;
+};
+
+/** An item's photo, fields and actions. */
+const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
+  const itemQuery = useItemById(itemId);
+  const photoQuery = useItemPhoto(itemId);
   const item = itemQuery.data;
   const itemPhoto = photoQuery.data;
   const { mutateAsync: saveItem } = useSaveItemWithPhoto();
@@ -103,7 +106,7 @@ const ItemDetail: React.FC = () => {
     });
     if (!shouldDelete) return;
     try {
-      await deleteItem(id || '');
+      await deleteItem(itemId);
     } catch (error) {
       console.error('Delete error:', error);
       void showAlert({
@@ -113,7 +116,7 @@ const ItemDetail: React.FC = () => {
       });
       return;
     }
-    navigate(routes.inventory);
+    onDeleted();
   };
 
   if (item === null) {
@@ -178,17 +181,6 @@ const ItemDetail: React.FC = () => {
                   <span className="text-xs font-black uppercase tracking-[0.24em]">Add photo</span>
                 </div>
               )}
-            </Button>
-          </div>
-          <div className="mt-6 flex justify-center">
-            <Button
-              type="button"
-              variant="outline"
-              data-test-id="item-detail-edit-button"
-              onClick={() => setIsEditorOpen(true)}
-            >
-              <PencilIcon className="h-4 w-4" aria-hidden="true" />
-              <span>Edit</span>
             </Button>
           </div>
         </div>
@@ -285,11 +277,21 @@ const ItemDetail: React.FC = () => {
         <div className="col-span-12 flex flex-wrap items-center justify-center gap-3">
           <Button
             type="button"
+            variant="outline"
+            data-test-id="item-detail-edit-button"
+            onClick={() => setIsEditorOpen(true)}
+          >
+            <PencilIcon className="h-4 w-4" aria-hidden="true" />
+            <span>Edit</span>
+          </Button>
+          <Button
+            type="button"
             onClick={handleDelete}
             data-test-id="delete-item-button"
             variant="destructive"
           >
-            Delete
+            <TrashIcon className="h-4 w-4" aria-hidden="true" />
+            <span>Delete</span>
           </Button>
         </div>
         <div className="col-span-12 mt-4 text-center text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">

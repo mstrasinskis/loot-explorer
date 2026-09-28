@@ -76,7 +76,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 const analyzeDemoPhoto = async (page: Page): Promise<void> => {
-  await page.goto('/inventory/capture');
+  await page.goto('/capture');
   await uploadPhoto(page, page.getByRole('button', { name: 'Open Camera' }), DEMO_PHOTO);
 };
 
