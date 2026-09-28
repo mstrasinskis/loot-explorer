@@ -15,8 +15,7 @@ from app.recognition.validation import (
 )
 from tests.helpers import ITEM_OUTPUT, model_output
 
-VOLUME = ITEM_OUTPUT["volume_estimate"]
-DIMENSIONS = VOLUME["dimensions_cm"]
+DIMENSIONS = ITEM_OUTPUT["dimensions_cm"]
 
 
 def parse_item(**changes: Any) -> DetectedItem:
@@ -44,17 +43,12 @@ def test_a_valid_item_comes_back_as_it_was_with_floats() -> None:
         "name": "Canvas tote bag",
         "description": "A beige canvas tote bag.",
         "category": "bags",
-        "size": "M",
         "tags": ["tote", "shopping"],
         "color": "beige",
         "material": "canvas",
         "weight": 0.3,
         "purchasePrice": 25.0,
-        "volumeEstimate": {
-            "dimensionsCm": {"width": 40.0, "height": 42.0, "depth": 10.0},
-            "compressibility": "high",
-            "confidence": 0.7,
-        },
+        "dimensionsCm": {"width": 40.0, "height": 42.0, "depth": 10.0},
     }
 
 
@@ -89,34 +83,20 @@ def test_tags_are_lowercased_deduplicated_and_capped() -> None:
 
 
 def test_unknown_enum_values_become_the_defaults() -> None:
-    item = parse_item(
-        category="vehicles",
-        size="huge",
-        color="chartreuse",
-        material=5,
-        volume_estimate=VOLUME | {"compressibility": "soft"},
-    )
+    item = parse_item(category="vehicles", color="chartreuse", material=5)
 
-    assert (item.category, item.size, item.color, item.material) == (
-        "other",
-        "M",
-        "multicolor",
-        "mixed",
-    )
-    assert item.volume_estimate.compressibility == "none"
+    assert (item.category, item.color, item.material) == ("other", "multicolor", "mixed")
 
 
-def test_negative_numbers_become_zero_and_the_confidence_stays_within_one() -> None:
+def test_negative_numbers_become_zero() -> None:
     item = parse_item(
         weight=-1,
         purchasePrice=-5.5,
-        volume_estimate=VOLUME | {"dimensions_cm": DIMENSIONS | {"height": -3}, "confidence": 1.5},
+        dimensions_cm=DIMENSIONS | {"height": -3},
     )
 
     assert (item.weight, item.purchase_price) == (0.0, 0.0)
-    assert item.volume_estimate.dimensions_cm.height == 0.0
-    assert item.volume_estimate.confidence == 1.0
-    assert parse_item(volume_estimate=VOLUME | {"confidence": -0.2}).volume_estimate.confidence == 0
+    assert item.dimensions_cm.height == 0.0
 
 
 @pytest.mark.parametrize(
@@ -127,29 +107,12 @@ def test_negative_numbers_become_zero_and_the_confidence_stays_within_one() -> N
         ({"weight": math.nan}, "weight must be a finite number."),
         ({"purchasePrice": math.inf}, "purchasePrice must be a finite number."),
         (
-            {"volume_estimate": VOLUME | {"confidence": None}},
-            "volume_estimate.confidence must be a finite number.",
+            {"dimensions_cm": DIMENSIONS | {"width": "wide"}},
+            "dimensions_cm contains invalid values.",
         ),
-        (
-            {"volume_estimate": VOLUME | {"dimensions_cm": DIMENSIONS | {"width": "wide"}}},
-            "volume_estimate.dimensions_cm contains invalid values.",
-        ),
-        (
-            {"volume_estimate": VOLUME | {"dimensions_cm": None}},
-            "volume_estimate.dimensions_cm must be an object.",
-        ),
-        ({"volume_estimate": []}, "volume_estimate must be an object."),
+        ({"dimensions_cm": None}, "dimensions_cm must be an object."),
     ],
-    ids=[
-        "string",
-        "bool",
-        "nan",
-        "infinity",
-        "confidence-null",
-        "dimension-string",
-        "dimensions-null",
-        "volume-list",
-    ],
+    ids=["string", "bool", "nan", "infinity", "dimension-string", "dimensions-null"],
 )
 def test_a_number_that_is_not_finite_makes_the_item_bad(
     changes: dict[str, Any], message: str

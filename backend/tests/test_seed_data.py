@@ -7,13 +7,7 @@ from typing import Any
 import pytest
 
 from app.catalog.schemas import ItemInput
-from app.recognition.constants import (
-    CATEGORIES,
-    COLORS,
-    COMPRESSIBILITY_VALUES,
-    MATERIALS,
-    SIZES,
-)
+from app.recognition.constants import CATEGORIES, COLORS, MATERIALS
 from app.uploads import detect_image_type
 
 SEED_DIR = Path(__file__).parent.parent / "seed"
@@ -36,10 +30,8 @@ def test_each_item_is_a_valid_input(item: dict[str, Any]) -> None:
 @pytest.mark.parametrize("item", ITEMS, ids=[item["name"] for item in ITEMS])
 def test_values_are_ones_recognition_returns(item: dict[str, Any]) -> None:
     assert item["category"] in CATEGORIES
-    assert item["size"] in SIZES
     assert item["color"] in COLORS
     assert item["material"] in MATERIALS
-    assert item["volumeEstimate"]["compressibility"] in COMPRESSIBILITY_VALUES
 
 
 def test_stored_in_points_to_containers_without_cycles() -> None:
@@ -57,8 +49,8 @@ def test_stored_in_points_to_containers_without_cycles() -> None:
 def test_the_set_covers_what_later_stages_need() -> None:
     assert {item["category"] for item in ITEMS} == set(CATEGORIES)
     assert any(item["storedIn"] for item in ITEMS)
-    assert any(item["purchaseDateInput"] == "unknown" for item in ITEMS)
-    assert any(item["annualUsageFrequency"] == 0 for item in ITEMS)
+    assert any(item["purchaseDate"] == -1 for item in ITEMS)
+    assert any(item["daysBetweenUses"] == 0 for item in ITEMS)
 
 
 def test_each_photo_is_a_jpeg_of_a_seed_item() -> None:

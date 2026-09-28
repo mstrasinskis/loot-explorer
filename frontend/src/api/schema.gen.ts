@@ -361,6 +361,7 @@ export interface components {
             color: "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "black and white" | "multicolor";
             /** Description */
             description: string;
+            dimensionsCm: components["schemas"]["DimensionsCm"];
             /**
              * Material
              * @enum {string}
@@ -373,21 +374,18 @@ export interface components {
              * @description US dollars
              */
             purchasePrice: number;
-            /**
-             * Size
-             * @enum {string}
-             */
-            size: "XS" | "S" | "M" | "L" | "XL";
             /** Tags */
             tags: string[];
-            volumeEstimate: components["schemas"]["VolumeEstimate"];
             /**
              * Weight
              * @description Kilograms
              */
             weight: number;
         };
-        /** DimensionsCm */
+        /**
+         * DimensionsCm
+         * @description An item's width, height and depth in centimeters.
+         */
         DimensionsCm: {
             /** Depth */
             depth: number;
@@ -486,11 +484,6 @@ export interface components {
              */
             annualUpkeep: number;
             /**
-             * Annualusagefrequency
-             * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
-             */
-            annualUsageFrequency: number;
-            /**
              * Category
              * @enum {string}
              */
@@ -502,8 +495,14 @@ export interface components {
              * @description Unix milliseconds, set by the server
              */
             creationTime: number;
+            /**
+             * Daysbetweenuses
+             * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
+             */
+            daysBetweenUses: number;
             /** Description */
             description: string;
+            dimensionsCm: components["schemas"]["DimensionsCm"];
             /**
              * Id
              * Format: uuid
@@ -526,20 +525,10 @@ export interface components {
              */
             purchaseDate: number;
             /**
-             * Purchasedateinput
-             * @enum {string}
-             */
-            purchaseDateInput: "unknown" | "date" | "owned-for";
-            /**
              * Purchaseprice
              * @description US dollars
              */
             purchasePrice: number;
-            /**
-             * Size
-             * @enum {string}
-             */
-            size: "XS" | "S" | "M" | "L" | "XL";
             /**
              * Storedin
              * @description The ID of the item that holds this one, never the item's own, or ''
@@ -552,7 +541,6 @@ export interface components {
              * @description A `data:image/jpeg;base64,…` URL, or null while the item has no photo
              */
             thumbnail: string | null;
-            volumeEstimate: components["schemas"]["VolumeEstimate"];
             /**
              * Weight
              * @description Kilograms
@@ -570,19 +558,20 @@ export interface components {
              */
             annualUpkeep: number;
             /**
-             * Annualusagefrequency
-             * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
-             */
-            annualUsageFrequency: number;
-            /**
              * Category
              * @enum {string}
              */
             category: "accessories" | "bags" | "cable" | "care" | "cleaning" | "clothing" | "electronics" | "footwear" | "furniture" | "hobbies" | "home" | "kitchen" | "mobility" | "paper" | "pets" | "sports" | "storage" | "textiles" | "tools" | "other";
             /** Color */
             color: string;
+            /**
+             * Daysbetweenuses
+             * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
+             */
+            daysBetweenUses: number;
             /** Description */
             description: string;
+            dimensionsCm: components["schemas"]["DimensionsCm"];
             /** Iscontainer */
             isContainer: boolean;
             /** Material */
@@ -595,20 +584,10 @@ export interface components {
              */
             purchaseDate: number;
             /**
-             * Purchasedateinput
-             * @enum {string}
-             */
-            purchaseDateInput: "unknown" | "date" | "owned-for";
-            /**
              * Purchaseprice
              * @description US dollars
              */
             purchasePrice: number;
-            /**
-             * Size
-             * @enum {string}
-             */
-            size: "XS" | "S" | "M" | "L" | "XL";
             /**
              * Storedin
              * @description The ID of the item that holds this one, never the item's own, or ''
@@ -616,7 +595,6 @@ export interface components {
             storedIn: string;
             /** Tags */
             tags: string[];
-            volumeEstimate: components["schemas"]["VolumeEstimate"];
             /**
              * Weight
              * @description Kilograms
@@ -764,20 +742,6 @@ export interface components {
             totalCents: number;
             /** Totaltokens */
             totalTokens: number;
-        };
-        /** VolumeEstimate */
-        VolumeEstimate: {
-            /**
-             * Compressibility
-             * @enum {string}
-             */
-            compressibility: "high" | "medium" | "none";
-            /**
-             * Confidence
-             * @description From 0 to 1
-             */
-            confidence: number;
-            dimensionsCm: components["schemas"]["DimensionsCm"];
         };
     };
     responses: never;

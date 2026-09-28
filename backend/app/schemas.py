@@ -5,8 +5,6 @@ from datetime import UTC, datetime, timedelta
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
-from app.recognition.constants import Compressibility
-
 _UNIX_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 
@@ -44,12 +42,8 @@ class StrictApiModel(ApiModel):
 
 
 class DimensionsCm(StrictApiModel):
+    """An item's width, height and depth in centimeters."""
+
     width: float = Field(ge=0)
     height: float = Field(ge=0)
     depth: float = Field(ge=0)
-
-
-class VolumeEstimate(StrictApiModel):
-    dimensions_cm: DimensionsCm
-    compressibility: Compressibility
-    confidence: float = Field(ge=0, le=1, description="From 0 to 1")

@@ -310,7 +310,7 @@ async def _summarize(context: ToolContext) -> tuple[dict[str, Any], str]:
         )
         never_used = await session.execute(
             select(Item.id, Item.name)
-            .where(Item.account_id == account_id, Item.annual_usage_frequency == 0)
+            .where(Item.account_id == account_id, Item.days_between_uses == 0)
             .order_by(Item.name, Item.id)
         )
     containers = by_container.all()

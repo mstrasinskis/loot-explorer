@@ -66,23 +66,17 @@ Material = Literal[
     "synthetic",
     "mixed",
 ]
-Size = Literal["XS", "S", "M", "L", "XL"]
-Compressibility = Literal["high", "medium", "none"]
 SafetyReason = Literal["sensitive_content", "low_confidence", "unsupported_content"]
 
 CATEGORIES: tuple[Category, ...] = get_args(Category)
 COLORS: tuple[Color, ...] = get_args(Color)
 MATERIALS: tuple[Material, ...] = get_args(Material)
-SIZES: tuple[Size, ...] = get_args(Size)
-COMPRESSIBILITY_VALUES: tuple[Compressibility, ...] = get_args(Compressibility)
 SAFETY_REASONS: tuple[SafetyReason, ...] = get_args(SafetyReason)
 
 # Unknown enum values become these defaults instead of failing validation.
 DEFAULT_CATEGORY: Category = "other"
-DEFAULT_SIZE: Size = "M"
 DEFAULT_COLOR: Color = "multicolor"
 DEFAULT_MATERIAL: Material = "mixed"
-DEFAULT_COMPRESSIBILITY: Compressibility = "none"
 
 # The label and hint of each category, in CATEGORIES order. They can change without touching
 # the frontend's display labels. The embedding text in app/search/template.py holds the label

@@ -1,31 +1,28 @@
 import type React from 'react';
 import { Slider } from '../../components/ui/slider';
-import {
-  ANNUAL_USAGE_FREQUENCY_OPTIONS,
-  type AnnualUsageFrequency,
-} from '../../annualUsageFrequency';
+import { DAYS_BETWEEN_USES_OPTIONS, type DaysBetweenUses } from '../../daysBetweenUses';
 
-const MAX_IDX = ANNUAL_USAGE_FREQUENCY_OPTIONS.length - 1;
+const MAX_IDX = DAYS_BETWEEN_USES_OPTIONS.length - 1;
 const MID_IDX = Math.floor(MAX_IDX / 2);
 
 const optionToIndex = (value: number): number => {
-  const idx = ANNUAL_USAGE_FREQUENCY_OPTIONS.findIndex((o) => o.value === value);
+  const idx = DAYS_BETWEEN_USES_OPTIONS.findIndex((o) => o.value === value);
   return idx < 0 ? 0 : idx;
 };
 
-const indexToValue = (index: number): AnnualUsageFrequency =>
-  ANNUAL_USAGE_FREQUENCY_OPTIONS[index]?.value ?? 0;
+const indexToValue = (index: number): DaysBetweenUses =>
+  DAYS_BETWEEN_USES_OPTIONS[index]?.value ?? 0;
 
 type Props = {
-  value: AnnualUsageFrequency;
-  onChange: (value: AnnualUsageFrequency) => void;
+  value: DaysBetweenUses;
+  onChange: (value: DaysBetweenUses) => void;
   testIdPrefix: string;
 };
 
 // One slider over the options, from Never on the left to Many times a day on the right.
-const AnnualUsageFrequencyField: React.FC<Props> = ({ value, onChange, testIdPrefix }) => {
+const DaysBetweenUsesField: React.FC<Props> = ({ value, onChange, testIdPrefix }) => {
   const index = optionToIndex(value);
-  const label = ANNUAL_USAGE_FREQUENCY_OPTIONS[index]?.label ?? 'Never';
+  const label = DAYS_BETWEEN_USES_OPTIONS[index]?.label ?? 'Never';
 
   return (
     <div className="flex flex-col gap-2">
@@ -52,9 +49,9 @@ const AnnualUsageFrequencyField: React.FC<Props> = ({ value, onChange, testIdPre
             className="mt-2 flex justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400"
             aria-hidden="true"
           >
-            <span>{ANNUAL_USAGE_FREQUENCY_OPTIONS[0]?.label}</span>
-            <span>{ANNUAL_USAGE_FREQUENCY_OPTIONS[MID_IDX]?.label}</span>
-            <span>{ANNUAL_USAGE_FREQUENCY_OPTIONS[MAX_IDX]?.label}</span>
+            <span>{DAYS_BETWEEN_USES_OPTIONS[0]?.label}</span>
+            <span>{DAYS_BETWEEN_USES_OPTIONS[MID_IDX]?.label}</span>
+            <span>{DAYS_BETWEEN_USES_OPTIONS[MAX_IDX]?.label}</span>
           </div>
         </div>
       </div>
@@ -62,4 +59,4 @@ const AnnualUsageFrequencyField: React.FC<Props> = ({ value, onChange, testIdPre
   );
 };
 
-export default AnnualUsageFrequencyField;
+export default DaysBetweenUsesField;

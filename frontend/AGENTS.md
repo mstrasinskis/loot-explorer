@@ -60,7 +60,7 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
   - The duplicate check is a billed model call, so it sets `staleTime: Infinity`. Only a catalog write or a retry asks again.
   - The full photos have keys of their own, outside `ITEM_QUERY_KEY`, so that saving an item's fields does not download its photo again. The save hook updates that cache after an upload.
 - `src/store.ts`: `useUserStore`, persisted as `user-storage` (v11). It holds the token and the currency rate, and no more: v11 dropped the item list's view mode and sort with the list. It has no `partialize`, so all state is persisted, `accountToken` included.
-- `src/item*.ts`, `src/annualUsageFrequency.ts`: domain types, constants and the helpers that the forms parse their inputs with.
+- `src/item*.ts`, `src/daysBetweenUses.ts`: domain types, constants and the helpers that the forms parse their inputs with.
 - `src/features/capture/services/recognitionApi.ts`: `analyzeImage()`, which sends `POST /api/recognize` through `apiRequest()` and maps error codes to user-facing messages. The backend records the usage of each billed request, and Settings reads it from `GET /api/usage`.
 - `src/api/`: the backend API.
   - `client.ts`: `apiRequest()`, which adds `X-Requested-With` and the stored token to every request and returns the JSON body, and `apiRequestBlob()`, which returns the body as a blob, such as a photo. An error response throws `ApiRequestError`, with the status and `code`, and a missing response throws `ServerUnreachableError`. A 401 to the stored token calls `rejectAccountToken()`.
@@ -86,11 +86,11 @@ For anything not listed here, read the code rather than old notes.
 - **Photos:** a full photo comes from `GET /api/items/{id}/photo` and is kept as a data URL. The chat's item cards and the capture screen's similar items use `item.thumbnail`, and only the item dialog loads the full photo. When you change photo behavior, check both paths.
 - **Failures:** a failed load shows `LoadError` with a retry button. A failed save or delete shows an alert and stays on the screen, so the user's input is not lost.
 - **Canvas work:** use `imageUtils.ts`. Never duplicate canvas logic in components.
-- **No normalization on read:** the API validates every item it stores, so the app takes its fields as they are. The editor's `itemDraft.ts` parses its inputs with the domain helpers, such as `normalizeAnnualUpkeep` and `normalizeAnnualUsageFrequency`, and sends only values that the API accepts: the API's rules are in `../backend/app/catalog/schemas.py`.
+- **No normalization on read:** the API validates every item it stores, so the app takes its fields as they are. The editor's `itemDraft.ts` parses its inputs with the domain helpers, such as `normalizeAnnualUpkeep` and `normalizeDaysBetweenUses`, and sends only values that the API accepts: the API's rules are in `../backend/app/catalog/schemas.py`.
 - **Versioned persistence:** changing persisted settings needs a `useUserStore` version bump with a migration. `Item` changes go through the backend, whose checklist is in `../backend/AGENTS.md`.
 - **Pitfalls:**
   - `purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE` (`-1`) means the date is unknown. Check for it before any date math.
-  - `annualUsageFrequency === 0` means the item is never used. Skip such items in cost-per-use.
+  - `daysBetweenUses === 0` means the item is never used. Skip such items in cost-per-use.
   - `storedIn` must never equal the item's own ID.
 
 **Adding or changing an item field** means updating the whole path, in this order:

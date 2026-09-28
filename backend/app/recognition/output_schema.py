@@ -6,34 +6,7 @@ It is a static dict, not generated from Pydantic, because generated schemas brin
 
 from typing import Any
 
-from app.recognition.constants import (
-    CATEGORIES,
-    COLORS,
-    COMPRESSIBILITY_VALUES,
-    MATERIALS,
-    SAFETY_REASONS,
-    SIZES,
-)
-
-_VOLUME_ESTIMATE_SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "additionalProperties": False,
-    "required": ["dimensions_cm", "compressibility", "confidence"],
-    "properties": {
-        "dimensions_cm": {
-            "type": "object",
-            "additionalProperties": False,
-            "required": ["width", "height", "depth"],
-            "properties": {
-                "width": {"type": "number"},
-                "height": {"type": "number"},
-                "depth": {"type": "number"},
-            },
-        },
-        "compressibility": {"type": "string", "enum": list(COMPRESSIBILITY_VALUES)},
-        "confidence": {"type": "number"},
-    },
-}
+from app.recognition.constants import CATEGORIES, COLORS, MATERIALS, SAFETY_REASONS
 
 OUTPUT_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -54,9 +27,8 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                     "color",
                     "material",
                     "weight",
-                    "size",
                     "purchasePrice",
-                    "volume_estimate",
+                    "dimensions_cm",
                 ],
                 "properties": {
                     "box_2d": {
@@ -69,7 +41,6 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                     "name": {"type": "string"},
                     "description": {"type": "string"},
                     "category": {"type": "string", "enum": list(CATEGORIES)},
-                    "size": {"type": "string", "enum": list(SIZES)},
                     "tags": {
                         "type": "array",
                         "items": {"type": "string"},
@@ -80,7 +51,16 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                     "material": {"type": "string", "enum": list(MATERIALS)},
                     "weight": {"type": "number"},
                     "purchasePrice": {"type": "number"},
-                    "volume_estimate": _VOLUME_ESTIMATE_SCHEMA,
+                    "dimensions_cm": {
+                        "type": "object",
+                        "additionalProperties": False,
+                        "required": ["width", "height", "depth"],
+                        "properties": {
+                            "width": {"type": "number"},
+                            "height": {"type": "number"},
+                            "depth": {"type": "number"},
+                        },
+                    },
                 },
             },
         },

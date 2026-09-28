@@ -1,8 +1,8 @@
 """Check the model's recognition output and drop the unusable items.
 
 Only an unusable item is bad, and _normalize_item() says what that means. The other flaws are
-repaired: unknown enum values become the defaults, negative numbers become 0, a confidence over 1
-becomes 1, and text is trimmed and clipped.
+repaired: unknown enum values become the defaults, negative numbers become 0, and text is trimmed
+and clipped.
 """
 
 import math
@@ -14,23 +14,19 @@ from app.recognition.constants import (
     BOX_SCALE,
     CATEGORIES,
     COLORS,
-    COMPRESSIBILITY_VALUES,
     DEFAULT_CATEGORY,
     DEFAULT_COLOR,
-    DEFAULT_COMPRESSIBILITY,
     DEFAULT_MATERIAL,
-    DEFAULT_SIZE,
     MATERIALS,
     MAX_DESCRIPTION_LENGTH,
     MAX_NAME_LENGTH,
     MAX_TAG_LENGTH,
     MAX_TAGS,
     SAFETY_REASONS,
-    SIZES,
     SafetyReason,
 )
 from app.recognition.schemas import DetectedItem
-from app.schemas import DimensionsCm, VolumeEstimate
+from app.schemas import DimensionsCm
 
 _WHITESPACE = re.compile(r"\s+")
 
@@ -126,25 +122,15 @@ def _dimension(value: object) -> float | None:
     return None if number is None else max(0.0, number)
 
 
-def _normalize_volume_estimate(value: object) -> VolumeEstimate:
+def _normalize_dimensions(value: object) -> DimensionsCm:
     if not _is_record(value):
-        raise InvalidModelOutputError("volume_estimate must be an object.")
-    dimensions = value.get("dimensions_cm")
-    if not _is_record(dimensions):
-        raise InvalidModelOutputError("volume_estimate.dimensions_cm must be an object.")
-    width = _dimension(dimensions.get("width"))
-    height = _dimension(dimensions.get("height"))
-    depth = _dimension(dimensions.get("depth"))
+        raise InvalidModelOutputError("dimensions_cm must be an object.")
+    width = _dimension(value.get("width"))
+    height = _dimension(value.get("height"))
+    depth = _dimension(value.get("depth"))
     if width is None or height is None or depth is None:
-        raise InvalidModelOutputError("volume_estimate.dimensions_cm contains invalid values.")
-
-    compressibility = _find_option(value.get("compressibility"), COMPRESSIBILITY_VALUES)
-    confidence = _normalize_number(value.get("confidence"), "volume_estimate.confidence")
-    return VolumeEstimate(
-        dimensions_cm=DimensionsCm(width=width, height=height, depth=depth),
-        compressibility=compressibility or DEFAULT_COMPRESSIBILITY,
-        confidence=min(1.0, confidence),
-    )
+        raise InvalidModelOutputError("dimensions_cm contains invalid values.")
+    return DimensionsCm(width=width, height=height, depth=depth)
 
 
 def _normalize_item(value: object) -> DetectedItem:
@@ -152,8 +138,8 @@ def _normalize_item(value: object) -> DetectedItem:
 
     An item is bad when it is not an object, when a field is missing or has the wrong type, when
     a number is not finite, when its box does not describe an area within the image, or when it
-    has no name. Unknown enum values become the defaults, negative numbers become 0, a confidence
-    over 1 becomes 1, and text is clipped.
+    has no name. Unknown enum values become the defaults, negative numbers become 0, and text is
+    clipped.
     """
     if not _is_record(value):
         raise InvalidModelOutputError("Each detected item must be an object.")
@@ -166,13 +152,12 @@ def _normalize_item(value: object) -> DetectedItem:
             value.get("description"), "description", MAX_DESCRIPTION_LENGTH
         ),
         category=_find_option(value.get("category"), CATEGORIES) or DEFAULT_CATEGORY,
-        size=_find_option(value.get("size"), SIZES) or DEFAULT_SIZE,
         tags=_normalize_tags(value.get("tags")),
         color=_find_option(value.get("color"), COLORS) or DEFAULT_COLOR,
         material=_find_option(value.get("material"), MATERIALS) or DEFAULT_MATERIAL,
         weight=_normalize_number(value.get("weight"), "weight"),
         purchase_price=_normalize_number(value.get("purchasePrice"), "purchasePrice"),
-        volume_estimate=_normalize_volume_estimate(value.get("volume_estimate")),
+        dimensions_cm=_normalize_dimensions(value.get("dimensions_cm")),
     )
 
 

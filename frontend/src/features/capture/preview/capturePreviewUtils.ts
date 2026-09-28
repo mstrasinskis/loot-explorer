@@ -1,17 +1,13 @@
 import type React from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { DEFAULT_ANNUAL_USAGE_FREQUENCY } from '../../../annualUsageFrequency';
+import { DEFAULT_DAYS_BETWEEN_USES } from '../../../daysBetweenUses';
 import type { UnsavedItem } from '../../../api/searchApi';
 import type { Item } from '../../../itemTypes';
-import {
-  DEFAULT_PURCHASE_DATE_INPUT,
-  UNKNOWN_PURCHASE_DATE_VALUE,
-} from '../../../itemPurchaseDate';
+import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../../itemPurchaseDate';
 import { getItemColorSwatchStyle, normalizeItemColor } from '../../../itemColor';
 import { MAX_IMAGE_SIZE } from '../../../constants';
 import { cropImage, resizeImage } from '../../../utils/imageUtils';
 import { NO_STORED_IN_CONTAINER } from '../../../itemStorageLocation';
-import { DEFAULT_ITEM_SIZE, ITEM_SIZES, type ItemSize } from '../../../itemSize';
 import type { DetectedItem } from '../services/recognitionApi';
 import type { PendingItem } from './types';
 
@@ -27,19 +23,6 @@ const LIGHT_ITEM_COLORS = new Set([
 ]);
 
 export const ITEM_BADGE_CORNER_TRANSLATE = 'translate(-23%, -23%)';
-
-const isCaptureItemSize = (value: string): value is ItemSize => {
-  return (ITEM_SIZES as readonly string[]).includes(value);
-};
-
-export const normalizeItemSize = (value: unknown): ItemSize => {
-  if (typeof value !== 'string') return DEFAULT_ITEM_SIZE;
-
-  const upperCaseValue = value.toUpperCase();
-  if (!isCaptureItemSize(upperCaseValue)) return DEFAULT_ITEM_SIZE;
-
-  return upperCaseValue;
-};
 
 const normalizeBaseName = (name: string): string => {
   const normalized = name.trim().replace(/\s+/g, ' ');
@@ -146,7 +129,6 @@ export const buildPendingItems = async (
         ...item,
         name: resolvedNames[index],
         description: item.description || '',
-        size: normalizeItemSize(item.size),
         tags: item.tags,
         color: item.color,
         material: item.material,
@@ -158,9 +140,8 @@ export const buildPendingItems = async (
         id: uuidv4(),
         croppedPhoto: itemPhoto,
         purchaseDate: UNKNOWN_PURCHASE_DATE_VALUE,
-        purchaseDateInput: DEFAULT_PURCHASE_DATE_INPUT,
         annualUpkeep: 0,
-        annualUsageFrequency: DEFAULT_ANNUAL_USAGE_FREQUENCY,
+        daysBetweenUses: DEFAULT_DAYS_BETWEEN_USES,
         storedIn: NO_STORED_IN_CONTAINER,
         isContainer: false,
         ignored: false,

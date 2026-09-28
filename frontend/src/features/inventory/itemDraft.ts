@@ -1,13 +1,10 @@
-import {
-  type AnnualUsageFrequency,
-  normalizeAnnualUsageFrequency,
-} from '../../annualUsageFrequency';
+import { type DaysBetweenUses, normalizeDaysBetweenUses } from '../../daysBetweenUses';
 import type { ItemCategory } from '../../itemCategory';
 import { type ItemColor, normalizeItemColor } from '../../itemColor';
 import { isItemMaterial, type ItemMaterial } from '../../itemMaterial';
-import { type PurchaseDateInput, UNKNOWN_PURCHASE_DATE_VALUE } from '../../itemPurchaseDate';
+import { hasDimensions, UNKNOWN_DIMENSIONS } from '../../itemDimensions';
+import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../itemPurchaseDate';
 import type { Item } from '../../itemTypes';
-import { DEFAULT_VOLUME_ESTIMATE, hasVolumeDimensions } from '../../itemVolumeEstimate';
 import { parseDateInputValue, toDateInputValue } from '../../utils/dateInputUtils';
 import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils';
 
@@ -19,13 +16,12 @@ export type EditableItemFields = Pick<
   | 'category'
   | 'purchasePrice'
   | 'annualUpkeep'
-  | 'purchaseDateInput'
   | 'purchaseDate'
-  | 'annualUsageFrequency'
+  | 'daysBetweenUses'
   | 'weight'
   | 'material'
   | 'color'
-  | 'volumeEstimate'
+  | 'dimensionsCm'
 >;
 
 /** What the editor's fields hold. A number is the text of its input, empty for none. */
@@ -35,10 +31,9 @@ export type ItemDraft = {
   category: ItemCategory;
   purchasePrice: string;
   annualUpkeep: string;
-  purchaseDateInput: PurchaseDateInput;
   // The date input's value, empty while the date is unknown
   purchaseDate: string;
-  annualUsageFrequency: AnnualUsageFrequency;
+  daysBetweenUses: DaysBetweenUses;
   width: string;
   height: string;
   depth: string;
@@ -55,16 +50,15 @@ const fromInput = (value: string): number => Number(value) || 0;
 
 export const buildItemDraft = (item: EditableItemFields): ItemDraft => {
   const isDateUnknown = item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE;
-  const { width, height, depth } = item.volumeEstimate.dimensionsCm;
+  const { width, height, depth } = item.dimensionsCm;
   return {
     name: item.name,
     description: item.description,
     category: item.category,
     purchasePrice: toInput(item.purchasePrice),
     annualUpkeep: toInput(item.annualUpkeep),
-    purchaseDateInput: isDateUnknown ? 'unknown' : item.purchaseDateInput,
     purchaseDate: isDateUnknown ? '' : toDateInputValue(item.purchaseDate),
-    annualUsageFrequency: normalizeAnnualUsageFrequency(item.annualUsageFrequency),
+    daysBetweenUses: normalizeDaysBetweenUses(item.daysBetweenUses),
     width: toInput(width),
     height: toInput(height),
     depth: toInput(depth),
@@ -75,21 +69,14 @@ export const buildItemDraft = (item: EditableItemFields): ItemDraft => {
 };
 
 /** The draft as the fields that the API accepts. */
-export const applyItemDraft = (item: EditableItemFields, draft: ItemDraft): EditableItemFields => {
-  // A date input left empty means the date is unknown.
-  const purchaseDate =
-    draft.purchaseDateInput === 'unknown'
-      ? UNKNOWN_PURCHASE_DATE_VALUE
-      : parseDateInputValue(draft.purchaseDate);
-  const isDateUnknown = Number.isNaN(purchaseDate);
-  // The editor has no fields for the compressibility and the confidence, so the item keeps them.
-  const volumeEstimate = {
-    ...item.volumeEstimate,
-    dimensionsCm: {
-      width: fromInput(draft.width),
-      height: fromInput(draft.height),
-      depth: fromInput(draft.depth),
-    },
+export const applyItemDraft = (draft: ItemDraft): EditableItemFields => {
+  // An empty date input means the date is unknown.
+  const purchaseDate = parseDateInputValue(draft.purchaseDate);
+  // Dimensions count only as a whole, so a missing one makes them all unknown.
+  const dimensions = {
+    width: fromInput(draft.width),
+    height: fromInput(draft.height),
+    depth: fromInput(draft.depth),
   };
   return {
     name: draft.name.trim(),
@@ -97,12 +84,11 @@ export const applyItemDraft = (item: EditableItemFields, draft: ItemDraft): Edit
     category: draft.category,
     purchasePrice: fromInput(draft.purchasePrice),
     annualUpkeep: normalizeAnnualUpkeep(Number(draft.annualUpkeep)),
-    purchaseDateInput: isDateUnknown ? 'unknown' : draft.purchaseDateInput,
-    purchaseDate: isDateUnknown ? UNKNOWN_PURCHASE_DATE_VALUE : purchaseDate,
-    annualUsageFrequency: draft.annualUsageFrequency,
+    purchaseDate: Number.isNaN(purchaseDate) ? UNKNOWN_PURCHASE_DATE_VALUE : purchaseDate,
+    daysBetweenUses: draft.daysBetweenUses,
     weight: fromInput(draft.weight),
     material: draft.material,
     color: draft.color,
-    volumeEstimate: hasVolumeDimensions(volumeEstimate) ? volumeEstimate : DEFAULT_VOLUME_ESTIMATE,
+    dimensionsCm: hasDimensions(dimensions) ? dimensions : UNKNOWN_DIMENSIONS,
   };
 };

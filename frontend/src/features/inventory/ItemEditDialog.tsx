@@ -10,8 +10,8 @@ import {
   DialogTitle,
 } from '../../components/ui/dialog';
 import { useAppDialog } from '../../hooks/useAppDialog';
-import AnnualUsageFrequencyField from './AnnualUsageFrequencyField';
 import ColorDotSelector from './ColorDotSelector';
+import DaysBetweenUsesField from './DaysBetweenUsesField';
 import { CATEGORY_SELECT_OPTIONS_WITH_ICONS } from './ItemCategoryChip';
 import ItemMaterialSelectField from './ItemMaterialSelectField';
 import PriceModeControl from './PriceModeControl';
@@ -50,7 +50,7 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
     event.preventDefault();
     setIsSaving(true);
     try {
-      await onSave(applyItemDraft(item, draft));
+      await onSave(applyItemDraft(draft));
     } catch (error) {
       console.error('Update error:', error);
       void showAlert({
@@ -105,15 +105,14 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
               upkeepTestId="item-edit-annual-upkeep-input"
             />
             <PurchaseDateField
-              purchaseDateInput={draft.purchaseDateInput}
-              purchaseDate={draft.purchaseDate}
-              onChange={update}
+              value={draft.purchaseDate}
+              onChange={(purchaseDate) => update({ purchaseDate })}
               testIdPrefix="item-edit-purchase-date"
             />
-            <AnnualUsageFrequencyField
-              value={draft.annualUsageFrequency}
-              onChange={(annualUsageFrequency) => update({ annualUsageFrequency })}
-              testIdPrefix="item-edit-annual-usage-frequency"
+            <DaysBetweenUsesField
+              value={draft.daysBetweenUses}
+              onChange={(daysBetweenUses) => update({ daysBetweenUses })}
+              testIdPrefix="item-edit-days-between-uses"
             />
           </Section>
 

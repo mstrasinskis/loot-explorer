@@ -39,17 +39,12 @@ EXPECTED_ITEM = {
     "name": "Canvas tote bag",
     "description": "A beige canvas tote bag.",
     "category": "bags",
-    "size": "M",
     "tags": ["tote", "shopping"],
     "color": "beige",
     "material": "canvas",
     "weight": 0.3,
     "purchasePrice": 25,
-    "volumeEstimate": {
-        "dimensionsCm": {"width": 40, "height": 42, "depth": 10},
-        "compressibility": "high",
-        "confidence": 0.7,
-    },
+    "dimensionsCm": {"width": 40, "height": 42, "depth": 10},
 }
 EXPECTED_USAGE = {
     "model": DEFAULT_RECOGNITION_MODEL,

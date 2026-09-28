@@ -73,7 +73,7 @@ async def test_put_stores_the_numbers_as_sent(api: httpx.AsyncClient) -> None:
     numbers = {
         "purchasePrice": 12.99,
         "annualUpkeep": 2.5,
-        "annualUsageFrequency": 182.63,
+        "daysBetweenUses": 182.63,
         "weight": 0.35,
         "storedIn": new_id(),
     }
@@ -204,7 +204,7 @@ async def test_put_accepts_values_at_the_limits(api: httpx.AsyncClient) -> None:
     assert {key: saved[key] for key in item} == item
 
 
-VOLUME = ITEM["volumeEstimate"]
+DIMENSIONS = ITEM["dimensionsCm"]
 # Each invalid item with the field and the code of the failed rule that the error details name
 INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
     "unknown_field": (ITEM | {"thumbnail": None}, "body.thumbnail", "extra_forbidden"),
@@ -218,27 +218,15 @@ INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
     "not_a_number": (ITEM | {"weight": math.nan}, "body.weight", "finite_number"),
     "infinity": (ITEM | {"annualUpkeep": math.inf}, "body.annualUpkeep", "finite_number"),
     "unknown_category": (ITEM | {"category": "toys"}, "body.category", "literal_error"),
-    "unknown_size": (ITEM | {"size": "XXL"}, "body.size", "literal_error"),
-    "unknown_purchase_date_input": (
-        ITEM | {"purchaseDateInput": "soon"},
-        "body.purchaseDateInput",
-        "literal_error",
-    ),
-    "unknown_compressibility": (
-        ITEM | {"volumeEstimate": VOLUME | {"compressibility": "some"}},
-        "body.volumeEstimate.compressibility",
-        "literal_error",
-    ),
     "text_as_dimension": (
-        ITEM
-        | {"volumeEstimate": VOLUME | {"dimensionsCm": VOLUME["dimensionsCm"] | {"width": "38"}}},
-        "body.volumeEstimate.dimensionsCm.width",
+        ITEM | {"dimensionsCm": DIMENSIONS | {"width": "38"}},
+        "body.dimensionsCm.width",
         "float_type",
     ),
-    "text_as_confidence": (
-        ITEM | {"volumeEstimate": VOLUME | {"confidence": "0.7"}},
-        "body.volumeEstimate.confidence",
-        "float_type",
+    "unknown_dimension": (
+        ITEM | {"dimensionsCm": DIMENSIONS | {"volume": 3.2}},
+        "body.dimensionsCm.volume",
+        "extra_forbidden",
     ),
     "long_name": (ITEM | {"name": "n" * 201}, "body.name", "string_too_long"),
     "long_description": (
@@ -257,21 +245,15 @@ INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
     "negative_price": (ITEM | {"purchasePrice": -12}, "body.purchasePrice", "greater_than_equal"),
     "negative_upkeep": (ITEM | {"annualUpkeep": -1}, "body.annualUpkeep", "greater_than_equal"),
     "unknown_usage_frequency": (
-        ITEM | {"annualUsageFrequency": 7.004},
-        "body.annualUsageFrequency",
+        ITEM | {"daysBetweenUses": 7.004},
+        "body.daysBetweenUses",
         "unknown_usage_frequency",
     ),
     "negative_weight": (ITEM | {"weight": -0.3}, "body.weight", "greater_than_equal"),
     "negative_dimension": (
-        ITEM
-        | {"volumeEstimate": VOLUME | {"dimensionsCm": VOLUME["dimensionsCm"] | {"depth": -2}}},
-        "body.volumeEstimate.dimensionsCm.depth",
+        ITEM | {"dimensionsCm": DIMENSIONS | {"depth": -2}},
+        "body.dimensionsCm.depth",
         "greater_than_equal",
-    ),
-    "confidence_over_one": (
-        ITEM | {"volumeEstimate": VOLUME | {"confidence": 1.5}},
-        "body.volumeEstimate.confidence",
-        "less_than_equal",
     ),
     "stored_in_with_spaces": (
         ITEM | {"storedIn": f"  {new_id()}\n"},

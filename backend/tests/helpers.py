@@ -31,13 +31,8 @@ ITEM_OUTPUT: dict[str, Any] = {
     "color": "beige",
     "material": "canvas",
     "weight": 0.3,
-    "size": "M",
     "purchasePrice": 25,
-    "volume_estimate": {
-        "dimensions_cm": {"width": 40, "height": 42, "depth": 10},
-        "compressibility": "high",
-        "confidence": 0.7,
-    },
+    "dimensions_cm": {"width": 40, "height": 42, "depth": 10},
 }
 
 
