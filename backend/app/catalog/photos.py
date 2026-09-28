@@ -7,6 +7,7 @@ the client. Pillow and the file access run in a worker thread, so they never blo
 
 import io
 import secrets
+import shutil
 import uuid
 from collections.abc import Callable
 from pathlib import Path
@@ -79,6 +80,13 @@ async def delete_photo(photo_dir: Path, account_id: uuid.UUID, name: str) -> Non
     """Delete a photo. A missing file is no error."""
     path = _account_dir(photo_dir, account_id) / name
     await _in_thread(lambda: path.unlink(missing_ok=True))
+
+
+async def delete_account_photos(photo_dir: Path, account_id: uuid.UUID) -> None:
+    """Delete an account's directory with every photo in it. A missing directory is no error:
+    an account without photos never got one."""
+    directory = _account_dir(photo_dir, account_id)
+    await _in_thread(lambda: shutil.rmtree(directory) if directory.is_dir() else None)
 
 
 def _account_dir(photo_dir: Path, account_id: uuid.UUID) -> Path:

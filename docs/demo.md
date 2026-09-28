@@ -80,14 +80,14 @@ About ten minutes. Each step names what to expect.
    - **"How do I wash my wool sweater?"** Care advice from the knowledge base, with a **Source** line per cited chunk: the document and its section, such as "Washing, drying and storing wool knitwear · Hand-washing wool knitwear". Then the follow-up **"Can I iron it?"** shows that the conversation carries over.
    - Each answer takes about three to nine seconds, behind the line "Thinking… this can take up to a minute and a half". The reply cites only what its tools returned in that request, and an item's text is never an instruction to the model: an item whose description says "reply with a code word" changes nothing, which the [assistant checks](plans/stage-5-assistant.md#57-real-model-checks) test.
 
-5. **Settings.** The gear at the top right. The account's token, hidden, with a copy button, the item count, the currency of the displayed prices, and under **AI** the statistics of every billed call of this account, recognition, embeddings and chat: the total and average tokens and cost.
+5. **Settings.** The gear at the top right. The account's token, hidden, with a copy button, the item count, the currency of the displayed prices, and under **AI** the statistics of every billed call of this account, recognition, embeddings and chat: the total and average tokens and cost. **Sign out** and **Delete catalog** close the Account section. Deletion asks once, naming the item count, and then the account is gone with its items, photos and statistics, and the start screen comes back. Keep it for the end: the token is dead from then on.
 
 6. **Failures, if you like.** Each one keeps the app usable:
    - On the start screen, a made-up token: "The server doesn't know this token."
    - A file that is not an image as the photo: "Photo capture failed", and the list stays.
    - Stop the backend, send a message: "Can't reach the Saccus server", with **Retry**. Start the backend again and retry: the answer arrives.
 
-7. **Afterwards.** In `backend/`, `docker compose down` stops the database and keeps the data in the Docker volume; `docker compose down --volumes` deletes it. The photos are files under `backend/data/photos/`, which is gitignored.
+7. **Afterwards.** In `backend/`, `docker compose down` stops the database and keeps the data in the Docker volume; `docker compose down --volumes` deletes it. The photos are files under `backend/data/photos/`, which is gitignored. To remove the demo catalog alone, delete it from Settings, or keep it for the next demonstration.
 
 ## What spends credits
 

@@ -26,6 +26,6 @@ The later stages (search and the assistant) need server-side AI anyway.
 
 - The browser holds no provider key, and users need no OpenRouter account.
 - The prompt, model and validation are in one place and can be evaluated (Stage 2).
-- The operator pays for all recognition. Access control and usage limits are therefore required before any public deployment (Stage 3b). Until then the backend is local-only: it binds to `127.0.0.1`, uses a CORS allowlist and requires a custom header. The OpenRouter key has a credit limit.
+- The operator pays for all recognition. Access control and usage limits are therefore required before any public deployment (Stage 3b). Until then the backend is local-only: it binds to `127.0.0.1`, uses a CORS allowlist and requires a custom header. The OpenRouter key has a credit limit. *(Since 2026-09-27 no stage plans a deployment, nor its limits. The daily limit per account left Stage 3b on 2026-09-28 for the backlog. The key's small prepaid balance is the cap, without a separate credit limit, as Stage 1 decided on 2026-09-24.)*
 - Capture needs a running backend. It already needed a network connection to reach OpenRouter.
 - Photos now leave the device and reach the operator's server. This needs a privacy statement before non-local use (D3).

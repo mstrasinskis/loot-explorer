@@ -1,28 +1,35 @@
-"""Accounts and authentication: creating an account, the token check on every route, and
-keeping tokens out of the logs."""
+"""Accounts and authentication: creating and deleting an account, the token check on every
+route, and keeping tokens out of the logs."""
 
+import errno
 import hashlib
 import io
 import json
 import logging
 import logging.config
+import os
+import shutil
 import time
+import uuid
 from collections.abc import Callable, Iterator
+from pathlib import Path
 
 import httpx
 import pytest
 import respx
 import uvicorn.config
 from fastapi import FastAPI
+from PIL import Image
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.accounts.tokens import REDACTED_TOKEN, hash_token, is_well_formed, new_token
 from app.config import Settings
 from app.main import create_app
-from app.models import Account
+from app.models import Account, Item, ItemEmbedding, UsageRecord
 from tests.conftest import bearer, create_account
 from tests.helpers import ITEM_OUTPUT, OPENROUTER_URL, PNG_BYTES, completion, model_output
+from tests.items import ITEM, new_id, put_item
 
 pytestmark = pytest.mark.anyio
 
@@ -80,6 +87,37 @@ async def recognize(api: httpx.AsyncClient, token: str) -> httpx.Response:
     )
 
 
+async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID:
+    """The ID of the account that `token` belongs to."""
+    account_id = await db_connection.scalar(
+        select(Account.id).where(Account.token_hash == hash_token(token))
+    )
+    assert account_id is not None
+    return account_id
+
+
+async def fill_account(api: httpx.AsyncClient, token: str) -> None:
+    """Give the account an item with its embedding entry, a photo and a usage record."""
+    item_id = new_id()
+    assert (await put_item(api, token, item_id, ITEM)).status_code == 201
+    photo = io.BytesIO()
+    Image.new("RGB", (4, 4), "teal").save(photo, "JPEG")
+    response = await api.put(
+        f"/api/items/{item_id}/photo",
+        files={"image": ("photo", photo.getvalue(), "image/jpeg")},
+        headers=bearer(token),
+    )
+    assert response.status_code == 200
+    with respx.mock:
+        answer_with_an_item()
+        assert (await recognize(api, token)).status_code == 200
+
+
+def photo_files(tmp_path: Path) -> list[Path]:
+    """The files in the test's PHOTO_DIR."""
+    return sorted(path for path in (tmp_path / "photos").rglob("*") if path.is_file())
+
+
 async def test_new_account_gets_a_token_that_the_database_holds_only_as_a_hash(
     api: httpx.AsyncClient, db_connection: AsyncConnection
 ) -> None:
@@ -104,6 +142,64 @@ async def test_me_returns_the_account_that_the_token_belongs_to(api: httpx.Async
 
     assert response.status_code == 200
     assert response.json() == {"createdAt": created["createdAt"], "itemCount": 0}
+
+
+async def test_deleting_the_account_removes_its_records_and_files_and_rejects_its_token(
+    api: httpx.AsyncClient, db_connection: AsyncConnection, tmp_path: Path
+) -> None:
+    token, other_token = await create_account(api), await create_account(api)
+    await fill_account(api, token)
+    await fill_account(api, other_token)
+    account_id = await account_id_of(db_connection, token)
+    other_id = await account_id_of(db_connection, other_token)
+    assert len(photo_files(tmp_path)) == 2
+
+    response = await api.delete("/api/accounts/me", headers=bearer(token))
+
+    assert response.status_code == 204
+    assert response.content == b""
+    for column in (Account.id, Item.account_id, ItemEmbedding.account_id, UsageRecord.account_id):
+        assert list(await db_connection.scalars(select(column))) == [other_id]
+    assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
+    assert not (tmp_path / "photos" / str(account_id)).exists()
+    # The token stops working at once.
+    response = await api.get("/api/accounts/me", headers=bearer(token))
+    assert response.status_code == 401
+    assert response.json() == error("unauthorized", INVALID_TOKEN)
+    response = await api.get("/api/accounts/me", headers=bearer(other_token))
+    assert response.json()["itemCount"] == 1
+
+
+async def test_deleting_an_account_without_photos_is_no_error(api: httpx.AsyncClient) -> None:
+    token = await create_account(api)
+
+    response = await api.delete("/api/accounts/me", headers=bearer(token))
+
+    assert response.status_code == 204
+    assert (await api.get("/api/accounts/me", headers=bearer(token))).status_code == 401
+
+
+async def test_a_failed_directory_removal_keeps_the_files_and_no_path_in_the_error(
+    api: httpx.AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token = await create_account(api)
+    await fill_account(api, token)
+    files = photo_files(tmp_path)
+    assert len(files) == 1
+
+    def fail(path: str | os.PathLike[str], *args: object, **kwargs: object) -> None:
+        raise OSError(errno.EACCES, os.strerror(errno.EACCES), str(path))
+
+    monkeypatch.setattr(shutil, "rmtree", fail)
+    with pytest.raises(OSError) as raised:
+        await api.delete("/api/accounts/me", headers=bearer(token))
+    monkeypatch.undo()
+
+    # The message names no path, because the path holds the account ID.
+    assert str(raised.value) == f"[Errno {errno.EACCES}] {os.strerror(errno.EACCES)}"
+    # The row went before the files, so the token is dead and the files wait for the operator.
+    assert photo_files(tmp_path) == files
+    assert (await api.get("/api/accounts/me", headers=bearer(token))).status_code == 401
 
 
 async def test_recognize_accepts_an_account_token(api: httpx.AsyncClient) -> None:
@@ -215,10 +311,7 @@ async def test_logs_hold_no_token_and_no_account_id(
         await api.get("/api/accounts/me", headers=bearer(f"{token}0"))
         await api.get("/api/accounts/me", headers=bearer(new_token()))
 
-    account_id = await db_connection.scalar(
-        select(Account.id).where(Account.token_hash == hash_token(token))
-    )
-    assert account_id is not None
+    account_id = await account_id_of(db_connection, token)
     assert len([record for record in caplog.records if record.name == "app.main"]) == 5
     # Not even redacted, because the log filter would leave the prefix.
     assert "saccus_" not in caplog.text

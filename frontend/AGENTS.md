@@ -48,11 +48,12 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
   `AccountGate` renders the start screen instead of the routes while no token is stored, or after the server rejected it.
 - `src/pages/`: thin route components.
 - `src/features/{account,assistant,capture,inventory,home,settings}/`: each feature's `index.ts` is its public API. Import other features through their barrel, not through deep paths.
-  - `account/`: the start screen, which creates a catalog or opens one by its token, `AccountGate`, `TokenField` and `useAccount()`.
+  - `account/`: the start screen, which creates a catalog or opens one by its token, `AccountGate`, `TokenField`, `useAccount()` and `deleteAccount()`.
   - `home/`: the item list on `/inventory`, with its card and table views.
   - `capture/`: the capture review. It asks `POST /api/items/duplicates` which stored items the pending ones may be, and never while it saves, because each save refreshes the item queries.
   - `assistant/`: the chat on `/assistant`. `AssistantChat` keeps the conversation in component state, lost on a reload, and sends the last 20 messages of it, the backend's cap, with each message through `assistantApi.ts`, which maps the error codes to user-facing messages as `recognitionApi.ts` does. `AssistantMessage` shows a turn: an assistant turn's reply, its question, the cited items as cards that open the item page, with the thumbnails from `useAllItems()`, the sources, and the tool calls in a collapsible list.
   - `inventory/`: the item page, and `ItemEditDialog`, the one editor of an item's fields, which the item page and the capture cards open. `itemDraft.ts` turns an item into the editor's draft, and the draft back into the fields that the API accepts.
+  - `settings/`: the sections of `/settings`. The Account section shows the token, signs out, and deletes the catalog with `DELETE /api/accounts/me` after a confirmation that names the item count. Both leave through `signOut()`.
 - `src/components/app/`: app shell, and `LoadError`, the failed-load message with a retry button. `src/components/fields/`: reusable form fields. `src/components/ui/`: shadcn primitives.
 - `src/itemTypes.ts`: the type `Item`.
 - `src/itemStore.ts`: every catalog read and write, through the item API.
@@ -67,7 +68,7 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 - `src/api/`: the backend API.
   - `client.ts`: `apiRequest()`, which adds `X-Requested-With` and the stored token to every request and returns the JSON body, and `apiRequestBlob()`, which returns the body as a blob, such as a photo. An error response throws `ApiRequestError`, with the status and `code`, and a missing response throws `ServerUnreachableError`. A 401 to the stored token calls `rejectAccountToken()`.
   - `searchApi.ts`: `findDuplicates()`, for `POST /api/items/duplicates`.
-  - `authState.ts`: every change of the stored token, from creating a catalog to signing out. `useAuthState` holds, in memory only, whether the server rejected the token and the new catalog whose token the start screen still shows.
+  - `authState.ts`: every change of the stored token, from creating a catalog to signing out or deleting it. `useAuthState` holds, in memory only, whether the server rejected the token and the new catalog whose token the start screen still shows.
   - `queryClient.ts`: the app's `QueryClient`, at module level, so that code outside React can clear the cache. Queries retry network errors and 5xx responses, never 4xx.
   - `schema.gen.ts`: the types generated from `../backend/openapi.json`. Never edit it by hand. Biome skips it.
   - `contractChecks.ts`: type-level checks that the API's recognition enums equal the frontend's own unions, so a drift fails `tsc`.
@@ -123,7 +124,7 @@ For anything not listed here, read the code rather than old notes.
 - **Current state:**
   - Every spec mocks the API with `page.route`, so none needs a backend.
   - `tests/capture-recognition.spec.ts` covers recognition, the duplicate warning and the usage statistics. Before each test it stores a token and mocks `GET /api/items` and `POST /api/items/duplicates`, which the capture screen calls. The glob `**/api/items` does not match the second. Each test mocks `/api/recognize`, or `/api/usage` for the statistics.
-  - `tests/account-start.spec.ts` covers the start screen: creating a catalog, a known and an unknown token, and the notice after a 401. Where a test opens Settings, it mocks `/api/usage` too.
+  - `tests/account-start.spec.ts` covers the start screen: creating a catalog, a known and an unknown token, the notice after a 401, and deleting the catalog from Settings. Where a test opens Settings, it mocks `/api/usage` too.
   - `tests/assistant-chat.spec.ts` covers the chat: an answer with its items, sources and tool calls, the whole conversation in the second request, the progress line, a failed request with its retry, and the hub's link. It stores a token and mocks `GET /api/items`, which the chat reads for the thumbnails, and `POST /api/assistant/messages`.
   - `tests/utils/account-utils.ts` has `makeToken()`, which generates a token at run time, and `storeAccountToken()`, which stores it before the app loads. A spec that opens the app past the start screen needs both.
   - `tests/utils/photo-utils.ts` has `uploadPhoto()`, which sends a file through the file chooser.

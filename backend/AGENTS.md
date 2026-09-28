@@ -50,8 +50,8 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `app/models.py`: the ORM models, one per table. `migrations/env.py` imports it, so Alembic sees them all. From Stage 4, `ItemEmbedding` and `KnowledgeChunk` hold embeddings in `vector` columns of `EMBEDDING_DIMENSION`.
 - `app/accounts/`: token accounts, from Stage 3a.
   - `tokens.py`: making and hashing tokens, and `RedactTokens`, the log filter that `create_app()` adds to the app's and uvicorn's handlers
-  - `service.py`: `create_account()` and `find_account()`
-  - `schemas.py` and `router.py`: `POST /api/accounts` and `GET /api/accounts/me`
+  - `service.py`: `create_account()`, `find_account()` and `delete_account()`, which deletes the account's photo directory after the commit
+  - `schemas.py` and `router.py`: `POST /api/accounts`, and `GET` and `DELETE` on `/api/accounts/me`
 - `app/recognition/`: photo recognition.
   - `constants.py`: the enums, their defaults and the text limits
   - `prompt.py` and `output_schema.py`: the prompt and the JSON schema that the model gets
@@ -62,7 +62,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `router.py`: `POST /api/recognize`
 - `app/catalog/`: the item catalog, from Stage 3a.
   - `schemas.py`: `ItemInput` and `Item`, with the text limits, `StorableText` and the rules of the numeric fields, such as the usage frequency options and the `storedIn` pattern. `Item.thumbnail` turns the stored JPEG into a data URL.
-  - `photos.py`: thumbnails, and every operation on the photo files in `PHOTO_DIR`
+  - `photos.py`: thumbnails, and every operation on the photo files in `PHOTO_DIR`, deleting an account's directory included
   - `service.py`: the queries, each filtered by the account. `save_item()` upserts an item and deletes its embedding entry if it is stale. It returns the text to embed, or None for a current entry. `save_photo()` and `delete_item()` order the file operations around the commit, so a row never names a missing file.
   - `router.py`: `GET /api/items`, `GET`, `PUT` and `DELETE` on `/api/items/{id}`, and `GET` and `PUT` on `/api/items/{id}/photo`. From Stage 4, a `PUT` of an item embeds it in a background task, unless its entry is current.
 - `app/usage/`: the usage records, from Stage 3a. Recognition, the item embeddings, the duplicate check and the assistant record each request that the provider billed. The assistant writes one row per model call, of the kind `chat`, and one per embedding of its tools.
@@ -99,7 +99,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `knowledge_engine` is the engine for the knowledge-base store. It empties `knowledge_chunks` after the test, because the store's commits escape `db_connection`'s rollback.
 - `tests/test_recognize.py`: `POST /api/recognize` against a mocked OpenRouter: the upload checks, the request it sends, what it makes of the model output, every error code, the response encoding and the request log.
 - `tests/test_recognition_validation.py`: `parse_recognition_response()`: what it repairs, what makes an item bad, and the responses it rejects.
-- `tests/test_accounts.py`: accounts, the token check on every route, no transaction open during a model call, and the log filter.
+- `tests/test_accounts.py`: creating and deleting an account, the token check on every route, no transaction open during a model call, and the log filter.
 - `tests/test_items.py`: the item routes, with validation and isolation between accounts.
 - `tests/test_photos.py`: the photo routes, with the files on disk, the upload checks, and failed writes and commits.
 - `tests/test_usage.py`: the records that recognition writes, the totals of `GET /api/usage`, and a record that cannot be written.

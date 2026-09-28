@@ -27,20 +27,20 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 | 1 | Recognition on FastAPI | Done | — | [stage-1-backend-recognition.md](plans/stage-1-backend-recognition.md) |
 | 2 | Recognition evaluation and model choice | Done | 1 | [stage-2-recognition-eval.md](plans/stage-2-recognition-eval.md) |
 | 3a | Accounts and catalog storage: token accounts, Postgres, item model, CRUD API, seed data | Done | 1 | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
-| 3b | Catalog storage: account deletion and a daily limit | Proposal | 3a | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
+| 3b | Catalog storage: account deletion | Done | 3a | [stage-3-catalog-storage.md](plans/stage-3-catalog-storage.md) |
 | 4 | Hybrid search, knowledge base and duplicate check (LangChain) | Done | 3a | [stage-4-search.md](plans/stage-4-search.md) |
 | 5 | Assistant chat with tools (LangChain agent) | Done | 4 | [stage-5-assistant.md](plans/stage-5-assistant.md) |
 | 6 | Release and demonstration | Done | 1–5 | [stage-6-release.md](plans/stage-6-release.md) |
 
 After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, because search is developed against seed data.
 
-**Current sprint:** it ends on 2026-10-01. The course deliverable needs Stages 1, 3a, 4 and 5 ([course.md](course.md)). Stage 2 was not needed for it. It ran in parallel with 3a and was done on 2026-09-24. Stage 6, the release and the demonstration, was done on 2026-09-28. Stage 3b follows in the next sprint.
+**Current sprint:** it ends on 2026-10-01. The course deliverable needs Stages 1, 3a, 4 and 5 ([course.md](course.md)). Stage 2 was not needed for it. It ran in parallel with 3a and was done on 2026-09-24. Stage 6, the release and the demonstration, was done on 2026-09-28. Stage 3b, account deletion, was done the same day, without the daily limit, which waits in the [backlog](backlog.md#a-daily-limit-per-account).
 
 ## Open decisions
 
 | ID | Question | Decide before | Recommendation |
 |----|----------|---------------|----------------|
-| D3 | What are the privacy and legal terms for server-side storage? The PRD kept all data client-side "to avoid legal issues". | Any deployment beyond the author's machine. None is planned. | Deferred. [debt.md](debt.md) lists what the ADR must cover. |
+| D3 | What are the privacy and legal terms for server-side storage? The PRD kept all data client-side "to avoid legal issues". | Any deployment beyond the author's machine. None is planned. | Deferred. [debt.md](debt.md) lists what the ADR must cover. Since Stage 3b, deletion is answered for the live data, not for backups. |
 
 ## Resolved decisions
 

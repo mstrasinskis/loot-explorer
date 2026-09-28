@@ -6,6 +6,8 @@ This ADR supersedes the [PRD](../prd.md)'s "No user accounts".
 
 *(On 2026-09-27, Stage 3b was narrowed ([Stage 3](../plans/stage-3-catalog-storage.md)): token rotation, the export and import, and the limits of a public service left the plan, and no deployment is planned. Account deletion and a daily limit per account stay. So a lost token is a lost catalog, the operator's `pg_dump` is the only backup, and the answer to a leaked token is to delete the account and start a new one. The passkey recovery left the backlog the same day. The rule below stands: recovery needs a new ADR.)*
 
+*(On 2026-09-28, the daily limit left Stage 3b too, for the backlog. Account deletion stays the one thing 3b adds, and it was done the same day: Settings deletes the account with everything it owns, after a confirmation, and the token stops working at once. There is still no recovery, because the server holds only the token's hash.)*
+
 ## Context
 
 From Stage 3 the catalog lives on the server, so every stored item needs an owner and every request needs an identity.

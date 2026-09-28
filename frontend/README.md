@@ -32,6 +32,7 @@ To call a backend on another origin, copy `.env.example` to `.env` and set `VITE
 
 - The app starts with an account. Its start screen creates one on the backend, or opens one by its token, which is the account's only credential.
 - The item catalog, photos included, lives on the backend, which the app reaches through `/api`. The token and the settings live in `localStorage`.
+- Settings can delete the catalog. The backend removes the account with its items, photos and statistics, and the token stops working at once.
 - Recognition goes through the Saccus backend. The app posts the photo to `/api/recognize` and never contacts OpenRouter itself.
 - The backend records every billed recognition request, including a failed one. Settings shows the totals.
 

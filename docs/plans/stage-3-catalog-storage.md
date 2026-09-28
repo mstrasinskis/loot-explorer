@@ -1,12 +1,12 @@
 # Stage 3 — Accounts and catalog storage on the server
 
-**Status:** 3a Done, 3b Proposal · **Depends on:** Stage 1 · **Decisions:** [ADR-0006](../adr/0006-token-accounts.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0008](../adr/0008-server-catalog.md)
+**Status:** 3a Done, 3b Done · **Depends on:** Stage 1 · **Decisions:** [ADR-0006](../adr/0006-token-accounts.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0008](../adr/0008-server-catalog.md)
 
 ## Goal
 
 Move the catalog to the server, so that search (Stage 4) and the assistant (Stage 5) can use it. Each catalog belongs to an anonymous token account.
 
-There are no users or stored catalogs yet, so nothing is migrated from browsers. The stage has two parts. 3a builds accounts, the storage and the API against seed data. 3b adds account deletion and a daily limit per account.
+There are no users or stored catalogs yet, so nothing is migrated from browsers. The stage has two parts. 3a builds accounts, the storage and the API against seed data. 3b adds account deletion, and documents the backup and the lost token.
 
 ## 3a — Accounts, item model, CRUD API, seed data
 
@@ -16,7 +16,7 @@ There are no users or stored catalogs yet, so nothing is migrated from browsers.
 
 **Out of scope:**
 
-- export and import through the API, token rotation, account deletion and limits (3b)
+- export and import through the API, token rotation, account deletion and limits (3b) *(Since 2026-09-27, 3b keeps only account deletion. The daily limit left it on 2026-09-28.)*
 - the `vector` extension, embeddings and search (Stage 4)
 - offline writes and sync ([ADR-0008](../adr/0008-server-catalog.md))
 - moving browser catalogs to the server. None exist, and the old IndexedDB database stays untouched in browsers.
@@ -251,7 +251,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
 
   Both times are `null` while there are no records.
 - The frontend stops writing the `ai-requests` table, and Settings → AI statistics reads `/api/usage`. Old browser statistics are not migrated.
-- **Why in 3a:** the 3b quotas and spending budget need records on the server, and Stages 4 and 5 add embedding and chat calls to the same table. A catalog used from two devices would otherwise also have two partial statistics.
+- **Why in 3a:** the 3b quotas and spending budget need records on the server, and Stages 4 and 5 add embedding and chat calls to the same table. A catalog used from two devices would otherwise also have two partial statistics. *(No limit uses the records any more: the quotas and the budget left 3b on 2026-09-27, and the daily limit on 2026-09-28.)*
 
 ### 3a.8 Seed data
 
@@ -363,15 +363,80 @@ Done on 2026-09-25, in the commit sequence above.
   - After each write, the photo files matched the records. No request URL and no line of the backend log held a token.
 - **A fresh clone:** its `backend/` passed `uv sync`, `uv run ruff check`, `uv run ruff format --check` and `uv run pytest` without a `.env`.
 
-## 3b — Backup, account deletion, a daily limit
+## 3b — Backup, account deletion
 
 *(Narrowed on 2026-09-27. Until then, 3b was to add export and import through the API with a byte-for-byte round trip, token rotation, a sweep of orphaned photos, and the limits of a public service: account creation per IP address, an invite code, storage quotas per account, a daily spending budget, and 429 for each. The course requires no deployment, and [debt.md](../debt.md) allows none before D3, so all of that served a deployment that this project does not plan. What stays is what the author's own machine needs, and the one limit that the course's optional rate-limiting task asks for.)*
+
+*(Narrowed again on 2026-09-28. The daily limit left the stage: the author decided to run without a limit for now, and the [backlog](../backlog.md#a-daily-limit-per-account) keeps the limit with its design. What stays is account deletion, and the documentation of the backup and of the lost token.)*
+
+*(Detailed on 2026-09-28, in the sections after the bullets. The bullets stay as the record of what was proposed.)*
 
 - **Backup:** `pg_dump` plus a copy of `PHOTO_DIR`, both taken while the backend is stopped, as the backend README has described since 3a. There is no export or import through the API. A dump restores the whole database into a fresh one, accounts included, so the same token opens the restored catalog.
 - **Account deletion:** `DELETE /api/accounts/me` deletes the account with its items, photos, embedding entries and usage records. Settings offers it next to sign-out, behind a confirmation that names the item count. Since 3a removed the clear-items tool, this is the only way to empty a catalog, and it is the answer to "how deletion works" in D3.
 - **Lost tokens:** there is no recovery. A lost token means a lost catalog, and the UI says so when it creates the account ([ADR-0006](../adr/0006-token-accounts.md)). The server stores only the token's hash, so not even the operator can read a token back.
-- **A daily limit:** each account may make a set number of requests that call a model per day: recognition, the embeddings of saved items, the duplicate check and, from Stage 5, the assistant. The usage records of 3a count them, and the number is a setting. A request over the limit returns 429 with an error code of its own, which the frontend explains. This is the course's optional rate limiting ([course.md](../course.md)). The hard cap on spending stays the key itself: its small prepaid balance, as Stage 1 decided. The records cannot cap spending alone: a request that times out after the provider billed it leaves no record, and concurrent requests pass the check together.
+- **A daily limit:** each account may make a set number of requests that call a model per day: recognition, the embeddings of saved items, the duplicate check and, from Stage 5, the assistant. The usage records of 3a count them, and the number is a setting. A request over the limit returns 429 with an error code of its own, which the frontend explains. This is the course's optional rate limiting ([course.md](../course.md)). The hard cap on spending stays the key itself: its small prepaid balance, as Stage 1 decided. The records cannot cap spending alone: a request that times out after the provider billed it leaves no record, and concurrent requests pass the check together. *(Left the stage on 2026-09-28, for the backlog.)*
 - **Privacy (D3):** write the ADR before any deployment beyond the author's machine. The data is pseudonymous rather than anonymous ([ADR-0006](../adr/0006-token-accounts.md)). D3 blocks a deployment in [debt.md](../debt.md), and none is planned.
+
+### Scope
+
+**In scope:** `DELETE /api/accounts/me`, the Settings action that calls it, the tests of both, and the documentation of the backup and of the lost token.
+
+**Out of scope:** the daily limit ([backlog](../backlog.md#a-daily-limit-per-account)), token rotation, export and import, recovery, and anything a deployment would need ([debt.md](../debt.md)).
+
+### 3b.1 Account deletion
+
+- **`DELETE /api/accounts/me`** answers 204. It needs the token like every other route, and the client header first. It deletes the account's row, and the foreign keys delete its items, their embedding entries and its usage records with it, as the 3a schema already cascades. No migration.
+- **The photo files** go after the commit, as an item's photo does: `photos.delete_account_photos()` removes the account's directory under `PHOTO_DIR`, in a thread, and a missing directory is no error. A failed removal after the commit leaves orphaned files and an error without the path, never an account whose token still works.
+- **The token stops working at once,** because every request looks the token's hash up. There is no grace period and no way back.
+- **Tests,** in `tests/test_accounts.py`: an account with an item, its photo, its embedding entry and a usage record is deleted, and only another account's rows and files remain; its token gets 401 at once; an account without photos deletes cleanly; a failed directory removal keeps the files and names no path. The tests that collect every route cover the new one: 401 without a token, 403 without the client header, the security scheme in the contract.
+- **The contract:** `openapi.json` and the frontend's generated types change, without a new error code.
+
+### 3b.2 Settings
+
+- **A "Delete catalog" button** next to sign-out, disabled until the account has loaded, because the confirmation names the item count: "This permanently deletes the catalog with its N items, their photos and the AI statistics. The token stops working at once."
+- **On success** the app goes to the hub and signs out, which clears the token and the cache, so the start screen shows and the next catalog opens at the hub. **On failure** an alert says so, and the page stays.
+- **One spec** in `tests/account-start.spec.ts`: the confirmation shows the item count, the request goes out with the token, the start screen comes back, and the stored token is gone.
+
+### 3b.3 Documentation
+
+- **Backup:** the backend README already describes the dump and the copy of the photos, taken with the backend stopped. It gains what deletion means for it: a dump holds every account, and restoring it brings back an account deleted after the dump, token included. The architecture overview gets a Known limits entry for accounts and backups, and the D3 entry in [debt.md](../debt.md) records how deletion works in backups.
+- **Lost tokens:** there is no recovery. The server stores only the token's hash, so not even the operator can read one back. The README, the architecture overview and, by a dated note, [ADR-0006](../adr/0006-token-accounts.md) say so.
+- **The deletion flow** in the architecture overview's request flows, and in the demo script's Settings step.
+
+### Paid calls
+
+None. The tests mock every model call, and the stage runs no browser check on a real stack: the tests delete on a real Postgres with real files, and the spec covers the Settings flow.
+
+### Commit sequence
+
+Each step is pushed when it is done.
+
+1. Narrow and detail this plan, with the daily limit moved to the backlog.
+2. `DELETE /api/accounts/me`, with its tests, the contract and the backend docs.
+3. The Settings action, with its spec and the frontend docs.
+4. The documentation of deletion, the backup and the lost token.
+5. Mark the stage done: the Outcome, the roadmap and the `AGENTS.md` files.
+
+### Changes from the proposal
+
+- **The daily limit left the stage** on 2026-09-28, by the author's decision to run without a limit for now. The backlog keeps it with its design.
+- **Nothing else changed.** Deletion, the backup and the lost token are as proposed.
+
+### Known limits
+
+- A failed directory removal after the commit leaves an account's photos as orphaned files, as a failed file deletion after an item's commit does. The operator deletes them by hand.
+- A dump taken before a deletion still holds the account, and restoring it brings the account back with a working token. Deleting from backups is the operator's business, and D3's.
+- The deletion has no grace period. The confirmation in Settings is the only safeguard.
+
+### Outcome
+
+Done on 2026-09-28, in the commit sequence above.
+
+- **Deletion:** `DELETE /api/accounts/me` deletes the account's row, the foreign keys take its items, their embedding entries and its usage records, and the photo directory goes after the commit. The three tests in `tests/test_accounts.py` show it on a real Postgres with real files: only another account's rows and files remain, an account without photos deletes cleanly, a failed directory removal keeps the files and names no path, and the token gets 401 at once. The route tests that collect every route cover the token and the client header. The contract and the generated types changed without a new error code.
+- **Settings:** "Delete catalog" next to sign-out, disabled until the account has loaded, with the confirmation that names the item count. On success the app signs out and moves to the hub, and on failure it shows an alert. The new spec in `tests/account-start.spec.ts` shows the confirmation, the request with the token, the start screen and the cleared token.
+- **Documentation:** the deletion flow, the cascade and the Known limits entry for accounts and backups in the architecture overview; the lost token and the backup in the backend README; D3 in [debt.md](../debt.md) and the roadmap; a dated note in ADR-0006; the demo script; and [course.md](../course.md).
+- **Paid calls:** none.
+- **The acceptance criteria:** met. The tests cover the first, the spec the second, and the documents the third.
 
 ## Acceptance criteria
 
@@ -389,6 +454,6 @@ Done on 2026-09-25, in the commit sequence above.
 
 ### 3b
 
-- A deleted account leaves no records or files behind, and its token stops working at once.
-- The day's limit returns 429 once it is reached, and the next day starts a new count. A test shows both.
+- A deleted account leaves no records or files behind, and its token stops working at once. A test shows it.
+- Settings deletes the catalog after a confirmation that names the item count, and the start screen comes back. A spec shows it.
 - The backup and the lost-token behavior are documented.

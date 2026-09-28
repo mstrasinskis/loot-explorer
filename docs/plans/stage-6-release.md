@@ -48,7 +48,7 @@ Deliver a reproducible end-to-end experience: photo upload, review, catalog and 
   4. Assistant: an item question, a listing question, a statistics question and a care question, each with its sources, and a follow-up.
   5. Settings: the usage totals include the recognition and the chat.
   6. Failures on the way: a token that no account has, on the start screen; a file that is not an image; the backend stopped during a chat request, with the retry once it is back.
-- Account deletion is not in the journey: it belongs to Stage 3b, in the next sprint.
+- Account deletion is not in the journey: it belongs to Stage 3b, in the next sprint. *(Stage 3b was done on 2026-09-28, the same day, with a spec and tests of its own.)*
 - **Record:** the Outcome lists what worked, what failed, and each fix or entry.
 
 **Results, 2026-09-27:** the journey ran in the built-in browser at a phone's viewport, on a throwaway stack, for $0.03. Every step worked, and nothing was fixed.
@@ -107,7 +107,7 @@ Each step is pushed when it is done.
 
 ## Changes from the proposal
 
-- **Account deletion left the journey.** It is Stage 3b's, in the next sprint.
+- **Account deletion left the journey.** It is Stage 3b's, in the next sprint. *(Done on 2026-09-28, the same day, with a spec and tests of its own.)*
 - **The review copy is a fresh clone,** not a copy of `frontend/` or `backend/`. The reviewer runs both, and the clone holds no `.env` by construction.
 - **The evals run with the configured models only,** as regression checks. Comparing models was the work of Stages 2 and 5.
 
