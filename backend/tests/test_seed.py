@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app import seed
+from app.catalog.photos import DirectoryPhotoStore
 from app.config import Settings
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.models import ItemEmbedding
@@ -29,7 +30,7 @@ SEED_ITEMS = json.loads((seed.SEED_DIR / "items.json").read_text(encoding="utf-8
 async def load_seed(db_connection: AsyncConnection, settings: Settings) -> str:
     async with joined_session(db_connection) as session, httpx.AsyncClient() as http_client:
         embeddings = OpenRouterEmbeddings(http_client, settings)
-        return await seed.load_seed(session, settings.photo_dir, embeddings)
+        return await seed.load_seed(session, DirectoryPhotoStore(settings.photo_dir), embeddings)
 
 
 async def entry_count(db_connection: AsyncConnection) -> int | None:

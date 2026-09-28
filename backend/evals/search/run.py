@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app import seed
 from app.accounts.service import find_account
+from app.catalog.photos import DirectoryPhotoStore
 from app.config import Settings
 from app.db import create_engine
 from app.errors import ApiError
@@ -219,7 +220,7 @@ async def load_catalog(session: AsyncSession, embeddings: OpenRouterEmbeddings) 
     item has no embedding, because the request failed."""
     # The photos are saved too, but the eval never reads them.
     with tempfile.TemporaryDirectory() as photo_dir:
-        token = await seed.load_seed(session, Path(photo_dir), embeddings)
+        token = await seed.load_seed(session, DirectoryPhotoStore(Path(photo_dir)), embeddings)
     account = await find_account(session, token)
     if account is None:
         raise RuntimeError("The seed's account is missing.")

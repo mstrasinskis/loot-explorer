@@ -5,6 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Path, Request, Response
 
 from app import models
 from app.catalog import service
+from app.catalog.photos import PhotoStore
 from app.catalog.schemas import Item, ItemInput, ItemListResponse
 from app.config import Settings
 from app.db import SessionDep, SessionmakerDep
@@ -100,8 +101,8 @@ async def delete_item(
 
     A missing item also gets 204.
     """
-    settings: Settings = request.app.state.settings
-    await service.delete_item(session, settings.photo_dir, account.id, id)
+    photos: PhotoStore = request.app.state.photos
+    await service.delete_item(session, photos, account.id, id)
 
 
 @router.put(
@@ -128,8 +129,9 @@ async def save_photo(
     The item's other fields, `lastEditedTime` included, stay as they are.
     """
     settings: Settings = request.app.state.settings
+    photos: PhotoStore = request.app.state.photos
     data, mime_type = await read_image(image, settings.max_upload_bytes, request.state.log_fields)
-    stored = await service.save_photo(session, settings.photo_dir, account.id, id, data, mime_type)
+    stored = await service.save_photo(session, photos, account.id, id, data, mime_type)
     if stored is None:
         raise ApiError("not_found", "No item has this ID.")
     return _item(stored)
@@ -151,8 +153,8 @@ async def read_photo(
     id: ItemId, request: Request, account: CurrentAccount, session: SessionDep
 ) -> Response:
     """An item's photo. An item without a photo gets the same 404 as a missing item."""
-    settings: Settings = request.app.state.settings
-    photo = await service.read_photo(session, settings.photo_dir, account.id, id)
+    photos: PhotoStore = request.app.state.photos
+    photo = await service.read_photo(session, photos, account.id, id)
     if photo is None:
         raise ApiError("not_found", "No item with this ID has a photo.")
     data, mime_type = photo

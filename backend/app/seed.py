@@ -9,12 +9,12 @@ import asyncio
 import json
 import sys
 import uuid
-from pathlib import Path
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts.service import create_account
+from app.catalog.photos import DirectoryPhotoStore, PhotoStore
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item, save_photo
 from app.config import BACKEND_DIR, Settings
@@ -33,7 +33,7 @@ def read_seed_items() -> list[tuple[uuid.UUID, ItemInput]]:
 
 
 async def load_seed(
-    session: AsyncSession, photo_dir: Path, embeddings: OpenRouterEmbeddings
+    session: AsyncSession, photos: PhotoStore, embeddings: OpenRouterEmbeddings
 ) -> str:
     """Create an account, save the seed items and photos into it through the service functions
     of the item API, embed the items as the backfill does, and return the account's token.
@@ -47,7 +47,7 @@ async def load_seed(
         await save_item(session, account.id, item_id, item, embeddings.model)
     for path in sorted((SEED_DIR / "photos").glob("*.jpg")):
         await save_photo(
-            session, photo_dir, account.id, uuid.UUID(path.stem), path.read_bytes(), "image/jpeg"
+            session, photos, account.id, uuid.UUID(path.stem), path.read_bytes(), "image/jpeg"
         )
     try:
         await embed_account(session, embeddings, account.id, EmbedCounts())
@@ -67,7 +67,8 @@ async def main() -> None:
             httpx.AsyncClient() as http_client,
         ):
             embeddings = OpenRouterEmbeddings(http_client, settings)
-            token = await load_seed(session, settings.photo_dir, embeddings)
+            photos = DirectoryPhotoStore(settings.photo_dir)
+            token = await load_seed(session, photos, embeddings)
     finally:
         await engine.dispose()
     print("Created an account with the seed catalog. Its token:", file=sys.stderr)

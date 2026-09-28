@@ -2,8 +2,8 @@ from fastapi import APIRouter, Depends, Request
 
 from app.accounts import service
 from app.accounts.schemas import AccountResponse, CreateAccountResponse
+from app.catalog.photos import PhotoStore
 from app.catalog.service import count_items
-from app.config import Settings
 from app.db import SessionDep
 from app.dependencies import CurrentAccount, require_client_header
 from app.errors import error_responses
@@ -48,5 +48,5 @@ async def delete_account(request: Request, account: CurrentAccount, session: Ses
 
     The token stops working at once. There is no way back.
     """
-    settings: Settings = request.app.state.settings
-    await service.delete_account(session, settings.photo_dir, account.id)
+    photos: PhotoStore = request.app.state.photos
+    await service.delete_account(session, photos, account.id)

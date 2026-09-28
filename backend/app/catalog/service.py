@@ -2,13 +2,12 @@
 
 import uuid
 from datetime import UTC, datetime
-from pathlib import Path
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.catalog import photos
+from app.catalog.photos import PhotoStore, make_thumbnail
 from app.catalog.schemas import ItemFields, ItemInput
 from app.models import Item
 from app.schemas import unix_ms
@@ -80,12 +79,12 @@ async def save_item(
 
 
 async def delete_item(
-    session: AsyncSession, photo_dir: Path, account_id: uuid.UUID, item_id: uuid.UUID
+    session: AsyncSession, photos: PhotoStore, account_id: uuid.UUID, item_id: uuid.UUID
 ) -> None:
     """Delete an item with its photo, and empty the storedIn of the items it held, as
     deleteItemWithPhoto() did.
 
-    A missing item is no error, as in Dexie. The file goes after the commit, so a failed delete
+    A missing item is no error, as in Dexie. The photo goes after the commit, so a failed delete
     keeps it.
     """
     await session.execute(
@@ -100,12 +99,12 @@ async def delete_item(
     )
     await session.commit()
     if photo_file is not None:
-        await photos.delete_photo(photo_dir, account_id, photo_file)
+        await photos.delete(account_id, photo_file)
 
 
 async def save_photo(
     session: AsyncSession,
-    photo_dir: Path,
+    photos: PhotoStore,
     account_id: uuid.UUID,
     item_id: uuid.UUID,
     data: bytes,
@@ -113,29 +112,29 @@ async def save_photo(
 ) -> Item | None:
     """Replace an item's photo and thumbnail, or return None when the item is missing.
 
-    The new file is complete before the row names it, and the old file goes after the commit,
-    so a row never names a missing file. A failed commit deletes the new file instead.
+    The new photo is stored before the row names it, and the old one goes after the commit,
+    so a row never names a missing photo. A failed commit deletes the new photo instead.
     """
-    # The lock keeps a concurrent upload or delete from orphaning a file.
+    # The lock keeps a concurrent upload or delete from orphaning a photo.
     item = await session.get(Item, (account_id, item_id), with_for_update=True)
     if item is None:
         return None
-    thumbnail = await photos.make_thumbnail(data)
+    thumbnail = await make_thumbnail(data)
     old_file = item.photo_file
-    new_file = await photos.write_photo(photo_dir, account_id, data, mime_type)
+    new_file = await photos.write(account_id, data, mime_type)
     item.thumbnail, item.photo_file, item.photo_type = thumbnail, new_file, mime_type
     try:
         await session.commit()
     except Exception:
-        await photos.delete_photo(photo_dir, account_id, new_file)
+        await photos.delete(account_id, new_file)
         raise
     if old_file is not None:
-        await photos.delete_photo(photo_dir, account_id, old_file)
+        await photos.delete(account_id, old_file)
     return item
 
 
 async def read_photo(
-    session: AsyncSession, photo_dir: Path, account_id: uuid.UUID, item_id: uuid.UUID
+    session: AsyncSession, photos: PhotoStore, account_id: uuid.UUID, item_id: uuid.UUID
 ) -> tuple[bytes, str] | None:
     """An item's photo and its MIME type, or None when the item or its photo is missing."""
     result = await session.execute(
@@ -146,4 +145,4 @@ async def read_photo(
     row = result.one_or_none()
     if row is None or row.photo_file is None:
         return None
-    return await photos.read_photo(photo_dir, account_id, row.photo_file), row.photo_type
+    return await photos.read(account_id, row.photo_file), row.photo_type
