@@ -20,6 +20,7 @@ uv run python -m app.seed             # a new account with the seed catalog, emb
 uv run python -m app.search.backfill  # embed the items without a current entry; spends credits
 uv run python -m app.knowledge.ingest # make the knowledge base match knowledge/; spends credits
 uv run alembic revision --autogenerate -m "Add the items table"   # after a model change
+docker build -t saccus-backend .      # the image for Render; development runs on the host
 ```
 
 ## Stack
@@ -30,6 +31,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - httpx for outbound HTTP
 - Pillow for decoding photo uploads and making thumbnails
 - **Database:** Postgres 18 with pgvector, run by Docker Compose from `compose.yaml`. SQLAlchemy 2 async with asyncpg, and Alembic for the migrations.
+- **Image:** `Dockerfile`, `python:3.13-slim` with uv, both pinned by digest, for Render from Stage 7. Development does not use it.
 - **LangChain,** for search from Stage 4 and the assistant from Stage 5: `langchain-core`, `langchain-openrouter` for the chat model, `langchain-postgres` for the knowledge-base store, `langchain-text-splitters` for chunking, and `langchain` for the agent, which brings `langgraph` along as the agent's runtime. `pgvector` gives SQLAlchemy the `Vector` column type.
   - The `openrouter` SDK under `langchain-openrouter` pins pydantic below 2.13, so pydantic stays on 2.12 until the SDK allows a newer one.
 - **Tests:** pytest, with respx mocking httpx. testcontainers starts a throwaway Postgres, and anyio's plugin runs the async tests.
@@ -92,6 +94,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `schemas.py` and `router.py`: `POST /api/assistant/messages`. The route builds the trace and the tool context, runs the agent, then records what the run billed, one row per call, with the request's error code when the request failed, and sums it for the response, in an error body too.
 - `migrations/`: the Alembic migrations. `env.py` takes the URL from `Settings`, or the connection that the tests pass. `alembic.ini` runs Ruff on each new migration.
 - `compose.yaml`: the local database, with the pinned image that the tests start too.
+- `Dockerfile` and `.dockerignore`: the image that Render runs, and the allowlist of what enters its build. It runs as a user of its own, on every interface and `PORT`, and the README says how to check it against a throwaway database.
 - `tests/conftest.py`: the fixtures, including `make_settings`, `client`, `app_settings`, `app`, the app on the test database with those settings, and `api`, a client for it. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
   - `api` is an httpx client for the app on the test database, and `create_account()` and `bearer()` give a test its token. The app's sessions, its background tasks' included, come from `joined_session()`, which a test can use too. A request returns only after its background tasks.
   - `embeddings_route` mocks the embeddings for `api`, whose saves embed each item, with a vector for each text and no usage. A test can mock other answers. Any request that nothing mocks fails.
@@ -143,7 +146,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 ## Rules
 
 - **Configuration:** read settings only through `Settings`. Never read `os.environ` directly.
-- **Local only:** bind the server to `127.0.0.1`. Anyone who reaches the API can create an account and spend the OpenRouter credits, and no stage plans the limits of a public service.
+- **Local only:** bind the server to `127.0.0.1` in development. Anyone who reaches the API can create an account and spend the OpenRouter credits, and no stage plans the limits of a public service. Only the image listens on every interface, behind Render's proxy, and going live waits for what `docs/debt.md` names.
 - **Authentication:** every route except `POST /api/accounts` and the health check depends on `current_account`, through a `CurrentAccount` parameter or in `dependencies`.
   - List `require_client_header` first in the route's `dependencies`, so the client header is checked before the token.
   - `tests/test_accounts.py` collects the routes from the app, and fails for any route that answers without a valid token.

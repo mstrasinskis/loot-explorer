@@ -60,6 +60,26 @@ uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --relo
 
 Bind the server only to `127.0.0.1`. Anyone who can reach it can create an account and spend the OpenRouter credits, and no stage plans the limits of a public service.
 
+## Image
+
+`Dockerfile` builds the image that Render runs ([Stage 7](../docs/plans/stage-7-cloud-deployment.md)). On `python:3.13-slim`, with uv, both pinned by digest, it installs the locked dependencies without the dev group, then copies `app/`, `migrations/`, `alembic.ini`, `knowledge/` and `seed/`. `.dockerignore` is an allowlist, so `.env`, `data/`, the tests and the evals never enter the build. The container runs as a user of its own, listens on every interface and on `PORT`, 10000 by default, and needs `PHOTO_STORE=supabase`, because its disk does not outlive a deploy. Local development does not use it: the server runs on the host, and only the database in Docker.
+
+To check the file, build the image and run it against a throwaway database on a network of its own, apart from Compose and its volume. The password is random, and the store settings are dummies: the check creates an account and uploads nothing.
+
+```bash
+docker build -t saccus-backend .
+docker network create saccus-check
+CHECK_PASSWORD=$(openssl rand -hex 16)
+docker run -d --name saccus-check-db --network saccus-check -e POSTGRES_USER=saccus -e POSTGRES_DB=saccus -e POSTGRES_PASSWORD="$CHECK_PASSWORD" pgvector/pgvector:0.8.6-pg18
+until docker exec saccus-check-db pg_isready -q --host=127.0.0.1 --username=saccus --dbname=saccus; do sleep 1; done
+docker run --rm --network saccus-check -e DATABASE_URL=postgresql+asyncpg://saccus@saccus-check-db:5432/saccus -e POSTGRES_PASSWORD="$CHECK_PASSWORD" saccus-backend alembic upgrade head
+docker run -d --name saccus-check-api --network saccus-check -p 127.0.0.1:18000:10000 -e DATABASE_URL=postgresql+asyncpg://saccus@saccus-check-db:5432/saccus -e POSTGRES_PASSWORD="$CHECK_PASSWORD" -e PHOTO_STORE=supabase -e SUPABASE_URL=https://example.supabase.co -e SUPABASE_SECRET_KEY=check-only saccus-backend
+curl http://127.0.0.1:18000/api/health
+curl -X POST -H 'X-Requested-With: saccus' http://127.0.0.1:18000/api/accounts
+docker stats --no-stream saccus-check-api
+docker rm -f saccus-check-api saccus-check-db && docker network rm saccus-check
+```
+
 ## API
 
 `openapi.json` is the API contract. While the server runs, `http://127.0.0.1:8000/docs` shows it.

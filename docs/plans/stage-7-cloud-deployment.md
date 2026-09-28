@@ -92,7 +92,7 @@ Each step is pushed when it is done.
 
 - **Going live is gated.** The privacy terms (D3) and the abuse and spending limits still block a deployment beyond the author's machine ([debt.md](../debt.md)). The stage prepares; the author decides.
 - **Supabase's Free plan pauses a project** after a week without database activity, and the app then fails until the author restores the project. It also has no automatic backups. The Pro plan removes both limits.
-- **The smallest Render instance has 512 MB.** The image ran in about 200 MB at rest in the local check. If a large photo or the agent needs more, `plan` in `render.yaml` moves it to `1c-2g`.
+- **The smallest Render instance has 512 MB.** In the local check, the container ran in about 115 MB at rest, before any model call, and the image is about 450 MB. If a large photo or the agent needs more, `plan` in `render.yaml` moves it to `1c-2g`.
 - **No Content Security Policy.** Stage 6 named one, with `connect-src` limited to the backend's origin, because the token sits in `localStorage`. Render's static site can set it in `render.yaml`, once the backend's URL is known.
 - **The two URLs are entered by hand,** and a renamed service means updating `CORS_ALLOWED_ORIGINS` and rebuilding the site with the new `VITE_API_BASE_URL`.
 - **One instance.** The backend runs as one container without a disk. A deploy replaces it after the health check, and the sessions in flight end.
