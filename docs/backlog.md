@@ -27,13 +27,13 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 
 ### Keep the assistant's conversation across pages
 
-- **Why:** the chat page keeps the conversation in its state ([Stage 5](plans/stage-5-assistant.md), section 5.5). Opening a cited item's page and coming back starts an empty chat, which the Stage 5 local check of 2026-09-27 ran into.
-- **Where to start:** a store for the conversation, as the inventory keeps its state, and a way to start a new conversation on purpose.
+- **Why:** the chat keeps the conversation in its state ([Stage 5](plans/stage-5-assistant.md), section 5.5). Since 2026-09-28 a cited item opens over the chat and keeps it, but the capture screen, Settings and a reload still start an empty chat, which the Stage 5 local check of 2026-09-27 ran into.
+- **Where to start:** a store for the conversation, and a way to start a new conversation on purpose.
 
-### Two small things from the Stage 6 journey
+### A wrong alert for a file that is not an image
 
-- **Why:** the Stage 6 journey review of 2026-09-27 ([plan](plans/stage-6-release.md), section 6.2) saw two things that a reviewer may notice. After "Add N Items" the catalog opens scrolled far down, at the scroll position of the review, because nothing scrolls to the top on that navigation. And when the picked file is not an image, the alert says that the camera could not provide a photo, though no camera was involved.
-- **Where to start:** a scroll to the top when the capture review navigates to the catalog, in `frontend/src/features/capture/CapturePreview.tsx`, and a second wording in `handleStartCapture` of `frontend/src/pages/InventoryPage.tsx` for a file that cannot be read as an image.
+- **Why:** the Stage 6 journey review of 2026-09-27 ([plan](plans/stage-6-release.md), section 6.2) saw that when the picked file is not an image, the alert says that the camera could not provide a photo, though no camera was involved. The review's other finding, the catalog opening scrolled far down after "Add N Items", went with the item list on 2026-09-28.
+- **Where to start:** a second wording in `handleStartCapture` of `frontend/src/features/capture/CaptureButton.tsx` for a file that cannot be read as an image.
 
 ## Repository hygiene
 

@@ -1,24 +1,12 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import {
-  DEFAULT_HOME_ITEM_VIEW_MODE,
-  resolveHomeItemViewMode,
-  type HomeItemViewMode,
-} from './homeItemViewMode';
-import type { SortCriterion, SortDirection } from './features/home';
 import { DEFAULT_MONEY_CONVERSION_RATE } from './utils/moneyUtils';
 
 interface UserState {
   // The account's only credential. The app shows the start screen while it is null.
   accountToken: string | null;
-  homeItemViewMode: HomeItemViewMode;
-  homeSortCriterion: SortCriterion;
-  homeSortDirection: SortDirection;
   moneyConversionRate: number;
   setAccountToken: (token: string | null) => void;
-  setHomeItemViewMode: (viewMode: HomeItemViewMode) => void;
-  setHomeSortCriterion: (criterion: SortCriterion) => void;
-  setHomeSortDirection: (direction: SortDirection) => void;
   setMoneyConversionRate: (rate: number) => void;
 }
 
@@ -26,21 +14,15 @@ export const useUserStore = create<UserState>()(
   persist(
     (set) => ({
       accountToken: null,
-      homeItemViewMode: DEFAULT_HOME_ITEM_VIEW_MODE,
-      homeSortCriterion: 'purchaseDate',
-      homeSortDirection: 'desc',
       moneyConversionRate: DEFAULT_MONEY_CONVERSION_RATE,
       setAccountToken: (accountToken) => set({ accountToken }),
-      setHomeItemViewMode: (homeItemViewMode) => set({ homeItemViewMode }),
-      setHomeSortCriterion: (homeSortCriterion) => set({ homeSortCriterion }),
-      setHomeSortDirection: (homeSortDirection) => set({ homeSortDirection }),
       setMoneyConversionRate: (moneyConversionRate) => set({ moneyConversionRate }),
     }),
     {
       name: 'user-storage',
-      version: 10,
+      version: 11,
       storage: createJSONStorage(() => localStorage),
-      migrate: (persistedState) => {
+      migrate: (persistedState, version) => {
         const state = {
           ...(persistedState as
             | (Partial<UserState> & {
@@ -49,6 +31,9 @@ export const useUserStore = create<UserState>()(
                 secretKey?: unknown;
                 openRouterApiKey?: unknown;
                 recognitionModel?: unknown;
+                homeItemViewMode?: unknown;
+                homeSortCriterion?: unknown;
+                homeSortDirection?: unknown;
               })
             | undefined),
         };
@@ -58,15 +43,16 @@ export const useUserStore = create<UserState>()(
         // Recognition moved to the backend in v9, so a key saved earlier must leave localStorage.
         delete state.openRouterApiKey;
         delete state.recognitionModel;
-        const rawHomeItemViewMode = (persistedState as { homeItemViewMode?: unknown } | undefined)
-          ?.homeItemViewMode;
+        // The item list left in v11, and with it its view mode and sort.
+        delete state.homeItemViewMode;
+        delete state.homeSortCriterion;
+        delete state.homeSortDirection;
 
         return {
           ...state,
-          // Accounts arrived in v10, so no older state holds a token.
-          accountToken: null,
-          homeItemViewMode: resolveHomeItemViewMode(rawHomeItemViewMode),
-          moneyConversionRate: state?.moneyConversionRate ?? DEFAULT_MONEY_CONVERSION_RATE,
+          // Accounts arrived in v10, so an older state holds no token.
+          accountToken: version >= 10 ? (state.accountToken ?? null) : null,
+          moneyConversionRate: state.moneyConversionRate ?? DEFAULT_MONEY_CONVERSION_RATE,
         };
       },
     },

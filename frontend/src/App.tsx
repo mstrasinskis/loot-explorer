@@ -1,9 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { routes } from './routes';
-import AssistantPage from './pages/AssistantPage';
 import HomePage from './pages/HomePage';
-import InventoryPage from './pages/InventoryPage';
 import ItemPage from './pages/ItemPage';
 import SettingsPage from './pages/SettingsPage';
 import CapturePreview from './features/capture';
@@ -17,11 +15,11 @@ function App() {
         {/* Inside the router, so a link opened before signing in still leads to its page. */}
         <AccountGate>
           <Routes>
-            <Route path={routes.home} element={<HomePage />} />
-            <Route path={routes.assistant} element={<AssistantPage />} />
-            <Route path={routes.inventory} element={<InventoryPage />} />
-            <Route path={routes.inventoryCapture} element={<CapturePreview />} />
-            <Route path={routes.inventoryItem(':id')} element={<ItemPage />} />
+            <Route path={routes.home} element={<HomePage />}>
+              {/* A child of the home route, so the chat stays mounted under the open item. */}
+              <Route path={routes.item(':id')} element={<ItemPage />} />
+            </Route>
+            <Route path={routes.capture} element={<CapturePreview />} />
             <Route path={routes.settings} element={<SettingsPage />} />
           </Routes>
         </AccountGate>

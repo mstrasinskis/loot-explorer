@@ -26,7 +26,7 @@ The course requires neither LangGraph nor a deployment. [ADR-0005](adr/0005-lang
 | Security that fits the domain | Stages 1, 3 and 5 | The server-held key ([ADR-0002](adr/0002-recognition-on-backend.md)), token accounts with per-account scoping ([ADR-0006](adr/0006-token-accounts.md)), read-only tools, prompt-injection rules and the grounding check |
 | LangChain with OpenRouter | Stages 4 and 5 | `ChatOpenRouter` ([ADR-0005](adr/0005-langchain-without-langgraph.md)). Recognition stays a direct `httpx` call. |
 | Error handling and input validation | Stages 1, 4 and 5 | Error mapping, explicit tool errors, call limits, Pydantic, conversation caps |
-| A web UI that shows sources, tool results and progress for long operations | [Stage 5](plans/stage-5-assistant.md), UI | A chat page in the React frontend. It replaces the search bar, which left on 2026-09-27. |
+| A web UI that shows sources, tool results and progress for long operations | [Stage 5](plans/stage-5-assistant.md), UI | The chat, the React frontend's home page. It replaces the search bar, which left on 2026-09-27. |
 
 ### Deviations
 

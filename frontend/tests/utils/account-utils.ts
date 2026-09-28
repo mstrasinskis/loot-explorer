@@ -10,7 +10,7 @@ export const storeAccountToken = async (page: Page, token: string): Promise<void
     // What zustand's persist middleware stores for `useUserStore` in src/store.ts.
     localStorage.setItem(
       'user-storage',
-      JSON.stringify({ state: { accountToken: value }, version: 10 }),
+      JSON.stringify({ state: { accountToken: value }, version: 11 }),
     );
   }, token);
 };

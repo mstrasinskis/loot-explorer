@@ -1,8 +1,17 @@
 export const routes = {
   home: '/',
-  assistant: '/assistant',
-  inventory: '/inventory',
-  inventoryCapture: '/inventory/capture',
-  inventoryItem: (id: string) => `/inventory/item/${id}`,
+  item: (id: string) => `/item/${id}`,
+  capture: '/capture',
   settings: '/settings',
 } as const;
+
+/** What a link to an item carries in `location.state`: the items to page through, in order. */
+export type ItemLocationState = { itemIds: string[] };
+
+export const itemLocationState = (itemIds: string[]): ItemLocationState => ({ itemIds });
+
+/** The item IDs in `location.state`, or none when the item was opened by its URL. */
+export const readItemIds = (state: unknown): string[] => {
+  const itemIds = (state as Partial<ItemLocationState> | null | undefined)?.itemIds;
+  return Array.isArray(itemIds) && itemIds.every((id) => typeof id === 'string') ? itemIds : [];
+};

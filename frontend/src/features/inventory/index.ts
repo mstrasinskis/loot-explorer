@@ -1,4 +1,5 @@
 export { default } from './ItemDetail';
+export { default as ItemDialog } from './ItemDialog';
 export { default as ItemAvatar } from './ItemAvatar';
 export { default as ItemCategoryChip } from './ItemCategoryChip';
 export { default as ColorSwatch } from './ColorSwatch';

@@ -1,47 +1,15 @@
-import { Link } from 'react-router-dom';
-import { MessageSquare, Package } from 'lucide-react';
+import { Outlet } from 'react-router-dom';
 import AppHeader from '../components/app/AppHeader';
-import { routes } from '../routes';
+import AssistantChat from '../features/assistant';
+import { CaptureButton } from '../features/capture';
 
-const SECTIONS = [
-  {
-    to: routes.inventory,
-    icon: Package,
-    label: 'Inventory',
-    description: 'Track and manage your physical belongings',
-    testId: 'home-nav-inventory',
-  },
-  {
-    to: routes.assistant,
-    icon: MessageSquare,
-    label: 'Assistant',
-    description: 'Ask about your belongings and how to care for them',
-    testId: 'home-nav-assistant',
-  },
-] as const;
-
+/** The home page: the assistant chat, with the item dialog over it while an item is open. */
 export default function HomePage() {
   return (
     <div className="theme-page min-h-screen">
       <AppHeader />
-      <main className="mx-auto max-w-6xl px-4 py-12 md:px-8">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {SECTIONS.map(({ to, icon: Icon, label, description, testId }) => (
-            <Link
-              key={to}
-              to={to}
-              data-test-id={testId}
-              className="group flex flex-col gap-3 rounded-2xl border border-border bg-card p-6 transition-colors hover:bg-accent hover:border-accent-foreground/20"
-            >
-              <Icon className="h-8 w-8 text-primary" aria-hidden="true" />
-              <div>
-                <p className="theme-heading text-lg font-bold">{label}</p>
-                <p className="theme-subtle-text mt-0.5 text-sm">{description}</p>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </main>
+      <AssistantChat addItemButton={<CaptureButton />} />
+      <Outlet />
     </div>
   );
 }

@@ -15,8 +15,13 @@ const toMessages = (turns: Turn[]): ChatMessage[] =>
       : { role: 'assistant', content: turn.answer.reply },
   );
 
-/** The chat. The conversation lives here, and a reload starts a new one. */
-const AssistantChat: React.FC = () => {
+type AssistantChatProps = {
+  /** The button that starts a capture, at the start of the message row. */
+  addItemButton?: React.ReactNode;
+};
+
+/** The chat, the home page. The conversation lives here, and a reload starts a new one. */
+const AssistantChat: React.FC<AssistantChatProps> = ({ addItemButton }) => {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
   const nextId = useRef(0);
@@ -109,6 +114,7 @@ const AssistantChat: React.FC = () => {
         <div ref={endRef} />
       </div>
       <form onSubmit={handleSubmit} className="flex items-end gap-2">
+        {addItemButton}
         <Textarea
           data-test-id="assistant-input"
           value={draft}
