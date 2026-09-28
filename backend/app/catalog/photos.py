@@ -154,8 +154,9 @@ class SupabasePhotoStore:
     """The photos as objects in a private bucket of Supabase Storage, through its REST API on
     the app's HTTP client, for the cloud.
 
-    The key goes in the `apikey` header and as the bearer token, as Supabase's own client sends
-    it. An error status raises `PhotoStoreError`.
+    The key goes in the `apikey` header, and as the bearer token, as supabase-js sends it.
+    Supabase takes a secret key as the bearer token only when it equals the `apikey` header.
+    An error status raises `PhotoStoreError`.
     """
 
     def __init__(self, client: httpx.AsyncClient, url: str, secret_key: str, bucket: str) -> None:
