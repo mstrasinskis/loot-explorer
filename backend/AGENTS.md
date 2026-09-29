@@ -52,8 +52,8 @@ docker build -t saccus-backend .      # the image for Render; development runs o
 - `app/models.py`: the ORM models, one per table. `migrations/env.py` imports it, so Alembic sees them all. From Stage 4, `ItemEmbedding` and `KnowledgeChunk` hold embeddings in `vector` columns of `EMBEDDING_DIMENSION`.
 - `app/accounts/`: token accounts, from Stage 3a.
   - `tokens.py`: making and hashing tokens, and `RedactTokens`, the log filter that `create_app()` adds to the app's and uvicorn's handlers
-  - `service.py`: `create_account()`, `find_account()` and `delete_account()`, which deletes the account's photos after the commit
-  - `schemas.py` and `router.py`: `POST /api/accounts`, and `GET` and `DELETE` on `/api/accounts/me`
+  - `service.py`: `create_account()`, `find_account()` and `delete_account()`, which deletes the account's photos after the commit, and `signup_password_matches()`, which compares the sign-up password in constant time
+  - `schemas.py` and `router.py`: `POST /api/accounts`, which asks for the sign-up password when `SIGNUP_PASSWORD` is set, and `GET` and `DELETE` on `/api/accounts/me`. `schemas.py` holds the password's length bounds, which `Settings` checks too.
 - `app/recognition/`: photo recognition.
   - `constants.py`: the enums, their defaults and the text limits
   - `prompt.py` and `output_schema.py`: the prompt and the JSON schema that the model gets
@@ -103,6 +103,7 @@ docker build -t saccus-backend .      # the image for Render; development runs o
 - `tests/test_recognize.py`: `POST /api/recognize` against a mocked OpenRouter: the upload checks, the request it sends, what it makes of the model output, every error code, the response encoding and the request log.
 - `tests/test_recognition_validation.py`: `parse_recognition_response()`: what it repairs, what makes an item bad, and the responses it rejects.
 - `tests/test_accounts.py`: creating and deleting an account, the token check on every route, no transaction open during a model call, and the log filter.
+- `tests/test_signup_password.py`: creating an account on a server with a sign-up password: the requests it refuses, the one it accepts, the bodies it rejects, and the password kept out of the logs. Its `app_settings` sets the password.
 - `tests/test_items.py`: the item routes, with validation and isolation between accounts.
 - `tests/test_photos.py`: the photo routes, with the files on disk, the upload checks, and failed writes and commits.
 - `tests/test_supabase_photos.py`: the photo routes and the account deletion on the Supabase store, against a fake of the Storage API: what the store sends, the paged deletion of an account's objects, and its failures. Its `app_settings` puts `app` on that store.
@@ -146,7 +147,7 @@ docker build -t saccus-backend .      # the image for Render; development runs o
 ## Rules
 
 - **Configuration:** read settings only through `Settings`. Never read `os.environ` directly.
-- **Local only:** bind the server to `127.0.0.1` in development. Anyone who reaches the API can create an account and spend the OpenRouter credits, and no stage plans the limits of a public service. Only the image listens on every interface, behind Render's proxy, and going live waits for what `docs/debt.md` names.
+- **Local only:** bind the server to `127.0.0.1` in development. Anyone who reaches the API can create an account, unless `SIGNUP_PASSWORD` is set, and spend the OpenRouter credits, and no stage plans the limits of a public service. Only the image listens on every interface, behind Render's proxy, and going live waits for what `docs/debt.md` names.
 - **Authentication:** every route except `POST /api/accounts` and the health check depends on `current_account`, through a `CurrentAccount` parameter or in `dependencies`.
   - List `require_client_header` first in the route's `dependencies`, so the client header is checked before the token.
   - `tests/test_accounts.py` collects the routes from the app, and fails for any route that answers without a valid token.
@@ -158,7 +159,7 @@ docker build -t saccus-backend .      # the image for Render; development runs o
 - **API contract:** after changing a route or an API model, run `uv run python -m app.openapi_export` and commit `openapi.json` with the change. `tests/test_openapi.py` fails while the file is stale. Then run `npm run api:types` in `../frontend/`, and commit the regenerated types in the same change.
 - **Request bodies:** a JSON body's model extends `StrictApiModel`, and so does every model nested in it, because strictness does not reach nested models. Text that the database stores uses `StorableText`, because Postgres cannot store NUL characters or unpaired surrogates.
 - **Errors:** raise `ApiError` with a code from `ErrorCode` in `app/errors.py`, so the response has the `{error: {code, message, details}, usage}` shape. A new code needs its status in `ERROR_STATUS`. A route lists every code it returns in `error_responses()`. A failed validation returns 400 `invalid_request`, never FastAPI's 422, with a `FieldError` per problem in `details`, whose `code` is the failed rule's: Pydantic's error type, or the type of a `PydanticCustomError`. A validator of our own therefore raises `PydanticCustomError` with a code of its own, never `ValueError`, whose problems would all share `value_error`. `message` is for developers and must hold no secret: redact anything that comes from upstream.
-- **Logging:** add fields to the request log line through `request.state.log_fields`. Never log the API key, the `Authorization` header, an account token or ID, image bytes or base64 data, or the model output. Log the output's length instead. The token filter is the second line of defense, not a reason to log a token.
+- **Logging:** add fields to the request log line through `request.state.log_fields`. Never log the API key, the sign-up password, the `Authorization` header, an account token or ID, image bytes or base64 data, or the model output. Log the output's length instead. The token filter is the second line of defense, not a reason to log a token.
   - A photo's path holds the account ID, and the server logs the message of an unhandled exception. Photo operations therefore go through the stores in `app/catalog/photos.py`, which raise their errors without the path: `PhotoStoreError` names the status and the operation, never the path or the response body.
 - **Database:**
   - Tests run against a real Postgres container, never SQLite. A test that needs the database is async, with `pytest.mark.anyio`, and creates its accounts through the API with `create_account()`.

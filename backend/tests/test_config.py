@@ -36,6 +36,7 @@ def test_defaults() -> None:
     assert settings.supabase_url is None
     assert settings.supabase_secret_key is None
     assert settings.supabase_storage_bucket == "loot"
+    assert settings.signup_password is None
 
 
 def test_cors_origins_are_comma_separated(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -146,6 +147,42 @@ def test_supabase_secret_key_is_kept_secret(make_settings: Callable[..., Setting
     assert "dummy-value" not in repr(settings)
     assert settings.supabase_secret_key is not None
     assert settings.supabase_secret_key.get_secret_value() == "dummy-value"
+
+
+def test_signup_password_is_kept_secret(make_settings: Callable[..., Settings]) -> None:
+    settings = make_settings(signup_password="dummy-signup-password")
+
+    assert "dummy-signup-password" not in repr(settings)
+    assert settings.signup_password is not None
+    assert settings.signup_password.get_secret_value() == "dummy-signup-password"
+
+
+@pytest.mark.parametrize(
+    ("password", "problem"),
+    [
+        ("x" * 15, "must be 16 to 128 characters"),
+        ("x" * 129, "must be 16 to 128 characters"),
+        ("xxxxxxxxxxxxxxxx ", "must not start or end with whitespace"),
+        ("\txxxxxxxxxxxxxxxx", "must not start or end with whitespace"),
+        # An environment variable holds bytes that are not UTF-8 as surrogates.
+        ("xxxxxxxxxxxxxxxx\udcff", "must be UTF-8 text"),
+    ],
+)
+def test_signup_password_is_checked_without_echoing_it(
+    make_settings: Callable[..., Settings], password: str, problem: str
+) -> None:
+    with pytest.raises(ValidationError, match=problem) as error:
+        make_settings(signup_password=password)
+
+    assert "xxxxxxxxxxxxxxx" not in str(error.value)
+
+
+def test_signup_password_of_the_bounds_is_accepted(make_settings: Callable[..., Settings]) -> None:
+    for password in ("x" * 16, "x" * 128, "a sign-up pass phrase"):
+        settings = make_settings(signup_password=password)
+
+        assert settings.signup_password is not None
+        assert settings.signup_password.get_secret_value() == password
 
 
 def test_supabase_url_loses_its_trailing_slash(make_settings: Callable[..., Settings]) -> None:

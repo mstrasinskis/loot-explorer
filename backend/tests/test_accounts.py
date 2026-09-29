@@ -134,6 +134,15 @@ async def test_new_account_gets_a_token_that_the_database_holds_only_as_a_hash(
     assert stored == hashlib.sha256(body["token"].encode()).digest()
 
 
+async def test_open_sign_up_ignores_a_sign_up_password(api: httpx.AsyncClient) -> None:
+    # A server without SIGNUP_PASSWORD, as on the author's machine. tests/test_signup_password.py
+    # has one.
+    response = await api.post("/api/accounts", json={"signupPassword": "any-signup-password"})
+
+    assert response.status_code == 201
+    assert is_well_formed(response.json()["token"])
+
+
 async def test_me_returns_the_account_that_the_token_belongs_to(api: httpx.AsyncClient) -> None:
     created = (await api.post("/api/accounts")).json()
     await create_account(api)

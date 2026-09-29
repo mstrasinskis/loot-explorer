@@ -2,7 +2,7 @@
 
 This runbook takes the author from empty Render and Supabase accounts to Saccus in the cloud: the frontend and the backend on Render, the database and the photos in Supabase ([ADR-0013](adr/0013-render-and-supabase.md), [Stage 7](plans/stage-7-cloud-deployment.md)). Local development does not change ([Local development](#local-development)).
 
-**What was checked, and what was not:** the image, the migrations over TLS, the pre-deploy command, the seed in the image and the backup commands ran locally against throwaway Postgres 17 and 18 containers, and the Supabase photo store runs in the tests against a fake of the Storage API. No step has run against a real Render or Supabase account yet. The first run of this runbook is also its test.
+**What was checked, and what was not:** the image, the migrations over TLS, the pre-deploy command, the seed in the image and the backup commands ran locally against throwaway Postgres 17 and 18 containers, and the Supabase photo store runs in the tests against a fake of the Storage API. The sign-up password was checked in the image too, with the built site in a browser. No step has run against a real Render or Supabase account yet. The first run of this runbook is also its test.
 
 ## What runs where
 
@@ -20,9 +20,9 @@ This runbook takes the author from empty Render and Supabase accounts to Saccus 
 
 ## Going live
 
-The Blueprint gives both services public URLs on `onrender.com`. Anyone who finds them can create an account, store photos and spend the OpenRouter key's credits. So, before the first deploy:
+The Blueprint gives both services public URLs on `onrender.com`. Only a request with the [sign-up password](#the-sign-up-password) creates an account there, and everyone with an account can store photos and spend the OpenRouter key's credits. So, before the first deploy:
 
-1. **The gates in [debt.md](debt.md).** Three entries block going live: the [privacy and legal terms (D3)](debt.md#privacy-and-legal-terms-d3), the [abuse and spending limits](debt.md#abuse-and-spending-limits) and the [missing Content Security Policy](debt.md#no-content-security-policy). Resolve each one, or accept it knowingly for a private trial. Until D3 is resolved, the cloud holds synthetic data only, and the URLs are not shared.
+1. **The gates in [debt.md](debt.md).** Two entries block going live: the [privacy and legal terms (D3)](debt.md#privacy-and-legal-terms-d3) and the [missing Content Security Policy](debt.md#no-content-security-policy). Resolve each one, or accept it knowingly for a private trial. Until D3 is resolved, the cloud holds synthetic data only, and the URLs are not shared. The [abuse and spending limits](debt.md#abuse-and-spending-limits) block only a sign-up open to strangers, and the sign-up password keeps it closed.
 2. **A key of its own.** Create an OpenRouter key for the cloud, with a credit limit, so that the cloud's spending is capped and shows apart from local development. The limit is the only cap on spending that the app has.
 3. **The branch.** Render deploys `main`. The author merges Stage 7 into `main` and pushes it. Every later push to `main` deploys too.
 4. **Then, in this order:** [Supabase](#supabase), [Render](#render), and the [checks](#checks).
@@ -58,7 +58,7 @@ The Blueprint gives both services public URLs on `onrender.com`. Anyone who find
 ## Render
 
 1. **The Blueprint.** In the Render dashboard, choose **New**, then **Blueprint**. Connect the GitHub account, and give Render's GitHub app access to the repository. Choose the repository and the branch `main`. Render reads `render.yaml` and lists two services, `saccus-api` and `saccus`.
-2. **The values.** Render asks for the values that `render.yaml` marks `sync: false`. It asks only this once: a variable added to the file later is entered in the dashboard.
+2. **The values.** Render asks for the values that `render.yaml` marks `sync: false`. It asks only this once: a variable added to the file later is entered in the dashboard. Render sets `SIGNUP_PASSWORD` itself, because the file marks it `generateValue`: a random value, whenever the variable does not exist yet, on a later sync too ([the sign-up password](#the-sign-up-password)).
 
    | Variable | Service | Value |
    |----------|---------|-------|
@@ -80,6 +80,22 @@ The Blueprint gives both services public URLs on `onrender.com`. Anyone who find
    - A connection error from Alembic, before the ingestion: `DATABASE_URL` or `POSTGRES_PASSWORD` is wrong, or the Supabase project is paused.
    - `RuntimeError: PHOTO_STORE=supabase needs SUPABASE_URL and SUPABASE_SECRET_KEY.` The server does not start, and the health check fails.
    - A wrong `SUPABASE_URL`, key or bucket shows only when a photo is stored or read. The request fails with 500, and the log has the status that Storage answered, such as `Supabase Storage answered 401 to the upload of a photo.` The message never holds a path or a key.
+   - `1 validation error for Settings`, then `signup_password`, from the pre-deploy command: a value of the author's own is shorter than 16 characters, longer than 128, or starts or ends with whitespace. The message never quotes the value.
+
+### The sign-up password
+
+The cloud creates an account only for a request that carries the sign-up password ([ADR-0014](adr/0014-signup-password.md)). It follows the rules of the OpenRouter key: never in the repository, a log, an issue or a public message.
+
+- **Where it is:** in the Environment of `saccus-api`, as `SIGNUP_PASSWORD`. Render generated it with the Blueprint, a random 256-bit value in base64.
+- **Who gets it:** only people whom the author trusts with the key's credits, such as the course's reviewers, through a private channel. Everyone who has it can create catalogs and spend the credits, and a catalog made with it cannot be told from the author's own.
+- **How it is used:** **Create a new catalog** on the start screen asks for it after the server refuses the first try. The [seed command](#a-seed-catalog-in-the-cloud) needs none.
+- **A value of the author's own,** such as one that is easier to pass on, replaces it in the Environment: 16 to 128 characters, without whitespace at either end, or the backend does not start. Nothing limits the guesses, so a common phrase is weak even at that length. A generated one is out of reach:
+
+  ```bash
+  openssl rand -base64 24
+  ```
+
+- **A new value** stops the sign-ups with the old one from the next deploy on. The accounts made with the old one keep working ([Operations](#operations)).
 
 ## Checks
 
@@ -92,17 +108,24 @@ After the first deploy, in this order. Together they spend about three cents of 
    ```
 
    It prints `{"status":"ok"}`.
-2. **The Data API is closed.** With the project's publishable key, `sb_publishable_…`, from Settings, API Keys, which is meant for browsers and is no secret, this request must answer with an error, never with rows:
+2. **Sign-up is closed.** A request without the sign-up password creates no account:
+
+   ```bash
+   curl -i -X POST -H 'X-Requested-With: saccus' https://saccus-api.onrender.com/api/accounts
+   ```
+
+   It answers `403`, with the code `invalid_signup_password` in its body.
+3. **The Data API is closed.** With the project's publishable key, `sb_publishable_…`, from Settings, API Keys, which is meant for browsers and is no secret, this request must answer with an error, never with rows:
 
    ```bash
    curl -i 'https://<project ref>.supabase.co/rest/v1/accounts?select=id' -H 'apikey: <publishable key>'
    ```
 
-3. **The site.** Open `https://saccus.onrender.com` and choose **Create a new catalog**. The app shows the new token once.
-4. **A photo.** Press **+** and pick `backend/evals/recognition/images/demo-clothing-01.jpg` from the repository. The recognition takes about half a minute and costs about 2.6 cents. Save two items. In Supabase, under Storage, the bucket `loot` now holds one folder, named by the account's ID, with one object per saved item. Ask the assistant **"What is in my catalog?"** and open an item from its card: its photo comes from the bucket, through the backend.
-5. **The knowledge base.** Ask the assistant **"How do I wash my wool sweater?"** The answer has a **Source** line from the library, which shows that the ingestion ran.
-6. **Deletion.** In Settings, delete the catalog. The start screen comes back, and the folder is gone from the bucket.
-7. **The logs.** Open the Logs of `saccus-api`. Each request has one JSON line, with no token, no account ID and no photo ([backend README](../backend/README.md#logs)).
+4. **The site.** Open `https://saccus.onrender.com` and choose **Create a new catalog**. The start screen asks for the sign-up password: enter the one from the Environment of `saccus-api`. The app shows the new token once.
+5. **A photo.** Press **+** and pick `backend/evals/recognition/images/demo-clothing-01.jpg` from the repository. The recognition takes about half a minute and costs about 2.6 cents. Save two items. In Supabase, under Storage, the bucket `loot` now holds one folder, named by the account's ID, with one object per saved item. Ask the assistant **"What is in my catalog?"** and open an item from its card: its photo comes from the bucket, through the backend.
+6. **The knowledge base.** Ask the assistant **"How do I wash my wool sweater?"** The answer has a **Source** line from the library, which shows that the ingestion ran.
+7. **Deletion.** In Settings, delete the catalog. The start screen comes back, and the folder is gone from the bucket.
+8. **The logs.** Open the Logs of `saccus-api`. Each request has one JSON line, with no token, no account ID, no photo and no sign-up password ([backend README](../backend/README.md#logs)). The refusal of step 2 has `"error_code": "invalid_signup_password"`.
 
 ## A seed catalog in the cloud
 
@@ -112,7 +135,7 @@ Optional, for a demonstration with the 56 synthetic items of `backend/seed/`. Op
 python -m app.seed
 ```
 
-It creates an account, uploads the 8 seed photos to the bucket, embeds the items for about $0.0002, and prints the account's token. Choose **I have a token** on the start screen and paste it. Each run creates another account, and deleting the catalog in Settings removes it.
+It creates an account, uploads the 8 seed photos to the bucket, embeds the items for about $0.0002, and prints the account's token. It needs no sign-up password, because it creates the account through the service functions rather than the API. Choose **I have a token** on the start screen and paste it. Each run creates another account, and deleting the catalog in Settings removes it.
 
 ## Operations
 
@@ -124,6 +147,7 @@ It creates an account, uploads the 8 seed photos to the bucket, embeds the items
   - **OpenRouter key:** create a new key, set `OPENROUTER_API_KEY`, deploy, then delete the old key at OpenRouter.
   - **Supabase secret key:** create a new secret key, set `SUPABASE_SECRET_KEY`, deploy, then delete the old key under Settings, API Keys.
   - **Database password:** reset it in Supabase's database settings, set `POSTGRES_PASSWORD`, and deploy. Until the deploy, new connections fail.
+  - **Sign-up password:** set a new `SIGNUP_PASSWORD`, such as one from `openssl rand -base64 24`, and deploy. From then on, only the new one creates accounts. Every account made with the old one keeps working, because the password opens only sign-up.
   - **An account token** cannot be rotated. The answer to a leaked token is to delete the catalog in Settings and start a new one ([ADR-0006](adr/0006-token-accounts.md)).
 - **The Free plan pauses a project** after a week without database activity. The health check never queries the database, so Render's checks do not keep the project awake. While it is paused, every request that needs the database fails, until the author restores the project in Supabase's dashboard. The Pro plan never pauses.
 - **The pooler bounds the connections** to about 15 on the smallest compute. The backend's pool opens at most 15, and a deploy's pre-deploy command a few more for a moment. A second backend instance would need a larger compute.

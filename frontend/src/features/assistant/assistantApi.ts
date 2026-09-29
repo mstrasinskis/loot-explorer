@@ -26,6 +26,7 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   invalid_request: 'The assistant could not take this conversation. Reload to start a new one.',
   unauthorized: UNAVAILABLE_MESSAGE,
   forbidden: UNAVAILABLE_MESSAGE,
+  invalid_signup_password: UNAVAILABLE_MESSAGE,
   not_found: UNAVAILABLE_MESSAGE,
   unsupported_image: UNAVAILABLE_MESSAGE,
   image_too_large: UNAVAILABLE_MESSAGE,

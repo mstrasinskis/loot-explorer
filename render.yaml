@@ -1,8 +1,8 @@
 # The Render Blueprint of the cloud deployment (docs/plans/stage-7-cloud-deployment.md): the
 # backend as a Docker web service in Frankfurt, and the frontend as a static site. Render reads
 # this file when the author creates the Blueprint, and syncs it on each push to main. The values
-# marked `sync: false` are entered in Render's dashboard and never live here. docs/deployment.md
-# is the runbook.
+# marked `sync: false` are entered in Render's dashboard, the one marked `generateValue` Render
+# makes itself, and none lives here. docs/deployment.md is the runbook.
 services:
   - type: web
     name: saccus-api
@@ -48,6 +48,10 @@ services:
       # The static site's origin, such as https://saccus.onrender.com
       - key: CORS_ALLOWED_ORIGINS
         sync: false
+      # The password that creating an account asks for (docs/adr/0014-signup-password.md). Render
+      # generates it once, so sign-up is never open, and the dashboard shows it.
+      - key: SIGNUP_PASSWORD
+        generateValue: true
 
   - type: web
     name: saccus

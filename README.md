@@ -43,7 +43,7 @@ The Vite dev server proxies `/api` to the backend. [backend/README.md](backend/R
 
 ## Deployment
 
-The app can also run in the cloud: the frontend and the backend on Render, the database and the photos in Supabase ([ADR-0013](docs/adr/0013-render-and-supabase.md)). [docs/deployment.md](docs/deployment.md) takes the author from empty accounts to a running app, and names what still gates going live. Local development stays as above.
+The app can also run in the cloud: the frontend and the backend on Render, the database and the photos in Supabase ([ADR-0013](docs/adr/0013-render-and-supabase.md)). [docs/deployment.md](docs/deployment.md) takes the author from empty accounts to a running app, and names what still gates going live. In the cloud, only those who have its sign-up password can create a catalog ([ADR-0014](docs/adr/0014-signup-password.md)). Local development stays as above.
 
 ## Documentation
 

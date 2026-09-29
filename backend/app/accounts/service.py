@@ -1,14 +1,30 @@
 """Creating accounts, finding them by token, and deleting them."""
 
+import hashlib
+import hmac
 import uuid
 from datetime import UTC, datetime
 
+from pydantic import SecretStr
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts.tokens import hash_token, is_well_formed, new_token
 from app.catalog.photos import PhotoStore
 from app.models import Account
+
+
+def signup_password_matches(signup_password: SecretStr | None, given: str | None) -> bool:
+    """Whether `given` lets a request create an account. Without a sign-up password, anyone may."""
+    if signup_password is None:
+        return True
+    if given is None:
+        return False
+    # Digests of equal length, so that the comparison takes as long for any guess.
+    return hmac.compare_digest(
+        hashlib.sha256(given.encode()).digest(),
+        hashlib.sha256(signup_password.get_secret_value().encode()).digest(),
+    )
 
 
 async def create_account(session: AsyncSession) -> tuple[Account, str]:

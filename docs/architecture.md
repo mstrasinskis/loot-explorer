@@ -68,7 +68,7 @@ On the frontend, each feature in `src/features/` has a public `index.ts`, the ca
 ### Every request
 
 - The frontend sends each request through `src/api/client.ts`, which adds the client header `X-Requested-With: saccus` and the stored token as `Authorization: Bearer saccus_…`. Creating an account sends no token, and checking a typed token sends that one instead.
-- The backend checks the client header first, then the token. The health check needs neither, and `POST /api/accounts` needs no token ([ADR-0006](adr/0006-token-accounts.md)).
+- The backend checks the client header first, then the token. The health check needs neither, and `POST /api/accounts` needs no token ([ADR-0006](adr/0006-token-accounts.md)). With `SIGNUP_PASSWORD` set, as in the cloud, `POST /api/accounts` needs the sign-up password in its body instead, which the backend compares in constant time ([ADR-0014](adr/0014-signup-password.md)).
   - Without the header, it answers 403 `forbidden`. A cross-site page cannot add the header without a CORS preflight, and CORS admits only the origins in `CORS_ALLOWED_ORIGINS`.
   - It hashes the token and looks the hash up. Without a known token, it answers 401 `unauthorized`. With one, it commits the lookup, so that no request waits for a model with a transaction open ([ADR-0007](adr/0007-postgres-pgvector.md)).
 - Every query filters by the request's account. The foreign key of an embedding entry includes the account, so an entry cannot point into another account.
@@ -277,6 +277,8 @@ After the run, `item_ids` keeps only the IDs that the trace holds, which a tool 
 | The stored token is unknown, such as after a database reset, or after the account was deleted on another device | 401 `unauthorized` | The start screen, with "Your token was not accepted" and the token in its field |
 | A typed token is unknown | 401 `unauthorized` | "The server doesn't know this token. Check that you entered all of it." |
 | A request lacks the client header, such as a cross-site form | 403 `forbidden` | Nothing: the app always sends it |
+| A new catalog, on a server with a sign-up password | 403 `invalid_signup_password` to the first try, which sends none | The start screen asks for the sign-up password |
+| A wrong sign-up password | 403 `invalid_signup_password` | "This isn't the server's sign-up password. Check it and try again." |
 | A load fails | its status | A line such as "Couldn't load the items.", with a Retry button, after the retries |
 | A save or a delete fails | its status | An alert, such as "Save failed". The screen stays, so the input is not lost. |
 
@@ -475,6 +477,6 @@ These come from the [Stage 4](plans/stage-4-search.md#known-limits) and [Stage 5
 
 [deployment.md](deployment.md#going-live) starts with these gates.
 
-- **Abuse and spending limits:** anyone who reaches the API can create accounts and spend the server's OpenRouter credits, and an assistant request is up to six model calls. No stage plans the limits of a public service. On the author's machine the backend binds to `127.0.0.1`, and in the cloud the credit limit of the cloud's own key is the only cap ([debt.md](debt.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
+- **Abuse and spending limits:** everyone with an account can spend the server's OpenRouter credits, and an assistant request is up to six model calls. On the author's machine the backend binds to `127.0.0.1`. In the cloud, only those who know the sign-up password can create an account, and the credit limit of the cloud's own key is the only cap on spending ([ADR-0014](adr/0014-signup-password.md)). The password is shared: it cannot be revoked per person, and nothing limits the guesses at it. No stage plans the limits of a public service, so they block a sign-up open to people the author does not know ([debt.md](debt.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
 - **Privacy terms (D3):** the server stores catalogs and photos, and the data is pseudonymous, not anonymous. Until the terms are settled, demos use synthetic data only ([debt.md](debt.md#privacy-and-legal-terms-d3)).
 - **The token is the whole account:** anyone who has it can read and delete the catalog. It sits in `localStorage`, so going live needs a strict Content Security Policy, which the Render site does not send yet ([debt.md](debt.md#no-content-security-policy)). There is no token rotation: the answer to a leaked token is to delete the account, which Settings offers since Stage 3b, and start a new one ([ADR-0006](adr/0006-token-accounts.md)).

@@ -8,6 +8,8 @@ This ADR supersedes the [PRD](../prd.md)'s "No user accounts".
 
 *(On 2026-09-28, the daily limit left Stage 3b too, for the backlog. Account deletion stays the one thing 3b adds, and it was done the same day: Settings deletes the account with everything it owns, after a confirmation, and the token stops working at once. There is still no recovery, because the server holds only the token's hash.)*
 
+*(On 2026-09-29, [ADR-0014](0014-signup-password.md) let a server ask for a shared sign-up password before it creates an account, and the cloud asks for one. It is the invite code that the consequences below ask for, shared rather than per person. The account stays a token, with no password of its own.)*
+
 ## Context
 
 From Stage 3 the catalog lives on the server, so every stored item needs an owner and every request needs an identity.

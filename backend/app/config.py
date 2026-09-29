@@ -6,6 +6,7 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy import make_url
 
+from app.accounts.schemas import MAX_SIGNUP_PASSWORD_LENGTH, MIN_SIGNUP_PASSWORD_LENGTH
 from app.llm.model_catalog import (
     CHAT_MODELS,
     DEFAULT_CHAT_MODEL,
@@ -54,6 +55,9 @@ class Settings(BaseSettings):
     supabase_url: str | None = None
     supabase_secret_key: SecretStr | None = None
     supabase_storage_bucket: str = "loot"
+    # The password that POST /api/accounts asks for. Unset, anyone who reaches the API can sign
+    # up, as on the author's machine and in the tests.
+    signup_password: SecretStr | None = None
 
     @field_validator("recognition_model")
     @classmethod
@@ -95,6 +99,27 @@ class Settings(BaseSettings):
     def strip_trailing_slash(cls, value: str | None) -> str | None:
         # The photo store appends its paths to the URL.
         return None if value is None else value.rstrip("/")
+
+    @field_validator("signup_password")
+    @classmethod
+    def check_signup_password(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
+        password = value.get_secret_value()
+        if not MIN_SIGNUP_PASSWORD_LENGTH <= len(password) <= MAX_SIGNUP_PASSWORD_LENGTH:
+            raise ValueError(
+                f"must be {MIN_SIGNUP_PASSWORD_LENGTH} to {MAX_SIGNUP_PASSWORD_LENGTH} characters"
+            )
+        # The frontend trims what the user enters, so such a password would never match.
+        if password != password.strip():
+            raise ValueError("must not start or end with whitespace")
+        try:
+            password.encode()
+        except UnicodeEncodeError:
+            # Bytes of the environment that are not UTF-8, which no request can match. The error's
+            # own message would quote a character of the password.
+            raise ValueError("must be UTF-8 text") from None
+        return value
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod

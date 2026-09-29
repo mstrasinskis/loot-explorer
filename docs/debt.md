@@ -9,7 +9,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 | Entry | Blocks |
 |-------|--------|
 | [Privacy and legal terms (D3)](#privacy-and-legal-terms-d3) | Going live on Render and Supabase, which Stage 7 prepared |
-| [Abuse and spending limits](#abuse-and-spending-limits) | Going live on Render and Supabase, which Stage 7 prepared |
+| [Abuse and spending limits](#abuse-and-spending-limits) | A sign-up open to people the author does not know. The sign-up password keeps it closed. |
 | [No Content Security Policy](#no-content-security-policy) | Going live on Render and Supabase, which Stage 7 prepared |
 | [Provisional embedding model (D4)](#provisional-embedding-model-d4) | Nothing. Revisit it with the chat model (D6). |
 | [Provisional chat model (D6)](#provisional-chat-model-d6) | Nothing. The Stage 5 checks confirmed it on 2026-09-27, and an eval of the answers would settle it. |
@@ -33,16 +33,17 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 
 ## Abuse and spending limits
 
-- **Blocks:** going live. The Render URLs are public, and anyone who finds them can create accounts and spend the key's credits.
+- **Blocks:** a sign-up open to people the author does not know. Until 2026-09-29 it blocked going live, because anyone who found the Render URLs could create accounts and spend the key's credits. Since then, the cloud creates an account only for a request with the sign-up password, which Render generates, and the author gives it only to people they trust with the credits ([ADR-0014](adr/0014-signup-password.md)).
 - **Why:**
-  - Anyone who reaches the API can send photos to recognition, and the server's OpenRouter key pays for each one. From Stage 3a, anyone can also create an account and store items and photos.
+  - Everyone with an account can send photos to recognition, and the server's OpenRouter key pays for each one. They can also store items and photos.
   - The app bounds neither the number of requests nor the spending. The checks on the model output run only after a call is billed.
-- **To resolve:** no stage plans these limits. Stage 7 prepared a deployment without them on 2026-09-28. The daily count of the requests that call a model, per account, left [Stage 3b](plans/stage-3-catalog-storage.md) on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account), and the key's small prepaid balance is the hard cap on spending. Going live for anyone but the author needs at least:
-  - sign-up per IP address, and by invite code outside local development
+  - The sign-up password is shared. It cannot be revoked per person, and nothing limits the guesses at it.
+- **To resolve:** no stage plans these limits. Stage 7 prepared a deployment without them on 2026-09-28. The daily count of the requests that call a model, per account, left [Stage 3b](plans/stage-3-catalog-storage.md) on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account), and the key's small prepaid balance is the hard cap on spending. A sign-up for anyone needs at least:
+  - sign-up per IP address, and an invite code per person instead of the shared password
   - items and photo storage per account. The upload size is already capped.
   - a daily spending budget for the server's OpenRouter key
   - 429 for each exceeded limit
-- **Until then:** on the author's machine, the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)). In the cloud, the credit limit of the cloud's own OpenRouter key caps the spending, and the URLs are not shared ([deployment.md](deployment.md#going-live)).
+- **Until then:** on the author's machine, the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)). In the cloud, the sign-up password closes sign-up, the credit limit of the cloud's own OpenRouter key caps the spending, and the password goes only to people the author trusts with the credits ([deployment.md](deployment.md#the-sign-up-password)).
 
 ## No Content Security Policy
 

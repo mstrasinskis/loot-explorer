@@ -49,6 +49,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `SUPABASE_URL` | none | The Supabase project's URL, such as `https://<project ref>.supabase.co`. `PHOTO_STORE=supabase` does not start without it. |
 | `SUPABASE_SECRET_KEY` | none | The project's secret key, which reaches the bucket past its policies. `PHOTO_STORE=supabase` does not start without it. It follows the rules of the OpenRouter key: never commit, print or log it. |
 | `SUPABASE_STORAGE_BUCKET` | `loot` | The bucket that holds the photos |
+| `SIGNUP_PASSWORD` | none | The password that `POST /api/accounts` asks for, 16 to 128 characters, without whitespace at either end ([ADR-0014](../docs/adr/0014-signup-password.md)). Unset, anyone who reaches the API can create an account. It follows the rules of the OpenRouter key. |
 
 ## Running
 
@@ -58,7 +59,7 @@ uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --relo
 
 `http://127.0.0.1:8000/api/health` returns `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API. In development, the frontend's Vite server proxies `/api` to this address. The app never migrates the database on startup, so run `uv run alembic upgrade head` after pulling new migrations.
 
-Bind the server only to `127.0.0.1`. Anyone who can reach it can create an account and spend the OpenRouter credits, and no stage plans the limits of a public service.
+Bind the server only to `127.0.0.1`. Anyone who can reach it can create an account, unless `SIGNUP_PASSWORD` is set, and spend the OpenRouter credits, and no stage plans the limits of a public service.
 
 ## Image
 
@@ -86,6 +87,7 @@ docker rm -f saccus-check-api saccus-check-db && docker network rm saccus-check
 
 - `GET /api/health` returns `{"status": "ok"}`.
 - `POST /api/accounts` creates an account and returns 201 with `{"token": "saccus_…", "createdAt": …}`. The token is the account's only credential, and no other response holds it. The server stores only its hash, so a lost token cannot be recovered, and neither can its catalog. Times are Unix milliseconds.
+  - With `SIGNUP_PASSWORD` set, the request's body must carry it, as `{"signupPassword": "…"}`. Without it, or with another, the answer is 403 `invalid_signup_password`, and nothing is created. Without the setting, the body can be left out, and a password in it is ignored.
 - `GET /api/accounts/me` returns the account's `createdAt` and `itemCount`.
 - `DELETE /api/accounts/me` returns 204. It deletes the account with its items, photos, embedding entries and usage records, and the token stops working at once: the next request gets 401 `unauthorized`.
 - `GET /api/items` returns `{"items": [...]}`, the account's items ordered by ID. An item's `thumbnail` is a JPEG data URL, or `null` without a photo.

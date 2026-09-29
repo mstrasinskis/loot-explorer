@@ -96,7 +96,7 @@ Each step is pushed when it is done.
 
 ## Known limits
 
-- **Going live is gated.** The privacy terms (D3), the abuse and spending limits and the missing Content Security Policy block going live ([debt.md](../debt.md)). The stage prepares; the author decides.
+- **Going live is gated.** The privacy terms (D3), the abuse and spending limits and the missing Content Security Policy block going live ([debt.md](../debt.md)). The stage prepares; the author decides. *(On 2026-09-29 a shared sign-up password closed the cloud's sign-up, and Render generates it ([ADR-0014](../adr/0014-signup-password.md)). The abuse and spending limits now block only a sign-up open to strangers.)*
 - **Supabase's Free plan pauses a project** after a week without database activity, and the app then fails until the author restores the project. It also has no automatic backups. The Pro plan removes both limits.
 - **The smallest Render instance has 512 MB.** In the local check, the container ran in about 115 MB at rest, before any model call, and the image is about 450 MB. If a large photo or the agent needs more, `plan` in `render.yaml` moves it to `1c-2g`.
 - **No Content Security Policy.** Stage 6 named one, with `connect-src` limited to the backend's origin, because the token sits in `localStorage`. Render's static site can set it in `render.yaml`, once the backend's URL is known. It blocks going live in [debt.md](../debt.md#no-content-security-policy).
