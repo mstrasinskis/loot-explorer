@@ -57,6 +57,24 @@ async def test_database_errors_hold_no_query_parameters(db_connection: AsyncConn
     assert "parameter-value" not in str(caught.value)
 
 
+async def test_every_table_has_row_level_security_and_no_policy(
+    db_connection: AsyncConnection,
+) -> None:
+    # So a migration that creates a table enables it too: without a policy, the roles of
+    # Supabase's Data API get no row even with a grant, and the backend owns the tables.
+    tables = await db_connection.execute(
+        text("select tablename, rowsecurity from pg_tables where schemaname = 'public'")
+    )
+    security = dict(tables.tuples().all())
+    policies = await db_connection.scalar(
+        text("select count(*) from pg_policies where schemaname = 'public'")
+    )
+
+    assert {"accounts", "alembic_version"} <= security.keys()
+    assert [table for table, enabled in security.items() if not enabled] == []
+    assert policies == 0
+
+
 @pytest.mark.filterwarnings("error")
 async def test_migrations_match_the_models(db_connection: AsyncConnection) -> None:
     # Fails when a model changes without a migration. Alembic only warns about a changed

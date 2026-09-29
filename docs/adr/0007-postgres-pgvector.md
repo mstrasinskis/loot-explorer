@@ -23,7 +23,7 @@ pgvector only makes sense if the whole catalog lives in Postgres. A SQLite catal
 - **Only the backend reaches the database:**
   - The browser talks only to our API. It never connects to the database. It never uses a database provider's SDK or APIs either, such as Supabase's `supabase-js`, REST, Realtime, Auth or Storage.
   - A managed provider is used as plain Postgres through `DATABASE_URL`.
-  - Authorization stays in the backend ([ADR-0006](0006-token-accounts.md)), so the design needs no row-level security.
+  - Authorization stays in the backend ([ADR-0006](0006-token-accounts.md)), so the design needs no row-level security. *(From 2026-09-30, every table has row-level security enabled with no policy, as a second lock against Supabase's Data API in the cloud ([ADR-0013](0013-render-and-supabase.md)). It authorizes nothing: the backend owns the tables and bypasses it.)*
 - **Data access:**
   - The backend uses async SQLAlchemy 2.x with the asyncpg driver, and Alembic migrations.
   - `langchain-postgres` builds on the same `AsyncEngine`, so the catalog and search share one connection pool.

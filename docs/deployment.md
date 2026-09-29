@@ -43,7 +43,7 @@ The Blueprint gives both services public URLs on `onrender.com`. Only a request 
    select defaclobjtype, defaclacl from pg_default_acl where defaclnamespace = 'public'::regnamespace;
    ```
 
-   The rows of `r`, the tables, and `S`, the sequences, must name only `postgres` and `service_role`. The row of `f`, the functions, may still name `anon` and `authenticated`. That grants nothing new, because every role may call a function by default.
+   The rows of `r`, the tables, and `S`, the sequences, must name only `postgres` and `service_role`. The row of `f`, the functions, may still name `anon` and `authenticated`. That grants nothing new, because every role may call a function by default. The migrations add a second lock: every table has row-level security, with no policy, so a grant alone shows these roles no row.
 4. **The `vector` extension:** do nothing, and do not enable it under Database, Extensions. The first migration creates it in the `public` schema, where the [restore](#backups) expects it, and the dashboard would put it in the `extensions` schema instead. If it is there already, drop it in the SQL editor before the first deploy, with `drop extension vector;`.
 5. **The database URL.** Press **Connect** at the top of the dashboard, and choose the **Session pooler**, on port 5432. The direct connection is IPv6 only, and Render has no outbound IPv6. The connection string that Supabase shows holds a password placeholder; take only its host from it. `DATABASE_URL` is then:
 

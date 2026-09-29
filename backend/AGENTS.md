@@ -166,6 +166,7 @@ docker build -t loot-explorer-backend .      # the image for Render; development
   - Tests run against a real Postgres container, never SQLite. A test that needs the database is async, with `pytest.mark.anyio`, and creates its accounts through the API with `create_account()`.
   - A test that writes through the knowledge-base store uses `knowledge_engine`, because the store commits outside the test's transaction.
   - A model change needs a migration in the same commit. Review what `--autogenerate` writes. `tests/test_db.py` runs `alembic check`, which fails while a model has no migration.
+  - Every table in `public` has row-level security enabled, with no policy ([ADR-0013](../docs/adr/0013-render-and-supabase.md)). The backend owns the tables, so it reads and writes past it, while the roles of Supabase's Data API get no row even with a grant. A migration that creates a table enables it there, as `--autogenerate` does not, and `tests/test_db.py` fails for a table without it.
   - Alembic cannot autogenerate a change to a generated column's expression, and only warns about one. `tests/test_db.py` turns the warning into a failure. A model with such a column writes the expression as Postgres prints it back, casts included, because the check compares the two texts.
   - Async sessions cannot lazy-load. Load what a query needs explicitly.
   - No transaction stays open during a model call, because it keeps a pooled connection busy for the whole call ([ADR-0007](../docs/adr/0007-postgres-pgvector.md)). A query before a model call needs a commit after it.
