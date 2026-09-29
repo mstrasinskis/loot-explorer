@@ -5,6 +5,7 @@
 !app
 !knowledge
 !migrations
+!predeploy.sh
 !pyproject.toml
 !seed
 !uv.lock

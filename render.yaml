@@ -16,7 +16,8 @@ services:
     healthCheckPath: /api/health
     # After each build, before the new version takes traffic: the migrations, then the knowledge
     # base made to match the library in the image. A failure keeps the old version running.
-    preDeployCommand: alembic upgrade head && python -m app.knowledge.ingest
+    # Render runs this command without a shell, so the script in the image chains the two.
+    preDeployCommand: ./predeploy.sh
     autoDeployTrigger: off
     buildFilter:
       paths:

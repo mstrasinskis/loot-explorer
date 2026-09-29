@@ -24,6 +24,7 @@ COPY app/ app/
 COPY migrations/ migrations/
 COPY knowledge/ knowledge/
 COPY seed/ seed/
+COPY predeploy.sh ./
 RUN python -m compileall -q app migrations
 
 # The server runs as a user of its own, who owns nothing in the image but a home. Render's shell

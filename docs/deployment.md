@@ -15,7 +15,7 @@ This runbook takes the author from empty Render and Supabase accounts to Loot Ex
 | Models | OpenRouter, called only by the backend | Per call, on the cloud's own key |
 
 - `render.yaml` at the repository root describes the two Render services, both built from `main`. A push deploys neither, because `autoDeployTrigger` is `off`: the author deploys each service by hand ([Operations](#operations)). Only a push that changes `render.yaml` can deploy by itself, when the Blueprint's sync redeploys the services whose settings changed.
-- Before each deploy, the backend runs `alembic upgrade head` and `python -m app.knowledge.ingest`, so the database is migrated and the knowledge base matches the library in the image. A failure keeps the old version running.
+- Before each deploy, the backend runs `backend/predeploy.sh`: `alembic upgrade head`, then `python -m app.knowledge.ingest`, so the database is migrated and the knowledge base matches the library in the image. A failure keeps the old version running.
 - The browser talks only to the backend. It never sees Supabase, the bucket or a key ([ADR-0007](adr/0007-postgres-pgvector.md)).
 
 ## Going live
