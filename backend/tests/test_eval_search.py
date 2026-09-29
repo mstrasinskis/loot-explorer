@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app import seed
 from app.accounts.service import find_account
+from app.accounts.tokens import REDACTED_TOKEN, redact_tokens
 from app.config import Settings
 from app.errors import ApiError
 from app.knowledge.chunking import CHUNK_SETTING, LIBRARY_DIR, chunk_library
@@ -955,8 +956,10 @@ def test_a_run_goes_through_every_phase_and_writes_the_results(
         assert heading in summary
     # Neither the key, nor the seed account's token, nor the database's password
     output = capsys.readouterr()
-    for secret in (TEST_API_KEY, "saccus_", password):
-        assert secret not in output.out + output.err
+    text = output.out + output.err
+    for secret in (TEST_API_KEY, REDACTED_TOKEN, password):
+        assert secret not in text
+    assert redact_tokens(text) == text
 
 
 def test_the_commands_need_the_key(tmp_path: Path, make_settings: Callable[..., Settings]) -> None:

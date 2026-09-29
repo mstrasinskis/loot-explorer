@@ -1,8 +1,8 @@
 # Roadmap
 
-Saccus is a personal inventory. It recognizes belongings in photos, lets the user review and save them, and will later add natural-language search and AI-assisted recommendations. The app started as a browser-only SPA. This roadmap moves AI calls, and later the catalog, to a Python FastAPI backend in the same repository.
+Loot Explorer is a personal inventory. It recognizes belongings in photos, lets the user review and save them, and will later add natural-language search and AI-assisted recommendations. The app started as a browser-only SPA. This roadmap moves AI calls, and later the catalog, to a Python FastAPI backend in the same repository.
 
-Saccus is also the author's course project. [course.md](course.md) lists the course requirements and where the plan covers them.
+Loot Explorer is also the author's course project. [course.md](course.md) lists the course requirements and where the plan covers them.
 
 This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split into this roadmap, the [stage plans](plans/), the [ADRs](adr/) and the [backlog](backlog.md) on 2026-09-23. Stage numbers changed in the split. Recognition evaluation is now Stage 2, so the draft's Stages 2–5 are now Stages 3–6. The draft's LangGraph workflow became a LangChain agent ([ADR-0005](adr/0005-langchain-without-langgraph.md)).
 

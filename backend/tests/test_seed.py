@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app import seed
+from app.accounts.tokens import REDACTED_TOKEN, redact_tokens
 from app.catalog.photos import DirectoryPhotoStore
 from app.config import Settings
 from app.llm.embeddings import OpenRouterEmbeddings
@@ -48,8 +49,9 @@ async def test_seed_loads_into_a_new_account(
     with caplog.at_level(logging.DEBUG):
         token = await load_seed(db_connection, make_settings())
 
-    # Not even redacted, because the log filter would leave the prefix.
-    assert "saccus_" not in caplog.text
+    # Not even redacted.
+    assert redact_tokens(caplog.text) == caplog.text
+    assert REDACTED_TOKEN not in caplog.text
     items = await list_items(api, token)
     # The server adds the times and the thumbnail.
     assert [

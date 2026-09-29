@@ -767,7 +767,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Must be `saccus`. Requests without it get 403. */
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
                 "x-requested-with"?: string | null;
             };
             path?: never;
@@ -812,7 +812,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Must be `saccus`. Requests without it get 403. */
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
                 "x-requested-with"?: string | null;
             };
             path?: never;
@@ -853,7 +853,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Must be `saccus`. Requests without it get 403. */
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
                 "x-requested-with"?: string | null;
             };
             path?: never;
@@ -892,7 +892,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Must be `saccus`. Requests without it get 403. */
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
                 "x-requested-with"?: string | null;
             };
             path?: never;
@@ -993,7 +993,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Must be `saccus`. Requests without it get 403. */
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
                 "x-requested-with"?: string | null;
             };
             path?: never;
@@ -1034,7 +1034,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Must be `saccus`. Requests without it get 403. */
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
                 "x-requested-with"?: string | null;
             };
             path?: never;
@@ -1115,7 +1115,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Must be `saccus`. Requests without it get 403. */
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
                 "x-requested-with"?: string | null;
             };
             path: {
@@ -1177,7 +1177,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Must be `saccus`. Requests without it get 403. */
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
                 "x-requested-with"?: string | null;
             };
             path: {
@@ -1243,7 +1243,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Must be `saccus`. Requests without it get 403. */
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
                 "x-requested-with"?: string | null;
             };
             path: {
@@ -1294,7 +1294,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Must be `saccus`. Requests without it get 403. */
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
                 "x-requested-with"?: string | null;
             };
             path: {
@@ -1356,7 +1356,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Must be `saccus`. Requests without it get 403. */
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
                 "x-requested-with"?: string | null;
             };
             path: {
@@ -1440,7 +1440,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Must be `saccus`. Requests without it get 403. */
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
                 "x-requested-with"?: string | null;
             };
             path?: never;
@@ -1548,7 +1548,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Must be `saccus`. Requests without it get 403. */
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
                 "x-requested-with"?: string | null;
             };
             path?: never;

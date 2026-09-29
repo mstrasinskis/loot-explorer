@@ -46,7 +46,7 @@ export const CapturePreviewEmptyCaptureView: React.FC<CapturePreviewEmptyCapture
       <div className="space-y-2">
         <h2 className="theme-heading text-2xl font-bold tracking-tight">Capture Belongings</h2>
         <p className="theme-muted-text mx-auto max-w-xs">
-          Take a photo to let Saccus AI identify and organize your items.
+          Take a photo to let Loot Explorer AI identify and organize your items.
         </p>
       </div>
       <Button onClick={onOpenCamera} variant="default" size="lg">

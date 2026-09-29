@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how Saccus works as of Stage 7, which prepared the cloud deployment: its components, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the error scenarios, the evaluation and the known limits. It is also the overview that the course review needs ([course.md](course.md#assessment)). [demo.md](demo.md) shows the system from the outside, step by step, and [deployment.md](deployment.md) runs it in the cloud.
+This document describes how Loot Explorer works as of Stage 7, which prepared the cloud deployment: its components, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the error scenarios, the evaluation and the known limits. It is also the overview that the course review needs ([course.md](course.md#assessment)). [demo.md](demo.md) shows the system from the outside, step by step, and [deployment.md](deployment.md) runs it in the cloud.
 
 The [ADRs](adr/) record why the system is built this way, and the [stage plans](plans/) hold the details. [frontend/AGENTS.md](../frontend/AGENTS.md) and [backend/AGENTS.md](../backend/AGENTS.md) map the code file by file.
 
@@ -67,7 +67,7 @@ On the frontend, each feature in `src/features/` has a public `index.ts`, the ca
 
 ### Every request
 
-- The frontend sends each request through `src/api/client.ts`, which adds the client header `X-Requested-With: saccus` and the stored token as `Authorization: Bearer saccus_…`. Creating an account sends no token, and checking a typed token sends that one instead.
+- The frontend sends each request through `src/api/client.ts`, which adds the client header `X-Requested-With: loot-explorer` and the stored token as `Authorization: Bearer loot_…`. Creating an account sends no token, and checking a typed token sends that one instead.
 - The backend checks the client header first, then the token. The health check needs neither, and `POST /api/accounts` needs no token ([ADR-0006](adr/0006-token-accounts.md)). With `SIGNUP_PASSWORD` set, as in the cloud, `POST /api/accounts` needs the sign-up password in its body instead, which the backend compares in constant time ([ADR-0014](adr/0014-signup-password.md)).
   - Without the header, it answers 403 `forbidden`. A cross-site page cannot add the header without a CORS preflight, and CORS admits only the origins in `CORS_ALLOWED_ORIGINS`.
   - It hashes the token and looks the hash up. Without a known token, it answers 401 `unauthorized`. With one, it commits the lookup, so that no request waits for a model with a transaction open ([ADR-0007](adr/0007-postgres-pgvector.md)).
@@ -273,7 +273,7 @@ After the run, `item_ids` keeps only the IDs that the trace holds, which a tool 
 
 | Scenario | Backend | The user sees |
 |----------|---------|---------------|
-| The server is down or unreachable | — | "Can't reach the Saccus server. Check your connection and try again." |
+| The server is down or unreachable | — | "Can't reach the Loot Explorer server. Check your connection and try again." |
 | The stored token is unknown, such as after a database reset, or after the account was deleted on another device | 401 `unauthorized` | The start screen, with "Your token was not accepted" and the token in its field |
 | A typed token is unknown | 401 `unauthorized` | "The server doesn't know this token. Check that you entered all of it." |
 | A request lacks the client header, such as a cross-site form | 403 `forbidden` | Nothing: the app always sends it |

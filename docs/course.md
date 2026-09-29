@@ -1,6 +1,6 @@
 # Course deliverables
 
-Saccus is also the author's course project. The current sprint's lab is its first deliverable. The next sprint improves it, and it then becomes the final course project. This file restates the course requirements in our own words, maps them to the plan and records deliberate deviations.
+Loot Explorer is also the author's course project. The current sprint's lab is its first deliverable. The next sprint improves it, and it then becomes the final course project. This file restates the course requirements in our own words, maps them to the plan and records deliberate deviations.
 
 Update it when a sprint's requirements arrive or change.
 

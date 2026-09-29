@@ -1,6 +1,6 @@
-# Saccus
+# Loot Explorer
 
-Saccus is a personal inventory. You photograph your belongings, AI recognizes them, and you review and save them. The app then tracks what each item costs you over time and how often you use it.
+Loot Explorer is a personal inventory. You photograph your belongings, AI recognizes them, and you review and save them. The app then tracks what each item costs you over time and how often you use it.
 
 It is a non-commercial project, built primarily for its author, and also the author's course project.
 

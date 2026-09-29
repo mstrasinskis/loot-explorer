@@ -94,7 +94,7 @@ test('shows the recognized items as cards', async ({ page }) => {
 
   const request = await sentRequest;
   expect(request.method()).toBe('POST');
-  expect(await request.headerValue('x-requested-with')).toBe('saccus');
+  expect(await request.headerValue('x-requested-with')).toBe('loot-explorer');
   expect(await request.headerValue('authorization')).toBe(`Bearer ${TOKEN}`);
   const multipart = request.postDataBuffer()?.toString('latin1') ?? '';
   expect(multipart).toContain('name="image"');
@@ -140,7 +140,7 @@ test('says when the server cannot be reached', async ({ page }) => {
   await analyzeDemoPhoto(page);
 
   await expect(page.getByTestId('capture-analysis-error')).toContainText(
-    "Can't reach the Saccus server. Check your connection and try again.",
+    "Can't reach the Loot Explorer server. Check your connection and try again.",
   );
 });
 

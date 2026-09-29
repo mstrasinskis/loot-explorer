@@ -107,15 +107,19 @@ def postgres() -> Iterator[dict[str, str]]:
     # A new password for each run, because Docker publishes the container's port.
     password = secrets.token_hex(16)
     container = PostgresContainer(
-        compose_image(), username="saccus", password=password, dbname="saccus", driver=None
+        compose_image(),
+        username="loot_explorer",
+        password=password,
+        dbname="loot_explorer",
+        driver=None,
     )
     with container:
         url = URL.create(
             "postgresql+asyncpg",
-            username="saccus",
+            username="loot_explorer",
             host=container.get_container_host_ip(),
             port=int(container.get_exposed_port(5432)),
-            database="saccus",
+            database="loot_explorer",
         )
         yield {"database_url": url.render_as_string(), "postgres_password": password}
 

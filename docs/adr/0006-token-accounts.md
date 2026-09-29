@@ -25,7 +25,7 @@ Mullvad VPN uses a simpler model: the server generates an account number, that n
   - On first launch the user either creates an account or enters an existing token.
   - `POST /api/accounts` creates an account and returns its token.
 - **Token format:**
-  - The server generates `saccus_` followed by 32 hex characters, using `secrets.token_hex(16)` for 128 random bits.
+  - The server generates `loot_` followed by 32 hex characters, using `secrets.token_hex(16)` for 128 random bits.
   - Clients never choose a token. An unknown token gets 401, and the server never creates an account from a typed value.
   - Tokens are not UUIDs, for two reasons:
     - RFC 9562 says UUIDs "MUST NOT be used as security capabilities".

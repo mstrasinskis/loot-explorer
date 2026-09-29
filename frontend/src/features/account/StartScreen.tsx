@@ -71,7 +71,8 @@ const StartScreen: React.FC<StartScreenProps> = ({ rejectedToken }) => {
         <Alert data-test-id="account-rejected-notice">
           <AlertTitle>Your token was not accepted</AlertTitle>
           <AlertDescription>
-            The Saccus server doesn't know the saved token. Check it below, or create a new catalog.
+            The Loot Explorer server doesn't know the saved token. Check it below, or create a new
+            catalog.
           </AlertDescription>
         </Alert>
       )}
@@ -88,8 +89,8 @@ const StartScreen: React.FC<StartScreenProps> = ({ rejectedToken }) => {
           }}
         >
           <p className="theme-muted-text text-center text-sm">
-            Your catalog lives on the Saccus server. There is no email or password: a token is the
-            only key to it.
+            Your catalog lives on the Loot Explorer server. There is no email or password: a token
+            is the only key to it.
           </p>
           {needsSignupPassword && (
             <TextField

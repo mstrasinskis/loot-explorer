@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
     # The password comes from POSTGRES_PASSWORD, which Compose reads too. So the URL holds no
     # secret and may appear in docs and errors.
-    database_url: str = "postgresql+asyncpg://saccus@127.0.0.1:5432/saccus"
+    database_url: str = "postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer"
     postgres_password: SecretStr | None = None
     photo_dir: Path = Path("data/photos")
     # From Stage 7: the photos as files in PHOTO_DIR, or as objects in a private bucket of

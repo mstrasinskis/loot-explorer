@@ -21,6 +21,7 @@ import respx
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app import seed
+from app.accounts.tokens import REDACTED_TOKEN, redact_tokens
 from app.assistant.agent import Answer
 from app.assistant.tools import ToolCall, Trace
 from app.catalog.schemas import ItemInput
@@ -666,8 +667,10 @@ def test_a_run_goes_through_every_case_and_writes_the_results(
     # Neither the key, nor the seed account's token, nor the database's password, nor a reply
     output = capsys.readouterr()
     assert "Passed 1 of 2 cases" in output.out
-    for secret in (TEST_API_KEY, "saccus_", password, "blue things"):
-        assert secret not in output.out + output.err
+    text = output.out + output.err
+    for secret in (TEST_API_KEY, REDACTED_TOKEN, password, "blue things"):
+        assert secret not in text
+    assert redact_tokens(text) == text
 
 
 def test_the_command_needs_the_key(tmp_path: Path, make_settings: Callable[..., Settings]) -> None:

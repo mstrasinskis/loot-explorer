@@ -1131,7 +1131,7 @@
     }
   },
   "info": {
-    "title": "Saccus API",
+    "title": "Loot Explorer API",
     "version": "0.1.0"
   },
   "openapi": "3.1.0",
@@ -1142,7 +1142,7 @@
         "operationId": "create_account",
         "parameters": [
           {
-            "description": "Must be `saccus`. Requests without it get 403.",
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
             "in": "header",
             "name": "x-requested-with",
             "required": false,
@@ -1155,7 +1155,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Must be `saccus`. Requests without it get 403.",
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
               "title": "X-Requested-With"
             }
           }
@@ -1218,7 +1218,7 @@
         "operationId": "delete_account",
         "parameters": [
           {
-            "description": "Must be `saccus`. Requests without it get 403.",
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
             "in": "header",
             "name": "x-requested-with",
             "required": false,
@@ -1231,7 +1231,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Must be `saccus`. Requests without it get 403.",
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
               "title": "X-Requested-With"
             }
           }
@@ -1273,7 +1273,7 @@
         "operationId": "read_account",
         "parameters": [
           {
-            "description": "Must be `saccus`. Requests without it get 403.",
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
             "in": "header",
             "name": "x-requested-with",
             "required": false,
@@ -1286,7 +1286,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Must be `saccus`. Requests without it get 403.",
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
               "title": "X-Requested-With"
             }
           }
@@ -1337,7 +1337,7 @@
         "operationId": "send_messages",
         "parameters": [
           {
-            "description": "Must be `saccus`. Requests without it get 403.",
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
             "in": "header",
             "name": "x-requested-with",
             "required": false,
@@ -1350,7 +1350,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Must be `saccus`. Requests without it get 403.",
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
               "title": "X-Requested-With"
             }
           }
@@ -1469,7 +1469,7 @@
         "operationId": "list_items",
         "parameters": [
           {
-            "description": "Must be `saccus`. Requests without it get 403.",
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
             "in": "header",
             "name": "x-requested-with",
             "required": false,
@@ -1482,7 +1482,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Must be `saccus`. Requests without it get 403.",
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
               "title": "X-Requested-With"
             }
           }
@@ -1533,7 +1533,7 @@
         "operationId": "check_duplicates",
         "parameters": [
           {
-            "description": "Must be `saccus`. Requests without it get 403.",
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
             "in": "header",
             "name": "x-requested-with",
             "required": false,
@@ -1546,7 +1546,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Must be `saccus`. Requests without it get 403.",
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
               "title": "X-Requested-With"
             }
           }
@@ -1659,7 +1659,7 @@
             }
           },
           {
-            "description": "Must be `saccus`. Requests without it get 403.",
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
             "in": "header",
             "name": "x-requested-with",
             "required": false,
@@ -1672,7 +1672,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Must be `saccus`. Requests without it get 403.",
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
               "title": "X-Requested-With"
             }
           }
@@ -1736,7 +1736,7 @@
             }
           },
           {
-            "description": "Must be `saccus`. Requests without it get 403.",
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
             "in": "header",
             "name": "x-requested-with",
             "required": false,
@@ -1749,7 +1749,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Must be `saccus`. Requests without it get 403.",
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
               "title": "X-Requested-With"
             }
           }
@@ -1830,7 +1830,7 @@
             }
           },
           {
-            "description": "Must be `saccus`. Requests without it get 403.",
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
             "in": "header",
             "name": "x-requested-with",
             "required": false,
@@ -1843,7 +1843,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Must be `saccus`. Requests without it get 403.",
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
               "title": "X-Requested-With"
             }
           }
@@ -1936,7 +1936,7 @@
             }
           },
           {
-            "description": "Must be `saccus`. Requests without it get 403.",
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
             "in": "header",
             "name": "x-requested-with",
             "required": false,
@@ -1949,7 +1949,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Must be `saccus`. Requests without it get 403.",
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
               "title": "X-Requested-With"
             }
           }
@@ -2031,7 +2031,7 @@
             }
           },
           {
-            "description": "Must be `saccus`. Requests without it get 403.",
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
             "in": "header",
             "name": "x-requested-with",
             "required": false,
@@ -2044,7 +2044,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Must be `saccus`. Requests without it get 403.",
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
               "title": "X-Requested-With"
             }
           }
@@ -2145,7 +2145,7 @@
         "operationId": "recognize",
         "parameters": [
           {
-            "description": "Must be `saccus`. Requests without it get 403.",
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
             "in": "header",
             "name": "x-requested-with",
             "required": false,
@@ -2158,7 +2158,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Must be `saccus`. Requests without it get 403.",
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
               "title": "X-Requested-With"
             }
           }
@@ -2289,7 +2289,7 @@
         "operationId": "read_usage",
         "parameters": [
           {
-            "description": "Must be `saccus`. Requests without it get 403.",
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
             "in": "header",
             "name": "x-requested-with",
             "required": false,
@@ -2302,7 +2302,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Must be `saccus`. Requests without it get 403.",
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
               "title": "X-Requested-With"
             }
           }

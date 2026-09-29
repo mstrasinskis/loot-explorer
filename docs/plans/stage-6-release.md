@@ -58,13 +58,13 @@ Deliver a reproducible end-to-end experience: photo upload, review, catalog and 
 - **Catalog:** the renamed item opened from the list, its price was edited, and the delete dialog removed it: 91 items.
 - **Assistant:** "Where is my Kindle?" cited the Kindle Paperwhite in the Nightstand's drawer. "Show all my blue things" listed seven, the new ones included. "What do I never use, and what is my catalog worth?" gave $8,930 and 40 never-used items, each cited. "How do I wash my wool sweater?" cited two sections of the wool knitwear document, and the follow-up "Can I iron it?" cited the care label symbols. Each answer took 3 to 9 s and showed its tool call.
 - **Settings:** 91 items, and the usage of the check: 58 billed requests, 64.6K tokens, 3.2 ¢.
-- **Failures:** a text file picked as the photo gets the alert "Photo capture failed", and the list stays. With the backend stopped, a chat request shows "Can't reach the Saccus server" with Retry, and after the restart the retry answered as usual: "Which jackets do I have?", with five cited items.
+- **Failures:** a text file picked as the photo gets the alert "Photo capture failed", and the list stays. With the backend stopped, a chat request shows "Can't reach the Loot Explorer server" with Retry, and after the restart the retry answered as usual: "Which jackets do I have?", with five cited items.
 - **Observations, not fixed:** after the save, the catalog opened scrolled far down, at the review's scroll position, and the "Photo capture failed" alert speaks of the camera when a file was picked. Both are in the [backlog](../backlog.md).
 
 ## 6.3 Documentation
 
 - **`docs/demo.md`,** the demo script: what a reviewer does, in order, with the expected outcome of each step. First the setup, from the clone to a running app with the seed catalog and the knowledge base. Then the demo: the recognition of a demo photo, the review, the catalog, the assistant's questions and Settings. It names the demo photos and the questions to ask, says what each answer cites, and says what costs credits and about how much.
-- **Root `README.md`:** the entry point for a reviewer: what Saccus is, the layout, running, then the demonstration, the documentation, and where the quality results and the known limits are.
+- **Root `README.md`:** the entry point for a reviewer: what Loot Explorer is, the layout, running, then the demonstration, the documentation, and where the quality results and the known limits are.
 - **`docs/README.md`:** the demo script in the index.
 - **`docs/architecture.md`:** the regression results in its Evaluation section, and the introduction's note that Stage 6 completes the document resolved.
 - **API contract:** `backend/openapi.json` is the contract, and `backend/README.md` already says how it is regenerated and checked.

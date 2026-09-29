@@ -41,7 +41,7 @@ The frontend needs no new packages. Async tests use the pytest plugin that ships
 ### 3a.1 Database and configuration
 
 - **`backend/compose.yaml`:**
-  - One `db` service with the pinned image, the user and database `saccus`, and a named volume.
+  - One `db` service with the pinned image, the user and database `loot_explorer`, and a named volume.
   - It publishes port 5432 on `127.0.0.1` only.
   - `POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?…}` is interpolated from `backend/.env`, which Compose reads on its own. The service has no `env_file`, so the OpenRouter key never reaches the container.
   - Postgres 18 images keep their data under `/var/lib/postgresql`. Mount the volume where the pinned image's documentation says.
@@ -49,7 +49,7 @@ The frontend needs no new packages. Async tests use the pytest plugin that ships
 
   | Variable | Default | Notes |
   |----------|---------|-------|
-  | `DATABASE_URL` | `postgresql+asyncpg://saccus@127.0.0.1:5432/saccus` | Never holds a password. The app rejects a URL that contains one. |
+  | `DATABASE_URL` | `postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer` | Never holds a password. The app rejects a URL that contains one. |
   | `POSTGRES_PASSWORD` | none | A `SecretStr`, shared by Compose and the app |
   | `PHOTO_DIR` | `data/photos` | Relative to `backend/`. `backend/data/` is gitignored. |
 
@@ -81,21 +81,21 @@ The frontend needs no new packages. Async tests use the pytest plugin that ships
 - **`POST /api/accounts`** returns 201:
 
   ```json
-  { "token": "saccus_…", "createdAt": 1790208000000 }
+  { "token": "loot_…", "createdAt": 1790208000000 }
   ```
 
-  - The token is `saccus_` followed by `secrets.token_hex(16)`. This response is the only place it ever appears.
+  - The token is `loot_` followed by `secrets.token_hex(16)`. This response is the only place it ever appears.
   - The server stores the token's SHA-256 digest as `bytea`, with a unique index. The account's UUID stays internal and is never returned.
 - **`GET /api/accounts/me`** returns 200 with `{ "createdAt": 1790208000000, "itemCount": 12 }`. The frontend uses it to check an entered token, and in Settings.
 - **Authentication:**
   - A dependency reads `Authorization: Bearer <token>`. Every endpoint requires it except `POST /api/accounts` and the health check. This now includes `POST /api/recognize`.
-  - A missing header, a malformed token and an unknown token all get 401 `unauthorized` with `WWW-Authenticate: Bearer`. A token that does not match `saccus_[0-9a-f]{32}` is rejected before any database query.
+  - A missing header, a malformed token and an unknown token all get 401 `unauthorized` with `WWW-Authenticate: Bearer`. A token that does not match `loot_[0-9a-f]{32}` is rejected before any database query.
   - Every query filters by the account. Another account's item gets the same 404 as a missing item, so an ID reveals nothing.
   - The OpenAPI schema declares the bearer scheme, so the published contract shows which endpoints need a token.
-- **`X-Requested-With: saccus`** stays required on every endpoint except the health check, and is checked before the token. `POST /api/accounts` has no token to protect it, and one rule for every endpoint is simpler than two.
+- **`X-Requested-With: loot-explorer`** stays required on every endpoint except the health check, and is checked before the token. `POST /api/accounts` has no token to protect it, and one rule for every endpoint is simpler than two.
 - **CORS:** the methods `GET`, `POST`, `PUT` and `DELETE`, and the headers `Authorization`, `Content-Type` and `X-Requested-With`.
 - **Logs:**
-  - A logging filter on the app's handlers and on uvicorn's replaces anything that matches `saccus_[0-9a-f]{32}` with `saccus_<redacted>`. It is the second line of defense. The first is that tokens never reach a URL or a message.
+  - A logging filter on the app's handlers and on uvicorn's replaces anything that matches `loot_[0-9a-f]{32}` with `loot_<redacted>`. It is the second line of defense. The first is that tokens never reach a URL or a message.
   - The request log line gets no account ID, so the logs never pair an IP address with an account ([ADR-0006](../adr/0006-token-accounts.md)).
 - **Secret scan:** step 2 adds the token pattern, and a pattern for database URLs that contain a password, to the pre-commit scan in `AGENTS.md`.
 
@@ -285,7 +285,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
      - The item list and the capture screen's similar items use thumbnails. The capture screen no longer loads every full photo, which `calculateItemSameness()` never used.
      - A failed load shows a retry button. A failed save keeps the form open and shows an error.
      - The query client retries network errors and 5xx responses, never 4xx.
-  3. **Delete Dexie:** remove `dexie`, `dexie-react-hooks`, the Dexie instance and the `ai-requests` logging. The types stay, and `db.ts` is renamed to `itemTypes.ts` in a commit of its own. The old `SaccusDB` database stays in browsers untouched.
+  3. **Delete Dexie:** remove `dexie`, `dexie-react-hooks`, the Dexie instance and the `ai-requests` logging. The types stay, and `db.ts` is renamed to `itemTypes.ts` in a commit of its own. The old Dexie database stays in browsers untouched.
 - **Guardrail:** a Biome `noRestrictedImports` rule forbids `@supabase/*` imports ([ADR-0007](../adr/0007-postgres-pgvector.md)).
 - **Playwright:** this plan asks for two specs. Both mock the API with `page.route`, so they need no backend.
   - `tests/capture-recognition.spec.ts` stores a token generated at run time through `addInitScript`, and mocks the item endpoints the capture screen calls. Its statistics test mocks `GET /api/usage`.

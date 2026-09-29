@@ -1,7 +1,7 @@
 [project]
-name = "saccus-backend"
+name = "loot-explorer-backend"
 version = "0.1.0"
-description = "FastAPI backend for Saccus"
+description = "FastAPI backend for Loot Explorer"
 requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.20.0",

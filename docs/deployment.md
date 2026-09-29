@@ -1,6 +1,6 @@
 # Deployment
 
-This runbook takes the author from empty Render and Supabase accounts to Saccus in the cloud: the frontend and the backend on Render, the database and the photos in Supabase ([ADR-0013](adr/0013-render-and-supabase.md), [Stage 7](plans/stage-7-cloud-deployment.md)). Local development does not change ([Local development](#local-development)).
+This runbook takes the author from empty Render and Supabase accounts to Loot Explorer in the cloud: the frontend and the backend on Render, the database and the photos in Supabase ([ADR-0013](adr/0013-render-and-supabase.md), [Stage 7](plans/stage-7-cloud-deployment.md)). Local development does not change ([Local development](#local-development)).
 
 **What was checked, and what was not:** the image, the migrations over TLS, the pre-deploy command, the seed in the image and the backup commands ran locally against throwaway Postgres 17 and 18 containers, and the Supabase photo store runs in the tests against a fake of the Storage API. The sign-up password and the Content Security Policy were checked too, with the image and the built site in a browser. No step has run against a real Render or Supabase account yet. The first run of this runbook is also its test.
 
@@ -8,8 +8,8 @@ This runbook takes the author from empty Render and Supabase accounts to Saccus 
 
 | Part | Where | Cost |
 |------|-------|------|
-| Frontend | Render Static Site `saccus`, built from `frontend/` | Free |
-| Backend | Render Web Service `saccus-api`, the image from `backend/Dockerfile`, in Frankfurt, on the smallest paid instance, `0.5c-512mb`, which never sleeps | The only paid part on Render, by the month |
+| Frontend | Render Static Site `loot-explorer`, built from `frontend/` | Free |
+| Backend | Render Web Service `loot-explorer-api`, the image from `backend/Dockerfile`, in Frankfurt, on the smallest paid instance, `0.5c-512mb`, which never sleeps | The only paid part on Render, by the month |
 | Database | Supabase Postgres with pgvector, reached through the session pooler | Supabase's Free plan to begin with |
 | Photos | Supabase Storage, a private bucket `loot` | Included in the Supabase plan |
 | Models | OpenRouter, called only by the backend | Per call, on the cloud's own key |
@@ -30,7 +30,7 @@ The Blueprint gives both services public URLs on `onrender.com`. Only a request 
 ## Supabase
 
 1. **The project.** In the Supabase dashboard, create a new project:
-   - **Name:** `saccus`.
+   - **Name:** `loot-explorer`.
    - **Database password:** a generated one, kept in a password manager. It becomes `POSTGRES_PASSWORD`, and it never goes into `DATABASE_URL`.
    - **Region:** Central EU (Frankfurt), next to the backend.
    - **Automatically expose new tables and functions:** make sure it is unchecked, the default for new projects since the end of May 2026. The app never uses Supabase's Data API, the REST and GraphQL endpoints that Supabase generates from the tables. Unchecked, the tables that the migrations create get no grants for the Data API's roles.
@@ -57,27 +57,27 @@ The Blueprint gives both services public URLs on `onrender.com`. Only a request 
 
 ## Render
 
-1. **The Blueprint.** In the Render dashboard, choose **New**, then **Blueprint**. Connect the GitHub account, and give Render's GitHub app access to the repository. Choose the repository and the branch `main`. Render reads `render.yaml` and lists two services, `saccus-api` and `saccus`.
+1. **The Blueprint.** In the Render dashboard, choose **New**, then **Blueprint**. Connect the GitHub account, and give Render's GitHub app access to the repository. Choose the repository and the branch `main`. Render reads `render.yaml` and lists two services, `loot-explorer-api` and `loot-explorer`.
 2. **The values.** Render asks for the values that `render.yaml` marks `sync: false`. It asks only this once: a variable added to the file later is entered in the dashboard. Render sets `SIGNUP_PASSWORD` itself, because the file marks it `generateValue`: a random value, whenever the variable does not exist yet, on a later sync too ([the sign-up password](#the-sign-up-password)).
 
    | Variable | Service | Value |
    |----------|---------|-------|
-   | `OPENROUTER_API_KEY` | `saccus-api` | The cloud's OpenRouter key |
-   | `DATABASE_URL` | `saccus-api` | The session pooler's URL from the Supabase steps, without a password |
-   | `POSTGRES_PASSWORD` | `saccus-api` | The project's database password |
-   | `SUPABASE_URL` | `saccus-api` | `https://<project ref>.supabase.co` |
-   | `SUPABASE_SECRET_KEY` | `saccus-api` | The secret key named `render` |
-   | `CORS_ALLOWED_ORIGINS` | `saccus-api` | The site's origin: `https://saccus.onrender.com` |
-   | `VITE_API_BASE_URL` | `saccus` | The backend's URL: `https://saccus-api.onrender.com` |
+   | `OPENROUTER_API_KEY` | `loot-explorer-api` | The cloud's OpenRouter key |
+   | `DATABASE_URL` | `loot-explorer-api` | The session pooler's URL from the Supabase steps, without a password |
+   | `POSTGRES_PASSWORD` | `loot-explorer-api` | The project's database password |
+   | `SUPABASE_URL` | `loot-explorer-api` | `https://<project ref>.supabase.co` |
+   | `SUPABASE_SECRET_KEY` | `loot-explorer-api` | The secret key named `render` |
+   | `CORS_ALLOWED_ORIGINS` | `loot-explorer-api` | The site's origin: `https://loot-explorer.onrender.com` |
+   | `VITE_API_BASE_URL` | `loot-explorer` | The backend's URL: `https://loot-explorer-api.onrender.com` |
 
    Each of the last two is the other service's URL, without a trailing slash. A Blueprint cannot pass one service's URL to another, so they are typed by hand. `VITE_API_BASE_URL` is bundled into the public site, which is fine for a URL and never for a secret.
 3. **Apply.** Render creates both services and deploys them.
-   - `saccus-api` builds the image, runs the pre-deploy command, and starts. It takes traffic once `/api/health` answers. The first ingestion embeds the library for under $0.001.
-   - `saccus` runs `npm ci --include=dev && npm run build` in `frontend/` on Node 24, and publishes `frontend/dist`. Every path that is not a file serves `index.html`. Every response carries the headers of `render.yaml`, the Content Security Policy among them.
-4. **The URLs.** Each service's page shows its URL. If a name was taken, Render adds a suffix to it. Then correct the two values: `CORS_ALLOWED_ORIGINS` on `saccus-api` and `VITE_API_BASE_URL` on `saccus`, under each service's Environment. Deploy both again. The site must be rebuilt, because the URL is bundled into it.
-   - The backend's URL is in `render.yaml` too, in the `connect-src` of the site's Content Security Policy. Correct it there as well, and push it to `main` before the site's new deploy: the push syncs the Blueprint, which gives the site the new header. The [policy check](#checks) shows whether it did. Until then, the browser blocks every request to the backend, the start screen says it can't reach the Saccus server, and the browser's console names `connect-src`.
+   - `loot-explorer-api` builds the image, runs the pre-deploy command, and starts. It takes traffic once `/api/health` answers. The first ingestion embeds the library for under $0.001.
+   - `loot-explorer` runs `npm ci --include=dev && npm run build` in `frontend/` on Node 24, and publishes `frontend/dist`. Every path that is not a file serves `index.html`. Every response carries the headers of `render.yaml`, the Content Security Policy among them.
+4. **The URLs.** Each service's page shows its URL. If a name was taken, Render adds a suffix to it. Then correct the two values: `CORS_ALLOWED_ORIGINS` on `loot-explorer-api` and `VITE_API_BASE_URL` on `loot-explorer`, under each service's Environment. Deploy both again. The site must be rebuilt, because the URL is bundled into it.
+   - The backend's URL is in `render.yaml` too, in the `connect-src` of the site's Content Security Policy. Correct it there as well, and push it to `main` before the site's new deploy: the push syncs the Blueprint, which gives the site the new header. The [policy check](#checks) shows whether it did. Until then, the browser blocks every request to the backend, the start screen says it can't reach the Loot Explorer server, and the browser's console names `connect-src`.
 5. **A failed deploy.** The deploy's log says why. The previous version keeps running, and on the first deploy there is none. The likely causes:
-   - `Embedding failed, so the ingestion stopped: OPENROUTER_API_KEY is not set.` The key is missing on `saccus-api`.
+   - `Embedding failed, so the ingestion stopped: OPENROUTER_API_KEY is not set.` The key is missing on `loot-explorer-api`.
    - A connection error from Alembic, before the ingestion: `DATABASE_URL` or `POSTGRES_PASSWORD` is wrong, or the Supabase project is paused.
    - `RuntimeError: PHOTO_STORE=supabase needs SUPABASE_URL and SUPABASE_SECRET_KEY.` The server does not start, and the health check fails.
    - A wrong `SUPABASE_URL`, key or bucket shows only when a photo is stored or read. The request fails with 500, and the log has the status that Storage answered, such as `Supabase Storage answered 401 to the upload of a photo.` The message never holds a path or a key.
@@ -87,7 +87,7 @@ The Blueprint gives both services public URLs on `onrender.com`. Only a request 
 
 The cloud creates an account only for a request that carries the sign-up password ([ADR-0014](adr/0014-signup-password.md)). It follows the rules of the OpenRouter key: never in the repository, a log, an issue or a public message.
 
-- **Where it is:** in the Environment of `saccus-api`, as `SIGNUP_PASSWORD`. Render generated it with the Blueprint, a random 256-bit value in base64.
+- **Where it is:** in the Environment of `loot-explorer-api`, as `SIGNUP_PASSWORD`. Render generated it with the Blueprint, a random 256-bit value in base64.
 - **Who gets it:** only people whom the author trusts with the key's credits, such as the course's reviewers, through a private channel. Everyone who has it can create catalogs and spend the credits, and a catalog made with it cannot be told from the author's own.
 - **How it is used:** **Create a new catalog** on the start screen asks for it after the server refuses the first try. The [seed command](#a-seed-catalog-in-the-cloud) needs none.
 - **A value of the author's own,** such as one that is easier to pass on, replaces it in the Environment: 16 to 128 characters, without whitespace at either end, or the backend does not start. Nothing limits the guesses, so a common phrase is weak even at that length. A generated one is out of reach:
@@ -105,14 +105,14 @@ After the first deploy, in this order. Together they spend about three cents of 
 1. **The health check.**
 
    ```bash
-   curl https://saccus-api.onrender.com/api/health
+   curl https://loot-explorer-api.onrender.com/api/health
    ```
 
    It prints `{"status":"ok"}`.
 2. **Sign-up is closed.** A request without the sign-up password creates no account:
 
    ```bash
-   curl -i -X POST -H 'X-Requested-With: saccus' https://saccus-api.onrender.com/api/accounts
+   curl -i -X POST -H 'X-Requested-With: loot-explorer' https://loot-explorer-api.onrender.com/api/accounts
    ```
 
    It answers `403`, with the code `invalid_signup_password` in its body.
@@ -125,19 +125,19 @@ After the first deploy, in this order. Together they spend about three cents of 
 4. **The site's policy.**
 
    ```bash
-   curl -sI https://saccus.onrender.com/ | grep -i content-security-policy
+   curl -sI https://loot-explorer.onrender.com/ | grep -i content-security-policy
    ```
 
    It prints the policy of `render.yaml`, whose `connect-src` names the backend's URL.
-5. **The site.** Open `https://saccus.onrender.com` and choose **Create a new catalog**. The start screen asks for the sign-up password: enter the one from the Environment of `saccus-api`. The app shows the new token once. From here on, the browser's console shows no Content Security Policy violation.
+5. **The site.** Open `https://loot-explorer.onrender.com` and choose **Create a new catalog**. The start screen asks for the sign-up password: enter the one from the Environment of `loot-explorer-api`. The app shows the new token once. From here on, the browser's console shows no Content Security Policy violation.
 6. **A photo.** Press **+** and pick `backend/evals/recognition/images/demo-clothing-01.jpg` from the repository. The recognition takes about half a minute and costs about 2.6 cents. Save two items. In Supabase, under Storage, the bucket `loot` now holds one folder, named by the account's ID, with one object per saved item. Ask the assistant **"What is in my catalog?"** and open an item from its card: its photo comes from the bucket, through the backend.
 7. **The knowledge base.** Ask the assistant **"How do I wash my wool sweater?"** The answer has a **Source** line from the library, which shows that the ingestion ran.
 8. **Deletion.** In Settings, delete the catalog. The start screen comes back, and the folder is gone from the bucket.
-9. **The logs.** Open the Logs of `saccus-api`. Each request has one JSON line, with no token, no account ID, no photo and no sign-up password ([backend README](../backend/README.md#logs)). The refusal of step 2 has `"error_code": "invalid_signup_password"`.
+9. **The logs.** Open the Logs of `loot-explorer-api`. Each request has one JSON line, with no token, no account ID, no photo and no sign-up password ([backend README](../backend/README.md#logs)). The refusal of step 2 has `"error_code": "invalid_signup_password"`.
 
 ## A seed catalog in the cloud
 
-Optional, for a demonstration with the 56 synthetic items of `backend/seed/`. Open the **Shell** of `saccus-api`, which a paid instance has, and run:
+Optional, for a demonstration with the 56 synthetic items of `backend/seed/`. Open the **Shell** of `loot-explorer-api`, which a paid instance has, and run:
 
 ```bash
 python -m app.seed
@@ -147,12 +147,12 @@ It creates an account, uploads the 8 seed photos to the bucket, embeds the items
 
 ## Operations
 
-- **Deploys are manual,** because `autoDeployTrigger` is `off` for both services. After a push to `main`, choose **Manual Deploy**, then **Deploy latest commit**, in the page of each service that the push changed: `saccus-api` for `backend/`, and `saccus` for `frontend/`. When both changed, deploy `saccus-api` first, because the new site may call what only the new backend has.
+- **Deploys are manual,** because `autoDeployTrigger` is `off` for both services. After a push to `main`, choose **Manual Deploy**, then **Deploy latest commit**, in the page of each service that the push changed: `loot-explorer-api` for `backend/`, and `loot-explorer` for `frontend/`. When both changed, deploy `loot-explorer-api` first, because the new site may call what only the new backend has.
   - A push that changes `render.yaml` syncs the Blueprint, which can deploy the services whose settings changed, at that commit. So push such a change when `main` is ready to go live, and look at the services' Events before deploying them again.
 - **Settings:** each service's Environment holds its variables. A change needs a deploy, and a change to `VITE_API_BASE_URL` a rebuild of the site and the same origin in the policy's `connect-src` in `render.yaml`.
 - **Logs:** each service's Logs. The backend's lines are the JSON lines that the [backend README](../backend/README.md#logs) describes, with the request ID of the `X-Request-ID` header.
 - **Memory:** in the local check, the container ran in about 115 MB at rest, before any model call. If the service's metrics near 512 MB, set `plan: 1c-2g` in `render.yaml` and push.
-- **Rotating a secret.** Deploy `saccus-api` after each change.
+- **Rotating a secret.** Deploy `loot-explorer-api` after each change.
   - **OpenRouter key:** create a new key, set `OPENROUTER_API_KEY`, deploy, then delete the old key at OpenRouter.
   - **Supabase secret key:** create a new secret key, set `SUPABASE_SECRET_KEY`, deploy, then delete the old key under Settings, API Keys.
   - **Database password:** reset it in Supabase's database settings, set `POSTGRES_PASSWORD`, and deploy. Until the deploy, new connections fail.
@@ -169,7 +169,7 @@ The Free plan takes no backups, and the Pro plan keeps daily database backups fo
 
 ```bash
 read -rs PGPASSWORD && export PGPASSWORD
-docker run --rm -e PGPASSWORD pgvector/pgvector:0.8.6-pg18@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a pg_dump --format=custom --table='public.*' --no-owner --no-privileges "host=<pooler host> port=5432 dbname=postgres user=postgres.<project ref> sslmode=require" > ~/saccus-cloud.dump
+docker run --rm -e PGPASSWORD pgvector/pgvector:0.8.6-pg18@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a pg_dump --format=custom --table='public.*' --no-owner --no-privileges "host=<pooler host> port=5432 dbname=postgres user=postgres.<project ref> sslmode=require" > ~/loot-explorer-cloud.dump
 unset PGPASSWORD
 ```
 
@@ -182,7 +182,7 @@ create extension vector schema public;
 Then restore, again with `PGPASSWORD` set, and skip the migrations, because the dump holds the schema and its revision:
 
 ```bash
-docker run --rm -i -e PGPASSWORD pgvector/pgvector:0.8.6-pg18@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a pg_restore --no-owner --no-privileges --exit-on-error --dbname "host=<pooler host> port=5432 dbname=postgres user=postgres.<project ref> sslmode=require" < ~/saccus-cloud.dump
+docker run --rm -i -e PGPASSWORD pgvector/pgvector:0.8.6-pg18@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a pg_restore --no-owner --no-privileges --exit-on-error --dbname "host=<pooler host> port=5432 dbname=postgres user=postgres.<project ref> sslmode=require" < ~/loot-explorer-cloud.dump
 ```
 
 Both commands ran locally, between throwaway Postgres 17 containers, and the dump ran over TLS as well. Neither has run against Supabase. **The photos have no backup:** Supabase's database backups do not hold the bucket's objects, and nothing here downloads them. The [backlog](backlog.md#backups-of-the-clouds-photos) holds that work.
@@ -194,7 +194,7 @@ Nothing changes. Docker runs only the database, from `backend/compose.yaml`. The
 ## Taking it down
 
 1. **A backup,** if the data matters: the [dump](#backups) above.
-2. **Render:** first disconnect the Blueprint, under its settings. Its services stay, and Render no longer recreates them: a deleted service that a Blueprint still manages comes back on its next sync. Then delete both services, each under its Settings. The billing of `saccus-api` stops with it.
+2. **Render:** first disconnect the Blueprint, under its settings. Its services stay, and Render no longer recreates them: a deleted service that a Blueprint still manages comes back on its next sync. Then delete both services, each under its Settings. The billing of `loot-explorer-api` stops with it.
 3. **Supabase:** delete the project under its general settings. The database and the bucket go with it, and cannot be restored.
 4. **OpenRouter:** delete the cloud's key.
 

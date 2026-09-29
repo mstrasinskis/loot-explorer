@@ -23,7 +23,13 @@ from PIL import Image
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from app.accounts.tokens import REDACTED_TOKEN, hash_token, is_well_formed, new_token
+from app.accounts.tokens import (
+    REDACTED_TOKEN,
+    hash_token,
+    is_well_formed,
+    new_token,
+    redact_tokens,
+)
 from app.config import Settings
 from app.main import create_app
 from app.models import Account, Item, ItemEmbedding, UsageRecord
@@ -45,7 +51,7 @@ REJECTED_AUTHORIZATION: dict[str, tuple[Callable[[], str | None], str]] = {
     "other_scheme": (lambda: f"Token {new_token()}", MISSING_TOKEN),
     "empty": (lambda: "Bearer", MISSING_TOKEN),
     "malformed": (lambda: "Bearer not-a-token", INVALID_TOKEN),
-    "uppercase": (lambda: "Bearer saccus_" + "A" * 32, INVALID_TOKEN),
+    "uppercase": (lambda: "Bearer loot_" + "A" * 32, INVALID_TOKEN),
     "too_long": (lambda: f"Bearer {new_token()}0", INVALID_TOKEN),
     "unknown": (lambda: f"Bearer {new_token()}", INVALID_TOKEN),
 }
@@ -322,8 +328,9 @@ async def test_logs_hold_no_token_and_no_account_id(
 
     account_id = await account_id_of(db_connection, token)
     assert len([record for record in caplog.records if record.name == "app.main"]) == 5
-    # Not even redacted, because the log filter would leave the prefix.
-    assert "saccus_" not in caplog.text
+    # Not even redacted.
+    assert redact_tokens(caplog.text) == caplog.text
+    assert REDACTED_TOKEN not in caplog.text
     assert str(account_id) not in caplog.text
     assert account_id.hex not in caplog.text
 

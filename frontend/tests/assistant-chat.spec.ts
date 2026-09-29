@@ -116,7 +116,7 @@ test('shows the answer with its items, sources and tool calls, and sends the who
     'list_catalog({"categories":["footwear"]}) → ok, 1 item, 12 ms',
   );
   const request = await sentRequest;
-  expect(await request.headerValue('x-requested-with')).toBe('saccus');
+  expect(await request.headerValue('x-requested-with')).toBe('loot-explorer');
   expect(await request.headerValue('authorization')).toBe(`Bearer ${TOKEN}`);
 
   await ask(page, 'And how often?');

@@ -22,8 +22,8 @@ Two facts about the providers shaped the decision:
 ## Decision
 
 - **Render runs the two applications,** described by `render.yaml`, a Blueprint at the repository root:
-  - `saccus-api`, the backend: a Docker Web Service in Frankfurt, built from `backend/Dockerfile`, with `/api/health` as its health check. Before each deploy it runs the migrations and the knowledge-base ingestion, so the library in the image is what the assistant searches. A failure keeps the old version running.
-  - `saccus`, the frontend: a Static Site built from `frontend/` with `npm run build`, with every path rewritten to `index.html`.
+  - `loot-explorer-api`, the backend: a Docker Web Service in Frankfurt, built from `backend/Dockerfile`, with `/api/health` as its health check. Before each deploy it runs the migrations and the knowledge-base ingestion, so the library in the image is what the assistant searches. A failure keeps the old version running.
+  - `loot-explorer`, the frontend: a Static Site built from `frontend/` with `npm run build`, with every path rewritten to `index.html`.
   - Both deploy from `main` on each push that touches their directory. Secrets and the two URLs are entered in Render's dashboard, never in the file. *(From 2026-09-29, `autoDeployTrigger` is `off`: neither deploys on a push, and the author deploys each by hand.)*
 - **Supabase holds the data,** in one project in the EU:
   - The backend connects to Postgres through the session pooler, on port 5432 with `ssl=require`, as the plain Postgres that ADR-0007 assumes. `DATABASE_URL` holds no password, and `POSTGRES_PASSWORD` holds the project's database password, as on the author's machine.

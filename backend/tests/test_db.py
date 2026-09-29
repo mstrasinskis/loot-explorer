@@ -44,7 +44,7 @@ async def test_request_session_connects_with_the_configured_password(
     async with app.router.lifespan_context(app):
         sessionmaker = get_sessionmaker(Request({"type": "http", "app": app}))
         async for session in get_session(sessionmaker):
-            assert await session.scalar(text("select current_user")) == "saccus"
+            assert await session.scalar(text("select current_user")) == "loot_explorer"
 
 
 async def test_database_errors_hold_no_query_parameters(db_connection: AsyncConnection) -> None:
