@@ -39,7 +39,7 @@ pgvector only makes sense if the whole catalog lives in Postgres. A SQLite catal
 - **Tests:** testcontainers starts the same image for the test session.
 - **Enforcement of the browser rule:**
   - From Stage 3a, a Biome `noRestrictedImports` rule in `frontend/` forbids `@supabase/*` packages.
-  - The Stage 6 Content Security Policy limits `connect-src` to the app's own origin. At run time the browser then cannot call any other service, Supabase included. *(The deployment left Stage 6 on 2026-09-27, and the policy with it. A deployment would still need it.)* *(Stage 7 prepared a deployment on 2026-09-28 without the policy, and the policy blocks going live in [debt.md](../debt.md#no-content-security-policy). On Render the site and the backend are two origins, so `connect-src` names the backend's.)*
+  - The Stage 6 Content Security Policy limits `connect-src` to the app's own origin. At run time the browser then cannot call any other service, Supabase included. *(The deployment left Stage 6 on 2026-09-27, and the policy with it. A deployment would still need it.)* *(Stage 7 prepared a deployment on 2026-09-28 without the policy, and the policy blocked going live in [debt.md](../debt.md). On Render the site and the backend are two origins, so `connect-src` names the backend's.)* *(On 2026-09-29 the Render site got the policy, with `connect-src` limited to its own origin and the backend's.)*
 
 ## Consequences
 

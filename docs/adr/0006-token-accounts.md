@@ -51,7 +51,7 @@ Mullvad VPN uses a simpler model: the server generates an account number, that n
 - **The token is the whole account.** Anyone who has it can read and delete the catalog. This requires:
   - token rotation and account deletion (Stage 3b)
   - HTTPS for any non-local deployment
-  - a strict Content Security Policy (Stage 6), because any script on the page can read `localStorage`
+  - a strict Content Security Policy (Stage 6), because any script on the page can read `localStorage`. *(Since 2026-09-29, the Render site sends one, from `render.yaml`.)*
 - **A lost token means a lost catalog**, unless the user has an export. The UI says so when it creates the account.
 - **Images need a workaround,** because an `<img>` element cannot send the header:
   - Full photos load through `fetch` and blob URLs.

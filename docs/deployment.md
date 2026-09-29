@@ -2,7 +2,7 @@
 
 This runbook takes the author from empty Render and Supabase accounts to Saccus in the cloud: the frontend and the backend on Render, the database and the photos in Supabase ([ADR-0013](adr/0013-render-and-supabase.md), [Stage 7](plans/stage-7-cloud-deployment.md)). Local development does not change ([Local development](#local-development)).
 
-**What was checked, and what was not:** the image, the migrations over TLS, the pre-deploy command, the seed in the image and the backup commands ran locally against throwaway Postgres 17 and 18 containers, and the Supabase photo store runs in the tests against a fake of the Storage API. The sign-up password was checked in the image too, with the built site in a browser. No step has run against a real Render or Supabase account yet. The first run of this runbook is also its test.
+**What was checked, and what was not:** the image, the migrations over TLS, the pre-deploy command, the seed in the image and the backup commands ran locally against throwaway Postgres 17 and 18 containers, and the Supabase photo store runs in the tests against a fake of the Storage API. The sign-up password and the Content Security Policy were checked too, with the image and the built site in a browser. No step has run against a real Render or Supabase account yet. The first run of this runbook is also its test.
 
 ## What runs where
 
@@ -14,7 +14,7 @@ This runbook takes the author from empty Render and Supabase accounts to Saccus 
 | Photos | Supabase Storage, a private bucket `loot` | Included in the Supabase plan |
 | Models | OpenRouter, called only by the backend | Per call, on the cloud's own key |
 
-- `render.yaml` at the repository root describes the two Render services. Render deploys from `main`: a push that touches `backend/` deploys `saccus-api`, and one that touches `frontend/` deploys `saccus`. The tests, the evals and the documents are excepted.
+- `render.yaml` at the repository root describes the two Render services, both built from `main`. A push deploys neither, because `autoDeployTrigger` is `off`: the author deploys each service by hand ([Operations](#operations)). Only a push that changes `render.yaml` can deploy by itself, when the Blueprint's sync redeploys the services whose settings changed.
 - Before each deploy, the backend runs `alembic upgrade head` and `python -m app.knowledge.ingest`, so the database is migrated and the knowledge base matches the library in the image. A failure keeps the old version running.
 - The browser talks only to the backend. It never sees Supabase, the bucket or a key ([ADR-0007](adr/0007-postgres-pgvector.md)).
 
@@ -22,9 +22,9 @@ This runbook takes the author from empty Render and Supabase accounts to Saccus 
 
 The Blueprint gives both services public URLs on `onrender.com`. Only a request with the [sign-up password](#the-sign-up-password) creates an account there, and everyone with an account can store photos and spend the OpenRouter key's credits. So, before the first deploy:
 
-1. **The gates in [debt.md](debt.md).** Two entries block going live: the [privacy and legal terms (D3)](debt.md#privacy-and-legal-terms-d3) and the [missing Content Security Policy](debt.md#no-content-security-policy). Resolve each one, or accept it knowingly for a private trial. Until D3 is resolved, the cloud holds synthetic data only, and the URLs are not shared. The [abuse and spending limits](debt.md#abuse-and-spending-limits) block only a sign-up open to strangers, and the sign-up password keeps it closed.
+1. **The gates in [debt.md](debt.md).** One entry blocks going live: the [privacy and legal terms (D3)](debt.md#privacy-and-legal-terms-d3). Resolve it, or accept it knowingly for a private trial. Until it is resolved, the cloud holds synthetic data only. The [abuse and spending limits](debt.md#abuse-and-spending-limits) block only a sign-up open to strangers: the sign-up password keeps it closed, and it goes only to people whom the author trusts with the credits.
 2. **A key of its own.** Create an OpenRouter key for the cloud, with a credit limit, so that the cloud's spending is capped and shows apart from local development. The limit is the only cap on spending that the app has.
-3. **The branch.** Render deploys `main`. The author merges Stage 7 into `main` and pushes it. Every later push to `main` deploys too.
+3. **The branch.** Render builds `main`. The author merges Stage 7 into `main` and pushes it. A later push goes live only when the author deploys it, or when it changes `render.yaml` ([Operations](#operations)).
 4. **Then, in this order:** [Supabase](#supabase), [Render](#render), and the [checks](#checks).
 
 ## Supabase
@@ -73,8 +73,9 @@ The Blueprint gives both services public URLs on `onrender.com`. Only a request 
    Each of the last two is the other service's URL, without a trailing slash. A Blueprint cannot pass one service's URL to another, so they are typed by hand. `VITE_API_BASE_URL` is bundled into the public site, which is fine for a URL and never for a secret.
 3. **Apply.** Render creates both services and deploys them.
    - `saccus-api` builds the image, runs the pre-deploy command, and starts. It takes traffic once `/api/health` answers. The first ingestion embeds the library for under $0.001.
-   - `saccus` runs `npm ci --include=dev && npm run build` in `frontend/` on Node 24, and publishes `frontend/dist`. Every path that is not a file serves `index.html`.
+   - `saccus` runs `npm ci --include=dev && npm run build` in `frontend/` on Node 24, and publishes `frontend/dist`. Every path that is not a file serves `index.html`. Every response carries the headers of `render.yaml`, the Content Security Policy among them.
 4. **The URLs.** Each service's page shows its URL. If a name was taken, Render adds a suffix to it. Then correct the two values: `CORS_ALLOWED_ORIGINS` on `saccus-api` and `VITE_API_BASE_URL` on `saccus`, under each service's Environment. Deploy both again. The site must be rebuilt, because the URL is bundled into it.
+   - The backend's URL is in `render.yaml` too, in the `connect-src` of the site's Content Security Policy. Correct it there as well, and push it to `main` before the site's new deploy: the push syncs the Blueprint, which gives the site the new header. The [policy check](#checks) shows whether it did. Until then, the browser blocks every request to the backend, the start screen says it can't reach the Saccus server, and the browser's console names `connect-src`.
 5. **A failed deploy.** The deploy's log says why. The previous version keeps running, and on the first deploy there is none. The likely causes:
    - `Embedding failed, so the ingestion stopped: OPENROUTER_API_KEY is not set.` The key is missing on `saccus-api`.
    - A connection error from Alembic, before the ingestion: `DATABASE_URL` or `POSTGRES_PASSWORD` is wrong, or the Supabase project is paused.
@@ -121,11 +122,18 @@ After the first deploy, in this order. Together they spend about three cents of 
    curl -i 'https://<project ref>.supabase.co/rest/v1/accounts?select=id' -H 'apikey: <publishable key>'
    ```
 
-4. **The site.** Open `https://saccus.onrender.com` and choose **Create a new catalog**. The start screen asks for the sign-up password: enter the one from the Environment of `saccus-api`. The app shows the new token once.
-5. **A photo.** Press **+** and pick `backend/evals/recognition/images/demo-clothing-01.jpg` from the repository. The recognition takes about half a minute and costs about 2.6 cents. Save two items. In Supabase, under Storage, the bucket `loot` now holds one folder, named by the account's ID, with one object per saved item. Ask the assistant **"What is in my catalog?"** and open an item from its card: its photo comes from the bucket, through the backend.
-6. **The knowledge base.** Ask the assistant **"How do I wash my wool sweater?"** The answer has a **Source** line from the library, which shows that the ingestion ran.
-7. **Deletion.** In Settings, delete the catalog. The start screen comes back, and the folder is gone from the bucket.
-8. **The logs.** Open the Logs of `saccus-api`. Each request has one JSON line, with no token, no account ID, no photo and no sign-up password ([backend README](../backend/README.md#logs)). The refusal of step 2 has `"error_code": "invalid_signup_password"`.
+4. **The site's policy.**
+
+   ```bash
+   curl -sI https://saccus.onrender.com/ | grep -i content-security-policy
+   ```
+
+   It prints the policy of `render.yaml`, whose `connect-src` names the backend's URL.
+5. **The site.** Open `https://saccus.onrender.com` and choose **Create a new catalog**. The start screen asks for the sign-up password: enter the one from the Environment of `saccus-api`. The app shows the new token once. From here on, the browser's console shows no Content Security Policy violation.
+6. **A photo.** Press **+** and pick `backend/evals/recognition/images/demo-clothing-01.jpg` from the repository. The recognition takes about half a minute and costs about 2.6 cents. Save two items. In Supabase, under Storage, the bucket `loot` now holds one folder, named by the account's ID, with one object per saved item. Ask the assistant **"What is in my catalog?"** and open an item from its card: its photo comes from the bucket, through the backend.
+7. **The knowledge base.** Ask the assistant **"How do I wash my wool sweater?"** The answer has a **Source** line from the library, which shows that the ingestion ran.
+8. **Deletion.** In Settings, delete the catalog. The start screen comes back, and the folder is gone from the bucket.
+9. **The logs.** Open the Logs of `saccus-api`. Each request has one JSON line, with no token, no account ID, no photo and no sign-up password ([backend README](../backend/README.md#logs)). The refusal of step 2 has `"error_code": "invalid_signup_password"`.
 
 ## A seed catalog in the cloud
 
@@ -139,8 +147,9 @@ It creates an account, uploads the 8 seed photos to the bucket, embeds the items
 
 ## Operations
 
-- **Deploys:** a push to `main` deploys the service whose directory it touches, and a change to `render.yaml` syncs with it. **Manual Deploy** in a service's page deploys the latest commit again.
-- **Settings:** each service's Environment holds its variables. A change needs a deploy, and a change to `VITE_API_BASE_URL` a rebuild of the site.
+- **Deploys are manual,** because `autoDeployTrigger` is `off` for both services. After a push to `main`, choose **Manual Deploy**, then **Deploy latest commit**, in the page of each service that the push changed: `saccus-api` for `backend/`, and `saccus` for `frontend/`. When both changed, deploy `saccus-api` first, because the new site may call what only the new backend has.
+  - A push that changes `render.yaml` syncs the Blueprint, which can deploy the services whose settings changed, at that commit. So push such a change when `main` is ready to go live, and look at the services' Events before deploying them again.
+- **Settings:** each service's Environment holds its variables. A change needs a deploy, and a change to `VITE_API_BASE_URL` a rebuild of the site and the same origin in the policy's `connect-src` in `render.yaml`.
 - **Logs:** each service's Logs. The backend's lines are the JSON lines that the [backend README](../backend/README.md#logs) describes, with the request ID of the `X-Request-ID` header.
 - **Memory:** in the local check, the container ran in about 115 MB at rest, before any model call. If the service's metrics near 512 MB, set `plan: 1c-2g` in `render.yaml` and push.
 - **Rotating a secret.** Deploy `saccus-api` after each change.

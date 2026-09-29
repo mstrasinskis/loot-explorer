@@ -10,7 +10,6 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 |-------|--------|
 | [Privacy and legal terms (D3)](#privacy-and-legal-terms-d3) | Going live on Render and Supabase, which Stage 7 prepared |
 | [Abuse and spending limits](#abuse-and-spending-limits) | A sign-up open to people the author does not know. The sign-up password keeps it closed. |
-| [No Content Security Policy](#no-content-security-policy) | Going live on Render and Supabase, which Stage 7 prepared |
 | [Provisional embedding model (D4)](#provisional-embedding-model-d4) | Nothing. Revisit it with the chat model (D6). |
 | [Provisional chat model (D6)](#provisional-chat-model-d6) | Nothing. The Stage 5 checks confirmed it on 2026-09-27, and an eval of the answers would settle it. |
 | [Provisional description judge](#provisional-description-judge) | Nothing. The Stage 2 model choice does not use its scores. |
@@ -44,13 +43,6 @@ This file lists provisional decisions and known gaps that must not be forgotten.
   - a daily spending budget for the server's OpenRouter key
   - 429 for each exceeded limit
 - **Until then:** on the author's machine, the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)). In the cloud, the sign-up password closes sign-up, the credit limit of the cloud's own OpenRouter key caps the spending, and the password goes only to people the author trusts with the credits ([deployment.md](deployment.md#the-sign-up-password)).
-
-## No Content Security Policy
-
-- **Blocks:** going live.
-- **Why:** the token is the whole account, and it sits in `localStorage`, where any script that runs in the page can read it ([ADR-0006](adr/0006-token-accounts.md)). Stage 6 named a strict policy, with `connect-src` limited to the app's own origin. On Render the backend has an origin of its own, so the policy must name that one ([ADR-0007](adr/0007-postgres-pgvector.md)). The Render site sends only `X-Content-Type-Options` and `Referrer-Policy`.
-- **To resolve:** a `Content-Security-Policy` header for `/*` in the site's `headers` in `render.yaml`, with `connect-src` limited to the backend's origin, which is known once the Blueprint exists. Then a check of every screen under the policy, because the thumbnails and some icons are data URLs, and the service worker must still register.
-- **Until then:** the cloud holds synthetic data only, and the URLs are not shared.
 
 ## Provisional embedding model (D4)
 

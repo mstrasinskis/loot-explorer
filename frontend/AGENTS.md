@@ -23,7 +23,7 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 
 `VITE_API_BASE_URL` in `.env` points the app at a backend on another origin instead. See `.env.example`.
 
-The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci --include=dev && npm run build` on a pinned Node, and publishes `dist/` as a static site, with `VITE_API_BASE_URL` set in Render's dashboard and never in the repository (Stage 7). Every path is rewritten to `/index.html`, and the files, the service worker included, are served before the rewrite.
+The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci --include=dev && npm run build` on a pinned Node, and publishes `dist/` as a static site, with `VITE_API_BASE_URL` set in Render's dashboard and never in the repository (Stage 7). Every path is rewritten to `/index.html`, and the files, the service worker included, are served before the rewrite. The site sends a `Content-Security-Policy` from `render.yaml`: scripts only from the site itself, styles from it and inline, images from it and data URLs, and connections only to it and the backend. A new source, such as a font or an image from another origin, needs a change there. Check such a change in a production build, because the dev server sends no policy.
 
 ## Stack
 

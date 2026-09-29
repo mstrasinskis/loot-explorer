@@ -17,7 +17,7 @@ services:
     # After each build, before the new version takes traffic: the migrations, then the knowledge
     # base made to match the library in the image. A failure keeps the old version running.
     preDeployCommand: alembic upgrade head && python -m app.knowledge.ingest
-    autoDeployTrigger: commit
+    autoDeployTrigger: off
     buildFilter:
       paths:
         - backend/**
@@ -59,7 +59,7 @@ services:
     branch: main
     buildCommand: cd frontend && npm ci --include=dev && npm run build
     staticPublishPath: ./frontend/dist
-    autoDeployTrigger: commit
+    autoDeployTrigger: off
     buildFilter:
       paths:
         - frontend/**
@@ -81,6 +81,23 @@ services:
         source: /*
         destination: /index.html
     headers:
+      # The token is the whole account and sits in localStorage, so only the site's own scripts
+      # run, and the page connects only to itself and the backend (docs/adr/0006-token-accounts.md).
+      # connect-src names the backend's origin, which must match VITE_API_BASE_URL. Radix injects
+      # <style> elements, so inline styles are allowed. The thumbnails, the photos and the icons
+      # of index.css are data URLs.
+      - path: /*
+        name: Content-Security-Policy
+        value: >-
+          default-src 'self';
+          script-src 'self';
+          style-src 'self' 'unsafe-inline';
+          img-src 'self' data:;
+          connect-src 'self' https://saccus-api.onrender.com;
+          object-src 'none';
+          base-uri 'none';
+          form-action 'self';
+          frame-ancestors 'none'
       - path: /*
         name: X-Content-Type-Options
         value: nosniff
