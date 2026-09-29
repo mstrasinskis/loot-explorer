@@ -1,10 +1,10 @@
-# AGENTS.md — Saccus
+# AGENTS.md — Loot Explorer
 
 Instructions for coding agents working in this repository. Agent instructions live in `AGENTS.md` files, as many as the code needs ([ADR-0010](docs/adr/0010-agents-md-files.md)). This root file holds the rules for the whole repository. Each `AGENTS.md` has a `CLAUDE.md` shim that only imports it, and `.gemini/settings.json` points Gemini CLI to these files. Edit the `AGENTS.md` files, never the shims.
 
 ## Project
 
-Saccus is a personal inventory. The user photographs their belongings, AI recognizes them, the user reviews and saves them, and the app tracks ownership cost and usage. It is a non-commercial project, built primarily for its author.
+Loot Explorer is a personal inventory. The user photographs their belongings, AI recognizes them, the user reviews and saves them, and the app tracks ownership cost and usage. It is a non-commercial project, built primarily for its author.
 
 - **Today:**
   - The app is a React SPA in `frontend/`. The FastAPI app in `backend/` serves a health check, token accounts, an item API with photos, `POST /api/recognize`, the duplicate check `POST /api/items/duplicates`, the assistant chat `POST /api/assistant/messages`, and the usage statistics.

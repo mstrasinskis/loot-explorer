@@ -54,7 +54,7 @@ async def test_request_sends_the_texts_with_the_key_and_the_app_title(
     request = route.calls.last.request
     assert sent(request) == {"model": MODEL, "input": TEXTS, "input_type": "document"}
     assert request.headers["authorization"] == f"Bearer {TEST_API_KEY}"
-    assert request.headers["x-openrouter-title"] == "Saccus"
+    assert request.headers["x-openrouter-title"] == "Loot Explorer"
     assert request.extensions["timeout"] == dict.fromkeys(("connect", "read", "write", "pool"), 15)
 
 

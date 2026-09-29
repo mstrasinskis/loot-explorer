@@ -4,7 +4,7 @@ failed response."""
 import httpx
 
 # The header the TypeScript SDK sent for its appTitle option.
-APP_TITLE = "Saccus"
+APP_TITLE = "Loot Explorer"
 
 _MAX_UPSTREAM_MESSAGE_LENGTH = 300
 

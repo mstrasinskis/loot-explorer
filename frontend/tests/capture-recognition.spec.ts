@@ -140,7 +140,7 @@ test('says when the server cannot be reached', async ({ page }) => {
   await analyzeDemoPhoto(page);
 
   await expect(page.getByTestId('capture-analysis-error')).toContainText(
-    "Can't reach the Saccus server. Check your connection and try again.",
+    "Can't reach the Loot Explorer server. Check your connection and try again.",
   );
 });
 

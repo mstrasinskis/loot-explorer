@@ -38,6 +38,6 @@ Open-Meteo's free API meets them. It needs no key and has a geocoding API. As ch
 ## Consequences
 
 - There is no key to protect, and the tool costs nothing.
-- **Commercial use of Saccus is blocked** until the weather source changes: a paid Open-Meteo plan, a self-hosted Open-Meteo server (AGPLv3) or another provider. [debt.md](../debt.md) tracks this.
+- **Commercial use of Loot Explorer is blocked** until the weather source changes: a paid Open-Meteo plan, a self-hosted Open-Meteo server (AGPLv3) or another provider. [debt.md](../debt.md) tracks this.
 - Open-Meteo sees our server's IP address and an approximate location. The privacy terms (D3) must list it as a third party that receives data.
 - The free API gives no uptime guarantee, so the assistant must cope without weather, as the Stage 5 failure handling already requires.

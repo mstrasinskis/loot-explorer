@@ -1,6 +1,6 @@
 {
-  "name": "Saccus",
-  "short_name": "Saccus",
+  "name": "Loot Explorer",
+  "short_name": "Loot Explorer",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -84,7 +84,7 @@ The file is named `model_catalog.py` rather than `models.py`. In a FastAPI proje
    - Each gets a `CLAUDE.md` that contains only `@AGENTS.md`.
    - The root `AGENTS.md` keeps the repository-wide rules and the layout.
 4. **READMEs:**
-   - The root README covers what Saccus is, the layout, how to run both apps, and links to `docs/`.
+   - The root README covers what Loot Explorer is, the layout, how to run both apps, and links to `docs/`.
    - `frontend/README.md` drops the Vite template text and the stale `usageHistory` section. It keeps the `storedIn`/`isContainer` notes.
    - `backend/README.md` covers setup, env vars, how to run and test, and the OpenAPI export.
 5. **Python `.gitignore` entries:** `__pycache__/`, `*.pyc`, `.venv/`, `.pytest_cache/`, `.ruff_cache/`, `.coverage`, `htmlcov/`.
@@ -247,7 +247,7 @@ The fixtures' [README](../../backend/tests/fixtures/golden/README.md) describes 
 ### OpenRouter call (`service.py`)
 
 - Use a single shared `httpx.AsyncClient` created in the app lifespan. Call `POST {OPENROUTER_BASE_URL}/chat/completions` with the timeout set to `OPENROUTER_TIMEOUT_SECONDS`.
-- Headers: `Authorization: Bearer <key>` and `X-OpenRouter-Title: Saccus`, which is the header the TypeScript SDK sends for `appTitle`.
+- Headers: `Authorization: Bearer <key>` and `X-OpenRouter-Title: Loot Explorer`, which is the header the TypeScript SDK sends for `appTitle`.
 - Body, in REST snake_case, as in `request_body.json`:
   - `model`, and `stream: false`
   - one user message with the text prompt and `image_url: {url: <data URL>, detail: "high"}`
@@ -291,7 +291,7 @@ The fixtures' [README](../../backend/tests/fixtures/golden/README.md) describes 
     - `unsupported_content` and `invalid_model_output` both use the "invalid result" message.
     - `unsupported_image` and `image_too_large` use the current upload messages.
   - Every other code shows a neutral fallback: "Photo analysis is unavailable right now. Try again later."
-  - A network failure shows "Can't reach the Saccus server. Check your connection and try again."
+  - A network failure shows "Can't reach the Loot Explorer server. Check your connection and try again."
   - A timeout, or a response that is not the API's JSON, such as the dev proxy's empty 500 while the backend is down, shows the neutral fallback.
   - Drop the old "Check your API key" text.
 - **Remove:**

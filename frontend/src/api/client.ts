@@ -8,7 +8,7 @@ type ErrorResponse = components['schemas']['ErrorResponse'];
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 
 export const SERVER_UNREACHABLE_MESSAGE =
-  "Can't reach the Saccus server. Check your connection and try again.";
+  "Can't reach the Loot Explorer server. Check your connection and try again.";
 
 // Keyed by the generated union, so a new backend code fails `tsc` until it is listed here.
 const ERROR_CODES: Record<ErrorCode, true> = {
@@ -61,7 +61,7 @@ export class ApiRequestError extends Error {
 /** No response arrived: the server is down or unreachable, or the browser refused the request. */
 export class ServerUnreachableError extends Error {
   constructor(options: ErrorOptions) {
-    super('No response from the Saccus server', options);
+    super('No response from the Loot Explorer server', options);
     this.name = 'ServerUnreachableError';
   }
 }

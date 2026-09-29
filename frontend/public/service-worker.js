@@ -1,5 +1,5 @@
 const CACHE_VERSION = '2026-04-17-2';
-const APP_CACHE_PREFIX = 'saccus-app';
+const APP_CACHE_PREFIX = 'loot-explorer-app';
 const APP_SHELL_CACHE = `${APP_CACHE_PREFIX}-shell-${CACHE_VERSION}`;
 const APP_ASSET_CACHE = `${APP_CACHE_PREFIX}-assets-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `${APP_CACHE_PREFIX}-runtime-${CACHE_VERSION}`;

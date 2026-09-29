@@ -4,7 +4,7 @@
 
 ## Context
 
-Saccus is a Vite SPA located at the repository root. The roadmap adds a Python FastAPI backend. Review works by handing over a copy of one application's directory, so each application must stand on its own. One developer maintains both applications.
+Loot Explorer is a Vite SPA located at the repository root. The roadmap adds a Python FastAPI backend. Review works by handing over a copy of one application's directory, so each application must stand on its own. One developer maintains both applications.
 
 ## Decision
 

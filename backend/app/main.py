@@ -183,7 +183,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await engine.dispose()
 
     app = FastAPI(
-        title="Saccus API",
+        title="Loot Explorer API",
         version="0.1.0",
         # Operation IDs are the route function names, such as "health".
         generate_unique_id_function=lambda route: route.name,

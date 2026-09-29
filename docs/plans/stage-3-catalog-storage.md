@@ -285,7 +285,7 @@ Times in the API are Unix milliseconds, as in the frontend today.
      - The item list and the capture screen's similar items use thumbnails. The capture screen no longer loads every full photo, which `calculateItemSameness()` never used.
      - A failed load shows a retry button. A failed save keeps the form open and shows an error.
      - The query client retries network errors and 5xx responses, never 4xx.
-  3. **Delete Dexie:** remove `dexie`, `dexie-react-hooks`, the Dexie instance and the `ai-requests` logging. The types stay, and `db.ts` is renamed to `itemTypes.ts` in a commit of its own. The old `SaccusDB` database stays in browsers untouched.
+  3. **Delete Dexie:** remove `dexie`, `dexie-react-hooks`, the Dexie instance and the `ai-requests` logging. The types stay, and `db.ts` is renamed to `itemTypes.ts` in a commit of its own. The old Dexie database stays in browsers untouched.
 - **Guardrail:** a Biome `noRestrictedImports` rule forbids `@supabase/*` imports ([ADR-0007](../adr/0007-postgres-pgvector.md)).
 - **Playwright:** this plan asks for two specs. Both mock the API with `page.route`, so they need no backend.
   - `tests/capture-recognition.spec.ts` stores a token generated at run time through `addInitScript`, and mocks the item endpoints the capture screen calls. Its statistics test mocks `GET /api/usage`.

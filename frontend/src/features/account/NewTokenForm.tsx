@@ -15,7 +15,7 @@ const NewTokenForm: React.FC<NewTokenFormProps> = ({ account, onContinue }) => {
   const [isSaved, setIsSaved] = useState(false);
   // The creation time tells catalogs apart, so a password manager never offers to overwrite
   // an older catalog's token with this one.
-  const username = `Saccus catalog ${new Date(account.createdAt).toLocaleString()}`;
+  const username = `Loot Explorer catalog ${new Date(account.createdAt).toLocaleString()}`;
 
   return (
     <StartLayout>

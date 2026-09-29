@@ -11,7 +11,7 @@ import { isWellFormedToken, readAccount } from './accountApi';
 import TokenField from './TokenField';
 
 const MALFORMED_TOKEN_MESSAGE =
-  "This isn't a Saccus token. A token is saccus_ followed by 32 characters, 0–9 and a–f.";
+  "This isn't a Loot Explorer token. A token is saccus_ followed by 32 characters, 0–9 and a–f.";
 const UNKNOWN_TOKEN_MESSAGE =
   "The server doesn't know this token. Check that you entered all of it.";
 const CHECK_FAILED_MESSAGE = "Couldn't check the token right now. Try again later.";

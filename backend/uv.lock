@@ -2050,7 +2050,7 @@ wheels = [
 ]
 
 [[package]]
-name = "saccus-backend"
+name = "loot-explorer-backend"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

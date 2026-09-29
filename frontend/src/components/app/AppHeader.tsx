@@ -15,7 +15,7 @@ const AppHeader: React.FC = () => {
           to={routes.home}
           className="theme-heading text-2xl font-black tracking-tight md:text-3xl"
         >
-          Saccus
+          Loot Explorer
         </Link>
         <div className="flex items-center gap-2">
           <Button asChild variant="outline" size="icon">

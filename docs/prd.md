@@ -1,10 +1,10 @@
-💰 Saccus PRD
+💰 Loot Explorer PRD
 
 > **Document status (2026-09-23):** this PRD records the original product intent. Where it conflicts with an ADR, the ADR wins. Every superseded statement below carries a note. For current direction, see [roadmap.md](roadmap.md).
 
 #1. Introduction
 ##1.1 Project Name
-saccus (working title; alternatives: Lessory, Lessventory, Unventory, clutteromon).
+Loot Explorer (named on 2026-09-29; alternatives: Lessory, Lessventory, Unventory, clutteromon).
 ##1.2 Goal
 To help users manage with fewer belongings.
 ##1.3 Brief Description
