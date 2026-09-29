@@ -26,7 +26,7 @@ docker compose up -d --wait
 uv run alembic upgrade head
 ```
 
-Compose reads `POSTGRES_PASSWORD` from `.env` and runs Postgres 18 with pgvector on `127.0.0.1:5432`. The data lives in the Docker volume `saccus_db-data`. `docker compose down` stops the database and keeps the volume.
+Compose reads `POSTGRES_PASSWORD` from `.env` and runs Postgres 18 with pgvector on `127.0.0.1:5432`. The data lives in the Docker volume `loot-explorer_db-data`. `docker compose down` stops the database and keeps the volume.
 
 ## Configuration
 
@@ -42,7 +42,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `OPENROUTER_TIMEOUT_SECONDS` | `60` | |
 | `MAX_UPLOAD_BYTES` | `8388608` | Largest accepted photo, 8 MiB |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated browser origins allowed to call the API |
-| `DATABASE_URL` | `postgresql+asyncpg://saccus@127.0.0.1:5432/saccus` | Without a password. The app rejects a URL that holds one. |
+| `DATABASE_URL` | `postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer` | Without a password. The app rejects a URL that holds one. |
 | `POSTGRES_PASSWORD` | none | The database password, which Compose reads too. The app does not start without it. |
 | `PHOTO_DIR` | `data/photos` | Folder for item photos, relative to `backend/`. `data/` is gitignored. |
 | `PHOTO_STORE` | `directory` | Where the photos live: `directory`, the files in `PHOTO_DIR`, or `supabase`, a private bucket of Supabase Storage, for the cloud ([Stage 7](../docs/plans/stage-7-cloud-deployment.md)) |
@@ -71,10 +71,10 @@ To check the file, build the image and run it against a throwaway database on a 
 docker build -t loot-explorer-backend .
 docker network create loot-explorer-check
 CHECK_PASSWORD=$(openssl rand -hex 16)
-docker run -d --name loot-explorer-check-db --network loot-explorer-check -e POSTGRES_USER=saccus -e POSTGRES_DB=saccus -e POSTGRES_PASSWORD="$CHECK_PASSWORD" pgvector/pgvector:0.8.6-pg18
-until docker exec loot-explorer-check-db pg_isready -q --host=127.0.0.1 --username=saccus --dbname=saccus; do sleep 1; done
-docker run --rm --network loot-explorer-check -e DATABASE_URL=postgresql+asyncpg://saccus@loot-explorer-check-db:5432/saccus -e POSTGRES_PASSWORD="$CHECK_PASSWORD" loot-explorer-backend alembic upgrade head
-docker run -d --name loot-explorer-check-api --network loot-explorer-check -p 127.0.0.1:18000:10000 -e DATABASE_URL=postgresql+asyncpg://saccus@loot-explorer-check-db:5432/saccus -e POSTGRES_PASSWORD="$CHECK_PASSWORD" -e PHOTO_STORE=supabase -e SUPABASE_URL=https://example.supabase.co -e SUPABASE_SECRET_KEY=check-only loot-explorer-backend
+docker run -d --name loot-explorer-check-db --network loot-explorer-check -e POSTGRES_USER=loot_explorer -e POSTGRES_DB=loot_explorer -e POSTGRES_PASSWORD="$CHECK_PASSWORD" pgvector/pgvector:0.8.6-pg18
+until docker exec loot-explorer-check-db pg_isready -q --host=127.0.0.1 --username=loot_explorer --dbname=loot_explorer; do sleep 1; done
+docker run --rm --network loot-explorer-check -e DATABASE_URL=postgresql+asyncpg://loot_explorer@loot-explorer-check-db:5432/loot_explorer -e POSTGRES_PASSWORD="$CHECK_PASSWORD" loot-explorer-backend alembic upgrade head
+docker run -d --name loot-explorer-check-api --network loot-explorer-check -p 127.0.0.1:18000:10000 -e DATABASE_URL=postgresql+asyncpg://loot_explorer@loot-explorer-check-db:5432/loot_explorer -e POSTGRES_PASSWORD="$CHECK_PASSWORD" -e PHOTO_STORE=supabase -e SUPABASE_URL=https://example.supabase.co -e SUPABASE_SECRET_KEY=check-only loot-explorer-backend
 curl http://127.0.0.1:18000/api/health
 curl -X POST -H 'X-Requested-With: saccus' http://127.0.0.1:18000/api/accounts
 docker stats --no-stream loot-explorer-check-api
@@ -148,7 +148,7 @@ uv run python -m app.knowledge.ingest
 A backup is a database dump plus a copy of the photos. Stop the backend first, so that the two match. An item deleted between them would keep its row in the dump but lose its photo in the archive. A dump holds every account, and restoring it brings each back, an account deleted after the dump included, with a token that works again.
 
 ```bash
-docker compose exec -T db pg_dump --username=saccus --format=custom saccus > saccus.dump
+docker compose exec -T db pg_dump --username=loot_explorer --format=custom loot_explorer > loot-explorer.dump
 tar -czf photos.tar.gz data/photos
 ```
 
@@ -156,7 +156,7 @@ To restore them, start from an empty database: `docker compose down --volumes` d
 
 ```bash
 docker compose up -d --wait
-docker compose exec -T db pg_restore --username=saccus --dbname=saccus < saccus.dump
+docker compose exec -T db pg_restore --username=loot_explorer --dbname=loot_explorer < loot-explorer.dump
 tar -xzf photos.tar.gz
 ```
 

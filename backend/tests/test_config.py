@@ -29,7 +29,9 @@ def test_defaults() -> None:
     assert settings.openrouter_timeout_seconds == 60
     assert settings.max_upload_bytes == 8_388_608
     assert settings.cors_allowed_origins == ["http://localhost:5173"]
-    assert settings.database_url == "postgresql+asyncpg://saccus@127.0.0.1:5432/saccus"
+    assert (
+        settings.database_url == "postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer"
+    )
     assert settings.postgres_password is None
     assert settings.photo_dir == config.BACKEND_DIR / "data" / "photos"
     assert settings.photo_store == "directory"
@@ -127,7 +129,9 @@ def test_api_key_is_kept_secret(make_settings: Callable[..., Settings]) -> None:
 
 
 def test_database_url_with_a_password_is_rejected_without_echoing_it() -> None:
-    url = URL.create("postgresql+asyncpg", username="saccus", password="dummy-value", host="db")
+    url = URL.create(
+        "postgresql+asyncpg", username="loot_explorer", password="dummy-value", host="db"
+    )
 
     with pytest.raises(ValidationError, match="Set POSTGRES_PASSWORD instead") as error:
         Settings(_env_file=None, database_url=url.render_as_string(hide_password=False))

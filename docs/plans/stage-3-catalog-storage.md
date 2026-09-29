@@ -41,7 +41,7 @@ The frontend needs no new packages. Async tests use the pytest plugin that ships
 ### 3a.1 Database and configuration
 
 - **`backend/compose.yaml`:**
-  - One `db` service with the pinned image, the user and database `saccus`, and a named volume.
+  - One `db` service with the pinned image, the user and database `loot_explorer`, and a named volume.
   - It publishes port 5432 on `127.0.0.1` only.
   - `POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?…}` is interpolated from `backend/.env`, which Compose reads on its own. The service has no `env_file`, so the OpenRouter key never reaches the container.
   - Postgres 18 images keep their data under `/var/lib/postgresql`. Mount the volume where the pinned image's documentation says.
@@ -49,7 +49,7 @@ The frontend needs no new packages. Async tests use the pytest plugin that ships
 
   | Variable | Default | Notes |
   |----------|---------|-------|
-  | `DATABASE_URL` | `postgresql+asyncpg://saccus@127.0.0.1:5432/saccus` | Never holds a password. The app rejects a URL that contains one. |
+  | `DATABASE_URL` | `postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer` | Never holds a password. The app rejects a URL that contains one. |
   | `POSTGRES_PASSWORD` | none | A `SecretStr`, shared by Compose and the app |
   | `PHOTO_DIR` | `data/photos` | Relative to `backend/`. `backend/data/` is gitignored. |
 

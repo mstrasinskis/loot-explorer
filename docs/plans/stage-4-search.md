@@ -100,7 +100,7 @@ The author approves these before step 3 of the commit sequence. Steps 1 and 2 ne
 
 One migration, in step 5. *(Squashed into the initial migration, `Create the schema`, on 2026-09-27, together with the Stage 3 migrations, because no database held data yet.)*
 
-- **Extensions:** `CREATE EXTENSION IF NOT EXISTS` for `vector` and `pg_trgm`. Creating `vector` needs a superuser. The local `saccus` role is the image's superuser, and so is the test container's user. A database without that right needs an administrator to create the extension first.
+- **Extensions:** `CREATE EXTENSION IF NOT EXISTS` for `vector` and `pg_trgm`. Creating `vector` needs a superuser. The local `loot_explorer` role is the image's superuser, and so is the test container's user. A database without that right needs an administrator to create the extension first.
 
 **`item_embeddings`**, one row per item:
 
