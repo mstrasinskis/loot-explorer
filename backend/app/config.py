@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     photo_store: Literal["directory", "supabase"] = "directory"
     supabase_url: str | None = None
     supabase_secret_key: SecretStr | None = None
-    supabase_storage_bucket: str = "photos"
+    supabase_storage_bucket: str = "loot"
 
     @field_validator("recognition_model")
     @classmethod

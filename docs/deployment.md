@@ -11,7 +11,7 @@ This runbook takes the author from empty Render and Supabase accounts to Saccus 
 | Frontend | Render Static Site `saccus`, built from `frontend/` | Free |
 | Backend | Render Web Service `saccus-api`, the image from `backend/Dockerfile`, in Frankfurt, on the smallest paid instance, `0.5c-512mb`, which never sleeps | The only paid part on Render, by the month |
 | Database | Supabase Postgres with pgvector, reached through the session pooler | Supabase's Free plan to begin with |
-| Photos | Supabase Storage, a private bucket `photos` | Included in the Supabase plan |
+| Photos | Supabase Storage, a private bucket `loot` | Included in the Supabase plan |
 | Models | OpenRouter, called only by the backend | Per call, on the cloud's own key |
 
 - `render.yaml` at the repository root describes the two Render services. Render deploys from `main`: a push that touches `backend/` deploys `saccus-api`, and one that touches `frontend/` deploys `saccus`. The tests, the evals and the documents are excepted.
@@ -46,7 +46,7 @@ The Blueprint gives both services public URLs on `onrender.com`. Anyone who find
    - There is no password: the backend refuses a URL with one, and adds `POSTGRES_PASSWORD` itself.
    - `ssl=require` encrypts the connection, and the backend refuses to connect without encryption. It does not verify the server's certificate, which the [backlog](backlog.md#verify-the-databases-certificate) holds.
 5. **The bucket.** Under Storage, create a new bucket:
-   - **Name:** `photos`. The Blueprint sets `SUPABASE_STORAGE_BUCKET=photos`.
+   - **Name:** `loot`. The Blueprint sets `SUPABASE_STORAGE_BUCKET=loot`.
    - **Public bucket:** off.
    - **File size limit:** 10 MB. The API caps an upload at 8 MiB itself, so the bucket never refuses a photo that the API accepted.
    - **Allowed MIME types:** `image/jpeg, image/png, image/gif, image/webp`, the four types that the API accepts.
@@ -99,7 +99,7 @@ After the first deploy, in this order. Together they spend about three cents of 
    ```
 
 3. **The site.** Open `https://saccus.onrender.com` and choose **Create a new catalog**. The app shows the new token once.
-4. **A photo.** Press **+** and pick `backend/evals/recognition/images/demo-clothing-01.jpg` from the repository. The recognition takes about half a minute and costs about 2.6 cents. Save two items. In Supabase, under Storage, the bucket `photos` now holds one folder, named by the account's ID, with one object per saved item. Ask the assistant **"What is in my catalog?"** and open an item from its card: its photo comes from the bucket, through the backend.
+4. **A photo.** Press **+** and pick `backend/evals/recognition/images/demo-clothing-01.jpg` from the repository. The recognition takes about half a minute and costs about 2.6 cents. Save two items. In Supabase, under Storage, the bucket `loot` now holds one folder, named by the account's ID, with one object per saved item. Ask the assistant **"What is in my catalog?"** and open an item from its card: its photo comes from the bucket, through the backend.
 5. **The knowledge base.** Ask the assistant **"How do I wash my wool sweater?"** The answer has a **Source** line from the library, which shows that the ingestion ran.
 6. **Deletion.** In Settings, delete the catalog. The start screen comes back, and the folder is gone from the bucket.
 7. **The logs.** Open the Logs of `saccus-api`. Each request has one JSON line, with no token, no account ID and no photo ([backend README](../backend/README.md#logs)).

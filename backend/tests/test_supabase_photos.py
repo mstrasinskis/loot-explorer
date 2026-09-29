@@ -29,7 +29,7 @@ pytestmark = pytest.mark.anyio
 SUPABASE_URL = "https://example.supabase.co"
 # A dummy. The tests never reach Supabase.
 SECRET_KEY = "test-supabase-secret-key"
-BUCKET = "photos"
+BUCKET = "loot"
 OBJECTS_URL = f"{SUPABASE_URL}/storage/v1/object"
 LIST_URL = f"{OBJECTS_URL}/list/{BUCKET}"
 BUCKET_URL = f"{OBJECTS_URL}/{BUCKET}"

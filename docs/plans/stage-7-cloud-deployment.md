@@ -2,6 +2,8 @@
 
 **Status:** Done · **Depends on:** Stages 1–6 · **Decision:** [ADR-0013](../adr/0013-render-and-supabase.md)
 
+*(On 2026-09-29 the author renamed the bucket from `photos` to `loot`, and `SUPABASE_STORAGE_BUCKET` defaults to `loot` since. The plan below keeps the old name.)*
+
 ## Goal
 
 Prepare Saccus to run in the cloud: the frontend and the backend on Render, the database and the photos in Supabase, with local development unchanged. The stage ends with the repository ready and a runbook, [deployment.md](../deployment.md), that takes the author from two empty accounts to a running app. Going live is the author's step, after the gates in [debt.md](../debt.md).

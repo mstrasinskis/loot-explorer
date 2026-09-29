@@ -33,7 +33,7 @@ services:
       - key: PHOTO_STORE
         value: supabase
       - key: SUPABASE_STORAGE_BUCKET
-        value: photos
+        value: loot
       - key: OPENROUTER_API_KEY
         sync: false
       # The session pooler's URL, without the password, which POSTGRES_PASSWORD holds

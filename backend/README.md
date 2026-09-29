@@ -48,7 +48,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `PHOTO_STORE` | `directory` | Where the photos live: `directory`, the files in `PHOTO_DIR`, or `supabase`, a private bucket of Supabase Storage, for the cloud ([Stage 7](../docs/plans/stage-7-cloud-deployment.md)) |
 | `SUPABASE_URL` | none | The Supabase project's URL, such as `https://<project ref>.supabase.co`. `PHOTO_STORE=supabase` does not start without it. |
 | `SUPABASE_SECRET_KEY` | none | The project's secret key, which reaches the bucket past its policies. `PHOTO_STORE=supabase` does not start without it. It follows the rules of the OpenRouter key: never commit, print or log it. |
-| `SUPABASE_STORAGE_BUCKET` | `photos` | The bucket that holds the photos |
+| `SUPABASE_STORAGE_BUCKET` | `loot` | The bucket that holds the photos |
 
 ## Running
 

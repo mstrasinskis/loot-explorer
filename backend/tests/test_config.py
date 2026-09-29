@@ -35,7 +35,7 @@ def test_defaults() -> None:
     assert settings.photo_store == "directory"
     assert settings.supabase_url is None
     assert settings.supabase_secret_key is None
-    assert settings.supabase_storage_bucket == "photos"
+    assert settings.supabase_storage_bucket == "loot"
 
 
 def test_cors_origins_are_comma_separated(monkeypatch: pytest.MonkeyPatch) -> None:
