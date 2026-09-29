@@ -35,6 +35,7 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
 - `docs/`: the roadmap, the architecture overview, the deployment runbook, stage plans, ADRs, backlog, debt register and course notes.
 - `render.yaml`: the Render Blueprint of the cloud deployment, the backend's Docker web service and the frontend's static site ([Stage 7](docs/plans/stage-7-cloud-deployment.md)). `backend/Dockerfile` is the backend's image.
 - `.agents/skills/` and `skills-lock.json`: installed agent skills, such as shadcn.
+  - `.gitignore` ignores `.agents/` and `.claude/`, so a skill installed later stays local. The repository tracks only the files it already had there: the shadcn skill and `.claude/settings.json`.
 - `.claude/settings.json` and `.gemini/settings.json`: settings for the agent tools.
 
 Each application can be installed, run and tested from a copy of its own directory ([ADR-0001](docs/adr/0001-monorepo-layout.md)). Paths in a nested `AGENTS.md` are relative to its directory.

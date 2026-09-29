@@ -23,3 +23,8 @@ demo
 .env
 .env.*
 !.env.example
+
+# Agent tools' local files: skills and settings installed on this machine. What the
+# repository already tracks here, the shadcn skill and .claude/settings.json, stays tracked.
+.agents/
+.claude/
