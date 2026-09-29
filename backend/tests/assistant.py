@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from app import seed
 from app.accounts.service import find_account
 from app.assistant.tools import ToolContext, Trace
+from app.catalog.photos import DirectoryPhotoStore
 from app.config import Settings
 from app.knowledge import ingest
 from app.knowledge.chunking import chunk_library
@@ -47,7 +48,7 @@ async def load_seed_account(db_connection: AsyncConnection, settings: Settings) 
     """The seed catalog in a new account, embedded by the mocked route of `embeddings_route`."""
     async with joined_session(db_connection) as session, httpx.AsyncClient() as http_client:
         embeddings = OpenRouterEmbeddings(http_client, settings)
-        token = await seed.load_seed(session, settings.photo_dir, embeddings)
+        token = await seed.load_seed(session, DirectoryPhotoStore(settings.photo_dir), embeddings)
         account = await find_account(session, token)
     assert account is not None
     return account.id

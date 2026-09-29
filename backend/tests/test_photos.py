@@ -9,7 +9,6 @@ import re
 import struct
 import zlib
 from pathlib import Path
-from typing import Any
 
 import httpx
 import pytest
@@ -21,21 +20,12 @@ from app.config import Settings
 from app.models import Account
 from tests.conftest import bearer, create_account
 from tests.items import ITEM, get_item, list_items, new_id, put_item
+from tests.photos import create_item, encode, get_photo, jpeg, put_photo
 
 pytestmark = pytest.mark.anyio
 
 DATA_URL_PREFIX = "data:image/jpeg;base64,"
 MAX_UPLOAD_BYTES: int = Settings.model_fields["max_upload_bytes"].default
-
-
-def encode(image: Image.Image, image_format: str = "JPEG", **params: Any) -> bytes:
-    output = io.BytesIO()
-    image.save(output, image_format, **params)
-    return output.getvalue()
-
-
-def jpeg(width: int, height: int, **params: Any) -> bytes:
-    return encode(Image.new("RGB", (width, height), "teal"), **params)
 
 
 def png_header(width: int, height: int) -> bytes:
@@ -58,27 +48,6 @@ def truncated_jpeg() -> bytes:
     # A gradient, unlike a flat color, has enough image data to cut.
     data = encode(Image.linear_gradient("L").convert("RGB"))
     return data[: len(data) // 2]
-
-
-async def create_item(api: httpx.AsyncClient, token: str) -> tuple[str, dict[str, Any]]:
-    item_id = new_id()
-    response = await put_item(api, token, item_id, ITEM)
-    assert response.status_code == 201
-    return item_id, response.json()
-
-
-async def put_photo(
-    api: httpx.AsyncClient, token: str, item_id: str, content: bytes
-) -> httpx.Response:
-    return await api.put(
-        f"/api/items/{item_id}/photo",
-        files={"image": ("photo", content, "application/octet-stream")},
-        headers=bearer(token),
-    )
-
-
-async def get_photo(api: httpx.AsyncClient, token: str, item_id: str) -> httpx.Response:
-    return await api.get(f"/api/items/{item_id}/photo", headers=bearer(token))
 
 
 def photo_files(tmp_path: Path) -> list[Path]:

@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how Saccus works as of Stage 3b, which followed Stage 6: its components, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the error scenarios, the evaluation and the known limits. It is also the overview that the course review needs ([course.md](course.md#assessment)). [demo.md](demo.md) shows the system from the outside, step by step.
+This document describes how Saccus works as of Stage 7, which prepared the cloud deployment: its components, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the error scenarios, the evaluation and the known limits. It is also the overview that the course review needs ([course.md](course.md#assessment)). [demo.md](demo.md) shows the system from the outside, step by step, and [deployment.md](deployment.md) runs it in the cloud.
 
 The [ADRs](adr/) record why the system is built this way, and the [stage plans](plans/) hold the details. [frontend/AGENTS.md](../frontend/AGENTS.md) and [backend/AGENTS.md](../backend/AGENTS.md) map the code file by file.
 
@@ -12,16 +12,16 @@ Browser: the React app in frontend/
    ▼
 FastAPI app in backend/ ──► OpenRouter ──► the recognition, chat and embedding models
    │
-   ├──► Postgres 18 with pgvector
-   └──► photo files
+   ├──► Postgres with pgvector: in Docker, or Supabase's in the cloud
+   └──► the photo store: files in PHOTO_DIR, or a Supabase Storage bucket in the cloud
 ```
 
 | Component | Role |
 |-----------|------|
-| **Frontend** | A React SPA. It prepares photos, and shows the assistant chat as its home page, the items in a dialog over the chat, the capture review and the settings. There is no list of the whole catalog: the user reaches an item through an answer's cards. TanStack Query caches the catalog in memory, the chat lives in its page's memory, and `localStorage` keeps only the token and the settings. |
-| **Backend** | A FastAPI app. It authenticates each request, stores the catalog and its photos, runs the assistant's agent, makes every model call, and records what each call billed. It binds to `127.0.0.1`. |
-| **Database** | Postgres 18 with pgvector, in Docker. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). |
-| **Photo files** | One photo per item, in `PHOTO_DIR`: the crop that the review confirmed, or a photo that replaced it. The original photos are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
+| **Frontend** | A React SPA. It prepares photos, and shows the assistant chat as its home page, the items in a dialog over the chat, the capture review and the settings. There is no list of the whole catalog: the user reaches an item through an answer's cards. TanStack Query caches the catalog in memory, the chat lives in its page's memory, and `localStorage` keeps only the token and the settings. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. |
+| **Backend** | A FastAPI app. It authenticates each request, stores the catalog and its photos, runs the assistant's agent, makes every model call, and records what each call billed. It binds to `127.0.0.1` on the author's machine. In the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). |
+| **Database** | Postgres with pgvector: version 18, in Docker, on the author's machine, and Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). |
+| **Photo store** | One photo per item: the crop that the review confirmed, or a photo that replaced it. `PhotoStore` keeps them as files in `PHOTO_DIR` on the author's machine, and as objects in a private Supabase Storage bucket in the cloud ([ADR-0013](adr/0013-render-and-supabase.md)). The original photos are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
 | **OpenRouter** | The only AI provider. Its key lives only in the backend's environment, and the browser never contacts it ([ADR-0002](adr/0002-recognition-on-backend.md)). |
 
 ### Models
@@ -45,14 +45,14 @@ FastAPI app in backend/ ──► OpenRouter ──► the recognition, chat and
 | `knowledge_chunks` | the knowledge base's chunks, shared by all accounts |
 | `usage_records` | one row per model call that the provider billed, with its kind (`recognition`, `embedding` or `chat`), its tokens and its cost |
 
-`items`, `item_embeddings` and `usage_records` hold the account's ID, and every query on them filters by it. Their foreign keys cascade, so deleting an account deletes its rows in all three, and the backend then deletes its photo directory ([Account deletion](#account-deletion)).
+`items`, `item_embeddings` and `usage_records` hold the account's ID, and every query on them filters by it. Their foreign keys cascade, so deleting an account deletes its rows in all three, and the backend then deletes its photos ([Account deletion](#account-deletion)).
 
 ### Code
 
 | Package | Responsibility |
 |---------|----------------|
 | `app/accounts/` | the token accounts and their deletion |
-| `app/catalog/` | the item API, its validation and the photo files |
+| `app/catalog/` | the item API, its validation and the photo store |
 | `app/recognition/` | the recognition prompt, schema, call and validation |
 | `app/usage/` | the usage records and `GET /api/usage` |
 | `app/llm/` | the model catalog, the chat and embedding clients, and what every OpenRouter call shares |
@@ -68,7 +68,7 @@ On the frontend, each feature in `src/features/` has a public `index.ts`, the ca
 ### Every request
 
 - The frontend sends each request through `src/api/client.ts`, which adds the client header `X-Requested-With: saccus` and the stored token as `Authorization: Bearer saccus_…`. Creating an account sends no token, and checking a typed token sends that one instead.
-- The backend checks the client header first, then the token. The health check needs neither, and `POST /api/accounts` needs no token ([ADR-0006](adr/0006-token-accounts.md)).
+- The backend checks the client header first, then the token. The health check needs neither, and `POST /api/accounts` needs no token ([ADR-0006](adr/0006-token-accounts.md)). With `SIGNUP_PASSWORD` set, as in the cloud, `POST /api/accounts` needs the sign-up password in its body instead, which the backend compares in constant time ([ADR-0014](adr/0014-signup-password.md)).
   - Without the header, it answers 403 `forbidden`. A cross-site page cannot add the header without a CORS preflight, and CORS admits only the origins in `CORS_ALLOWED_ORIGINS`.
   - It hashes the token and looks the hash up. Without a known token, it answers 401 `unauthorized`. With one, it commits the lookup, so that no request waits for a model with a transaction open ([ADR-0007](adr/0007-postgres-pgvector.md)).
 - Every query filters by the request's account. The foreign key of an embedding entry includes the account, so an entry cannot point into another account.
@@ -79,7 +79,7 @@ On the frontend, each feature in `src/features/` has a public `index.ts`, the ca
 1. The frontend resizes the photo to at most 1,024 pixels, and re-encodes it through a canvas, which drops its EXIF data. It sends the result to `POST /api/recognize`.
 2. The backend checks the upload's size, and its type by its magic bytes. It sends the photo to the recognition model with the prompt and a strict JSON schema, then validates and normalizes the output and drops invalid items. It records the usage, and returns the items with their tokens and cost.
 3. The review crops each item from the original photo by its box. It sends the pending items to `POST /api/items/duplicates`, and warns about the stored items that each one may be ([Duplicate check](#duplicate-check)). The user edits, ignores or accepts each item.
-4. Each accepted item is saved with `PUT /api/items/{id}`, then its crop with `PUT /api/items/{id}/photo`. The server validates the item, stores the crop as a file and makes a 256-pixel thumbnail.
+4. Each accepted item is saved with `PUT /api/items/{id}`, then its crop with `PUT /api/items/{id}/photo`. The server validates the item, stores the crop in the photo store and makes a 256-pixel thumbnail.
 5. After the item commits, a background task embeds it ([Item embeddings](#item-embeddings)).
 
 ### Search
@@ -107,7 +107,7 @@ In the eval run of 2026-09-25, a search took 0.26 seconds at the median and 0.33
 
 1. Settings asks for a confirmation that names the item count, then sends `DELETE /api/accounts/me`.
 2. The backend deletes the account's row. The foreign keys delete its items, their embedding entries and its usage records with it, and the transaction commits.
-3. After the commit, the backend deletes the account's photo directory, as it deletes an item's photo after the item's commit. A failed removal leaves orphaned files and an error without the path, never an account whose token still works.
+3. After the commit, the backend deletes the account's photos, as it deletes an item's photo after the item's commit. The directory store removes the account's directory. The Supabase store lists the account's folder in the bucket and deletes what it finds, page by page. A failed deletion leaves orphaned photos and an error without the path, never an account whose token still works.
 4. The app clears the token and its cache, as signing out does, and shows the start screen. The next request with the old token gets 401, because every request looks the token's hash up: there is no grace period and no way back.
 
 ### Commands
@@ -117,6 +117,8 @@ In the eval run of 2026-09-25, a search took 0.26 seconds at the median and 0.33
 | `uv run python -m app.seed` | creates an account with the 56 synthetic items of the seed catalog, embeds them, and prints the token |
 | `uv run python -m app.search.backfill` | embeds every item whose embedding is missing or stale |
 | `uv run python -m app.knowledge.ingest` | makes the knowledge base match the library |
+
+In the cloud, each deploy of the backend runs the migrations and the ingestion before it takes traffic, and the seed runs in the backend's shell on Render ([deployment.md](deployment.md)).
 
 ## Catalog search
 
@@ -275,6 +277,8 @@ After the run, `item_ids` keeps only the IDs that the trace holds, which a tool 
 | The stored token is unknown, such as after a database reset, or after the account was deleted on another device | 401 `unauthorized` | The start screen, with "Your token was not accepted" and the token in its field |
 | A typed token is unknown | 401 `unauthorized` | "The server doesn't know this token. Check that you entered all of it." |
 | A request lacks the client header, such as a cross-site form | 403 `forbidden` | Nothing: the app always sends it |
+| A new catalog, on a server with a sign-up password | 403 `invalid_signup_password` to the first try, which sends none | The start screen asks for the sign-up password |
+| A wrong sign-up password | 403 `invalid_signup_password` | "This isn't the server's sign-up password. Check it and try again." |
 | A load fails | its status | A line such as "Couldn't load the items.", with a Retry button, after the retries |
 | A save or a delete fails | its status | An alert, such as "Save failed". The screen stays, so the input is not lost. |
 
@@ -457,12 +461,22 @@ These come from the [Stage 4](plans/stage-4-search.md#known-limits) and [Stage 5
 
 ### Accounts and backups
 
+- **The token is the whole account:** anyone who has it can read and delete the catalog. It sits in `localStorage`, where any script in the page could read it. The Render site therefore sends a strict Content Security Policy from `render.yaml`: only the site's own scripts run, and the page connects only to its own origin and the backend's. Styles may be inline, because Radix injects `<style>` elements, and images may be data URLs, as the thumbnails and photos are. There is no token rotation: the answer to a leaked token is to delete the account, which Settings offers since Stage 3b, and start a new one ([ADR-0006](adr/0006-token-accounts.md)).
 - **No recovery:** a lost token is a lost catalog. The server stores only the token's SHA-256 hash, so not even the operator can read one back ([ADR-0006](adr/0006-token-accounts.md)). A recovery would need a new ADR.
-- **The backup is the operator's:** `pg_dump` plus a copy of `PHOTO_DIR`, taken with the backend stopped, as the [backend README](../backend/README.md) describes. A dump holds every account, and restoring it brings each back, an account deleted after the dump included, with a token that works again. Deleting from backups is the operator's business, and part of D3 ([debt.md](debt.md#privacy-and-legal-terms-d3)).
-- **No grace period:** the confirmation in Settings is the only safeguard against deleting the wrong catalog. A failed directory removal after the commit leaves the photos as orphaned files for the operator.
+- **The backup is the operator's:** `pg_dump` plus a copy of `PHOTO_DIR`, taken with the backend stopped, as the [backend README](../backend/README.md) describes. In the cloud, the dump goes through Supabase's session pooler, and the bucket's photos have no backup yet ([deployment.md](deployment.md#backups)). A dump holds every account, and restoring it brings each back, an account deleted after the dump included, with a token that works again. Deleting from backups is the operator's business, and part of D3 ([debt.md](debt.md#privacy-and-legal-terms-d3)).
+- **No grace period:** the confirmation in Settings is the only safeguard against deleting the wrong catalog. A failed deletion after the commit leaves the photos orphaned, as files or as objects in the bucket, for the operator.
 
-### Before a deployment
+### The cloud
 
-- **Abuse and spending limits:** anyone who reaches the API can create accounts and spend the server's OpenRouter credits, and an assistant request is up to six model calls. No stage plans the limits of a public service, so the backend binds to `127.0.0.1` ([debt.md](debt.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
+- **Supabase's Free plan** pauses a project after a week without database activity, which the health check does not count, and it takes no backups ([deployment.md](deployment.md#operations)).
+- **One backend instance,** on 512 MB. In the local check, the container ran in about 115 MB at rest. A deploy replaces the instance after the health check, and a long request on the old one, such as an assistant run, may be cut.
+- **The pooler bounds the connections** to about 15 on Supabase's smallest compute, which the backend's pool can fill, so a second instance needs a larger compute.
+- **The database's certificate is not verified:** `ssl=require` encrypts the connection without checking who answers ([backlog](backlog.md#verify-the-databases-certificate)).
+- **The two URLs are typed by hand** in Render's dashboard. A renamed service means a new `CORS_ALLOWED_ORIGINS`, a rebuilt site, and a new `connect-src` in the site's policy in `render.yaml`.
+
+### Before going live
+
+[deployment.md](deployment.md#going-live) starts with these gates.
+
+- **Abuse and spending limits:** everyone with an account can spend the server's OpenRouter credits, and an assistant request is up to six model calls. On the author's machine the backend binds to `127.0.0.1`. In the cloud, only those who know the sign-up password can create an account, and the credit limit of the cloud's own key is the only cap on spending ([ADR-0014](adr/0014-signup-password.md)). The password is shared: it cannot be revoked per person, and nothing limits the guesses at it. No stage plans the limits of a public service, so they block a sign-up open to people the author does not know ([debt.md](debt.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
 - **Privacy terms (D3):** the server stores catalogs and photos, and the data is pseudonymous, not anonymous. Until the terms are settled, demos use synthetic data only ([debt.md](debt.md#privacy-and-legal-terms-d3)).
-- **The token is the whole account:** anyone who has it can read and delete the catalog. It sits in `localStorage`, so a deployment would need a strict Content Security Policy. There is no token rotation: the answer to a leaked token is to delete the account, which Settings offers since Stage 3b, and start a new one ([ADR-0006](adr/0006-token-accounts.md)).

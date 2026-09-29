@@ -20,6 +20,7 @@ uv run python -m app.seed             # a new account with the seed catalog, emb
 uv run python -m app.search.backfill  # embed the items without a current entry; spends credits
 uv run python -m app.knowledge.ingest # make the knowledge base match knowledge/; spends credits
 uv run alembic revision --autogenerate -m "Add the items table"   # after a model change
+docker build -t saccus-backend .      # the image for Render; development runs on the host
 ```
 
 ## Stack
@@ -30,6 +31,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - httpx for outbound HTTP
 - Pillow for decoding photo uploads and making thumbnails
 - **Database:** Postgres 18 with pgvector, run by Docker Compose from `compose.yaml`. SQLAlchemy 2 async with asyncpg, and Alembic for the migrations.
+- **Image:** `Dockerfile`, `python:3.13-slim` with uv, both pinned by digest, for Render from Stage 7. Development does not use it.
 - **LangChain,** for search from Stage 4 and the assistant from Stage 5: `langchain-core`, `langchain-openrouter` for the chat model, `langchain-postgres` for the knowledge-base store, `langchain-text-splitters` for chunking, and `langchain` for the agent, which brings `langgraph` along as the agent's runtime. `pgvector` gives SQLAlchemy the `Vector` column type.
   - The `openrouter` SDK under `langchain-openrouter` pins pydantic below 2.13, so pydantic stays on 2.12 until the SDK allows a newer one.
 - **Tests:** pytest, with respx mocking httpx. testcontainers starts a throwaway Postgres, and anyio's plugin runs the async tests.
@@ -38,7 +40,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 
 ## Code map
 
-- `app/main.py`: `create_app()`, the application factory, with CORS, the error handlers, the request log, the routes, and the OpenAPI schema without FastAPI's default 422. uvicorn calls it through `--factory`. There is no module-level app, so imports have no side effects. Its lifespan creates the engine, the HTTP client, the embeddings client and, with a key, the chat model.
+- `app/main.py`: `create_app()`, the application factory, with CORS, the error handlers, the request log, the routes, and the OpenAPI schema without FastAPI's default 422. uvicorn calls it through `--factory`. There is no module-level app, so imports have no side effects. Its lifespan creates the engine, the HTTP client, the photo store, the embeddings client and, with a key, the chat model.
 - `app/responses.py`: `AsciiJSONResponse`, JSON with every non-ASCII character escaped.
 - `app/errors.py`: `ApiError`, the error codes with their HTTP statuses, the error body with `FieldError`, one problem of a failed validation, and `error_responses()`, which documents the codes a route returns in its OpenAPI entry.
 - `app/schemas.py`: `ApiModel`, the base of the API models, with camelCase JSON keys, and `StrictApiModel`, its strict variant for request bodies. Also the shared models `Usage` and `DimensionsCm`, and `unix_ms()`, because the API's times are Unix milliseconds.
@@ -50,8 +52,8 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `app/models.py`: the ORM models, one per table. `migrations/env.py` imports it, so Alembic sees them all. From Stage 4, `ItemEmbedding` and `KnowledgeChunk` hold embeddings in `vector` columns of `EMBEDDING_DIMENSION`.
 - `app/accounts/`: token accounts, from Stage 3a.
   - `tokens.py`: making and hashing tokens, and `RedactTokens`, the log filter that `create_app()` adds to the app's and uvicorn's handlers
-  - `service.py`: `create_account()`, `find_account()` and `delete_account()`, which deletes the account's photo directory after the commit
-  - `schemas.py` and `router.py`: `POST /api/accounts`, and `GET` and `DELETE` on `/api/accounts/me`
+  - `service.py`: `create_account()`, `find_account()` and `delete_account()`, which deletes the account's photos after the commit, and `signup_password_matches()`, which compares the sign-up password in constant time
+  - `schemas.py` and `router.py`: `POST /api/accounts`, which asks for the sign-up password when `SIGNUP_PASSWORD` is set, and `GET` and `DELETE` on `/api/accounts/me`. `schemas.py` holds the password's length bounds, which `Settings` checks too.
 - `app/recognition/`: photo recognition.
   - `constants.py`: the enums, their defaults and the text limits
   - `prompt.py` and `output_schema.py`: the prompt and the JSON schema that the model gets
@@ -62,8 +64,8 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `router.py`: `POST /api/recognize`
 - `app/catalog/`: the item catalog, from Stage 3a.
   - `schemas.py`: `ItemInput` and `Item`, with the text limits, `StorableText` and the rules of the numeric fields, such as the usage frequency options and the `storedIn` pattern. `Item.thumbnail` turns the stored JPEG into a data URL.
-  - `photos.py`: thumbnails, and every operation on the photo files in `PHOTO_DIR`, deleting an account's directory included
-  - `service.py`: the queries, each filtered by the account. `save_item()` upserts an item and deletes its embedding entry if it is stale. It returns the text to embed, or None for a current entry. `save_photo()` and `delete_item()` order the file operations around the commit, so a row never names a missing file.
+  - `photos.py`: thumbnails, `PhotoStore`, the interface of the photo storage, and its two stores: `DirectoryPhotoStore`, the files in `PHOTO_DIR`, an account's directory included, and `SupabasePhotoStore`, the objects in a private bucket of Supabase Storage, through its REST API on the app's HTTP client, for the cloud. `build_photo_store()` builds the one that `PHOTO_STORE` names, and the lifespan puts it on `app.state.photos`. The service functions take one. `PhotoStoreError` is a failed Storage request.
+  - `service.py`: the queries, each filtered by the account. `save_item()` upserts an item and deletes its embedding entry if it is stale. It returns the text to embed, or None for a current entry. `save_photo()` and `delete_item()` order the store operations around the commit, so a row never names a missing photo.
   - `router.py`: `GET /api/items`, `GET`, `PUT` and `DELETE` on `/api/items/{id}`, and `GET` and `PUT` on `/api/items/{id}/photo`. From Stage 4, a `PUT` of an item embeds it in a background task, unless its entry is current.
 - `app/usage/`: the usage records, from Stage 3a. Recognition, the item embeddings, the duplicate check and the assistant record each request that the provider billed. The assistant writes one row per model call, of the kind `chat`, and one per embedding of its tools.
   - `service.py`: `record_usage()` and `summarize_usage()`, each for one account
@@ -92,7 +94,8 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
   - `schemas.py` and `router.py`: `POST /api/assistant/messages`. The route builds the trace and the tool context, runs the agent, then records what the run billed, one row per call, with the request's error code when the request failed, and sums it for the response, in an error body too.
 - `migrations/`: the Alembic migrations. `env.py` takes the URL from `Settings`, or the connection that the tests pass. `alembic.ini` runs Ruff on each new migration.
 - `compose.yaml`: the local database, with the pinned image that the tests start too.
-- `tests/conftest.py`: the fixtures, including `make_settings`, `client`, `app`, the app on the test database, and `api`, a client for it. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
+- `Dockerfile` and `.dockerignore`: the image that Render runs, and the allowlist of what enters its build. It runs as a user of its own, with the login shell and `~/.ssh` that Render's shell needs, on every interface and `PORT`, and the README says how to check it against a throwaway database.
+- `tests/conftest.py`: the fixtures, including `make_settings`, `client`, `app_settings`, `app`, the app on the test database with those settings, and `api`, a client for it. `postgres` starts the test database on first use, `db_engine` migrates it once, and `db_connection` wraps a test in a transaction that is rolled back.
   - `api` is an httpx client for the app on the test database, and `create_account()` and `bearer()` give a test its token. The app's sessions, its background tasks' included, come from `joined_session()`, which a test can use too. A request returns only after its background tasks.
   - `embeddings_route` mocks the embeddings for `api`, whose saves embed each item, with a vector for each text and no usage. A test can mock other answers. Any request that nothing mocks fails.
   - `client` and `without_accounts()` let requests in without a token and record no usage, for the routes that store nothing else, so their tests need no database.
@@ -100,8 +103,10 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/test_recognize.py`: `POST /api/recognize` against a mocked OpenRouter: the upload checks, the request it sends, what it makes of the model output, every error code, the response encoding and the request log.
 - `tests/test_recognition_validation.py`: `parse_recognition_response()`: what it repairs, what makes an item bad, and the responses it rejects.
 - `tests/test_accounts.py`: creating and deleting an account, the token check on every route, no transaction open during a model call, and the log filter.
+- `tests/test_signup_password.py`: creating an account on a server with a sign-up password: the requests it refuses, the one it accepts, the bodies it rejects, and the password kept out of the logs. Its `app_settings` sets the password.
 - `tests/test_items.py`: the item routes, with validation and isolation between accounts.
 - `tests/test_photos.py`: the photo routes, with the files on disk, the upload checks, and failed writes and commits.
+- `tests/test_supabase_photos.py`: the photo routes and the account deletion on the Supabase store, against a fake of the Storage API: what the store sends, the paged deletion of an account's objects, and its failures. Its `app_settings` puts `app` on that store.
 - `tests/test_usage.py`: the records that recognition writes, the totals of `GET /api/usage`, and a record that cannot be written.
 - `tests/test_chat_model.py`: the chat model's request, headers and timeout, that it retries nothing, and its usage.
 - `tests/test_embeddings.py`: the embeddings' request, batches, deadline and usage, and the responses they reject.
@@ -122,6 +127,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - `tests/fixtures/knowledge/`: the fixture library, two short documents.
 - `tests/helpers.py`: builders for recognize requests and canned OpenRouter responses.
 - `tests/items.py`: `ITEM`, a valid item body, and helpers for the item requests.
+- `tests/photos.py`: images to upload, and helpers for the photo requests.
 - `seed/`: the seed catalog, synthetic items and a few photos for a demo account and the evals. Its README holds the format and the rules. Never change an existing item ID, because the evals refer to them. `tests/test_seed_data.py` checks the data.
 - `app/seed.py`: the command `uv run python -m app.seed`. `load_seed()` creates an account, loads the seed into it through the service functions of the item API, and embeds the items. Without a key, or when the request fails, it says so on stderr, and the backfill embeds them later. The token goes only to stdout. `tests/test_seed.py` loads the seed into the test database.
 - `knowledge/`: the knowledge-base library, 15 Markdown documents of advice, each with a `title` and `tags` in its front matter. A model wrote them, and the author approved them before they were committed. A change to the advice needs the author's review too, because wrong care advice can damage belongings.
@@ -141,7 +147,7 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 ## Rules
 
 - **Configuration:** read settings only through `Settings`. Never read `os.environ` directly.
-- **Local only:** bind the server to `127.0.0.1`. Anyone who reaches the API can create an account and spend the OpenRouter credits, and no stage plans the limits of a public service.
+- **Local only:** bind the server to `127.0.0.1` in development. Anyone who reaches the API can create an account, unless `SIGNUP_PASSWORD` is set, and spend the OpenRouter credits, and no stage plans the limits of a public service. Only the image listens on every interface, behind Render's proxy, and going live waits for what `docs/debt.md` names.
 - **Authentication:** every route except `POST /api/accounts` and the health check depends on `current_account`, through a `CurrentAccount` parameter or in `dependencies`.
   - List `require_client_header` first in the route's `dependencies`, so the client header is checked before the token.
   - `tests/test_accounts.py` collects the routes from the app, and fails for any route that answers without a valid token.
@@ -153,8 +159,8 @@ uv run alembic revision --autogenerate -m "Add the items table"   # after a mode
 - **API contract:** after changing a route or an API model, run `uv run python -m app.openapi_export` and commit `openapi.json` with the change. `tests/test_openapi.py` fails while the file is stale. Then run `npm run api:types` in `../frontend/`, and commit the regenerated types in the same change.
 - **Request bodies:** a JSON body's model extends `StrictApiModel`, and so does every model nested in it, because strictness does not reach nested models. Text that the database stores uses `StorableText`, because Postgres cannot store NUL characters or unpaired surrogates.
 - **Errors:** raise `ApiError` with a code from `ErrorCode` in `app/errors.py`, so the response has the `{error: {code, message, details}, usage}` shape. A new code needs its status in `ERROR_STATUS`. A route lists every code it returns in `error_responses()`. A failed validation returns 400 `invalid_request`, never FastAPI's 422, with a `FieldError` per problem in `details`, whose `code` is the failed rule's: Pydantic's error type, or the type of a `PydanticCustomError`. A validator of our own therefore raises `PydanticCustomError` with a code of its own, never `ValueError`, whose problems would all share `value_error`. `message` is for developers and must hold no secret: redact anything that comes from upstream.
-- **Logging:** add fields to the request log line through `request.state.log_fields`. Never log the API key, the `Authorization` header, an account token or ID, image bytes or base64 data, or the model output. Log the output's length instead. The token filter is the second line of defense, not a reason to log a token.
-  - A photo's path holds the account ID, and the server logs the message of an unhandled exception. File operations therefore go through `app/catalog/photos.py`, which raises file errors again without the path.
+- **Logging:** add fields to the request log line through `request.state.log_fields`. Never log the API key, the sign-up password, the `Authorization` header, an account token or ID, image bytes or base64 data, or the model output. Log the output's length instead. The token filter is the second line of defense, not a reason to log a token.
+  - A photo's path holds the account ID, and the server logs the message of an unhandled exception. Photo operations therefore go through the stores in `app/catalog/photos.py`, which raise their errors without the path: `PhotoStoreError` names the status and the operation, never the path or the response body.
 - **Database:**
   - Tests run against a real Postgres container, never SQLite. A test that needs the database is async, with `pytest.mark.anyio`, and creates its accounts through the API with `create_account()`.
   - A test that writes through the knowledge-base store uses `knowledge_engine`, because the store commits outside the test's transaction.

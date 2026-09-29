@@ -8,12 +8,13 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
 
 - **Today:**
   - The app is a React SPA in `frontend/`. The FastAPI app in `backend/` serves a health check, token accounts, an item API with photos, `POST /api/recognize`, the duplicate check `POST /api/items/duplicates`, the assistant chat `POST /api/assistant/messages`, and the usage statistics.
-  - The app starts with an account: it creates one, or takes the token of an existing one. The token and the settings live in `localStorage`. Settings signs out or deletes the account with everything it owns.
-  - The catalog lives on the server, with the items in Postgres and the photos in files. The app reads and writes it through the API, and the browser keeps no catalog data.
+  - The app starts with an account: it creates one, or takes the token of an existing one. A server with a sign-up password creates one only with it, and the start screen asks for it. The token and the settings live in `localStorage`. Settings signs out or deletes the account with everything it owns.
+  - The catalog lives on the server, with the items in Postgres and the photos behind a store: files on the author's machine, a Supabase Storage bucket in the cloud. The app reads and writes it through the API, and the browser keeps no catalog data.
   - Recognition, the embeddings and the assistant's model calls go through the backend, which holds the OpenRouter key. The browser never contacts OpenRouter.
   - The assistant is a LangChain agent with four read-only tools: it searches and lists the catalog, searches the knowledge base and sums the catalog up. The chat is the app's home page. It shows each answer's tool calls and sources, and a cited item opens over the chat, with arrows through the answer's items. No page lists the whole catalog.
   - The catalog search and the knowledge base, a library of advice in `backend/knowledge/` that a command ingests, have no endpoint of their own. The assistant's tools call both.
-- **Next:** no stage is planned. [docs/backlog.md](docs/backlog.md) and [docs/debt.md](docs/debt.md) hold the open work, the daily limit per account among it. [Stage 6](docs/plans/stage-6-release.md), the release and the demonstration, and [Stage 3b](docs/plans/stage-3-catalog-storage.md), account deletion, were done on 2026-09-28: the root [README.md](README.md) is the reviewer's entry point, and [docs/demo.md](docs/demo.md) the demo script.
+  - From Stage 7 the app can run in the cloud: `render.yaml` describes the frontend's Render Static Site and the backend's Render Web Service, and Supabase holds the database and the photos. [docs/deployment.md](docs/deployment.md) is the runbook. Going live is the author's step, after the gates in [docs/debt.md](docs/debt.md).
+- **Next:** no stage is planned. [docs/backlog.md](docs/backlog.md) and [docs/debt.md](docs/debt.md) hold the open work, the daily limit per account and the gates of going live among it. [Stage 6](docs/plans/stage-6-release.md), the release and the demonstration, [Stage 3b](docs/plans/stage-3-catalog-storage.md), account deletion, and [Stage 7](docs/plans/stage-7-cloud-deployment.md), the preparation of the cloud deployment, were done on 2026-09-28: the root [README.md](README.md) is the reviewer's entry point, [docs/demo.md](docs/demo.md) the demo script, and [docs/deployment.md](docs/deployment.md) the runbook.
 
 | Document | Purpose |
 |----------|---------|
@@ -22,15 +23,17 @@ Saccus is a personal inventory. The user photographs their belongings, AI recogn
 | [docs/plans/](docs/plans/) | One plan per stage. Work on a stage follows its plan. |
 | [docs/adr/](docs/adr/) | Accepted decisions. They override `docs/prd.md` and older notes. |
 | [docs/backlog.md](docs/backlog.md) | Unscheduled work, such as edit conflicts between devices |
-| [docs/debt.md](docs/debt.md) | Provisional decisions, and what blocks a deployment |
+| [docs/debt.md](docs/debt.md) | Provisional decisions, and what blocks going live |
 | [docs/course.md](docs/course.md) | Course requirements and where the plan covers them |
 | [docs/demo.md](docs/demo.md) | The demo script: the setup from a fresh clone, then the demonstration, step by step |
+| [docs/deployment.md](docs/deployment.md) | The runbook of the cloud deployment: Supabase, Render, the checks, operations, backups and going live |
 
 ## Layout
 
 - `frontend/`: the React app. [frontend/AGENTS.md](frontend/AGENTS.md) has its commands, code map and rules.
 - `backend/`: the FastAPI app. [backend/AGENTS.md](backend/AGENTS.md) has its commands, code map and rules.
-- `docs/`: the roadmap, the architecture overview, stage plans, ADRs, backlog, debt register and course notes.
+- `docs/`: the roadmap, the architecture overview, the deployment runbook, stage plans, ADRs, backlog, debt register and course notes.
+- `render.yaml`: the Render Blueprint of the cloud deployment, the backend's Docker web service and the frontend's static site ([Stage 7](docs/plans/stage-7-cloud-deployment.md)). `backend/Dockerfile` is the backend's image.
 - `.agents/skills/` and `skills-lock.json`: installed agent skills, such as shadcn.
 - `.claude/settings.json` and `.gemini/settings.json`: settings for the agent tools.
 
@@ -40,8 +43,10 @@ Each application can be installed, run and tested from a copy of its own directo
 
 - Every AI provider call goes through the backend. The frontend never contacts OpenRouter and never sees a key ([ADR-0002](docs/adr/0002-recognition-on-backend.md)).
 - From Stage 3a, an account is an anonymous token sent as `Authorization: Bearer`. Every endpoint requires it except account creation and the health check ([ADR-0006](docs/adr/0006-token-accounts.md)).
+  - With `SIGNUP_PASSWORD` set, account creation needs that password in its body. The Blueprint has Render generate one, so the cloud's sign-up is closed ([ADR-0014](docs/adr/0014-signup-password.md)).
 - From Stage 3a, the catalog lives in Postgres with pgvector ([ADR-0007](docs/adr/0007-postgres-pgvector.md)).
   - Only the backend connects to the database. The frontend calls only our API, never a database or a provider's SDK or API, such as `@supabase/supabase-js`.
+- From Stage 7, the photos go through `PhotoStore`: files in `PHOTO_DIR` on the author's machine and in the tests, a private Supabase Storage bucket in the cloud, as `PHOTO_STORE` chooses. In the cloud, the database is Supabase's Postgres, reached through its session pooler as plain Postgres ([ADR-0013](docs/adr/0013-render-and-supabase.md)).
 - There is one recognition model, set by `RECOGNITION_MODEL`. Neither the API nor the UI offers model selection ([ADR-0003](docs/adr/0003-single-recognition-model.md)).
 - The API contract is `backend/openapi.json`. Frontend API types are generated from it.
 - Adding any new external service requires an ADR.
@@ -51,14 +56,16 @@ Each application can be installed, run and tested from a copy of its own directo
 - The OpenRouter key lives only in `backend/.env`, which is local and gitignored. **Never commit, print, `cat` or log it.** Never copy it into docs, code, tests, fixtures, commit messages or agent memory.
 - Account tokens (`saccus_…`, from Stage 3a) are credentials too. Never put one in a URL, a log line, an error message, a fixture or an export. Tests create their tokens at runtime.
 - The database password (`POSTGRES_PASSWORD`, from Stage 3a) follows the same rules as the OpenRouter key. `DATABASE_URL` never holds a password.
+- The Supabase secret key (`SUPABASE_SECRET_KEY`, from Stage 7) follows the same rules as the OpenRouter key. It reaches the photo bucket past its policies.
+- The sign-up password (`SIGNUP_PASSWORD`, from 2026-09-29) follows the same rules as the OpenRouter key. It travels only in the body of `POST /api/accounts`. The scan below cannot find it, because it has no format of its own.
 - Commit only `.env.example` files, with empty values. `VITE_*` variables are bundled into the public frontend, so they must never hold secrets.
 - Before every commit, stage the changes and run this scan. It must print nothing.
 
   ```bash
-  git grep --cached -nE 'sk-or-v1-[0-9a-f]{16,}|saccus_[0-9a-f]{32}|postgres(ql)?(\+[a-z0-9]+)?://[^/:@[:space:]]+:[^@[:space:]]+@'
+  git grep --cached -nE 'sk-or-v1-[0-9a-f]{16,}|saccus_[0-9a-f]{32}|sb_secret_[A-Za-z0-9_-]{20,}|postgres(ql)?(\+[a-z0-9]+)?://[^/:@[:space:]]+:[^@[:space:]]+@'
   ```
 
-  - It finds OpenRouter keys, account tokens, and database URLs that contain a password. `--cached` searches what the commit will contain.
+  - It finds OpenRouter keys, account tokens, Supabase secret keys, and database URLs that contain a password. `--cached` searches what the commit will contain.
   - Docs therefore write a token as `saccus_…`, and never show a database URL with a password, not even with a placeholder.
 
 ## Working rules

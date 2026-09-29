@@ -179,6 +179,26 @@
         "title": "CitedItem",
         "type": "object"
       },
+      "CreateAccountRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "signupPassword": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The server's sign-up password, if it has one. A server without one ignores it.",
+            "title": "Signuppassword"
+          }
+        },
+        "title": "CreateAccountRequest",
+        "type": "object"
+      },
       "CreateAccountResponse": {
         "properties": {
           "createdAt": {
@@ -433,6 +453,7 @@
               "invalid_request",
               "unauthorized",
               "forbidden",
+              "invalid_signup_password",
               "not_found",
               "unsupported_image",
               "image_too_large",
@@ -1117,7 +1138,7 @@
   "paths": {
     "/api/accounts": {
       "post": {
-        "description": "Create an account. It needs no token, and its response holds the new one.",
+        "description": "Create an account. It needs no token, and its response holds the new one.\n\nA server with a sign-up password creates an account only for a request that sends it, and\nanswers any other with 403 `invalid_signup_password`.",
         "operationId": "create_account",
         "parameters": [
           {
@@ -1139,6 +1160,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateAccountRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "content": {
@@ -1150,6 +1188,16 @@
             },
             "description": "Successful Response"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
           "403": {
             "content": {
               "application/json": {
@@ -1158,7 +1206,7 @@
                 }
               }
             },
-            "description": "forbidden"
+            "description": "forbidden, invalid_signup_password"
           }
         },
         "summary": "Create Account"

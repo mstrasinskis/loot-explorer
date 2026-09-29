@@ -45,6 +45,11 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `DATABASE_URL` | `postgresql+asyncpg://saccus@127.0.0.1:5432/saccus` | Without a password. The app rejects a URL that holds one. |
 | `POSTGRES_PASSWORD` | none | The database password, which Compose reads too. The app does not start without it. |
 | `PHOTO_DIR` | `data/photos` | Folder for item photos, relative to `backend/`. `data/` is gitignored. |
+| `PHOTO_STORE` | `directory` | Where the photos live: `directory`, the files in `PHOTO_DIR`, or `supabase`, a private bucket of Supabase Storage, for the cloud ([Stage 7](../docs/plans/stage-7-cloud-deployment.md)) |
+| `SUPABASE_URL` | none | The Supabase project's URL, such as `https://<project ref>.supabase.co`. `PHOTO_STORE=supabase` does not start without it. |
+| `SUPABASE_SECRET_KEY` | none | The project's secret key, which reaches the bucket past its policies. `PHOTO_STORE=supabase` does not start without it. It follows the rules of the OpenRouter key: never commit, print or log it. |
+| `SUPABASE_STORAGE_BUCKET` | `loot` | The bucket that holds the photos |
+| `SIGNUP_PASSWORD` | none | The password that `POST /api/accounts` asks for, 16 to 128 characters, without whitespace at either end ([ADR-0014](../docs/adr/0014-signup-password.md)). Unset, anyone who reaches the API can create an account. It follows the rules of the OpenRouter key. |
 
 ## Running
 
@@ -54,7 +59,27 @@ uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --relo
 
 `http://127.0.0.1:8000/api/health` returns `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API. In development, the frontend's Vite server proxies `/api` to this address. The app never migrates the database on startup, so run `uv run alembic upgrade head` after pulling new migrations.
 
-Bind the server only to `127.0.0.1`. Anyone who can reach it can create an account and spend the OpenRouter credits, and no stage plans the limits of a public service.
+Bind the server only to `127.0.0.1`. Anyone who can reach it can create an account, unless `SIGNUP_PASSWORD` is set, and spend the OpenRouter credits, and no stage plans the limits of a public service.
+
+## Image
+
+`Dockerfile` builds the image that Render runs ([Stage 7](../docs/plans/stage-7-cloud-deployment.md)). On `python:3.13-slim`, with uv, both pinned by digest, it installs the locked dependencies without the dev group, then copies `app/`, `migrations/`, `alembic.ini`, `knowledge/` and `seed/`. `.dockerignore` is an allowlist, so `.env`, `data/`, the tests and the evals never enter the build. The container runs as a user of its own, listens on every interface and on `PORT`, 10000 by default, and needs `PHOTO_STORE=supabase`, because its disk does not outlive a deploy. Local development does not use it: the server runs on the host, and only the database in Docker. [docs/deployment.md](../docs/deployment.md) is the runbook of the cloud deployment.
+
+To check the file, build the image and run it against a throwaway database on a network of its own, apart from Compose and its volume. The password is random, and the store settings are dummies: the check creates an account and uploads nothing.
+
+```bash
+docker build -t saccus-backend .
+docker network create saccus-check
+CHECK_PASSWORD=$(openssl rand -hex 16)
+docker run -d --name saccus-check-db --network saccus-check -e POSTGRES_USER=saccus -e POSTGRES_DB=saccus -e POSTGRES_PASSWORD="$CHECK_PASSWORD" pgvector/pgvector:0.8.6-pg18
+until docker exec saccus-check-db pg_isready -q --host=127.0.0.1 --username=saccus --dbname=saccus; do sleep 1; done
+docker run --rm --network saccus-check -e DATABASE_URL=postgresql+asyncpg://saccus@saccus-check-db:5432/saccus -e POSTGRES_PASSWORD="$CHECK_PASSWORD" saccus-backend alembic upgrade head
+docker run -d --name saccus-check-api --network saccus-check -p 127.0.0.1:18000:10000 -e DATABASE_URL=postgresql+asyncpg://saccus@saccus-check-db:5432/saccus -e POSTGRES_PASSWORD="$CHECK_PASSWORD" -e PHOTO_STORE=supabase -e SUPABASE_URL=https://example.supabase.co -e SUPABASE_SECRET_KEY=check-only saccus-backend
+curl http://127.0.0.1:18000/api/health
+curl -X POST -H 'X-Requested-With: saccus' http://127.0.0.1:18000/api/accounts
+docker stats --no-stream saccus-check-api
+docker rm -f saccus-check-api saccus-check-db && docker network rm saccus-check
+```
 
 ## API
 
@@ -62,6 +87,7 @@ Bind the server only to `127.0.0.1`. Anyone who can reach it can create an accou
 
 - `GET /api/health` returns `{"status": "ok"}`.
 - `POST /api/accounts` creates an account and returns 201 with `{"token": "saccus_…", "createdAt": …}`. The token is the account's only credential, and no other response holds it. The server stores only its hash, so a lost token cannot be recovered, and neither can its catalog. Times are Unix milliseconds.
+  - With `SIGNUP_PASSWORD` set, the request's body must carry it, as `{"signupPassword": "…"}`. Without it, or with another, the answer is 403 `invalid_signup_password`, and nothing is created. Without the setting, the body can be left out, and a password in it is ignored.
 - `GET /api/accounts/me` returns the account's `createdAt` and `itemCount`.
 - `DELETE /api/accounts/me` returns 204. It deletes the account with its items, photos, embedding entries and usage records, and the token stops working at once: the next request gets 401 `unauthorized`.
 - `GET /api/items` returns `{"items": [...]}`, the account's items ordered by ID. An item's `thumbnail` is a JPEG data URL, or `null` without a photo.

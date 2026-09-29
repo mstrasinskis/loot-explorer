@@ -16,6 +16,9 @@ export interface paths {
         /**
          * Create Account
          * @description Create an account. It needs no token, and its response holds the new one.
+         *
+         *     A server with a sign-up password creates an account only for a request that sends it, and
+         *     answers any other with 403 `invalid_signup_password`.
          */
         post: operations["create_account"];
         delete?: never;
@@ -324,6 +327,14 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** CreateAccountRequest */
+        CreateAccountRequest: {
+            /**
+             * Signuppassword
+             * @description The server's sign-up password, if it has one. A server without one ignores it.
+             */
+            signupPassword?: string | null;
+        };
         /** CreateAccountResponse */
         CreateAccountResponse: {
             /**
@@ -426,7 +437,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "unsupported_image" | "image_too_large" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "call_limit_exceeded" | "provider_error" | "provider_timeout" | "not_configured";
+            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "not_found" | "unsupported_image" | "image_too_large" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "call_limit_exceeded" | "provider_error" | "provider_timeout" | "not_configured";
             /**
              * Details
              * @description The problems of a failed validation, with `invalid_request`. Null otherwise.
@@ -762,7 +773,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateAccountRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -773,7 +788,16 @@ export interface operations {
                     "application/json": components["schemas"]["CreateAccountResponse"];
                 };
             };
-            /** @description forbidden */
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden, invalid_signup_password */
             403: {
                 headers: {
                     [name: string]: unknown;

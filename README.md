@@ -6,11 +6,12 @@ It is a non-commercial project, built primarily for its author, and also the aut
 
 ## Layout
 
-| Directory | Contents |
-|-----------|----------|
+| Path | Contents |
+|------|----------|
 | [frontend/](frontend/) | The React app: capture, review, the assistant chat with the item pages over it, and settings |
 | [backend/](backend/) | The FastAPI app. It makes every AI provider call. It serves a health check, token accounts, an item API with photos, photo recognition, the duplicate check, the assistant chat, and the usage statistics. |
-| [docs/](docs/) | The roadmap, the architecture overview, the demo script, stage plans, decisions (ADRs), backlog and debt register |
+| [docs/](docs/) | The roadmap, the architecture overview, the demo script, the deployment runbook, stage plans, decisions (ADRs), backlog and debt register |
+| [render.yaml](render.yaml) | The Render Blueprint of the cloud deployment: the backend's web service and the frontend's static site |
 
 Each application can be installed, run and tested from a copy of its own directory.
 
@@ -39,6 +40,10 @@ The Vite dev server proxies `/api` to the backend. [backend/README.md](backend/R
 ## Demonstration
 
 [docs/demo.md](docs/demo.md) takes a reviewer from a fresh clone to the demonstration: the setup, the seed catalog, the recognition of a demo photo, the review, the assistant, an item and the usage statistics, with the expected outcome of each step and what it costs. Everything in it is synthetic data.
+
+## Deployment
+
+The app can also run in the cloud: the frontend and the backend on Render, the database and the photos in Supabase ([ADR-0013](docs/adr/0013-render-and-supabase.md)). [docs/deployment.md](docs/deployment.md) takes the author from empty accounts to a running app, and names what still gates going live. In the cloud, only those who have its sign-up password can create a catalog ([ADR-0014](docs/adr/0014-signup-password.md)). Local development stays as above.
 
 ## Documentation
 

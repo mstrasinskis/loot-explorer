@@ -8,6 +8,8 @@ This ADR supersedes the [PRD](../prd.md)'s "No user accounts".
 
 *(On 2026-09-28, the daily limit left Stage 3b too, for the backlog. Account deletion stays the one thing 3b adds, and it was done the same day: Settings deletes the account with everything it owns, after a confirmation, and the token stops working at once. There is still no recovery, because the server holds only the token's hash.)*
 
+*(On 2026-09-29, [ADR-0014](0014-signup-password.md) let a server ask for a shared sign-up password before it creates an account, and the cloud asks for one. It is the invite code that the consequences below ask for, shared rather than per person. The account stays a token, with no password of its own.)*
+
 ## Context
 
 From Stage 3 the catalog lives on the server, so every stored item needs an owner and every request needs an identity.
@@ -49,7 +51,7 @@ Mullvad VPN uses a simpler model: the server generates an account number, that n
 - **The token is the whole account.** Anyone who has it can read and delete the catalog. This requires:
   - token rotation and account deletion (Stage 3b)
   - HTTPS for any non-local deployment
-  - a strict Content Security Policy (Stage 6), because any script on the page can read `localStorage`
+  - a strict Content Security Policy (Stage 6), because any script on the page can read `localStorage`. *(Since 2026-09-29, the Render site sends one, from `render.yaml`.)*
 - **A lost token means a lost catalog**, unless the user has an export. The UI says so when it creates the account.
 - **Images need a workaround,** because an `<img>` element cannot send the header:
   - Full photos load through `fetch` and blob URLs.

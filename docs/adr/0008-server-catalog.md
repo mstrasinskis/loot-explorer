@@ -23,7 +23,7 @@ There are no users and no stored catalogs yet, so neither answer needs a data mi
 - **Photos are stored on the server:**
   - The server keeps the confirmed crop of each item as its full photo, and generates the thumbnail from it.
   - Original capture photos are not kept by default.
-  - Full photos are files, reached through one storage module ([ADR-0007](0007-postgres-pgvector.md)). Thumbnails may live in the item row, because the item list returns them inline.
+  - Full photos are files, reached through one storage module ([ADR-0007](0007-postgres-pgvector.md)). Thumbnails may live in the item row, because the item list returns them inline. *(From Stage 7, the module is the `PhotoStore` interface: files on the author's machine, objects in a private Supabase Storage bucket in the cloud ([ADR-0013](0013-render-and-supabase.md)).)*
 
 ## Consequences
 

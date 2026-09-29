@@ -48,6 +48,7 @@ from app.assistant.agent import (
 )
 from app.assistant.prompt import SYSTEM_PROMPT
 from app.assistant.tools import ToolContext, Trace
+from app.catalog.photos import DirectoryPhotoStore
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item
 from app.config import Settings
@@ -256,7 +257,7 @@ async def load_catalog(
     or None when an item has no embedding, because a request failed."""
     # The photos are saved too, but the checks never read them.
     with tempfile.TemporaryDirectory() as photo_dir:
-        token = await seed.load_seed(session, Path(photo_dir), embeddings)
+        token = await seed.load_seed(session, DirectoryPhotoStore(Path(photo_dir)), embeddings)
     account = await find_account(session, token)
     if account is None:
         raise RuntimeError("The seed's account is missing.")

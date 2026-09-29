@@ -171,10 +171,17 @@ def embeddings_route() -> Iterator[respx.Route]:
 
 
 @pytest.fixture
-def app(make_settings: Callable[..., Settings], db_connection: AsyncConnection) -> FastAPI:
+def app_settings(make_settings: Callable[..., Settings]) -> Settings:
+    """The settings of `app`. A module overrides this fixture to run the app on other settings,
+    as tests/test_supabase_photos.py does."""
+    return make_settings()
+
+
+@pytest.fixture
+def app(app_settings: Settings, db_connection: AsyncConnection) -> FastAPI:
     """The app on the test database. Its sessions, its background tasks' and its tools' included,
     come from `joined_session()`. A test adds overrides of its own before its first request."""
-    app = create_app(make_settings())
+    app = create_app(app_settings)
     app.dependency_overrides[get_sessionmaker] = lambda: partial(joined_session, db_connection)
     return app
 
