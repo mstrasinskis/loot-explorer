@@ -2,7 +2,7 @@
 
 This runbook takes the author from empty Render and Supabase accounts to Loot Explorer in the cloud: the frontend and the backend on Render, the database and the photos in Supabase ([ADR-0013](adr/0013-render-and-supabase.md), [Stage 7](plans/stage-7-cloud-deployment.md)). Local development does not change ([Local development](#local-development)).
 
-**What was checked, and what was not:** the image, the migrations over TLS, the pre-deploy command, the seed in the image and the backup commands ran locally against throwaway Postgres 17 and 18 containers, and the Supabase photo store runs in the tests against a fake of the Storage API. The sign-up password and the Content Security Policy were checked too, with the image and the built site in a browser. No step has run against a real Render or Supabase account yet. The first run of this runbook is also its test.
+**What was checked, and what was not:** the image, the migrations over TLS, the pre-deploy command, the seed in the image and the backup commands ran locally against throwaway Postgres 17 and 18 containers, and the Supabase photo store runs in the tests against a fake of the Storage API. The sign-up password and the Content Security Policy were checked too, with the image and the built site in a browser. On 2026-09-29 and 2026-09-30 the author ran it against real Render and Supabase accounts, through every check below, and the steps that did not hold were corrected. The backups have not run against Supabase yet.
 
 ## What runs where
 
@@ -30,13 +30,22 @@ The Blueprint gives both services public URLs on `onrender.com`. Only a request 
 ## Supabase
 
 1. **The project.** In the Supabase dashboard, create a new project:
-   - **Name:** `loot-explorer`.
+   - **Name:** `loot-explorer`, or any other: the code never uses it.
    - **Database password:** a generated one, kept in a password manager. It becomes `POSTGRES_PASSWORD`, and it never goes into `DATABASE_URL`.
    - **Region:** Central EU (Frankfurt), next to the backend.
-   - **Automatically expose new tables and functions:** make sure it is unchecked, the default for new projects since the end of May 2026. The app never uses Supabase's Data API, the REST and GraphQL endpoints that Supabase generates from the tables. Unchecked, the tables that the migrations create get no grants for the Data API's roles.
-2. **The Data API.** In the Data API integration overview, turn **Enable Data API** off. None of the app's requests use it. Storage is a service of its own, and the photo check below shows that it still works.
-3. **The `vector` extension:** do nothing. The first migration creates it in the `public` schema, where the [restore](#backups) expects it. Enabling it in the dashboard would put it in the `extensions` schema instead.
-4. **The database URL.** Press **Connect** at the top of the dashboard, and choose the **Session pooler**, on port 5432. The direct connection is IPv6 only, and Render has no outbound IPv6. The connection string that Supabase shows holds a password placeholder; take only its host from it. `DATABASE_URL` is then:
+   - **Automatically expose new tables and functions:** make sure it is unchecked, the default for new projects since the end of May 2026. The app never uses Supabase's Data API, the REST and GraphQL endpoints that Supabase generates from the tables. Unchecked is not enough, though: on 2026-09-29 the new project's default privileges still gave the Data API's roles every table to come, so step 3 takes them back.
+2. **The Data API.** In the Data API integration overview, turn **Enable Data API** off, unless it is off already, as it is for a project created without it. None of the app's requests use it. Storage is a service of its own, and the photo check below shows that it still works. While the Data API is off, its endpoints answer `503` with the code `PGRST002`.
+3. **The default privileges.** In the SQL editor, take back what each new table and sequence in `public` would grant to the Data API's roles, then look at what is left:
+
+   ```sql
+   alter default privileges for role postgres in schema public revoke all on tables from anon, authenticated;
+   alter default privileges for role postgres in schema public revoke all on sequences from anon, authenticated;
+   select defaclobjtype, defaclacl from pg_default_acl where defaclnamespace = 'public'::regnamespace;
+   ```
+
+   The rows of `r`, the tables, and `S`, the sequences, must name only `postgres` and `service_role`. The row of `f`, the functions, may still name `anon` and `authenticated`. That grants nothing new, because every role may call a function by default.
+4. **The `vector` extension:** do nothing, and do not enable it under Database, Extensions. The first migration creates it in the `public` schema, where the [restore](#backups) expects it, and the dashboard would put it in the `extensions` schema instead. If it is there already, drop it in the SQL editor before the first deploy, with `drop extension vector;`.
+5. **The database URL.** Press **Connect** at the top of the dashboard, and choose the **Session pooler**, on port 5432. The direct connection is IPv6 only, and Render has no outbound IPv6. The connection string that Supabase shows holds a password placeholder; take only its host from it. `DATABASE_URL` is then:
 
    ```text
    postgresql+asyncpg://postgres.<project ref>@<pooler host>:5432/postgres?ssl=require
@@ -45,19 +54,37 @@ The Blueprint gives both services public URLs on `onrender.com`. Only a request 
    - The scheme names the driver, `asyncpg`. The user is `postgres.<project ref>`, as the pooler requires.
    - There is no password: the backend refuses a URL with one, and adds `POSTGRES_PASSWORD` itself.
    - `ssl=require` encrypts the connection, and the backend refuses to connect without encryption. It does not verify the server's certificate, which the [backlog](backlog.md#verify-the-databases-certificate) holds.
-5. **The bucket.** Under Storage, create a new bucket:
+
+   Check the host, the user and the password now, rather than in a failed deploy. The `psql` of the image that the [backups](#backups) use asks for the password:
+
+   ```bash
+   docker run --rm -it pgvector/pgvector:0.8.6-pg18@sha256:2ba9ca5f2e7daa0f0e7723cba1ee9167bab54efd3640516a44ac1a928dd67e7a psql "host=<pooler host> port=5432 dbname=postgres user=postgres.<project ref> sslmode=require"
+   ```
+
+   `\conninfo` then shows the pooler's host and TLS.
+6. **The bucket.** Under Storage, create a new bucket:
    - **Name:** `loot`. The Blueprint sets `SUPABASE_STORAGE_BUCKET=loot`.
    - **Public bucket:** off.
-   - **File size limit:** 10 MB. The API caps an upload at 8 MiB itself, so the bucket never refuses a photo that the API accepted.
+   - **File size limit:** 8 MB or more. The dashboard counts a MB as 1024² bytes, so 8 MB is the API's own cap on an upload, 8 MiB, and the bucket never refuses a photo that the API accepted.
    - **Allowed MIME types:** `image/jpeg, image/png, image/gif, image/webp`, the four types that the API accepts.
    - **Policies:** none. The backend's secret key bypasses them, and no other role gets access.
-6. **The key and the URL.**
+   - **S3:** in Storage's settings, turn **S3 protocol connection** off. It is on by default, the backend never uses it, and S3 access keys would be another way into the bucket.
+7. **The key and the URL.**
    - Under Settings, API Keys, create a secret key named `render`, for the backend alone, so that it can be revoked alone. It starts with `sb_secret_`, and becomes `SUPABASE_SECRET_KEY`. It reaches the bucket past its policies, so it follows the rules of the OpenRouter key: never in the repository, a log or a message.
    - `SUPABASE_URL` is `https://<project ref>.supabase.co`. The project ref is in the dashboard's address, `supabase.com/dashboard/project/<project ref>`.
+   - Check the key against the bucket. `read` takes the key without echoing it, and `printf`, a shell builtin, hands it to curl, so it never appears on a command line:
+
+     ```bash
+     read -rs SUPABASE_SECRET_KEY
+     printf 'apikey: %s\nAuthorization: Bearer %s\n' "$SUPABASE_SECRET_KEY" "$SUPABASE_SECRET_KEY" | curl -sS -H @- https://<project ref>.supabase.co/storage/v1/bucket/loot
+     unset SUPABASE_SECRET_KEY
+     ```
+
+     It prints the bucket, with `"public":false`, the size limit in bytes and the four types.
 
 ## Render
 
-1. **The Blueprint.** In the Render dashboard, choose **New**, then **Blueprint**. Connect the GitHub account, and give Render's GitHub app access to the repository. Choose the repository and the branch `main`. Render reads `render.yaml` and lists two services, `loot-explorer-api` and `loot-explorer`.
+1. **The Blueprint.** In the Render dashboard, choose **New**, then **Blueprint**. Connect the GitHub account, and give Render's GitHub app access to this repository alone. Choose the repository and the branch `main`. Render reads `render.yaml` and lists two services, `loot-explorer-api` and `loot-explorer`.
 2. **The values.** Render asks for the values that `render.yaml` marks `sync: false`. It asks only this once: a variable added to the file later is entered in the dashboard. Render sets `SIGNUP_PASSWORD` itself, because the file marks it `generateValue`: a random value, whenever the variable does not exist yet, on a later sync too ([the sign-up password](#the-sign-up-password)).
 
    | Variable | Service | Value |
@@ -122,6 +149,7 @@ After the first deploy, in this order. Together they spend about three cents of 
    curl -i 'https://<project ref>.supabase.co/rest/v1/accounts?select=id' -H 'apikey: <publishable key>'
    ```
 
+   While the Data API is off, the answer is `503` with `PGRST002`.
 4. **The site's policy.**
 
    ```bash
@@ -129,11 +157,17 @@ After the first deploy, in this order. Together they spend about three cents of 
    ```
 
    It prints the policy of `render.yaml`, whose `connect-src` names the backend's URL.
-5. **The site.** Open `https://loot-explorer.onrender.com` and choose **Create a new catalog**. The start screen asks for the sign-up password: enter the one from the Environment of `loot-explorer-api`. The app shows the new token once. From here on, the browser's console shows no Content Security Policy violation.
-6. **A photo.** Press **+** and pick `backend/evals/recognition/images/demo-clothing-01.jpg` from the repository. The recognition takes about half a minute and costs about 2.6 cents. Save two items. In Supabase, under Storage, the bucket `loot` now holds one folder, named by the account's ID, with one object per saved item. Ask the assistant **"What is in my catalog?"** and open an item from its card: its photo comes from the bucket, through the backend.
+5. **The site.** Open `https://loot-explorer.onrender.com` and choose **Create a new catalog**. The start screen asks for the sign-up password: enter the one from the Environment of `loot-explorer-api`. The app shows the new token once. From here on, the browser's console shows no Content Security Policy violation. It does show one failed request, the `403` of the first try, which carried no password: that refusal is what makes the start screen ask for one.
+6. **A photo.** Press **+** and pick `backend/evals/recognition/images/demo-clothing-01.jpg` from the repository. The recognition takes about half a minute and costs about 2.6 cents. Save two items. In Supabase, under Storage, the bucket `loot` now holds one folder, named by the account's ID, with one object per saved item. Ask the assistant **"What is in my catalog?"** and open an item from its card: its photo comes from the bucket, through the backend. Then list the bucket with the publishable key of check 3, which must see nothing:
+
+   ```bash
+   curl -sS -X POST 'https://<project ref>.supabase.co/storage/v1/object/list/loot' -H 'apikey: <publishable key>' -H 'Content-Type: application/json' -d '{"prefix":""}'
+   ```
+
+   It prints `[]`, although the bucket holds the photos.
 7. **The knowledge base.** Ask the assistant **"How do I wash my wool sweater?"** The answer has a **Source** line from the library, which shows that the ingestion ran.
 8. **Deletion.** In Settings, delete the catalog. The start screen comes back, and the folder is gone from the bucket.
-9. **The logs.** Open the Logs of `loot-explorer-api`. Each request has one JSON line, with no token, no account ID, no photo and no sign-up password ([backend README](../backend/README.md#logs)). The refusal of step 2 has `"error_code": "invalid_signup_password"`.
+9. **The logs.** Open the Logs of `loot-explorer-api`. Each request has one JSON line, with no token, no account ID, no photo and no sign-up password ([backend README](../backend/README.md#logs)). Render's own health checks fill the log with `GET /api/health` lines, so search it: `invalid_signup_password` finds the refusals of steps 2 and 5, and `loot_` finds nothing.
 
 ## A seed catalog in the cloud
 
