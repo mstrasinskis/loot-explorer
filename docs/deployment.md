@@ -24,7 +24,7 @@ The Blueprint gives both services public URLs on `onrender.com`. Only a request 
 
 1. **The gates in [debt.md](debt.md).** One entry blocks going live: the [privacy and legal terms (D3)](debt.md#privacy-and-legal-terms-d3). Resolve it, or accept it knowingly for a private trial. Until it is resolved, the cloud holds synthetic data only. The [abuse and spending limits](debt.md#abuse-and-spending-limits) block only a sign-up open to strangers: the sign-up password keeps it closed, and it goes only to people whom the author trusts with the credits.
 2. **A key of its own.** Create an OpenRouter key for the cloud, with a credit limit, so that the cloud's spending is capped and shows apart from local development. The limit is the only cap on spending that the app has.
-3. **The branch.** Render builds `main`. The author merges Stage 7 into `main` and pushes it. A later push goes live only when the author deploys it, or when it changes `render.yaml` ([Operations](#operations)).
+3. **The branch.** Render builds `main`, which holds Stage 7 since the merge of 2026-09-29. The author pushes it to GitHub. A later push goes live only when the author deploys it, or when it changes `render.yaml` ([Operations](#operations)).
 4. **Then, in this order:** [Supabase](#supabase), [Render](#render), and the [checks](#checks).
 
 ## Supabase
