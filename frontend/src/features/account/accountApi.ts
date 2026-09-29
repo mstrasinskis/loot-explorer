@@ -7,7 +7,7 @@ export type CreateAccountResponse = components['schemas']['CreateAccountResponse
 type CreateAccountRequest = components['schemas']['CreateAccountRequest'];
 
 // The backend's format, from app/accounts/tokens.py.
-const TOKEN_PATTERN = /^saccus_[0-9a-f]{32}$/;
+const TOKEN_PATTERN = /^loot_[0-9a-f]{32}$/;
 
 export const isWellFormedToken = (value: string): boolean => TOKEN_PATTERN.test(value);
 

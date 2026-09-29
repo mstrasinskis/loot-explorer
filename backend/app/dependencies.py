@@ -13,7 +13,7 @@ from app.models import Account
 from app.schemas import Usage
 from app.usage.service import UsageKind, record_usage
 
-CLIENT_HEADER_VALUE = "saccus"
+CLIENT_HEADER_VALUE = "loot-explorer"
 
 # Declares the scheme in openapi.json. The dependency below sends the 401 itself.
 bearer_token = HTTPBearer(

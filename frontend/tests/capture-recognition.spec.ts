@@ -94,7 +94,7 @@ test('shows the recognized items as cards', async ({ page }) => {
 
   const request = await sentRequest;
   expect(request.method()).toBe('POST');
-  expect(await request.headerValue('x-requested-with')).toBe('saccus');
+  expect(await request.headerValue('x-requested-with')).toBe('loot-explorer');
   expect(await request.headerValue('authorization')).toBe(`Bearer ${TOKEN}`);
   const multipart = request.postDataBuffer()?.toString('latin1') ?? '';
   expect(multipart).toContain('name="image"');

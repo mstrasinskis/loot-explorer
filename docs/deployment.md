@@ -112,7 +112,7 @@ After the first deploy, in this order. Together they spend about three cents of 
 2. **Sign-up is closed.** A request without the sign-up password creates no account:
 
    ```bash
-   curl -i -X POST -H 'X-Requested-With: saccus' https://loot-explorer-api.onrender.com/api/accounts
+   curl -i -X POST -H 'X-Requested-With: loot-explorer' https://loot-explorer-api.onrender.com/api/accounts
    ```
 
    It answers `403`, with the code `invalid_signup_password` in its body.

@@ -54,7 +54,7 @@ Each application can be installed, run and tested from a copy of its own directo
 ## Secrets
 
 - The OpenRouter key lives only in `backend/.env`, which is local and gitignored. **Never commit, print, `cat` or log it.** Never copy it into docs, code, tests, fixtures, commit messages or agent memory.
-- Account tokens (`saccus_…`, from Stage 3a) are credentials too. Never put one in a URL, a log line, an error message, a fixture or an export. Tests create their tokens at runtime.
+- Account tokens (`loot_…`, from Stage 3a) are credentials too. Never put one in a URL, a log line, an error message, a fixture or an export. Tests create their tokens at runtime.
 - The database password (`POSTGRES_PASSWORD`, from Stage 3a) follows the same rules as the OpenRouter key. `DATABASE_URL` never holds a password.
 - The Supabase secret key (`SUPABASE_SECRET_KEY`, from Stage 7) follows the same rules as the OpenRouter key. It reaches the photo bucket past its policies.
 - The sign-up password (`SIGNUP_PASSWORD`, from 2026-09-29) follows the same rules as the OpenRouter key. It travels only in the body of `POST /api/accounts`. The scan below cannot find it, because it has no format of its own.
@@ -62,11 +62,11 @@ Each application can be installed, run and tested from a copy of its own directo
 - Before every commit, stage the changes and run this scan. It must print nothing.
 
   ```bash
-  git grep --cached -nE 'sk-or-v1-[0-9a-f]{16,}|saccus_[0-9a-f]{32}|sb_secret_[A-Za-z0-9_-]{20,}|postgres(ql)?(\+[a-z0-9]+)?://[^/:@[:space:]]+:[^@[:space:]]+@'
+  git grep --cached -nE 'sk-or-v1-[0-9a-f]{16,}|loot_[0-9a-f]{32}|sb_secret_[A-Za-z0-9_-]{20,}|postgres(ql)?(\+[a-z0-9]+)?://[^/:@[:space:]]+:[^@[:space:]]+@'
   ```
 
   - It finds OpenRouter keys, account tokens, Supabase secret keys, and database URLs that contain a password. `--cached` searches what the commit will contain.
-  - Docs therefore write a token as `saccus_…`, and never show a database URL with a password, not even with a placeholder.
+  - Docs therefore write a token as `loot_…`, and never show a database URL with a password, not even with a placeholder.
 
 ## Working rules
 

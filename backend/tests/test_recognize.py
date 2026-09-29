@@ -207,7 +207,7 @@ def test_invalid_request_is_rejected_before_the_provider_call(
 
 @pytest.mark.parametrize(
     "headers",
-    [{}, {"X-Requested-With": "XMLHttpRequest"}, {"X-Requested-With": "Saccus"}],
+    [{}, {"X-Requested-With": "XMLHttpRequest"}, {"X-Requested-With": "Loot-Explorer"}],
     ids=["missing", "other_value", "other_case"],
 )
 def test_request_without_the_client_header_is_forbidden(
@@ -217,7 +217,7 @@ def test_request_without_the_client_header_is_forbidden(
         response = post_image(client, headers=headers)
 
     assert response.status_code == 403
-    assert response.json() == error("forbidden", "Send the X-Requested-With: saccus header.")
+    assert response.json() == error("forbidden", "Send the X-Requested-With: loot-explorer header.")
 
 
 def test_client_header_is_checked_before_the_form_fields(client: TestClient) -> None:

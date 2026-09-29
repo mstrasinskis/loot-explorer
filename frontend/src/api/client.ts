@@ -100,7 +100,7 @@ const readJson = async (response: Response): Promise<unknown> => {
 const send = async (path: string, options: ApiRequestOptions): Promise<Response> => {
   const { token: explicitToken, json, body, ...init } = options;
   const token = explicitToken === undefined ? useUserStore.getState().accountToken : explicitToken;
-  const headers: Record<string, string> = { 'X-Requested-With': 'saccus' };
+  const headers: Record<string, string> = { 'X-Requested-With': 'loot-explorer' };
   if (token !== null) headers.Authorization = `Bearer ${token}`;
   if (json !== undefined) headers['Content-Type'] = 'application/json';
 

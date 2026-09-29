@@ -6,13 +6,13 @@ import re
 import secrets
 
 # The prefix lets log filters and secret scanners find a token in any text.
-_TOKEN = re.compile(r"saccus_[0-9a-f]{32}")
-REDACTED_TOKEN = "saccus_<redacted>"
+_TOKEN = re.compile(r"loot_[0-9a-f]{32}")
+REDACTED_TOKEN = "loot_<redacted>"
 
 
 def new_token() -> str:
-    """`saccus_` and 128 random bits in hex."""
-    return "saccus_" + secrets.token_hex(16)
+    """`loot_` and 128 random bits in hex."""
+    return "loot_" + secrets.token_hex(16)
 
 
 def is_well_formed(value: str) -> bool:

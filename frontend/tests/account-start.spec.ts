@@ -65,7 +65,7 @@ test('creates a catalog, and opens it once the user saved the token', async ({ p
 
   const request = await sentRequest;
   expect(request.method()).toBe('POST');
-  expect(await request.headerValue('x-requested-with')).toBe('saccus');
+  expect(await request.headerValue('x-requested-with')).toBe('loot-explorer');
   expect(await request.headerValue('authorization')).toBeNull();
 
   const continueButton = page.getByTestId('account-new-token-continue-button');
@@ -120,7 +120,7 @@ test('keeps the start screen for a malformed or unknown token', async ({ page })
 
   await page.goto('/');
   await page.getByTestId('account-have-token-button').click();
-  await enterToken(page, 'saccus_123');
+  await enterToken(page, 'loot_123');
 
   await expect(form).toContainText("This isn't a Loot Explorer token.");
   expect(checkedTokens).toEqual([]);

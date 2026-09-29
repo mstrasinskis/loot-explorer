@@ -76,7 +76,7 @@ until docker exec loot-explorer-check-db pg_isready -q --host=127.0.0.1 --userna
 docker run --rm --network loot-explorer-check -e DATABASE_URL=postgresql+asyncpg://loot_explorer@loot-explorer-check-db:5432/loot_explorer -e POSTGRES_PASSWORD="$CHECK_PASSWORD" loot-explorer-backend alembic upgrade head
 docker run -d --name loot-explorer-check-api --network loot-explorer-check -p 127.0.0.1:18000:10000 -e DATABASE_URL=postgresql+asyncpg://loot_explorer@loot-explorer-check-db:5432/loot_explorer -e POSTGRES_PASSWORD="$CHECK_PASSWORD" -e PHOTO_STORE=supabase -e SUPABASE_URL=https://example.supabase.co -e SUPABASE_SECRET_KEY=check-only loot-explorer-backend
 curl http://127.0.0.1:18000/api/health
-curl -X POST -H 'X-Requested-With: saccus' http://127.0.0.1:18000/api/accounts
+curl -X POST -H 'X-Requested-With: loot-explorer' http://127.0.0.1:18000/api/accounts
 docker stats --no-stream loot-explorer-check-api
 docker rm -f loot-explorer-check-api loot-explorer-check-db && docker network rm loot-explorer-check
 ```
@@ -86,7 +86,7 @@ docker rm -f loot-explorer-check-api loot-explorer-check-db && docker network rm
 `openapi.json` is the API contract. While the server runs, `http://127.0.0.1:8000/docs` shows it.
 
 - `GET /api/health` returns `{"status": "ok"}`.
-- `POST /api/accounts` creates an account and returns 201 with `{"token": "saccus_…", "createdAt": …}`. The token is the account's only credential, and no other response holds it. The server stores only its hash, so a lost token cannot be recovered, and neither can its catalog. Times are Unix milliseconds.
+- `POST /api/accounts` creates an account and returns 201 with `{"token": "loot_…", "createdAt": …}`. The token is the account's only credential, and no other response holds it. The server stores only its hash, so a lost token cannot be recovered, and neither can its catalog. Times are Unix milliseconds.
   - With `SIGNUP_PASSWORD` set, the request's body must carry it, as `{"signupPassword": "…"}`. Without it, or with another, the answer is 403 `invalid_signup_password`, and nothing is created. Without the setting, the body can be left out, and a password in it is ignored.
 - `GET /api/accounts/me` returns the account's `createdAt` and `itemCount`.
 - `DELETE /api/accounts/me` returns 204. It deletes the account with its items, photos, embedding entries and usage records, and the token stops working at once: the next request gets 401 `unauthorized`.
@@ -100,14 +100,14 @@ docker rm -f loot-explorer-check-api loot-explorer-check-db && docker network rm
 - `POST /api/items/duplicates` takes `{"items": [...]}`, 1 to 100 unsaved items, each with the fields of an item that its embedding is made from (`name`, `description`, `category`, `tags`, `color` and `material`) and a `key` of its own. It returns `{"results": [{"key": "…", "candidates": [...]}]}`, a result for each item in the request's order: up to three of the account's items whose embeddings are alike enough, the likeliest first. The capture review warns with them. The items are embedded in one request, which spends credits, and `GET /api/usage` counts it, a failed one included.
 - `POST /api/assistant/messages` takes `{"messages": [{"role": "user", "content": "…"}, …]}`, the conversation so far with the user's new message last: 1 to 20 messages of at most 4,000 characters each, with the roles `user` and `assistant`. The server keeps no conversation. It returns the assistant's `reply` and, when the request was ambiguous, a `question`; the `items` and `sources` that the reply cites, only ones its tools returned in this request; the `toolCalls` of the run, each with its arguments, status, duration and a summary; and the `usage` summed over the run's model calls and embeddings, under the chat model's name. A run that reaches its limits, 6 model calls or 10 tool calls, gets 502 `call_limit_exceeded`, and one that the model ends without a reply 502 `invalid_model_output`. A tool's failure is not an error of the request: the reply reports it. Each model call and each embedding that OpenRouter billed is recorded, in a failed request too.
 - `GET /api/usage` returns the account's `requestCount`, `totalTokens` and `totalCents` over the recorded requests, with the times of the first and the last, `firstRequestAt` and `lastRequestAt`. Both times are `null` while there are no records.
-- Every endpoint except the health check requires the header `X-Requested-With: saccus`. Every endpoint except the health check and `POST /api/accounts` also requires the token, in an `Authorization: Bearer` header. A missing or invalid token gets 401 `unauthorized`.
+- Every endpoint except the health check requires the header `X-Requested-With: loot-explorer`. Every endpoint except the health check and `POST /api/accounts` also requires the token, in an `Authorization: Bearer` header. A missing or invalid token gets 401 `unauthorized`.
 - Every error response has the shape `{"error": {"code": "...", "message": "...", "details": null}, "usage": null}`, where `usage` is set when the provider billed the request. `ERROR_STATUS` in `app/errors.py` lists the codes with their statuses. A failed validation, 400 `invalid_request`, lists its problems in `details`, each with the field, the code of the rule it broke and a message for developers, such as `{"field": "body.name", "code": "missing", "message": "Field required"}`. The codes are Pydantic's error types, such as `missing`, `string_too_long` or `literal_error`, and the app's own for its rules, such as `nul_character` or `blank`. Section 1.2 of the [Stage 1 plan](../docs/plans/stage-1-backend-recognition.md) describes the recognition codes, and section 3a.4 of the [Stage 3 plan](../docs/plans/stage-3-catalog-storage.md) the item model and its validation.
 
 To try recognition by hand, which calls the model and spends credits, create an account and send a photo with its token. The variable keeps the token out of the terminal and the shell history.
 
 ```bash
-LOOT_TOKEN=$(curl -s -X POST -H 'X-Requested-With: saccus' http://127.0.0.1:8000/api/accounts | uv run python -c 'import json, sys; print(json.load(sys.stdin)["token"])')
-curl -H 'X-Requested-With: saccus' -H "Authorization: Bearer $LOOT_TOKEN" -F image=@../frontend/tests/assets/demo-small-stuff-01.jpg http://127.0.0.1:8000/api/recognize
+LOOT_TOKEN=$(curl -s -X POST -H 'X-Requested-With: loot-explorer' http://127.0.0.1:8000/api/accounts | uv run python -c 'import json, sys; print(json.load(sys.stdin)["token"])')
+curl -H 'X-Requested-With: loot-explorer' -H "Authorization: Bearer $LOOT_TOKEN" -F image=@../frontend/tests/assets/demo-small-stuff-01.jpg http://127.0.0.1:8000/api/recognize
 ```
 
 After changing the API, rewrite the contract and commit it. A test fails while the committed file is stale.
@@ -130,7 +130,7 @@ The seed catalog in [seed/](seed/) holds 56 synthetic items, 8 of them with phot
 
 ```bash
 LOOT_TOKEN=$(uv run python -m app.seed)
-curl -H 'X-Requested-With: saccus' -H "Authorization: Bearer $LOOT_TOKEN" http://127.0.0.1:8000/api/accounts/me
+curl -H 'X-Requested-With: loot-explorer' -H "Authorization: Bearer $LOOT_TOKEN" http://127.0.0.1:8000/api/accounts/me
 ```
 
 After a failed embedding an item has no embedding, and after a change of `EMBEDDING_MODEL` or of the template in `app/search/template.py` a stale one. The backfill embeds these items, account by account. It spends credits, and prints counts, tokens and cost. The first failed request stops it with exit status 1. `--all` re-embeds every item.
@@ -164,7 +164,7 @@ tar -xzf photos.tar.gz
 
 ## Logs
 
-The server logs one JSON line per request, with a request ID that the response also returns in the `X-Request-ID` header. A recognition request adds the model, the image size, the upstream status, the token counts, the cost, the output length and the error code. A search adds the query's length, `query_length`, the number of results, `result_count`, and the error code of a failed query embedding, `embedding_error`. The request's line is written before a save's embedding, so a failed embedding logs a line of its own, `item embedding`, with `embedding_error`, its error code, or `embedding_store_error`, the type of the database error. The log never holds the API key, an account token or ID, the image, the model output, a search query or an item's text. As a second line of defense, a filter on the app's and uvicorn's log handlers, the access log included, replaces anything that looks like a token with `saccus_<redacted>`.
+The server logs one JSON line per request, with a request ID that the response also returns in the `X-Request-ID` header. A recognition request adds the model, the image size, the upstream status, the token counts, the cost, the output length and the error code. A search adds the query's length, `query_length`, the number of results, `result_count`, and the error code of a failed query embedding, `embedding_error`. The request's line is written before a save's embedding, so a failed embedding logs a line of its own, `item embedding`, with `embedding_error`, its error code, or `embedding_store_error`, the type of the database error. The log never holds the API key, an account token or ID, the image, the model output, a search query or an item's text. As a second line of defense, a filter on the app's and uvicorn's log handlers, the access log included, replaces anything that looks like a token with `loot_<redacted>`.
 
 ## Recognition eval
 

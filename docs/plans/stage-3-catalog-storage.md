@@ -81,21 +81,21 @@ The frontend needs no new packages. Async tests use the pytest plugin that ships
 - **`POST /api/accounts`** returns 201:
 
   ```json
-  { "token": "saccus_…", "createdAt": 1790208000000 }
+  { "token": "loot_…", "createdAt": 1790208000000 }
   ```
 
-  - The token is `saccus_` followed by `secrets.token_hex(16)`. This response is the only place it ever appears.
+  - The token is `loot_` followed by `secrets.token_hex(16)`. This response is the only place it ever appears.
   - The server stores the token's SHA-256 digest as `bytea`, with a unique index. The account's UUID stays internal and is never returned.
 - **`GET /api/accounts/me`** returns 200 with `{ "createdAt": 1790208000000, "itemCount": 12 }`. The frontend uses it to check an entered token, and in Settings.
 - **Authentication:**
   - A dependency reads `Authorization: Bearer <token>`. Every endpoint requires it except `POST /api/accounts` and the health check. This now includes `POST /api/recognize`.
-  - A missing header, a malformed token and an unknown token all get 401 `unauthorized` with `WWW-Authenticate: Bearer`. A token that does not match `saccus_[0-9a-f]{32}` is rejected before any database query.
+  - A missing header, a malformed token and an unknown token all get 401 `unauthorized` with `WWW-Authenticate: Bearer`. A token that does not match `loot_[0-9a-f]{32}` is rejected before any database query.
   - Every query filters by the account. Another account's item gets the same 404 as a missing item, so an ID reveals nothing.
   - The OpenAPI schema declares the bearer scheme, so the published contract shows which endpoints need a token.
-- **`X-Requested-With: saccus`** stays required on every endpoint except the health check, and is checked before the token. `POST /api/accounts` has no token to protect it, and one rule for every endpoint is simpler than two.
+- **`X-Requested-With: loot-explorer`** stays required on every endpoint except the health check, and is checked before the token. `POST /api/accounts` has no token to protect it, and one rule for every endpoint is simpler than two.
 - **CORS:** the methods `GET`, `POST`, `PUT` and `DELETE`, and the headers `Authorization`, `Content-Type` and `X-Requested-With`.
 - **Logs:**
-  - A logging filter on the app's handlers and on uvicorn's replaces anything that matches `saccus_[0-9a-f]{32}` with `saccus_<redacted>`. It is the second line of defense. The first is that tokens never reach a URL or a message.
+  - A logging filter on the app's handlers and on uvicorn's replaces anything that matches `loot_[0-9a-f]{32}` with `loot_<redacted>`. It is the second line of defense. The first is that tokens never reach a URL or a message.
   - The request log line gets no account ID, so the logs never pair an IP address with an account ([ADR-0006](../adr/0006-token-accounts.md)).
 - **Secret scan:** step 2 adds the token pattern, and a pattern for database URLs that contain a password, to the pre-commit scan in `AGENTS.md`.
 

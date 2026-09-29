@@ -67,7 +67,7 @@ On the frontend, each feature in `src/features/` has a public `index.ts`, the ca
 
 ### Every request
 
-- The frontend sends each request through `src/api/client.ts`, which adds the client header `X-Requested-With: saccus` and the stored token as `Authorization: Bearer saccus_…`. Creating an account sends no token, and checking a typed token sends that one instead.
+- The frontend sends each request through `src/api/client.ts`, which adds the client header `X-Requested-With: loot-explorer` and the stored token as `Authorization: Bearer loot_…`. Creating an account sends no token, and checking a typed token sends that one instead.
 - The backend checks the client header first, then the token. The health check needs neither, and `POST /api/accounts` needs no token ([ADR-0006](adr/0006-token-accounts.md)). With `SIGNUP_PASSWORD` set, as in the cloud, `POST /api/accounts` needs the sign-up password in its body instead, which the backend compares in constant time ([ADR-0014](adr/0014-signup-password.md)).
   - Without the header, it answers 403 `forbidden`. A cross-site page cannot add the header without a CORS preflight, and CORS admits only the origins in `CORS_ALLOWED_ORIGINS`.
   - It hashes the token and looks the hash up. Without a known token, it answers 401 `unauthorized`. With one, it commits the lookup, so that no request waits for a model with a transaction open ([ADR-0007](adr/0007-postgres-pgvector.md)).

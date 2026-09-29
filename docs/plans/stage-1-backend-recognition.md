@@ -115,7 +115,7 @@ The file is named `model_catalog.py` rather than `models.py`. In a FastAPI proje
 **Request:**
 - Body: `multipart/form-data` with one field, `image`, holding the photo the frontend has already resized.
 - There is no model parameter. The backend always uses `RECOGNITION_MODEL` ([ADR-0003](../adr/0003-single-recognition-model.md)).
-- Required header: `X-Requested-With: saccus`. It makes the request non-simple, so the browser must send a preflight, which the CORS allowlist blocks. Other sites the developer visits therefore cannot spend credits by sending form posts to `127.0.0.1:8000`. Requests without the header get 403 `forbidden`.
+- Required header: `X-Requested-With: loot-explorer`. It makes the request non-simple, so the browser must send a preflight, which the CORS allowlist blocks. Other sites the developer visits therefore cannot spend credits by sending form posts to `127.0.0.1:8000`. Requests without the header get 403 `forbidden`.
 
 **Response `200`:**
 
