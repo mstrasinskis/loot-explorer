@@ -1,12 +1,12 @@
 # Stage 6 — Release and demonstration
 
-**Status:** Done · **Depends on:** Stages 1–5 · **Course:** [course.md](../course.md)
+**Status:** Done · **Depends on:** Stages 1–5
 
 ## Goal
 
 Deliver a reproducible end-to-end experience: photo upload, review, catalog and the assistant, with the documentation that a reviewer needs to install, run and judge it.
 
-*(Narrowed on 2026-09-27: the deployment left the plan, with its reverse proxy, HTTPS, Content Security Policy and managed database. The course does not require one ([course.md](../course.md)), [debt.md](../debt.md) allows none before D3, and the limits it would need left Stage 3b the same day. The stage keeps the user journey review, the regression checks, the documentation and the review material. In the journey, the search became the assistant, because the search bar left the app that day.)*
+*(Narrowed on 2026-09-27: the deployment left the plan, with its reverse proxy, HTTPS, Content Security Policy and managed database. The course does not require one, [debt.md](../debt.md) allows none before D3, and the limits it would need left Stage 3b the same day. The stage keeps the user journey review, the regression checks, the documentation and the review material. In the journey, the search became the assistant, because the search bar left the app that day.)*
 
 *(Detailed on 2026-09-27, for the sprint's deliverable of 2026-10-01. The deliverable is the repository: a reviewer clones it and follows the documentation. Nothing is packaged, and nothing is deployed.)*
 
@@ -14,7 +14,7 @@ Deliver a reproducible end-to-end experience: photo upload, review, catalog and 
 
 - **Regression checks** on the tree that the reviewer gets: the backend and frontend suites, then the three paid checks with the configured models, the recognition eval, the search eval and the assistant checks. Their results are committed and compared with the earlier runs.
 - **User journey review:** a browser run through the whole stack, on a throwaway stack as in the Stage 5 local check, along the path a reviewer takes: a new catalog, a recognition with its corrections, the duplicate warning, the confirmation, an item's edit and deletion, the assistant's four kinds of questions and the usage in Settings, with failures on the way. What it finds is fixed when small, and recorded otherwise.
-- **Documentation:** the demo script, `docs/demo.md`, a reviewer's path from a fresh clone to the demo; the root `README.md` as the entry point; the docs index; the architecture overview completed with the regression results; and [course.md](../course.md) mapping the review to the documents.
+- **Documentation:** the demo script, `docs/demo.md`, a reviewer's path from a fresh clone to the demo; the root `README.md` as the entry point; the docs index; and the architecture overview completed with the regression results.
 - **Review material:** a fresh clone is the review copy. The check that it installs and runs from the documentation alone is the stage's last test.
 - **No deployment.** The app runs on the author's machine, with the backend bound to `127.0.0.1`. A deployment, if one is ever wanted, is a plan of its own. It needs at least: one origin, with a reverse proxy that serves `frontend/dist` and routes `/api/*` to FastAPI; HTTPS, and secrets from the host environment; a Content Security Policy whose `connect-src` allows only the app's origin, because the token sits in `localStorage` ([ADR-0006](../adr/0006-token-accounts.md), [ADR-0007](../adr/0007-postgres-pgvector.md)); the limits of a public service; and no entry in [debt.md](../debt.md) that blocks it. The privacy terms (D3) and the abuse and spending limits are such entries.
 
@@ -69,7 +69,6 @@ Deliver a reproducible end-to-end experience: photo upload, review, catalog and 
 - **`docs/architecture.md`:** the regression results in its Evaluation section, and the introduction's note that Stage 6 completes the document resolved.
 - **API contract:** `backend/openapi.json` is the contract, and `backend/README.md` already says how it is regenerated and checked.
 - **Known limitations and deferred features:** the architecture's Known limits, [debt.md](../debt.md) and the [backlog](../backlog.md) already hold them. The demo script and the README point at them, and nothing is copied.
-- **[course.md](../course.md):** the Assessment section maps each review item to the document that answers it.
 
 **Results, 2026-09-27:** written as listed. The demo script follows the journey of 6.2, with the texts that the app shows and the costs that the journey recorded. The frontend README's first line now mentions the assistant chat.
 
@@ -101,7 +100,7 @@ Each step is pushed when it is done.
 1. Detail this plan.
 2. The regression checks, their results committed, and their fixes, if any.
 3. The user journey review on a throwaway stack, with its fixes.
-4. The documentation: the demo script, the README, the docs index, the architecture overview and course.md.
+4. The documentation: the demo script, the README, the docs index and the architecture overview.
 5. The fresh-clone check, and what it corrects in the documentation.
 6. Mark the stage done: the Outcome, the roadmap and the `AGENTS.md` files.
 
@@ -131,7 +130,7 @@ Done on 2026-09-28, in the commit sequence above. Sections 6.1 to 6.4 record eac
 
 - **The regression checks:** nothing regressed. The recognition eval, the search eval and the assistant checks ran on the configured models, and their results are committed. The backend and frontend suites passed. Nothing was fixed.
 - **The journey:** every step worked on a throwaway stack, at a phone's viewport. Two observations went to the [backlog](../backlog.md), unfixed: the catalog opens scrolled down after a save, and the alert for a non-image file speaks of the camera.
-- **The documentation:** [demo.md](../demo.md), the root README as the reviewer's entry point, the docs index, the regression results in the architecture overview, and the review map in [course.md](../course.md).
+- **The documentation:** [demo.md](../demo.md), the root README as the reviewer's entry point, the docs index, and the regression results in the architecture overview.
 - **The fresh clone:** installed and passed every check from the READMEs alone, and ran the seed, the ingestion and the server with a `.env`. The documentation needed no fix.
 - **Paid calls:** $0.18 in all, of the $1.50 allowed: the recognition eval $0.135 and its judge $0.005, the search eval $0.001, the assistant checks $0.004, the journey $0.033 with its library's ingestion, and the clone's ingestion and seed $0.001.
 - **The acceptance criteria:** met. The clone check covers the first and the third, the journey the second, the documentation the fourth. The code has not changed since the regression checks of 6.1: the later commits hold results and documents, and the clone check ran the suites again on the tree of 6.3.

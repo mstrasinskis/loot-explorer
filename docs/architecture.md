@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how Loot Explorer works as of Stage 7, which prepared the cloud deployment: its components, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the error scenarios, the evaluation and the known limits. It is also the overview that the course review needs ([course.md](course.md#assessment)). [demo.md](demo.md) shows the system from the outside, step by step, and [deployment.md](deployment.md) runs it in the cloud.
+This document describes how Loot Explorer works as of Stage 7, which prepared the cloud deployment: its components, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the error scenarios, the evaluation and the known limits. It is also the overview that the course review needs. [demo.md](demo.md) shows the system from the outside, step by step, and [deployment.md](deployment.md) runs it in the cloud.
 
 The [ADRs](adr/) record why the system is built this way, and the [stage plans](plans/) hold the details. [frontend/AGENTS.md](../frontend/AGENTS.md) and [backend/AGENTS.md](../backend/AGENTS.md) map the code file by file.
 

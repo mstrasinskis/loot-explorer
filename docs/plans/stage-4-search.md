@@ -1,6 +1,6 @@
 # Stage 4 — Hybrid search, knowledge base and duplicate check (LangChain)
 
-**Status:** Done · **Depends on:** Stage 3a · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md) · **Course:** [course.md](../course.md)
+**Status:** Done · **Depends on:** Stage 3a · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md), [ADR-0007](../adr/0007-postgres-pgvector.md), [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md)
 
 ## Goal
 
@@ -402,7 +402,7 @@ The eval lives in `backend/evals/search/`, next to the Stage 2 eval.
 
 ## 4.11 Course documentation
 
-`docs/architecture.md`, in step 13, is the early Stage 6 documentation that the course review needs ([course.md](../course.md#assessment)):
+`docs/architecture.md`, in step 13, is the early Stage 6 documentation that the course review needs:
 
 - the components, and how a request flows between them
 - the search and RAG pipeline: analysis, channels, fusion, chunking and ingestion
@@ -454,7 +454,7 @@ The author accepted [ADR-0012](../adr/0012-own-catalog-search-and-embeddings.md)
 11. The eval harness and the capture command, tested offline.
 12. With the author: the capture round and the eval runs. They set the name threshold, the fusion parameters, the chunk setting and the duplicate threshold, and their results are committed.
 13. `docs/architecture.md`.
-14. Mark the stage done: the Outcome, the roadmap, the `AGENTS.md` files and [course.md](../course.md).
+14. Mark the stage done: the Outcome, the roadmap and the `AGENTS.md` files.
 
 ## Changes from the proposal
 

@@ -16,7 +16,7 @@ Prepare Loot Explorer to run in the cloud: the frontend and the backend on Rende
 - **The backend image (7.2):** `backend/Dockerfile`, the image that Render builds and runs, with the knowledge base and the seed inside.
 - **The Blueprint (7.3):** `render.yaml`, the two Render services with their settings, and the environment variables that the author enters.
 - **The Supabase project (7.4):** what the author creates in Supabase's dashboard, and which values go to Render.
-- **Documentation (7.5):** the runbook, the ADR, and the documents that the deployment makes wrong: the `AGENTS.md` files, the READMEs, the architecture overview, the roadmap, the debt register and the course notes.
+- **Documentation (7.5):** the runbook, the ADR, and the documents that the deployment makes wrong: the `AGENTS.md` files, the READMEs, the architecture overview, the roadmap and the debt register.
 - **Going live (7.6):** the author's checklist, in the runbook. It is not this stage's work.
 - **Out of scope:** migrating the catalogs on the author's machine; the limits of a public service and the privacy terms, which stay in [debt.md](../debt.md); a Content Security Policy; a custom domain; continuous integration; preview environments per pull request. *(The policy followed on 2026-09-29, after the stage, in `render.yaml`.)*
 
@@ -64,7 +64,7 @@ The author's steps, written out in [deployment.md](../deployment.md):
 - **The `AGENTS.md` files:** the root file's project description, layout, architecture and secrets, with the Supabase key in the scan; the backend file's commands, code map and the binding rule; the frontend file's note on `VITE_API_BASE_URL`.
 - **The READMEs:** the root's pointer to the runbook, the backend's configuration table and image, the frontend's cloud build.
 - **[architecture.md](../architecture.md):** the components in both places, the photo store, and the section on going live.
-- **[roadmap.md](../roadmap.md), [debt.md](../debt.md), [backlog.md](../backlog.md), [course.md](../course.md)** and the docs index: the stage, what the two blocking entries now block, and the deployment that the course does not require.
+- **[roadmap.md](../roadmap.md), [debt.md](../debt.md), [backlog.md](../backlog.md)** and the docs index: the stage, what the two blocking entries now block, and the deployment that the course does not require.
 
 ## 7.6 Going live
 

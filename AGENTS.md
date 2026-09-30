@@ -24,7 +24,6 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
 | [docs/adr/](docs/adr/) | Accepted decisions. They override `docs/prd.md` and older notes. |
 | [docs/backlog.md](docs/backlog.md) | Unscheduled work, such as edit conflicts between devices |
 | [docs/debt.md](docs/debt.md) | Provisional decisions, and what blocks going live |
-| [docs/course.md](docs/course.md) | Course requirements and where the plan covers them |
 | [docs/demo.md](docs/demo.md) | The demo script: the setup from a fresh clone, then the demonstration, step by step |
 | [docs/deployment.md](docs/deployment.md) | The runbook of the cloud deployment: Supabase, Render, the checks, operations, backups and going live |
 
@@ -32,7 +31,7 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
 
 - `frontend/`: the React app. [frontend/AGENTS.md](frontend/AGENTS.md) has its commands, code map and rules.
 - `backend/`: the FastAPI app. [backend/AGENTS.md](backend/AGENTS.md) has its commands, code map and rules.
-- `docs/`: the roadmap, the architecture overview, the deployment runbook, stage plans, ADRs, backlog, debt register and course notes.
+- `docs/`: the roadmap, the architecture overview, the deployment runbook, stage plans, ADRs, backlog and debt register.
 - `render.yaml`: the Render Blueprint of the cloud deployment, the backend's Docker web service and the frontend's static site ([Stage 7](docs/plans/stage-7-cloud-deployment.md)). `backend/Dockerfile` is the backend's image.
 - `.agents/skills/` and `skills-lock.json`: installed agent skills, such as shadcn.
   - `.gitignore` ignores `.agents/` and `.claude/`, so a skill installed later stays local. The repository tracks only the files it already had there: the shadcn skill and `.claude/settings.json`.

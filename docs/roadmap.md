@@ -2,7 +2,7 @@
 
 Loot Explorer is a personal inventory. It recognizes belongings in photos, lets the user review and save them, and will later add natural-language search and AI-assisted recommendations. The app started as a browser-only SPA. This roadmap moves AI calls, and later the catalog, to a Python FastAPI backend in the same repository.
 
-Loot Explorer is also the author's course project. [course.md](course.md) lists the course requirements and where the plan covers them.
+Loot Explorer is also the author's course project.
 
 This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split into this roadmap, the [stage plans](plans/), the [ADRs](adr/) and the [backlog](backlog.md) on 2026-09-23. Stage numbers changed in the split. Recognition evaluation is now Stage 2, so the draft's Stages 2–5 are now Stages 3–6. The draft's LangGraph workflow became a LangChain agent ([ADR-0005](adr/0005-langchain-without-langgraph.md)).
 
@@ -35,7 +35,7 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 
 After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, because search is developed against seed data.
 
-**Current sprint:** it ends on 2026-10-01. The course deliverable needs Stages 1, 3a, 4 and 5 ([course.md](course.md)). Stage 2 was not needed for it. It ran in parallel with 3a and was done on 2026-09-24. Stage 6, the release and the demonstration, was done on 2026-09-28. Stage 3b, account deletion, was done the same day, without the daily limit, which waits in the [backlog](backlog.md#a-daily-limit-per-account). So was Stage 7, which prepared the deployment on Render and Supabase: going live is the author's step, after the gates in [debt.md](debt.md), and [deployment.md](deployment.md) is the runbook.
+**Current sprint:** it ends on 2026-10-01. The course deliverable needs Stages 1, 3a, 4 and 5. Stage 2 was not needed for it. It ran in parallel with 3a and was done on 2026-09-24. Stage 6, the release and the demonstration, was done on 2026-09-28. Stage 3b, account deletion, was done the same day, without the daily limit, which waits in the [backlog](backlog.md#a-daily-limit-per-account). So was Stage 7, which prepared the deployment on Render and Supabase: going live is the author's step, after the gates in [debt.md](debt.md), and [deployment.md](deployment.md) is the runbook.
 
 ## Open decisions
 
@@ -47,7 +47,7 @@ After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, becau
 
 | ID | Question | Outcome | Record |
 |----|----------|---------|--------|
-| D0 | When is the course deliverable due, and which stages must it include? | Due 2026-10-01, with Stages 1, 3a, 4 and 5. The Stage 4 duplicate check stays in this sprint. | [course.md](course.md) |
+| D0 | When is the course deliverable due, and which stages must it include? | Due 2026-10-01, with Stages 1, 3a, 4 and 5. The Stage 4 duplicate check stays in this sprint. | This table |
 | D1 | After Stage 3, is the server or IndexedDB the source of truth for the catalog? | The server. IndexedDB goes away, and there are no offline writes. | [ADR-0008](adr/0008-server-catalog.md) |
 | D2 | Are confirmed item photos stored on the server or kept only in the browser? | On the server: the confirmed crops and their thumbnails. Original photos are not kept. | [ADR-0008](adr/0008-server-catalog.md) |
 | D4 | Which embedding provider and model? | `voyageai/voyage-4-lite` through OpenRouter, provisionally and without an evaluation | [Stage 4](plans/stage-4-search.md), [debt.md](debt.md) |

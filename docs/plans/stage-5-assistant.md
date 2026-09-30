@@ -1,6 +1,6 @@
 # Stage 5 — Assistant chat with tools (LangChain agent)
 
-**Status:** Done · **Depends on:** Stage 4 · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md) · **Course:** [course.md](../course.md)
+**Status:** Done · **Depends on:** Stage 4 · **Decisions:** [ADR-0005](../adr/0005-langchain-without-langgraph.md)
 
 ## Goal
 
@@ -209,7 +209,7 @@ Each step is pushed when it is done. A step may take more than one commit.
 6. Frontend: the chat page, the hub link and the spec.
 7. The real-model checks, tested offline. Then, with the author, the runs on the three models; their results are committed.
 8. `docs/architecture.md`.
-9. Mark the stage done: the Outcome, the roadmap, the `AGENTS.md` files, [course.md](../course.md) and D6 in [debt.md](../debt.md).
+9. Mark the stage done: the Outcome, the roadmap, the `AGENTS.md` files and D6 in [debt.md](../debt.md).
 
 ## Changes from the proposal
 

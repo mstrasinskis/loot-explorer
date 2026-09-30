@@ -8,7 +8,6 @@
 | [adr/](adr/) | Architecture Decision Records | A decision with lasting consequences is made |
 | [backlog.md](backlog.md) | Work not scheduled into any stage | Any time |
 | [debt.md](debt.md) | Provisional decisions and known gaps, with what each one blocks | A decision is taken provisionally, a gap is accepted, or an entry is resolved |
-| [course.md](course.md) | Course requirements, where the plan covers them, deliberate deviations | A sprint's requirements arrive or change |
 | [demo.md](demo.md) | The demo script: from a fresh clone to the demonstration, with the expected outcome and the cost of each step | The setup or the user journey changes |
 | [deployment.md](deployment.md) | The runbook of the cloud deployment: going live, Supabase, Render, the checks, the seed, operations, backups and taking it down | The deployment, its settings or a provider's steps change |
 | [prd.md](prd.md) | Original product requirements (partly superseded; see the notes inside) | Rarely |

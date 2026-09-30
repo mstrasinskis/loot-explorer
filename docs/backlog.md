@@ -18,7 +18,7 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 
 ### More assistant tools
 
-- **Why:** the course asks for at least three tools ([course.md](course.md)). Stage 5 meets that with `search_catalog`, `list_catalog`, `search_knowledge_base` and `summarize_catalog`. Further tools are decided once those work.
+- **Why:** the course asks for at least three tools. Stage 5 meets that with `search_catalog`, `list_catalog`, `search_knowledge_base` and `summarize_catalog`. Further tools are decided once those work.
 - **Candidates:**
   - an ownership-cost calculation, per use and per year. It must handle an unknown purchase date (`-1`) and never-used items (`daysBetweenUses === 0`).
   - an item's price, age and usage in what `search_catalog` and `list_catalog` return, or a tool for one item's details. In the Stage 5 local check of 2026-09-27, "Which of those is the most expensive?" got no answer, because the tools return no prices.
@@ -37,7 +37,7 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 
 ### A daily limit per account
 
-- **Why:** [Stage 3b](plans/stage-3-catalog-storage.md) proposed a bound on the requests that call a model, per account and day, as the course's optional rate-limiting task ([course.md](course.md)). On 2026-09-28 the author decided to run without a limit for now, and the limit left the stage. The key's small prepaid balance stays the hard cap on spending ([debt.md](debt.md#abuse-and-spending-limits)).
+- **Why:** [Stage 3b](plans/stage-3-catalog-storage.md) proposed a bound on the requests that call a model, per account and day, as the course's optional rate-limiting task. On 2026-09-28 the author decided to run without a limit for now, and the limit left the stage. The key's small prepaid balance stays the hard cap on spending ([debt.md](debt.md#abuse-and-spending-limits)).
 - **The design, as decided while detailing 3b:** count the account's `usage_records` of the UTC day, which are the billed calls that Settings already shows, so an assistant question counts each of its model calls, and every saved item its embedding. The number is a setting. A dependency after `require_client_header` counts and commits, and refuses `POST /api/recognize`, `POST /api/items/duplicates` and `POST /api/assistant/messages` with 429 and a code of its own before any model call. A save at the limit keeps the item and skips its embedding in `embed_item`, with a log line, for the backfill. The seed and the backfill stay unlimited. The frontend adds the code to its maps in `src/api/client.ts`, `src/features/capture/services/recognitionApi.ts` and `src/features/assistant/assistantApi.ts`, and an explicit branch for the duplicate check, whose error has no map.
 - **Where to start:** `backend/app/dependencies.py` for the dependency, `backend/app/usage/service.py` for the count, `backend/app/search/index.py` for the save. The DB-less tests override the dependency in `without_accounts()` of `backend/tests/conftest.py`.
 
