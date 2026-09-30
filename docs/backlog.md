@@ -60,8 +60,8 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 
 ### Health checks in the request log
 
-- **Why:** Render requests `GET /api/health`, the `healthCheckPath` of `render.yaml`, again and again, and `log_request` in `backend/app/main.py` writes one line for each request. On 2026-09-30 the tail of the cloud's log held nothing else, so the runbook's check 9 has to search the log ([deployment.md](deployment.md#checks)).
-- **Where to start:** in `log_request`, skip the line of a health check that answered 200, and keep the line of one that failed, the case that Render's checks exist for. The backend README's [Logs](../backend/README.md#logs) section then names the exception.
+- **Why:** Render requests `GET /api/health`, the `healthCheckPath` of `render.yaml`, every five seconds, and each request writes two lines: the JSON line of `log_request` in `backend/app/main.py`, and uvicorn's access line. On 2026-09-30 the tail of the cloud's log held nothing else, so the runbook's check 9 has to search the log ([deployment.md](deployment.md#checks)).
+- **Where to start:** skip both lines of a health check that answered 200, and keep those of one that failed, the case that Render's checks exist for: in `log_request`, and with a filter on uvicorn's access logger, to which `_configure_logging` in the same file already adds the token filter. The backend README's [Logs](../backend/README.md#logs) section then names the exception.
 
 ## Repository hygiene
 
