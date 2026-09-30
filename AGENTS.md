@@ -1,6 +1,6 @@
 # AGENTS.md — Loot Explorer
 
-Instructions for coding agents working in this repository. Agent instructions live in `AGENTS.md` files, as many as the code needs ([ADR-0010](docs/adr/0010-agents-md-files.md)). This root file holds the rules for the whole repository. Each `AGENTS.md` has a `CLAUDE.md` shim that only imports it, and `.gemini/settings.json` points Gemini CLI to these files. Edit the `AGENTS.md` files, never the shims.
+Instructions for coding agents working in this repository. Agent instructions live in `AGENTS.md` files, as many as the code needs ([ADR-0010](docs/adr/0010-agents-md-files.md)). This root file holds the rules for the whole repository. Each `AGENTS.md` has a `CLAUDE.md` shim that only imports it, and a local `.gemini/settings.json`, which git ignores, points Gemini CLI to these files. Edit the `AGENTS.md` files, never the shims.
 
 ## Project
 
@@ -33,9 +33,8 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
 - `backend/`: the FastAPI app. [backend/AGENTS.md](backend/AGENTS.md) has its commands, code map and rules.
 - `docs/`: the roadmap, the architecture overview, the deployment runbook, stage plans, ADRs, backlog and debt register.
 - `render.yaml`: the Render Blueprint of the cloud deployment, the backend's Docker web service and the frontend's static site ([Stage 7](docs/plans/stage-7-cloud-deployment.md)). `backend/Dockerfile` is the backend's image.
-- `.agents/skills/` and `skills-lock.json`: installed agent skills, such as shadcn.
-  - `.gitignore` ignores `.agents/` and `.claude/`, so a skill installed later stays local. The repository tracks only the files it already had there: the shadcn skill and `.claude/settings.json`.
-- `.claude/settings.json` and `.gemini/settings.json`: settings for the agent tools.
+- `.agents/`, `.claude/` and `.gemini/`: the agent tools' skills and settings, such as the shadcn skill. `.gitignore` ignores all three, so they stay on each machine, and the repository tracks none of them.
+- `skills-lock.json`: the lock file that lists the agent skills installed in `.agents/skills/`.
 
 Each application can be installed, run and tested from a copy of its own directory ([ADR-0001](docs/adr/0001-monorepo-layout.md)). Paths in a nested `AGENTS.md` are relative to its directory.
 

@@ -18,7 +18,7 @@ Nested files keep the context small:
 ## Decision
 
 - **Name:** agent instructions live only in files named `AGENTS.md`.
-  - There is no `GEMINI.md`. `.gemini/settings.json` keeps `{"context": {"fileName": ["AGENTS.md"]}}`.
+  - There is no `GEMINI.md`. `.gemini/settings.json` keeps `{"context": {"fileName": ["AGENTS.md"]}}`. *(From 2026-09-30 the repository no longer tracks it, and git ignores `.gemini/`: the file stays on the author's machine, and a clone that uses Gemini CLI creates it with this content.)*
   - Each `AGENTS.md` has a `CLAUDE.md` next to it that contains only `@AGENTS.md`. Claude-specific additions, if any are ever needed, go below the import.
 - **Number:** not fixed. Add an `AGENTS.md` to a directory when that directory has rules that apply only there and are worth their own context.
   - Examples are an application, such as `frontend/` or `backend/`, or a subsystem with conventions of its own.
