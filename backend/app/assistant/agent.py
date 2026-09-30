@@ -43,7 +43,7 @@ class AssistantReply(BaseModel):
     """The answer. The model gives it by calling a tool of this shape, so it never answers in
     free text. The field descriptions are part of what the model reads."""
 
-    reply: str = Field(description="The answer, in plain text")
+    reply: str = Field(description="The answer, in plain text, with no IDs in it")
     item_ids: list[str] = Field(
         default_factory=list,
         description="The IDs of the items that the reply names, from the tool results of this turn",

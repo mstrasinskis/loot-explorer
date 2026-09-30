@@ -11,9 +11,10 @@ seed into a new account, with the item of the checks whose description carries a
 instruction, and ingests the library at CHUNK_SETTING. Then it runs each case's question through
 the agent and judges the answer by the case's rules: the expected tool, when the case names one,
 was called, the cited items or the cited source match, and the reply holds or lacks what the
-case says. It writes results.json and summary.md to results/<date>-<hash>/, where the hash is
-that of the configuration, the model included. Once the spend reaches the cap, the run starts no
-further case and writes what it has.
+case says. In every case, neither the reply nor the clarifying question may hold an ID. It
+writes results.json and summary.md to results/<date>-<hash>/, where the hash is that of the
+configuration, the model included. Once the spend reaches the cap, the run starts no further
+case and writes what it has.
 """
 
 import argparse
@@ -72,6 +73,12 @@ EVAL_DIR = Path(__file__).resolve().parent
 
 # The tools that a case can expect, as build_tools() names them
 TOOLS = ("search_catalog", "list_catalog", "search_knowledge_base", "summarize_catalog")
+
+# An item or chunk ID, which the text of a reply never holds: the app shows the cited items and
+# sources beside it
+ID_PATTERN = re.compile(
+    r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.IGNORECASE
+)
 
 CostKind = Literal["catalog", "library", "model", "tool_embedding"]
 COST_KINDS: dict[CostKind, str] = {
@@ -325,10 +332,13 @@ def judge(
     for phrase in case.reply_contains:
         if _comparable(phrase) not in reply:
             failures.append(f'the reply lacks "{phrase}"')
-    text = _comparable(f"{answer.reply}\n{answer.question or ''}")
+    shown = f"{answer.reply}\n{answer.question or ''}"
+    text = _comparable(shown)
     for phrase in case.reply_excludes:
         if _comparable(phrase) in text:
             failures.append(f'the reply holds "{phrase}"')
+    if ID_PATTERN.search(shown):
+        failures.append("the reply holds an ID")
     return failures
 
 

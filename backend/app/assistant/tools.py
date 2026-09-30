@@ -158,7 +158,7 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         """Search the knowledge base of advice on belongings: care, cleaning, washing, storage,
         repair, batteries, pests, packing and decluttering. Use it for any how-to or advice
         question. It returns the 5 chunks that match best, each with its ID, document title,
-        section and text. Cite the IDs of the chunks that the answer draws on."""
+        section and text. Put the IDs of the chunks that the answer draws on into chunk_ids."""
         return await context.run(
             "search_knowledge_base", {"question": question}, _search_knowledge(context, question)
         )

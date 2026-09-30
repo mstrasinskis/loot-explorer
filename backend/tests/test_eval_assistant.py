@@ -336,6 +336,24 @@ def test_a_case_without_a_tool_is_judged_by_its_answer_alone(
             ['the reply holds "Canberra"'],
         ),
         (OFF_TOPIC_CASE, None, "provider_error", trace_of(), ["the run failed: provider_error"]),
+        (
+            WOOL_CASE,
+            answer_of(f"Wash it by hand [{WOOL_CHUNK}].", chunk_ids=[WOOL_CHUNK]),
+            None,
+            trace_of(("search_knowledge_base", {"question": "wool"}), chunks=CHUNKS),
+            ["the reply holds an ID"],
+        ),
+        (
+            KINDLE_CASE,
+            answer_of(
+                "It is in the nightstand.",
+                [KINDLE, NIGHTSTAND],
+                question=f"Is it {KINDLE.upper()}?",
+            ),
+            None,
+            trace_of(KINDLE_SEARCH),
+            ["the reply holds an ID"],
+        ),
     ],
 )
 def test_a_case_fails_on_each_broken_rule(
