@@ -16,8 +16,10 @@ from langchain.agents.middleware import (
     ToolCallLimitMiddleware,
 )
 from langchain.agents.structured_output import ToolStrategy
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.runnables import RunnableConfig
 from openrouter.errors import OpenRouterError
 from pydantic import BaseModel, Field
 
@@ -33,6 +35,8 @@ TOOL_CALL_LIMIT = 10
 # Each phase of a model call, as in httpx. The run's deadline bounds the whole request.
 MODEL_CALL_TIMEOUT_SECONDS = 30
 RUN_TIMEOUT_SECONDS = 90
+# The name of a run's root in a trace
+RUN_NAME = "assistant"
 
 
 class AssistantReply(BaseModel):
@@ -91,11 +95,20 @@ class UsageMiddleware(AgentMiddleware):
 
 
 async def run_assistant(
-    model: BaseChatModel, settings: Settings, context: ToolContext, messages: list[BaseMessage]
+    model: BaseChatModel,
+    settings: Settings,
+    context: ToolContext,
+    messages: list[BaseMessage],
+    *,
+    tracer: BaseCallbackHandler | None = None,
+    run_id: uuid.UUID | None = None,
 ) -> Answer:
     """Run the agent on the conversation, whose last message is the user's, and return its
     grounded answer. The tools write `context.trace` as they run, and the middleware notes what
     each model call billed.
+
+    `tracer` gets the run's callbacks: its root run, named `assistant`, with `run_id` as its ID,
+    and every model call and tool call under it (docs/adr/0015-langsmith-tracing.md).
 
     Raises ApiError: `call_limit_exceeded` when a limit ended the run, `invalid_model_output`
     when the model answered without the reply tool, `provider_timeout` on the run's deadline or
@@ -115,9 +128,12 @@ async def run_assistant(
         # LangChain would otherwise ask this model's provider for JSON output on the last turn.
         response_format=ToolStrategy(AssistantReply),
     )
+    config: RunnableConfig = {"run_name": RUN_NAME, "callbacks": [tracer] if tracer else []}
+    if run_id is not None:
+        config["run_id"] = run_id
     try:
         async with asyncio.timeout(RUN_TIMEOUT_SECONDS):
-            state = await agent.ainvoke({"messages": messages})
+            state = await agent.ainvoke({"messages": messages}, config)
     except TimeoutError:
         raise ApiError(
             "provider_timeout",

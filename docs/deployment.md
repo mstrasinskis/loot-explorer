@@ -183,7 +183,7 @@ It creates an account, uploads the 8 seed photos to the bucket, embeds the items
 
 - **Deploys are manual,** because `autoDeployTrigger` is `off` for both services. After a push to `main`, choose **Manual Deploy**, then **Deploy latest commit**, in the page of each service that the push changed: `loot-explorer-api` for `backend/`, and `loot-explorer` for `frontend/`. When both changed, deploy `loot-explorer-api` first, because the new site may call what only the new backend has.
   - A push that changes `render.yaml` syncs the Blueprint, which can deploy the services whose settings changed, at that commit. So push such a change when `main` is ready to go live, and look at the services' Events before deploying them again.
-- **Settings:** each service's Environment holds its variables. A change needs a deploy, and a change to `VITE_API_BASE_URL` a rebuild of the site and the same origin in the policy's `connect-src` in `render.yaml`.
+- **Settings:** each service's Environment holds its variables. A change needs a deploy, and a change to `VITE_API_BASE_URL` a rebuild of the site and the same origin in the policy's `connect-src` in `render.yaml`. The cloud sets no `LANGSMITH_*` variable, so it traces nothing ([ADR-0015](adr/0015-langsmith-tracing.md)).
 - **Logs:** each service's Logs. The backend's lines are the JSON lines that the [backend README](../backend/README.md#logs) describes, with the request ID of the `X-Request-ID` header.
 - **Memory:** in the local check, the container ran in about 115 MB at rest, before any model call. If the service's metrics near 512 MB, set `plan: 1c-2g` in `render.yaml` and push.
 - **Rotating a secret.** Deploy `loot-explorer-api` after each change.

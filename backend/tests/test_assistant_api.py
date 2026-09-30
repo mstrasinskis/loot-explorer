@@ -1,11 +1,13 @@
 """POST /api/assistant/messages on the test database, with a scripted model: the response, the
 conversation that reaches the model, the bodies it rejects, the error codes with the usage
-records, a failed tool, and the log line. One test runs the real client against a mocked
+records, a failed tool, the log line, and the trace under the request's ID. One test runs the
+real client against a mocked
 OpenRouter, and checks that no transaction is open while the route waits for the model."""
 
 import itertools
 import json
 import logging
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -27,6 +29,7 @@ from app.knowledge.search import search_by_vector
 from app.knowledge.store import get_knowledge_store
 from app.llm.chat import get_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
+from app.llm.tracing import Tracing
 from app.main import create_app
 from app.models import UsageRecord
 from tests.assistant import (
@@ -41,6 +44,7 @@ from tests.conftest import bearer, create_account, without_accounts
 from tests.helpers import CHAT_MODEL, CLIENT_HEADERS, EMBEDDING_MODEL, OPENROUTER_URL, USAGE
 from tests.items import ITEM, new_id, put_item
 from tests.knowledge import FAKE_EMBEDDINGS
+from tests.tracing import RecordingClient
 
 pytestmark = pytest.mark.anyio
 
@@ -426,3 +430,22 @@ async def test_no_transaction_is_open_while_the_assistant_waits_for_the_model(
         ["1 item"],
     )
     assert body["usage"]["totalTokens"] == 2 * USAGE["total_tokens"]
+
+
+async def test_the_run_is_traced_under_the_request_id(
+    app: FastAPI, api: httpx.AsyncClient, use_model: Callable[[BaseChatModel], None]
+) -> None:
+    token = await create_account(api)
+    client = RecordingClient()
+    # The lifespan built no tracing, because the test settings hold no key
+    assert app.state.tracing is None
+    app.state.tracing = Tracing(client, "loot-explorer")
+    use_model(scripted(reply("Nothing yet.")))
+
+    response = await post_messages(api, token, "What do I own?")
+
+    assert response.status_code == 200
+    (root,) = client.roots()
+    assert root["id"] == uuid.UUID(response.headers["X-Request-ID"])
+    assert (root["name"], root["session_name"]) == ("assistant", "loot-explorer")
+    assert root["inputs"]["messages"][0].content == "What do I own?"

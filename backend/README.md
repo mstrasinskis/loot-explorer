@@ -50,6 +50,9 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `SUPABASE_SECRET_KEY` | none | The project's secret key, which reaches the bucket past its policies. `PHOTO_STORE=supabase` does not start without it. It follows the rules of the OpenRouter key: never commit, print or log it. |
 | `SUPABASE_STORAGE_BUCKET` | `loot` | The bucket that holds the photos |
 | `SIGNUP_PASSWORD` | none | The password that `POST /api/accounts` asks for, 16 to 128 characters, without whitespace at either end ([ADR-0014](../docs/adr/0014-signup-password.md)). Unset, anyone who reaches the API can create an account. It follows the rules of the OpenRouter key. |
+| `LANGSMITH_API_KEY` | none | With it, the assistant's runs are traced to LangSmith ([Tracing](#tracing), [ADR-0015](../docs/adr/0015-langsmith-tracing.md)). Unset, nothing is traced. It follows the rules of the OpenRouter key. |
+| `LANGSMITH_PROJECT` | `loot-explorer` | The LangSmith project that the traces go to. The assistant checks trace into `<LANGSMITH_PROJECT>-evals`. |
+| `LANGSMITH_ENDPOINT` | `https://eu.api.smith.langchain.com` | The LangSmith API of the EU region. The US region's is `https://api.smith.langchain.com`. A key works only in the region of its organization. |
 
 ## Running
 
@@ -168,6 +171,16 @@ tar -xzf photos.tar.gz
 
 The server logs one JSON line per request, with a request ID that the response also returns in the `X-Request-ID` header. A recognition request adds the model, the image size, the upstream status, the token counts, the cost, the output length and the error code. A search adds the query's length, `query_length`, the number of results, `result_count`, and the error code of a failed query embedding, `embedding_error`. The request's line is written before a save's embedding, so a failed embedding logs a line of its own, `item embedding`, with `embedding_error`, its error code, or `embedding_store_error`, the type of the database error. The log never holds the API key, an account token or ID, the image, the model output, a search query or an item's text. As a second line of defense, a filter on the app's and uvicorn's log handlers, the access log included, replaces anything that looks like a token with `loot_<redacted>`.
 
+## Tracing
+
+With `LANGSMITH_API_KEY` set, each run of the assistant goes to [LangSmith](https://smith.langchain.com) as a trace: the root run `assistant`, whose ID is the request's ID from `X-Request-ID` and the request log line, and under it each model call, with its messages, tool calls and token counts, and each tool call, with its arguments and result ([ADR-0015](../docs/adr/0015-langsmith-tracing.md)). Nothing else is traced: not recognition, not the embeddings, not the searches on their own. Without the key, nothing is built and nothing is sent.
+
+- Create the key in a LangSmith organization of the EU region, whose API `LANGSMITH_ENDPOINT` names by default, and put it in `.env`. The project of `LANGSMITH_PROJECT` appears with the first trace.
+- A trace holds the system prompt, the conversation, the tool results, item names and IDs included, and the reply. It holds no OpenRouter key, no account token and no account ID.
+- The client sends from a thread of its own, so a trace never slows or fails a request, and a shutdown waits a few seconds for what is still queued. An outage costs the trace, and a warning in the log.
+- The app reads only the three settings. Do not export LangSmith's own variables, such as `LANGSMITH_TRACING`, with which LangChain would trace every run on its own, through a client of its own.
+- The cloud traces nothing: `render.yaml` sets no LangSmith variable ([debt.md](../docs/debt.md#privacy-and-legal-terms-d3)).
+
 ## Recognition eval
 
 The [Stage 2](../docs/plans/stage-2-recognition-eval.md) eval sends the photos in `evals/recognition/images/` to the given models and scores the answers against the ground truth in `evals/recognition/cases/`. It uses the key in `.env` and spends credits.
@@ -233,6 +246,7 @@ uv run python -m evals.assistant.run --max-cost-usd 0.10 --model google/gemini-3
 - Before each case, the run checks the spend. Once it reaches `--max-cost-usd`, $0.10 by default, the run starts no further case and writes what it has. A case's own calls are never cut short.
 - A case whose run failed is a failed case, and the run goes on. A failed request of the library's ingestion stops the run.
 - The console shows each case's verdict, its counts, latency and cost, never the model's reply.
+- With `LANGSMITH_API_KEY` in `.env`, each case is traced into the project `<LANGSMITH_PROJECT>-evals`, with the case's ID in the trace's metadata ([Tracing](#tracing)).
 - The results go to `evals/assistant/results/<date>-<hash>/`, where the hash is that of the configuration: the chat model and its reasoning effort, the embedding model, the chunk setting, the agent's limits, the system prompt and the inputs. `summary.md` holds the table, the failures and the replies, and `results.json` every case with its answer and its calls. Commit both. The command never overwrites a results folder, and exits with 0 only when every case passed.
 
 ## Tests and checks
@@ -243,4 +257,4 @@ uv run ruff check
 uv run ruff format --check
 ```
 
-The tests need Docker. They start a throwaway Postgres from the image in `compose.yaml`, and testcontainers removes it afterwards. The first run pulls that image and testcontainers' own `testcontainers/ryuk`. Otherwise the tests never reach the network, and they never read `.env`.
+The tests need Docker. They start a throwaway Postgres from the image in `compose.yaml`, and testcontainers removes it afterwards. The first run pulls that image and testcontainers' own `testcontainers/ryuk`. Otherwise the tests never reach the network, and they never read `.env`. No test sends a trace: their settings hold no LangSmith key, and LangSmith's own variables are removed from their environment.

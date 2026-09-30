@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi import APIRouter, Depends, Request
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
@@ -17,6 +19,7 @@ from app.errors import ApiError, ErrorCode, error_responses
 from app.knowledge.search import KnowledgeResult
 from app.knowledge.store import KnowledgeStoreDep
 from app.llm.chat import ChatModelDep
+from app.llm.tracing import Tracing
 from app.responses import AsciiJSONResponse
 from app.schemas import Usage
 
@@ -55,6 +58,7 @@ async def send_messages(
     `GET /api/usage`, in a failed request too.
     """
     settings: Settings = request.app.state.settings
+    tracing: Tracing | None = request.app.state.tracing
     log: dict[str, object] = request.state.log_fields
     log["message_count"] = len(body.messages)
     trace = Trace()
@@ -64,7 +68,15 @@ async def send_messages(
         for message in body.messages
     ]
     try:
-        answer = await run_assistant(model, settings, context, messages)
+        answer = await run_assistant(
+            model,
+            settings,
+            context,
+            messages,
+            # The trace's ID is the request's, the one in X-Request-ID and the request log.
+            tracer=None if tracing is None else tracing.tracer(),
+            run_id=uuid.UUID(request.state.request_id),
+        )
     except ApiError as error:
         await _record_billed(record_usage, trace, error.code)
         _log_run(log, trace)

@@ -2,6 +2,8 @@
 
 **Status:** Accepted · 2026-09-23
 
+*(On 2026-09-30 the author narrowed this ADR to its original idea: application code does not use LangGraph directly. The LangSmith bullet under Decision is withdrawn. Tracing and observability are not this ADR's concern. A local tracing tool, such as a console handler or a collector on the author's machine, needs no ADR. A hosted tracing service needs one, as every new external service does ([roadmap](../roadmap.md)): [ADR-0015](0015-langsmith-tracing.md) chose LangSmith the same day.)*
+
 ## Context
 
 Stages 4 and 5 add AI features beyond recognition: natural-language search, and an assistant that combines the catalog with outside data. The draft plan used LangChain for search and LangGraph for the assistant, with an explicit graph, `interrupt` for clarification and a checkpointer for resumable threads.
@@ -24,7 +26,7 @@ Recognition (Stage 1) is a port of the TypeScript client. Golden fixtures pin it
   - A Ruff `banned-api` rule enforces the ban.
   - LangChain features that need a checkpointer are not used either. Examples are `HumanInTheLoopMiddleware` and thread-level call limits.
 - **Recognition** keeps the direct `httpx` client from Stage 1.
-- **LangSmith tracing stays off.** `langchain-core` depends on `langsmith`, but tracing starts only when environment variables enable it. Enabling it would send prompts and catalog data to an outside service, so it needs its own ADR.
+- **LangSmith tracing stays off.** `langchain-core` depends on `langsmith`, but tracing starts only when environment variables enable it. Enabling it would send prompts and catalog data to an outside service, so it needs its own ADR. *(Withdrawn on 2026-09-30: see the note at the top.)*
 
 ## Consequences
 

@@ -1,7 +1,7 @@
 """The assistant's agent with a scripted model on the test database: the tool calls and their
 results, the grounding check, the clarifying question, the limits, an answer without the reply
-tool, the model's errors, and what a run bills. One test runs the real client against a mocked
-OpenRouter."""
+tool, the model's errors, what a run bills, and the trace that a tracer gets. Two tests run the
+real client against a mocked OpenRouter."""
 
 import itertools
 import json
@@ -32,6 +32,7 @@ from app.knowledge.chunking import chunk_library
 from app.knowledge.ingest import chunk_id
 from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
+from app.llm.tracing import Tracing
 from tests.assistant import (
     CHAT_USAGE,
     EMBEDDING_USAGE_RECORD,
@@ -44,8 +45,10 @@ from tests.assistant import (
     scripted,
     tool_calls,
 )
+from tests.conftest import TEST_API_KEY
 from tests.helpers import EMBEDDING_MODEL, OPENROUTER_URL
 from tests.knowledge import LIBRARY, SETTING
+from tests.tracing import RecordingClient
 
 pytestmark = pytest.mark.anyio
 
@@ -377,3 +380,82 @@ async def test_a_failed_response_of_the_real_client_is_a_provider_error(
         "OpenRouter returned HTTP 502: Bad gateway",
     )
     assert context.trace.model_calls == 0
+
+
+async def test_a_tracer_gets_the_run_as_a_tree_under_the_given_id(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    model = scripted(
+        tool_calls(("list_catalog", {"categories": ["footwear"]})),
+        reply("You have three pairs of shoes.", item_ids=SHOES),
+    )
+    client = RecordingClient()
+    run_id = uuid.uuid4()
+
+    await run_assistant(
+        model,
+        make_settings(),
+        context,
+        [HumanMessage("Show me all my shoes")],
+        tracer=Tracing(client, "loot-explorer").tracer({"case": "shoes"}),
+        run_id=run_id,
+    )
+
+    root, *children = client.tree(run_id)
+    assert (root["id"], root["name"], root["run_type"]) == (run_id, "assistant", "chain")
+    assert {run["session_name"] for run in client.tree(run_id)} == {"loot-explorer"}
+    assert {run["extra"]["metadata"]["case"] for run in client.tree(run_id)} == {"shoes"}
+    # The model calls and the tool call, with what they got
+    calls = [(run["run_type"], run["name"]) for run in children if run["run_type"] != "chain"]
+    assert calls == [
+        ("llm", "ScriptedChatModel"),
+        ("tool", "list_catalog"),
+        ("llm", "ScriptedChatModel"),
+    ]
+    tool_run = next(run for run in children if run["run_type"] == "tool")
+    assert tool_run["inputs"] == {"categories": ["footwear"]}
+    ended = {run["run_id"]: run for run in client.updated}
+    result = ended[tool_run["id"]]["outputs"]["output"]
+    assert isinstance(result, ToolMessage)
+    assert [item["id"] for item in json.loads(str(result.content))["items"]] == SHOES
+    assert ended[run_id]["outputs"]["structured_response"].reply == "You have three pairs of shoes."
+    assert client.flushed == []
+
+
+async def test_a_trace_of_the_real_client_holds_no_key_and_no_account(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    settings = make_settings()
+    client = RecordingClient()
+    async with httpx.AsyncClient(timeout=60) as http_client:
+        model = build_chat_model(http_client, settings, timeout_seconds=10)
+        with respx.mock:
+            respx.post(OPENROUTER_URL).mock(
+                side_effect=[
+                    httpx.Response(
+                        200,
+                        json=completion_with_tool_call(
+                            "list_catalog", {"categories": ["footwear"]}
+                        ),
+                    ),
+                    httpx.Response(
+                        200,
+                        json=completion_with_tool_call(
+                            "AssistantReply", {"reply": "Three pairs.", "item_ids": SHOES}
+                        ),
+                    ),
+                ]
+            )
+            await run_assistant(
+                model,
+                settings,
+                context,
+                [HumanMessage("Show me all my shoes")],
+                tracer=Tracing(client, "loot-explorer").tracer(),
+            )
+
+    sent = json.dumps([*client.created, *client.updated], default=str)
+    assert "Show me all my shoes" in sent
+    assert SHOES[0] in sent
+    assert TEST_API_KEY not in sent
+    assert str(context.account_id) not in sent

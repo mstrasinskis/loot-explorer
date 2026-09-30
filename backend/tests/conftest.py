@@ -1,3 +1,4 @@
+import os
 import re
 import secrets
 import uuid
@@ -35,9 +36,13 @@ TEST_POSTGRES_PASSWORD = "test-postgres-password"
 
 @pytest.fixture(autouse=True)
 def isolate_environment(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep variables exported in the developer's shell out of the tests."""
+    """Keep variables exported in the developer's shell out of the tests: the settings, and
+    LangSmith's own variables, with which LangChain would trace every run on its own."""
     for name in Settings.model_fields:
         monkeypatch.delenv(name.upper(), raising=False)
+    for name in list(os.environ):
+        if name.startswith(("LANGSMITH_", "LANGCHAIN_")):
+            monkeypatch.delenv(name)
 
 
 @pytest.fixture

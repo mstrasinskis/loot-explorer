@@ -61,6 +61,7 @@ from app.knowledge.store import open_store
 from app.llm.chat import build_chat_model
 from app.llm.embeddings import InputType, OpenRouterEmbeddings
 from app.llm.model_catalog import CHAT_MODELS
+from app.llm.tracing import Tracing, build_tracing
 from app.models import Item, ItemEmbedding
 from app.schemas import Usage
 from app.search.index import EmbedCounts, embed_account
@@ -370,15 +371,23 @@ async def run_case(
     settings: Settings,
     context: ToolContext,
     names: Mapping[str, str],
+    tracing: Tracing | None = None,
 ) -> CaseRun:
-    """Run the case's question through the agent, and judge the answer."""
+    """Run the case's question through the agent, and judge the answer. With `tracing`, the
+    run is traced, with the case's ID in its metadata."""
     trace = context.trace
     answer: Answer | None = None
     error: str | None = None
     error_message: str | None = None
     started = time.perf_counter()
     try:
-        answer = await run_assistant(model, settings, context, [HumanMessage(case.question)])
+        answer = await run_assistant(
+            model,
+            settings,
+            context,
+            [HumanMessage(case.question)],
+            tracer=None if tracing is None else tracing.tracer({"case": case.id}),
+        )
     except ApiError as api_error:
         error, error_message = api_error.code, api_error.message
     seconds = time.perf_counter() - started
@@ -429,9 +438,11 @@ async def run_cases(
     inputs: Inputs,
     meter: Meter,
     report: Callable[[str], None],
+    tracing: Tracing | None = None,
 ) -> Results | None:
     """Load the catalog and the library into the database of `engine`, which must be migrated,
-    and run each case through the agent, with tools that open sessions from `sessionmaker`.
+    and run each case through the agent, with tools that open sessions from `sessionmaker`,
+    and each traced through `tracing`, when given.
 
     Returns None when an item has no embedding. The cost cap, or a failed request of the
     library's ingestion, stops the run, and the results hold what it did before. A case whose
@@ -458,7 +469,7 @@ async def run_cases(
         for case in inputs.cases:
             meter.check()
             context = ToolContext(sessionmaker, account_id, tool_embeddings, store, Trace())
-            run = await run_case(case, model, settings, context, names)
+            run = await run_case(case, model, settings, context, names, tracing)
             for billed in context.trace.billed:
                 meter.add("model" if billed.kind == "chat" else "tool_embedding", billed.usage)
             results.cases.append(run)
@@ -475,8 +486,10 @@ async def run_cases(
 async def run_eval(
     settings: Settings, inputs: Inputs, meter: Meter, report: Callable[[str], None]
 ) -> Results | None:
-    """Migrate the database of `settings`, and run the cases on it with the settings' model."""
+    """Migrate the database of `settings`, and run the cases on it with the settings' model,
+    traced into the checks' project when the settings hold a LangSmith key."""
     engine = create_engine(settings)
+    tracing = evals_tracing(settings)
     try:
         await migrate(engine)
         async with httpx.AsyncClient(timeout=settings.openrouter_timeout_seconds) as http_client:
@@ -486,10 +499,18 @@ async def run_eval(
             # As the app's sessions, because the service functions read objects after a commit.
             sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
             return await run_cases(
-                engine, sessionmaker, http_client, model, settings, inputs, meter, report
+                engine, sessionmaker, http_client, model, settings, inputs, meter, report, tracing
             )
     finally:
         await engine.dispose()
+        if tracing is not None:
+            await asyncio.to_thread(tracing.flush)
+
+
+def evals_tracing(settings: Settings) -> Tracing | None:
+    """The tracing of the checks: the project `<LANGSMITH_PROJECT>-evals`, so that the cases
+    never mix with the app's runs, or None without a key."""
+    return build_tracing(settings, project=f"{settings.langsmith_project}-evals")
 
 
 def _inputs_hash(paths: Sequence[Path]) -> str:

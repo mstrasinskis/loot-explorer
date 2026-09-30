@@ -39,6 +39,9 @@ def test_defaults() -> None:
     assert settings.supabase_secret_key is None
     assert settings.supabase_storage_bucket == "loot"
     assert settings.signup_password is None
+    assert settings.langsmith_api_key is None
+    assert settings.langsmith_project == "loot-explorer"
+    assert settings.langsmith_endpoint == "https://eu.api.smith.langchain.com"
 
 
 def test_cors_origins_are_comma_separated(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -159,6 +162,14 @@ def test_signup_password_is_kept_secret(make_settings: Callable[..., Settings]) 
     assert "dummy-signup-password" not in repr(settings)
     assert settings.signup_password is not None
     assert settings.signup_password.get_secret_value() == "dummy-signup-password"
+
+
+def test_langsmith_api_key_is_kept_secret(make_settings: Callable[..., Settings]) -> None:
+    settings = make_settings(langsmith_api_key="dummy-value")
+
+    assert "dummy-value" not in repr(settings)
+    assert settings.langsmith_api_key is not None
+    assert settings.langsmith_api_key.get_secret_value() == "dummy-value"
 
 
 @pytest.mark.parametrize(

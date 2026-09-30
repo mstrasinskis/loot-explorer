@@ -58,6 +58,11 @@ class Settings(BaseSettings):
     # The password that POST /api/accounts asks for. Unset, anyone who reaches the API can sign
     # up, as on the author's machine and in the tests.
     signup_password: SecretStr | None = None
+    # With a key, LangSmith traces the assistant's runs into the project, through the endpoint,
+    # the EU region by default (docs/adr/0015-langsmith-tracing.md). Unset, nothing is traced.
+    langsmith_api_key: SecretStr | None = None
+    langsmith_project: str = "loot-explorer"
+    langsmith_endpoint: str = "https://eu.api.smith.langchain.com"
 
     @field_validator("recognition_model")
     @classmethod

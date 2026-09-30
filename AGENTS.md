@@ -50,6 +50,7 @@ Each application can be installed, run and tested from a copy of its own directo
 - From Stage 7, the photos go through `PhotoStore`: files in `PHOTO_DIR` on the author's machine and in the tests, a private Supabase Storage bucket in the cloud, as `PHOTO_STORE` chooses. In the cloud, the database is Supabase's Postgres, reached through its session pooler as plain Postgres ([ADR-0013](docs/adr/0013-render-and-supabase.md)).
 - There is one recognition model, set by `RECOGNITION_MODEL`. Neither the API nor the UI offers model selection ([ADR-0003](docs/adr/0003-single-recognition-model.md)).
 - The API contract is `backend/openapi.json`. Frontend API types are generated from it.
+- From 2026-09-30, LangSmith traces the assistant's runs when `LANGSMITH_API_KEY` is set, through `backend/app/llm/tracing.py`. It is the only tracing, nothing enables it in the cloud, and the key follows the rules of the OpenRouter key ([ADR-0015](docs/adr/0015-langsmith-tracing.md)).
 - Adding any new external service requires an ADR.
 
 ## Secrets
@@ -59,14 +60,15 @@ Each application can be installed, run and tested from a copy of its own directo
 - The database password (`POSTGRES_PASSWORD`, from Stage 3a) follows the same rules as the OpenRouter key. `DATABASE_URL` never holds a password.
 - The Supabase secret key (`SUPABASE_SECRET_KEY`, from Stage 7) follows the same rules as the OpenRouter key. It reaches the photo bucket past its policies.
 - The sign-up password (`SIGNUP_PASSWORD`, from 2026-09-29) follows the same rules as the OpenRouter key. It travels only in the body of `POST /api/accounts`. The scan below cannot find it, because it has no format of its own.
+- The LangSmith key (`LANGSMITH_API_KEY`, from 2026-09-30) follows the same rules as the OpenRouter key. With it, the assistant's runs go to LangSmith ([ADR-0015](docs/adr/0015-langsmith-tracing.md)).
 - Commit only `.env.example` files, with empty values. `VITE_*` variables are bundled into the public frontend, so they must never hold secrets.
 - Before every commit, stage the changes and run this scan. It must print nothing.
 
   ```bash
-  git grep --cached -nE 'sk-or-v1-[0-9a-f]{16,}|loot_[0-9a-f]{32}|sb_secret_[A-Za-z0-9_-]{20,}|postgres(ql)?(\+[a-z0-9]+)?://[^/:@[:space:]]+:[^@[:space:]]+@'
+  git grep --cached -nE 'sk-or-v1-[0-9a-f]{16,}|loot_[0-9a-f]{32}|sb_secret_[A-Za-z0-9_-]{20,}|lsv2_(pt|sk)_[A-Za-z0-9_-]{20,}|postgres(ql)?(\+[a-z0-9]+)?://[^/:@[:space:]]+:[^@[:space:]]+@'
   ```
 
-  - It finds OpenRouter keys, account tokens, Supabase secret keys, and database URLs that contain a password. `--cached` searches what the commit will contain.
+  - It finds OpenRouter keys, account tokens, Supabase secret keys, LangSmith keys, and database URLs that contain a password. `--cached` searches what the commit will contain.
   - Docs therefore write a token as `loot_…`, and never show a database URL with a password, not even with a placeholder.
 
 ## Working rules

@@ -35,7 +35,7 @@ The author approves these before step 3 of the commit sequence. Steps 1 and 2 ne
 | `langchain-text-splitters` 1.1 | Python, runtime | chunking the library |
 
 - **pydantic goes down from 2.13 to 2.12.** The newest `openrouter` SDK that `langchain-openrouter` accepts, 0.11.46, pins `pydantic<2.13`. Nothing else needs 2.13: FastAPI, pydantic-settings and deepeval all accept 2.12. Step 3 runs the whole test suite on 2.12 before any code uses the new packages.
-- `langsmith` comes with `langchain-core`. Tracing stays off (4.1).
+- `langsmith` comes with `langchain-core`. Tracing stays off (4.1). *(Since 2026-09-30, ADR-0005 decides only about LangGraph, and [ADR-0015](../adr/0015-langsmith-tracing.md) traces the assistant's runs to LangSmith when `LANGSMITH_API_KEY` is set.)*
 - Not added: `langchain` and `langgraph`, which wait for Stage 5, and `langchain-openai`, which our own embeddings client makes unnecessary (4.1).
 - No new Docker image. The pinned `pgvector/pgvector` image already has both extensions.
 

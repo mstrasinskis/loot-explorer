@@ -13,7 +13,8 @@ Browser: the React app in frontend/
 FastAPI app in backend/ ──► OpenRouter ──► the recognition, chat and embedding models
    │
    ├──► Postgres with pgvector: in Docker, or Supabase's in the cloud
-   └──► the photo store: files in PHOTO_DIR, or a Supabase Storage bucket in the cloud
+   ├──► the photo store: files in PHOTO_DIR, or a Supabase Storage bucket in the cloud
+   └──► LangSmith: the assistant's traces, only with a key, on the author's machine
 ```
 
 | Component | Role |
@@ -23,6 +24,7 @@ FastAPI app in backend/ ──► OpenRouter ──► the recognition, chat and
 | **Database** | Postgres with pgvector: version 18, in Docker, on the author's machine, and Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). Every table has row-level security with no policy: the backend owns the tables and bypasses it, while Supabase's Data API would show its own roles no row ([ADR-0013](adr/0013-render-and-supabase.md)). |
 | **Photo store** | One photo per item: the crop that the review confirmed, or a photo that replaced it. `PhotoStore` keeps them as files in `PHOTO_DIR` on the author's machine, and as objects in a private Supabase Storage bucket in the cloud ([ADR-0013](adr/0013-render-and-supabase.md)). The original photos are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
 | **OpenRouter** | The only AI provider. Its key lives only in the backend's environment, and the browser never contacts it ([ADR-0002](adr/0002-recognition-on-backend.md)). |
+| **LangSmith** | The tracing service of the assistant's runs, when `LANGSMITH_API_KEY` is set, which the cloud never does. A trace holds the conversation, each model and tool call and the reply, never a key, a token or an account ID ([ADR-0015](adr/0015-langsmith-tracing.md)). |
 
 ### Models
 
@@ -72,7 +74,7 @@ On the frontend, each feature in `src/features/` has a public `index.ts`, the ca
   - Without the header, it answers 403 `forbidden`. A cross-site page cannot add the header without a CORS preflight, and CORS admits only the origins in `CORS_ALLOWED_ORIGINS`.
   - It hashes the token and looks the hash up. Without a known token, it answers 401 `unauthorized`. With one, it commits the lookup, so that no request waits for a model with a transaction open ([ADR-0007](adr/0007-postgres-pgvector.md)).
 - Every query filters by the request's account. The foreign key of an embedding entry includes the account, so an entry cannot point into another account.
-- Each request gets an ID and one JSON log line, with its method, path, status, latency and what the route adds. The response carries the ID in `X-Request-ID`, unless an unhandled error ends the request. No log line holds a token, an account ID, a query, a message, a photo, model output or an item field, other than the item IDs in request paths and the IDs that the assistant's grounding check dropped. A filter also redacts tokens from every log line, as a second line of defense.
+- Each request gets an ID and one JSON log line, with its method, path, status, latency and what the route adds. The response carries the ID in `X-Request-ID`, unless an unhandled error ends the request. No log line holds a token, an account ID, a query, a message, a photo, model output or an item field, other than the item IDs in request paths and the IDs that the assistant's grounding check dropped. A filter also redacts tokens from every log line, as a second line of defense. A trace of the assistant, when LangSmith tracing is on, does hold the conversation and the tool results, under the request's ID, but no token and no account ID ([Assistant](#assistant)).
 
 ### Capture and save
 
@@ -215,6 +217,7 @@ The assistant is a LangChain tool-calling agent, `create_agent()`, built for eac
   Both limit middlewares end the run instead of raising, so that the run's messages, and what it billed, stay readable.
 - **Usage:** a middleware notes what each model call billed as the call returns, and the tools note their embedding requests, so that a run that fails partway still records its earlier calls. After the run, the route writes one usage record per noted call, the model calls as the kind `chat`, and the response sums them under the chat model's name. A failed request's error body carries the sum too.
 - **Conversation:** the request's messages become `HumanMessage` and `AIMessage` objects, text only. The tool calls and results of earlier turns are not replayed, and the server keeps no threads and no checkpointer.
+- **Tracing:** with `LANGSMITH_API_KEY` set, the route passes the agent a `LangChainTracer` for the run, from the LangSmith client that the lifespan built, and the request's ID as the run's ID, so the ID in `X-Request-ID` and the request log line finds the trace. The trace is the run's tree: the root `assistant`, each model call with its messages, tool calls and token counts, and each tool call with its arguments and result. The client sends from a thread of its own, and a trace never fails or slows a request. Without the key, nothing is built, and nothing else in the app is traced ([ADR-0015](adr/0015-langsmith-tracing.md)).
 
 ### Routing: the system prompt
 
@@ -254,7 +257,7 @@ After the run, `item_ids` keeps only the IDs that the trace holds, which a tool 
 
 ## LangChain and our own code
 
-- **LangChain:** `create_agent`, the tool-calling agent that the assistant runs on, with its limit middlewares and `ToolStrategy`; `ChatOpenRouter`, its chat model; the `Embeddings` interface; `PGVectorStore` with its hybrid search for the knowledge base; and the text splitters ([ADR-0005](adr/0005-langchain-without-langgraph.md)).
+- **LangChain:** `create_agent`, the tool-calling agent that the assistant runs on, with its limit middlewares and `ToolStrategy`; `ChatOpenRouter`, its chat model; the `Embeddings` interface; `PGVectorStore` with its hybrid search for the knowledge base; and the text splitters ([ADR-0005](adr/0005-langchain-without-langgraph.md)). With a LangSmith key, `LangChainTracer` sends the assistant's runs to LangSmith ([ADR-0015](adr/0015-langsmith-tracing.md)).
 - **Our own code:**
   - the catalog search, because `PGVectorStore` searches a table of its own shape, and the items and their embeddings live in the catalog's tables. From Stage 5, `list_catalog` filters on the items' columns too ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)).
   - the embeddings client, because `OpenAIEmbeddings` drops the usage and cost that OpenRouter reports, and the usage records need both (ADR-0012)
@@ -314,6 +317,7 @@ The capture screen shows these messages under "Photo analysis unavailable", with
 | OpenRouter fails, or no key is configured | 502 `provider_error`, 503 `not_configured` | "The assistant is unavailable right now. Try again later." |
 | A tool fails: its embedding request, an unknown category, or a container that is not the account's | 200. The tool result is `{"error": …}`, the tool call has the status `error`, and the reply reports the failure | The reply says that the lookup failed, and the tool-call list shows the failed call |
 | The reply cites an ID that no tool returned | 200. The ID is dropped, and the log line names it | The answer without that item or source |
+| LangSmith cannot be reached, or refuses the key | 200. The trace is lost, and the client's thread logs a warning | Nothing |
 
 Each error appears in the chat, with a retry button. The page's own deadline, 100 seconds, is longer than the backend's, so the backend's 504 arrives first. A call that the provider billed is recorded even when the request fails.
 
@@ -387,6 +391,7 @@ The assistant checks in `backend/evals/assistant/` run five conversations throug
 - **Judging:** by rules on the structured reply and the trace, with no model judge. A case passes when its tool was called, with the arguments the case names, its cited items or source match, and its reply check holds. Each case also records its model calls, tool calls, latency and cost.
 - **Budget:** the run checks its spend before each case, and starts no further case once it reaches `--max-cost-usd`, $0.10 by default. A run costs about $0.05.
 - **Output:** `results/<date>-<hash>/`, one folder per run and model, with `results.json` and `summary.md`, which holds the verdicts, the failures and the replies.
+- **Tracing:** with `LANGSMITH_API_KEY` set, each case is traced into the project `<LANGSMITH_PROJECT>-evals`, with the case's ID in the trace's metadata, apart from the app's runs ([ADR-0015](adr/0015-langsmith-tracing.md)).
 - **Tests:** `tests/test_eval_assistant.py` tests the harness offline, with the scripted model.
 
 The runs of 2026-09-27, in `backend/evals/assistant/results/`:

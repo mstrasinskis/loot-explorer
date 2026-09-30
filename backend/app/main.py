@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import time
@@ -26,6 +27,7 @@ from app.db import create_engine
 from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse, FieldError
 from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
+from app.llm.tracing import build_tracing
 from app.recognition.router import router as recognition_router
 from app.responses import AsciiJSONResponse
 from app.schemas import Usage
@@ -99,6 +101,7 @@ async def log_request(
 ) -> Response:
     """Give each request an ID and log one line for it, with what the route added."""
     request_id = uuid.uuid4().hex
+    request.state.request_id = request_id
     request.state.log_fields = {}
     started = time.perf_counter()
     status = 500
@@ -163,6 +166,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
         # The first request that needs the knowledge-base store opens it, on the engine.
         app.state.knowledge_store = None
+        # With LANGSMITH_API_KEY, the client that the assistant's traces go through. It sends
+        # from a thread of its own, and never fails a request (ADR-0015).
+        tracing = build_tracing(settings)
+        app.state.tracing = tracing
         try:
             # One client for the app's lifetime, so connections to OpenRouter, and to
             # Supabase Storage, are reused.
@@ -181,6 +188,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 yield
         finally:
             await engine.dispose()
+            if tracing is not None:
+                # The traces still queued, for a few seconds at most
+                await asyncio.to_thread(tracing.flush)
 
     app = FastAPI(
         title="Loot Explorer API",

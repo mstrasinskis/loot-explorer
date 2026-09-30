@@ -29,6 +29,8 @@ from app.config import Settings
 from app.knowledge.chunking import CHUNK_SETTING, LIBRARY_DIR, chunk_library
 from app.knowledge.ingest import chunk_id
 from app.knowledge.search import KnowledgeResult
+from app.llm import tracing as tracing_module
+from app.llm.tracing import Tracing
 from evals.assistant import run as checks
 from evals.assistant.run import Case, Inputs, Meter, Results, judge, load_cases, load_inputs
 from evals.search import database
@@ -44,6 +46,7 @@ from tests.helpers import (
 )
 from tests.items import ITEM
 from tests.knowledge import LIBRARY, embed_with_fake_vectors
+from tests.tracing import RecordingClient
 
 pytestmark = pytest.mark.anyio
 
@@ -369,6 +372,7 @@ async def run_the_cases(
     settings: Settings,
     inputs: Inputs,
     meter: Meter,
+    tracing: Tracing | None = None,
 ) -> tuple[Results | None, list[str]]:
     """Run the cases on the test database, and return the results and the report's lines."""
     lines: list[str] = []
@@ -382,6 +386,7 @@ async def run_the_cases(
             inputs,
             meter,
             lines.append,
+            tracing,
         )
     return results, lines
 
@@ -450,6 +455,62 @@ async def test_each_case_runs_through_the_agent_on_the_catalog_and_the_library(
         "wool: passed. 2 model calls, 1 tool call, n s, $0.0002",
         "box: passed. 2 model calls, 1 tool call, n s, $0.0002",
     ]
+
+
+async def test_each_case_is_traced_with_its_id(
+    db_connection: AsyncConnection,
+    knowledge_engine: AsyncEngine,
+    make_settings: Callable[..., Settings],
+) -> None:
+    model = scripted(
+        tool_calls(("list_catalog", {"colors": ["blue"]})),
+        reply("Four blue things.", item_ids=BLUE),
+        tool_calls(("summarize_catalog", {})),
+        reply("Worth $7,082.", item_ids=NEVER_USED[:3]),
+    )
+    client = RecordingClient()
+    with respx.mock:
+        respx.post(EMBEDDINGS_URL).mock(side_effect=embed_with_fake_vectors)
+        results, _ = await run_the_cases(
+            db_connection,
+            knowledge_engine,
+            model,
+            make_settings(),
+            inputs_of(BLUE_CASE, STATISTICS_CASE),
+            Meter(1),
+            Tracing(client, "loot-explorer-evals"),
+        )
+
+    assert results is not None
+    assert [
+        (run["name"], run["session_name"], run["extra"]["metadata"]["case"])
+        for run in client.roots()
+    ] == [
+        ("assistant", "loot-explorer-evals", "blue"),
+        ("assistant", "loot-explorer-evals", "statistics"),
+    ]
+
+
+def test_the_checks_trace_into_their_own_project(
+    make_settings: Callable[..., Settings], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    built: list[dict[str, Any]] = []
+
+    class FakeClient(RecordingClient):
+        def __init__(self, **options: Any) -> None:
+            super().__init__()
+            built.append(options)
+
+    monkeypatch.setattr(tracing_module, "Client", FakeClient)
+
+    assert checks.evals_tracing(make_settings()) is None
+    tracing = checks.evals_tracing(
+        make_settings(langsmith_api_key="dummy-value", langsmith_project="mine")
+    )
+
+    assert tracing is not None
+    assert tracing.project == "mine-evals"
+    assert built == [{"api_url": "https://eu.api.smith.langchain.com", "api_key": "dummy-value"}]
 
 
 async def test_a_failed_case_is_recorded_and_the_run_goes_on(
