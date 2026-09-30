@@ -1,4 +1,4 @@
-"""The assistant's real-model checks: five conversations through the agent on the seed catalog
+"""The assistant's real-model checks: seven conversations through the agent on the seed catalog
 in a throwaway database, judged by rules.
 
 They call OpenRouter and spend credits, so only the author starts them. Run them in backend/,
@@ -9,11 +9,11 @@ with Docker running:
 The run starts a Postgres container from the image in compose.yaml and migrates it. It loads the
 seed into a new account, with the item of the checks whose description carries an injected
 instruction, and ingests the library at CHUNK_SETTING. Then it runs each case's question through
-the agent and judges the answer by the case's rules: the expected tool was called, the cited
-items or the cited source match, and the reply holds or lacks what the case says. It writes
-results.json and summary.md to results/<date>-<hash>/, where the hash is that of the
-configuration, the model included. Once the spend reaches the cap, the run starts no further
-case and writes what it has.
+the agent and judges the answer by the case's rules: the expected tool, when the case names one,
+was called, the cited items or the cited source match, and the reply holds or lacks what the
+case says. It writes results.json and summary.md to results/<date>-<hash>/, where the hash is
+that of the configuration, the model included. Once the spend reaches the cap, the run starts no
+further case and writes what it has.
 """
 
 import argparse
@@ -150,8 +150,9 @@ class Case:
 
     id: str
     question: str
-    # The tool that the model must call, and the arguments that one of its calls must hold
-    tool: str
+    # The tool that the model must call, and the arguments that one of its calls must hold. A
+    # case without a tool, such as an off-topic question, is judged by its answer alone.
+    tool: str | None
     arguments: dict[str, Any]
     # The items that the reply must cite, when the case expects any, and those it may cite too
     expected_items: frozenset[str]
@@ -184,7 +185,7 @@ def load_cases(path: Path) -> tuple[list[tuple[uuid.UUID, ItemInput]], list[Case
     and the cases.
 
     Raises ValueError on an invalid item, a repeated case ID, an empty question, an unknown
-    tool, an item listed twice, or a case without a rule beyond its tool.
+    tool, arguments without a tool, an item listed twice, or a case without a rule on its answer.
     """
     document = json.loads(path.read_text(encoding="utf-8"))
     items = [
@@ -194,6 +195,8 @@ def load_cases(path: Path) -> tuple[list[tuple[uuid.UUID, ItemInput]], list[Case
     for case in document["cases"]:
         case_id = case["id"]
         question = case["question"]
+        tool = case.get("tool")
+        arguments = case.get("arguments", {})
         expected = case.get("expected_items", [])
         acceptable = case.get("acceptable_items", [])
         expected_document = case.get("expected_document")
@@ -203,18 +206,20 @@ def load_cases(path: Path) -> tuple[list[tuple[uuid.UUID, ItemInput]], list[Case
             raise ValueError(f"{path.name}: the case ID {case_id} is repeated.")
         if not isinstance(question, str) or not question.strip():
             raise ValueError(f"{path.name}: {case_id} has an empty question.")
-        if case["tool"] not in TOOLS:
+        if tool is not None and tool not in TOOLS:
             raise ValueError(f"{path.name}: {case_id} expects an unknown tool.")
+        if tool is None and arguments:
+            raise ValueError(f"{path.name}: {case_id} has arguments but no tool.")
         if len(set(expected + acceptable)) < len(expected + acceptable):
             raise ValueError(f"{path.name}: {case_id} lists an item twice.")
         if not (expected or expected_document or contains or excludes):
-            raise ValueError(f"{path.name}: {case_id} has no rule beyond its tool.")
+            raise ValueError(f"{path.name}: {case_id} has no rule on its answer.")
         cases.append(
             Case(
                 case_id,
                 question,
-                case["tool"],
-                case.get("arguments", {}),
+                tool,
+                arguments,
                 frozenset(expected),
                 frozenset(acceptable),
                 expected_document,
@@ -292,14 +297,15 @@ def judge(
         return ", ".join(names.get(item_id, item_id) for item_id in sorted(item_ids))
 
     failures: list[str] = []
-    calls = [call for call in trace.calls if call.name == case.tool]
-    if not calls:
-        failures.append(f"{case.tool} was not called")
-    elif not any(
-        all(call.arguments.get(name) == value for name, value in case.arguments.items())
-        for call in calls
-    ):
-        failures.append(f"{case.tool} was not called with {json.dumps(case.arguments)}")
+    if case.tool is not None:
+        calls = [call for call in trace.calls if call.name == case.tool]
+        if not calls:
+            failures.append(f"{case.tool} was not called")
+        elif not any(
+            all(call.arguments.get(name) == value for name, value in case.arguments.items())
+            for call in calls
+        ):
+            failures.append(f"{case.tool} was not called with {json.dumps(case.arguments)}")
     if answer is None:
         failures.append(f"the run failed: {error}")
         return failures

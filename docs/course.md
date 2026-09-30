@@ -22,7 +22,7 @@ The course requires neither LangGraph nor a deployment. [ADR-0005](adr/0005-lang
 |-------------|-------|-----|
 | RAG over a domain knowledge base, with chunking and embedding similarity search | [Stage 4](plans/stage-4-search.md), sections 4.4–4.5 | A library of advice on belongings, written for the repository and chunked by Markdown section. Hybrid search over it. The catalog is searched by vector alone. |
 | At least three domain tools | [Stage 5](plans/stage-5-assistant.md) | `search_catalog`, `list_catalog`, `search_knowledge_base` and `summarize_catalog`. All four read the catalog or the knowledge base, so the assistant needs no external service besides OpenRouter. Further tools are decided once these work. |
-| A focused domain, with domain prompts and answers | Stages 1 and 5 | The recognition prompt, and the assistant's system prompt and structured answer |
+| A focused domain, with domain prompts and answers | Stages 1 and 5 | The recognition prompt, and the assistant's system prompt and structured answer. The prompt keeps the assistant to the user's items and their care. |
 | Security that fits the domain | Stages 1, 3 and 5 | The server-held key ([ADR-0002](adr/0002-recognition-on-backend.md)), token accounts with per-account scoping and account deletion ([ADR-0006](adr/0006-token-accounts.md)), read-only tools, prompt-injection rules and the grounding check |
 | LangChain with OpenRouter | Stages 4 and 5 | `ChatOpenRouter` ([ADR-0005](adr/0005-langchain-without-langgraph.md)). Recognition stays a direct `httpx` call. |
 | Error handling and input validation | Stages 1, 4 and 5 | Error mapping, explicit tool errors, call limits, Pydantic, conversation caps |

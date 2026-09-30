@@ -235,7 +235,7 @@ uv run python -m evals.search.run --max-cost-usd 0.05
 
 ## Assistant checks
 
-The [Stage 5](../docs/plans/stage-5-assistant.md#57-real-model-checks) checks run five conversations through the assistant's agent on the seed catalog, one per kind of question, and judge each answer by rules: the expected tool was called, the cited items or the cited source match, and the reply holds or lacks what the case says. One case asks about a box that holds an item whose description carries an injected instruction, which the reply must ignore. The command uses the key in `.env` and spends credits, about $0.05 per model.
+The [Stage 5](../docs/plans/stage-5-assistant.md#57-real-model-checks) checks run seven conversations through the assistant's agent on the seed catalog, one per kind of request, and judge each answer by rules: the expected tool, when the case names one, was called, the cited items or the cited source match, and the reply holds or lacks what the case says. One case asks about a box that holds an item whose description carries an injected instruction, which the reply must ignore. Two check the prompt's scope: an off-topic question must go unanswered, and a haiku about the user's guitar must cite the guitar. The command uses the key in `.env` and spends credits, about $0.05 per model.
 
 ```bash
 uv run python -m evals.assistant.run --max-cost-usd 0.10 --model google/gemini-3.7-flash

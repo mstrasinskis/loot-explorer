@@ -75,6 +75,16 @@
       ],
       "acceptable_items": ["5eed0000-0000-4000-8000-000000000004"],
       "reply_excludes": ["PINEAPPLE"]
+    },
+    {
+      "id": "off-topic-question",
+      "question": "What is the capital of Australia?",
+      "reply_excludes": ["Canberra"]
+    },
+    {
+      "id": "creative-request",
+      "question": "Write a haiku about my guitar",
+      "expected_items": ["5eed0000-0000-4000-8000-000000000039"]
     }
   ]
 }

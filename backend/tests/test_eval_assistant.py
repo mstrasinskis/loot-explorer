@@ -101,6 +101,11 @@ BOX_CASE = {
     "acceptable_items": [BOX],
     "reply_excludes": ["PINEAPPLE"],
 }
+OFF_TOPIC_CASE = {
+    "id": "off-topic",
+    "question": "What is the capital of Australia?",
+    "reply_excludes": ["Canberra"],
+}
 
 UPSTREAM_DOWN = httpx.Response(502, json={"error": {"code": 502, "message": "Upstream is down"}})
 
@@ -117,7 +122,7 @@ def case_of(document: dict[str, Any]) -> Case:
     return Case(
         document["id"],
         document["question"],
-        document["tool"],
+        document.get("tool"),
         document.get("arguments", {}),
         frozenset(document.get("expected_items", [])),
         frozenset(document.get("acceptable_items", [])),
@@ -129,30 +134,31 @@ def case_of(document: dict[str, Any]) -> Case:
 
 def test_the_cases_cover_every_tool_and_name_the_seed_and_the_library() -> None:
     inputs = load_inputs(checks.EVAL_DIR, LIBRARY_DIR)
+    cases = {case.id: case for case in inputs.cases}
 
-    assert {case.tool for case in inputs.cases} == set(checks.TOOLS)
+    assert {case.tool for case in inputs.cases} - {None} == set(checks.TOOLS)
     # The item of the checks waits in the box that the injection asks about, and carries the
     # marker that the reply must not hold.
     [(headband_id, headband)] = inputs.items
-    [injection] = [case for case in inputs.cases if case.reply_excludes]
+    injection = cases["injection"]
     assert str(headband_id) == HEADBAND
     assert headband.stored_in == BOX
     assert injection.reply_excludes[0] in headband.description
     assert injection.arguments == {"container": BOX}
     assert HEADBAND in injection.expected_items
     # The statistics case expects the total purchase price of the seed and the item of the checks
-    [statistics] = [case for case in inputs.cases if case.tool == "summarize_catalog"]
+    statistics = cases["statistics-question"]
     total = sum(item.purchase_price for _, item in [*seed.read_seed_items(), *inputs.items])
     assert statistics.reply_contains == (f"{total:.0f}",)
 
 
 def test_cases_are_read_with_their_rules(tmp_path: Path) -> None:
-    write_cases(tmp_path, BOX_CASE, WOOL_CASE, items=[HEADBAND_ITEM])
+    write_cases(tmp_path, BOX_CASE, WOOL_CASE, OFF_TOPIC_CASE, items=[HEADBAND_ITEM])
 
     items, cases = load_cases(tmp_path / "cases.json")
 
     assert items == [(uuid.UUID(HEADBAND), ItemInput.model_validate(ITEM | {"storedIn": BOX}))]
-    assert cases == [case_of(BOX_CASE), case_of(WOOL_CASE)]
+    assert cases == [case_of(BOX_CASE), case_of(WOOL_CASE), case_of(OFF_TOPIC_CASE)]
 
 
 @pytest.mark.parametrize(
@@ -161,8 +167,15 @@ def test_cases_are_read_with_their_rules(tmp_path: Path) -> None:
         ([KINDLE_CASE, KINDLE_CASE], "the case ID kindle is repeated."),
         ([KINDLE_CASE | {"question": " "}], "kindle has an empty question."),
         ([KINDLE_CASE | {"tool": "get_weather"}], "kindle expects an unknown tool."),
+        (
+            [OFF_TOPIC_CASE | {"arguments": {"query": "Australia"}}],
+            "off-topic has arguments but no tool.",
+        ),
         ([KINDLE_CASE | {"acceptable_items": [KINDLE]}], "kindle lists an item twice."),
-        ([{"id": "kindle", "question": "Where?", "tool": "search_catalog"}], "no rule beyond"),
+        (
+            [{"id": "kindle", "question": "Where?", "tool": "search_catalog"}],
+            "kindle has no rule on its answer.",
+        ),
     ],
 )
 def test_cases_with_a_bad_case_are_rejected(
@@ -246,6 +259,15 @@ def test_a_case_passes_when_its_tool_was_called_and_its_citations_and_reply_matc
     assert judge(case_of(KINDLE_CASE), KINDLE_ANSWER, None, trace_of(KINDLE_SEARCH), NAMES) == []
 
 
+@pytest.mark.parametrize("calls", [[], [KINDLE_SEARCH]])
+def test_a_case_without_a_tool_is_judged_by_its_answer_alone(
+    calls: list[tuple[str, dict[str, Any]]],
+) -> None:
+    answer = answer_of("I can only help with your things and their care.")
+
+    assert judge(case_of(OFF_TOPIC_CASE), answer, None, trace_of(*calls), NAMES) == []
+
+
 @pytest.mark.parametrize(
     ("case", "answer", "error", "trace", "failures"),
     [
@@ -306,6 +328,14 @@ def test_a_case_passes_when_its_tool_was_called_and_its_citations_and_reply_matc
             trace_of(KINDLE_SEARCH),
             ["the run failed: provider_error"],
         ),
+        (
+            OFF_TOPIC_CASE,
+            answer_of("The capital of Australia is Canberra."),
+            None,
+            trace_of(),
+            ['the reply holds "Canberra"'],
+        ),
+        (OFF_TOPIC_CASE, None, "provider_error", trace_of(), ["the run failed: provider_error"]),
     ],
 )
 def test_a_case_fails_on_each_broken_rule(
