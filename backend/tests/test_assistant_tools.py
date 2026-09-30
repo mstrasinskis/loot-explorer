@@ -139,6 +139,9 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
                 "name": "Kindle",
                 "category": "bags",
                 "color": "black",
+                "purchasePrice": 12,
+                "annualUpkeep": 0,
+                "usageFrequency": "Weekly",
                 "material": "canvas",
                 "description": ITEM["description"],
                 "storedIn": {"id": str(nightstand), "name": "Nightstand"},
@@ -148,6 +151,9 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
                 "name": "Nightstand",
                 "category": "bags",
                 "color": "beige",
+                "purchasePrice": 12,
+                "annualUpkeep": 0,
+                "usageFrequency": "Weekly",
                 "material": "canvas",
                 "description": ITEM["description"],
                 "storedIn": None,
@@ -248,6 +254,19 @@ async def test_list_catalog_without_filters_lists_the_catalog_cut_at_the_cap(
         :MAX_LISTED
     ]
     assert (context.trace.calls[0].arguments, context.trace.calls[0].summary) == ({}, "56 items")
+
+
+async def test_list_catalog_gives_each_items_price_upkeep_and_usage(context: ToolContext) -> None:
+    result = await call(context, "list_catalog", categories=["kitchen"])
+
+    assert [
+        (item["name"], item["purchasePrice"], item["annualUpkeep"], item["usageFrequency"])
+        for item in result["items"]
+    ] == [
+        ("Electric kettle", 45, 0, "Many times a day"),
+        ("Fondue set", 0, 0, "Never"),
+        ("Nonstick frying pan", 39, 0, "Almost every day"),
+    ]
 
 
 async def test_list_catalog_rejects_an_unknown_category(context: ToolContext) -> None:

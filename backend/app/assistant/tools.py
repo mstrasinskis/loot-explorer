@@ -15,6 +15,7 @@ from sqlalchemy import Text, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.catalog.schemas import USAGE_FREQUENCIES
 from app.db import SessionFactory
 from app.errors import ApiError, ErrorCode
 from app.knowledge.search import KnowledgeResult, search_by_vector
@@ -128,7 +129,8 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         name, a description or a kind of thing. Use it for a specific item, for a descriptive
         question, for things similar to something, and to find a container before listing its
         contents. Each result has the item's ID, name, category, color, material and
-        description, and the container that holds it, with its ID, or null."""
+        description, its purchase price and annual upkeep in dollars, how often it is used, and
+        the container that holds it, with its ID, or null."""
         return await context.run("search_catalog", {"query": query}, _search(context, query))
 
     @tool
@@ -145,8 +147,10 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         item matches when its color contains one of them, so "blue" matches "light blue" but not
         "navy". `container` is the ID of the item whose contents to list; find it with
         search_catalog first. The values of one filter combine with OR, and the filters with AND.
-        Without filters, it lists the whole catalog. The result has the matching items by name,
-        at most 50, with `totalCount` and `hasMore`, which says that the list is cut."""
+        Without filters, it lists the whole catalog. The result has the matching items, ordered
+        by name, at most 50, each with its ID, name, category, color, purchase price and annual
+        upkeep in dollars, and how often it is used, with `totalCount` and `hasMore`, which says
+        that the list is cut."""
         arguments = {"categories": categories, "colors": colors, "container": container}
         given = {name: value for name, value in arguments.items() if value is not None}
         return await context.run(
@@ -180,7 +184,15 @@ def _count(number: int, noun: str) -> str:
 
 
 def _brief(item: Item) -> dict[str, Any]:
-    return {"id": str(item.id), "name": item.name, "category": item.category, "color": item.color}
+    return {
+        "id": str(item.id),
+        "name": item.name,
+        "category": item.category,
+        "color": item.color,
+        "purchasePrice": item.purchase_price,
+        "annualUpkeep": item.annual_upkeep,
+        "usageFrequency": USAGE_FREQUENCIES.get(item.days_between_uses),
+    }
 
 
 async def _load_items(

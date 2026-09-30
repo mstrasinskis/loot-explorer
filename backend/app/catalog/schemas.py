@@ -22,8 +22,22 @@ MAX_SHORT_TEXT_LENGTH = 100
 # The largest integer that a JavaScript number holds exactly.
 MAX_SAFE_INTEGER = 2**53 - 1
 
-# Days between uses, the options of the frontend's slider. Zero means never.
-DAYS_BETWEEN_USES_OPTIONS = (0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1, 0.25)
+# Days between uses, the options of the frontend's slider, with its labels. Zero means never.
+USAGE_FREQUENCIES: dict[float, str] = {
+    0: "Never",
+    487: "Hardly ever",
+    182.63: "Once or twice a year",
+    91.31: "A few times a year",
+    60.88: "Every few months",
+    30.44: "Monthly",
+    14: "Every couple of weeks",
+    7: "Weekly",
+    3.5: "A few times a week",
+    2: "Almost every day",
+    1: "Daily",
+    0.25: "Many times a day",
+}
+DAYS_BETWEEN_USES_OPTIONS = tuple(USAGE_FREQUENCIES)
 
 # An item ID as the API writes it, or empty
 STORED_IN_PATTERN = r"^$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"

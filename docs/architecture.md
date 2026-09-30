@@ -238,8 +238,8 @@ The four tools are closures, built per request by `build_tools()` in `app/assist
 
 | Tool | Arguments | Returns | Model calls |
 |------|-----------|---------|-------------|
-| `search_catalog` | `query` | the 10 items nearest to the query's embedding, each with its ID, name, category, color, material, description and the item that holds it | one embedding request |
-| `list_catalog` | `categories`, `colors`, `container`, each optional | the items that match every given filter, by name, at most 50, with `totalCount` and `hasMore`. The values of one filter combine with OR, and the filters with AND. A color matches when the item's color contains it. Without filters, the whole catalog. | none |
+| `search_catalog` | `query` | the 10 items nearest to the query's embedding, each with its ID, name, category, color, material, description, purchase price, annual upkeep, how often it is used and the item that holds it | one embedding request |
+| `list_catalog` | `categories`, `colors`, `container`, each optional | the items that match every given filter, by name, at most 50, each with its ID, name, category, color, purchase price, annual upkeep and how often it is used, with `totalCount` and `hasMore`. The values of one filter combine with OR, and the filters with AND. A color matches when the item's color contains it. Without filters, the whole catalog. | none |
 | `search_knowledge_base` | `question` | the 5 chunks nearest to the question's embedding, each with its ID, document title, section and text | one embedding request |
 | `summarize_catalog` | none | the number of items, the counts by category and by container, the total purchase price and annual upkeep, and the items that are never used | none |
 
@@ -451,7 +451,7 @@ These come from the [Stage 4](plans/stage-4-search.md#known-limits) and [Stage 5
 - **English:** the knowledge base is English, and the items are as the user or the recognition wrote them.
 - **Five checks, judged by rules:** their result depends on the model's mood on the day. They settle the chat model provisionally, not as an eval would.
 - **Cost per request:** a request is two to four model calls, each with the whole conversation and the tool results so far, so it costs more than a search did. The limits cap a request at 6 model calls and 10 tool calls.
-- **No prices per item:** the catalog tools return an item's name, category, color, material, description and container, not its price, age or usage, so "which of those is the most expensive?" gets no answer beyond the totals of `summarize_catalog`.
+- **No age per item:** the catalog tools return an item's price, upkeep and how often it is used, but not its purchase date, and the prompt holds no date of today, so the assistant cannot tell an item's age or the cost per use that the item dialog shows. A question over the whole catalog, such as "what is my most expensive item?", reads at most the 50 items of `list_catalog`, by name. *(Until 2026-09-30, the tools returned no price or usage either.)*
 - **The conversation lives in the page:** the chat keeps it in its state and sends it whole with each message. An item opens over the chat and keeps it, but a reload, the capture screen and Settings start an empty chat.
 - **No catalog list:** since 2026-09-28 no page lists the whole catalog. The user reaches an item through an answer's cards or by its URL, and browses by asking the assistant, whose `list_catalog` makes an exact selection.
 
