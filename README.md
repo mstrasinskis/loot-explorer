@@ -263,7 +263,7 @@ npm run test:e2e
 | `uv run python -m evals.search.capture` | Recognizes the two eval photos once, for the duplicate cases | about $0.05 | |
 | `uv run python -m evals.search.run --max-cost-usd 0.05` | The catalog search, the knowledge base at two chunk settings, and the duplicate thresholds, on the seed | $0.0013 on 2026-09-27 | Docker, for a throwaway Postgres |
 | `uv run python -m evals.assistant.run --max-cost-usd 0.10` | Seven conversations through the agent, judged by rules; `--model` tries another chat model | $0.0047 on 2026-09-30 | Docker |
-| `uv run python -m evals.recognition.run --models <id,id> --runs 3 --max-cost-usd 2` | The recognition eval on the labeled photos, per model | $0.12 for one model on 2026-09-28. A timed-out call is billed but not counted. | |
+| `uv run python -m evals.recognition.run --models <id,id> --runs 3 --max-cost-usd 2` | The recognition eval on the labeled photos, per model | $0.12 for one model on 2026-09-28 | |
 | `uv run python -m evals.recognition.judge evals/recognition/results/<folder>` | Scores the descriptions of a results folder with a judge model | small | |
 
 The plans define the metrics: [Stage 2](docs/plans/stage-2-recognition-eval.md) for recognition, [Stage 4](docs/plans/stage-4-search.md#49-evaluation) for the search, [Stage 5](docs/plans/stage-5-assistant.md#57-real-model-checks) for the assistant. [backend/README.md](backend/README.md#recognition-eval) describes each command's options and output.
@@ -590,9 +590,9 @@ flowchart LR
         chat["The assistant's agent<br/>up to 6 model calls per request"]
         cmd["Commands: seed, backfill,<br/>knowledge ingest"]
     end
-    rec -- "a direct httpx call, strict JSON schema,<br/>60 s for the call" --> m1["google/gemini-3.5-flash-lite<br/>recognition"]
-    dup & save & tools & cmd -- "OpenRouterEmbeddings, our own client,<br/>15 s per request" --> m2["voyageai/voyage-4-lite<br/>embeddings, 1,024 dimensions"]
-    chat -- "ChatOpenRouter on our own SDK client,<br/>30 s per call, 90 s per run" --> m3["openai/gpt-5.6-luna<br/>chat"]
+    rec -- "a direct httpx call,<br/>strict JSON schema" --> m1["google/gemini-3.5-flash-lite<br/>recognition"]
+    dup & save & tools & cmd -- "OpenRouterEmbeddings,<br/>our own client" --> m2["voyageai/voyage-4-lite<br/>embeddings, 1,024 dimensions"]
+    chat -- "ChatOpenRouter<br/>on our own SDK client" --> m3["openai/gpt-5.6-luna<br/>chat"]
     m1 & m2 & m3 --> openrouter(["OpenRouter<br/>one key, on the backend only"])
     openrouter --> usage[("usage_records<br/>one row per billed call:<br/>kind, model, tokens, cost")]
 ```
@@ -651,7 +651,17 @@ flowchart TB
 
 ### The data model
 
-`items`, `item_embeddings` and `usage_records` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all three, and the backend then deletes its photos. An item's ID is made by the client, so it is unique within its account. A container is an item too: `stored_in` names the item that holds this one.
+Five tables hold the app's data. A sixth, `alembic_version`, is Alembic's own, and holds the migration that the database is at. All six have row-level security with no policy.
+
+| Table | What it holds | Written by | Read by |
+|-------|---------------|------------|---------|
+| `accounts` | One row per catalog: its ID, the SHA-256 of its token and when it was created. No name, no email, and never the token itself. | `POST /api/accounts` and the seed command. `DELETE /api/accounts/me` deletes the row, and the cascade takes everything the account owns. | Every request with a token, by the token's hash, and `GET /api/accounts/me`, for the creation time and the item count |
+| `items` | One row per item, containers included: the fields of the API's `Item`, the 256 px JPEG thumbnail, and the name and type of the photo in the photo store. The key is the account and the ID that the client made. `stored_in` names the container by its ID, as text without a foreign key, or is empty. | `PUT /api/items/{id}`, which creates or replaces the item, and the seed. `PUT /api/items/{id}/photo` sets the thumbnail and the photo. `DELETE /api/items/{id}` deletes the row with its photo, and empties the `stored_in` of the items it held. | The item API, and the assistant's `search_catalog`, `list_catalog` and `summarize_catalog` |
+| `item_embeddings` | At most one row per item: the 1,024-dimension vector, and what it was made from: the model, the template version and the SHA-256 of the embedded text. Its foreign key includes the account, so an entry never points into another account. | The save's background task, the backfill and the seed, each after comparing the text hashes under a row lock. A save deletes the entry when it is stale, and an item's deletion takes its entry with it. | `search_catalog`, which ranks by cosine distance, and the duplicate check, which compares by cosine similarity |
+| `knowledge_chunks` | The knowledge base, shared by every account: one row per chunk of the library, with its text, its vector, its `tsvector` for the full-text side, and where it comes from: the document's path, its title, its section path and the chunker's version. The layout is the one that langchain-postgres's `PGVectorStore` reads and writes. | Only `python -m app.knowledge.ingest`, run by hand locally and by each cloud deploy. It adds the chunks that the table lacks, and deletes the ones that no document produces any more. | The assistant's `search_knowledge_base`, through the store's hybrid search |
+| `usage_records` | One row per request that the provider billed, failed ones included: its kind, `recognition`, `embedding` or `chat`, the model, the tokens, the cost in cents, and the error code of a failed request | Recognition, the duplicate check, the embedding after a save, the assistant, one row per model call and per embedding of its tools, and the backfill and the seed. The ingest writes none, because the library belongs to no account. Only an account's deletion deletes them. | `GET /api/usage`, whose totals Settings shows |
+
+`items`, `item_embeddings` and `usage_records` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all three, and the backend then deletes its photos.
 
 ```mermaid
 erDiagram
