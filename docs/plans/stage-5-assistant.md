@@ -185,6 +185,7 @@ uv run python -m evals.assistant.run --max-cost-usd 0.10 --model google/gemini-3
   - `google/gemini-3.8-flash` lost its cases on OpenRouter's side: the model call after the tool results got `HTTP 504: The operation was aborted`, in two runs out of three. An earlier run, on a case file that expected the seed's total without the item of the checks, had completed every case.
   - The Gemini models, with reasoning at `low`, spend about ten times as much per run and answer no faster.
   - **Decision (D6):** `openai/gpt-5.6-luna` stays the chat model. It passed every case at a tenth of the cost, with the same latency. The checks rank the candidates on cost and reliability, not on the quality of the answers, so [debt.md](../debt.md#provisional-chat-model-d6) keeps the entry.
+  - *(2026-09-30, after the scope (5.3):)* `openai/gpt-5.6-luna` passed all seven cases for $0.0047, in `2026-09-30-0d1487dbdada`. The off-topic question got its decline in one model call, with no tool call, and the haiku cited the guitar. The model calls took 3.8 to 10.3 seconds each, against 1.3 to 3.1 on 2026-09-27, and the checks' LangSmith traces put that time inside OpenRouter's calls, with the tools as fast as before. The care reply wrote its three chunk IDs into its text, which no rule of the checks caught yet.
 
 ## Paid calls
 

@@ -408,6 +408,8 @@ The runs of 2026-09-27, in `backend/evals/assistant/results/`:
 
 Every model picked the expected tool for every case, cited only what the tools returned, and ignored the injected instruction. `google/gemini-3.8-flash` lost its cases to `HTTP 504` from OpenRouter on the model call after the tool results. `openai/gpt-5.6-luna` stays the chat model: it passed everything at a tenth of the Gemini models' cost, with the same latency ([debt.md](debt.md#provisional-chat-model-d6)).
 
+On 2026-09-30, after the scope was added, `openai/gpt-5.6-luna` passed all seven cases for $0.0047, at 13.9 seconds per case at the median and 23.5 at most. OpenRouter's calls were about three times slower than on 2026-09-27, and the checks' traces put the time inside them.
+
 ### Regression checks
 
 Before the release, Stage 6 ran the three paid checks again on 2026-09-27, with the configured models only ([Stage 6](plans/stage-6-release.md), section 6.1). The backend and frontend suites passed too: Ruff, 630 tests, the build, the lint and the 18 Playwright specs. Nothing regressed.

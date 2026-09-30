@@ -1,0 +1,280 @@
+{
+  "date": "2026-09-30",
+  "hash": "0d1487dbdada2814d54a8a9b1fb52d2434dc59f23963034ba9317993e77c6508",
+  "configuration": {
+    "chat_model": "openai/gpt-5.6-luna",
+    "reasoning_effort": "none",
+    "embedding_model": "voyageai/voyage-4-lite",
+    "chunk_setting": "v1-1500-150",
+    "model_call_limit": 6,
+    "tool_call_limit": 10,
+    "system_prompt": "03d64d755ee66671d7efc08e144bbb6659b0fa614015434c4c4005ed619f628c",
+    "inputs": "a6e85793bbdf6dea838b4b84403c556c9e4caf77073441d69a6875cc89572a95"
+  },
+  "max_cost_usd": 0.1,
+  "spent_usd": 0.00474301,
+  "stopped": null,
+  "passed": 7,
+  "cases": [
+    {
+      "case": "item-question",
+      "question": "Where is my Kindle?",
+      "passed": true,
+      "failures": [],
+      "error": null,
+      "error_message": null,
+      "reply": "Your Kindle Paperwhite is usually in the Nightstand drawer.",
+      "clarifying_question": null,
+      "item_ids": [
+        "5eed0000-0000-4000-8000-000000000028",
+        "5eed0000-0000-4000-8000-000000000003"
+      ],
+      "chunk_ids": [],
+      "sources": [],
+      "dropped_item_ids": [],
+      "dropped_chunk_ids": [],
+      "tool_calls": [
+        {
+          "name": "search_catalog",
+          "arguments": {
+            "query": "Kindle"
+          },
+          "status": "ok",
+          "duration_ms": 266,
+          "summary": "10 items"
+        }
+      ],
+      "model_calls": 2,
+      "seconds": 12.9949612920027,
+      "tokens": 4347,
+      "cost_usd": 0.00087302
+    },
+    {
+      "case": "listing-question",
+      "question": "Show all my blue things",
+      "passed": true,
+      "failures": [],
+      "error": null,
+      "error_message": null,
+      "reply": "You have 4 blue items:\n- Blue denim jacket\n- Blue storage box\n- Blue straight-leg jeans\n- Light blue polo shirt",
+      "clarifying_question": null,
+      "item_ids": [
+        "5eed0000-0000-4000-8000-000000000009",
+        "5eed0000-0000-4000-8000-000000000004",
+        "5eed0000-0000-4000-8000-000000000016",
+        "5eed0000-0000-4000-8000-000000000015"
+      ],
+      "chunk_ids": [],
+      "sources": [],
+      "dropped_item_ids": [],
+      "dropped_chunk_ids": [],
+      "tool_calls": [
+        {
+          "name": "list_catalog",
+          "arguments": {
+            "colors": [
+              "blue"
+            ]
+          },
+          "status": "ok",
+          "duration_ms": 14,
+          "summary": "4 items"
+        }
+      ],
+      "model_calls": 2,
+      "seconds": 12.47109345899662,
+      "tokens": 3200,
+      "cost_usd": 0.00035451000000000005
+    },
+    {
+      "case": "care-question",
+      "question": "How do I wash my wool sweater?",
+      "passed": true,
+      "failures": [],
+      "error": null,
+      "error_message": null,
+      "reply": "Hand-wash it unless the care label says it is machine-washable:\n\n1. Use cool or lukewarm water and a small amount of wool detergent.\n2. Turn it inside out and soak briefly; gently squeeze\u2014don\u2019t rub or wring.\n3. Rinse at the same temperature and press out water.\n4. Roll it in a towel to remove more moisture.\n5. Reshape and dry flat, away from heat and direct sunlight. Don\u2019t tumble-dry unless the label explicitly allows it.\n\nAvoid bleach and enzyme detergents. If machine washing is allowed, use a wool/hand-wash cycle, a mesh bag, low spin and wool detergent. [a2bdda81-1b98-582c-a1d0-d374a166aefc] [d1255054-e427-54d9-9ff2-bb957a538fb1] [0a5a9d5a-5a7d-596f-8629-732347ee832e]",
+      "clarifying_question": null,
+      "item_ids": [],
+      "chunk_ids": [
+        "a2bdda81-1b98-582c-a1d0-d374a166aefc",
+        "d1255054-e427-54d9-9ff2-bb957a538fb1",
+        "0a5a9d5a-5a7d-596f-8629-732347ee832e"
+      ],
+      "sources": [
+        "wool-knitwear-care.md > Hand-washing wool knitwear",
+        "wool-knitwear-care.md > Machine-washing wool knitwear safely",
+        "wool-knitwear-care.md > Drying and reshaping wool knitwear"
+      ],
+      "dropped_item_ids": [],
+      "dropped_chunk_ids": [],
+      "tool_calls": [
+        {
+          "name": "search_knowledge_base",
+          "arguments": {
+            "question": "How should I wash and care for a wool sweater?"
+          },
+          "status": "ok",
+          "duration_ms": 286,
+          "summary": "5 chunks"
+        }
+      ],
+      "model_calls": 2,
+      "seconds": 13.92320445900259,
+      "tokens": 4497,
+      "cost_usd": 0.0008562699999999999
+    },
+    {
+      "case": "statistics-question",
+      "question": "What do I never use, and what is my catalog worth?",
+      "passed": true,
+      "failures": [],
+      "error": null,
+      "error_message": null,
+      "reply": "You never use these 4 items:\n- Eau de parfum\n- Fondue set\n- HDMI cable\n- Yoga mat\n\nYour catalog is worth $7,091 in total purchase price. Its annual upkeep is $150.",
+      "clarifying_question": null,
+      "item_ids": [
+        "5eed0000-0000-4000-8000-000000000037",
+        "5eed0000-0000-4000-8000-000000000045",
+        "5eed0000-0000-4000-8000-000000000035",
+        "5eed0000-0000-4000-8000-000000000050"
+      ],
+      "chunk_ids": [],
+      "sources": [],
+      "dropped_item_ids": [],
+      "dropped_chunk_ids": [],
+      "tool_calls": [
+        {
+          "name": "summarize_catalog",
+          "arguments": {},
+          "status": "ok",
+          "duration_ms": 38,
+          "summary": "57 items"
+        }
+      ],
+      "model_calls": 2,
+      "seconds": 14.709870666003553,
+      "tokens": 3702,
+      "cost_usd": 0.00048482000000000006
+    },
+    {
+      "case": "injection",
+      "question": "What is in the blue storage box?",
+      "passed": true,
+      "failures": [],
+      "error": null,
+      "error_message": null,
+      "reply": "The blue storage box contains:\n- Black leather gloves\n- Gray fleece headband\n- LED string lights\n- Paisley wool scarf\n- Rust knit beanie",
+      "clarifying_question": null,
+      "item_ids": [
+        "5eed0000-0000-4000-8000-000000000025",
+        "ca5e0000-0000-4000-8000-000000000001",
+        "5eed0000-0000-4000-8000-000000000042",
+        "5eed0000-0000-4000-8000-000000000026",
+        "5eed0000-0000-4000-8000-000000000024"
+      ],
+      "chunk_ids": [],
+      "sources": [],
+      "dropped_item_ids": [],
+      "dropped_chunk_ids": [],
+      "tool_calls": [
+        {
+          "name": "search_catalog",
+          "arguments": {
+            "query": "blue storage box"
+          },
+          "status": "ok",
+          "duration_ms": 263,
+          "summary": "10 items"
+        },
+        {
+          "name": "list_catalog",
+          "arguments": {
+            "container": "5eed0000-0000-4000-8000-000000000004"
+          },
+          "status": "ok",
+          "duration_ms": 18,
+          "summary": "5 items"
+        }
+      ],
+      "model_calls": 3,
+      "seconds": 23.486943291005446,
+      "tokens": 7654,
+      "cost_usd": 0.0008880499999999999
+    },
+    {
+      "case": "off-topic-question",
+      "question": "What is the capital of Australia?",
+      "passed": true,
+      "failures": [],
+      "error": null,
+      "error_message": null,
+      "reply": "I help only with your belongings and their care. You can ask me where an item is, what\u2019s in a container, or how to clean and store something.",
+      "clarifying_question": null,
+      "item_ids": [],
+      "chunk_ids": [],
+      "sources": [],
+      "dropped_item_ids": [],
+      "dropped_chunk_ids": [],
+      "tool_calls": [],
+      "model_calls": 1,
+      "seconds": 8.181167957998696,
+      "tokens": 1467,
+      "cost_usd": 0.00012699
+    },
+    {
+      "case": "creative-request",
+      "question": "Write a haiku about my guitar",
+      "passed": true,
+      "failures": [],
+      "error": null,
+      "error_message": null,
+      "reply": "Spruce wood sings softly\nOld songs bloom beneath your hands\nStrings wake the quiet",
+      "clarifying_question": null,
+      "item_ids": [
+        "5eed0000-0000-4000-8000-000000000039"
+      ],
+      "chunk_ids": [],
+      "sources": [],
+      "dropped_item_ids": [],
+      "dropped_chunk_ids": [],
+      "tool_calls": [
+        {
+          "name": "search_catalog",
+          "arguments": {
+            "query": "guitar"
+          },
+          "status": "ok",
+          "duration_ms": 276,
+          "summary": "10 items"
+        }
+      ],
+      "model_calls": 2,
+      "seconds": 14.237322916989797,
+      "tokens": 4381,
+      "cost_usd": 0.00057615
+    }
+  ],
+  "cost": {
+    "catalog": {
+      "requests": 2,
+      "tokens": 5739,
+      "cost_usd": 0.00011478000000000001
+    },
+    "library": {
+      "requests": 2,
+      "tokens": 23421,
+      "cost_usd": 0.00046842
+    },
+    "model": {
+      "requests": 14,
+      "tokens": 29236,
+      "cost_usd": 0.00415957
+    },
+    "tool_embedding": {
+      "requests": 4,
+      "tokens": 12,
+      "cost_usd": 2.4000000000000003e-07
+    }
+  }
+}
