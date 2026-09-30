@@ -16,7 +16,9 @@ The engineering focus is the RAG pipeline behind the assistant, the cloud deploy
 
 **The live app:** <https://loot-explorer.onrender.com>
 
-**Sign-up password:** `***REMOVED***`
+**Demo account token:** `***REMOVED***`
+
+**Sign-up password for new accounts:** `***REMOVED***`
 
 The frontend is a Render Static Site, and the backend a Render Web Service in Frankfurt at `https://loot-explorer-api.onrender.com`, whose health check is public: [/api/health](https://loot-explorer-api.onrender.com/api/health). The database and the photos live in Supabase ([ADR-0013](docs/adr/0013-render-and-supabase.md)). The author ran the [runbook](docs/deployment.md) against it on 2026-09-29 and 2026-09-30, through every one of its checks.
 
