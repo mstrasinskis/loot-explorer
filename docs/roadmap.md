@@ -8,7 +8,7 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 
 ## Principles
 
-- **One repository, two applications.** `frontend/` and `backend/` can each be installed, run and tested from a copy of their own directory. Review works by copying a directory. There is no export tooling and no separate submission architecture ([ADR-0001](adr/0001-monorepo-layout.md)). From Stage 3a, the backend also needs Docker for its database ([ADR-0007](adr/0007-postgres-pgvector.md)).
+- **One repository, self-contained applications.** `frontend/` and `backend/` can each be installed, run and tested from a copy of their own directory, and two is not a limit: a part of the code that stands on its own may become a package or an application of its own, under the same rules. Review works by copying a directory. There is no export tooling and no separate submission architecture ([ADR-0001](adr/0001-monorepo-layout.md)). From Stage 3a, the backend also needs Docker for its database ([ADR-0007](adr/0007-postgres-pgvector.md)).
 - **The backend owns every AI call.** OpenRouter is the only AI provider. Its key stays on the server and never reaches the browser or the repository ([ADR-0002](adr/0002-recognition-on-backend.md)).
 - **Only the backend touches the database.** The catalog lives in Postgres with pgvector. The browser talks only to our API, never to the database or to a provider's APIs, such as Supabase's ([ADR-0007](adr/0007-postgres-pgvector.md)).
 - **Accounts without personal data.** An account is a random token, like a Mullvad account number. The token never appears in a URL or a log ([ADR-0006](adr/0006-token-accounts.md)).
@@ -58,7 +58,7 @@ Every stage was done by 2026-09-28, and no stage is planned after Stage 7. The c
 
 The numbers are sequential, and a withdrawn ADR leaves a gap.
 
-- [ADR-0001](adr/0001-monorepo-layout.md): monorepo with `frontend/` and `backend/`
+- [ADR-0001](adr/0001-monorepo-layout.md): monorepo with `frontend/` and `backend/`, open to a finer split
 - [ADR-0002](adr/0002-recognition-on-backend.md): recognition runs on the backend with a server-owned OpenRouter key
 - [ADR-0003](adr/0003-single-recognition-model.md): a single recognition model, chosen by evaluation
 - [ADR-0004](adr/0004-agents-md.md): agent instructions live in `AGENTS.md` files, as many as the code needs
