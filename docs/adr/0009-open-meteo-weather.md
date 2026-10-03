@@ -4,7 +4,7 @@
 
 This ADR settled D5 from the [roadmap](../roadmap.md).
 
-*(Retired on 2026-09-27: the author took the weather scenario out of the [Stage 5](../plans/stage-5-assistant.md) plan, and `summarize_catalog`, a catalog statistics tool, took the place of `get_weather`. Nothing ever called Open-Meteo, so nothing had to be removed. A weather tool would need a new ADR, because every new external service needs one. The text below is kept as decided.)*
+*(Retired on 2026-09-27: the author took the weather scenario out of the [Stage 5](../roadmap.md#stages) plan, and `summarize_catalog`, a catalog statistics tool, took the place of `get_weather`. Nothing ever called Open-Meteo, so nothing had to be removed. A weather tool would need a new ADR, because every new external service needs one. The text below is kept as decided.)*
 
 ## Context
 
@@ -32,7 +32,7 @@ Open-Meteo's free API meets them. It needs no key and has a geocoding API. As ch
   - Coordinates are rounded to two decimal places, about 1 km, before they leave the backend. A forecast needs no finer position.
   - The location is neither stored nor logged.
 - **Attribution:** wherever the chat shows weather data, it credits Open-Meteo.
-- **Failures:** timeouts, HTTP errors and exceeded limits become an explicit tool error, never invented weather ([Stage 5](../plans/stage-5-assistant.md)).
+- **Failures:** timeouts, HTTP errors and exceeded limits become an explicit tool error, never invented weather ([Stage 5](../roadmap.md#stages)).
 - **Tests** use recorded Open-Meteo responses served with `respx`, so they need no network.
 
 ## Consequences

@@ -7,7 +7,7 @@ This ADR amends [ADR-0006](0006-token-accounts.md) on one point: a server may as
 ## Context
 
 - Since Stage 3a, `POST /api/accounts` creates an account for any request that carries the client header. On the author's machine, only the author reaches it, because the backend binds to `127.0.0.1`.
-- [Stage 7](../plans/stage-7-cloud-deployment.md) prepared public URLs on Render ([ADR-0013](0013-render-and-supabase.md)). Anyone who finds them could create accounts, store photos and spend the server's OpenRouter credits, so the abuse and spending limits blocked going live ([debt.md](../debt.md#abuse-and-spending-limits)).
+- [Stage 7](../roadmap.md#stages) prepared public URLs on Render ([ADR-0013](0013-render-and-supabase.md)). Anyone who finds them could create accounts, store photos and spend the server's OpenRouter credits, so the abuse and spending limits blocked going live ([debt.md](../debt.md#abuse-and-spending-limits)).
 - The author wants a personal instance. They create their catalog from their phone, and they give access to a few people of their choosing, such as the course's reviewers. Strangers need no sign-up.
 - The alternatives:
   - **Closed sign-up:** accounts only from a command in Render's shell. Nothing public to guess at, but each new person needs the author at a terminal, and the start screen's **Create a new catalog** stops working.

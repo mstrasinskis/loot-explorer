@@ -2,13 +2,13 @@
 
 **Status:** Accepted · 2026-09-24
 
-This ADR records the choice that [ADR-0003](0003-single-recognition-model.md) left to the [Stage 2](../plans/stage-2-recognition-eval.md) eval.
+This ADR records the choice that [ADR-0003](0003-single-recognition-model.md) left to the [Stage 2](../roadmap.md#stages) eval.
 
 ## Context
 
 ADR-0003 allows one recognition model in production, set by `RECOGNITION_MODEL`. Until an eval chose one, the default stayed `google/gemini-3.5-flash-lite`, the frontend's old default.
 
-Before the run, the author set the [decision rule](../plans/stage-2-recognition-eval.md#decision-rule-and-candidates):
+Before the run, the author set the decision rule:
 
 - The model with the highest box score wins. The boxes decide, because they are the slowest thing for the user to fix by hand.
 - There are no thresholds. A timeout or a broken answer counts as a run that found nothing. Calls time out after 60 s, as in the app.
@@ -51,7 +51,7 @@ A run sends one photo to one model. A timed-out run reports no usage, so it coun
 
 ## Full results
 
-Every model in both runs, with all the metrics from the summaries of the [first run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/summary.md) and the [re-run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84-2/summary.md). The [Stage 2 plan](../plans/stage-2-recognition-eval.md#metrics) defines the metrics. The costs leave out the runs that timed out, which OpenRouter bills too.
+Every model in both runs, with all the metrics from the summaries of the [first run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/summary.md) and the [re-run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84-2/summary.md). [architecture.md](../architecture.md#recognition-eval) defines the metrics. The costs leave out the runs that timed out, which OpenRouter bills too.
 
 | Model | Timeout | Box score | F1 | Recall | Precision | Category accuracy | Schema-valid | Failed runs | Dropped items | Latency median / max | Cost mean / total |
 |-------|--------:|----------:|---:|-------:|----------:|------------------:|-------------:|-------------|--------------:|---------------------:|------------------:|
@@ -66,7 +66,7 @@ Every model in both runs, with all the metrics from the summaries of the [first 
 | `google/gemma-4-31b-it` | 120 s | 0.126 | 25% | 14% | 100% | 100% | 50% | 5 of 6: 4 timeouts, 1 broken answer | 0 | 120.0 / 120.0 s | $0.0011 / $0.0063 |
 | `deepseek/deepseek-v4.1-flash` | 120 s | 0.082 | 19% | 12% | 42% | 100% | 100% | 4 of 6, timeouts | 0 | 120.0 / 120.0 s | $0.0055 / $0.0330 |
 
-The description judge's scores come from the `descriptions.md` of the [first run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/descriptions.md) and the [re-run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84-2/descriptions.md). The [plan](../plans/stage-2-recognition-eval.md#description-judge) defines them.
+The description judge's scores come from the `descriptions.md` of the [first run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/descriptions.md) and the [re-run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84-2/descriptions.md). [architecture.md](../architecture.md#recognition-eval) defines them.
 
 | Model | Timeout | Description score | Grounding | Coverage | Specificity | Judged items | Failed items |
 |-------|--------:|------------------:|----------:|---------:|------------:|-------------:|-------------:|

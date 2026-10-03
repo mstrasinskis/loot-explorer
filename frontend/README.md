@@ -15,7 +15,7 @@ The dev server runs on http://localhost:5173 and proxies `/api` to the Loot Expl
 
 To call a backend on another origin, copy `.env.example` to `.env` and set `VITE_API_BASE_URL`. The backend must list the app's origin in `CORS_ALLOWED_ORIGINS`. Every `VITE_` value ends up in the public bundle, so never put a secret there.
 
-On Render, the Blueprint `render.yaml` at the repository root builds the app with `npm ci --include=dev && npm run build` on Node 24 and publishes `dist/` as a static site, with `VITE_API_BASE_URL` set to the backend's URL in Render's dashboard ([Stage 7](../docs/plans/stage-7-cloud-deployment.md), [runbook](../docs/deployment.md)). The build needs nothing outside `frontend/`.
+On Render, the Blueprint `render.yaml` at the repository root builds the app with `npm ci --include=dev && npm run build` on Node 24 and publishes `dist/` as a static site, with `VITE_API_BASE_URL` set to the backend's URL in Render's dashboard ([runbook](../docs/deployment.md)). The build needs nothing outside `frontend/`.
 
 ## Scripts
 

@@ -4,7 +4,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 
 - Add an entry when a decision is taken provisionally, or when a known gap is accepted for now.
 - When an entry is resolved, record the outcome where it belongs, usually in an ADR or a stage plan, and delete the entry.
-- Nothing goes live while an entry blocks it. [Stage 7](plans/stage-7-cloud-deployment.md) prepared the deployment on Render and Supabase, and going live is the author's step ([deployment.md](deployment.md#going-live)).
+- Nothing goes live while an entry blocks it. Stage 7 prepared the deployment on Render and Supabase, and going live is the author's step ([deployment.md](deployment.md#going-live)).
 
 | Entry | Blocks |
 |-------|--------|
@@ -37,7 +37,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
   - Everyone with an account can send photos to recognition, and the server's OpenRouter key pays for each one. They can also store items and photos.
   - The app bounds neither the number of requests nor the spending. The checks on the model output run only after a call is billed.
   - The sign-up password is shared. It cannot be revoked per person, and nothing limits the guesses at it.
-- **To resolve:** no stage plans these limits. Stage 7 prepared a deployment without them on 2026-09-28. The daily count of the requests that call a model, per account, left [Stage 3b](plans/stage-3-catalog-storage.md) on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account), and the key's small prepaid balance is the hard cap on spending. A sign-up for anyone needs at least:
+- **To resolve:** no stage plans these limits. Stage 7 prepared a deployment without them on 2026-09-28. The daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account), and the key's small prepaid balance is the hard cap on spending. A sign-up for anyone needs at least:
   - sign-up per IP address, and an invite code per person instead of the shared password
   - items and photo storage per account. The upload size is already capped.
   - a daily spending budget for the server's OpenRouter key
@@ -57,7 +57,7 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 - **To resolve:**
   - Run the Stage 4 eval with `voyageai/voyage-4-lite`, with `openai/text-embedding-3-small` as the common baseline and optionally with one stronger model.
   - Compare search recall and MRR per query class, knowledge-base recall, and the duplicate check's precision and recall.
-  - Record the choice in the Stage 4 plan.
+  - Record the choice in an ADR.
 - **Cost of a switch:**
   - a migration changes the column's dimension
   - every item and knowledge-base chunk is embedded again
@@ -67,10 +67,10 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 ## Provisional chat model (D6)
 
 - **Blocks:** nothing.
-- **Decision:** `openai/gpt-5.6-luna` through OpenRouter, chosen by the author on 2026-09-25 as the first version, and confirmed on 2026-09-27 by the Stage 5 checks ([Stage 5](plans/stage-5-assistant.md#57-real-model-checks)).
+- **Decision:** `openai/gpt-5.6-luna` through OpenRouter, chosen by the author on 2026-09-25 as the first version, and confirmed on 2026-09-27 by the [assistant checks](architecture.md#assistant-checks).
   - OpenRouter listed it at $0.20 per million input tokens and $1.20 per million output tokens. It was released in July 2026.
   - Its reasoning can be switched off. The effort ranges from `none` to `max`, and the default is `medium`.
-  - OpenRouter serves it from OpenAI, Azure and Amazon Bedrock. Bedrock serves it without structured output ([Stage 4](plans/stage-4-search.md), section 4.1).
+  - OpenRouter serves it from OpenAI, Azure and Amazon Bedrock. Bedrock serves it without structured output.
   - In the checks, it passed all five conversations, for $0.0026 a run and 5.3 seconds per answer at the median. `google/gemini-3.7-flash` passed them too, at ten times the cost and the same latency, and `google/gemini-3.8-flash` lost cases to `HTTP 504` from OpenRouter in two runs out of three.
 - **Why it is still debt:**
   - The checks are seven conversations, judged by rules. They tell a broken agent from a working one and rank the candidates on cost and reliability, but not on the quality of the answers.
@@ -83,8 +83,8 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 
 ## Provisional description judge
 
-- **Blocks:** nothing. The Stage 2 model choice rests on the boxes and does not use the description scores ([decision rule](plans/stage-2-recognition-eval.md#decision-rule-and-candidates)).
-- **Decision for now:** Jev, `typesafe/jev-1.13`, scores the model descriptions in the Stage 2 eval against golden descriptions. It runs on OpenRouter's Decisions API, as the author decided on 2026-09-24 ([Stage 2](plans/stage-2-recognition-eval.md#description-judge)).
+- **Blocks:** nothing. The Stage 2 model choice rests on the boxes and does not use the description scores ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)).
+- **Decision for now:** Jev, `typesafe/jev-1.13`, scores the model descriptions in the Stage 2 eval against golden descriptions. It runs on OpenRouter's Decisions API, as the author decided on 2026-09-24 ([architecture.md](architecture.md#recognition-eval)).
 - **Why it is debt:**
   - Jev is in beta on OpenRouter, and the Decisions API is alpha. Either can change or go away without notice.
   - No one has checked the judge's scores against a person's labels yet. LangChain's test of Jev did so only for pass-or-fail answers, on five cases, and our questions use score levels.
@@ -104,5 +104,5 @@ This file lists provisional decisions and known gaps that must not be forgotten.
 ## Duplicate threshold not calibrated for template version 2
 
 - **Blocks:** nothing. The duplicate check only warns.
-- **Why it is open:** on 2026-09-27 the long description was merged into the description. That changed the recognition prompt and made version 2 of the embedding template. The duplicate threshold of 0.85 was calibrated for version 1 ([Stage 4](plans/stage-4-search.md), section 4.6) and was carried over. The captures and the results of both evals were made with the old prompt, and the description judge scored two descriptions. Later that day, the prompt's wording was fixed too: the low-confidence rule said "not enough unreliable", and the first category was indented deeper than the others. The same runs cover both changes. On 2026-09-28 the prompt changed once more: the size, with its minimum weights, and the volume estimate went, and the model gives only the dimensions in centimeters. The embedding template holds neither, but the capture round and the description judge see the new prompt, so the same runs cover that change too.
-- **To resolve:** the author runs, in `backend/`, `uv run python -m evals.search.capture` and `uv run python -m evals.search.run` with the new prompt, calibrates the threshold again and records it in the Stage 4 plan. Then this entry goes. *(The recognition eval and its judge, which this entry asked for too, ran with the prompt of 2026-09-28 on the same day, as the [Stage 2 plan](plans/stage-2-recognition-eval.md#outcome) records.)*
+- **Why it is open:** on 2026-09-27 the long description was merged into the description. That changed the recognition prompt and made version 2 of the embedding template. The duplicate threshold of 0.85 was calibrated for version 1 ([Duplicate check](architecture.md#duplicate-check)) and was carried over. The captures and the results of both evals were made with the old prompt, and the description judge scored two descriptions. Later that day, the prompt's wording was fixed too: the low-confidence rule said "not enough unreliable", and the first category was indented deeper than the others. The same runs cover both changes. On 2026-09-28 the prompt changed once more: the size, with its minimum weights, and the volume estimate went, and the model gives only the dimensions in centimeters. The embedding template holds neither, but the capture round and the description judge see the new prompt, so the same runs cover that change too.
+- **To resolve:** the author runs, in `backend/`, `uv run python -m evals.search.capture` and `uv run python -m evals.search.run` with the new prompt, calibrates the threshold again and records it in [architecture.md](architecture.md#duplicate-check). Then this entry goes. *(The recognition eval and its judge, which this entry asked for too, ran with the prompt of 2026-09-28 on the same day, as [architecture.md](architecture.md#regression-checks) records.)*

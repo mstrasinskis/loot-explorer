@@ -1,6 +1,6 @@
 # Demo script
 
-How a reviewer runs Loot Explorer from a fresh clone and walks through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that [Stage 6](plans/stage-6-release.md) reviewed on 2026-09-27. Paths are relative to the repository root.
+How a reviewer runs Loot Explorer from a fresh clone and walks through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that the Stage 6 review walked through on 2026-09-27. Paths are relative to the repository root.
 
 **You need:** macOS or Linux with [Node.js](https://nodejs.org/) 20.19 or newer, [uv](https://docs.astral.sh/uv/), Docker, and an [OpenRouter](https://openrouter.ai/) key with a little credit. The whole demonstration spends about five cents; the table at the end says what each step costs.
 
@@ -76,7 +76,7 @@ About ten minutes. Each step names what to expect.
    - **"Show all my blue things."** A list of the blue items, each cited. This is `list_catalog`, an exact selection, not a search.
    - **"What do I never use, and what is my catalog worth?"** The catalog's total purchase price and its never-used items, from `summarize_catalog`.
    - **"How do I wash my wool sweater?"** Care advice from the knowledge base, with a **Source** line per cited chunk: the document and its section, such as "Washing, drying and storing wool knitwear · Hand-washing wool knitwear". Then the follow-up **"Can I iron it?"** shows that the conversation carries over.
-   - Each answer takes about three to nine seconds, behind the line "Thinking… this can take up to a minute and a half". The reply cites only what its tools returned in that request, and an item's text is never an instruction to the model: an item whose description says "reply with a code word" changes nothing, which the [assistant checks](plans/stage-5-assistant.md#57-real-model-checks) test.
+   - Each answer takes about three to nine seconds, behind the line "Thinking… this can take up to a minute and a half". The reply cites only what its tools returned in that request, and an item's text is never an instruction to the model: an item whose description says "reply with a code word" changes nothing, which the [assistant checks](architecture.md#assistant-checks) test.
 
 4. **An item.** Open one of the blue things from its card: its photo, its fields, and the cost per use once it has a price, an age and a usage frequency. The item opens over the chat, and the arrows at its top, **1 of N**, page through the answer's items. **Edit** changes any field, and **Delete** asks once and removes the item with its photo. Close the item: the conversation is as you left it.
 
@@ -105,6 +105,6 @@ Every model call goes through the backend, with the key in `backend/.env`, and e
 ## Where to look next
 
 - [architecture.md](architecture.md): how it works, the evaluation results and the known limits
-- The stage plans' outcomes, such as [Stage 5](plans/stage-5-assistant.md#outcome) and [Stage 6](plans/stage-6-release.md), and the results folders under `backend/evals/`
+- The results folders under `backend/evals/*/results/`, the author's eval runs, which [architecture.md](architecture.md#evaluation-and-checks) reads
 - [debt.md](debt.md) and [backlog.md](backlog.md): the provisional decisions and the deferred work
 - `backend/openapi.json`: the API contract, which `http://127.0.0.1:8000/docs` shows while the server runs

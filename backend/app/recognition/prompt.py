@@ -4,7 +4,7 @@ from string import Template
 from app.recognition.constants import CATEGORY_PROMPT_HINTS, COLORS
 
 # A change to the prompt is its own commit, and it gets an evaluation run: see
-# docs/plans/stage-2-recognition-eval.md.
+# "Recognition eval" in docs/architecture.md.
 _PROMPT_TEMPLATE = Template(
     """You are a precise object detection assistant for collecting user belongings.
 Safety rules:

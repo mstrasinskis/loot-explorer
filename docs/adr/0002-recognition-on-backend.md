@@ -2,7 +2,7 @@
 
 **Status:** Accepted · 2026-09-23
 
-This ADR supersedes, for AI calls, three constraints in the [PRD](../prd.md): "no classic backend", "the server only returns static content" and "API secret keys must be stored strictly locally". The PRD's client-only storage of the catalog stays in force until decisions D1–D3 in the [roadmap](../roadmap.md) are made for Stage 3.
+This ADR supersedes, for AI calls, three constraints in the PRD: "no classic backend", "the server only returns static content" and "API secret keys must be stored strictly locally". The PRD's client-only storage of the catalog stays in force until decisions D1–D3 in the [roadmap](../roadmap.md) are made for Stage 3.
 
 ## Context
 

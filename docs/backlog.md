@@ -8,12 +8,12 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 
 ### Recognize one item again
 
-- **Why:** the author suggested it on 2026-09-24. The [Stage 2](plans/stage-2-recognition-eval.md#decision-rule-and-candidates) model choice rests on the boxes, because they are the slowest thing to fix by hand. When an item's name or description comes out poorly, the user could ask to recognize that one item again and keep its box.
+- **Why:** the author suggested it on 2026-09-24. The [recognition model's choice](adr/0011-gemini-flash-lite-recognition.md) rests on the boxes, because they are the slowest thing to fix by hand. When an item's name or description comes out poorly, the user could ask to recognize that one item again and keep its box.
 - **Where to start:** decide what the model gets, such as the crop of the item's box. The Stage 2 eval measures only whole photos, so this needs its own check.
 
 ### Edit conflicts between devices
 
-- **Why:** from Stage 3a, two devices that edit the same item overwrite each other, and the last save wins without a warning ([Known limits](plans/stage-3-catalog-storage.md#known-limits) of Stage 3).
+- **Why:** from Stage 3a, two devices that edit the same item overwrite each other, and the last save wins without a warning.
 - **Where to start:** a version check on `PUT /api/items/{id}`, such as `If-Match` with the `lastEditedTime` that the client last read, and 409 when it differs. The UI then needs a way to show the conflict and let the user choose.
 
 ### More assistant tools
@@ -27,17 +27,17 @@ This file holds work that is not scheduled into any stage. When an entry moves i
 
 ### Keep the assistant's conversation across pages
 
-- **Why:** the chat keeps the conversation in its state ([Stage 5](plans/stage-5-assistant.md), section 5.5). Since 2026-09-28 a cited item opens over the chat and keeps it, but the capture screen, Settings and a reload still start an empty chat, which the Stage 5 local check of 2026-09-27 ran into.
+- **Why:** the chat keeps the conversation in its state. Since 2026-09-28 a cited item opens over the chat and keeps it, but the capture screen, Settings and a reload still start an empty chat, which the Stage 5 local check of 2026-09-27 ran into.
 - **Where to start:** a store for the conversation, and a way to start a new conversation on purpose.
 
 ### A wrong alert for a file that is not an image
 
-- **Why:** the Stage 6 journey review of 2026-09-27 ([plan](plans/stage-6-release.md), section 6.2) saw that when the picked file is not an image, the alert says that the camera could not provide a photo, though no camera was involved. The review's other finding, the catalog opening scrolled far down after "Add N Items", went with the item list on 2026-09-28.
+- **Why:** the Stage 6 journey review of 2026-09-27 saw that when the picked file is not an image, the alert says that the camera could not provide a photo, though no camera was involved. The review's other finding, the catalog opening scrolled far down after "Add N Items", went with the item list on 2026-09-28.
 - **Where to start:** a second wording in `handleStartCapture` of `frontend/src/features/capture/CaptureButton.tsx` for a file that cannot be read as an image.
 
 ### A daily limit per account
 
-- **Why:** [Stage 3b](plans/stage-3-catalog-storage.md) proposed a bound on the requests that call a model, per account and day, as the course's optional rate-limiting task. On 2026-09-28 the author decided to run without a limit for now, and the limit left the stage. The key's small prepaid balance stays the hard cap on spending ([debt.md](debt.md#abuse-and-spending-limits)).
+- **Why:** Stage 3b proposed a bound on the requests that call a model, per account and day, as the course's optional rate-limiting task. On 2026-09-28 the author decided to run without a limit for now, and the limit left the stage. The key's small prepaid balance stays the hard cap on spending ([debt.md](debt.md#abuse-and-spending-limits)).
 - **The design, as decided while detailing 3b:** count the account's `usage_records` of the UTC day, which are the billed calls that Settings already shows, so an assistant question counts each of its model calls, and every saved item its embedding. The number is a setting. A dependency after `require_client_header` counts and commits, and refuses `POST /api/recognize`, `POST /api/items/duplicates` and `POST /api/assistant/messages` with 429 and a code of its own before any model call. A save at the limit keeps the item and skips its embedding in `embed_item`, with a log line, for the backfill. The seed and the backfill stay unlimited. The frontend adds the code to its maps in `src/api/client.ts`, `src/features/capture/services/recognitionApi.ts` and `src/features/assistant/assistantApi.ts`, and an explicit branch for the duplicate check, whose error has no map.
 - **Where to start:** `backend/app/dependencies.py` for the dependency, `backend/app/usage/service.py` for the count, `backend/app/search/index.py` for the save. The DB-less tests override the dependency in `without_accounts()` of `backend/tests/conftest.py`.
 

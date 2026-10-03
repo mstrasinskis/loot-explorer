@@ -255,7 +255,7 @@ npm run build
 npm run test:e2e
 ```
 
-**These call OpenRouter and spend credits.** Each reads the key in `backend/.env`. The evals cap their spend with `--max-cost-usd`, never overwrite a results folder, and print no model output. Their committed results under `backend/evals/*/results/` are the author's runs, which the plans and the ADRs cite; a reviewer with a key of their own can rerun any of them. In `backend/`:
+**These call OpenRouter and spend credits.** Each reads the key in `backend/.env`. The evals cap their spend with `--max-cost-usd`, never overwrite a results folder, and print no model output. Their committed results under `backend/evals/*/results/` are the author's runs; a reviewer with a key of their own can rerun any of them. In `backend/`:
 
 | Command | What it does | Cost | Needs |
 |---------|-------------|------|-------|
@@ -268,7 +268,7 @@ npm run test:e2e
 | `uv run python -m evals.recognition.run --models <id,id> --runs 3 --max-cost-usd 2` | The recognition eval on the labeled photos, per model | $0.12 for one model on 2026-09-28 | |
 | `uv run python -m evals.recognition.judge evals/recognition/results/<folder>` | Scores the descriptions of a results folder with a judge model | small | |
 
-The plans define the metrics: [Stage 2](docs/plans/stage-2-recognition-eval.md) for recognition, [Stage 4](docs/plans/stage-4-search.md#49-evaluation) for the search, [Stage 5](docs/plans/stage-5-assistant.md#57-real-model-checks) for the assistant. [backend/README.md](backend/README.md#recognition-eval) describes each command's options and output.
+[architecture.md](docs/architecture.md#evaluation-and-checks) defines the metrics and reads the results, and [backend/README.md](backend/README.md#recognition-eval) describes each command's options and output.
 
 ## A map for the reviewer
 
@@ -293,7 +293,7 @@ The documents:
 
 - [docs/demo.md](docs/demo.md), the demonstration from a fresh clone, step by step, with what each step costs.
 - [docs/architecture.md](docs/architecture.md), how the system works: the components, the request flows, the search and RAG pipeline, the assistant and its tools, the error scenarios, the evaluation results and the known limits.
-- [docs/roadmap.md](docs/roadmap.md), the stages and every decision; [docs/plans/](docs/plans/), one plan per stage, with its outcome; [docs/adr/](docs/adr/), the accepted decisions, which override older notes.
+- [docs/roadmap.md](docs/roadmap.md), the stages and every decision; [docs/adr/](docs/adr/), the accepted decisions, which override older notes.
 - [docs/debt.md](docs/debt.md), the provisional decisions and what gates going live; [docs/backlog.md](docs/backlog.md), the deferred work.
 - [docs/deployment.md](docs/deployment.md), the runbook of the cloud deployment; [docs/README.md](docs/README.md), how the documents fit together.
 - [AGENTS.md](AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md) and [frontend/AGENTS.md](frontend/AGENTS.md), the rules and the file-by-file code maps, written for coding agents and useful to a reader.

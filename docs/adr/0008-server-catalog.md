@@ -2,7 +2,7 @@
 
 **Status:** Accepted · 2026-09-24
 
-This ADR settles D1 and D2 from the [roadmap](../roadmap.md). It supersedes the [PRD](../prd.md)'s decision to keep all data in the browser.
+This ADR settles D1 and D2 from the [roadmap](../roadmap.md). It supersedes the PRD's decision to keep all data in the browser.
 
 ## Context
 

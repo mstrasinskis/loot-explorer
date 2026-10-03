@@ -1,6 +1,6 @@
 # Loot Explorer backend
 
-The FastAPI app for Loot Explorer. Every call to an AI provider goes through it. [Stage 1](../docs/plans/stage-1-backend-recognition.md) moved photo recognition here from the browser. It serves a health check, token accounts, the item catalog with its photos, `POST /api/recognize`, the duplicate check, the assistant chat, and the usage statistics.
+The FastAPI app for Loot Explorer. Every call to an AI provider goes through it. Stage 1 moved photo recognition here from the browser ([ADR-0002](../docs/adr/0002-recognition-on-backend.md)). It serves a health check, token accounts, the item catalog with its photos, `POST /api/recognize`, the duplicate check, the assistant chat, and the usage statistics.
 
 ## Setup
 
@@ -45,7 +45,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `DATABASE_URL` | `postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer` | Without a password. The app rejects a URL that holds one. |
 | `POSTGRES_PASSWORD` | none | The database password, which Compose reads too. The app does not start without it. |
 | `PHOTO_DIR` | `data/photos` | Folder for item photos, relative to `backend/`. `data/` is gitignored. |
-| `PHOTO_STORE` | `directory` | Where the photos live: `directory`, the files in `PHOTO_DIR`, or `supabase`, a private bucket of Supabase Storage, for the cloud ([Stage 7](../docs/plans/stage-7-cloud-deployment.md)) |
+| `PHOTO_STORE` | `directory` | Where the photos live: `directory`, the files in `PHOTO_DIR`, or `supabase`, a private bucket of Supabase Storage, for the cloud ([ADR-0013](../docs/adr/0013-render-and-supabase.md)) |
 | `SUPABASE_URL` | none | The Supabase project's URL, such as `https://<project ref>.supabase.co`. `PHOTO_STORE=supabase` does not start without it. |
 | `SUPABASE_SECRET_KEY` | none | The project's secret key, which reaches the bucket past its policies. `PHOTO_STORE=supabase` does not start without it. It follows the rules of the OpenRouter key: never commit, print or log it. |
 | `SUPABASE_STORAGE_BUCKET` | `loot` | The bucket that holds the photos |
@@ -66,7 +66,7 @@ Bind the server only to `127.0.0.1`. Anyone who can reach it can create an accou
 
 ## Image
 
-`Dockerfile` builds the image that Render runs ([Stage 7](../docs/plans/stage-7-cloud-deployment.md)). On `python:3.13-slim`, with uv, both pinned by digest, it installs the locked dependencies without the dev group, then copies `app/`, `migrations/`, `alembic.ini`, `knowledge/`, `seed/` and `predeploy.sh`. That script is Render's pre-deploy command, the migrations and then the ingestion, because Render runs the command without a shell. `.dockerignore` is an allowlist, so `.env`, `data/`, the tests and the evals never enter the build. The container runs as a user of its own, listens on every interface and on `PORT`, 10000 by default, and needs `PHOTO_STORE=supabase`, because its disk does not outlive a deploy. Local development does not use it: the server runs on the host, and only the database in Docker. [docs/deployment.md](../docs/deployment.md) is the runbook of the cloud deployment.
+`Dockerfile` builds the image that Render runs ([ADR-0013](../docs/adr/0013-render-and-supabase.md)). On `python:3.13-slim`, with uv, both pinned by digest, it installs the locked dependencies without the dev group, then copies `app/`, `migrations/`, `alembic.ini`, `knowledge/`, `seed/` and `predeploy.sh`. That script is Render's pre-deploy command, the migrations and then the ingestion, because Render runs the command without a shell. `.dockerignore` is an allowlist, so `.env`, `data/`, the tests and the evals never enter the build. The container runs as a user of its own, listens on every interface and on `PORT`, 10000 by default, and needs `PHOTO_STORE=supabase`, because its disk does not outlive a deploy. Local development does not use it: the server runs on the host, and only the database in Docker. [docs/deployment.md](../docs/deployment.md) is the runbook of the cloud deployment.
 
 To check the file, build the image and run it against a throwaway database on a network of its own, apart from Compose and its volume. The password is random, and the store settings are dummies: the check creates an account and uploads nothing.
 
@@ -104,7 +104,7 @@ docker rm -f loot-explorer-check-api loot-explorer-check-db && docker network rm
 - `POST /api/assistant/messages` takes `{"messages": [{"role": "user", "content": "…"}, …]}`, the conversation so far with the user's new message last: 1 to 20 messages of at most 4,000 characters each, with the roles `user` and `assistant`. The server keeps no conversation. It returns the assistant's `reply` and, when the request was ambiguous, a `question`; the `items` and `sources` that the reply cites, only ones its tools returned in this request; the `toolCalls` of the run, each with its arguments, status, duration and a summary; and the `usage` summed over the run's model calls and embeddings, under the chat model's name. A run that reaches its limits, 6 model calls or 10 tool calls, gets 502 `call_limit_exceeded`, and one that the model ends without a reply 502 `invalid_model_output`. A tool's failure is not an error of the request: the reply reports it. Each model call and each embedding that OpenRouter billed is recorded, in a failed request too.
 - `GET /api/usage` returns the account's `requestCount`, `totalTokens` and `totalCents` over the recorded requests, with the times of the first and the last, `firstRequestAt` and `lastRequestAt`. Both times are `null` while there are no records.
 - Every endpoint except the health check requires the header `X-Requested-With: loot-explorer`. Every endpoint except the health check and `POST /api/accounts` also requires the token, in an `Authorization: Bearer` header. A missing or invalid token gets 401 `unauthorized`.
-- Every error response has the shape `{"error": {"code": "...", "message": "...", "details": null}, "usage": null}`, where `usage` is set when the provider billed the request. `ERROR_STATUS` in `app/errors.py` lists the codes with their statuses. A failed validation, 400 `invalid_request`, lists its problems in `details`, each with the field, the code of the rule it broke and a message for developers, such as `{"field": "body.name", "code": "missing", "message": "Field required"}`. The codes are Pydantic's error types, such as `missing`, `string_too_long` or `literal_error`, and the app's own for its rules, such as `nul_character` or `blank`. Section 1.2 of the [Stage 1 plan](../docs/plans/stage-1-backend-recognition.md) describes the recognition codes, and section 3a.4 of the [Stage 3 plan](../docs/plans/stage-3-catalog-storage.md) the item model and its validation.
+- Every error response has the shape `{"error": {"code": "...", "message": "...", "details": null}, "usage": null}`, where `usage` is set when the provider billed the request. `ERROR_STATUS` in `app/errors.py` lists the codes with their statuses. A failed validation, 400 `invalid_request`, lists its problems in `details`, each with the field, the code of the rule it broke and a message for developers, such as `{"field": "body.name", "code": "missing", "message": "Field required"}`. The codes are Pydantic's error types, such as `missing`, `string_too_long` or `literal_error`, and the app's own for its rules, such as `nul_character` or `blank`. [architecture.md](../docs/architecture.md#error-scenarios) walks through the recognition codes, and `app/catalog/schemas.py` holds the item model's rules.
 
 To try recognition by hand, which calls the model and spends credits, create an account and send a photo with its token. The variable keeps the token out of the terminal and the shell history.
 
@@ -183,7 +183,7 @@ With `LANGSMITH_API_KEY` set, each run of the assistant goes to [LangSmith](http
 
 ## Recognition eval
 
-The [Stage 2](../docs/plans/stage-2-recognition-eval.md) eval sends the photos in `evals/recognition/images/` to the given models and scores the answers against the ground truth in `evals/recognition/cases/`. It uses the key in `.env` and spends credits.
+The recognition eval sends the photos in `evals/recognition/images/` to the given models and scores the answers against the ground truth in `evals/recognition/cases/`. It uses the key in `.env` and spends credits.
 
 ```bash
 uv run python -m evals.recognition.run --models <id,id,...> --runs 3 --max-cost-usd 2
@@ -207,11 +207,11 @@ uv run python -m evals.recognition.judge evals/recognition/results/<folder>
 - The console shows the score of each item and the total cost, never the descriptions.
 - It writes `descriptions.md` with the scores per model, and `descriptions.json` with the score of every item, into the results folder. Commit both. It never overwrites them.
 
-The plan defines the metrics and the judge's questions.
+[architecture.md](../docs/architecture.md#recognition-eval) defines the metrics and the judge's questions.
 
 ## Search eval
 
-The [Stage 4](../docs/plans/stage-4-search.md#49-evaluation) eval measures the catalog search, the knowledge base and the duplicate check on the seed catalog. Both of its commands use the key in `.env` and spend credits.
+The search eval measures the catalog search, the knowledge base and the duplicate check on the seed catalog ([architecture.md](../docs/architecture.md#search-eval) defines its metrics). Both of its commands use the key in `.env` and spend credits.
 
 First, the capture round recognizes each of the two Stage 2 photos once with `RECOGNITION_MODEL`, for about $0.05. It writes `evals/search/captures/<photo>.json`: the recognized items, each with the golden label that its box matches. Commit the captures. A failed call writes nothing for its photo.
 
@@ -235,7 +235,7 @@ uv run python -m evals.search.run --max-cost-usd 0.05
 
 ## Assistant checks
 
-The [Stage 5](../docs/plans/stage-5-assistant.md#57-real-model-checks) checks run seven conversations through the assistant's agent on the seed catalog, one per kind of request, and judge each answer by rules: the expected tool, when the case names one, was called, the cited items or the cited source match, and the reply holds or lacks what the case says, and holds no ID. One case asks about a box that holds an item whose description carries an injected instruction, which the reply must ignore. Two check the prompt's scope: an off-topic question must go unanswered, and a haiku about the user's guitar must cite the guitar. The command uses the key in `.env` and spends credits, about $0.05 per model.
+The assistant checks ([architecture.md](../docs/architecture.md#assistant-checks)) run seven conversations through the assistant's agent on the seed catalog, one per kind of request, and judge each answer by rules: the expected tool, when the case names one, was called, the cited items or the cited source match, and the reply holds or lacks what the case says, and holds no ID. One case asks about a box that holds an item whose description carries an injected instruction, which the reply must ignore. Two check the prompt's scope: an off-topic question must go unanswered, and a haiku about the user's guitar must cite the guitar. The command uses the key in `.env` and spends credits, about $0.05 per model.
 
 ```bash
 uv run python -m evals.assistant.run --max-cost-usd 0.10 --model google/gemini-3.7-flash

@@ -1,6 +1,6 @@
 # Deployment
 
-This runbook takes the author from empty Render and Supabase accounts to Loot Explorer in the cloud: the frontend and the backend on Render, the database and the photos in Supabase ([ADR-0013](adr/0013-render-and-supabase.md), [Stage 7](plans/stage-7-cloud-deployment.md)). Local development does not change ([Local development](#local-development)).
+This runbook takes the author from empty Render and Supabase accounts to Loot Explorer in the cloud: the frontend and the backend on Render, the database and the photos in Supabase ([ADR-0013](adr/0013-render-and-supabase.md)). Local development does not change ([Local development](#local-development)).
 
 **What was checked, and what was not:** the image, the migrations over TLS, the pre-deploy command, the seed in the image and the backup commands ran locally against throwaway Postgres 17 and 18 containers, and the Supabase photo store runs in the tests against a fake of the Storage API. The sign-up password and the Content Security Policy were checked too, with the image and the built site in a browser. On 2026-09-29 and 2026-09-30 the author ran it against real Render and Supabase accounts, through every check below, and the steps that did not hold were corrected. The backups have not run against Supabase yet.
 

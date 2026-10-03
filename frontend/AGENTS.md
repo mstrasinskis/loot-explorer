@@ -113,7 +113,7 @@ For anything not listed here, read the code rather than old notes.
 
 ## Tests
 
-- **Do not add or update Playwright specs unless the active stage plan asks for them.** Stage 1 added the recognition spec, Stage 3a the start screen spec and Stage 5 the assistant chat spec. The Stage 4 search spec left with the search bar on 2026-09-27. The move of the chat to the home page on 2026-09-28 changed the routes that the specs open, and added the item dialog test to the assistant spec.
+- **Do not add or update Playwright specs unless the task asks for them.** Stage 1 added the recognition spec, Stage 3a the start screen spec and Stage 5 the assistant chat spec. The Stage 4 search spec left with the search bar on 2026-09-27. The move of the chat to the home page on 2026-09-28 changed the routes that the specs open, and added the item dialog test to the assistant spec.
 - **Writing specs:**
   - Interact through visible controls and `data-test-id`. Playwright's `testIdAttribute` is set to `data-test-id`.
   - Reuse the helpers in `tests/utils/`.

@@ -1,4 +1,4 @@
-# The backend image, which Render builds and runs (docs/plans/stage-7-cloud-deployment.md).
+# The backend image, which Render builds and runs (docs/deployment.md).
 # Local development does not use it: the server runs on the host with uv, and only the database
 # in Docker. `docker build -t loot-explorer-backend .` in backend/ checks the file.
 FROM python:3.13-slim@sha256:7c61056e61ac89e852de05f3dc6fa51a6dd2181797bceed46aa725dd7cb2cd3b

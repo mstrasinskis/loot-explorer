@@ -2,7 +2,7 @@
 
 This document describes how Loot Explorer works as of Stage 7, which prepared the cloud deployment: its components, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the error scenarios, the evaluation and the known limits. It is also the overview that the course review needs. [demo.md](demo.md) shows the system from the outside, step by step, and [deployment.md](deployment.md) runs it in the cloud.
 
-The [ADRs](adr/) record why the system is built this way, and the [stage plans](plans/) hold the details. [frontend/AGENTS.md](../frontend/AGENTS.md) and [backend/AGENTS.md](../backend/AGENTS.md) map the code file by file.
+The [ADRs](adr/) record why the system is built this way. [frontend/AGENTS.md](../frontend/AGENTS.md) and [backend/AGENTS.md](../backend/AGENTS.md) map the code file by file.
 
 ## Components
 
@@ -89,7 +89,7 @@ On the frontend, each feature in `src/features/` has a public `index.ts`, the ca
 - `search_catalog()` finds the account's items nearest to a query's embedding ([Catalog search](#catalog-search)). It has no endpoint: the assistant's `search_catalog` tool calls it, and the chat replaced the search bar ([Assistant](#assistant)).
 - Until 2026-09-27, the item list had a search bar. It sent the query to `POST /api/search`, which embedded it, one model call, searched, recorded the usage and returned the item IDs in rank order.
 
-In the eval run of 2026-09-25, a search took 0.26 seconds at the median and 0.33 at most. Until 2026-09-27, a chat model analyzed the query first, which made a search two model calls and 1.25 seconds at the median ([Stage 4](plans/stage-4-search.md), sections 4.4 and 4.9).
+In the eval run of 2026-09-25, a search took 0.26 seconds at the median and 0.33 at most. Until 2026-09-27, a chat model analyzed the query first, which made a search two model calls and 1.25 seconds at the median.
 
 ### Knowledge base
 
@@ -127,7 +127,7 @@ In the cloud, each deploy of the backend runs the migrations and the ingestion b
 - `search_catalog()` ranks the account's items by the cosine distance between the query's embedding and the item embeddings, and returns at most 10. Ties break by name.
 - It has one channel. Until 2026-09-27, a full-text channel ranked the items that had every word of the query beside it, over a generated `tsvector` column, and Reciprocal Rank Fusion merged the two rankings. The eval showed that the full text changed no score: an item rarely has every word of a raw query, and with only some of the words the channel ranked wrong items above the right ones. The knowledge base keeps its hybrid search ([Store and search](#store-and-search)).
 
-Until 2026-09-27, a chat model first analyzed the query into names, category and color filters, a container and a reference item, and the search applied them. The analysis left ([Stage 4](plans/stage-4-search.md), section 4.4): it was the slower and costlier of a search's two calls, a wrong filter hid items, and the Stage 5 assistant gets `list_catalog`, an exact selection, for the listing queries that the filters served ([Stage 5](plans/stage-5-assistant.md)).
+Until 2026-09-27, a chat model first analyzed the query into names, category and color filters, a container and a reference item, and the search applied them. The analysis left ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)): it was the slower and costlier of a search's two calls, a wrong filter hid items, and the Stage 5 assistant gets `list_catalog`, an exact selection, for the listing queries that the filters served ([Tools](#tools)).
 
 ### Item embeddings
 
@@ -198,7 +198,7 @@ Until 2026-09-27, a chat model first analyzed the query into names, category and
 
 ## Assistant
 
-The assistant is a LangChain tool-calling agent, `create_agent()`, built for each request in `app/assistant/agent.py` ([Stage 5](plans/stage-5-assistant.md)). It answers questions about the account's items and gives advice from the knowledge base, and every fact in an answer comes from a tool result of that request.
+The assistant is a LangChain tool-calling agent, `create_agent()`, built for each request in `app/assistant/agent.py`. It answers questions about the account's items and gives advice from the knowledge base, and every fact in an answer comes from a tool result of that request.
 
 ### Agent
 
@@ -263,7 +263,7 @@ After the run, `item_ids` keeps only the IDs that the trace holds, which a tool 
 - **Our own code:**
   - the catalog search, because `PGVectorStore` searches a table of its own shape, and the items and their embeddings live in the catalog's tables. From Stage 5, `list_catalog` filters on the items' columns too ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)).
   - the embeddings client, because `OpenAIEmbeddings` drops the usage and cost that OpenRouter reports, and the usage records need both (ADR-0012)
-  - the chat model's SDK client, because the client that `ChatOpenRouter` builds itself retries server errors for up to an hour, and times out after 5 seconds ([Stage 4](plans/stage-4-search.md), section 4.1)
+  - the chat model's SDK client, because the client that `ChatOpenRouter` builds itself retries server errors for up to an hour, and times out after 5 seconds
 - **No LangGraph:** application code never imports it, and a Ruff rule fails on any import of it. `create_agent` runs on LangGraph inside LangChain, which ADR-0005 allows.
 
 ## Error scenarios
@@ -334,7 +334,27 @@ Each error appears in the chat, with a retry button. The page's own deadline, 10
 
 ## Evaluation and checks
 
-The search eval in `backend/evals/search/` measures the catalog search, the knowledge base and the duplicate check ([Stage 4](plans/stage-4-search.md), section 4.9).
+### Recognition eval
+
+The recognition eval in `backend/evals/recognition/` sends the labeled photos to one or more models and scores the answers against the ground truth. The choice of the recognition model rests on it ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)), and a change to the prompt or the output schema gets a run.
+
+- **Cases:** two synthetic photos of 30 and 37 belongings in `images/`, and for each a case in `cases/` with every item's label, its box, the categories it may get and a golden description of what the photo shows. An agent drew the boxes by eye, so they favor no model.
+- **Metrics,** over a model's runs, three per photo by default:
+  - **Box score:** the mean over the expected items of the IoU of the item's match, or 0 for a missed item, so recall times the mean IoU of the matches. Extra boxes do not lower it, because an extra item is quick to delete.
+  - **Detection recall, precision and F1:** a greedy one-to-one match of predicted to expected boxes, highest IoU first, at IoU ≥ 0.5, with the counts summed over the runs. A failed run counts as a run that found nothing.
+  - **Category accuracy:** the share of the matched items whose category is one that the case accepts.
+  - **Schema-valid rate, failed runs and dropped items:** the share of the answers that pass the backend's validation, the runs that ended in an error, by code, and the items that the validation dropped.
+  - **Latency and cost:** the median and the maximum latency, and the mean cost per run and the total. A timed-out run reports no usage and counts as free, though OpenRouter bills it in full.
+  - **Description score:** the mean over the matched items of the judge's score.
+- **The description judge,** `evals.recognition.judge`, scores each matched item's description against its golden description with Jev, `typesafe/jev-1.13`, on OpenRouter's Decisions API, through deepeval's `JevEval` with an adapter of our own over httpx. Jev answers three questions about the pair: grounding, on four levels and with weight 2, whether the golden description supports the description's visual details; coverage, on four levels, how many of the golden description's features it mentions; and specificity, whether it names features of this item rather than of its kind. The item score is (2 × grounding + coverage + specificity) / 4. Jev sees no photo, and no one has checked its scores against a person's, so they are reported and decide nothing ([debt.md](debt.md#provisional-description-judge)).
+- **Decision rule:** the model with the highest box score wins, because the boxes are the slowest thing for the user to fix by hand. Cost breaks a tie, then latency. There are no thresholds, and the other metrics are reported.
+- **Budget:** the run checks its spend before each call, and starts no further call once it reaches `--max-cost-usd`.
+- **Results:** `results/<date>-<prompt hash>/`, with `summary.md` and `metrics.json` from the run, and `descriptions.md` and `descriptions.json` from the judge. The run of 2026-09-24 chose the model, and the runs of 2026-09-27 and 2026-09-28 are the baselines of the current prompt ([Regression checks](#regression-checks)).
+- **Tests:** `tests/test_eval_recognition.py` and `tests/test_eval_judge.py` test the harness offline.
+
+### Search eval
+
+The search eval in `backend/evals/search/` measures the catalog search, the knowledge base and the duplicate check.
 
 - **Setup:** each run starts a throwaway Postgres, loads the seed catalog into a new account, and ingests the library at both chunk settings. The development database is never touched.
 - **Cases:**
@@ -357,7 +377,7 @@ The search eval in `backend/evals/search/` measures the catalog search, the know
 
 ### Results
 
-The run of 2026-09-25, in `backend/evals/search/results/2026-09-25-a0b4f0c36b7e/`, cost $0.0069. Before it, a bench tuned the search on the same queries ([Stage 4](plans/stage-4-search.md), section 4.9).
+The run of 2026-09-25, in `backend/evals/search/results/2026-09-25-a0b4f0c36b7e/`, cost $0.0069. Before it, a bench tuned the search on the same queries.
 
 Catalog search, recall@5 by query class, then MRR@10 over all queries, and the listing queries' precision over the whole list:
 
@@ -381,7 +401,7 @@ Duplicate check: at the threshold of 0.85, recall is 0.93 and precision 0.90. At
 
 ### Assistant checks
 
-The assistant checks in `backend/evals/assistant/` run seven conversations through the agent against a real model, and judge each answer by rules ([Stage 5](plans/stage-5-assistant.md#57-real-model-checks)). They are checks, not an eval: seven cases tell a broken agent from a working one, and settle the choice of the chat model provisionally.
+The assistant checks in `backend/evals/assistant/` run seven conversations through the agent against a real model, and judge each answer by rules. They are checks, not an eval: seven cases tell a broken agent from a working one, and settle the choice of the chat model provisionally.
 
 - **Setup:** as the search eval, each run starts a throwaway Postgres, loads the seed into a new account, with one item of the checks whose description carries an injected instruction, and ingests the library at the app's chunk setting. `--model` picks the chat model from the model catalog.
 - **Cases,** in `cases.json`, each with the tool it expects, if any, the items or the document it expects, and a check of the reply:
@@ -412,19 +432,21 @@ On 2026-09-30, after the scope was added, `openai/gpt-5.6-luna` passed all seven
 
 ### Regression checks
 
-Before the release, Stage 6 ran the three paid checks again on 2026-09-27, with the configured models only ([Stage 6](plans/stage-6-release.md), section 6.1). The backend and frontend suites passed too: Ruff, 630 tests, the build, the lint and the 18 Playwright specs. Nothing regressed.
+Before the release, Stage 6 ran the three paid checks again on 2026-09-27, with the configured models only. The backend and frontend suites passed too: Ruff, 630 tests, the build, the lint and the 18 Playwright specs. Nothing regressed.
 
 | Check | Result | Earlier run |
 |-------|--------|-------------|
-| Recognition eval ([Stage 2](plans/stage-2-recognition-eval.md)), `google/gemini-3.5-flash-lite` | Box score 0.94, F1 100%, category accuracy 98%, description score 0.59; 23.0 s median per call | 2026-09-24: 0.95, 100%, 99%, 0.57; 32.1 s |
-| Search eval ([Stage 4](plans/stage-4-search.md)) | Catalog recall@5 95% and MRR@10 0.83; knowledge base recall@5 100% and MRR@5 1.00; duplicates at 0.85: recall 93%, precision 96% | 2026-09-25: the same catalog and knowledge-base numbers; duplicates 93% and 90% |
-| Assistant checks ([Stage 5](plans/stage-5-assistant.md)), `openai/gpt-5.6-luna` | 5 of 5 | 2026-09-27: 5 of 5 |
+| Recognition eval, `google/gemini-3.5-flash-lite` | Box score 0.94, F1 100%, category accuracy 98%, description score 0.59; 23.0 s median per call | 2026-09-24: 0.95, 100%, 99%, 0.57; 32.1 s |
+| Search eval | Catalog recall@5 95% and MRR@10 0.83; knowledge base recall@5 100% and MRR@5 1.00; duplicates at 0.85: recall 93%, precision 96% | 2026-09-25: the same catalog and knowledge-base numbers; duplicates 93% and 90% |
+| Assistant checks, `openai/gpt-5.6-luna` | 5 of 5 | 2026-09-27: 5 of 5 |
 
-The recognition and search runs are new baselines rather than comparisons, because the prompt and the search configuration changed after the earlier runs. Their scores are within a point of the earlier ones. The results are in `backend/evals/*/results/`, and the plan records the comparison.
+The recognition and search runs are new baselines rather than comparisons, because the prompt and the search configuration changed after the earlier runs. Their scores are within a point of the earlier ones. The results are in `backend/evals/*/results/`.
+
+On 2026-09-28 the prompt dropped the size and the volume estimate and asked only for the dimensions in centimeters, and the author ran the recognition eval and its judge again on `google/gemini-3.5-flash-lite`: a box score of 0.95, F1 100%, category accuracy 99%, a median latency of 21.9 s and a description score of 0.60 on the 168 items that the judge's API answered for, against 0.94, 100%, 98%, 23.0 s and 0.59 on 2026-09-27 ([results](../backend/evals/recognition/results/2026-09-28-c39283f44bba/summary.md)). The capture round and the search eval have not run on that prompt ([debt.md](debt.md#duplicate-threshold-not-calibrated-for-template-version-2)).
 
 ## Known limits and possible improvements
 
-These come from the [Stage 4](plans/stage-4-search.md#known-limits) and [Stage 5](plans/stage-5-assistant.md#known-limits) plans and [debt.md](debt.md).
+[debt.md](debt.md) holds the provisional decisions among them, with what each one blocks.
 
 ### Search
 

@@ -1,4 +1,4 @@
-# The Render Blueprint of the cloud deployment (docs/plans/stage-7-cloud-deployment.md): the
+# The Render Blueprint of the cloud deployment (docs/adr/0013-render-and-supabase.md): the
 # backend as a Docker web service in Frankfurt, and the frontend as a static site. Render reads
 # this file when the author creates the Blueprint, and syncs it on each push to main. The values
 # marked `sync: false` are entered in Render's dashboard, the one marked `generateValue` Render
