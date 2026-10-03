@@ -51,7 +51,7 @@ Every stage was done by 2026-09-28, and no stage is planned after Stage 7. The c
 | D1 | After Stage 3, is the server or IndexedDB the source of truth for the catalog? | The server. IndexedDB goes away, and there are no offline writes. | [ADR-0008](adr/0008-server-catalog.md) |
 | D2 | Are confirmed item photos stored on the server or kept only in the browser? | On the server: the confirmed crops and their thumbnails. Original photos are not kept. | [ADR-0008](adr/0008-server-catalog.md) |
 | D4 | Which embedding provider and model? | `voyageai/voyage-4-lite` through OpenRouter, provisionally and without an evaluation | [backlog.md](backlog.md#provisional-embedding-model-d4) |
-| D5 | Which weather data provider? | Open-Meteo, decided on 2026-09-24. Retired on 2026-09-27: the weather tool left the Stage 5 plan before any use. | [ADR-0009](adr/0009-open-meteo-weather.md) |
+| D5 | Which weather data provider? | Open-Meteo, decided on 2026-09-24 and retired on 2026-09-27, before any use: the weather tool left the assistant's plan. | [backlog.md](backlog.md#a-weather-tool-for-the-assistant) |
 | D6 | Which chat model does the assistant use? | `openai/gpt-5.6-luna` through OpenRouter, chosen provisionally on 2026-09-25 and confirmed on 2026-09-27 by the Stage 5 checks against `google/gemini-3.7-flash` and `google/gemini-3.8-flash`: it passed all five cases at a tenth of the Gemini models' cost. | [backlog.md](backlog.md#provisional-chat-model-d6) |
 
 ## ADRs
@@ -66,7 +66,6 @@ The numbers are sequential, and a withdrawn ADR leaves a gap.
 - [ADR-0006](adr/0006-token-accounts.md): accounts are anonymous tokens with no personal data
 - [ADR-0007](adr/0007-postgres-pgvector.md): Postgres with pgvector for the catalog and search, reachable only from the backend
 - [ADR-0008](adr/0008-server-catalog.md): the server holds the catalog and its photos
-- [ADR-0009](adr/0009-open-meteo-weather.md): Open-Meteo for weather (retired on 2026-09-27, before any use)
 - [ADR-0011](adr/0011-gemini-flash-lite-recognition.md): `google/gemini-3.5-flash-lite` stays the recognition model, chosen by the Stage 2 eval
 - [ADR-0012](adr/0012-own-catalog-search-and-embeddings.md): the catalog search query and the embeddings client are our own code
 - [ADR-0013](adr/0013-render-and-supabase.md): Render runs the app and Supabase holds the data in the cloud, behind a photo store interface; local development keeps its Docker database

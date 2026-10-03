@@ -121,6 +121,12 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
   - an item's age in what `search_catalog` and `list_catalog` return, with the date of today in the prompt, or a tool for one item's details. Their results already hold the price, the upkeep and the usage frequency.
 - **Where to start:** after Stage 5. Like the Stage 5 tools, a new tool only reads, and its account comes from the request.
 
+### A weather tool for the assistant
+
+- **Why:** the first assistant plan had a `get_weather` tool, so that the assistant could suggest clothing for today's weather. The scenario left the plan on 2026-09-27, before any code, and `summarize_catalog` took its place ([More assistant tools](#more-assistant-tools)). The decision on its provider, ADR-0009, left the repository with it, and this entry keeps what it found.
+- **What was decided, for reuse:** Open-Meteo's free API, checked on 2026-09-24. It needs no key and has a geocoding API, so the user can type a city. It allows non-commercial use only, with 600 calls per minute, 5,000 per hour, 10,000 per day and 300,000 per month and no uptime guarantee. Its data is CC BY 4.0, so the chat must credit Open-Meteo, and it logs IP addresses and coordinates for 90 days. The design: the backend alone calls it, coordinates are rounded to two decimal places, about 1 km, before they leave the backend, the location is neither stored nor logged, a failure is an explicit tool error and never invented weather, and the tests use recorded responses.
+- **Where to start:** a new ADR, because every external service needs one ([roadmap.md](roadmap.md#principles)). It must name the provider among the third parties of the privacy terms ([D3](#privacy-and-legal-terms-d3)), and say that Open-Meteo's free API blocks commercial use of Loot Explorer until the source changes: a paid plan, a self-hosted Open-Meteo server (AGPLv3) or another provider.
+
 ### Keep the assistant's conversation across pages
 
 - **Why:** the chat keeps the conversation in its state. Since 2026-09-28 a cited item opens over the chat and keeps it, but the capture screen, Settings and a reload still start an empty chat, which the Stage 5 local check of 2026-09-27 ran into.
