@@ -56,16 +56,17 @@ Every stage was done by 2026-09-28, and no stage is planned after Stage 7. The c
 
 ## ADRs
 
+The numbers are sequential, and a withdrawn ADR leaves a gap.
+
 - [ADR-0001](adr/0001-monorepo-layout.md): monorepo with `frontend/` and `backend/`
 - [ADR-0002](adr/0002-recognition-on-backend.md): recognition runs on the backend with a server-owned OpenRouter key
 - [ADR-0003](adr/0003-single-recognition-model.md): a single recognition model, chosen by evaluation
-- [ADR-0004](adr/0004-agents-md.md): `AGENTS.md` is the single source of agent instructions (superseded by ADR-0010)
+- [ADR-0004](adr/0004-agents-md.md): agent instructions live in `AGENTS.md` files, as many as the code needs
 - [ADR-0005](adr/0005-langchain-without-langgraph.md): LangChain for search and the assistant, with LangGraph only inside LangChain
 - [ADR-0006](adr/0006-token-accounts.md): accounts are anonymous tokens with no personal data
 - [ADR-0007](adr/0007-postgres-pgvector.md): Postgres with pgvector for the catalog and search, reachable only from the backend
 - [ADR-0008](adr/0008-server-catalog.md): the server holds the catalog and its photos
 - [ADR-0009](adr/0009-open-meteo-weather.md): Open-Meteo for weather (retired on 2026-09-27, before any use)
-- [ADR-0010](adr/0010-agents-md-files.md): agent instructions live in `AGENTS.md` files, as many as the code needs
 - [ADR-0011](adr/0011-gemini-flash-lite-recognition.md): `google/gemini-3.5-flash-lite` stays the recognition model, chosen by the Stage 2 eval
 - [ADR-0012](adr/0012-own-catalog-search-and-embeddings.md): the catalog search query and the embeddings client are our own code
 - [ADR-0013](adr/0013-render-and-supabase.md): Render runs the app and Supabase holds the data in the cloud, behind a photo store interface; local development keeps its Docker database
