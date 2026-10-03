@@ -608,7 +608,7 @@ After the run, `item_ids` keeps only the IDs that the trace holds, which a tool 
   - the catalog search, because `PGVectorStore` searches a table of its own shape, and the items and their embeddings live in the catalog's tables. From Stage 5, `list_catalog` filters on the items' columns too ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)).
   - the embeddings client, because `OpenAIEmbeddings` drops the usage and cost that OpenRouter reports, and the usage records need both (ADR-0012)
   - the chat model's SDK client, because the client that `ChatOpenRouter` builds itself retries server errors for up to an hour, and times out after 5 seconds
-- **No LangGraph:** application code never imports it, and a Ruff rule fails on any import of it. `create_agent` runs on LangGraph inside LangChain, which ADR-0005 allows.
+- **LangGraph:** `create_agent` runs on it inside LangChain, and a feature that needs a graph, an interrupt or a checkpointer may use it directly. Today nothing does (ADR-0005).
 
 ## Cloud deployment
 

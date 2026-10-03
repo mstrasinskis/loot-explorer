@@ -102,7 +102,7 @@ docker build -t loot-explorer-backend .      # the image for Render; development
   3. the items in `seed/items.json`, if the field is required
   4. `openapi.json`, and the frontend types from `npm run api:types`
 - **LangChain:** search and the assistant use it, with `ChatOpenRouter` as the chat model ([ADR-0005](../docs/adr/0005-langchain-for-search-and-the-assistant.md)).
-  - Never import `langgraph`. LangChain's agents run on it internally, and that is fine. Graphs, interrupts and checkpointers are out of scope. Ruff's `banned-api` rule, TID251, fails on any import of it.
+  - `langgraph` is part of LangChain, and a feature that needs a graph, an interrupt, a checkpointer or a store may import it. Today nothing does.
   - Build chat models with `build_chat_model()`, never with `ChatOpenRouter()` alone. The client it builds itself retries server errors for up to an hour, even with `max_retries=0`.
   - Recognition stays a direct `httpx` call.
   - Tracing is outside this ADR. LangSmith traces the assistant's runs when `LANGSMITH_API_KEY` is set, and nothing else ([ADR-0015](../docs/adr/0015-langsmith-tracing.md)). A tracer reaches a run only through `run_assistant()`'s `tracer`, from `build_tracing()`. The app never reads LangSmith's own environment variables, and `LANGSMITH_TRACING` stays unset, so that LangChain traces nothing on its own.
