@@ -909,7 +909,7 @@ On 2026-09-28 the prompt dropped the size and the volume estimate and asked only
 - **A container is one level deep:** the contents of a suitcase in the wardrobe are not the wardrobe's.
 - **Three filters:** `list_catalog` filters by category, color and container alone. A question by material, tag or size goes to `search_catalog`, which ranks by distance and may pad or cut the list. The color match is a substring, so `navy` is not `blue`, and `light blue` is.
 - **English:** the knowledge base is English, and the items are as the user or the recognition wrote them.
-- **Five checks, judged by rules:** their result depends on the model's mood on the day. They settle the chat model provisionally, not as an eval would.
+- **Seven checks, judged by rules:** their result depends on the model's mood on the day. They settle the chat model provisionally, not as an eval would.
 - **Cost per request:** a request is two to four model calls, each with the whole conversation and the tool results so far, so it costs more than a search did. The limits cap a request at 6 model calls and 10 tool calls.
 - **No age per item:** the catalog tools return an item's price, upkeep and how often it is used, but not its purchase date, and the prompt holds no date of today, so the assistant cannot tell an item's age or the cost per use that the item dialog shows. A question over the whole catalog, such as "what is my most expensive item?", reads at most the 50 items of `list_catalog`, by name.
 - **The conversation lives in the page:** the chat keeps it in its state and sends it whole with each message. An item opens over the chat and keeps it, but a reload, the capture screen and Settings start an empty chat.
