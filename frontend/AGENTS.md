@@ -23,7 +23,7 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 
 `VITE_API_BASE_URL` in `.env` points the app at a backend on another origin instead. See `.env.example`.
 
-The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci --include=dev && npm run build` on a pinned Node, and publishes `dist/` as a static site, with `VITE_API_BASE_URL` set in Render's dashboard and never in the repository (Stage 7). Every path is rewritten to `/index.html`, and the files are served before the rewrite. The site sends a `Content-Security-Policy` from `render.yaml`: scripts only from the site itself, styles from it and inline, images from it and data URLs, and connections only to it and the backend. A new source, such as a font or an image from another origin, needs a change there. Check such a change in a production build, because the dev server sends no policy.
+The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci --include=dev && npm run build` on a pinned Node, and publishes `dist/` as a static site, with `VITE_API_BASE_URL` set in Render's dashboard and never in the repository. Every path is rewritten to `/index.html`, and the files are served before the rewrite. The site sends a `Content-Security-Policy` from `render.yaml`: scripts only from the site itself, styles from it and inline, images from it and data URLs, and connections only to it and the backend. A new source, such as a font or an image from another origin, needs a change there. Check such a change in a production build, because the dev server sends no policy.
 
 ## Stack
 
@@ -61,7 +61,7 @@ The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci -
     - A successful delete leaves out the deleted item's own queries. Its dialog is still open, and their refetch would get 404.
   - The duplicate check is a billed model call, so it sets `staleTime: Infinity`. Only a catalog write or a retry asks again.
   - The full photos have keys of their own, outside `ITEM_QUERY_KEY`, so that saving an item's fields does not download its photo again. The save hook updates that cache after an upload.
-- `src/store.ts`: `useUserStore`, persisted as `user-storage` (v11). It holds the token and the currency rate, and no more: v11 dropped the item list's view mode and sort with the list. It has no `partialize`, so all state is persisted, `accountToken` included.
+- `src/store.ts`: `useUserStore`, persisted as `user-storage` (v11): the token and the currency rate, and no more. It has no `partialize`, so all state is persisted, `accountToken` included.
 - `src/item*.ts`, `src/daysBetweenUses.ts`: domain types, constants and the helpers that the forms parse their inputs with.
 - `src/features/capture/services/recognitionApi.ts`: `analyzeImage()`, which sends `POST /api/recognize` through `apiRequest()` and maps error codes to user-facing messages. The backend records the usage of each billed request, and Settings reads it from `GET /api/usage`.
 - `src/api/`: the backend API.
@@ -113,7 +113,7 @@ For anything not listed here, read the code rather than old notes.
 
 ## Tests
 
-- **Do not add or update Playwright specs unless the task asks for them.** Stage 1 added the recognition spec, Stage 3a the start screen spec and Stage 5 the assistant chat spec. The Stage 4 search spec left with the search bar on 2026-09-27. The move of the chat to the home page on 2026-09-28 changed the routes that the specs open, and added the item dialog test to the assistant spec.
+- **Do not add or update Playwright specs unless the task asks for them.**
 - **Writing specs:**
   - Interact through visible controls and `data-test-id`. Playwright's `testIdAttribute` is set to `data-test-id`.
   - Reuse the helpers in `tests/utils/`.
