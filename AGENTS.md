@@ -19,7 +19,7 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
 | Document | Purpose |
 |----------|---------|
 | [docs/roadmap.md](docs/roadmap.md) | Stages, status, open decisions |
-| [docs/architecture.md](docs/architecture.md) | How the system works: components, request flows, search and RAG, the assistant and its tools, error scenarios, known limits |
+| [docs/architecture.md](docs/architecture.md) | How the system works, with the diagrams: components and modules, the API, request flows, search and RAG, the assistant and its tools, the cloud deployment, error scenarios, evaluation, known limits |
 | [docs/adr/](docs/adr/) | Accepted decisions. They override older notes. |
 | [docs/backlog.md](docs/backlog.md) | The open work: the gates of going live, the provisional decisions, and unscheduled features such as edit conflicts between devices |
 | [docs/demo.md](docs/demo.md) | The demo script: the setup from a fresh clone, then the demonstration, step by step |

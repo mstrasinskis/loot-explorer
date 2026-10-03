@@ -3,7 +3,7 @@
 | Path | Contents | Update when |
 |------|----------|-------------|
 | [roadmap.md](roadmap.md) | Stages, their status and dependencies, open decisions | A stage starts or finishes, or a decision is made |
-| [architecture.md](architecture.md) | How the system works: components, request flows, the search and RAG pipeline, error scenarios, the eval and known limits | A change alters a component, a flow, the pipeline or how an error reaches the user |
+| [architecture.md](architecture.md) | How the system works, with the diagrams: components and modules, the API, request flows, the search and RAG pipeline, the assistant, the cloud deployment, error scenarios, the evals and known limits | A change alters a component, a flow, the pipeline, the deployment or how an error reaches the user |
 | [adr/](adr/) | Architecture Decision Records | A decision with lasting consequences is made |
 | [backlog.md](backlog.md) | The open work: the gates of going live, the provisional decisions with what each one blocks, and the deferred features and operations | Work is deferred, a decision is taken provisionally, a gap is accepted, or an entry is done |
 | [demo.md](demo.md) | The demo script: from a fresh clone to the demonstration, with the expected outcome and the cost of each step | The setup or the user journey changes |

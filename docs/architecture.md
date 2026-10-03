@@ -1,71 +1,318 @@
 # Architecture
 
-This document describes how Loot Explorer works as of Stage 7, which prepared the cloud deployment: its components, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the error scenarios, the evaluation and the known limits. It is also the overview that the course review needs. [demo.md](demo.md) shows the system from the outside, step by step, and [deployment.md](deployment.md) runs it in the cloud.
+This document describes how Loot Explorer works, with the diagrams: its components and their modules, the API, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the cloud deployment, the error scenarios, the evaluation and the known limits. The root [README.md](../README.md) is the short account, for a reviewer. [demo.md](demo.md) shows the system from the outside, step by step, and [deployment.md](deployment.md) runs it in the cloud.
 
 The [ADRs](adr/) record why the system is built this way. [frontend/AGENTS.md](../frontend/AGENTS.md) and [backend/AGENTS.md](../backend/AGENTS.md) map the code file by file.
 
 ## Components
 
-```text
-Browser: the React app in frontend/
-   │  our API only, with the account token and the client header
-   ▼
-FastAPI app in backend/ ──► OpenRouter ──► the recognition, chat and embedding models
-   │
-   ├──► Postgres with pgvector: in Docker, or Supabase's in the cloud
-   ├──► the photo store: files in PHOTO_DIR, or a Supabase Storage bucket in the cloud
-   └──► LangSmith: the assistant's traces, only with a key, on the author's machine
+```mermaid
+flowchart LR
+    user(["The user"]) --> spa
+    subgraph browser["Browser"]
+        spa["React SPA<br/>frontend/"]
+    end
+    subgraph backend["Backend, the only place with keys"]
+        api["FastAPI app<br/>backend/"]
+    end
+    spa -- "our API only<br/>Bearer token + client header" --> api
+    api -- "recognition, chat, embeddings" --> openrouter["OpenRouter"]
+    openrouter --> models["google/gemini-3.5-flash-lite<br/>openai/gpt-5.6-luna<br/>voyageai/voyage-4-lite"]
+    api --> db[("Postgres + pgvector")]
+    api --> photos[("Photo store<br/>files, or a Supabase bucket")]
+    api -. "the assistant's traces,<br/>only with a key, never in the cloud" .-> langsmith["LangSmith"]
 ```
 
-| Component | Role |
-|-----------|------|
-| **Frontend** | A React SPA. It prepares photos, and shows the assistant chat as its home page, the items in a dialog over the chat, the capture review and the settings. There is no list of the whole catalog: the user reaches an item through an answer's cards. TanStack Query caches the catalog in memory, the chat lives in its page's memory, and `localStorage` keeps only the token and the settings. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. |
-| **Backend** | A FastAPI app. It authenticates each request, stores the catalog and its photos, runs the assistant's agent, makes every model call, and records what each call billed. It binds to `127.0.0.1` on the author's machine. In the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). |
-| **Database** | Postgres with pgvector: version 18, in Docker, on the author's machine, and Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). Every table has row-level security with no policy: the backend owns the tables and bypasses it, while Supabase's Data API would show its own roles no row ([ADR-0013](adr/0013-render-and-supabase.md)). |
-| **Photo store** | One photo per item: the crop that the review confirmed, or a photo that replaced it. `PhotoStore` keeps them as files in `PHOTO_DIR` on the author's machine, and as objects in a private Supabase Storage bucket in the cloud ([ADR-0013](adr/0013-render-and-supabase.md)). The original photos are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
-| **OpenRouter** | The only AI provider. Its key lives only in the backend's environment, and the browser never contacts it ([ADR-0002](adr/0002-recognition-on-backend.md)). |
-| **LangSmith** | The tracing service of the assistant's runs, when `LANGSMITH_API_KEY` is set, which the cloud never does. A trace holds the conversation, each model and tool call and the reply, never a key, a token or an account ID ([ADR-0015](adr/0015-langsmith-tracing.md)). |
+| Part | What it is | What it holds |
+|------|-----------|---------------|
+| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, the items in a dialog over the chat, the capture review and the settings, and no list of the whole catalog. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog only in an in-memory query cache, the conversation only in the chat page's state. |
+| **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the assistant's agent, makes every model call and records what each call billed. It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no session, no conversation, no copy of the catalog. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model and the embeddings client. |
+| **Database** | Postgres with pgvector: the accounts, the items with their thumbnails, the item embeddings, the knowledge chunks and the usage records. Postgres 18 in Docker on the author's machine, Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). Every table has row-level security with no policy: the backend owns the tables and bypasses it, and Supabase's own API roles see no row ([ADR-0013](adr/0013-render-and-supabase.md)). | The source of truth |
+| **Photo store** | `PhotoStore`, one interface with two stores, chosen by `PHOTO_STORE`: files in `PHOTO_DIR` on the author's machine, a private Supabase Storage bucket in the cloud ([ADR-0013](adr/0013-render-and-supabase.md)). | One photo per item, the crop that the review confirmed, or a photo that replaced it. The originals are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
+| **AI providers** | OpenRouter, the only provider, with one model per purpose. Its key lives only in the backend's environment, and the browser never contacts it ([ADR-0002](adr/0002-recognition-on-backend.md)). LangSmith receives the assistant's traces only when `LANGSMITH_API_KEY` is set, which the cloud never does: a trace holds the conversation, each model and tool call and the reply, never a key, a token or an account ID ([ADR-0015](adr/0015-langsmith-tracing.md)). | Nothing of ours. Every call has a deadline, nothing retries, and every billed call writes a usage record. |
 
 ### Models
 
-| Purpose | Model | Client |
-|---------|-------|--------|
-| Recognition | `google/gemini-3.5-flash-lite` ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)) | a direct `httpx` call |
-| Chat | `openai/gpt-5.6-luna`, provisional ([D6](backlog.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an OpenRouter SDK client of our own, built once at startup. The assistant's agent runs on it. |
-| Embeddings | `voyageai/voyage-4-lite`, with 1,024 dimensions, provisional ([D4](backlog.md#provisional-embedding-model-d4)) | `OpenRouterEmbeddings`, our own LangChain `Embeddings` class over `httpx` |
+| Purpose | Model | Chosen by | Client |
+|---------|-------|-----------|--------|
+| Recognition | `google/gemini-3.5-flash-lite` | the recognition eval of Stage 2 ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)) | a direct `httpx` call with a strict JSON schema |
+| Chat | `openai/gpt-5.6-luna`, provisional | the assistant checks of Stage 5, against two Gemini models, at a tenth of their cost ([D6](backlog.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an OpenRouter SDK client of our own that retries nothing, built once at startup. The assistant's agent runs on it. |
+| Embeddings | `voyageai/voyage-4-lite`, 1,024 dimensions, provisional | without an evaluation ([D4](backlog.md#provisional-embedding-model-d4)) | `OpenRouterEmbeddings`, our own LangChain `Embeddings` class over `httpx`, because the stock one drops the cost that OpenRouter reports ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)) |
 
 - Each purpose has one model, set in the backend's settings. No request and no screen chooses one ([ADR-0003](adr/0003-single-recognition-model.md)), and the app refuses to start with a model that its model catalog does not list.
-- The three clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for recognition by default, 15 for an embedding request and 30 for a model call of the assistant, whose whole run has 90.
+- The three clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for recognition by default, 15 for an embedding request and 30 for a model call of the assistant, whose whole run has 90. Every billed call, failed ones included, writes a usage record that Settings sums up.
+
+```mermaid
+flowchart LR
+    subgraph ops["What calls a model"]
+        rec["POST /api/recognize"]
+        dup["POST /api/items/duplicates"]
+        save["PUT /api/items/{id}<br/>a background task after the save"]
+        tools["The assistant's tools<br/>search_catalog, search_knowledge_base"]
+        chat["The assistant's agent<br/>up to 6 model calls per request"]
+        cmd["Commands: seed, backfill,<br/>knowledge ingest"]
+    end
+    rec -- "a direct httpx call,<br/>strict JSON schema" --> m1["google/gemini-3.5-flash-lite<br/>recognition"]
+    dup & save & tools & cmd -- "OpenRouterEmbeddings,<br/>our own client" --> m2["voyageai/voyage-4-lite<br/>embeddings, 1,024 dimensions"]
+    chat -- "ChatOpenRouter<br/>on our own SDK client" --> m3["openai/gpt-5.6-luna<br/>chat"]
+    m1 & m2 & m3 --> openrouter(["OpenRouter<br/>one key, on the backend only"])
+    openrouter --> usage[("usage_records<br/>one row per billed call:<br/>kind, model, tokens, cost")]
+```
 
 ### Data
 
-| Table | Holds |
-|-------|-------|
-| `accounts` | the SHA-256 hash of each account's token, never the token itself |
-| `items` | the catalog, one row per item, with its thumbnail |
-| `item_embeddings` | one vector per item, with the model, the template version and the hash of the embedded text |
-| `knowledge_chunks` | the knowledge base's chunks, shared by all accounts |
-| `usage_records` | one row per model call that the provider billed, with its kind (`recognition`, `embedding` or `chat`), its tokens and its cost |
+The browser keeps no catalog data. The server holds the catalog and the photos, the repository holds the knowledge library and the seed, and the secrets live only in the backend's environment.
 
-`items`, `item_embeddings` and `usage_records` hold the account's ID, and every query on them filters by it. Their foreign keys cascade, so deleting an account deletes its rows in all three, and the backend then deletes its photos ([Account deletion](#account-deletion)).
+```mermaid
+flowchart TB
+    subgraph browser["Browser"]
+        ls["localStorage, the Zustand store<br/>the account token and the settings"]
+        mem["Memory only<br/>the TanStack Query cache of the catalog,<br/>the chat's conversation"]
+    end
+    subgraph server["Backend process"]
+        env["Environment, backend/.env locally<br/>OpenRouter key, database password, Supabase secret key,<br/>sign-up password, LangSmith key"]
+        appstate["app.state<br/>engine, HTTP client, photo store,<br/>chat model, embeddings client"]
+    end
+    subgraph db["Postgres + pgvector: Docker locally, Supabase in the cloud"]
+        accounts["accounts<br/>the SHA-256 of each token"]
+        items["items<br/>the fields and the 256 px JPEG thumbnail"]
+        emb["item_embeddings<br/>vector, model, template version, text hash"]
+        chunks["knowledge_chunks<br/>shared by all accounts"]
+        usage["usage_records<br/>one per billed call"]
+    end
+    subgraph photos["Photo store: PHOTO_DIR locally, a Supabase bucket in the cloud"]
+        crop["one file or object per item, under the account's ID:<br/>the confirmed crop, originals are not kept"]
+    end
+    subgraph repo["Repository"]
+        lib["backend/knowledge/*.md<br/>the knowledge library"]
+        seed["backend/seed/<br/>56 synthetic items and photos"]
+        evals["backend/evals/*/results/<br/>the committed eval results"]
+        openapi["backend/openapi.json<br/>the API contract"]
+    end
+    lib -- "python -m app.knowledge.ingest" --> chunks
+    seed -- "python -m app.seed" --> items
+    %% The invisible links only order the layers from top to bottom.
+    ls ~~~ env
+    mem ~~~ appstate
+    env ~~~ lib
+    appstate ~~~ evals
+    appstate ~~~ openapi
+    evals ~~~ accounts
+    openapi ~~~ usage
+    evals ~~~ emb
+    chunks ~~~ crop
+```
+
+Five tables hold the app's data. A sixth, `alembic_version`, is Alembic's own, and holds the migration that the database is at. All six have row-level security with no policy.
+
+| Table | What it holds | Written by | Read by |
+|-------|---------------|------------|---------|
+| `accounts` | One row per catalog: its ID, the SHA-256 of its token and when it was created. No name, no email, and never the token itself. | `POST /api/accounts` and the seed command. `DELETE /api/accounts/me` deletes the row, and the cascade takes everything the account owns. | Every request with a token, by the token's hash, and `GET /api/accounts/me`, for the creation time and the item count |
+| `items` | One row per item, containers included: the fields of the API's `Item`, the 256 px JPEG thumbnail, and the name and type of the photo in the photo store. The key is the account and the ID that the client made. `stored_in` names the container by its ID, as text without a foreign key, or is empty. | `PUT /api/items/{id}`, which creates or replaces the item, and the seed. `PUT /api/items/{id}/photo` sets the thumbnail and the photo. `DELETE /api/items/{id}` deletes the row with its photo, and empties the `stored_in` of the items it held. | The item API, and the assistant's `search_catalog`, `list_catalog` and `summarize_catalog` |
+| `item_embeddings` | At most one row per item: the 1,024-dimension vector, and what it was made from: the model, the template version and the SHA-256 of the embedded text. Its foreign key includes the account, so an entry never points into another account. | The save's background task, the backfill and the seed, each after comparing the text hashes under a row lock. A save deletes the entry when it is stale, and an item's deletion takes its entry with it. | `search_catalog`, which ranks by cosine distance, and the duplicate check, which compares by cosine similarity |
+| `knowledge_chunks` | The knowledge base, shared by every account: one row per chunk of the library, with its text, its vector, its `tsvector` for the full-text side, and where it comes from: the document's path, its title, its section path and the chunker's version. The layout is the one that langchain-postgres's `PGVectorStore` reads and writes. | Only `python -m app.knowledge.ingest`, run by hand locally and by each cloud deploy. It adds the chunks that the table lacks, and deletes the ones that no document produces any more. | The assistant's `search_knowledge_base`, through the store's hybrid search |
+| `usage_records` | One row per request that the provider billed, failed ones included: its kind, `recognition`, `embedding` or `chat`, the model, the tokens, the cost in cents, and the error code of a failed request | Recognition, the duplicate check, the embedding after a save, the assistant, one row per model call and per embedding of its tools, and the backfill and the seed. The ingest writes none, because the library belongs to no account. Only an account's deletion deletes them. | `GET /api/usage`, whose totals Settings shows |
+
+`items`, `item_embeddings` and `usage_records` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all three, and the backend then deletes its photos ([Account deletion](#account-deletion)).
+
+```mermaid
+erDiagram
+    accounts ||--o{ items : owns
+    accounts ||--o{ usage_records : "is billed for"
+    items ||--o| item_embeddings : "is embedded as"
+    items }o--o| items : "stored_in, the container"
+
+    accounts {
+        uuid id PK
+        bytea token_hash UK "SHA-256, never the token"
+        timestamptz created_at
+    }
+    items {
+        uuid account_id PK "FK to accounts, cascade"
+        uuid id PK "made by the client"
+        text name
+        text description
+        text tags "array"
+        text color
+        text material
+        text category
+        bigint purchase_date "Unix ms, -1 for unknown"
+        double purchase_price
+        double annual_upkeep
+        double days_between_uses "0 for never used"
+        text stored_in "the container's item ID, or empty"
+        boolean is_container
+        double weight
+        jsonb dimensions_cm
+        bytea thumbnail "256 px JPEG"
+        text photo_file "the name in the photo store"
+        text photo_type
+        bigint creation_time
+        bigint last_edited_time
+    }
+    item_embeddings {
+        uuid account_id PK "FK to items, cascade"
+        uuid item_id PK
+        vector embedding "1,024 dimensions"
+        text model
+        int template_version
+        bytea text_hash "SHA-256 of the embedded text"
+        timestamptz created_at
+    }
+    knowledge_chunks {
+        uuid id PK "UUIDv5 of model, chunker, path, content"
+        text content
+        vector embedding
+        tsvector content_tsv
+        text document_path
+        text title
+        text section_path
+        text chunker_version
+    }
+    usage_records {
+        bigint id PK
+        uuid account_id FK "cascade"
+        timestamptz created_at
+        text kind "recognition, embedding or chat"
+        text model
+        int prompt_tokens
+        int completion_tokens
+        int total_tokens
+        double cost_cents
+        text error_code "set when the billed request failed"
+    }
+```
 
 ### Code
 
+`backend/app/` is one package per feature, each with its router, its schemas and its service, over a shared HTTP layer and a shared infrastructure. [backend/AGENTS.md](../backend/AGENTS.md) maps it file by file.
+
+```mermaid
+flowchart TB
+    subgraph http["HTTP layer"]
+        main["main.py<br/>create_app(): CORS, error handlers,<br/>request log, lifespan"]
+        deps["dependencies.py<br/>client header, Bearer token,<br/>usage recorder"]
+    end
+    subgraph features["Feature packages, one router each"]
+        accounts["accounts/<br/>tokens, sign-up password, deletion"]
+        recognition["recognition/<br/>prompt, JSON schema, validation"]
+        catalog["catalog/<br/>items, validation, PhotoStore"]
+        search["search/<br/>embedding template and index,<br/>catalog search, duplicates, backfill"]
+        knowledge["knowledge/<br/>chunking, PGVectorStore,<br/>ingest, search"]
+        assistant["assistant/<br/>tools, prompt, agent,<br/>grounding check"]
+        usage["usage/<br/>records and totals"]
+    end
+    subgraph infra["Infrastructure"]
+        llm["llm/<br/>model catalog, chat model,<br/>embeddings client, LangSmith tracing"]
+        db["db.py + models.py<br/>SQLAlchemy async, Alembic migrations"]
+    end
+    main --> deps --> features
+    catalog -- "background task after a save" --> search
+    assistant --> search
+    assistant --> knowledge
+    recognition -- "a direct httpx call" --> openrouter(["OpenRouter"])
+    search --> llm
+    knowledge --> llm
+    assistant --> llm
+    llm --> openrouter
+    accounts & catalog & search & knowledge & assistant & usage --> db
+```
+
 | Package | Responsibility |
 |---------|----------------|
-| `app/accounts/` | the token accounts and their deletion |
-| `app/catalog/` | the item API, its validation and the photo store |
-| `app/recognition/` | the recognition prompt, schema, call and validation |
-| `app/usage/` | the usage records and `GET /api/usage` |
-| `app/llm/` | the model catalog, the chat and embedding clients, and what every OpenRouter call shares |
-| `app/search/` | the item embeddings, the catalog search and the duplicate check |
-| `app/knowledge/` | the chunking, the store, the ingestion and the knowledge-base search |
-| `app/assistant/` | the assistant: its tools, its prompt, its agent and `POST /api/assistant/messages` |
-| `evals/` | the recognition eval of Stage 2, the search eval of Stage 4 and the assistant checks of Stage 5 |
+| `accounts/` | the token accounts: creation, with the sign-up password when one is set, the token check, and the deletion of an account with everything it owns |
+| `recognition/` | the recognition prompt, the strict JSON schema the model must fill, the call, and the validation that repairs or drops what comes back |
+| `catalog/` | the item API, the item rules, the thumbnails and `PhotoStore` with its two stores |
+| `search/` | the text an item is embedded from, the embedding entries and their freshness, the catalog search, the duplicate check and the backfill command |
+| `knowledge/` | the knowledge base: chunking, the `PGVectorStore` over `knowledge_chunks`, the ingest command and the hybrid search |
+| `assistant/` | the LangChain agent: its four tools, its system prompt, the call limits, the grounding check and `POST /api/assistant/messages` |
+| `usage/` | one record per billed model call, and the totals of `GET /api/usage` |
+| `llm/` | what every OpenRouter call shares, the model catalog, the chat model, our own embeddings client and the LangSmith tracing |
+| `evals/` | the recognition eval, the search eval and the assistant checks, with their committed results |
 
-On the frontend, each feature in `src/features/` has a public `index.ts`, the catalog goes through the query hooks in `src/itemQueries.ts`, and every request goes through `src/api/client.ts`: `apiRequest()` for JSON, and `apiRequestBlob()` for a photo. The API types are generated from `backend/openapi.json`, the API contract.
+`frontend/src/` is a set of features behind public `index.ts` files, over one data layer. Every request goes through `api/client.ts`, `apiRequest()` for JSON and `apiRequestBlob()` for a photo, and the catalog only through the query hooks in `itemQueries.ts`. The API types are generated from `backend/openapi.json`, the API contract. [frontend/AGENTS.md](../frontend/AGENTS.md) has the details.
+
+```mermaid
+flowchart TB
+    gate["AccountGate<br/>the start screen while no token is stored"]
+    subgraph routes["Routes, React Router 7"]
+        home["/ — the assistant chat"]
+        item["/item/:id — the item dialog,<br/>a child route over the chat"]
+        capture["/capture — photo, recognition, review"]
+        settings["/settings"]
+    end
+    subgraph features["src/features/*, each behind its index.ts"]
+        account["account/<br/>start screen, token, sign-up password"]
+        assistantF["assistant/<br/>AssistantChat, AssistantMessage"]
+        captureF["capture/<br/>CaptureButton, CapturePreview"]
+        inventory["inventory/<br/>ItemDialog, ItemDetail, ItemEditDialog"]
+        settingsF["settings/<br/>account, AI statistics"]
+    end
+    subgraph data["Data layer"]
+        queries["itemQueries.ts<br/>TanStack Query hooks, in-memory cache"]
+        store["itemStore.ts<br/>every catalog read and write"]
+        client["api/client.ts<br/>apiRequest(), apiRequestBlob():<br/>adds the token and X-Requested-With"]
+        zustand["store.ts, Zustand<br/>the token, persisted in localStorage"]
+        types["api/schema.gen.ts<br/>generated from backend/openapi.json"]
+    end
+    gate --> routes
+    gate --> account
+    home --> assistantF
+    item --> inventory
+    capture --> captureF
+    settings --> settingsF
+    assistantF & captureF & inventory & settingsF --> queries --> store --> client
+    account --> client
+    client --> zustand
+    client -.-> types
+    client --> backend(["Backend API"])
+```
+
+### API
+
+The contract is [backend/openapi.json](../backend/openapi.json), and the frontend's types are generated from it. Every route but the first two needs the account's token.
+
+| Method | Path | What it does |
+|--------|------|--------------|
+| `GET` | `/api/health` | the health check, with no header and no token |
+| `POST` | `/api/accounts` | creates an account and returns its token once. With `SIGNUP_PASSWORD` set, the body must carry that password. |
+| `GET` | `/api/accounts/me` | checks a token, and returns the account's creation time and item count |
+| `DELETE` | `/api/accounts/me` | deletes the account, its items, their embeddings, its usage records and its photos |
+| `GET` | `/api/items` | the account's items, each with its thumbnail |
+| `GET`, `PUT`, `DELETE` | `/api/items/{id}` | one item: read, upsert with validation, delete with its photo |
+| `GET`, `PUT` | `/api/items/{id}/photo` | the item's photo: read it, or replace it and its thumbnail |
+| `POST` | `/api/recognize` | the items in a photo, from the recognition model |
+| `POST` | `/api/items/duplicates` | which stored items the pending ones may be, by embedding similarity |
+| `POST` | `/api/assistant/messages` | one turn of the assistant over the conversation so far |
+| `GET` | `/api/usage` | what the account's model calls cost: the billed requests, their tokens and their cents, with the times of the first and the last |
 
 ## Request flows
+
+### The user's journey
+
+There is no page that lists the whole catalog: the user reaches an item through an answer's cards, or by its URL. [demo.md](demo.md) walks through it step by step.
+
+```mermaid
+flowchart TD
+    open(["Open the app"]) --> gate{"A token in localStorage?"}
+    gate -- no --> start["Start screen"]
+    start -- "Create a new catalog" --> create["POST /api/accounts<br/>with the sign-up password in the cloud"]
+    create --> shown["The token is shown once,<br/>then stored in localStorage"]
+    start -- "Enter an existing token" --> check["GET /api/accounts/me<br/>with the typed token"]
+    shown --> home
+    check --> home
+    gate -- yes --> home["Home: the assistant chat"]
+    home -- "the + button" --> capture["Capture: the camera or a file"]
+    capture --> recognize["Recognition: the model lists<br/>the items in the photo"]
+    recognize --> review["Review: one card per item with its crop,<br/>duplicate warnings, edit, ignore or accept"]
+    review -- save --> home
+    home -- "ask a question" --> answer["Answer: reply, item cards,<br/>sources, tool calls"]
+    answer -- "an item card" --> item["Item dialog over the chat:<br/>photo, fields, age, cost per use,<br/>arrows through the answer's items"]
+    item -- "Edit / Delete" --> item
+    item -- close --> home
+    home -- "Settings" --> settings["Settings: usage statistics,<br/>sign out, delete the catalog"]
+    settings -- "sign out or delete" --> start
+```
 
 ### Every request
 
@@ -76,13 +323,55 @@ On the frontend, each feature in `src/features/` has a public `index.ts`, the ca
 - Every query filters by the request's account. The foreign key of an embedding entry includes the account, so an entry cannot point into another account.
 - Each request gets an ID and one JSON log line, with its method, path, status, latency and what the route adds. The response carries the ID in `X-Request-ID`, unless an unhandled error ends the request. No log line holds a token, an account ID, a query, a message, a photo, model output or an item field, other than the item IDs in request paths and the IDs that the assistant's grounding check dropped. A filter also redacts tokens from every log line, as a second line of defense. A trace of the assistant, when LangSmith tracing is on, does hold the conversation and the tool results, under the request's ID, but no token and no account ID ([Assistant](#assistant)).
 
+```mermaid
+flowchart LR
+    req["A request"] --> hdr{"X-Requested-With:<br/>loot-explorer?"}
+    hdr -- no --> f403["403 forbidden"]
+    hdr -- yes --> tok{"Authorization:<br/>Bearer loot_… known?"}
+    tok -- "missing or unknown" --> f401["401 unauthorized"]
+    tok -- "its SHA-256 is in accounts" --> commit["The lookup commits, so no transaction<br/>is open while a model thinks"]
+    commit --> route["The route: every query<br/>filtered by the account"]
+```
+
 ### Capture and save
 
-1. The frontend resizes the photo to at most 1,024 pixels, and re-encodes it through a canvas, which drops its EXIF data. It sends the result to `POST /api/recognize`.
-2. The backend checks the upload's size, and its type by its magic bytes. It sends the photo to the recognition model with the prompt and a strict JSON schema, then validates and normalizes the output and drops invalid items. It records the usage, and returns the items with their tokens and cost.
-3. The review crops each item from the original photo by its box. It sends the pending items to `POST /api/items/duplicates`, and warns about the stored items that each one may be ([Duplicate check](#duplicate-check)). The user edits, ignores or accepts each item.
-4. Each accepted item is saved with `PUT /api/items/{id}`, then its crop with `PUT /api/items/{id}/photo`. The server validates the item, stores the crop in the photo store and makes a 256-pixel thumbnail.
-5. After the item commits, a background task embeds it ([Item embeddings](#item-embeddings)).
+The browser prepares the photo, the backend recognizes it, the review checks for duplicates ([Duplicate check](#duplicate-check)), and each accepted item is saved with its crop. The embedding of a saved item is made after its commit, in a background task, so a search never meets a vector of old text ([Item embeddings](#item-embeddings)).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant A as Backend
+    participant O as OpenRouter
+    participant D as Postgres
+    participant P as Photo store
+
+    B->>B: resize to 1,024 px and re-encode, which drops EXIF
+    B->>A: POST /api/recognize, the photo as multipart
+    A->>A: check the size, 8 MiB at most, and the type by its magic bytes
+    A->>O: recognition model: prompt + strict JSON schema
+    O-->>A: items with boxes, tokens and cost
+    A->>A: validate and normalize, drop invalid items
+    A->>D: usage record, kind recognition
+    A-->>B: items, usage
+    B->>B: crop each item from the photo by its box
+    B->>A: POST /api/items/duplicates, the pending items
+    A->>O: embed all pending items in one request
+    A->>D: cosine similarity against item_embeddings
+    A-->>B: up to 3 stored items per pending item at 0.85 or above
+    Note over B: the user edits, ignores or accepts each item
+    loop each accepted item
+        B->>A: PUT /api/items/{id}
+        A->>D: validate, upsert, delete a stale embedding, commit
+        A-->>B: the item
+        B->>A: PUT /api/items/{id}/photo, the crop
+        A->>P: store the photo under the account
+        A->>D: the 256 px thumbnail on the item's row, commit
+        A-->>B: the item with its thumbnail
+        A-)O: background task: embed the item's text
+        A->>D: lock the row, check the text hash, upsert item_embeddings
+    end
+```
 
 ### Search
 
@@ -98,7 +387,34 @@ In the eval run of 2026-09-25, a search took 0.26 seconds at the median and 0.33
 
 ### Assistant chat
 
-1. The chat sends the conversation, the user's and the assistant's turns as text, to `POST /api/assistant/messages`: the whole conversation, or its last 20 messages when it is longer. The server keeps nothing between requests.
+The server keeps nothing between requests: the browser sends the conversation, text only, each time. The agent is built per request, runs until the model calls the reply tool, and the grounding check keeps only what the tools returned.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant A as Backend
+    participant O as OpenRouter
+    participant D as Postgres
+    participant L as LangSmith
+
+    B->>A: POST /api/assistant/messages, the last 20 messages as text
+    A->>A: build the agent for the request: the chat model, the four tools bound to the account,<br/>the system prompt, the limits, the usage middleware, the structured reply
+    loop until the model calls the reply tool, at most 6 model calls and 10 tool calls
+        A->>O: chat model call with the conversation and the tool results so far
+        O-->>A: tool calls, or the AssistantReply call
+        opt search_catalog or search_knowledge_base
+            A->>O: one embedding request
+        end
+        A->>D: the tool's query, in a session of its own, committed before it returns
+    end
+    A->>A: grounding check: keep only the IDs that a tool returned in this request
+    A->>D: one usage record per billed call, kinds chat and embedding
+    A-->>B: reply, clarifying question, cited items, sources, tool calls, usage
+    A-)L: the run's trace, only with LANGSMITH_API_KEY, never in the cloud
+```
+
+1. The chat sends the conversation, the user's and the assistant's turns as text, to `POST /api/assistant/messages`: the whole conversation, or its last 20 messages when it is longer.
 2. The backend checks the header and the token, and needs the chat model, which the app built at startup. Without a key, it answers 503 `not_configured`.
 3. It builds the agent for the request: the model, the four tools bound to the account, the system prompt, the call limits, the usage middleware and the structured reply ([Assistant](#assistant)).
 4. The agent runs. Each model call returns tool calls or the reply. Each tool opens a session of its own and commits before it returns, so that no transaction is open while the model thinks, and records its call and what it returned in the request's trace.
@@ -156,6 +472,23 @@ Until 2026-09-27, a chat model first analyzed the query into names, category and
 - The check only warns. Embeddings compare descriptions, not photos, so two identical black T-shirts look like duplicates too. The user decides, and nothing is merged or blocked.
 
 ## Knowledge base (RAG)
+
+The assistant's `search_knowledge_base` tool answers care questions from a library of advice. The ingestion embeds the library into `knowledge_chunks`, and a question is embedded once and searched two ways, by vector and by full text.
+
+```mermaid
+flowchart TB
+    subgraph ingest["Ingestion: python -m app.knowledge.ingest, and each cloud deploy"]
+        docs["backend/knowledge/<br/>15 Markdown documents,<br/>title and tags in the front matter"] --> split["Split at the Markdown headers, keeping the header path,<br/>then into 1,500-character chunks with an overlap of 150"]
+        split --> chunk["A chunk: title + section + tags + text<br/>ID = UUIDv5 of the model, the chunker, the path and the content"]
+        chunk -- "embed only the chunks the table lacks,<br/>100 per request at most" --> kc[("knowledge_chunks<br/>vector + content_tsv")]
+    end
+    subgraph query["Query: the assistant's search_knowledge_base tool"]
+        qn["The question"] --> e2["Embed it"]
+        e2 --> hs["PGVectorStore hybrid search:<br/>vector top 20 + full text top 20,<br/>Reciprocal Rank Fusion, k = 60"]
+        hs --> top["The top 5 chunks, each with its ID,<br/>title, section and text, cited by the reply"]
+    end
+    kc --> hs
+```
 
 ### Library
 
@@ -232,6 +565,17 @@ The prompt also says that the reply cites the items it names and the chunks it d
 
 The prompt sets the assistant's scope loosely. A request about the user's items is in scope whatever its form, a poem about them included, and the model answers it from the tools, as it answers a question. A request that has nothing to do with the items or with looking after belongings, such as a haiku about the weather or a general-knowledge question, calls none of the four tools, and the reply says in one or two sentences what the assistant helps with. A request that could be about the items counts as one.
 
+```mermaid
+flowchart LR
+    q["The user's message"] --> prompt["System prompt, the router:<br/>the model picks the tool by intent"]
+    prompt -- "a specific item, a descriptive question,<br/>things similar to something" --> sc["search_catalog(query)<br/>the 10 nearest items by embedding<br/>one embedding call"]
+    prompt -- "show all, which, list, or a count<br/>by category, color or container" --> lc["list_catalog(categories, colors, container)<br/>an exact selection, at most 50<br/>no model call"]
+    prompt -- "care, cleaning, washing,<br/>storage, repair" --> kb["search_knowledge_base(question)<br/>the 5 nearest chunks, hybrid search<br/>one embedding call"]
+    prompt -- "totals, worth, upkeep,<br/>what do I never use" --> sum["summarize_catalog()<br/>counts, totals, never-used items<br/>no model call"]
+    prompt -- "nothing to do with the items<br/>or with looking after belongings" --> none["no tool: a short reply saying<br/>what the assistant helps with"]
+    sc & lc & kb & sum & none --> reply["AssistantReply, a tool call, never free text:<br/>reply, item_ids, chunk_ids, question"]
+```
+
 ### Tools
 
 The four tools are closures, built per request by `build_tools()` in `app/assistant/tools.py`, with the account, the app's session factory, the embeddings client, the knowledge-base store and the request's trace bound in. Each is a LangChain `@tool` whose docstring is the description that the model reads. Every tool only reads.
@@ -265,6 +609,100 @@ After the run, `item_ids` keeps only the IDs that the trace holds, which a tool 
   - the embeddings client, because `OpenAIEmbeddings` drops the usage and cost that OpenRouter reports, and the usage records need both (ADR-0012)
   - the chat model's SDK client, because the client that `ChatOpenRouter` builds itself retries server errors for up to an hour, and times out after 5 seconds
 - **No LangGraph:** application code never imports it, and a Ruff rule fails on any import of it. `create_agent` runs on LangGraph inside LangChain, which ADR-0005 allows.
+
+## Cloud deployment
+
+[render.yaml](../render.yaml) is the Blueprint of both Render services, and Supabase holds the database and the photos, as plain Postgres through its session pooler and as a private Storage bucket ([ADR-0013](adr/0013-render-and-supabase.md)). Local development and the cloud run the same code and the same migrations. They differ in what the backend is pointed at: another database URL, and another photo store, chosen by `PHOTO_STORE`. [deployment.md](deployment.md) is the runbook.
+
+| Part | Where | Cost |
+|------|-------|------|
+| Frontend | Render Static Site `loot-explorer`, built from `frontend/` and served with a strict Content Security Policy | Free |
+| Backend | Render Web Service `loot-explorer-api`, the image from `backend/Dockerfile`, in Frankfurt, on the smallest paid instance, `0.5c-512mb`, which never sleeps | The only paid part on Render |
+| Database | Supabase Postgres with pgvector, through the session pooler over TLS | Supabase's Free plan to begin with |
+| Photos | Supabase Storage, the private bucket `loot` | Included |
+| Models | OpenRouter, called only by the backend, on a key of the cloud's own with a credit limit | Per call |
+
+```mermaid
+flowchart TB
+    subgraph local["The author's machine"]
+        direction LR
+        vite["Vite dev server :5173<br/>proxies /api"] --> uvicorn["uvicorn :8000<br/>bound to 127.0.0.1"]
+        uvicorn --> pg[("Postgres 18 + pgvector<br/>Docker Compose")]
+        uvicorn --> dir[("PHOTO_DIR<br/>data/photos")]
+    end
+    subgraph cloud["The cloud"]
+        direction LR
+        site["Render Static Site<br/>loot-explorer<br/>dist/ with a strict CSP"] --> svc["Render Web Service<br/>loot-explorer-api<br/>the Docker image, Frankfurt"]
+        svc -- "session pooler, TLS" --> supa[("Supabase Postgres + pgvector<br/>row-level security on every table")]
+        svc -- "Storage REST, the secret key" --> bucket[("Supabase Storage<br/>private bucket loot")]
+    end
+    uvicorn --> openrouter(["OpenRouter"])
+    svc --> openrouter
+```
+
+A push deploys nothing by itself, unless it changes `render.yaml`: the author deploys each service by hand. Before the new backend takes traffic, `predeploy.sh` migrates the database and makes the knowledge base match the library in the image, and Render's health check must pass; a failure keeps the old version running.
+
+```mermaid
+flowchart LR
+    push["git push main"] --> deploy["Manual deploy in Render's dashboard<br/>autoDeployTrigger is off"]
+    deploy --> build["Build the image<br/>backend/Dockerfile"]
+    build --> pre["predeploy.sh<br/>1. alembic upgrade head<br/>2. python -m app.knowledge.ingest"]
+    pre -- ok --> health["Health check<br/>GET /api/health"]
+    health -- ok --> live["The new version takes traffic"]
+    pre -- fails --> old["The old version keeps running"]
+    deploy --> site["The static site:<br/>npm ci, npm run build, publish dist/<br/>with the CSP headers from render.yaml"]
+```
+
+What keeps the cloud safe with a token in `localStorage` and a paid key on the server:
+
+- **The secrets** live only in Render's environment, and the Blueprint names them without values. The image is `python:3.13-slim` pinned by digest, runs as a user of its own, and `.dockerignore` is an allowlist, so `.env`, the tests and the evals never enter a build.
+- **The sign-up password**, which Render generates, closes the sign-up ([ADR-0014](adr/0014-signup-password.md)).
+- **The site's Content Security Policy** lets only its own scripts run and lets the page connect only to itself and the backend ([Accounts and backups](#accounts-and-backups)).
+- **CORS** admits only the site's origin, and the client header keeps cross-site pages out ([Every request](#every-request)).
+- **Row-level security** on every table, so Supabase's own API roles see no row, and the bucket is private, reached only with the backend's secret key.
+
+### Scalability: what is configured, and what the architecture allows
+
+The two must not be confused, so here they are apart.
+
+**Configured today**, in [render.yaml](../render.yaml) and the [runbook](deployment.md):
+
+- **One backend instance**, `0.5c-512mb`, the smallest paid instance. One container, one uvicorn process, as `backend/Dockerfile` starts it. The Blueprint sets no instance count and no scaling rule: there is no second instance and **no autoscaling**. A deploy replaces the instance after the health check, and a long request on the old one may be cut.
+- **Supabase's smallest compute**, on the Free plan, whose session pooler allows about 15 connections. The backend's pool can use them all: SQLAlchemy's defaults, 5 pooled connections and 10 more of overflow.
+- **The static site** is built once per deploy and served by Render's CDN, with the hashed assets cached for a year. It needs no server of ours.
+- **Measured:** the container ran in about 115 MB at rest in the local check. An assistant request is two to four model calls, and most of its time is spent waiting for OpenRouter, not on the CPU.
+
+**What the architecture allows**, and nothing configures yet: the backend can scale horizontally, because no request depends on the instance that served the one before.
+
+- **Nothing per user lives in a process.** The token is looked up on every request, the browser sends the conversation with every message, the agent is built per request, the catalog is in Postgres and the photos are in the bucket. Any instance can serve any request, so instances need no sticky sessions and share no memory.
+- **The shared parts are already external.** The bucket is one store for every instance, where the directory store of local development would not be. The knowledge base is one table for every account, read-only at request time. The migrations and the ingestion run once per deploy, in the pre-deploy command, not once per instance.
+- **The provider is stateless too.** OpenRouter takes each call on its own, with a deadline and no retry, and the usage records, not a process, remember what was billed.
+
+So Render could run several instances behind its load balancer, by an instance count or a scaling rule in the Blueprint, without a change to the code. What would have to change first, in the order it would bite:
+
+1. **Database connections.** Each instance opens up to 15, and the pooler allows about 15 in all on the smallest compute. A second instance needs a larger Supabase compute, or a smaller pool per instance.
+2. **The embedding after a save** runs as a background task in the instance that took the save. An instance replaced in the middle of one leaves the item without an embedding until `python -m app.search.backfill` runs, which nothing schedules yet. With many instances, a queue or a scheduled backfill would take its place.
+3. **The vector search is an exact scan** per account, with no approximate index. That takes milliseconds for a few hundred items, which is the size of a personal catalog. A catalog of many thousands would need an HNSW index with pgvector's iterative scans, because the account filter applies after the index scan ([ADR-0007](adr/0007-postgres-pgvector.md)). The knowledge table, shared and small, is not the bottleneck.
+4. **Spending.** More instances serve more users, who spend the same key. The app has no limit per account: the daily limit is designed and waits in the [backlog](backlog.md#a-daily-limit-per-account), and the key's credit limit is the only cap.
+5. **Supabase's Free plan** pauses a project after a week without database activity and takes no backups. The Pro plan removes both limits, and a larger compute raises the connection cap.
+6. **Memory.** If the service's metrics near 512 MB, `plan: 1c-2g` in `render.yaml` moves it.
+
+```mermaid
+flowchart TB
+    subgraph today["Configured today, in render.yaml"]
+        one["loot-explorer-api<br/>one instance, 0.5c-512mb, one uvicorn process<br/>no second instance, no autoscaling"]
+    end
+    subgraph later["What the architecture allows, not configured"]
+        lb["Render's load balancer"] --> i1["instance 1"] & i2["instance 2"] & iN["instance N"]
+    end
+    subgraph shared["Shared by every instance, and the limits that bite first"]
+        db[("Supabase Postgres + pgvector<br/>through the session pooler:<br/>about 15 connections on the smallest compute")]
+        bucket[("Supabase Storage<br/>the photo bucket")]
+        openrouter(["OpenRouter<br/>one key: its credit limit is the only cap"])
+    end
+    one --> db & bucket & openrouter
+    i1 & i2 & iN --> db & bucket & openrouter
+```
 
 ## Error scenarios
 
