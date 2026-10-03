@@ -2,7 +2,7 @@
 
 **Status:** Accepted · 2026-09-25 · Updated 2026-10-03
 
-This ADR settles how the item embeddings are searched and written, a point that [ADR-0007](0007-postgres-pgvector.md) had left to `PGVectorStore`, and adds a third OpenRouter client to the two of [ADR-0005](0005-langchain-without-langgraph.md).
+This ADR settles how the item embeddings are searched and written, a point that [ADR-0007](0007-postgres-pgvector.md) had left to `PGVectorStore`, and adds a third OpenRouter client to the two of [ADR-0005](0005-langchain-for-search-and-the-assistant.md).
 
 ## Context
 
@@ -23,7 +23,7 @@ The embeddings also need a client. `langchain-openrouter` 0.2.9 has only a chat 
 
 ## Consequences
 
-- Search still uses LangChain ([ADR-0005](0005-langchain-without-langgraph.md)): the `Embeddings` interface, and `PGVectorStore` and the text splitters for the knowledge base. `ChatOpenRouter` serves the assistant.
+- Search still uses LangChain ([ADR-0005](0005-langchain-for-search-and-the-assistant.md)): the `Embeddings` interface, and `PGVectorStore` and the text splitters for the knowledge base. `ChatOpenRouter` serves the assistant.
 - The catalog search's SQL is ours to maintain. Its tests cover the ranking, the limit and the isolation between accounts.
 - An item's embedding is still written in its own transaction, after the item commits, because the embedding call goes to an external API.
 - The backend has three OpenRouter clients: recognition's `httpx` client, `ChatOpenRouter` and the embeddings client. All three read the same key.

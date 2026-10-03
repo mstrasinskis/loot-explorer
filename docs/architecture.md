@@ -603,7 +603,7 @@ After the run, `item_ids` keeps only the IDs that the trace holds, which a tool 
 
 ## LangChain and our own code
 
-- **LangChain:** `create_agent`, the tool-calling agent that the assistant runs on, with its limit middlewares and `ToolStrategy`; `ChatOpenRouter`, its chat model; the `Embeddings` interface; `PGVectorStore` with its hybrid search for the knowledge base; and the text splitters ([ADR-0005](adr/0005-langchain-without-langgraph.md)). With a LangSmith key, `LangChainTracer` sends the assistant's runs to LangSmith ([ADR-0015](adr/0015-langsmith-tracing.md)).
+- **LangChain:** `create_agent`, the tool-calling agent that the assistant runs on, with its limit middlewares and `ToolStrategy`; `ChatOpenRouter`, its chat model; the `Embeddings` interface; `PGVectorStore` with its hybrid search for the knowledge base; and the text splitters ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)). With a LangSmith key, `LangChainTracer` sends the assistant's runs to LangSmith ([ADR-0015](adr/0015-langsmith-tracing.md)).
 - **Our own code:**
   - the catalog search, because `PGVectorStore` searches a table of its own shape, and the items and their embeddings live in the catalog's tables. From Stage 5, `list_catalog` filters on the items' columns too ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)).
   - the embeddings client, because `OpenAIEmbeddings` drops the usage and cost that OpenRouter reports, and the usage records need both (ADR-0012)

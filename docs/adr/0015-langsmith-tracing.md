@@ -5,7 +5,7 @@
 ## Context
 
 - The assistant is a LangChain agent: a run is the user's question, the model's choice of a tool, the tool's call and result, and the answer, over several model calls ([architecture.md](../architecture.md#assistant)). The request log holds one line per request, with counts and an error code, and the response holds the tool calls with a one-line summary each. Neither shows what the model read and wrote at each step. Judging why a run picked a tool, or answered as it did, meant reasoning from the counts.
-- Tracing had no decision of its own: [ADR-0005](0005-langchain-without-langgraph.md) covers the framework, not observability, and every hosted tracing service needs an ADR, as any new external service does ([roadmap.md](../roadmap.md)).
+- Tracing had no decision of its own: [ADR-0005](0005-langchain-for-search-and-the-assistant.md) covers the framework, not observability, and every hosted tracing service needs an ADR, as any new external service does ([roadmap.md](../roadmap.md)).
 - The chat model is a provisional choice, and the answer-quality eval that would settle it is open ([backlog.md](../backlog.md#provisional-chat-model-d6)). Full traces of the assistant checks are the raw material of such an eval.
 - The alternatives:
   - **LangSmith,** LangChain's own tracing service. A callback handler in `langchain-core`, `LangChainTracer`, sends every run of the agent, model call and tool call, with its inputs and outputs, and the `langsmith` package is already installed, as a dependency of `langchain-core`. The free plan holds enough traces for one developer, for two weeks, and has a region in the EU.

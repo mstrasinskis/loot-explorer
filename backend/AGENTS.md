@@ -101,7 +101,7 @@ docker build -t loot-explorer-backend .      # the image for Render; development
   2. `ItemFields` in `app/catalog/schemas.py`, with the field's rules. The column must have the field's name, because `save_item()` maps the fields to the columns by name.
   3. the items in `seed/items.json`, if the field is required
   4. `openapi.json`, and the frontend types from `npm run api:types`
-- **LangChain:** search and the assistant use it, with `ChatOpenRouter` as the chat model ([ADR-0005](../docs/adr/0005-langchain-without-langgraph.md)).
+- **LangChain:** search and the assistant use it, with `ChatOpenRouter` as the chat model ([ADR-0005](../docs/adr/0005-langchain-for-search-and-the-assistant.md)).
   - Never import `langgraph`. LangChain's agents run on it internally, and that is fine. Graphs, interrupts and checkpointers are out of scope. Ruff's `banned-api` rule, TID251, fails on any import of it.
   - Build chat models with `build_chat_model()`, never with `ChatOpenRouter()` alone. The client it builds itself retries server errors for up to an hour, even with `max_retries=0`.
   - Recognition stays a direct `httpx` call.

@@ -4,7 +4,7 @@ Loot Explorer is a personal inventory. It recognizes belongings in photos, lets 
 
 Loot Explorer is also the author's course project.
 
-This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split into this roadmap, one plan per stage, the [ADRs](adr/) and the [backlog](backlog.md) on 2026-09-23. Stage numbers changed in the split. Recognition evaluation is now Stage 2, so the draft's Stages 2–5 are now Stages 3–6. The draft's LangGraph workflow became a LangChain agent ([ADR-0005](adr/0005-langchain-without-langgraph.md)). The plans left the repository on 2026-10-03, when every stage was done: `git show 80d35e9:docs/plans/` lists them, each with its stage's design, commit sequence and outcome. The PRD, the original product requirements that the ADRs superseded point by point, left with them: `git show 80d35e9:docs/prd.md`.
+This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split into this roadmap, one plan per stage, the [ADRs](adr/) and the [backlog](backlog.md) on 2026-09-23. Stage numbers changed in the split. Recognition evaluation is now Stage 2, so the draft's Stages 2–5 are now Stages 3–6. The draft's LangGraph workflow became a LangChain agent ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)). The plans left the repository on 2026-10-03, when every stage was done: `git show 80d35e9:docs/plans/` lists them, each with its stage's design, commit sequence and outcome. The PRD, the original product requirements that the ADRs superseded point by point, left with them: `git show 80d35e9:docs/prd.md`.
 
 ## Principles
 
@@ -13,7 +13,7 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 - **Only the backend touches the database.** The catalog lives in Postgres with pgvector. The browser talks only to our API, never to the database or to a provider's APIs, such as Supabase's ([ADR-0007](adr/0007-postgres-pgvector.md)).
 - **Accounts without personal data.** An account is a random token, like a Mullvad account number. The token never appears in a URL or a log ([ADR-0006](adr/0006-token-accounts.md)).
 - **One recognition model in production.** The backend configures it. Candidate models are compared only in the evaluation harness ([ADR-0003](adr/0003-single-recognition-model.md)).
-- **LangChain for search and the assistant.** Application code never imports LangGraph. LangChain's agents run on LangGraph internally, and that is acceptable. Recognition stays a direct OpenRouter call ([ADR-0005](adr/0005-langchain-without-langgraph.md)).
+- **LangChain for search and the assistant.** Application code never imports LangGraph. LangChain's agents run on LangGraph internally, and that is acceptable. Recognition stays a direct OpenRouter call ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)).
 - **The backend's OpenAPI schema is the API contract.** The frontend generates types from it and commits them.
 - **Parity before improvement.** Behavior that is being moved is ported first and changed afterwards, each in its own commit.
 - **Synthetic data only.** No personal inventory data or credentials go into the repository.
@@ -62,7 +62,7 @@ The numbers are sequential, and a withdrawn ADR leaves a gap.
 - [ADR-0002](adr/0002-recognition-on-backend.md): recognition runs on the backend with a server-owned OpenRouter key
 - [ADR-0003](adr/0003-single-recognition-model.md): a single recognition model, chosen by evaluation
 - [ADR-0004](adr/0004-agents-md.md): agent instructions live in `AGENTS.md` files, as many as the code needs
-- [ADR-0005](adr/0005-langchain-without-langgraph.md): LangChain for search and the assistant, with LangGraph only inside LangChain
+- [ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md): LangChain for search and the assistant, with LangGraph only inside LangChain
 - [ADR-0006](adr/0006-token-accounts.md): accounts are anonymous tokens with no personal data
 - [ADR-0007](adr/0007-postgres-pgvector.md): Postgres with pgvector for the catalog and search, reachable only from the backend
 - [ADR-0008](adr/0008-server-catalog.md): the server holds the catalog and its photos
