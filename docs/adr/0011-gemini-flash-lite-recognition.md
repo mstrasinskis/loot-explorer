@@ -1,6 +1,6 @@
 # ADR-0011: Gemini 3.5 Flash Lite stays the recognition model
 
-**Status:** Accepted · 2026-09-24
+**Status:** Accepted · 2026-09-24 · Updated 2026-10-03
 
 This ADR records the choice that [ADR-0003](0003-single-recognition-model.md) left to the [Stage 2](../roadmap.md#stages) eval.
 
@@ -15,7 +15,7 @@ Before the run, the author set the decision rule:
 - Cost breaks a tie, then latency.
 - The other metrics, the description score included, are reported but do not decide.
 
-On 2026-09-24, the author ran the baseline and five candidates on the two synthetic photos, which hold 67 items, with three runs per photo. Four candidates timed out on half of their runs or more, so the author ran those four again with a timeout of 120 s. The Gemini models were not run again, because their slowest run took 56 s. Then the description judge scored the descriptions of both runs. [Full results](#full-results) has every metric of both runs. The table below takes the Gemini models from the [first run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/summary.md) and the other four from the [re-run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84-2/summary.md):
+On 2026-09-24, the author ran the baseline and five candidates on the two synthetic photos, which hold 67 items, with three runs per photo. Four candidates timed out on half of their runs or more, so the author ran those four again with a timeout of 120 s. The Gemini models were not run again, because their slowest run took 56 s. Then the description judge scored the descriptions of both runs. The summaries of the [first run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/summary.md) and the [re-run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84-2/summary.md) have every metric of both runs, their `descriptions.md` the judge's scores, and [architecture.md](../architecture.md#recognition-eval) defines the metrics. The table below takes the Gemini models from the first run and the other four from the re-run:
 
 | Model | Timeout | Box score | F1 | Failed runs | Latency median / max | Cost per run | Description score |
 |-------|--------:|----------:|---:|-------------|---------------------:|-------------:|------------------:|
@@ -48,35 +48,3 @@ A run sends one photo to one model. A timed-out run reports no usage, so it coun
 - Recognizing a photo of 30 to 37 items takes 24–35 s and costs $0.02–0.03.
 - The descriptions are weaker than Gemini 3.8 Flash's, by the judge's unchecked scores. The user fixes a poor one by hand. [Recognizing one item again](../backlog.md#recognize-one-item-again), in the backlog, could help later.
 - A later eval, for example after a prompt change or with more photos, may pick another model. A new ADR then supersedes this one, and the default switches in its own commit.
-
-## Full results
-
-Every model in both runs, with all the metrics from the summaries of the [first run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/summary.md) and the [re-run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84-2/summary.md). [architecture.md](../architecture.md#recognition-eval) defines the metrics. The costs leave out the runs that timed out, which OpenRouter bills too.
-
-| Model | Timeout | Box score | F1 | Recall | Precision | Category accuracy | Schema-valid | Failed runs | Dropped items | Latency median / max | Cost mean / total |
-|-------|--------:|----------:|---:|-------:|----------:|------------------:|-------------:|-------------|--------------:|---------------------:|------------------:|
-| `google/gemini-3.5-flash-lite` | 60 s | 0.953 | 100% | 100% | 100% | 99% | 100% | none | 0 | 32.1 / 35.4 s | $0.0257 / $0.1541 |
-| `google/gemini-3.8-flash` | 60 s | 0.944 | 100% | 100% | 100% | 100% | 100% | none | 0 | 38.6 / 56.2 s | $0.0433 / $0.2595 |
-| `openai/gpt-5.6-luna` | 60 s | 0.256 | 49% | 36% | 80% | 99% | 100% | 3 of 6, timeouts | 0 | 58.2 / 60.0 s | $0.0035 / $0.0208 |
-| `google/gemma-4-31b-it` | 60 s | 0.005 | 1% | 0% | 100% | 100% | 100% | 5 of 6, timeouts | 0 | 60.0 / 60.0 s | $0.0003 / $0.0021 |
-| `openai/gpt-6-luna` | 60 s | 0.000 | 0% | 0% | n/a | n/a | n/a | 6 of 6, timeouts | 0 | 60.0 / 60.0 s | $0.0000 / $0.0000 |
-| `deepseek/deepseek-v4.1-flash` | 60 s | 0.000 | 0% | 0% | n/a | n/a | n/a | 6 of 6, timeouts | 0 | 60.0 / 60.0 s | $0.0000 / $0.0000 |
-| `openai/gpt-6-luna` | 120 s | 0.856 | 95% | 94% | 96% | 100% | 100% | none | 0 | 72.3 / 97.6 s | $0.0034 / $0.0205 |
-| `openai/gpt-5.6-luna` | 120 s | 0.562 | 76% | 76% | 76% | 99% | 100% | none | 0 | 46.4 / 56.8 s | $0.0076 / $0.0456 |
-| `google/gemma-4-31b-it` | 120 s | 0.126 | 25% | 14% | 100% | 100% | 50% | 5 of 6: 4 timeouts, 1 broken answer | 0 | 120.0 / 120.0 s | $0.0011 / $0.0063 |
-| `deepseek/deepseek-v4.1-flash` | 120 s | 0.082 | 19% | 12% | 42% | 100% | 100% | 4 of 6, timeouts | 0 | 120.0 / 120.0 s | $0.0055 / $0.0330 |
-
-The description judge's scores come from the `descriptions.md` of the [first run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/descriptions.md) and the [re-run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84-2/descriptions.md). [architecture.md](../architecture.md#recognition-eval) defines them.
-
-| Model | Timeout | Description score | Grounding | Coverage | Specificity | Judged items | Failed items |
-|-------|--------:|------------------:|----------:|---------:|------------:|-------------:|-------------:|
-| `google/gemini-3.5-flash-lite` | 60 s | 0.57 | 0.44 | 0.67 | 0.72 | 201 | 0 |
-| `google/gemini-3.8-flash` | 60 s | 0.65 | 0.47 | 0.80 | 0.87 | 201 | 0 |
-| `openai/gpt-5.6-luna` | 60 s | 0.60 | 0.44 | 0.72 | 0.80 | 72 | 0 |
-| `google/gemma-4-31b-it` | 60 s | 0.53 | 0.52 | 0.38 | 0.68 | 1 | 0 |
-| `openai/gpt-6-luna` | 60 s | n/a | n/a | n/a | n/a | 0 | 0 |
-| `deepseek/deepseek-v4.1-flash` | 60 s | n/a | n/a | n/a | n/a | 0 | 0 |
-| `openai/gpt-6-luna` | 120 s | 0.57 | 0.43 | 0.63 | 0.79 | 188 | 0 |
-| `openai/gpt-5.6-luna` | 120 s | 0.57 | 0.43 | 0.66 | 0.78 | 153 | 0 |
-| `google/gemma-4-31b-it` | 120 s | 0.57 | 0.47 | 0.58 | 0.75 | 29 | 0 |
-| `deepseek/deepseek-v4.1-flash` | 120 s | 0.58 | 0.48 | 0.63 | 0.71 | 25 | 0 |

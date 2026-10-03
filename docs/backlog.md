@@ -2,10 +2,6 @@
 
 This file holds the open work: the gates of going live, the provisional decisions, and the features and operations that nothing schedules. Add an entry when work is deferred, when a decision is taken provisionally, or when a known gap is accepted for now. When the work is done, record the outcome where it belongs, usually in an ADR or in [architecture.md](architecture.md), and delete the entry. Paths are relative to the repository root.
 
-*(On 2026-09-27 the author deleted four entries that will not happen in this project, so that the documents describe one system: account recovery with a passkey or an email, durable assistant conversations on LangGraph, multi-language search, and a managed Postgres such as Supabase. Each would need an ADR anyway, as ADR-0005, ADR-0006 and ADR-0007 say. On 2026-09-28 Stage 7 took up the managed Postgres after all, for the cloud, with [ADR-0013](adr/0013-render-and-supabase.md): Supabase, used as plain Postgres.)*
-
-*(On 2026-10-03 the debt register, `docs/debt.md`, merged into this file as the [Gates](#gates) and the [Provisional decisions](#provisional-decisions) below, with the headings of its entries unchanged.)*
-
 ## Gates
 
 Each entry says what it blocks. Going live on Render and Supabase, which Stage 7 prepared, is the author's step ([deployment.md](deployment.md#going-live)), and nothing goes live while an entry blocks it.
@@ -103,7 +99,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 - **Blocks:** nothing. The duplicate check only warns.
 - **Why it is open:** on 2026-09-27 the long description was merged into the description. That changed the recognition prompt and made version 2 of the embedding template. The duplicate threshold of 0.85 was calibrated for version 1 ([Duplicate check](architecture.md#duplicate-check)) and was carried over. The captures and the results of both evals were made with the old prompt, and the description judge scored two descriptions. Later that day, the prompt's wording was fixed too: the low-confidence rule said "not enough unreliable", and the first category was indented deeper than the others. The same runs cover both changes. On 2026-09-28 the prompt changed once more: the size, with its minimum weights, and the volume estimate went, and the model gives only the dimensions in centimeters. The embedding template holds neither, but the capture round and the description judge see the new prompt, so the same runs cover that change too.
-- **To resolve:** the author runs, in `backend/`, `uv run python -m evals.search.capture` and `uv run python -m evals.search.run` with the new prompt, calibrates the threshold again and records it in [architecture.md](architecture.md#duplicate-check). Then this entry goes. *(The recognition eval and its judge, which this entry asked for too, ran with the prompt of 2026-09-28 on the same day, as [architecture.md](architecture.md#regression-checks) records.)*
+- **To resolve:** the author runs, in `backend/`, `uv run python -m evals.search.capture` and `uv run python -m evals.search.run` with the new prompt, calibrates the threshold again and records it in [architecture.md](architecture.md#duplicate-check). Then this entry goes.
 
 ## Features
 
@@ -122,8 +118,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 - **Why:** the course asks for at least three tools. Stage 5 meets that with `search_catalog`, `list_catalog`, `search_knowledge_base` and `summarize_catalog`. Further tools are decided once those work.
 - **Candidates:**
   - an ownership-cost calculation, per use and per year. It must handle an unknown purchase date (`-1`) and never-used items (`daysBetweenUses === 0`).
-  - an item's age in what `search_catalog` and `list_catalog` return, with the date of today in the prompt, or a tool for one item's details. *(Their results hold the price, the upkeep and how often an item is used since 2026-09-30. In the Stage 5 local check of 2026-09-27, "Which of those is the most expensive?" had got no answer, because the tools returned no prices.)*
-  - *(Catalog statistics, the other candidate, moved into Stage 5 as `summarize_catalog` on 2026-09-27, in the place of the weather tool.)*
+  - an item's age in what `search_catalog` and `list_catalog` return, with the date of today in the prompt, or a tool for one item's details. Their results already hold the price, the upkeep and the usage frequency.
 - **Where to start:** after Stage 5. Like the Stage 5 tools, a new tool only reads, and its account comes from the request.
 
 ### Keep the assistant's conversation across pages

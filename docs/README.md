@@ -13,6 +13,6 @@ Agent instructions live in `AGENTS.md` files, starting with [the one at the repo
 
 ## Conventions
 
-- **ADRs:** use Nygard format (Status, Context, Decision, Consequences) with sequential numbers. Never rewrite an accepted ADR. Supersede it with a new one and mark the old one `Superseded by ADR-NNNN`.
+- **ADRs:** Nygard format (Status, Context, Decision, Consequences) with sequential numbers. An ADR states its decision as it stands today: when a point changes, edit it, put the date in the status line, and leave the history to git. A decision that another ADR replaces gets `Superseded by ADR-NNNN` in its status. One withdrawn without a replacement leaves the repository, its idea goes to the backlog if it still has one, and its number stays a gap.
 - **Backlog:** a deferred entry says why it matters and where to start; a gate or a provisional decision says what it blocks and how to resolve it. When the work is done, record the outcome where it belongs and delete the entry.
 - **Secrets:** never put credentials in any document, including examples. Use placeholders such as `OPENROUTER_API_KEY=`.
