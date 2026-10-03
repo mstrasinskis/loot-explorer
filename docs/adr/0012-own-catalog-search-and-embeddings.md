@@ -27,3 +27,4 @@ The embeddings also need a client. `langchain-openrouter` 0.2.9 has only a chat 
 - The catalog search's SQL is ours to maintain. Its tests cover the ranking, the limit and the isolation between accounts.
 - An item's embedding is still written in its own transaction, after the item commits, because the embedding call goes to an external API.
 - The backend has three OpenRouter clients: recognition's `httpx` client, `ChatOpenRouter` and the embeddings client. All three read the same key.
+- Whether the own embeddings client is still worth it, now that LangSmith traces the assistant's runs, is a question in the [backlog](../backlog.md#the-own-embeddings-client).
