@@ -43,12 +43,17 @@ async def find_candidates(
     session: AsyncSession, account_id: uuid.UUID, vector: list[float], threshold: float
 ) -> list[tuple[uuid.UUID, float]]:
     """Up to MAX_CANDIDATES of the account's items whose cosine similarity to `vector` reaches
-    `threshold`, best first, each with its similarity. The eval reads the similarities."""
-    similarity = 1 - ItemEmbedding.embedding.cosine_distance(vector)
+    `threshold`, best first, each with its similarity. The eval reads the similarities.
+
+    The query filters and orders by the cosine distance itself, and the similarity is computed
+    from it here, because `ORDER BY embedding <=> query` is the only form that a pgvector index
+    serves, should one ever be added. There is none today.
+    """
+    distance = ItemEmbedding.embedding.cosine_distance(vector)
     rows = await session.execute(
-        select(ItemEmbedding.item_id, similarity)
-        .where(ItemEmbedding.account_id == account_id, similarity >= threshold)
-        .order_by(similarity.desc(), ItemEmbedding.item_id)
+        select(ItemEmbedding.item_id, distance)
+        .where(ItemEmbedding.account_id == account_id, distance <= 1 - threshold)
+        .order_by(distance, ItemEmbedding.item_id)
         .limit(MAX_CANDIDATES)
     )
-    return [(item_id, value) for item_id, value in rows]
+    return [(item_id, 1 - value) for item_id, value in rows]
