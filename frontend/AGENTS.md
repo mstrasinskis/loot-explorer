@@ -23,7 +23,7 @@ The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm ru
 
 `VITE_API_BASE_URL` in `.env` points the app at a backend on another origin instead. See `.env.example`.
 
-The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci --include=dev && npm run build` on a pinned Node, and publishes `dist/` as a static site, with `VITE_API_BASE_URL` set in Render's dashboard and never in the repository (Stage 7). Every path is rewritten to `/index.html`, and the files, the service worker included, are served before the rewrite. The site sends a `Content-Security-Policy` from `render.yaml`: scripts only from the site itself, styles from it and inline, images from it and data URLs, and connections only to it and the backend. A new source, such as a font or an image from another origin, needs a change there. Check such a change in a production build, because the dev server sends no policy.
+The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci --include=dev && npm run build` on a pinned Node, and publishes `dist/` as a static site, with `VITE_API_BASE_URL` set in Render's dashboard and never in the repository (Stage 7). Every path is rewritten to `/index.html`, and the files are served before the rewrite. The site sends a `Content-Security-Policy` from `render.yaml`: scripts only from the site itself, styles from it and inline, images from it and data URLs, and connections only to it and the backend. A new source, such as a font or an image from another origin, needs a change there. Check such a change in a production build, because the dev server sends no policy.
 
 ## Stack
 
@@ -31,7 +31,7 @@ The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci -
 - **State and data:**
   - Zustand 5 for persisted settings and the account token
   - TanStack Query 5 for API reads and writes. The catalog goes through the hooks in `src/itemQueries.ts`.
-  - No browser database: the catalog lives on the backend, and TanStack Query caches it in memory only.
+  - No browser database and no service worker: the catalog lives on the backend, TanStack Query caches it in memory only, and the app needs the server.
 - **Forms:** controlled fields on `useState`. There is no form library and no schema library.
 - **UI:** shadcn/ui on Radix, Tailwind CSS 4, Lucide and Heroicons
 - **API types:** openapi-typescript. It declares a peer dependency on TypeScript 5, so `overrides` in `package.json` gives it the project's TypeScript 6. Remove the override once a release accepts TypeScript 6.
@@ -73,7 +73,6 @@ The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci -
   - `contractChecks.ts`: type-level checks that the API's recognition enums equal the frontend's own unions, so a drift fails `tsc`.
 - `src/utils/imageUtils.ts`: resize, rotate and crop, and data URL conversion.
 - `src/vite-env.d.ts`: the types of the `VITE_` variables. Declare every new one there.
-- `public/service-worker.js`: offline caching of the app shell. It never handles `/api/` requests.
 
 For anything not listed here, read the code rather than old notes.
 

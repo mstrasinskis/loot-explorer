@@ -19,7 +19,7 @@ There are no users and no stored catalogs yet, so neither answer needs a data mi
   - The frontend reads and writes items only through the API.
   - After the switch, the Dexie catalog code and its dependencies are deleted, including the IndexedDB export and import in Settings → Storage.
   - Settings stay in the browser's `localStorage`.
-- **No offline writes.** Changing the catalog needs the server. A sync engine is out of scope. The service worker keeps caching only the app shell.
+- **No offline writes.** Changing the catalog needs the server. A sync engine is out of scope. The service worker keeps caching only the app shell. *(The service worker left the app on 2026-10-03: without the server, the cached shell had nothing to show.)*
 - **Photos are stored on the server:**
   - The server keeps the confirmed crop of each item as its full photo, and generates the thumbnail from it.
   - Original capture photos are not kept by default.

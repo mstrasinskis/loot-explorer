@@ -614,7 +614,6 @@ flowchart TB
     subgraph browser["Browser"]
         ls["localStorage, the Zustand store<br/>the account token and the settings"]
         mem["Memory only<br/>the TanStack Query cache of the catalog,<br/>the chat's conversation"]
-        sw["Service worker cache<br/>the app shell, never /api"]
     end
     subgraph server["Backend process"]
         env["Environment, backend/.env locally<br/>OpenRouter key, database password, Supabase secret key,<br/>sign-up password, LangSmith key"]
@@ -641,7 +640,6 @@ flowchart TB
     %% The invisible links only order the layers from top to bottom.
     ls ~~~ env
     mem ~~~ appstate
-    sw ~~~ appstate
     env ~~~ lib
     appstate ~~~ evals
     appstate ~~~ openapi

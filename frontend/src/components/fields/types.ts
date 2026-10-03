@@ -22,16 +22,8 @@ export type FieldIds = {
   errorId?: string;
 };
 
-export type FieldLabelMode = 'label' | 'legend';
-
 export type SelectFieldOption<TValue extends FieldValue> = {
   value: TValue;
   label: ReactNode;
   disabled?: boolean;
-};
-
-export type ToggleOption<TValue extends FieldValue | boolean> = {
-  value: TValue;
-  label: ReactNode;
-  testId?: string;
 };

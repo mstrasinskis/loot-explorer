@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { useCamera } from '../../hooks/useCamera';
-import { useNetworkStatus } from '../../hooks/useNetworkStatus';
 import { routes } from '../../routes';
 import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
 import type { CaptureLocationState } from './preview/types';
@@ -17,7 +16,6 @@ const CaptureButton: React.FC = () => {
   const navigate = useNavigate();
   const { capturePhoto } = useCamera();
   const { dialogNode, showAlert } = useAppDialog();
-  const isOnline = useNetworkStatus();
 
   const handleStartCapture = async () => {
     try {
@@ -44,7 +42,6 @@ const CaptureButton: React.FC = () => {
       <Button
         type="button"
         onClick={handleStartCapture}
-        disabled={!isOnline}
         data-test-id="home-add-item-button"
         title="Add Item"
         aria-label="Add Item"

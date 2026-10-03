@@ -76,8 +76,8 @@ services:
       - key: VITE_API_BASE_URL
         sync: false
     routes:
-      # The app's routes, such as /item/<id>, load the app. Files, such as the service worker,
-      # are served before the rewrite applies.
+      # The app's routes, such as /item/<id>, load the app. Files, such as the manifest, are
+      # served before the rewrite applies.
       - type: rewrite
         source: /*
         destination: /index.html
