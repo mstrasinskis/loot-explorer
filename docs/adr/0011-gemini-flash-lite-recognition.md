@@ -35,12 +35,12 @@ A run sends one photo to one model. A timed-out run reports no usage, so it coun
   - `openai/gpt-5.6-luna` answered every run within 57 s this time, though half its runs timed out at 60 s in the first run. Nearly a quarter of its boxes match no golden box, and those that match are looser: their mean IoU is 0.74, against the baseline's 0.95.
 - **Gemma and DeepSeek timed out on most runs even with 120 s,** so the eval says little about their boxes. Their only valid answers came on the photo of 30 items: Gemma's one found 29 of them, and DeepSeek's two found 8 and 17.
 - **The request sets no reasoning effort,** so the OpenAI models reason at medium effort and DeepSeek at high.
-- **By the judge, Gemini 3.8 Flash describes better:** 0.65 against the baseline's 0.57, and higher on 58 of the 67 items. The other four score 0.57 or 0.58, like the baseline. No one has checked the judge's scores against a person's ([debt.md](../debt.md#provisional-description-judge)), and the descriptions do not decide.
+- **By the judge, Gemini 3.8 Flash describes better:** 0.65 against the baseline's 0.57, and higher on 58 of the 67 items. The other four score 0.57 or 0.58, like the baseline. No one has checked the judge's scores against a person's ([backlog.md](../backlog.md#provisional-description-judge)), and the descriptions do not decide.
 
 ## Decision
 
 - `google/gemini-3.5-flash-lite` stays the recognition model and the default of `RECOGNITION_MODEL`.
-- The choice is provisional, because it rests on two synthetic photos and the top two models are close. [debt.md](../debt.md#provisional-recognition-model) tracks it.
+- The choice is provisional, because it rests on two synthetic photos and the top two models are close. [backlog.md](../backlog.md#provisional-recognition-model) tracks it.
 
 ## Consequences
 

@@ -35,13 +35,13 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 
 After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, because search is developed against seed data.
 
-Every stage was done by 2026-09-28, and no stage is planned after Stage 7. The course deliverable, due 2026-10-01, needed Stages 1, 3a, 4 and 5, and Stage 2 ran in parallel with 3a. Stage 3b was done without the daily limit, which waits in the [backlog](backlog.md#a-daily-limit-per-account). Going live on Render and Supabase is the author's step, after the gates in [debt.md](debt.md), and [deployment.md](deployment.md) is the runbook.
+Every stage was done by 2026-09-28, and no stage is planned after Stage 7. The course deliverable, due 2026-10-01, needed Stages 1, 3a, 4 and 5, and Stage 2 ran in parallel with 3a. Stage 3b was done without the daily limit, which waits in the [backlog](backlog.md#a-daily-limit-per-account). Going live on Render and Supabase is the author's step, after the gates in [backlog.md](backlog.md#gates), and [deployment.md](deployment.md) is the runbook.
 
 ## Open decisions
 
 | ID | Question | Decide before | Recommendation |
 |----|----------|---------------|----------------|
-| D3 | What are the privacy and legal terms for server-side storage? The PRD kept all data client-side "to avoid legal issues". | Going live on Render and Supabase, which Stage 7 prepared. | Deferred. [debt.md](debt.md) lists what the ADR must cover. Since Stage 3b, deletion is answered for the live data, not for backups. |
+| D3 | What are the privacy and legal terms for server-side storage? The PRD kept all data client-side "to avoid legal issues". | Going live on Render and Supabase, which Stage 7 prepared. | Deferred. [backlog.md](backlog.md#privacy-and-legal-terms-d3) lists what the ADR must cover. Since Stage 3b, deletion is answered for the live data, not for backups. |
 
 ## Resolved decisions
 
@@ -50,9 +50,9 @@ Every stage was done by 2026-09-28, and no stage is planned after Stage 7. The c
 | D0 | When is the course deliverable due, and which stages must it include? | Due 2026-10-01, with Stages 1, 3a, 4 and 5. The Stage 4 duplicate check stays in this sprint. | This table |
 | D1 | After Stage 3, is the server or IndexedDB the source of truth for the catalog? | The server. IndexedDB goes away, and there are no offline writes. | [ADR-0008](adr/0008-server-catalog.md) |
 | D2 | Are confirmed item photos stored on the server or kept only in the browser? | On the server: the confirmed crops and their thumbnails. Original photos are not kept. | [ADR-0008](adr/0008-server-catalog.md) |
-| D4 | Which embedding provider and model? | `voyageai/voyage-4-lite` through OpenRouter, provisionally and without an evaluation | [debt.md](debt.md#provisional-embedding-model-d4) |
+| D4 | Which embedding provider and model? | `voyageai/voyage-4-lite` through OpenRouter, provisionally and without an evaluation | [backlog.md](backlog.md#provisional-embedding-model-d4) |
 | D5 | Which weather data provider? | Open-Meteo, decided on 2026-09-24. Retired on 2026-09-27: the weather tool left the Stage 5 plan before any use. | [ADR-0009](adr/0009-open-meteo-weather.md) |
-| D6 | Which chat model does the assistant use? | `openai/gpt-5.6-luna` through OpenRouter, chosen provisionally on 2026-09-25 and confirmed on 2026-09-27 by the Stage 5 checks against `google/gemini-3.7-flash` and `google/gemini-3.8-flash`: it passed all five cases at a tenth of the Gemini models' cost. | [debt.md](debt.md#provisional-chat-model-d6) |
+| D6 | Which chat model does the assistant use? | `openai/gpt-5.6-luna` through OpenRouter, chosen provisionally on 2026-09-25 and confirmed on 2026-09-27 by the Stage 5 checks against `google/gemini-3.7-flash` and `google/gemini-3.8-flash`: it passed all five cases at a tenth of the Gemini models' cost. | [backlog.md](backlog.md#provisional-chat-model-d6) |
 
 ## ADRs
 

@@ -13,16 +13,15 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
   - Recognition, the embeddings and the assistant's model calls go through the backend, which holds the OpenRouter key. The browser never contacts OpenRouter.
   - The assistant is a LangChain agent with four read-only tools: it searches and lists the catalog, searches the knowledge base and sums the catalog up. The chat is the app's home page. It shows each answer's tool calls and sources, and a cited item opens over the chat, with arrows through the answer's items. No page lists the whole catalog.
   - The catalog search and the knowledge base, a library of advice in `backend/knowledge/` that a command ingests, have no endpoint of their own. The assistant's tools call both.
-  - From Stage 7 the app can run in the cloud: `render.yaml` describes the frontend's Render Static Site and the backend's Render Web Service, and Supabase holds the database and the photos. [docs/deployment.md](docs/deployment.md) is the runbook. Going live is the author's step, after the gates in [docs/debt.md](docs/debt.md).
-- **Next:** no stage is planned. [docs/backlog.md](docs/backlog.md) and [docs/debt.md](docs/debt.md) hold the open work, the daily limit per account and the gates of going live among it. Every stage was done by 2026-09-28, and [docs/roadmap.md](docs/roadmap.md) lists them: the root [README.md](README.md) is the reviewer's entry point, [docs/demo.md](docs/demo.md) the demo script, and [docs/deployment.md](docs/deployment.md) the runbook.
+  - From Stage 7 the app can run in the cloud: `render.yaml` describes the frontend's Render Static Site and the backend's Render Web Service, and Supabase holds the database and the photos. [docs/deployment.md](docs/deployment.md) is the runbook. Going live is the author's step, after the gates in [docs/backlog.md](docs/backlog.md#gates).
+- **Next:** no stage is planned. [docs/backlog.md](docs/backlog.md) holds the open work, the daily limit per account and the gates of going live among it. Every stage was done by 2026-09-28, and [docs/roadmap.md](docs/roadmap.md) lists them: the root [README.md](README.md) is the reviewer's entry point, [docs/demo.md](docs/demo.md) the demo script, and [docs/deployment.md](docs/deployment.md) the runbook.
 
 | Document | Purpose |
 |----------|---------|
 | [docs/roadmap.md](docs/roadmap.md) | Stages, status, open decisions |
 | [docs/architecture.md](docs/architecture.md) | How the system works: components, request flows, search and RAG, the assistant and its tools, error scenarios, known limits |
 | [docs/adr/](docs/adr/) | Accepted decisions. They override older notes. |
-| [docs/backlog.md](docs/backlog.md) | Unscheduled work, such as edit conflicts between devices |
-| [docs/debt.md](docs/debt.md) | Provisional decisions, and what blocks going live |
+| [docs/backlog.md](docs/backlog.md) | The open work: the gates of going live, the provisional decisions, and unscheduled features such as edit conflicts between devices |
 | [docs/demo.md](docs/demo.md) | The demo script: the setup from a fresh clone, then the demonstration, step by step |
 | [docs/deployment.md](docs/deployment.md) | The runbook of the cloud deployment: Supabase, Render, the checks, operations, backups and going live |
 
@@ -30,7 +29,7 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
 
 - `frontend/`: the React app. [frontend/AGENTS.md](frontend/AGENTS.md) has its commands, code map and rules.
 - `backend/`: the FastAPI app. [backend/AGENTS.md](backend/AGENTS.md) has its commands, code map and rules.
-- `docs/`: the roadmap, the architecture overview, the deployment runbook, stage plans, ADRs, backlog and debt register.
+- `docs/`: the roadmap, the architecture overview, the deployment runbook, the ADRs and the backlog.
 - `demo-stuff/`: AI-generated photos for trying recognition in a demonstration, each a scene of many belongings, next to the prompt that generated it. They have no ground truth, so the recognition eval does not use them.
 - `render.yaml`: the Render Blueprint of the cloud deployment, the backend's Docker web service and the frontend's static site ([ADR-0013](docs/adr/0013-render-and-supabase.md)). `backend/Dockerfile` is the backend's image.
 - `.agents/`, `.claude/` and `.gemini/`: the agent tools' skills and settings, such as the shadcn skill. `.gitignore` ignores all three, so they stay on each machine, and the repository tracks none of them.

@@ -23,7 +23,7 @@ The engineering focus is the RAG pipeline behind the assistant, the cloud deploy
 The frontend is a Render Static Site, and the backend a Render Web Service in Frankfurt at `https://loot-explorer-api.onrender.com`, whose health check is public: [/api/health](https://loot-explorer-api.onrender.com/api/health). The database and the photos live in Supabase ([ADR-0013](docs/adr/0013-render-and-supabase.md)). The author ran the [runbook](docs/deployment.md) against it on 2026-09-29 and 2026-09-30, through every one of its checks.
 
 - **Creating a catalog needs the sign-up password** above. The cloud's sign-up is otherwise closed ([ADR-0014](docs/adr/0014-signup-password.md)): the start screen asks for the password after its first try. Everyone with a catalog spends the cloud's OpenRouter key, which the runbook caps with a credit limit ([Going live](docs/deployment.md#going-live)).
-- **Everything in the cloud is synthetic data.** No real inventory goes there until the privacy terms are settled ([D3](docs/debt.md#privacy-and-legal-terms-d3)).
+- **Everything in the cloud is synthetic data.** No real inventory goes there until the privacy terms are settled ([D3](docs/backlog.md#privacy-and-legal-terms-d3)).
 - **A local demonstration** needs no password. [docs/demo.md](docs/demo.md) takes a reviewer from a fresh clone through the whole walk-through, with the expected outcome of each step, for about five cents of OpenRouter credit. The [Quickstart](#quickstart) below is the short form of its setup.
 
 ## Key features
@@ -285,7 +285,7 @@ Where to look for what:
 | The UI | [frontend/src/features/](frontend/src/features/): `assistant/` for the chat with its sources and tool calls, `capture/` for the photo and the review, `inventory/` for the item dialog and its editing, `settings/` |
 | The API contract | [backend/openapi.json](backend/openapi.json), and the types generated from it in [frontend/src/api/schema.gen.ts](frontend/src/api/schema.gen.ts) |
 | The data model | [backend/app/models.py](backend/app/models.py) and [backend/migrations/](backend/migrations/) |
-| The models and their choice | [backend/app/llm/](backend/app/llm/), [ADR-0003](docs/adr/0003-single-recognition-model.md), [ADR-0011](docs/adr/0011-gemini-flash-lite-recognition.md), [ADR-0012](docs/adr/0012-own-catalog-search-and-embeddings.md), and D4 and D6 in [debt.md](docs/debt.md) |
+| The models and their choice | [backend/app/llm/](backend/app/llm/), [ADR-0003](docs/adr/0003-single-recognition-model.md), [ADR-0011](docs/adr/0011-gemini-flash-lite-recognition.md), [ADR-0012](docs/adr/0012-own-catalog-search-and-embeddings.md), and D4 and D6 in [backlog.md](docs/backlog.md#provisional-decisions) |
 | The cloud | [render.yaml](render.yaml), [backend/Dockerfile](backend/Dockerfile), [backend/predeploy.sh](backend/predeploy.sh), [docs/deployment.md](docs/deployment.md), [ADR-0013](docs/adr/0013-render-and-supabase.md) |
 | The tests | [backend/tests/](backend/tests/), one file per feature, and [frontend/tests/](frontend/tests/) |
 
@@ -294,13 +294,13 @@ The documents:
 - [docs/demo.md](docs/demo.md), the demonstration from a fresh clone, step by step, with what each step costs.
 - [docs/architecture.md](docs/architecture.md), how the system works: the components, the request flows, the search and RAG pipeline, the assistant and its tools, the error scenarios, the evaluation results and the known limits.
 - [docs/roadmap.md](docs/roadmap.md), the stages and every decision; [docs/adr/](docs/adr/), the accepted decisions, which override older notes.
-- [docs/debt.md](docs/debt.md), the provisional decisions and what gates going live; [docs/backlog.md](docs/backlog.md), the deferred work.
+- [docs/backlog.md](docs/backlog.md), the open work: what gates going live, the provisional decisions and the deferred work.
 - [docs/deployment.md](docs/deployment.md), the runbook of the cloud deployment; [docs/README.md](docs/README.md), how the documents fit together.
 - [AGENTS.md](AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md) and [frontend/AGENTS.md](frontend/AGENTS.md), the rules and the file-by-file code maps, written for coding agents and useful to a reader.
 
 ## Known limitations
 
-[architecture.md](docs/architecture.md#known-limits-and-possible-improvements), [debt.md](docs/debt.md) and [backlog.md](docs/backlog.md) hold the full lists with their reasons. The ones a reviewer meets first:
+[architecture.md](docs/architecture.md#known-limits-and-possible-improvements) and [backlog.md](docs/backlog.md) hold the full lists with their reasons. The ones a reviewer meets first:
 
 **The product**
 
@@ -314,9 +314,9 @@ The documents:
 
 **The models and the evals**
 
-- The embedding model was chosen without an evaluation ([D4](docs/debt.md#provisional-embedding-model-d4)), and the chat model rests on seven conversations judged by rules, which rank the candidates on cost and reliability, not on the quality of their answers ([D6](docs/debt.md#provisional-chat-model-d6)). The recognition model rests on two synthetic photos.
+- The embedding model was chosen without an evaluation ([D4](docs/backlog.md#provisional-embedding-model-d4)), and the chat model rests on seven conversations judged by rules, which rank the candidates on cost and reliability, not on the quality of their answers ([D6](docs/backlog.md#provisional-chat-model-d6)). The recognition model rests on two synthetic photos.
 - The search eval tunes and scores the same 30 queries, so its scores are optimistic, and its 22 questions tell neither the chunk settings nor the two search sides apart. The full-text side matched 10 of them.
-- The duplicate threshold of 0.85 was calibrated for the previous version of the embedding template ([debt.md](docs/debt.md#duplicate-threshold-not-calibrated-for-template-version-2)).
+- The duplicate threshold of 0.85 was calibrated for the previous version of the embedding template ([backlog.md](docs/backlog.md#duplicate-threshold-not-calibrated-for-template-version-2)).
 - An item whose embedding failed is missing from the search and the duplicate check until the backfill runs, which nothing schedules.
 
 **The cloud and its operations**
@@ -329,9 +329,9 @@ The documents:
 
 **Security and privacy**
 
-- The app bounds neither the requests nor the spending per account. Everyone with a catalog can spend the key's credits, and the key's credit limit is the only cap ([Abuse and spending limits](docs/debt.md#abuse-and-spending-limits)).
+- The app bounds neither the requests nor the spending per account. Everyone with a catalog can spend the key's credits, and the key's credit limit is the only cap ([Abuse and spending limits](docs/backlog.md#abuse-and-spending-limits)).
 - The sign-up password is shared: it cannot be revoked per person, and nothing limits the guesses at it.
-- The data is pseudonymous, not anonymous, and the privacy terms are not written ([D3](docs/debt.md#privacy-and-legal-terms-d3)). Until they are, the cloud holds synthetic data only.
+- The data is pseudonymous, not anonymous, and the privacy terms are not written ([D3](docs/backlog.md#privacy-and-legal-terms-d3)). Until they are, the cloud holds synthetic data only.
 - The cloud traces nothing. With a LangSmith key, a trace would hold the conversation and the catalog's names, which D3 must name first.
 
 ## Next steps
@@ -602,8 +602,8 @@ flowchart LR
 | Purpose | Model | Chosen by | Client |
 |---------|-------|-----------|--------|
 | Recognition | `google/gemini-3.5-flash-lite` | the recognition eval of Stage 2 ([ADR-0011](docs/adr/0011-gemini-flash-lite-recognition.md)) | a direct `httpx` call with a strict JSON schema |
-| Chat | `openai/gpt-5.6-luna`, provisional | the assistant checks of Stage 5, against two Gemini models, at a tenth of their cost ([D6](docs/debt.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an SDK client of our own that retries nothing |
-| Embeddings | `voyageai/voyage-4-lite`, 1,024 dimensions, provisional | without an evaluation ([D4](docs/debt.md#provisional-embedding-model-d4)) | `OpenRouterEmbeddings`, our own LangChain `Embeddings` class, because the stock one drops the cost that OpenRouter reports ([ADR-0012](docs/adr/0012-own-catalog-search-and-embeddings.md)) |
+| Chat | `openai/gpt-5.6-luna`, provisional | the assistant checks of Stage 5, against two Gemini models, at a tenth of their cost ([D6](docs/backlog.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an SDK client of our own that retries nothing |
+| Embeddings | `voyageai/voyage-4-lite`, 1,024 dimensions, provisional | without an evaluation ([D4](docs/backlog.md#provisional-embedding-model-d4)) | `OpenRouterEmbeddings`, our own LangChain `Embeddings` class, because the stock one drops the cost that OpenRouter reports ([ADR-0012](docs/adr/0012-own-catalog-search-and-embeddings.md)) |
 
 ### Where the data lives
 

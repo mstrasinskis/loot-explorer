@@ -179,7 +179,7 @@ With `LANGSMITH_API_KEY` set, each run of the assistant goes to [LangSmith](http
 - A trace holds the system prompt, the conversation, the tool results, item names and IDs included, and the reply. It holds no OpenRouter key, no account token and no account ID.
 - The client sends from a thread of its own, so a trace never slows or fails a request, and a shutdown waits a few seconds for what is still queued. An outage costs the trace, and a warning in the log.
 - The app reads only the three settings. Do not export LangSmith's own variables, such as `LANGSMITH_TRACING`, with which LangChain would trace every run on its own, through a client of its own.
-- The cloud traces nothing: `render.yaml` sets no LangSmith variable ([debt.md](../docs/debt.md#privacy-and-legal-terms-d3)).
+- The cloud traces nothing: `render.yaml` sets no LangSmith variable ([backlog.md](../docs/backlog.md#privacy-and-legal-terms-d3)).
 
 ## Recognition eval
 

@@ -29,6 +29,6 @@ There are no users and no stored catalogs yet, so neither answer needs a data mi
 
 - Search and the assistant see the whole catalog, including its photos, and every device that has the token sees the same catalog.
 - The catalog cannot be changed offline. Without the server, the app shows only what the current page has already loaded.
-- The server holds photos of personal belongings, and a photo can identify a person. The privacy terms (D3) must be settled before any non-local deployment; see [debt.md](../debt.md).
+- The server holds photos of personal belongings, and a photo can identify a person. The privacy terms (D3) must be settled before any non-local deployment; see [backlog.md](../backlog.md#privacy-and-legal-terms-d3).
 - Backups cover the database and the photo directory together: `pg_dump` for the operator from Stage 3a, and the export and import through the API from Stage 3b. *(The export and import left Stage 3b on 2026-09-27. The dump and the directory copy are the backup.)*
 - Discarding the original photo means a crop cannot be redone later from the original.

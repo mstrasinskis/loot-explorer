@@ -152,7 +152,7 @@ docker build -t loot-explorer-backend .      # the image for Render; development
 ## Rules
 
 - **Configuration:** read settings only through `Settings`. Never read `os.environ` directly.
-- **Local only:** bind the server to `127.0.0.1` in development. Anyone who reaches the API can create an account, unless `SIGNUP_PASSWORD` is set, and spend the OpenRouter credits, and no stage plans the limits of a public service. Only the image listens on every interface, behind Render's proxy, and going live waits for what `docs/debt.md` names.
+- **Local only:** bind the server to `127.0.0.1` in development. Anyone who reaches the API can create an account, unless `SIGNUP_PASSWORD` is set, and spend the OpenRouter credits, and nothing plans the limits of a public service. Only the image listens on every interface, behind Render's proxy, and going live waits for the gates in `docs/backlog.md`.
 - **Authentication:** every route except `POST /api/accounts` and the health check depends on `current_account`, through a `CurrentAccount` parameter or in `dependencies`.
   - List `require_client_header` first in the route's `dependencies`, so the client header is checked before the token.
   - `tests/test_accounts.py` collects the routes from the app, and fails for any route that answers without a valid token.

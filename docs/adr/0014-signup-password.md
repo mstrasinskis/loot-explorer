@@ -7,7 +7,7 @@ This ADR amends [ADR-0006](0006-token-accounts.md) on one point: a server may as
 ## Context
 
 - Since Stage 3a, `POST /api/accounts` creates an account for any request that carries the client header. On the author's machine, only the author reaches it, because the backend binds to `127.0.0.1`.
-- [Stage 7](../roadmap.md#stages) prepared public URLs on Render ([ADR-0013](0013-render-and-supabase.md)). Anyone who finds them could create accounts, store photos and spend the server's OpenRouter credits, so the abuse and spending limits blocked going live ([debt.md](../debt.md#abuse-and-spending-limits)).
+- [Stage 7](../roadmap.md#stages) prepared public URLs on Render ([ADR-0013](0013-render-and-supabase.md)). Anyone who finds them could create accounts, store photos and spend the server's OpenRouter credits, so the abuse and spending limits blocked going live ([backlog.md](../backlog.md#abuse-and-spending-limits)).
 - The author wants a personal instance. They create their catalog from their phone, and they give access to a few people of their choosing, such as the course's reviewers. Strangers need no sign-up.
 - The alternatives:
   - **Closed sign-up:** accounts only from a command in Render's shell. Nothing public to guess at, but each new person needs the author at a terminal, and the start screen's **Create a new catalog** stops working.
@@ -29,7 +29,7 @@ This ADR amends [ADR-0006](0006-token-accounts.md) on one point: a server may as
 ## Consequences
 
 - **One password for everyone.** It cannot be revoked per person. A new value stops new sign-ups with the old one, but never an account made with it: accounts hold no names, so not even the operator can tell whose an account is.
-- **Everyone who has the password can spend the key's credits,** with no limit of their own. The credit limit of the cloud's own key stays the only cap, and the daily limit per account waits in the [backlog](../backlog.md#a-daily-limit-per-account). The abuse and spending limits now block only a sign-up open to people the author does not know ([debt.md](../debt.md#abuse-and-spending-limits)).
+- **Everyone who has the password can spend the key's credits,** with no limit of their own. The credit limit of the cloud's own key stays the only cap, and the daily limit per account waits in the [backlog](../backlog.md#a-daily-limit-per-account). The abuse and spending limits now block only a sign-up open to people the author does not know ([backlog.md](../backlog.md#abuse-and-spending-limits)).
 - **Guesses show in the logs.** Each refusal is a request log line with `"error_code": "invalid_signup_password"`, and without the password.
 - **A guess costs one request.** A generated value, such as Render's or one from `openssl rand -base64 24`, is out of reach. A common phrase is not, even at 16 characters.
 - **The seed command needs no password,** because it creates its account through the service functions, not through the API.

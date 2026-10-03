@@ -31,8 +31,8 @@ FastAPI app in backend/ ──► OpenRouter ──► the recognition, chat and
 | Purpose | Model | Client |
 |---------|-------|--------|
 | Recognition | `google/gemini-3.5-flash-lite` ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)) | a direct `httpx` call |
-| Chat | `openai/gpt-5.6-luna`, provisional ([D6](debt.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an OpenRouter SDK client of our own, built once at startup. The assistant's agent runs on it. |
-| Embeddings | `voyageai/voyage-4-lite`, with 1,024 dimensions, provisional ([D4](debt.md#provisional-embedding-model-d4)) | `OpenRouterEmbeddings`, our own LangChain `Embeddings` class over `httpx` |
+| Chat | `openai/gpt-5.6-luna`, provisional ([D6](backlog.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an OpenRouter SDK client of our own, built once at startup. The assistant's agent runs on it. |
+| Embeddings | `voyageai/voyage-4-lite`, with 1,024 dimensions, provisional ([D4](backlog.md#provisional-embedding-model-d4)) | `OpenRouterEmbeddings`, our own LangChain `Embeddings` class over `httpx` |
 
 - Each purpose has one model, set in the backend's settings. No request and no screen chooses one ([ADR-0003](adr/0003-single-recognition-model.md)), and the app refuses to start with a model that its model catalog does not list.
 - The three clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for recognition by default, 15 for an embedding request and 30 for a model call of the assistant, whose whole run has 90.
@@ -152,7 +152,7 @@ Until 2026-09-27, a chat model first analyzed the query into names, category and
 
 - `POST /api/items/duplicates` fills the same template from each pending item, and embeds them all in one request.
 - It compares each with the account's item embeddings by cosine similarity, and returns up to three stored items at or above the threshold, best first.
-- The threshold lives in the model catalog, with the embedding model and the template version that it was calibrated for. A test fails when the template version changes, so a template change forces a new calibration. The eval set it to 0.85, where the check finds 26 of the 28 captured items that show a seed item, and 26 of its 29 candidates are right. That calibration was for template version 1, and version 2 took the threshold over until a new run ([debt.md](debt.md#duplicate-threshold-not-calibrated-for-template-version-2)).
+- The threshold lives in the model catalog, with the embedding model and the template version that it was calibrated for. A test fails when the template version changes, so a template change forces a new calibration. The eval set it to 0.85, where the check finds 26 of the 28 captured items that show a seed item, and 26 of its 29 candidates are right. That calibration was for template version 1, and version 2 took the threshold over until a new run ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-2)).
 - The check only warns. Embeddings compare descriptions, not photos, so two identical black T-shirts look like duplicates too. The user decides, and nothing is merged or blocked.
 
 ## Knowledge base (RAG)
@@ -346,7 +346,7 @@ The recognition eval in `backend/evals/recognition/` sends the labeled photos to
   - **Schema-valid rate, failed runs and dropped items:** the share of the answers that pass the backend's validation, the runs that ended in an error, by code, and the items that the validation dropped.
   - **Latency and cost:** the median and the maximum latency, and the mean cost per run and the total. A timed-out run reports no usage and counts as free, though OpenRouter bills it in full.
   - **Description score:** the mean over the matched items of the judge's score.
-- **The description judge,** `evals.recognition.judge`, scores each matched item's description against its golden description with Jev, `typesafe/jev-1.13`, on OpenRouter's Decisions API, through deepeval's `JevEval` with an adapter of our own over httpx. Jev answers three questions about the pair: grounding, on four levels and with weight 2, whether the golden description supports the description's visual details; coverage, on four levels, how many of the golden description's features it mentions; and specificity, whether it names features of this item rather than of its kind. The item score is (2 × grounding + coverage + specificity) / 4. Jev sees no photo, and no one has checked its scores against a person's, so they are reported and decide nothing ([debt.md](debt.md#provisional-description-judge)).
+- **The description judge,** `evals.recognition.judge`, scores each matched item's description against its golden description with Jev, `typesafe/jev-1.13`, on OpenRouter's Decisions API, through deepeval's `JevEval` with an adapter of our own over httpx. Jev answers three questions about the pair: grounding, on four levels and with weight 2, whether the golden description supports the description's visual details; coverage, on four levels, how many of the golden description's features it mentions; and specificity, whether it names features of this item rather than of its kind. The item score is (2 × grounding + coverage + specificity) / 4. Jev sees no photo, and no one has checked its scores against a person's, so they are reported and decide nothing ([backlog.md](backlog.md#provisional-description-judge)).
 - **Decision rule:** the model with the highest box score wins, because the boxes are the slowest thing for the user to fix by hand. Cost breaks a tie, then latency. There are no thresholds, and the other metrics are reported.
 - **Budget:** the run checks its spend before each call, and starts no further call once it reaches `--max-cost-usd`.
 - **Results:** `results/<date>-<prompt hash>/`, with `summary.md` and `metrics.json` from the run, and `descriptions.md` and `descriptions.json` from the judge. The run of 2026-09-24 chose the model, and the runs of 2026-09-27 and 2026-09-28 are the baselines of the current prompt ([Regression checks](#regression-checks)).
@@ -426,7 +426,7 @@ The runs of 2026-09-27, in `backend/evals/assistant/results/`:
 | `google/gemini-3.7-flash` | 5 of 5 | 5.2 / 9.8 s | $0.0283 |
 | `google/gemini-3.8-flash` | 3 of 5, and 4 of 5 in a second run | 5.3 / 10.3 s | $0.018 and $0.021 |
 
-Every model picked the expected tool for every case, cited only what the tools returned, and ignored the injected instruction. `google/gemini-3.8-flash` lost its cases to `HTTP 504` from OpenRouter on the model call after the tool results. `openai/gpt-5.6-luna` stays the chat model: it passed everything at a tenth of the Gemini models' cost, with the same latency ([debt.md](debt.md#provisional-chat-model-d6)).
+Every model picked the expected tool for every case, cited only what the tools returned, and ignored the injected instruction. `google/gemini-3.8-flash` lost its cases to `HTTP 504` from OpenRouter on the model call after the tool results. `openai/gpt-5.6-luna` stays the chat model: it passed everything at a tenth of the Gemini models' cost, with the same latency ([backlog.md](backlog.md#provisional-chat-model-d6)).
 
 On 2026-09-30, after the scope was added, `openai/gpt-5.6-luna` passed all seven cases for $0.0047, at 13.9 seconds per case at the median and 23.5 at most. OpenRouter's calls were about three times slower than on 2026-09-27, and the checks' traces put the time inside them.
 
@@ -442,11 +442,11 @@ Before the release, Stage 6 ran the three paid checks again on 2026-09-27, with 
 
 The recognition and search runs are new baselines rather than comparisons, because the prompt and the search configuration changed after the earlier runs. Their scores are within a point of the earlier ones. The results are in `backend/evals/*/results/`.
 
-On 2026-09-28 the prompt dropped the size and the volume estimate and asked only for the dimensions in centimeters, and the author ran the recognition eval and its judge again on `google/gemini-3.5-flash-lite`: a box score of 0.95, F1 100%, category accuracy 99%, a median latency of 21.9 s and a description score of 0.60 on the 168 items that the judge's API answered for, against 0.94, 100%, 98%, 23.0 s and 0.59 on 2026-09-27 ([results](../backend/evals/recognition/results/2026-09-28-c39283f44bba/summary.md)). The capture round and the search eval have not run on that prompt ([debt.md](debt.md#duplicate-threshold-not-calibrated-for-template-version-2)).
+On 2026-09-28 the prompt dropped the size and the volume estimate and asked only for the dimensions in centimeters, and the author ran the recognition eval and its judge again on `google/gemini-3.5-flash-lite`: a box score of 0.95, F1 100%, category accuracy 99%, a median latency of 21.9 s and a description score of 0.60 on the 168 items that the judge's API answered for, against 0.94, 100%, 98%, 23.0 s and 0.59 on 2026-09-27 ([results](../backend/evals/recognition/results/2026-09-28-c39283f44bba/summary.md)). The capture round and the search eval have not run on that prompt ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-2)).
 
 ## Known limits and possible improvements
 
-[debt.md](debt.md) holds the provisional decisions among them, with what each one blocks.
+[backlog.md](backlog.md) holds the gates and the provisional decisions among them, with what each one blocks.
 
 ### Search
 
@@ -479,14 +479,14 @@ On 2026-09-28 the prompt dropped the size and the volume estimate and asked only
 
 ### Duplicate check
 
-- It compares descriptions, not photos, so it only warns. A multimodal embedding model, such as `google/gemini-embedding-2`, could embed the photos too ([debt.md](debt.md#provisional-embedding-model-d4)).
+- It compares descriptions, not photos, so it only warns. A multimodal embedding model, such as `google/gemini-embedding-2`, could embed the photos too ([backlog.md](backlog.md#provisional-embedding-model-d4)).
 - Its labeled pairs are synthetic: one recognition round of two photos, by one model.
 
 ### Models
 
-- The embedding model was chosen without an evaluation (D4 in [debt.md](debt.md)). The chat model rests on the assistant checks of 2026-09-27, five conversations against two other models, which rank the candidates on cost and reliability rather than on the quality of their answers (D6, [Assistant checks](#assistant-checks)).
+- The embedding model was chosen without an evaluation ([D4](backlog.md#provisional-embedding-model-d4)). The chat model rests on the assistant checks of 2026-09-27, five conversations against two other models, which rank the candidates on cost and reliability rather than on the quality of their answers (D6, [Assistant checks](#assistant-checks)).
 - The Stage 4 eval measures only the configured embedding model. Comparing another needs a model-catalog entry for it, a migration if its dimension differs, and a run of its own. A switch then means a new embedding of every item and chunk, and a new calibration of the duplicate threshold.
-- The recognition model rests on two synthetic photos ([debt.md](debt.md#provisional-recognition-model)).
+- The recognition model rests on two synthetic photos ([backlog.md](backlog.md#provisional-recognition-model)).
 
 ### Scale
 
@@ -496,7 +496,7 @@ On 2026-09-28 the prompt dropped the size and the volume estimate and asked only
 
 - **The token is the whole account:** anyone who has it can read and delete the catalog. It sits in `localStorage`, where any script in the page could read it. The Render site therefore sends a strict Content Security Policy from `render.yaml`: only the site's own scripts run, and the page connects only to its own origin and the backend's. Styles may be inline, because Radix injects `<style>` elements, and images may be data URLs, as the thumbnails and photos are. There is no token rotation: the answer to a leaked token is to delete the account, which Settings offers since Stage 3b, and start a new one ([ADR-0006](adr/0006-token-accounts.md)).
 - **No recovery:** a lost token is a lost catalog. The server stores only the token's SHA-256 hash, so not even the operator can read one back ([ADR-0006](adr/0006-token-accounts.md)). A recovery would need a new ADR.
-- **The backup is the operator's:** `pg_dump` plus a copy of `PHOTO_DIR`, taken with the backend stopped, as the [backend README](../backend/README.md) describes. In the cloud, the dump goes through Supabase's session pooler, and the bucket's photos have no backup yet ([deployment.md](deployment.md#backups)). A dump holds every account, and restoring it brings each back, an account deleted after the dump included, with a token that works again. Deleting from backups is the operator's business, and part of D3 ([debt.md](debt.md#privacy-and-legal-terms-d3)).
+- **The backup is the operator's:** `pg_dump` plus a copy of `PHOTO_DIR`, taken with the backend stopped, as the [backend README](../backend/README.md) describes. In the cloud, the dump goes through Supabase's session pooler, and the bucket's photos have no backup yet ([deployment.md](deployment.md#backups)). A dump holds every account, and restoring it brings each back, an account deleted after the dump included, with a token that works again. Deleting from backups is the operator's business, and part of D3 ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).
 - **No grace period:** the confirmation in Settings is the only safeguard against deleting the wrong catalog. A failed deletion after the commit leaves the photos orphaned, as files or as objects in the bucket, for the operator.
 
 ### The cloud
@@ -511,5 +511,5 @@ On 2026-09-28 the prompt dropped the size and the volume estimate and asked only
 
 [deployment.md](deployment.md#going-live) starts with these gates.
 
-- **Abuse and spending limits:** everyone with an account can spend the server's OpenRouter credits, and an assistant request is up to six model calls. On the author's machine the backend binds to `127.0.0.1`. In the cloud, only those who know the sign-up password can create an account, and the credit limit of the cloud's own key is the only cap on spending ([ADR-0014](adr/0014-signup-password.md)). The password is shared: it cannot be revoked per person, and nothing limits the guesses at it. No stage plans the limits of a public service, so they block a sign-up open to people the author does not know ([debt.md](debt.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
-- **Privacy terms (D3):** the server stores catalogs and photos, and the data is pseudonymous, not anonymous. Until the terms are settled, demos use synthetic data only ([debt.md](debt.md#privacy-and-legal-terms-d3)).
+- **Abuse and spending limits:** everyone with an account can spend the server's OpenRouter credits, and an assistant request is up to six model calls. On the author's machine the backend binds to `127.0.0.1`. In the cloud, only those who know the sign-up password can create an account, and the credit limit of the cloud's own key is the only cap on spending ([ADR-0014](adr/0014-signup-password.md)). The password is shared: it cannot be revoked per person, and nothing limits the guesses at it. No stage plans the limits of a public service, so they block a sign-up open to people the author does not know ([backlog.md](backlog.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
+- **Privacy terms (D3):** the server stores catalogs and photos, and the data is pseudonymous, not anonymous. Until the terms are settled, demos use synthetic data only ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).
