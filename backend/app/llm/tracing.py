@@ -7,7 +7,9 @@ nothing leaves the machine.
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Annotated
 
+from fastapi import Depends, Request
 from langchain_core.tracers.langchain import LangChainTracer
 from langsmith import Client
 
@@ -44,3 +46,11 @@ def build_tracing(settings: Settings, *, project: str | None = None) -> Tracing 
         api_key=settings.langsmith_api_key.get_secret_value(),
     )
     return Tracing(client, project or settings.langsmith_project)
+
+
+def get_tracing(request: Request) -> Tracing | None:
+    """The tracing that the lifespan in `app/main.py` built, None without a key."""
+    return request.app.state.tracing
+
+
+TracingDep = Annotated[Tracing | None, Depends(get_tracing)]

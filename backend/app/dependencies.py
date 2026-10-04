@@ -3,10 +3,12 @@
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
+import httpx
 from fastapi import Depends, Header, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.accounts.service import find_account
+from app.config import Settings
 from app.db import SessionDep
 from app.errors import ApiError, ErrorCode
 from app.models import Account
@@ -14,6 +16,22 @@ from app.schemas import Usage
 from app.usage.service import UsageKind, record_usage
 
 CLIENT_HEADER_VALUE = "loot-explorer"
+
+
+def get_app_settings(request: Request) -> Settings:
+    """The settings that the app was built with."""
+    return request.app.state.settings
+
+
+SettingsDep = Annotated[Settings, Depends(get_app_settings)]
+
+
+def get_http_client(request: Request) -> httpx.AsyncClient:
+    """The app's one HTTP client, from the lifespan in `app/main.py`."""
+    return request.app.state.http_client
+
+
+HttpClientDep = Annotated[httpx.AsyncClient, Depends(get_http_client)]
 
 # Declares the scheme in openapi.json. The dependency below sends the 401 itself.
 bearer_token = HTTPBearer(

@@ -170,11 +170,6 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 Each entry is one mechanism in several places, or a mixed convention, found by a review of the code. None changes what the app does, except the closed lists of color and material, which turn a silent coercion into a validation error.
 
-### One style of dependencies
-
-- **Why:** four things come through `Depends`: the session, the session factory, the chat model and the knowledge store. The settings, the HTTP client, the photo store, the embeddings client and the tracing are read from `request.app.state` fourteen times in five routers, most of them in `backend/app/catalog/router.py`. With `Depends`, a route's signature says what it needs, and a test can override it.
-- **Where to start:** `backend/app/dependencies.py`, with an annotation for each object on `app.state`, and the routers on them.
-
 ### The catalog owns the item's vocabulary
 
 - **Why:** `backend/app/recognition/constants.py` holds the categories, the colors and the materials, their defaults and the text limits, and the catalog, the search and the assistant import them from recognition, while `backend/app/assistant/tools.py` derives a `CATEGORIES` of its own. The direction is reversed: the catalog is the core, and recognition one of its writers. `backend/app/config.py` likewise takes the password's length bounds from `backend/app/accounts/schemas.py`.

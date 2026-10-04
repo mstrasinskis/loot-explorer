@@ -1,12 +1,11 @@
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 
 from app.accounts import service
 from app.accounts.schemas import AccountResponse, CreateAccountRequest, CreateAccountResponse
-from app.catalog.photos import PhotoStore
+from app.catalog.photos import PhotoStoreDep
 from app.catalog.service import count_items
-from app.config import Settings
 from app.db import SessionDep
-from app.dependencies import CurrentAccount, require_client_header
+from app.dependencies import CurrentAccount, SettingsDep, require_client_header
 from app.errors import ApiError, error_responses
 from app.schemas import unix_ms
 
@@ -20,14 +19,13 @@ router = APIRouter()
     dependencies=[Depends(require_client_header)],
 )
 async def create_account(
-    request: Request, session: SessionDep, body: CreateAccountRequest | None = None
+    settings: SettingsDep, session: SessionDep, body: CreateAccountRequest | None = None
 ) -> CreateAccountResponse:
     """Create an account. It needs no token, and its response holds the new one.
 
     A server with a sign-up password creates an account only for a request that sends it, and
     answers any other with 403 `invalid_signup_password`.
     """
-    settings: Settings = request.app.state.settings
     given = body.signup_password if body else None
     if not service.signup_password_matches(settings.signup_password, given):
         message = (
@@ -57,10 +55,11 @@ async def read_account(account: CurrentAccount, session: SessionDep) -> AccountR
     responses=error_responses("unauthorized", "forbidden"),
     dependencies=[Depends(require_client_header)],
 )
-async def delete_account(request: Request, account: CurrentAccount, session: SessionDep) -> None:
+async def delete_account(
+    account: CurrentAccount, session: SessionDep, photos: PhotoStoreDep
+) -> None:
     """Delete the account with its items, photos, embedding entries and usage records.
 
     The token stops working at once. There is no way back.
     """
-    photos: PhotoStore = request.app.state.photos
     await service.delete_account(session, photos, account.id)

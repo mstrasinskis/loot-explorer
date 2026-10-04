@@ -12,14 +12,20 @@ from app.assistant.schemas import (
     ToolCall,
 )
 from app.assistant.tools import ToolContext, Trace
-from app.config import Settings
 from app.db import SessionmakerDep
-from app.dependencies import CurrentAccount, RecordUsage, UsageRecorder, require_client_header
+from app.dependencies import (
+    CurrentAccount,
+    RecordUsage,
+    SettingsDep,
+    UsageRecorder,
+    require_client_header,
+)
 from app.errors import ApiError, ErrorCode, error_responses
 from app.knowledge.search import KnowledgeResult
 from app.knowledge.store import KnowledgeStoreDep
 from app.llm.chat import ChatModelDep
-from app.llm.tracing import Tracing
+from app.llm.embeddings import EmbeddingsDep
+from app.llm.tracing import TracingDep
 from app.responses import AsciiJSONResponse
 from app.schemas import Usage
 
@@ -45,9 +51,12 @@ async def send_messages(
     body: AssistantRequest,
     request: Request,
     account: CurrentAccount,
+    settings: SettingsDep,
     model: ChatModelDep,
+    embeddings: EmbeddingsDep,
     store: KnowledgeStoreDep,
     sessionmaker: SessionmakerDep,
+    tracing: TracingDep,
     record_usage: UsageRecorder,
 ) -> AssistantResponse:
     """Ask the assistant, with the conversation so far.
@@ -57,12 +66,10 @@ async def send_messages(
     reply reports it. Each model call and each embedding that the provider billed counts in
     `GET /api/usage`, in a failed request too.
     """
-    settings: Settings = request.app.state.settings
-    tracing: Tracing | None = request.app.state.tracing
     log: dict[str, object] = request.state.log_fields
     log["message_count"] = len(body.messages)
     trace = Trace()
-    context = ToolContext(sessionmaker, account.id, request.app.state.embeddings, store, trace)
+    context = ToolContext(sessionmaker, account.id, embeddings, store, trace)
     messages: list[BaseMessage] = [
         HumanMessage(message.content) if message.role == "user" else AIMessage(message.content)
         for message in body.messages

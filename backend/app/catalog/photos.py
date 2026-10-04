@@ -13,10 +13,11 @@ import shutil
 import uuid
 from collections.abc import Callable
 from pathlib import Path
-from typing import Protocol
+from typing import Annotated, Protocol
 
 import httpx
 from anyio import to_thread
+from fastapi import Depends, Request
 from PIL import Image, ImageOps
 
 from app.config import Settings
@@ -244,3 +245,11 @@ def build_photo_store(settings: Settings, client: httpx.AsyncClient) -> PhotoSto
         settings.supabase_secret_key.get_secret_value(),
         settings.supabase_storage_bucket,
     )
+
+
+def get_photo_store(request: Request) -> PhotoStore:
+    """The store that the lifespan in `app/main.py` built."""
+    return request.app.state.photos
+
+
+PhotoStoreDep = Annotated[PhotoStore, Depends(get_photo_store)]

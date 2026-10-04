@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Request
 from app.db import SessionDep
 from app.dependencies import CurrentAccount, UsageRecorder, require_client_header
 from app.errors import ApiError, error_responses
-from app.llm.embeddings import OpenRouterEmbeddings
+from app.llm.embeddings import EmbeddingsDep
 from app.search.duplicates import find_duplicates
 from app.search.schemas import Duplicates, DuplicatesRequest, DuplicatesResponse
 
@@ -27,6 +27,7 @@ async def check_duplicates(
     request: Request,
     account: CurrentAccount,
     session: SessionDep,
+    embeddings: EmbeddingsDep,
     record_usage: UsageRecorder,
 ) -> DuplicatesResponse:
     """Find the stored items that unsaved items may duplicate, for a warning.
@@ -37,7 +38,6 @@ async def check_duplicates(
     """
     log: dict[str, object] = request.state.log_fields
     log["item_count"] = len(body.items)
-    embeddings: OpenRouterEmbeddings = request.app.state.embeddings
     try:
         candidates, usage = await find_duplicates(session, account.id, body.items, embeddings)
     except ApiError as error:

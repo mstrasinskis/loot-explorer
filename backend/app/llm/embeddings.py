@@ -1,9 +1,10 @@
 """The embeddings for search: a LangChain Embeddings class over OpenRouter's /embeddings."""
 
 from collections.abc import Sequence
-from typing import Literal
+from typing import Annotated, Literal
 
 import httpx
+from fastapi import Depends, Request
 from langchain_core.embeddings import Embeddings
 from pydantic import BaseModel, FiniteFloat, TypeAdapter, ValidationError
 
@@ -99,3 +100,11 @@ class OpenRouterEmbeddings(Embeddings):
 
     def embed_query(self, text: str) -> list[float]:
         raise NotImplementedError("The app is async. Use aembed_query().")
+
+
+def get_embeddings(request: Request) -> OpenRouterEmbeddings:
+    """The client that the lifespan in `app/main.py` built."""
+    return request.app.state.embeddings
+
+
+EmbeddingsDep = Annotated[OpenRouterEmbeddings, Depends(get_embeddings)]
