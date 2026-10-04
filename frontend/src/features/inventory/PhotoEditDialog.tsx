@@ -3,7 +3,6 @@ import { ArrowUturnLeftIcon, ArrowUturnRightIcon, PhotoIcon } from '@heroicons/r
 import { PHOTO_CAPTURE_FAILED_ALERT, useCamera } from '../../hooks/useCamera';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { resizeImage, rotateImage } from '../../utils/imageUtils';
-import { MAX_IMAGE_SIZE } from '../../constants';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog';
 
@@ -49,7 +48,7 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
       setIsProcessingPhoto(true);
       const file = await capturePhoto();
       if (file) {
-        const base64 = await resizeImage(file, MAX_IMAGE_SIZE);
+        const base64 = await resizeImage(file);
         setPhotoDraft(base64);
       }
     } catch (error) {

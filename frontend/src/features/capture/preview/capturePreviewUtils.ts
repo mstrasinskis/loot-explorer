@@ -5,9 +5,7 @@ import type { UnsavedItem } from '../../../api/searchApi';
 import type { Item } from '../../../itemTypes';
 import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../../itemPurchaseDate';
 import { getItemColorSwatchStyle, normalizeItemColor } from '../../../itemColor';
-import { MAX_IMAGE_SIZE } from '../../../constants';
 import { cropImage, resizeImage } from '../../../utils/imageUtils';
-import { NO_STORED_IN_CONTAINER } from '../../../itemStorageLocation';
 import type { DetectedItem } from '../recognitionApi';
 import type { PendingItem } from './types';
 
@@ -124,7 +122,7 @@ export const buildPendingItems = async (
   return Promise.all(
     detectedItems.map(async (item, index) => {
       const croppedPhoto = await cropImage(originalPhoto, item.box_2d);
-      const itemPhoto = await resizeImage(croppedPhoto, MAX_IMAGE_SIZE);
+      const itemPhoto = await resizeImage(croppedPhoto);
       const itemValues = {
         ...item,
         name: resolvedNames[index],
@@ -142,7 +140,8 @@ export const buildPendingItems = async (
         purchaseDate: UNKNOWN_PURCHASE_DATE_VALUE,
         annualUpkeep: 0,
         daysBetweenUses: DEFAULT_DAYS_BETWEEN_USES,
-        storedIn: NO_STORED_IN_CONTAINER,
+        // No container yet. The editor offers none to a pending item.
+        storedIn: '',
         isContainer: false,
         ignored: false,
       };

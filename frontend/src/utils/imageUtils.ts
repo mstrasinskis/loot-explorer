@@ -1,5 +1,3 @@
-import { MAX_IMAGE_SIZE } from '../constants';
-
 const BASE64_DATA_URL_PATTERN = /^data:([^;,]+);base64,(.*)$/;
 
 const fileToDataUrlInternal = (file: File | Blob): Promise<string> => {
@@ -44,6 +42,10 @@ export const dataUrlToBlob = (dataUrl: string): Blob => {
  * Resizes a base64 image or Blob to a maximum dimension.
  * Returns an optimized base64 string.
  */
+// The longer side of a resized photo, in pixels: the photos for recognition, the cropped photos of
+// the recognized items and an edited photo all take this default.
+const MAX_IMAGE_SIZE = 1024;
+
 export const resizeImage = async (
   source: File | Blob | string,
   maxSize: number = MAX_IMAGE_SIZE,
