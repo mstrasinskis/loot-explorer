@@ -753,7 +753,7 @@
       },
       "ItemInput": {
         "additionalProperties": false,
-        "description": "An item as a client saves it.",
+        "description": "An item as a client saves it: the fields that a client sets. The columns of the `items`\ntable have their names.",
         "properties": {
           "annualUpkeep": {
             "description": "US dollars a year",

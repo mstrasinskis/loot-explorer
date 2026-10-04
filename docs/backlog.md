@@ -177,10 +177,8 @@ Each entry is one mechanism in several places, or a mixed convention, found by a
 
 ### Smaller repeats on the backend
 
-- **Why:**
-  - `ItemInput` in `backend/app/catalog/schemas.py` is an empty subclass. `ToolCall` and `Source` are built field by field in `backend/app/assistant/router.py`, while the catalog uses `model_validate(from_attributes=True)`.
-  - `backend/app/main.py` imports the model call's timeout from `app.assistant.agent` to build the chat model. The constant belongs next to the model.
-- **Where to start:** the two schema shortcuts.
+- **Why:** `backend/app/main.py` imports the model call's timeout from `app.assistant.agent` to build the chat model. The constant belongs next to the model.
+- **Where to start:** `MODEL_CALL_TIMEOUT_SECONDS` next to `build_chat_model()`.
 
 ### Comments that tell the history
 

@@ -100,7 +100,7 @@ docker build -t loot-explorer-backend .      # the image for Render; development
   - No transaction stays open during a model call, because it keeps a pooled connection busy for the whole call ([ADR-0007](../docs/adr/0007-postgres-pgvector.md)). A query before a model call needs a commit after it.
 - **Adding an item field** follows the checklist in `../frontend/AGENTS.md`, and on this side:
   1. `Item` in `app/models.py`, and a migration
-  2. `ItemFields` in `app/catalog/schemas.py`, with the field's rules, and a list or a rule of its own in `app/catalog/fields.py`. The column must have the field's name, because `save_item()` maps the fields to the columns by name.
+  2. `ItemInput` in `app/catalog/schemas.py`, with the field's rules, and a list or a rule of its own in `app/catalog/fields.py`. The column must have the field's name, because `save_item()` maps the fields to the columns by name.
   3. the items in `seed/items.json`, if the field is required
   4. `openapi.json`, and the frontend types from `npm run api:types`
 - **LangChain:** search and the assistant use it, with `ChatOpenRouter` as the chat model ([ADR-0005](../docs/adr/0005-langchain-for-search-and-the-assistant.md)).

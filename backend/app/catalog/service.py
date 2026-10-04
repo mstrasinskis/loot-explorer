@@ -8,7 +8,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.photos import PhotoStore, make_thumbnail
-from app.catalog.schemas import ItemFields, ItemInput
+from app.catalog.schemas import ItemInput
 from app.models import Item
 from app.schemas import unix_ms
 from app.search.index import delete_stale_entry
@@ -51,7 +51,7 @@ async def save_item(
     now = unix_ms(datetime.now(UTC))
     fields = item.model_dump(mode="json")
     # The columns have the names of the API model's fields.
-    columns = {name: fields[field.alias] for name, field in ItemFields.model_fields.items()}
+    columns = {name: fields[field.alias] for name, field in ItemInput.model_fields.items()}
 
     # Two requests that race to create one ID can both get 201. The upsert stores the right
     # row either way.

@@ -21,8 +21,9 @@ from app.catalog.fields import (
 from app.schemas import ApiModel, StrictApiModel
 
 
-class ItemFields(StrictApiModel):
-    """The fields that a client sets. The columns of the `items` table have their names."""
+class ItemInput(StrictApiModel):
+    """An item as a client saves it: the fields that a client sets. The columns of the `items`
+    table have their names."""
 
     name: Name
     description: Description
@@ -50,11 +51,7 @@ class ItemFields(StrictApiModel):
     dimensions_cm: DimensionsCm
 
 
-class ItemInput(ItemFields):
-    """An item as a client saves it."""
-
-
-class Item(ItemFields):
+class Item(ItemInput):
     """A saved item."""
 
     id: uuid.UUID

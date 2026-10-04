@@ -21,7 +21,6 @@ from app.dependencies import (
     require_client_header,
 )
 from app.errors import ApiError, ErrorCode, error_responses
-from app.knowledge.search import KnowledgeResult
 from app.knowledge.store import KnowledgeStoreDep
 from app.llm.chat import ChatModelDep
 from app.llm.embeddings import EmbeddingsDep
@@ -99,17 +98,11 @@ async def send_messages(
         reply=answer.reply,
         question=answer.question,
         items=[CitedItem(id=item_id, name=trace.items[item_id]) for item_id in answer.item_ids],
-        sources=[_source(trace.chunks[chunk_id]) for chunk_id in answer.chunk_ids],
-        tool_calls=[
-            ToolCall(
-                name=call.name,
-                arguments=call.arguments,
-                status=call.status,
-                duration_ms=call.duration_ms,
-                summary=call.summary,
-            )
-            for call in trace.calls
+        sources=[
+            Source.model_validate(trace.chunks[chunk_id], from_attributes=True)
+            for chunk_id in answer.chunk_ids
         ],
+        tool_calls=[ToolCall.model_validate(call, from_attributes=True) for call in trace.calls],
         usage=_sum_usage(trace, settings.chat_model),
     )
 
@@ -141,13 +134,4 @@ def _sum_usage(trace: Trace, model: str) -> Usage | None:
         total_tokens=sum(usage.total_tokens for usage in usages),
         # Each usage has six decimals, and adding floats puts noise below them.
         cost_cents=round(sum(usage.cost_cents for usage in usages), 6),
-    )
-
-
-def _source(chunk: KnowledgeResult) -> Source:
-    return Source(
-        chunk_id=chunk.chunk_id,
-        document_path=chunk.document_path,
-        title=chunk.title,
-        section_path=chunk.section_path,
     )

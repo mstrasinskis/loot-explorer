@@ -566,7 +566,8 @@ export interface components {
         };
         /**
          * ItemInput
-         * @description An item as a client saves it.
+         * @description An item as a client saves it: the fields that a client sets. The columns of the `items`
+         *     table have their names.
          */
         ItemInput: {
             /**
