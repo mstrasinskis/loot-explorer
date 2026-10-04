@@ -36,7 +36,7 @@ The frontend is a Render Static Site, and the backend a Render Web Service in Fr
 - **A knowledge base (RAG).** 15 documents of care advice, chunked by Markdown section, embedded into pgvector, and searched by vector and by full text with Reciprocal Rank Fusion.
 - **Usage accounting.** Every billed model call writes a record, failed ones included, and Settings shows the totals.
 - **Token accounts.** Anonymous tokens, stored as hashes, every query scoped to its account, and the deletion of an account with everything it owns.
-- **Evals with committed results.** Recognition on labeled photos, the catalog search, the knowledge base, the duplicate threshold, and seven conversations through the agent against a real model.
+- **Evals with committed results.** Recognition, a candidate model beside the configured one in an HTML report, the catalog search, the knowledge base, the duplicate threshold, and seven conversations through the agent against a real model.
 - **A cloud deployment.** A Render Blueprint for the static site and the Docker web service, Supabase for Postgres and the photos, and the migrations and the knowledge base refreshed in a pre-deploy step.
 
 ## Architecture
@@ -161,7 +161,7 @@ npm run test:e2e
 | `uv run python -m evals.search.capture` | Recognizes the two eval photos once, for the duplicate cases | about $0.05 | |
 | `uv run python -m evals.search.run --max-cost-usd 0.05` | The catalog search, the knowledge base at two chunk settings, and the duplicate thresholds, on the seed | $0.0013 on 2026-09-27 | Docker, for a throwaway Postgres |
 | `uv run python -m evals.assistant.run --max-cost-usd 0.10` | Seven conversations through the agent, judged by rules; `--model` tries another chat model | $0.0047 on 2026-09-30 | Docker |
-| `uv run python -m evals.recognition.run --models <id,id> --runs 3 --max-cost-usd 2` | The recognition eval on the labeled photos, per model | $0.12 for one model on 2026-09-28 | |
+| `uv run python -m evals.recognition.run <model> --max-cost-usd 1` | Compares a candidate recognition model with the configured one on the two eval photos, and writes an HTML report to check by eye | about $0.08 for the configured model's two rounds, plus the candidate's | |
 
 [architecture.md](docs/architecture.md#evaluation-and-checks) defines the metrics and reads the results, and [backend/README.md](backend/README.md#recognition-eval) describes each command's options and output.
 

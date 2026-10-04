@@ -25,7 +25,7 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
 - `frontend/`: the React app. [frontend/AGENTS.md](frontend/AGENTS.md) has its commands, code map and rules.
 - `backend/`: the FastAPI app. [backend/AGENTS.md](backend/AGENTS.md) has its commands, code map and rules.
 - `docs/`: the roadmap, the architecture overview, the deployment runbook, the ADRs and the backlog.
-- `demo-stuff/`: AI-generated photos for trying recognition in a demonstration, each a scene of many belongings, next to the prompt that generated it. They have no ground truth, so the recognition eval does not use them.
+- `demo-stuff/`: AI-generated photos for trying recognition in a demonstration, each a scene of many belongings, next to the prompt that generated it. The recognition eval has two photos of its own, in `backend/evals/recognition/images/`.
 - `render.yaml`: the Render Blueprint of the cloud deployment, the backend's Docker web service and the frontend's static site ([ADR-0013](docs/adr/0013-render-and-supabase.md)). `backend/Dockerfile` is the backend's image.
 - `.agents/`, `.claude/` and `.gemini/`: the agent tools' skills and settings, such as the shadcn skill. `.gitignore` ignores all three, so they stay on each machine, and the repository tracks none of them.
 - `skills-lock.json`: the lock file that lists the agent skills installed in `.agents/skills/`.

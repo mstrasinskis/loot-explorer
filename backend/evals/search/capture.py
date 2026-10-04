@@ -1,13 +1,13 @@
-"""The capture round: production recognition on the Stage 2 photos, saved for the duplicate eval.
+"""The capture round: production recognition on the recognition eval's photos, saved for the
+duplicate eval.
 
 It calls OpenRouter and spends credits, so only the author starts it. Run it in backend/:
 
     uv run python -m evals.search.capture
 
-Each photo gets one call with RECOGNITION_MODEL. The Stage 2 match labels each captured item with
-the golden label whose box it overlaps, and captures/<photo>.json keeps the items with their
-labels. A failed call writes nothing for its photo. The Stage 2 results cannot serve instead,
-because they hold no tags, color or material.
+Each photo gets one call with RECOGNITION_MODEL. Each captured item gets the golden label whose
+box it overlaps, matched one to one, highest IoU first, at IoU >= 0.5, and captures/<photo>.json
+keeps the items with their labels. A failed call writes nothing for its photo.
 """
 
 import argparse
@@ -25,8 +25,8 @@ from app.config import Settings
 from app.errors import ApiError
 from app.recognition.service import recognize_image
 from evals.recognition import run as recognition_eval
-from evals.recognition.scoring import score
-from evals.search.ground_truth import LABELS_DIR
+from evals.recognition.compare import iou, match
+from evals.search.ground_truth import LABELS_DIR, load_case
 
 EVAL_DIR = Path(__file__).resolve().parent
 
@@ -52,7 +52,7 @@ class Capture:
     """The items that one recognition call found on a photo."""
 
     model: str
-    # That of the Stage 2 eval, from the prompt and the output schema
+    # That of the recognition eval, from the prompt and the output schema
     prompt_hash: str
     items: list[CapturedItem]
 
@@ -83,6 +83,7 @@ def load_captures(captures_dir: Path) -> dict[str, Capture]:
 async def capture_photos(
     settings: Settings,
     photos: Sequence[recognition_eval.Photo],
+    labels_dir: Path,
     captures_dir: Path,
     report: Callable[[str], None],
 ) -> int:
@@ -96,6 +97,7 @@ async def capture_photos(
     spent = 0.0
     async with httpx.AsyncClient(timeout=settings.openrouter_timeout_seconds) as client:
         for photo in photos:
+            expected = load_case(labels_dir / f"{photo.name}.json")
             log: dict[str, object] = {}
             started = time.perf_counter()
             try:
@@ -115,15 +117,19 @@ async def capture_photos(
             latency = time.perf_counter() - started
             cost = response.usage.cost_cents / 100 if response.usage else 0.0
             spent += cost
-            boxes = [{"box_2d": item.box_2d, "category": item.category} for item in response.items]
-            labels, overlaps, _ = score(photo.expected, boxes)
+            boxes = [item.box_2d for item in response.items]
+            pairs = match([item.box for item in expected], boxes)
+            # By item index: its label and the IoU of the two boxes
+            found = {
+                j: (expected[i].label, round(iou(expected[i].box, boxes[j]), 3)) for i, j in pairs
+            }
             document = {
                 "model": settings.recognition_model,
                 "prompt_hash": digest,
                 "items": [
                     {
-                        "label": label,
-                        "iou": None if overlap is None else round(overlap, 3),
+                        "label": found.get(index, (None, None))[0],
+                        "iou": found.get(index, (None, None))[1],
                         "box_2d": list(item.box_2d),
                         "name": item.name,
                         "description": item.description,
@@ -132,15 +138,14 @@ async def capture_photos(
                         "color": item.color,
                         "material": item.material,
                     }
-                    for label, overlap, item in zip(labels, overlaps, response.items, strict=True)
+                    for index, item in enumerate(response.items)
                 ],
             }
             path = captures_dir / f"{photo.name}.json"
             path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
-            matched = sum(label is not None for label in labels)
             report(
-                f"{photo.name}: {len(response.items)} items, {matched} of "
-                f"{len(photo.expected)} golden labels matched, {latency:.1f} s, ${cost:.4f}"
+                f"{photo.name}: {len(response.items)} items, {len(pairs)} of "
+                f"{len(expected)} golden labels matched, {latency:.1f} s, ${cost:.4f}"
             )
     report(f"Spent ${spent:.4f}")
     return failed
@@ -156,15 +161,15 @@ def main(
 ) -> int:
     argparse.ArgumentParser(
         prog="python -m evals.search.capture",
-        description="Recognize the Stage 2 photos with RECOGNITION_MODEL, and save the items for "
-        "the duplicate eval in captures/. This spends OpenRouter credits.",
+        description="Recognize the recognition eval's photos with RECOGNITION_MODEL, and save the "
+        "items for the duplicate eval in captures/. This spends OpenRouter credits.",
     ).parse_args(argv)
     settings = settings or Settings()
     if not settings.openrouter_api_key:
         print("OPENROUTER_API_KEY is not set in backend/.env.", file=sys.stderr)
         return 1
-    photos = recognition_eval.load_photos(recognition_dir, labels_dir)
-    failed = asyncio.run(capture_photos(settings, photos, eval_dir / "captures", print))
+    photos = recognition_eval.load_photos(recognition_dir)
+    failed = asyncio.run(capture_photos(settings, photos, labels_dir, eval_dir / "captures", print))
     return 1 if failed else 0
 
 

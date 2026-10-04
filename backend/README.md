@@ -183,27 +183,34 @@ With `LANGSMITH_API_KEY` set, each run of the assistant goes to [LangSmith](http
 
 ## Recognition eval
 
-The recognition eval sends the photos in `evals/recognition/images/` to the given models and scores the answers against the ground truth in `evals/search/cases/labels/`. It uses the key in `.env` and spends credits.
+The recognition eval puts a candidate model beside the configured one, `RECOGNITION_MODEL`, on the two photos in `evals/recognition/images/`. It uses the key in `.env` and spends credits.
 
 ```bash
-uv run python -m evals.recognition.run --models <id,id,...> --runs 3 --max-cost-usd 2
+uv run python -m evals.recognition.run <model> --max-cost-usd 1
 ```
 
-- `--models` takes IDs from `app/recognition/model_catalog.py`. `--runs` is the number of runs per photo and model, 3 by default.
+- The candidate is any model ID that OpenRouter serves. The eval asks OpenRouter's model list whether it accepts a temperature, and refuses an ID that the list lacks before spending anything. The configured model runs again every time, because a model can change behind its ID. Named as the candidate, it runs alone, which gives a prompt change its before and after.
+- `--runs` is the number of rounds, 2 by default. Each round sends every photo to both models once.
 - Each call gets the app's timeout, `OPENROUTER_TIMEOUT_SECONDS`, and the summary records it. Setting it for the command gives slow models longer: `OPENROUTER_TIMEOUT_SECONDS=90 uv run python -m evals.recognition.run ...`.
 - The calls run one at a time. Once the spend reaches `--max-cost-usd`, no further call starts.
 - A call that reports no usage, such as a timeout, counts as free. But OpenRouter bills a timed-out call in full, because it does not cancel a request that does not stream. So the costs in the summary leave out the timeouts, and the real spend can pass the cap by one call plus the timeouts. OpenRouter's Activity page shows the real spend.
 - The console shows the outcome, latency and cost of each call, never the model output.
-- The results go to `evals/recognition/results/<date>-<prompt hash>/`: `summary.md` with the comparison table, and `metrics.json` with the metrics and every run, including the items each model returned. Commit both.
-- The eval never overwrites a results folder. Another run of the same prompt on the same day goes to a folder ending in `-2`, then `-3`.
+- The results go to `evals/recognition/results/<date>-<candidate>/`: `metrics.json` with every answer, metadata included, `summary.md` with the figures and the flag counts, and `report.html`, the comparison to read by eye. Commit `metrics.json` and `summary.md`. Git ignores the report, and this renders it again from them and the photos, for free:
 
-[architecture.md](../docs/architecture.md#recognition-eval) defines the metrics.
+  ```bash
+  uv run python -m evals.recognition.report evals/recognition/results/<folder>
+  ```
+
+- `--against evals/recognition/results/<other folder>` puts the models of another run beside this run's, to compare two runs of one model, before and after a prompt change for example.
+- The eval never overwrites a results folder. Another run of the same candidate on the same day goes to a folder ending in `-2`, then `-3`.
+
+[architecture.md](../docs/architecture.md#recognition-eval) describes the rows, the flags and the figures.
 
 ## Search eval
 
 The search eval measures the catalog search, the knowledge base and the duplicate check on the seed catalog ([architecture.md](../docs/architecture.md#search-eval) defines its metrics). Both of its commands use the key in `.env` and spend credits.
 
-First, the capture round recognizes each of the two Stage 2 photos once with `RECOGNITION_MODEL`, for about $0.05. It writes `evals/search/captures/<photo>.json`: the recognized items, each with the golden label that its box matches. Commit the captures. A failed call writes nothing for its photo.
+First, the capture round recognizes each of the recognition eval's two photos once with `RECOGNITION_MODEL`, for about $0.05. It writes `evals/search/captures/<photo>.json`: the recognized items, each with the golden label in `evals/search/cases/labels/` that its box matches. Commit the captures. A failed call writes nothing for its photo.
 
 ```bash
 uv run python -m evals.search.capture

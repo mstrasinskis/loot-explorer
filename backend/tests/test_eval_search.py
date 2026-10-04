@@ -134,10 +134,11 @@ def test_every_eval_photo_is_a_jpeg_with_ground_truth() -> None:
     labels = {path.stem for path in LABELS_DIR.glob("*.json")}
     assert images
     assert images == labels
-    # load_case() checks every box, category, description and label.
-    for photo in recognition_eval.load_photos(recognition_eval.EVAL_DIR, LABELS_DIR):
+    for photo in recognition_eval.load_photos(recognition_eval.EVAL_DIR):
         assert detect_image_type(photo.data) == "image/jpeg"
-        assert photo.expected
+    # load_case() checks every box, category, description and label.
+    for path in LABELS_DIR.glob("*.json"):
+        assert load_case(path)
 
 
 SHOES = {

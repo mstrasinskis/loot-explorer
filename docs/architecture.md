@@ -774,19 +774,18 @@ Each error appears in the chat, with a retry button. The page's own deadline, 10
 
 ### Recognition eval
 
-The recognition eval in `backend/evals/recognition/` sends the labeled photos to one or more models and scores the answers against the ground truth. The choice of the recognition model rests on it ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)), and a change to the prompt or the output schema gets a run.
+The recognition eval in `backend/evals/recognition/` puts a candidate model beside the configured one on the eval photos, so that a new model can be judged against the current one. The choice of the recognition model rests on it ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)), and a change to the prompt or the output schema gets a run.
 
-- **Cases:** two synthetic photos of 30 and 37 belongings in `images/`, and for each a case in `backend/evals/search/cases/labels/` with every item's label, its box, the categories it may get and a golden description of what the photo shows. An agent drew the boxes by eye, so they favor no model.
-- **Metrics,** over a model's runs, three per photo by default:
-  - **Box score:** the mean over the expected items of the IoU of the item's match, or 0 for a missed item, so recall times the mean IoU of the matches. Extra boxes do not lower it, because an extra item is quick to delete.
-  - **Detection recall, precision and F1:** a greedy one-to-one match of predicted to expected boxes, highest IoU first, at IoU ≥ 0.5, with the counts summed over the runs. A failed run counts as a run that found nothing.
-  - **Category accuracy:** the share of the matched items whose category is one that the case accepts.
-  - **Schema-valid rate, failed runs and dropped items:** the share of the answers that pass the backend's validation, the runs that ended in an error, by code, and the items that the validation dropped.
-  - **Latency and cost:** the median and the maximum latency, and the mean cost per run and the total. A timed-out run reports no usage and counts as free, though OpenRouter bills it in full.
-- **Decision rule:** the model with the highest box score wins, because the boxes are the slowest thing for the user to fix by hand. Cost breaks a tie, then latency. There are no thresholds, and the other metrics are reported.
-- **Budget:** the run checks its spend before each call, and starts no further call once it reaches `--max-cost-usd`.
-- **Results:** `results/<date>-<prompt hash>/`, with `summary.md` and `metrics.json`. The run of 2026-09-24 chose the model, and the runs of 2026-09-27 and 2026-09-28 are the baselines of the current prompt ([Regression checks](#regression-checks)).
-- **Tests:** `tests/test_eval_recognition.py` tests the harness offline.
+- **Photos:** two synthetic photos of 30 and 37 belongings in `images/`. The eval has no ground truth. Its question is whether the candidate is worse than the configured model, and the report answers it by eye.
+- **Run:** `run.py <model>` sends every photo to the candidate and to `RECOGNITION_MODEL`, two rounds each by default, and keeps every answer whole in `metrics.json`, metadata included. The configured model runs again every time, because a model can change behind its ID. The candidate is any model ID that OpenRouter serves, and OpenRouter's model list says whether it accepts a temperature.
+- **Rows:** `compare.py` groups the boxes of all the calls on a photo into rows, one per object: a box joins the row whose first box it overlaps most, at IoU ≥ 0.5, one box per call and row, and a box that joins no row opens one.
+- **Flags** point the eye at the rows worth a look. Between the models: *boxes differ*, the mean IoU of their boxes is below 0.8, and *category differs*. Per model: *missed*, the model found the object in no round; *unstable*, its rounds disagree on the box or the category, or found the object only in some of them; *short description*, under ten words. A failed call flags nothing by itself.
+- **Figures,** per model: items per call, the share of the answers that pass the backend's validation, the failed calls by code, the items that the validation dropped, the median and the maximum latency, and the mean cost per call and the total. A failed call counts as a call that found nothing. A timed-out call reports no usage and counts as free, though OpenRouter bills it in full.
+- **Report:** `report.py` renders `report.html` from `metrics.json` and the photos. Per photo: the photo with each model's boxes, then a table with a row per object and a column per model, whose cells show the item of every round as that model cropped it, with its name, category, description, tags and metadata. A toggle keeps only the flagged rows. `--against` puts the models of another run beside this run's, which compares the prompt before and after a change.
+- **Decision:** by eye, on the report. The boxes decide, because they are the slowest thing for the user to fix by hand, and a good box is what a second request for a description would start from. The descriptions are a gate: a candidate whose descriptions are worse loses, however good its boxes. Cost and latency break a tie. There are no thresholds.
+- **Budget:** the run checks its spend before each call, and starts no further call once it reaches `--max-cost-usd`. The configured model's two rounds cost about $0.08.
+- **Results:** `results/<date>-<candidate>/`, with `metrics.json` and `summary.md` committed. Git ignores `report.html`, because the embedded images make it a few megabytes, and `report.py` renders it again. The runs that chose the model and the baselines of the earlier prompts scored the answers against golden boxes that an agent drew by eye, and they are in git: `git show 934dbe9:backend/evals/recognition/results/`.
+- **Tests:** `tests/test_eval_recognition.py` tests the rows, the flags, the report and the run loop offline.
 
 ### Search eval
 
@@ -796,7 +795,7 @@ The search eval in `backend/evals/search/` measures the catalog search, the know
 - **Cases:**
   - 30 catalog queries with their expected seed items, in four classes: 8 name queries with partial names and typos, 8 listing and filter queries, 8 descriptive queries and 6 similarity queries
   - 22 knowledge-base questions, each with the sections that answer it
-  - 29 duplicate pairs: objects in the two Stage 2 photos that the seed catalog holds too. One of them is uncertain, and stays out of the scores.
+  - 29 duplicate pairs: objects in the recognition eval's two photos that the seed catalog holds too. One of them is uncertain, and stays out of the scores.
   - the captured items: a capture round recognizes both photos once, and each captured item that matches a golden label is checked against the seed. An item of a pair should find its seed item, and any other should find none.
 - **Configurations:**
   - catalog: the vector search. The run of 2026-09-25 also scored full text alone and both fused, which `search_catalog()` ran until 2026-09-27.
@@ -876,9 +875,9 @@ Before the release, Stage 6 ran the three paid checks again on 2026-09-27, with 
 | Search eval | Catalog recall@5 95% and MRR@10 0.83; knowledge base recall@5 100% and MRR@5 1.00; duplicates at 0.85: recall 93%, precision 96% | 2026-09-25: the same catalog and knowledge-base numbers; duplicates 93% and 90% |
 | Assistant checks, `openai/gpt-5.6-luna` | 5 of 5 | 2026-09-27: 5 of 5 |
 
-The recognition and search runs are new baselines rather than comparisons, because the prompt and the search configuration changed after the earlier runs. Their scores are within a point of the earlier ones. The results are in `backend/evals/*/results/`.
+The recognition and search runs are new baselines rather than comparisons, because the prompt and the search configuration changed after the earlier runs. Their scores are within a point of the earlier ones. The search and assistant results are in `backend/evals/search/results/` and `backend/evals/assistant/results/`. The recognition results of the time scored the answers against golden boxes, which the eval no longer has, and they are in git: `git show 934dbe9:backend/evals/recognition/results/`.
 
-On 2026-09-28 the prompt dropped the size and the volume estimate and asked only for the dimensions in centimeters, and the author ran the recognition eval again on `google/gemini-3.5-flash-lite`: a box score of 0.95, F1 100%, category accuracy 99% and a median latency of 21.9 s, against 0.94, 100%, 98% and 23.0 s on 2026-09-27 ([results](../backend/evals/recognition/results/2026-09-28-c39283f44bba/summary.md)). The capture round and the search eval have not run on that prompt ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-2)).
+On 2026-09-28 the prompt dropped the size and the volume estimate and asked only for the dimensions in centimeters, and the author ran the recognition eval again on `google/gemini-3.5-flash-lite`: a box score of 0.95, F1 100%, category accuracy 99% and a median latency of 21.9 s, against 0.94, 100%, 98% and 23.0 s on 2026-09-27 (`git show 934dbe9:backend/evals/recognition/results/2026-09-28-c39283f44bba/summary.md`). The capture round and the search eval have not run on that prompt ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-2)).
 
 ## Known limits and possible improvements
 

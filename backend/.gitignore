@@ -16,3 +16,6 @@ htmlcov/
 
 # Local data, such as item photos
 /data/
+
+# The recognition eval's HTML reports, rebuilt from metrics.json and the photos
+/evals/recognition/results/*/report*.html

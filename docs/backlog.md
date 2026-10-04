@@ -80,9 +80,9 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 - **Blocks:** nothing.
 - **Decision for now:** `google/gemini-3.5-flash-lite`, chosen by the Stage 2 eval on 2026-09-24 ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)).
 - **Why it is debt:**
-  - The eval has only two synthetic photos, so its scores may not hold for other photos.
-  - The top two models are close: a box score of 0.953 for the baseline against 0.944 for `google/gemini-3.8-flash`. More photos could change the order.
-- **To resolve:** add more synthetic photos to the eval, run it again, and record the outcome in an ADR.
+  - The eval has only two synthetic photos, so its outcome may not hold for other photos.
+  - The top two models were close: a box score of 0.953 for the baseline against 0.944 for `google/gemini-3.8-flash`, by the golden boxes of the time. Both models have changed since.
+- **To resolve:** when a model looks promising, run `evals.recognition.run` with it against the configured model and decide on its report ([architecture.md](architecture.md#recognition-eval)). A switch gets a new ADR, and the new default its own commit.
 
 ### Duplicate threshold not calibrated for template version 2
 
@@ -95,7 +95,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 ### Recognize one item again
 
 - **Why:** the author suggested it on 2026-09-24. The [recognition model's choice](adr/0011-gemini-flash-lite-recognition.md) rests on the boxes, because they are the slowest thing to fix by hand. When an item's name or description comes out poorly, the user could ask to recognize that one item again and keep its box.
-- **Where to start:** decide what the model gets, such as the crop of the item's box. The Stage 2 eval measures only whole photos, so this needs its own check.
+- **Where to start:** decide what the model gets, such as the crop of the item's box. The recognition eval sends only whole photos, so this needs its own check.
 
 ### Edit conflicts between devices
 
