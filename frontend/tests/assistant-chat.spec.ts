@@ -176,7 +176,7 @@ test('shows a failed request with a retry button that sends the conversation aga
   await expect(error).toContainText(UNAVAILABLE_MESSAGE);
   await expect(page.getByTestId('assistant-message-assistant')).toHaveCount(0);
 
-  await page.getByTestId('assistant-retry').click();
+  await page.getByTestId('assistant-error-retry-button').click();
 
   await expect(page.getByTestId('assistant-message-assistant')).toContainText('Two items.');
   await expect(error).toHaveCount(0);

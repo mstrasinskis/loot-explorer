@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpIcon } from '@heroicons/react/24/outline';
-import { useCamera } from '../../hooks/useCamera';
+import { PHOTO_CAPTURE_FAILED_ALERT, useCamera } from '../../hooks/useCamera';
 import type { Item } from '../../itemTypes';
 import { useAllItems, useDuplicateCheck, useSaveItemWithPhoto } from '../../itemQueries';
 import { userMessage } from '../../api/client';
@@ -113,11 +113,7 @@ const CapturePreview: React.FC = () => {
       }
     } catch (error) {
       console.error('Manual capture error:', error);
-      void showAlert({
-        title: 'Photo capture failed',
-        message: 'The camera could not provide a photo. Please try again.',
-        variant: 'danger',
-      });
+      void showAlert(PHOTO_CAPTURE_FAILED_ALERT);
     }
   };
 

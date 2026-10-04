@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import LoadError from '../../components/app/LoadError';
 import { Button } from '../../components/ui/button';
 import { Textarea } from '../../components/ui/textarea';
 import { useAllItems } from '../../itemQueries';
@@ -90,22 +91,12 @@ const AssistantChat: React.FC = () => {
           </p>
         )}
         {error !== null && !isPending && (
-          <div
-            role="alert"
-            data-test-id="assistant-error"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
-          >
-            <span>{error.message}</span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => mutate(toMessages(turns))}
-              data-test-id="assistant-retry"
-            >
-              Retry
-            </Button>
-          </div>
+          <LoadError
+            error={error}
+            message={error.message}
+            onRetry={() => mutate(toMessages(turns))}
+            testId="assistant-error"
+          />
         )}
         <div ref={endRef} />
       </div>

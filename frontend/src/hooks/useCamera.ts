@@ -1,4 +1,12 @@
 import { useCallback } from 'react';
+import type { AppDialogOptions } from '../components/app/AppDialog';
+
+/** The alert for a capture that gave no photo, from the camera or from reading its file. */
+export const PHOTO_CAPTURE_FAILED_ALERT: AppDialogOptions = {
+  title: 'Photo capture failed',
+  message: 'The camera could not provide a photo. Please try again.',
+  variant: 'danger',
+};
 
 /**
  * Custom hook for interacting with the device's camera.

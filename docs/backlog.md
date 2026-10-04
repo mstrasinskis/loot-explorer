@@ -175,11 +175,6 @@ Each entry is one mechanism in several places, or a mixed convention, found by a
 - **Why:** the contract lists the colors and the materials, so `Item.color` and `Item.material` in `frontend/src/api/schema.gen.ts` are unions, but `frontend/src/itemColor.ts` and `frontend/src/itemMaterial.ts` keep lists of their own, checked against the recognition's in `frontend/src/api/contractChecks.ts`, and `frontend/src/features/inventory/itemDraft.ts` still coerces an unknown color to `multicolor` and an unknown material to `mixed`, values the API no longer lets through.
 - **Where to start:** `ItemColor` and `ItemMaterial` from `schema.gen.ts`, `ITEM_COLORS` derived from the swatch table, and the normalizers, the coercions and `contractChecks.ts` gone.
 
-### One way to word a failed request, everywhere
-
-- **Why:** `userMessage()` in `frontend/src/api/client.ts` words a failed request, but four places still test `instanceof ServerUnreachableError` themselves: `frontend/src/components/app/LoadError.tsx`, `frontend/src/features/account/StartScreen.tsx`, `frontend/src/features/account/TokenSignInForm.tsx` and `frontend/src/features/capture/CapturePreview.tsx`. `frontend/src/features/assistant/AssistantChat.tsx` repeats the markup of `LoadError`, and the "Photo capture failed" alert exists three times.
-- **Where to start:** the four sites on `userMessage()`, `LoadError` in the chat, and one alert.
-
 ### Where the API calls live
 
 - **Why:** five conventions: `frontend/src/itemStore.ts` at the root, named from the time of the browser database, `frontend/src/api/searchApi.ts`, `frontend/src/features/account/accountApi.ts`, `frontend/src/features/assistant/assistantApi.ts`, the one `services/` folder in `frontend/src/features/capture/services/recognitionApi.ts`, and an inline request in `frontend/src/features/settings/SettingsAiStatsSection.tsx`. `deleteItemWithPhoto()` sends one `DELETE`, so its suffix says more than it does.

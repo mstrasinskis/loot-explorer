@@ -3,7 +3,7 @@ import { Plus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { useAppDialog } from '../../hooks/useAppDialog';
-import { useCamera } from '../../hooks/useCamera';
+import { PHOTO_CAPTURE_FAILED_ALERT, useCamera } from '../../hooks/useCamera';
 import { routes } from '../../routes';
 import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
 import type { CaptureLocationState } from './preview/types';
@@ -29,11 +29,7 @@ const CaptureButton: React.FC = () => {
       navigate(routes.capture, { state });
     } catch (err) {
       console.error('Capture start error:', err);
-      void showAlert({
-        title: 'Photo capture failed',
-        message: 'The camera could not provide a photo. Please try again.',
-        variant: 'danger',
-      });
+      void showAlert(PHOTO_CAPTURE_FAILED_ALERT);
     }
   };
 

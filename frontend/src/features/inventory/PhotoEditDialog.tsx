@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowUturnLeftIcon, ArrowUturnRightIcon, PhotoIcon } from '@heroicons/react/24/outline';
-import { useCamera } from '../../hooks/useCamera';
+import { PHOTO_CAPTURE_FAILED_ALERT, useCamera } from '../../hooks/useCamera';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { resizeImage, rotateImage } from '../../utils/imageUtils';
 import { MAX_IMAGE_SIZE } from '../../constants';
@@ -54,11 +54,7 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
       }
     } catch (error) {
       console.error('Photo error:', error);
-      void showAlert({
-        title: 'Photo capture failed',
-        message: 'The camera could not provide a photo. Please try again.',
-        variant: 'danger',
-      });
+      void showAlert(PHOTO_CAPTURE_FAILED_ALERT);
     } finally {
       setIsProcessingPhoto(false);
     }
