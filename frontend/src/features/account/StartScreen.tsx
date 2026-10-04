@@ -1,11 +1,7 @@
 import type React from 'react';
 import { useState } from 'react';
 import { storeNewAccount } from '../../api/authState';
-import {
-  ApiRequestError,
-  SERVER_UNREACHABLE_MESSAGE,
-  ServerUnreachableError,
-} from '../../api/client';
+import { ApiRequestError, userMessage } from '../../api/client';
 import { TextField } from '../../components/fields';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';
@@ -54,12 +50,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ rejectedToken }) => {
         setNeedsSignupPassword(true);
         return;
       }
-      console.error('Account creation failed:', error);
-      setCreateError(
-        error instanceof ServerUnreachableError
-          ? SERVER_UNREACHABLE_MESSAGE
-          : CREATE_FAILED_MESSAGE,
-      );
+      setCreateError(userMessage(error, CREATE_FAILED_MESSAGE));
       return;
     }
     storeNewAccount(account);

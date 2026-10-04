@@ -1,11 +1,7 @@
 import type React from 'react';
 import { useState } from 'react';
 import { storeAccountToken } from '../../api/authState';
-import {
-  ApiRequestError,
-  SERVER_UNREACHABLE_MESSAGE,
-  ServerUnreachableError,
-} from '../../api/client';
+import { userMessage } from '../../api/client';
 import { Button } from '../../components/ui/button';
 import { isWellFormedToken, readAccount } from './accountApi';
 import TokenField from './TokenField';
@@ -15,15 +11,6 @@ const MALFORMED_TOKEN_MESSAGE =
 const UNKNOWN_TOKEN_MESSAGE =
   "The server doesn't know this token. Check that you entered all of it.";
 const CHECK_FAILED_MESSAGE = "Couldn't check the token right now. Try again later.";
-
-const checkErrorMessage = (error: unknown): string => {
-  if (error instanceof ApiRequestError && error.code === 'unauthorized') {
-    return UNKNOWN_TOKEN_MESSAGE;
-  }
-  return error instanceof ServerUnreachableError
-    ? SERVER_UNREACHABLE_MESSAGE
-    : CHECK_FAILED_MESSAGE;
-};
 
 type TokenSignInFormProps = {
   initialToken: string;
@@ -48,8 +35,9 @@ const TokenSignInForm: React.FC<TokenSignInFormProps> = ({ initialToken, onBack 
     try {
       await readAccount(candidate);
     } catch (checkError) {
-      console.error('Token check failed:', checkError);
-      setError(checkErrorMessage(checkError));
+      setError(
+        userMessage(checkError, CHECK_FAILED_MESSAGE, { unauthorized: UNKNOWN_TOKEN_MESSAGE }),
+      );
       setIsChecking(false);
       return;
     }

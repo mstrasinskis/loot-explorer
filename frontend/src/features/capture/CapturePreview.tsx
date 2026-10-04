@@ -4,7 +4,7 @@ import { ArrowUpIcon } from '@heroicons/react/24/outline';
 import { useCamera } from '../../hooks/useCamera';
 import type { Item } from '../../itemTypes';
 import { useAllItems, useDuplicateCheck, useSaveItemWithPhoto } from '../../itemQueries';
-import { SERVER_UNREACHABLE_MESSAGE, ServerUnreachableError } from '../../api/client';
+import { userMessage } from '../../api/client';
 import { analyzeImage } from './services/recognitionApi';
 import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
 import AppHeader from '../../components/app/AppHeader';
@@ -19,6 +19,9 @@ import { buildPendingItems, toUnsavedItem } from './preview/capturePreviewUtils'
 import type { CaptureLocationState, PendingItem, SimilarExistingItem } from './preview/types';
 import { Button } from '../../components/ui/button';
 import { routes } from '../../routes';
+
+const DUPLICATE_CHECK_FAILED_MESSAGE =
+  "Couldn't check whether you already have these items. You can still add them.";
 
 const CapturePreview: React.FC = () => {
   const navigate = useNavigate();
@@ -293,11 +296,7 @@ const CapturePreview: React.FC = () => {
               data-test-id="capture-similar-check-error"
               className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 shadow-sm dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-100"
             >
-              <span>
-                {duplicateCheck.error instanceof ServerUnreachableError
-                  ? SERVER_UNREACHABLE_MESSAGE
-                  : "Couldn't check whether you already have these items. You can still add them."}
-              </span>
+              <span>{userMessage(duplicateCheck.error, DUPLICATE_CHECK_FAILED_MESSAGE)}</span>
               <Button
                 type="button"
                 variant="outline"

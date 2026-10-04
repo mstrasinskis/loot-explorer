@@ -67,10 +67,21 @@ export class ServerUnreachableError extends Error {
   }
 }
 
+// Every failed request gets its one console line here, with the request ID when there is one, so
+// that the features only word it for the user.
+const logged = (error: ApiRequestError | ServerUnreachableError) => {
+  if (error instanceof ApiRequestError) {
+    console.error(error.message, { apiMessage: error.apiMessage, requestId: error.requestId });
+  } else {
+    console.error(error.message, error.cause);
+  }
+  return error;
+};
+
 /**
- * The text to show the user for a failed request, after a console line with its details.
- * `messages` holds the feature's own texts for some codes, and `fallback` covers the other codes
- * and a response without an API error. No response at all gets the server message.
+ * The text to show the user for a failed request. `messages` holds the feature's own texts for
+ * some codes, and `fallback` covers the other codes and a response without an API error. No
+ * response at all gets the server message. Pure, so a component may call it while rendering.
  */
 export const userMessage = (
   error: unknown,
@@ -78,10 +89,8 @@ export const userMessage = (
   messages: Partial<Record<ErrorCode, string>> = {},
 ): string => {
   if (error instanceof ApiRequestError) {
-    console.error(error.message, { apiMessage: error.apiMessage, requestId: error.requestId });
     return (error.code === null ? undefined : messages[error.code]) ?? fallback;
   }
-  console.error('Request failed:', error);
   return error instanceof ServerUnreachableError ? SERVER_UNREACHABLE_MESSAGE : fallback;
 };
 
@@ -101,7 +110,7 @@ const withUnreachableError = async <T>(read: () => Promise<T>): Promise<T> => {
   try {
     return await read();
   } catch (error) {
-    throw error instanceof TypeError ? new ServerUnreachableError({ cause: error }) : error;
+    throw error instanceof TypeError ? logged(new ServerUnreachableError({ cause: error })) : error;
   }
 };
 
@@ -136,7 +145,7 @@ const send = async (path: string, options: ApiRequestOptions): Promise<Response>
   if (response.status === 401 && explicitToken === undefined && token !== null) {
     rejectAccountToken(token);
   }
-  throw new ApiRequestError(path, response, errorBody);
+  throw logged(new ApiRequestError(path, response, errorBody));
 };
 
 /**
@@ -148,7 +157,7 @@ export const apiRequest = async <T>(path: string, options: ApiRequestOptions = {
   if (response.status === 204) return undefined as T;
 
   const body = await withUnreachableError(() => readJson(response));
-  if (body === undefined) throw new ApiRequestError(path, response, body);
+  if (body === undefined) throw logged(new ApiRequestError(path, response, body));
   return body as T;
 };
 
