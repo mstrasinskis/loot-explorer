@@ -15,7 +15,7 @@ import {
   saveItemWithPhoto,
   type UnsavedItem,
 } from './itemApi';
-import type { Item } from './itemTypes';
+import type { ItemToSave } from './itemTypes';
 
 // The prefix of every item query key. Every catalog write invalidates it.
 const ITEM_QUERY_KEY = ['items'] as const;
@@ -79,7 +79,7 @@ const useItemMutation = <TVariables = void>(
 export const useSaveItemWithPhoto = () => {
   const queryClient = useQueryClient();
 
-  return useItemMutation(async ({ item, photo }: { item: Item; photo: string }) => {
+  return useItemMutation(async ({ item, photo }: { item: ItemToSave; photo: string }) => {
     const photoKey = itemQueryKeys.photo(item.id);
     // Only a stored item has its photo loaded, as a data URL or null.
     const storedPhoto = queryClient.getQueryData<string | null>(photoKey);

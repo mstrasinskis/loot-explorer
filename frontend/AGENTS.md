@@ -58,7 +58,7 @@ The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci -
   - `settings/`: the sections of `/settings`. The Account section shows the token, signs out, and deletes the catalog with `DELETE /api/accounts/me` after a confirmation that names the item count. Both leave through `signOut()`.
 - `src/components/app/`: the app shell, `PageBlock` and `ContentSection`, the bands of the pages and the titled sections of the pages, the capture card and the item dialog, and `LoadError`, the failed-load message with a retry button. `src/components/fields/`: reusable form fields. `src/components/ui/`: the shadcn primitives that the app renders. One that nothing renders is deleted, and `npx shadcn add` brings it back.
 - `src/item/`: the item, which every feature reads.
-  - `itemTypes.ts`: the type `Item`.
+  - `itemTypes.ts`: the types `ItemFields`, what the app sends, `ItemToSave`, the fields with the ID that the client makes, and `Item`, a stored item with what the server set.
   - `itemCategory.ts`, `itemColor.ts` and `itemMaterial.ts`: the three closed lists. Each takes its union from `schema.gen.ts` and keeps one record keyed by it, the category labels, the color swatches and the material labels, so a value the backend adds fails `tsc` until it has its row there. `ITEM_CATEGORIES`, `ITEM_COLORS` and `ITEM_MATERIALS`, the pickers' orders, are the records' keys. The icons, in `ItemCategoryChip.tsx` and `ItemMaterialIcon.tsx`, are keyed the same way.
   - `itemDimensions.ts`, `itemPurchaseDate.ts` and `daysBetweenUses.ts`: the other fields' constants and the helpers that the forms parse their inputs with.
   - `itemApi.ts`: every request to the item API: the reads, `saveItemWithPhoto()`, `deleteItem()`, and `findDuplicates()`, for `POST /api/items/duplicates`.
@@ -99,7 +99,7 @@ For anything not listed here, read the code rather than old notes.
 
 **Adding or changing an item field** means updating the whole path, in this order:
 
-1. `itemTypes.ts` in `src/item/`: the type
+1. `itemTypes.ts` in `src/item/`: the field, in `ItemFields`
 2. the field's file beside it
 3. `itemDraft.ts` and `ItemEditDialog.tsx` in `features/inventory/`, and a field component if the field needs one
 4. the backend, which stores the items: its checklist is in `../backend/AGENTS.md`

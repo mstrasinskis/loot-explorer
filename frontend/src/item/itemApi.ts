@@ -2,7 +2,7 @@ import { apiRequest, apiRequestBlob } from '../api/client';
 import { ApiRequestError } from '../api/errors';
 import type { components } from '../api/schema.gen';
 import { dataUrlToBlob, fileToDataUrl } from '../utils/imageUtils';
-import type { Item } from './itemTypes';
+import type { Item, ItemFields, ItemToSave } from './itemTypes';
 
 const normalizePhoto = (photo: string): string => photo.trim();
 
@@ -20,7 +20,7 @@ const fromApiItem = ({ thumbnail, ...item }: ApiItem): Item => ({
 });
 
 // The API rejects unknown fields, so the input names each field it sends.
-const toItemInput = (item: Item): ApiItemInput => ({
+const toItemInput = (item: ItemFields): ApiItemInput => ({
   name: item.name,
   description: item.description,
   tags: item.tags,
@@ -75,7 +75,7 @@ export const getItemPhoto = async (itemId: string): Promise<string | null> => {
  * upload leaves the item as it was.
  */
 export const saveItemWithPhoto = async (
-  item: Item,
+  item: ItemToSave,
   photo: string,
   isStored: boolean,
 ): Promise<void> => {

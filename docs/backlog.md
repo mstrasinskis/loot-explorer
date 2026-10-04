@@ -170,11 +170,6 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 Each entry is one mechanism in several places, or a mixed convention, found by a review of the code. None changes what the app does.
 
-### The save from the capture review
-
-- **Why:** `saveAll()` in `frontend/src/features/capture/CapturePreview.tsx` builds each `Item` field by field, and `buildPendingItems()` in `frontend/src/features/capture/preview/capturePreviewUtils.ts` lists the fields again after a spread. `creationTime` and `lastEditedTime` are made up on the client, and `toItemInput()` never sends them.
-- **Where to start:** mark the server's fields in the `Item` type, so that each conversion becomes one spread.
-
 ### Leftovers
 
 - **Why:** the migration in `frontend/src/store.ts` deletes eight legacy keys, with comments on three versions, where picking the two live fields would do. The service-worker cleanup in `frontend/src/main.tsx` was temporary. `useCamera` in `frontend/src/hooks/useCamera.ts` is a hook around a plain function. `useBackOnEscape` in `frontend/src/hooks/useBackOnEscape.ts` serves one "back" link in Settings.

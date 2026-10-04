@@ -1,8 +1,8 @@
-import type { Item } from '../../../item/itemTypes';
+import type { Item, ItemToSave } from '../../../item/itemTypes';
 import type { DetectedItem } from '../recognitionApi';
 
-/** A recognized item under review: its fields, its box in the photo, and its cropped photo. */
-export interface PendingItem extends Omit<Item, 'creationTime' | 'lastEditedTime' | 'thumbnail'> {
+/** A recognized item under review: an item to save, its box in the photo, and its cropped photo. */
+export interface PendingItem extends ItemToSave {
   box_2d: DetectedItem['box_2d'];
   croppedPhoto: string;
   ignored: boolean;

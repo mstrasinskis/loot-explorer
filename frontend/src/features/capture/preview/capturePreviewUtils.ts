@@ -95,27 +95,17 @@ export const buildPendingItems = async (
   const resolvedNames = resolveDetectedItemNames(detectedItems, existingItems);
 
   return Promise.all(
-    detectedItems.map(async (item, index) => {
+    detectedItems.map(async (item, index): Promise<PendingItem> => {
       const croppedPhoto = await cropImage(originalPhoto, item.box_2d);
-      const itemPhoto = await resizeImage(croppedPhoto);
-      const itemValues = {
-        ...item,
-        name: resolvedNames[index],
-        description: item.description || '',
-        tags: item.tags,
-        color: item.color,
-        material: item.material,
-        weight: item.weight,
-      };
-
       return {
-        ...itemValues,
+        ...item,
         id: uuidv4(),
-        croppedPhoto: itemPhoto,
+        name: resolvedNames[index],
+        croppedPhoto: await resizeImage(croppedPhoto),
+        // What recognition does not tell. The editor offers no container to a pending item.
         purchaseDate: UNKNOWN_PURCHASE_DATE_VALUE,
         annualUpkeep: 0,
         daysBetweenUses: DEFAULT_DAYS_BETWEEN_USES,
-        // No container yet. The editor offers none to a pending item.
         storedIn: '',
         isContainer: false,
         ignored: false,

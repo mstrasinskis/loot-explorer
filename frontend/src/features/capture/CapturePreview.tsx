@@ -152,29 +152,7 @@ const CapturePreview: React.FC = () => {
     try {
       const itemsToSave = pendingItems.filter((item) => !item.ignored);
       for (const item of itemsToSave) {
-        const now = Date.now();
-        await saveItem({
-          item: {
-            id: item.id,
-            creationTime: now,
-            lastEditedTime: now,
-            name: item.name,
-            description: item.description || '',
-            tags: item.tags,
-            color: item.color,
-            material: item.material,
-            weight: item.weight,
-            purchaseDate: item.purchaseDate,
-            purchasePrice: item.purchasePrice || 0,
-            annualUpkeep: item.annualUpkeep,
-            daysBetweenUses: item.daysBetweenUses,
-            category: item.category,
-            dimensionsCm: item.dimensionsCm,
-            storedIn: item.storedIn,
-            isContainer: item.isContainer,
-          },
-          photo: item.croppedPhoto,
-        });
+        await saveItem({ item, photo: item.croppedPhoto });
       }
       navigate(routes.home);
     } catch (error) {
