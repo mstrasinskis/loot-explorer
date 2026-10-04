@@ -232,3 +232,94 @@ test('offers a retry when the duplicate check fails, and still adds the items', 
   await expect(page.getByTestId('capture-similar-check-error')).toBeHidden();
   await expect(page.getByTestId('capture-item-similar-list-1')).toBeHidden();
 });
+
+type ItemWrite = { method: string; path: string; json: unknown; multipart: string };
+
+/** Answer each write to an item with the stored item, or fail it, and keep the writes in order. */
+const mockItemWrites = async (page: Page, isFailing = false): Promise<ItemWrite[]> => {
+  const writes: ItemWrite[] = [];
+  // A regex, because the glob `**/api/items/*` would catch the duplicate check too.
+  await page.route(/\/api\/items\/[0-9a-f-]{36}(\/photo)?$/, (route) => {
+    const request = route.request();
+    const isPhoto = request.url().endsWith('/photo');
+    writes.push({
+      method: request.method(),
+      path: new URL(request.url()).pathname,
+      json: isPhoto ? null : request.postDataJSON(),
+      multipart: isPhoto ? (request.postDataBuffer()?.toString('latin1') ?? '') : '',
+    });
+    return isFailing
+      ? route.fulfill({ status: 500, contentType: 'text/plain', body: '' })
+      : route.fulfill({ json: makeApiItem('Stored item') });
+  });
+  return writes;
+};
+
+const reviewLampAndStapler = async (page: Page): Promise<void> => {
+  const response: RecognizeResponse = {
+    items: [
+      detectedItem('Desk lamp', [100, 100, 500, 400]),
+      detectedItem('Stapler', [550, 500, 900, 900]),
+    ],
+    usage: USAGE,
+  };
+  await page.route('**/api/recognize', (route) => route.fulfill({ json: response }));
+  await analyzeDemoPhoto(page);
+  await expect(page.getByRole('heading', { name: 'Stapler' })).toBeVisible();
+};
+
+test('adds the kept items as edited, each with its photo, and returns to the chat', async ({
+  page,
+}) => {
+  const writes = await mockItemWrites(page);
+  await reviewLampAndStapler(page);
+
+  await page.getByTestId('capture-item-edit-button-1').click();
+  await page.getByTestId('item-edit-name-input').fill('Reading lamp');
+  await page.getByTestId('item-edit-save-button').click();
+  await expect(page.getByTestId('item-edit-dialog')).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Reading lamp' })).toBeVisible();
+  await page.getByTestId('capture-item-ignore-toggle-2').click();
+  await page.getByRole('button', { name: 'Add 1 Items' }).click();
+
+  await expect(page).toHaveURL('/');
+  await expect(page.getByTestId('assistant-input')).toBeVisible();
+  // A new item is written before its photo.
+  const itemPath = writes[0]?.path;
+  expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual([
+    `PUT ${itemPath}`,
+    `PUT ${itemPath}/photo`,
+  ]);
+  expect(writes[0].json).toMatchObject({
+    name: 'Reading lamp',
+    description: 'A desk lamp on a desk.',
+    category: 'home',
+    tags: ['desk'],
+    purchasePrice: 20,
+  });
+  expect(writes[1].multipart).toContain('name="image"');
+});
+
+test('cancels the review without saving anything', async ({ page }) => {
+  const writes = await mockItemWrites(page);
+  await reviewLampAndStapler(page);
+
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  await expect(page).toHaveURL('/');
+  await expect(page.getByTestId('assistant-input')).toBeVisible();
+  expect(writes).toEqual([]);
+});
+
+test('keeps the review when saving fails', async ({ page }) => {
+  await mockItemWrites(page, true);
+  await reviewLampAndStapler(page);
+
+  await page.getByRole('button', { name: 'Add 2 Items' }).click();
+
+  await expect(page.getByTestId('app-dialog-title')).toHaveText('Save failed');
+  await page.getByTestId('app-dialog-confirm-button').click();
+  await expect(page).toHaveURL('/capture');
+  await expect(page.getByRole('heading', { name: 'Desk lamp' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add 2 Items' })).toBeEnabled();
+});
