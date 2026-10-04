@@ -162,7 +162,6 @@ npm run test:e2e
 | `uv run python -m evals.search.run --max-cost-usd 0.05` | The catalog search, the knowledge base at two chunk settings, and the duplicate thresholds, on the seed | $0.0013 on 2026-09-27 | Docker, for a throwaway Postgres |
 | `uv run python -m evals.assistant.run --max-cost-usd 0.10` | Seven conversations through the agent, judged by rules; `--model` tries another chat model | $0.0047 on 2026-09-30 | Docker |
 | `uv run python -m evals.recognition.run --models <id,id> --runs 3 --max-cost-usd 2` | The recognition eval on the labeled photos, per model | $0.12 for one model on 2026-09-28 | |
-| `uv run python -m evals.recognition.judge evals/recognition/results/<folder>` | Scores the descriptions of a results folder with a judge model | small | |
 
 [architecture.md](docs/architecture.md#evaluation-and-checks) defines the metrics and reads the results, and [backend/README.md](backend/README.md#recognition-eval) describes each command's options and output.
 

@@ -783,12 +783,10 @@ The recognition eval in `backend/evals/recognition/` sends the labeled photos to
   - **Category accuracy:** the share of the matched items whose category is one that the case accepts.
   - **Schema-valid rate, failed runs and dropped items:** the share of the answers that pass the backend's validation, the runs that ended in an error, by code, and the items that the validation dropped.
   - **Latency and cost:** the median and the maximum latency, and the mean cost per run and the total. A timed-out run reports no usage and counts as free, though OpenRouter bills it in full.
-  - **Description score:** the mean over the matched items of the judge's score.
-- **The description judge,** `evals.recognition.judge`, scores each matched item's description against its golden description with Jev, `typesafe/jev-1.13`, on OpenRouter's Decisions API, through deepeval's `JevEval` with an adapter of our own over httpx. Jev answers three questions about the pair: grounding, on four levels and with weight 2, whether the golden description supports the description's visual details; coverage, on four levels, how many of the golden description's features it mentions; and specificity, whether it names features of this item rather than of its kind. The item score is (2 × grounding + coverage + specificity) / 4. Jev sees no photo, and no one has checked its scores against a person's, so they are reported and decide nothing ([backlog.md](backlog.md#provisional-description-judge)).
 - **Decision rule:** the model with the highest box score wins, because the boxes are the slowest thing for the user to fix by hand. Cost breaks a tie, then latency. There are no thresholds, and the other metrics are reported.
 - **Budget:** the run checks its spend before each call, and starts no further call once it reaches `--max-cost-usd`.
-- **Results:** `results/<date>-<prompt hash>/`, with `summary.md` and `metrics.json` from the run, and `descriptions.md` and `descriptions.json` from the judge. The run of 2026-09-24 chose the model, and the runs of 2026-09-27 and 2026-09-28 are the baselines of the current prompt ([Regression checks](#regression-checks)).
-- **Tests:** `tests/test_eval_recognition.py` and `tests/test_eval_judge.py` test the harness offline.
+- **Results:** `results/<date>-<prompt hash>/`, with `summary.md` and `metrics.json`. The run of 2026-09-24 chose the model, and the runs of 2026-09-27 and 2026-09-28 are the baselines of the current prompt ([Regression checks](#regression-checks)).
+- **Tests:** `tests/test_eval_recognition.py` tests the harness offline.
 
 ### Search eval
 
@@ -874,13 +872,13 @@ Before the release, Stage 6 ran the three paid checks again on 2026-09-27, with 
 
 | Check | Result | Earlier run |
 |-------|--------|-------------|
-| Recognition eval, `google/gemini-3.5-flash-lite` | Box score 0.94, F1 100%, category accuracy 98%, description score 0.59; 23.0 s median per call | 2026-09-24: 0.95, 100%, 99%, 0.57; 32.1 s |
+| Recognition eval, `google/gemini-3.5-flash-lite` | Box score 0.94, F1 100%, category accuracy 98%; 23.0 s median per call | 2026-09-24: 0.95, 100%, 99%; 32.1 s |
 | Search eval | Catalog recall@5 95% and MRR@10 0.83; knowledge base recall@5 100% and MRR@5 1.00; duplicates at 0.85: recall 93%, precision 96% | 2026-09-25: the same catalog and knowledge-base numbers; duplicates 93% and 90% |
 | Assistant checks, `openai/gpt-5.6-luna` | 5 of 5 | 2026-09-27: 5 of 5 |
 
 The recognition and search runs are new baselines rather than comparisons, because the prompt and the search configuration changed after the earlier runs. Their scores are within a point of the earlier ones. The results are in `backend/evals/*/results/`.
 
-On 2026-09-28 the prompt dropped the size and the volume estimate and asked only for the dimensions in centimeters, and the author ran the recognition eval and its judge again on `google/gemini-3.5-flash-lite`: a box score of 0.95, F1 100%, category accuracy 99%, a median latency of 21.9 s and a description score of 0.60 on the 168 items that the judge's API answered for, against 0.94, 100%, 98%, 23.0 s and 0.59 on 2026-09-27 ([results](../backend/evals/recognition/results/2026-09-28-c39283f44bba/summary.md)). The capture round and the search eval have not run on that prompt ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-2)).
+On 2026-09-28 the prompt dropped the size and the volume estimate and asked only for the dimensions in centimeters, and the author ran the recognition eval again on `google/gemini-3.5-flash-lite`: a box score of 0.95, F1 100%, category accuracy 99% and a median latency of 21.9 s, against 0.94, 100%, 98% and 23.0 s on 2026-09-27 ([results](../backend/evals/recognition/results/2026-09-28-c39283f44bba/summary.md)). The capture round and the search eval have not run on that prompt ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-2)).
 
 ## Known limits and possible improvements
 

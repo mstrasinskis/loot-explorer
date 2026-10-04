@@ -1,6 +1,6 @@
 # ADR-0011: Gemini 3.5 Flash Lite stays the recognition model
 
-**Status:** Accepted · 2026-09-24 · Updated 2026-10-03
+**Status:** Accepted · 2026-09-24 · Updated 2026-10-04
 
 This ADR records the choice that [ADR-0003](0003-single-recognition-model.md) left to the [Stage 2](../roadmap.md#stages) eval.
 
@@ -15,7 +15,7 @@ Before the run, the author set the decision rule:
 - Cost breaks a tie, then latency.
 - The other metrics, the description score included, are reported but do not decide.
 
-On 2026-09-24, the author ran the baseline and five candidates on the two synthetic photos, which hold 67 items, with three runs per photo. Four candidates timed out on half of their runs or more, so the author ran those four again with a timeout of 120 s. The Gemini models were not run again, because their slowest run took 56 s. Then the description judge scored the descriptions of both runs. The summaries of the [first run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/summary.md) and the [re-run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84-2/summary.md) have every metric of both runs, their `descriptions.md` the judge's scores, and [architecture.md](../architecture.md#recognition-eval) defines the metrics. The table below takes the Gemini models from the first run and the other four from the re-run:
+On 2026-09-24, the author ran the baseline and five candidates on the two synthetic photos, which hold 67 items, with three runs per photo. Four candidates timed out on half of their runs or more, so the author ran those four again with a timeout of 120 s. The Gemini models were not run again, because their slowest run took 56 s. Then a description judge, a text model that compared each description with a golden one, scored the descriptions of both runs. The summaries of the [first run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84/summary.md) and the [re-run](../../backend/evals/recognition/results/2026-09-24-c93aa50f8e84-2/summary.md) have every metric of both runs, and [architecture.md](../architecture.md#recognition-eval) defines the metrics. The table below takes the Gemini models from the first run and the other four from the re-run:
 
 | Model | Timeout | Box score | F1 | Failed runs | Latency median / max | Cost per run | Description score |
 |-------|--------:|----------:|---:|-------------|---------------------:|-------------:|------------------:|
@@ -35,7 +35,7 @@ A run sends one photo to one model. A timed-out run reports no usage, so it coun
   - `openai/gpt-5.6-luna` answered every run within 57 s this time, though half its runs timed out at 60 s in the first run. Nearly a quarter of its boxes match no golden box, and those that match are looser: their mean IoU is 0.74, against the baseline's 0.95.
 - **Gemma and DeepSeek timed out on most runs even with 120 s,** so the eval says little about their boxes. Their only valid answers came on the photo of 30 items: Gemma's one found 29 of them, and DeepSeek's two found 8 and 17.
 - **The request sets no reasoning effort,** so the OpenAI models reason at medium effort and DeepSeek at high.
-- **By the judge, Gemini 3.8 Flash describes better:** 0.65 against the baseline's 0.57, and higher on 58 of the 67 items. The other four score 0.57 or 0.58, like the baseline. No one has checked the judge's scores against a person's ([backlog.md](../backlog.md#provisional-description-judge)), and the descriptions do not decide.
+- **By the judge, Gemini 3.8 Flash describes better:** 0.65 against the baseline's 0.57, and higher on 58 of the 67 items. The other four score 0.57 or 0.58, like the baseline. No one has checked the judge's scores against a person's, and the descriptions do not decide.
 
 ## Decision
 

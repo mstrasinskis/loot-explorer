@@ -24,7 +24,6 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "deepeval>=4.2.6",
     "pytest>=9.1.1",
     "respx>=0.23.1",
     "ruff>=0.16.8",
@@ -42,9 +41,6 @@ ignore = ["E501"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-# deepeval's plugin imports deepeval, which copies backend/.env, key included, into the
-# environment and creates .deepeval/ for its telemetry. The tests never need the plugin.
-addopts = ["-p", "no:deepeval"]
 filterwarnings = [
     # Starlette's TestClient prefers httpx2. The app uses httpx, which respx mocks.
     "ignore:Using `httpx` with `starlette.testclient` is deprecated:starlette.exceptions.StarletteDeprecationWarning",

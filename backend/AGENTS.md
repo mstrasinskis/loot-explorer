@@ -37,7 +37,6 @@ docker build -t loot-explorer-backend .      # the image for Render; development
 - **LangSmith,** through `langsmith`, which `langchain-core` brings along and the app declares, because it imports it: the traces of the assistant's runs, when `LANGSMITH_API_KEY` is set ([ADR-0015](../docs/adr/0015-langsmith-tracing.md)). Its client sends with `requests`, from a thread of its own.
 - **Tests:** pytest, with respx mocking httpx. testcontainers starts a throwaway Postgres, and anyio's plugin runs the async tests.
 - **Lint and format:** Ruff, configured in `pyproject.toml`
-- **Eval judge:** deepeval, a dev dependency, for the description judge of the recognition eval
 
 ## Code map
 
@@ -65,7 +64,7 @@ docker build -t loot-explorer-backend .      # the image for Render; development
 - `Dockerfile`, `.dockerignore` and `predeploy.sh`: the image that Render runs, the allowlist of what enters its build, and Render's pre-deploy command, the migrations then the ingestion. The image runs as a user of its own, with the login shell and `~/.ssh` that Render's shell needs, on every interface and `PORT`. Render runs the pre-deploy command without a shell, so `render.yaml` cannot chain the two with `&&`. The README says how to check the image against a throwaway database.
 - `seed/`: the seed catalog, synthetic items and a few photos. Its README holds the format and the rules. Never change an existing item ID, because the evals refer to them.
 - `knowledge/`: the library, 15 Markdown documents with a `title` and `tags` in their front matter. A change to the advice needs the author's review, because wrong care advice can damage belongings.
-- `evals/recognition/`: the recognition eval: `images/` and `cases/`, the photos and their ground truth; `scoring.py`; `run.py`; `judge.py`, the description judge; `results/`, the author's runs.
+- `evals/recognition/`: the recognition eval: `images/` and `cases/`, the photos and their ground truth; `scoring.py`; `run.py`; `results/`, the author's runs.
 - `evals/search/`: the search eval: `cases/`, which name seed items by ID and sections of `knowledge/`, and `ground_truth.py`, which reads them; `capture.py` and `captures/`, the capture round and its output; `database.py`, the throwaway Postgres from the image in `compose.yaml`, which the assistant checks use too; `scoring.py`; `run.py`; `results/`. The evals import nothing from `tests/`.
 - `evals/assistant/`: the assistant checks: `cases.json`, the seven cases and the item with the injected instruction, named by seed IDs; `run.py`; `results/`.
 - `tests/`: one `test_*.py` per module or route, named after it: `test_search_index.py` for `app/search/index.py`, `test_assistant_api.py` for the assistant's route, `test_eval_*.py` for the eval harnesses, and `test_openapi.py`, `test_db.py` and `test_seed_data.py` for the contract, the database and the seed data. Read the file of the feature you change before adding a test. The shared pieces: `helpers.py`, `items.py` and `photos.py`, request builders, bodies and images; `knowledge.py`, the fixture library in `fixtures/knowledge/` and `embed_with_fake_vectors()`; `assistant.py`, the seed in an account, a tool context and `ScriptedChatModel`; `tracing.py`, `RecordingClient`, the stand-in for the LangSmith client.
@@ -106,6 +105,5 @@ docker build -t loot-explorer-backend .      # the image for Render; development
   - Build chat models with `build_chat_model()`, never with `ChatOpenRouter()` alone. The client it builds itself retries server errors for up to an hour, even with `max_retries=0`.
   - Recognition stays a direct `httpx` call.
   - Tracing is outside this ADR. LangSmith traces the assistant's runs when `LANGSMITH_API_KEY` is set, and nothing else ([ADR-0015](../docs/adr/0015-langsmith-tracing.md)). A tracer reaches a run only through `run_assistant()`'s `tracer`, from `build_tracing()`. The app never reads LangSmith's own environment variables, and `LANGSMITH_TRACING` stays unset, so that LangChain traces nothing on its own.
-- **Evals:** never run `python -m evals.recognition.run`, `evals.recognition.judge`, `evals.search.run`, `evals.search.capture` or `evals.assistant.run`. Each spends OpenRouter credits, and only the author starts them. Never edit their results or the captures.
-  - Import deepeval only in `evals/recognition/judge.py`, after the lines that turn off its `.env` loading and telemetry. Without them, it copies `.env`, key included, into the environment. Its pytest plugin stays off in `pyproject.toml`.
+- **Evals:** never run `python -m evals.recognition.run`, `evals.search.run`, `evals.search.capture` or `evals.assistant.run`. Each spends OpenRouter credits, and only the author starts them. Never edit their results or the captures.
 - **Naming:** snake_case for modules, functions and variables, PascalCase for classes, SCREAMING_SNAKE_CASE for module-level constants.

@@ -197,17 +197,7 @@ uv run python -m evals.recognition.run --models <id,id,...> --runs 3 --max-cost-
 - The results go to `evals/recognition/results/<date>-<prompt hash>/`: `summary.md` with the comparison table, and `metrics.json` with the metrics and every run, including the items each model returned. Commit both.
 - The eval never overwrites a results folder. Another run of the same prompt on the same day goes to a folder ending in `-2`, then `-3`.
 
-Then the description judge scores the descriptions of the matched items against the golden descriptions in the cases. It asks Jev, `typesafe/jev-1.13`, on OpenRouter's Decisions API, with the same key, so it spends credits too.
-
-```bash
-uv run python -m evals.recognition.judge evals/recognition/results/<folder>
-```
-
-- It sends eight requests at a time. A failed item is recorded with its error, and the others go on.
-- The console shows the score of each item and the total cost, never the descriptions.
-- It writes `descriptions.md` with the scores per model, and `descriptions.json` with the score of every item, into the results folder. Commit both. It never overwrites them.
-
-[architecture.md](../docs/architecture.md#recognition-eval) defines the metrics and the judge's questions.
+[architecture.md](../docs/architecture.md#recognition-eval) defines the metrics.
 
 ## Search eval
 

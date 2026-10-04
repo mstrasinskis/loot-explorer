@@ -75,17 +75,6 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
   - the Stage 5 checks run again
   - new reasoning-effort values, if the code sets any. The Gemini Flash models above have no `none`, and their lowest effort is `low`.
 
-### Provisional description judge
-
-- **Blocks:** nothing. The Stage 2 model choice rests on the boxes and does not use the description scores ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)).
-- **Decision for now:** Jev, `typesafe/jev-1.13`, scores the model descriptions in the Stage 2 eval against golden descriptions. It runs on OpenRouter's Decisions API, as the author decided on 2026-09-24 ([architecture.md](architecture.md#recognition-eval)).
-- **Why it is debt:**
-  - Jev is in beta on OpenRouter, and the Decisions API is alpha. Either can change or go away without notice.
-  - No one has checked the judge's scores against a person's labels yet. LangChain's test of Jev did so only for pass-or-fail answers, on five cases, and our questions use score levels.
-  - Jev sees no photo. Its scores are only as good as the golden descriptions.
-- **To resolve:** before a decision rests on the description scores, such as a prompt change for better descriptions, a person labels a sample of judged items and compares the labels with the judge's answers. The author decided on 2026-09-24 not to do this in Stage 2, because the model choice rests on the boxes. Until then, the author reads the descriptions by eye.
-- **If the API changes:** only the adapter in `backend/evals/recognition/judge.py` speaks it.
-
 ### Provisional recognition model
 
 - **Blocks:** nothing.
@@ -98,7 +87,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 ### Duplicate threshold not calibrated for template version 2
 
 - **Blocks:** nothing. The duplicate check only warns.
-- **Why it is open:** on 2026-09-27 the long description was merged into the description. That changed the recognition prompt and made version 2 of the embedding template. The duplicate threshold of 0.85 was calibrated for version 1 ([Duplicate check](architecture.md#duplicate-check)) and was carried over. The captures and the results of both evals were made with the old prompt, and the description judge scored two descriptions. Later that day, the prompt's wording was fixed too: the low-confidence rule said "not enough unreliable", and the first category was indented deeper than the others. The same runs cover both changes. On 2026-09-28 the prompt changed once more: the size, with its minimum weights, and the volume estimate went, and the model gives only the dimensions in centimeters. The embedding template holds neither, but the capture round and the description judge see the new prompt, so the same runs cover that change too.
+- **Why it is open:** on 2026-09-27 the long description was merged into the description. That changed the recognition prompt and made version 2 of the embedding template. The duplicate threshold of 0.85 was calibrated for version 1 ([Duplicate check](architecture.md#duplicate-check)) and was carried over. The captures and the results of both evals were made with the old prompt. Later that day, the prompt's wording was fixed too: the low-confidence rule said "not enough unreliable", and the first category was indented deeper than the others. The same runs cover both changes. On 2026-09-28 the prompt changed once more: the size, with its minimum weights, and the volume estimate went, and the model gives only the dimensions in centimeters. The embedding template holds neither, but the capture round sees the new prompt, so the same runs cover that change too.
 - **To resolve:** the author runs, in `backend/`, `uv run python -m evals.search.capture` and `uv run python -m evals.search.run` with the new prompt, calibrates the threshold again and records it in [architecture.md](architecture.md#duplicate-check). Then this entry goes.
 
 ## Features
