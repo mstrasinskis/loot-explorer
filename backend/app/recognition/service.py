@@ -59,7 +59,7 @@ def _response_text(content: object) -> str:
     )
 
 
-def build_request_body(model: str, data_url: str) -> dict[str, object]:
+def build_request_body(model: str, data_url: str, *, use_temperature: bool) -> dict[str, object]:
     body: dict[str, object] = {
         "model": model,
         "stream": False,
@@ -78,7 +78,7 @@ def build_request_body(model: str, data_url: str) -> dict[str, object]:
             "json_schema": {"name": OUTPUT_SCHEMA_NAME, "strict": True, "schema": OUTPUT_SCHEMA},
         },
     }
-    if supports_temperature(model):
+    if use_temperature:
         body["temperature"] = 0
     return body
 
@@ -90,12 +90,18 @@ async def recognize_image(
     image: bytes,
     mime_type: str,
     log: dict[str, object],
+    *,
+    use_temperature: bool | None = None,
 ) -> RecognizeResponse:
     """Send the photo to `model` and return the normalized items.
 
-    The router passes RECOGNITION_MODEL. Only the Stage 2 eval passes other models from
-    model_catalog.py. Raises ApiError. Fills `log` with what the request log line reports.
+    The router passes RECOGNITION_MODEL, and the catalog says whether it accepts `temperature`.
+    The recognition eval passes any model, with `use_temperature` from OpenRouter's model list,
+    because the catalog knows only the configured one. Raises ApiError. Fills `log` with what the
+    request log line reports.
     """
+    if use_temperature is None:
+        use_temperature = supports_temperature(model)
     api_key = settings.openrouter_api_key.get_secret_value() if settings.openrouter_api_key else ""
     if not api_key:
         raise ApiError("not_configured", "OPENROUTER_API_KEY is not set.")
@@ -108,7 +114,7 @@ async def recognize_image(
         async with asyncio.timeout(timeout):
             response = await client.post(
                 f"{settings.openrouter_base_url.rstrip('/')}/chat/completions",
-                json=build_request_body(model, data_url),
+                json=build_request_body(model, data_url, use_temperature=use_temperature),
                 headers={
                     "accept": "application/json",
                     "authorization": f"Bearer {api_key}",

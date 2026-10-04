@@ -427,6 +427,33 @@ def test_service_sends_the_model_it_is_given(make_settings: Callable[..., Settin
     assert response.usage.model == "openai/gpt-5-mini"
 
 
+@pytest.mark.parametrize("use_temperature", [True, False], ids=["with", "without"])
+def test_the_caller_can_decide_about_the_temperature(
+    make_settings: Callable[..., Settings], use_temperature: bool
+) -> None:
+    # The recognition eval sends models that the catalog does not know.
+    async def recognize() -> RecognizeResponse:
+        async with httpx.AsyncClient() as http_client:
+            return await recognize_image(
+                http_client,
+                make_settings(),
+                "acme/vision-1",
+                PNG_BYTES,
+                "image/png",
+                {},
+                use_temperature=use_temperature,
+            )
+
+    with respx.mock:
+        route = answer_with_item()
+        asyncio.run(recognize())
+
+    body = sent_body(route)
+    assert body["model"] == "acme/vision-1"
+    assert ("temperature" in body) is use_temperature
+    assert body.get("temperature", 0) == 0
+
+
 def test_lone_surrogate_in_the_model_output_reaches_the_client_escaped(
     client: TestClient,
 ) -> None:
