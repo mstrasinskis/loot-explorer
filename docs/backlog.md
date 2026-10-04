@@ -165,3 +165,93 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 - **Why:** [ADR-0012](adr/0012-own-catalog-search-and-embeddings.md) wrote `OpenRouterEmbeddings`, an `Embeddings` class of our own over `httpx`, because `OpenAIEmbeddings` drops the usage and cost that OpenRouter reports, and the usage records need both. On 2026-10-03 the author asked whether that was worth it: LangSmith traces the assistant's runs now ([ADR-0015](adr/0015-langsmith-tracing.md)), and the tokens of an embedding call might be read from a trace instead, which would let `OpenAIEmbeddings` from `langchain-openai` replace the class.
 - **Where to start:** check what a trace of `search_catalog` or `search_knowledge_base` holds for the embedding call, and what `OpenAIEmbeddings` reports to its callbacks. Then weigh that against what the records need: one row per billed call for every account, in the cloud too, where nothing traces, and the cost in dollars, which OpenRouter reports per request and LangSmith prices by its own model names. The duplicate check, the save and the backfill embed outside the assistant, so they would need their usage from somewhere else. If the class stays, ADR-0012 records why. If it goes, `langchain-openai` and the `openai` SDK come in, and the usage records of the kind `embedding` need a new source.
+
+## Simplification
+
+Each entry is one mechanism in several places, or a mixed convention, found by a review of the code. None changes what the app does, except the closed lists of color and material, which turn a silent coercion into a validation error.
+
+### One OpenRouter client
+
+- **Why:** `recognize_image()` in `backend/app/recognition/service.py` and `OpenRouterEmbeddings.embed()` in `backend/app/llm/embeddings.py` repeat the same POST: the key check, the headers, the timeout, the mapping to `provider_timeout` and `provider_error`, and the reading of the JSON. The usage is parsed three times, there and in `backend/app/llm/chat.py`, and the key is read out of the settings four times, in `backend/app/assistant/agent.py` too.
+- **Where to start:** `backend/app/llm/openrouter.py`, with the key check, one POST helper and one reader of the usage, and the two callers on them.
+
+### One style of dependencies
+
+- **Why:** four things come through `Depends`: the session, the session factory, the chat model and the knowledge store. The settings, the HTTP client, the photo store, the embeddings client and the tracing are read from `request.app.state` fourteen times in five routers, most of them in `backend/app/catalog/router.py`. With `Depends`, a route's signature says what it needs, and a test can override it.
+- **Where to start:** `backend/app/dependencies.py`, with an annotation for each object on `app.state`, and the routers on them.
+
+### The catalog owns the item's vocabulary
+
+- **Why:** `backend/app/recognition/constants.py` holds the categories, the colors and the materials, their defaults and the text limits, and the catalog, the search and the assistant import them from recognition, while `backend/app/assistant/tools.py` derives a `CATEGORIES` of its own. The direction is reversed: the catalog is the core, and recognition one of its writers. `backend/app/config.py` likewise takes the password's length bounds from `backend/app/accounts/schemas.py`.
+- **Where to start:** a module of the catalog with the lists, the limits, the `Storable*` types, the usage frequencies and `DimensionsCm`, which recognition, search and the assistant import; the password bounds in `config.py`, which the account schemas import.
+
+### Color and material as closed lists in the catalog
+
+- **Why:** recognition gives a color and a material from its lists, and the editor offers only those, but `ItemFields` in `backend/app/catalog/schemas.py` and `UnsavedItem` in `backend/app/search/schemas.py` take any short text. The frontend therefore keeps `Item.color` as a string, checks the recognition lists against unions of its own in `frontend/src/api/contractChecks.ts`, and `frontend/src/features/inventory/itemDraft.ts` silently turns an unknown color into `multicolor` and an unknown material into `mixed`.
+- **Decision:** the lists close in the catalog too, as `Literal` string values: no Python `Enum`, no TypeScript `enum`, no Postgres `ENUM`. The column stays `text`, the OpenAPI schema lists the strings, and `openapi-typescript` makes a string union of them.
+- **Where to start:** `color: Color` and `material: Material` in both models. `list_catalog` in `backend/app/assistant/tools.py` takes exact colors and refuses an unknown one, as it does for categories, with the list in its docstring. A data migration rewrites the rows outside the lists to the defaults, because nothing constrained the values before. The fixtures outside the lists in `backend/tests/` and `backend/evals/assistant/cases.json` change. Then `openapi.json`, and the frontend takes `ItemColor` and `ItemMaterial` from `schema.gen.ts`, derives `ITEM_COLORS` from its swatch table, and drops the normalizers, the coercions and `contractChecks.ts`.
+- **The rule, for `backend/AGENTS.md`:** adding a value is the `Literal`, the frontend's swatch rows and the regenerated contract. A value leaves a list only with a data migration that rewrites the rows holding it, in the same commit, because `GET /api/items` fails for an account with a row outside the list. Embedding those items again is optional: only the writers compare the text hash, and `backend/app/search/backfill.py` renews a stale entry.
+
+### Smaller repeats on the backend
+
+- **Why:**
+  - "Record the usage on success and on a billed error" appears six times, such as in `backend/app/recognition/router.py` and `backend/app/search/index.py`.
+  - The three commands in `backend/app/seed.py`, `backend/app/search/backfill.py` and `backend/app/knowledge/ingest.py` share one skeleton of `main()`, two near-identical counters and one pair of `except` clauses.
+  - `ItemInput` in `backend/app/catalog/schemas.py` is an empty subclass. `ToolCall` and `Source` are built field by field in `backend/app/assistant/router.py`, while the catalog uses `model_validate(from_attributes=True)`.
+  - `backend/app/main.py` imports the model call's timeout from `app.assistant.agent` to build the chat model. The constant belongs next to the model.
+- **Where to start:** one helper for the usage, one skeleton for the commands, and the two schema shortcuts.
+
+### Comments that tell the history
+
+- **Why:** comments explain the code by what came before it: Dexie in `backend/app/catalog/service.py`, the stages in `backend/app/config.py` and `backend/app/recognition/constants.py`, a section of a deleted plan in `backend/app/knowledge/store.py`, `backend/app/knowledge/chunking.py` and `backend/app/search/catalog.py`, and the TypeScript SDK in `backend/app/llm/openrouter.py`.
+- **Where to start:** rewrite each into the current fact, or delete it. Git holds the history.
+
+### One way to word a failed request, everywhere
+
+- **Why:** `userMessage()` in `frontend/src/api/client.ts` words a failed request, but four places still test `instanceof ServerUnreachableError` themselves: `frontend/src/components/app/LoadError.tsx`, `frontend/src/features/account/StartScreen.tsx`, `frontend/src/features/account/TokenSignInForm.tsx` and `frontend/src/features/capture/CapturePreview.tsx`. `frontend/src/features/assistant/AssistantChat.tsx` repeats the markup of `LoadError`, and the "Photo capture failed" alert exists three times.
+- **Where to start:** the four sites on `userMessage()`, `LoadError` in the chat, and one alert.
+
+### Where the API calls live
+
+- **Why:** five conventions: `frontend/src/itemStore.ts` at the root, named from the time of the browser database, `frontend/src/api/searchApi.ts`, `frontend/src/features/account/accountApi.ts`, `frontend/src/features/assistant/assistantApi.ts`, the one `services/` folder in `frontend/src/features/capture/services/recognitionApi.ts`, and an inline request in `frontend/src/features/settings/SettingsAiStatsSection.tsx`. `deleteItemWithPhoto()` sends one `DELETE`, so its suffix says more than it does.
+- **Where to start:** one rule, such as `features/<feature>/<feature>Api.ts`, and the code map in `frontend/AGENTS.md`.
+
+### The item's domain files in `src/`
+
+- **Why:** eight files of the item's domain sit at the root of `frontend/src/`: `itemTypes.ts`, `itemCategory.ts`, `itemColor.ts`, `itemMaterial.ts`, `itemDimensions.ts`, `itemPurchaseDate.ts`, `daysBetweenUses.ts`, and `itemStorageLocation.ts` with one constant for one use, next to `constants.ts` with one `MAX_IMAGE_SIZE`, which `frontend/src/features/inventory/PhotoEditDialog.tsx` passes where it is already the default.
+- **Where to start:** a folder for the domain, such as `frontend/src/item/`, the constant where it is used, and the code map in `frontend/AGENTS.md`.
+
+### Dead code in the frontend
+
+- **Why:** `ITEM_COLOR_HEX` in `frontend/src/itemColor.ts`, `CATEGORY_SELECT_OPTIONS` and the `description` of each category in `frontend/src/itemCategory.ts`, `getItemIndexBadgeStyle()` with its tables in `frontend/src/features/capture/preview/capturePreviewUtils.ts`, `lastScrollYRef` in `frontend/src/features/capture/CapturePreview.tsx`, the wrapper `fileToDataUrlInternal()` and the wrapped-array branch of `cropImage()` in `frontend/src/utils/imageUtils.ts`, though the backend guarantees a tuple of four. The barrel `frontend/src/features/inventory/index.ts` exports eleven names, two are imported, and `NewItemCard` goes around it. Biome finds unused imports, not unused exports.
+- **Where to start:** a run of `knip`, then delete.
+
+### Form fields too general for their users
+
+- **Why:** `FieldBaseProps` in `frontend/src/components/fields/types.ts` carries `readOnly`, `required`, `autoFocus` and `onBlur` through six components; `required` and `autoFocus` are used once each, the other two never. `ColorSelectField` is generic over the color type, with three callbacks and a double `onChange`, for one `ColorDotSelector` with one call site. `SelectField` encodes its values as `option-N` for the sake of a generic, while its one user is the category, a string, and `frontend/src/features/inventory/ItemMaterialSelectField.tsx` builds a Select of its own instead of using it.
+- **Where to start:** one `SelectField` for the category and the material, the color field merged into `ColorDotSelector`, and the base props cut to what is used.
+
+### Repeated markup in the inventory
+
+- **Why:** `ChipSize` with a `sizeClass` table in six chips of `frontend/src/features/inventory/`; `PageBlock` in `frontend/src/features/inventory/ItemDetail.tsx` and `frontend/src/features/settings/Settings.tsx`; `ContentSection` in `ItemDetail` and `frontend/src/features/capture/preview/NewItemCard.tsx`, and `Section` in `ItemEditDialog.tsx`; the segmented control with the same classes in `PriceModeControl.tsx` and `PurchaseDateModeSwitch.tsx`; the slider with three labels in `DaysBetweenUsesField.tsx` and `PurchaseDateField.tsx`.
+- **Where to start:** one `ItemChip`, one page block, one section, one segmented control, one labeled slider.
+
+### Three forms of one price
+
+- **Why:** `ItemDraft` in `frontend/src/features/inventory/itemDraft.ts` keeps the prices as strings. `PriceModeControl.tsx` parses them into numbers for `MoneyNumberField`, which keeps a string draft of its own and emits a number, which becomes a string again.
+- **Where to start:** either the draft keeps `number | null` for the prices, or the prices are entered with `TextField type="number"`, as the dimensions are.
+
+### The save from the capture review
+
+- **Why:** `saveAll()` in `frontend/src/features/capture/CapturePreview.tsx` builds each `Item` field by field, and `buildPendingItems()` in `frontend/src/features/capture/preview/capturePreviewUtils.ts` lists the fields again after a spread. `creationTime` and `lastEditedTime` are made up on the client, and `toItemInput()` never sends them.
+- **Where to start:** mark the server's fields in the `Item` type, so that each conversion becomes one spread.
+
+### An import cycle in `src/api/`
+
+- **Why:** `frontend/src/api/client.ts` imports `authState.ts`, which imports `queryClient.ts`, which imports the error classes from `client.ts`. It works by the order of evaluation.
+- **Where to start:** the error classes in a module of their own, or the client told from outside what to do on a 401.
+
+### Leftovers
+
+- **Why:** the migration in `frontend/src/store.ts` deletes eight legacy keys, with comments on three versions, where picking the two live fields would do. The service-worker cleanup in `frontend/src/main.tsx` was temporary. `useCamera` in `frontend/src/hooks/useCamera.ts` is a hook around a plain function. `useBackOnEscape` in `frontend/src/hooks/useBackOnEscape.ts` serves one "back" link in Settings.
+- **Where to start:** each file, with the frontend's checks after.
