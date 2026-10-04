@@ -1,5 +1,5 @@
 import type { Item } from '../../../itemTypes';
-import type { DetectedItem } from '../services/recognitionApi';
+import type { DetectedItem } from '../recognitionApi';
 
 /** A recognized item under review: its fields, its box in the photo, and its cropped photo. */
 export interface PendingItem extends Omit<Item, 'creationTime' | 'lastEditedTime' | 'thumbnail'> {

@@ -1,7 +1,7 @@
-import { apiRequest } from '../../../api/client';
-import { type ErrorCode, userMessage } from '../../../api/errors';
-import type { components } from '../../../api/schema.gen';
-import { dataUrlToBlob } from '../../../utils/imageUtils';
+import { apiRequest } from '../../api/client';
+import { type ErrorCode, userMessage } from '../../api/errors';
+import type { components } from '../../api/schema.gen';
+import { dataUrlToBlob } from '../../utils/imageUtils';
 
 type RecognizeResponse = components['schemas']['RecognizeResponse'];
 

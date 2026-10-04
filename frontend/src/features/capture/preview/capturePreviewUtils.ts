@@ -8,7 +8,7 @@ import { getItemColorSwatchStyle, normalizeItemColor } from '../../../itemColor'
 import { MAX_IMAGE_SIZE } from '../../../constants';
 import { cropImage, resizeImage } from '../../../utils/imageUtils';
 import { NO_STORED_IN_CONTAINER } from '../../../itemStorageLocation';
-import type { DetectedItem } from '../services/recognitionApi';
+import type { DetectedItem } from '../recognitionApi';
 import type { PendingItem } from './types';
 
 const LIGHT_ITEM_COLORS = new Set([

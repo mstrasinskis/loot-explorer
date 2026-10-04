@@ -1,12 +1,8 @@
 import type React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { apiRequest } from '../../api/client';
-import type { components } from '../../api/schema.gen';
 import LoadError from '../../components/app/LoadError';
 import { formatTokenCount } from '../../utils/formatUtils';
 import { formatAiCost } from '../../utils/aiUtils';
-
-type UsageResponse = components['schemas']['UsageResponse'];
+import { type UsageResponse, useUsage } from './usageApi';
 
 const pad2 = (value: number): string => value.toString().padStart(2, '0');
 
@@ -82,16 +78,7 @@ const UsageStats: React.FC<UsageStatsProps> = ({ usage }) => {
 };
 
 const SettingsAiStatsSection: React.FC = () => {
-  const {
-    data: usage,
-    error,
-    isError,
-    isFetching,
-    refetch,
-  } = useQuery({
-    queryKey: ['usage'],
-    queryFn: () => apiRequest<UsageResponse>('/api/usage'),
-  });
+  const { data: usage, error, isError, isFetching, refetch } = useUsage();
 
   return (
     <div data-test-id="settings-ai-section" className="space-y-4">
