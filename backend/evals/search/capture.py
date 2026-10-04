@@ -26,7 +26,7 @@ from app.errors import ApiError
 from app.recognition.service import recognize_image
 from evals.recognition import run as recognition_eval
 from evals.recognition.compare import iou, match
-from evals.search.ground_truth import LABELS_DIR, load_case
+from evals.search.ground_truth import LABELS_DIR, load_labels
 
 EVAL_DIR = Path(__file__).resolve().parent
 
@@ -97,7 +97,7 @@ async def capture_photos(
     spent = 0.0
     async with httpx.AsyncClient(timeout=settings.openrouter_timeout_seconds) as client:
         for photo in photos:
-            expected = load_case(labels_dir / f"{photo.name}.json")
+            golden = load_labels(labels_dir / f"{photo.name}.json")
             log: dict[str, object] = {}
             started = time.perf_counter()
             try:
@@ -118,11 +118,9 @@ async def capture_photos(
             cost = response.usage.cost_cents / 100 if response.usage else 0.0
             spent += cost
             boxes = [item.box_2d for item in response.items]
-            pairs = match([item.box for item in expected], boxes)
+            pairs = match([item.box for item in golden], boxes)
             # By item index: its label and the IoU of the two boxes
-            found = {
-                j: (expected[i].label, round(iou(expected[i].box, boxes[j]), 3)) for i, j in pairs
-            }
+            found = {j: (golden[i].label, round(iou(golden[i].box, boxes[j]), 3)) for i, j in pairs}
             document = {
                 "model": settings.recognition_model,
                 "prompt_hash": digest,
@@ -145,7 +143,7 @@ async def capture_photos(
             path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
             report(
                 f"{photo.name}: {len(response.items)} items, {len(pairs)} of "
-                f"{len(expected)} golden labels matched, {latency:.1f} s, ${cost:.4f}"
+                f"{len(golden)} golden labels matched, {latency:.1f} s, ${cost:.4f}"
             )
     report(f"Spent ${spent:.4f}")
     return failed

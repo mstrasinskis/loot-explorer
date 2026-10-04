@@ -1,152 +1,41 @@
 {
   "items": [
-    {
-      "label": "Trench coat", "box_2d": [47, 11, 415, 154], "category": "clothing",
-      "description": "A long beige double-breasted trench coat with wide lapels, dark buttons, shoulder epaulettes, a tied waist belt and buckled straps on the cuffs."
-    },
-    {
-      "label": "Black leather jacket", "box_2d": [53, 149, 269, 277], "category": "clothing",
-      "description": "A black leather biker jacket with an asymmetric silver zipper, wide lapels with silver snaps and two slanted zippered pockets."
-    },
-    {
-      "label": "Denim jacket", "box_2d": [53, 275, 259, 398], "category": "clothing",
-      "description": "A medium-blue washed denim jacket with a pointed collar, metal buttons down the front, two buttoned flap chest pockets and buttoned cuffs."
-    },
-    {
-      "label": "Navy blazer", "box_2d": [56, 394, 274, 524], "category": "clothing",
-      "description": "A navy single-breasted blazer with notched lapels, one gold front button, two flap pockets at the hips and small gold buttons on the cuffs."
-    },
-    {
-      "label": "Red zip hoodie", "box_2d": [45, 514, 284, 639], "category": "clothing",
-      "description": "A red zip-up hoodie with white drawstrings, a full-length silver zipper, two front pockets and ribbed cuffs and hem."
-    },
-    {
-      "label": "Green cable-knit sweater", "box_2d": [71, 629, 284, 749], "category": "clothing",
-      "description": "A dark green chunky cable-knit crew-neck sweater with a ribbed collar, cuffs and hem."
-    },
-    {
-      "label": "Mustard cardigan", "box_2d": [81, 744, 284, 854], "category": "clothing",
-      "description": "A mustard-yellow knit V-neck cardigan with dark buttons down the front and ribbed cuffs and hem."
-    },
-    {
-      "label": "White shirt", "box_2d": [65, 853, 291, 986], "category": "clothing",
-      "description": "A white long-sleeved button-up shirt with a pointed collar, one chest pocket, buttoned cuffs and a curved hem."
-    },
-    {
-      "label": "Floral blouse", "box_2d": [276, 129, 456, 261], "category": "clothing",
-      "description": "A long-sleeved cream blouse with a dense pink, coral and green floral print, a split neckline and gathered cuffs."
-    },
-    {
-      "label": "Striped t-shirt", "box_2d": [278, 248, 453, 362], "category": "clothing",
-      "description": "A short-sleeved crew-neck t-shirt with even horizontal navy and white stripes and a white neckband."
-    },
-    {
-      "label": "Purple t-shirt", "box_2d": [282, 360, 450, 471], "category": "clothing",
-      "description": "A plain purple short-sleeved crew-neck t-shirt with no print."
-    },
-    {
-      "label": "Light blue polo shirt", "box_2d": [291, 458, 488, 585], "category": "clothing",
-      "description": "A light blue short-sleeved polo shirt with a flat collar, a two-button placket, banded sleeve cuffs and side vents at the hem."
-    },
-    {
-      "label": "Maroon midi dress", "box_2d": [285, 554, 695, 714], "category": "clothing",
-      "description": "A sleeveless maroon dress with a scoop neckline, a fitted bodice and a long gathered skirt."
-    },
-    {
-      "label": "Floral sundress", "box_2d": [285, 708, 603, 842], "category": "clothing",
-      "description": "A cream sundress with a coral and green floral print, thin shoulder straps, a smocked bodice and a tiered skirt."
-    },
-    {
-      "label": "Pink pleated skirt", "box_2d": [314, 830, 534, 972], "category": "clothing",
-      "description": "A dusty pink midi skirt with fine knife pleats all around and a flat waistband."
-    },
-    {
-      "label": "Jeans", "box_2d": [447, 12, 776, 129], "category": "clothing",
-      "description": "Medium-blue five-pocket jeans with a faded wash, belt loops, a metal waist button and straight legs."
-    },
-    {
-      "label": "Khaki chinos", "box_2d": [464, 143, 778, 247], "category": "clothing",
-      "description": "Khaki chino trousers with belt loops, a button waist, slanted front pockets and tapered legs."
-    },
-    {
-      "label": "Olive cargo pants", "box_2d": [466, 252, 782, 364], "category": "clothing",
-      "description": "Olive-green cargo trousers with flap pockets on both thighs, belt loops, a button waist and elasticated ankle cuffs."
-    },
-    {
-      "label": "Black running shorts", "box_2d": [471, 367, 592, 468], "category": "sports",
-      "description": "Black running shorts with an elastic waistband and white piping along the curved side splits and leg openings."
-    },
-    {
-      "label": "Black leggings", "box_2d": [504, 471, 789, 550], "category": ["clothing", "sports"],
-      "description": "Plain black full-length leggings with a wide waistband."
-    },
-    {
-      "label": "White sneakers", "box_2d": [802, 17, 935, 99], "category": "footwear",
-      "description": "A pair of white low-top leather sneakers with white laces and flat white soles."
-    },
-    {
-      "label": "Brown Chelsea boots", "box_2d": [805, 105, 947, 190], "category": "footwear",
-      "description": "A pair of brown leather Chelsea ankle boots with elastic side panels, back pull tabs, slightly pointed toes and low stacked heels."
-    },
-    {
-      "label": "Black loafers", "box_2d": [815, 210, 935, 269], "category": "footwear",
-      "description": "A pair of black leather loafers with a gold horsebit buckle across each vamp and thick black soles."
-    },
-    {
-      "label": "Red heels", "box_2d": [793, 297, 938, 349], "category": "footwear",
-      "description": "A pair of red pointed-toe high-heeled pumps with tan insoles."
-    },
-    {
-      "label": "Strappy sandals", "box_2d": [797, 377, 930, 443], "category": "footwear",
-      "description": "A pair of flat sandals with crisscrossing blue, teal and orange-red straps, ankle straps and tan footbeds."
-    },
-    {
-      "label": "Fluffy slippers", "box_2d": [810, 473, 928, 556], "category": "footwear",
-      "description": "A pair of cream fluffy fur-like slippers with two crossed straps over open toes."
-    },
-    {
-      "label": "Straw hat", "box_2d": [626, 702, 772, 798], "category": "accessories",
-      "description": "A wide-brimmed natural straw sun hat with a black band around the crown."
-    },
-    {
-      "label": "Navy baseball cap", "box_2d": [613, 790, 712, 842], "category": "accessories",
-      "description": "A plain navy baseball cap with a curved brim, stitched crown panels and a button on top."
-    },
-    {
-      "label": "Rust beanie", "box_2d": [580, 848, 689, 905], "category": "accessories",
-      "description": "A rust-red ribbed knit beanie with a folded cuff and a large pom-pom on top."
-    },
-    {
-      "label": "Paisley scarf", "box_2d": [554, 903, 872, 990], "category": "accessories",
-      "description": "A long scarf with a paisley pattern in rust, navy, blue and cream, and fringed ends."
-    },
-    {
-      "label": "Brown belt", "box_2d": [723, 820, 768, 885], "category": "accessories",
-      "description": "A coiled brown leather belt with a gold-tone rectangular buckle and a matching keeper loop."
-    },
-    {
-      "label": "Wristwatch", "box_2d": [759, 793, 855, 808], "category": "accessories",
-      "description": "An analog wristwatch with a round white dial, a gold-tone case and a dark brown leather strap."
-    },
-    {
-      "label": "Sunglasses", "box_2d": [801, 827, 830, 881], "category": "accessories",
-      "description": "Sunglasses with a brown tortoiseshell frame and dark tinted lenses."
-    },
-    {
-      "label": "Black leather gloves", "box_2d": [844, 831, 940, 886], "category": "accessories",
-      "description": "A pair of black leather gloves with raised stitching along the backs of the hands."
-    },
-    {
-      "label": "Navy tie", "box_2d": [722, 903, 915, 932], "category": ["accessories", "clothing"],
-      "description": "A navy necktie with a small white dot pattern."
-    },
-    {
-      "label": "Black handbag", "box_2d": [729, 579, 924, 686], "category": "bags",
-      "description": "A black structured leather tote bag with two top handles, gold-tone buckle fittings, a small logo stamp and a hanging leather tag."
-    },
-    {
-      "label": "Black mini backpack", "box_2d": [777, 705, 940, 783], "category": "bags",
-      "description": "A small black leather backpack with a top carry handle, a gold-tone zipper around the main compartment and a zippered front pocket."
-    }
+    {"label": "Trench coat", "box_2d": [47, 11, 415, 154]},
+    {"label": "Black leather jacket", "box_2d": [53, 149, 269, 277]},
+    {"label": "Denim jacket", "box_2d": [53, 275, 259, 398]},
+    {"label": "Navy blazer", "box_2d": [56, 394, 274, 524]},
+    {"label": "Red zip hoodie", "box_2d": [45, 514, 284, 639]},
+    {"label": "Green cable-knit sweater", "box_2d": [71, 629, 284, 749]},
+    {"label": "Mustard cardigan", "box_2d": [81, 744, 284, 854]},
+    {"label": "White shirt", "box_2d": [65, 853, 291, 986]},
+    {"label": "Floral blouse", "box_2d": [276, 129, 456, 261]},
+    {"label": "Striped t-shirt", "box_2d": [278, 248, 453, 362]},
+    {"label": "Purple t-shirt", "box_2d": [282, 360, 450, 471]},
+    {"label": "Light blue polo shirt", "box_2d": [291, 458, 488, 585]},
+    {"label": "Maroon midi dress", "box_2d": [285, 554, 695, 714]},
+    {"label": "Floral sundress", "box_2d": [285, 708, 603, 842]},
+    {"label": "Pink pleated skirt", "box_2d": [314, 830, 534, 972]},
+    {"label": "Jeans", "box_2d": [447, 12, 776, 129]},
+    {"label": "Khaki chinos", "box_2d": [464, 143, 778, 247]},
+    {"label": "Olive cargo pants", "box_2d": [466, 252, 782, 364]},
+    {"label": "Black running shorts", "box_2d": [471, 367, 592, 468]},
+    {"label": "Black leggings", "box_2d": [504, 471, 789, 550]},
+    {"label": "White sneakers", "box_2d": [802, 17, 935, 99]},
+    {"label": "Brown Chelsea boots", "box_2d": [805, 105, 947, 190]},
+    {"label": "Black loafers", "box_2d": [815, 210, 935, 269]},
+    {"label": "Red heels", "box_2d": [793, 297, 938, 349]},
+    {"label": "Strappy sandals", "box_2d": [797, 377, 930, 443]},
+    {"label": "Fluffy slippers", "box_2d": [810, 473, 928, 556]},
+    {"label": "Straw hat", "box_2d": [626, 702, 772, 798]},
+    {"label": "Navy baseball cap", "box_2d": [613, 790, 712, 842]},
+    {"label": "Rust beanie", "box_2d": [580, 848, 689, 905]},
+    {"label": "Paisley scarf", "box_2d": [554, 903, 872, 990]},
+    {"label": "Brown belt", "box_2d": [723, 820, 768, 885]},
+    {"label": "Wristwatch", "box_2d": [759, 793, 855, 808]},
+    {"label": "Sunglasses", "box_2d": [801, 827, 830, 881]},
+    {"label": "Black leather gloves", "box_2d": [844, 831, 940, 886]},
+    {"label": "Navy tie", "box_2d": [722, 903, 915, 932]},
+    {"label": "Black handbag", "box_2d": [729, 579, 924, 686]},
+    {"label": "Black mini backpack", "box_2d": [777, 705, 940, 783]}
   ]
 }
