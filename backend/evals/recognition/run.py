@@ -29,7 +29,8 @@ from app.recognition.output_schema import OUTPUT_SCHEMA
 from app.recognition.prompt import build_recognition_prompt
 from app.recognition.service import recognize_image
 from app.schemas import Usage
-from evals.recognition.scoring import ExpectedItem, Run, load_case, score, summarize
+from evals.recognition.scoring import Run, score, summarize
+from evals.search.ground_truth import LABELS_DIR, ExpectedItem, load_case
 
 EVAL_DIR = Path(__file__).resolve().parent
 
@@ -41,10 +42,10 @@ class Photo:
     expected: list[ExpectedItem]
 
 
-def load_photos(eval_dir: Path) -> list[Photo]:
-    """Read each photo in images/ with its ground truth from cases/."""
+def load_photos(eval_dir: Path, labels_dir: Path = LABELS_DIR) -> list[Photo]:
+    """Read each photo in images/ with its ground truth from `labels_dir`."""
     return [
-        Photo(path.stem, path.read_bytes(), load_case(eval_dir / "cases" / f"{path.stem}.json"))
+        Photo(path.stem, path.read_bytes(), load_case(labels_dir / f"{path.stem}.json"))
         for path in sorted((eval_dir / "images").glob("*.jpg"))
     ]
 
@@ -222,7 +223,11 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def main(
-    argv: list[str] | None = None, *, settings: Settings | None = None, eval_dir: Path = EVAL_DIR
+    argv: list[str] | None = None,
+    *,
+    settings: Settings | None = None,
+    eval_dir: Path = EVAL_DIR,
+    labels_dir: Path = LABELS_DIR,
 ) -> int:
     args = parse_args(argv)
     settings = settings or Settings()
@@ -230,7 +235,7 @@ def main(
         print("OPENROUTER_API_KEY is not set in backend/.env.", file=sys.stderr)
         return 1
     digest = prompt_hash()
-    photos = load_photos(eval_dir)
+    photos = load_photos(eval_dir, labels_dir)
     runs, stopped = asyncio.run(
         run_eval(settings, args.models, photos, args.runs, args.max_cost_usd, print)
     )

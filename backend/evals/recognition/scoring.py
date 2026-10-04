@@ -3,28 +3,17 @@
 Boxes are [ymin, xmin, ymax, xmax] on the 0-1000 scale, like the model output.
 """
 
-import json
 import statistics
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
-from app.recognition.constants import CATEGORIES
+from evals.search.ground_truth import ExpectedItem
 
 IOU_THRESHOLD = 0.5
 # Failures before the model answered. The schema-valid rate leaves these runs out.
 NO_ANSWER_CODES = frozenset({"provider_error", "provider_timeout", "not_configured"})
-
-
-@dataclass(frozen=True)
-class ExpectedItem:
-    label: str
-    box: tuple[float, ...]
-    categories: frozenset[str]
-    # The golden description: only what the photo shows, in one or two sentences
-    description: str
 
 
 @dataclass(frozen=True)
@@ -45,31 +34,6 @@ class Run:
     expected: int
     matched: int
     category_correct: int
-
-
-def load_case(path: Path) -> list[ExpectedItem]:
-    """Read a ground-truth file.
-
-    Raises ValueError on an invalid box, an unknown category, an empty description or a repeated
-    label. Labels are unique, because the results name each matched item by its label.
-    """
-    expected: list[ExpectedItem] = []
-    for item in json.loads(path.read_text(encoding="utf-8"))["items"]:
-        label = item["label"]
-        box = tuple(item["box_2d"])
-        category = item["category"]
-        categories = frozenset(category if isinstance(category, list) else [category])
-        description = item["description"]
-        if len(box) != 4 or not (0 <= box[0] < box[2] <= 1000 and 0 <= box[1] < box[3] <= 1000):
-            raise ValueError(f"{path.name}: {label} has an invalid box_2d.")
-        if not categories or not categories <= set(CATEGORIES):
-            raise ValueError(f"{path.name}: {label} has an unknown category.")
-        if not isinstance(description, str) or not description.strip():
-            raise ValueError(f"{path.name}: {label} has an empty description.")
-        if any(e.label == label for e in expected):
-            raise ValueError(f"{path.name}: the label {label} is repeated.")
-        expected.append(ExpectedItem(label, box, categories, description))
-    return expected
 
 
 def iou(a: Sequence[float], b: Sequence[float]) -> float:

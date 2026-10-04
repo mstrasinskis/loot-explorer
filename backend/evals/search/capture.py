@@ -26,6 +26,7 @@ from app.errors import ApiError
 from app.recognition.service import recognize_image
 from evals.recognition import run as recognition_eval
 from evals.recognition.scoring import score
+from evals.search.ground_truth import LABELS_DIR
 
 EVAL_DIR = Path(__file__).resolve().parent
 
@@ -151,6 +152,7 @@ def main(
     settings: Settings | None = None,
     eval_dir: Path = EVAL_DIR,
     recognition_dir: Path = recognition_eval.EVAL_DIR,
+    labels_dir: Path = LABELS_DIR,
 ) -> int:
     argparse.ArgumentParser(
         prog="python -m evals.search.capture",
@@ -161,7 +163,7 @@ def main(
     if not settings.openrouter_api_key:
         print("OPENROUTER_API_KEY is not set in backend/.env.", file=sys.stderr)
         return 1
-    photos = recognition_eval.load_photos(recognition_dir)
+    photos = recognition_eval.load_photos(recognition_dir, labels_dir)
     failed = asyncio.run(capture_photos(settings, photos, eval_dir / "captures", print))
     return 1 if failed else 0
 

@@ -183,7 +183,7 @@ With `LANGSMITH_API_KEY` set, each run of the assistant goes to [LangSmith](http
 
 ## Recognition eval
 
-The recognition eval sends the photos in `evals/recognition/images/` to the given models and scores the answers against the ground truth in `evals/recognition/cases/`. It uses the key in `.env` and spends credits.
+The recognition eval sends the photos in `evals/recognition/images/` to the given models and scores the answers against the ground truth in `evals/search/cases/labels/`. It uses the key in `.env` and spends credits.
 
 ```bash
 uv run python -m evals.recognition.run --models <id,id,...> --runs 3 --max-cost-usd 2

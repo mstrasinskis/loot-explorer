@@ -776,7 +776,7 @@ Each error appears in the chat, with a retry button. The page's own deadline, 10
 
 The recognition eval in `backend/evals/recognition/` sends the labeled photos to one or more models and scores the answers against the ground truth. The choice of the recognition model rests on it ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)), and a change to the prompt or the output schema gets a run.
 
-- **Cases:** two synthetic photos of 30 and 37 belongings in `images/`, and for each a case in `cases/` with every item's label, its box, the categories it may get and a golden description of what the photo shows. An agent drew the boxes by eye, so they favor no model.
+- **Cases:** two synthetic photos of 30 and 37 belongings in `images/`, and for each a case in `backend/evals/search/cases/labels/` with every item's label, its box, the categories it may get and a golden description of what the photo shows. An agent drew the boxes by eye, so they favor no model.
 - **Metrics,** over a model's runs, three per photo by default:
   - **Box score:** the mean over the expected items of the IoU of the item's match, or 0 for a missed item, so recall times the mean IoU of the matches. Extra boxes do not lower it, because an extra item is quick to delete.
   - **Detection recall, precision and F1:** a greedy one-to-one match of predicted to expected boxes, highest IoU first, at IoU ≥ 0.5, with the counts summed over the runs. A failed run counts as a run that found nothing.

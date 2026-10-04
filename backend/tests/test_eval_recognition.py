@@ -1,4 +1,4 @@
-"""The Stage 2 recognition eval, offline: the scoring, the ground truth and the run loop.
+"""The Stage 2 recognition eval, offline: the scoring and the run loop.
 
 The eval itself never runs here, because it spends credits.
 """
@@ -13,9 +13,9 @@ import pytest
 import respx
 
 from app.config import Settings
-from app.uploads import detect_image_type
 from evals.recognition import run as eval_run
-from evals.recognition.scoring import ExpectedItem, Run, iou, load_case, match, score, summarize
+from evals.recognition.scoring import Run, iou, match, score, summarize
+from evals.search.ground_truth import ExpectedItem
 from tests.helpers import ITEM_OUTPUT, JPEG_BYTES, OPENROUTER_URL, USAGE, completion, model_output
 
 GOOD_MODEL = "google/gemini-3.5-flash-lite"
@@ -123,59 +123,11 @@ def test_metrics_of_a_model_that_never_answered() -> None:
     assert metrics["schema_valid_rate"] is None
 
 
-def test_every_eval_photo_is_a_jpeg_with_ground_truth() -> None:
-    images = {path.stem for path in (eval_run.EVAL_DIR / "images").glob("*.jpg")}
-    cases = {path.stem for path in (eval_run.EVAL_DIR / "cases").glob("*.json")}
-    assert images
-    assert images == cases
-    # load_case() checks every box, category, description and label.
-    for photo in eval_run.load_photos(eval_run.EVAL_DIR):
-        assert detect_image_type(photo.data) == "image/jpeg"
-        assert photo.expected
-
-
-SHOES = {
-    "label": "Shoes",
-    "box_2d": [0, 0, 100, 100],
-    "category": "footwear",
-    "description": "White shoes.",
-}
-
-
-@pytest.mark.parametrize(
-    ("items", "problem"),
-    [
-        ([SHOES | {"box_2d": [500, 0, 400, 100]}], "box_2d"),
-        ([SHOES | {"box_2d": [0, 0, 100, 1001]}], "box_2d"),
-        ([SHOES | {"category": "footware"}], "category"),
-        ([SHOES | {"category": []}], "category"),
-        ([SHOES | {"description": " "}], "description"),
-        ([SHOES, SHOES | {"box_2d": [200, 0, 300, 100]}], "repeated"),
-    ],
-    ids=[
-        "inverted_box",
-        "box_outside",
-        "unknown_category",
-        "no_category",
-        "no_description",
-        "repeated_label",
-    ],
-)
-def test_ground_truth_with_a_bad_item_is_rejected(
-    tmp_path: Path, items: list[dict[str, Any]], problem: str
-) -> None:
-    path = tmp_path / "case.json"
-    path.write_text(json.dumps({"items": items}))
-
-    with pytest.raises(ValueError, match=problem):
-        load_case(path)
-
-
 @pytest.fixture
 def eval_dir(tmp_path: Path) -> Path:
     """An eval set of one photo with two items. The first is where ITEM_OUTPUT has its box."""
     (tmp_path / "images").mkdir()
-    (tmp_path / "cases").mkdir()
+    (tmp_path / "labels").mkdir()
     (tmp_path / "images" / "photo.jpg").write_bytes(JPEG_BYTES)
     case = {
         "items": [
@@ -193,12 +145,14 @@ def eval_dir(tmp_path: Path) -> Path:
             },
         ]
     }
-    (tmp_path / "cases" / "photo.json").write_text(json.dumps(case))
+    (tmp_path / "labels" / "photo.json").write_text(json.dumps(case))
     return tmp_path
 
 
 def run_main(eval_dir: Path, settings: Settings, *args: str) -> int:
-    return eval_run.main(list(args), settings=settings, eval_dir=eval_dir)
+    return eval_run.main(
+        list(args), settings=settings, eval_dir=eval_dir, labels_dir=eval_dir / "labels"
+    )
 
 
 def read_results(eval_dir: Path) -> tuple[Path, dict[str, Any]]:

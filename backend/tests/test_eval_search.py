@@ -26,17 +26,20 @@ from app.config import Settings
 from app.errors import ApiError
 from app.knowledge.chunking import CHUNK_SETTING, LIBRARY_DIR, chunk_library
 from app.llm.embeddings import OpenRouterEmbeddings
+from app.uploads import detect_image_type
 from evals.recognition import run as recognition_eval
 from evals.search import capture, database
 from evals.search import run as eval_run
 from evals.search.capture import Capture, CapturedItem
 from evals.search.ground_truth import (
     CASES_DIR,
+    LABELS_DIR,
     QUERY_CLASSES,
     CatalogCase,
     DuplicatePair,
     KnowledgeCase,
     QueryClass,
+    load_case,
     load_catalog_cases,
     load_duplicate_pairs,
     load_knowledge_cases,
@@ -115,8 +118,7 @@ def test_every_catalog_case_names_seed_items() -> None:
 
 def test_every_duplicate_pair_joins_a_golden_label_to_a_seed_item() -> None:
     labels = {
-        photo.name: {item.label for item in photo.expected}
-        for photo in recognition_eval.load_photos(recognition_eval.EVAL_DIR)
+        path.stem: {item.label for item in load_case(path)} for path in LABELS_DIR.glob("*.json")
     }
 
     pairs = load_duplicate_pairs(CASES_DIR / "duplicates.json")
@@ -125,6 +127,54 @@ def test_every_duplicate_pair_joins_a_golden_label_to_a_seed_item() -> None:
     for pair in pairs:
         assert pair.label in labels.get(pair.photo, set()), (pair.photo, pair.label)
         assert pair.item_id in SEED_IDS, (pair.photo, pair.label)
+
+
+def test_every_eval_photo_is_a_jpeg_with_ground_truth() -> None:
+    images = {path.stem for path in (recognition_eval.EVAL_DIR / "images").glob("*.jpg")}
+    labels = {path.stem for path in LABELS_DIR.glob("*.json")}
+    assert images
+    assert images == labels
+    # load_case() checks every box, category, description and label.
+    for photo in recognition_eval.load_photos(recognition_eval.EVAL_DIR, LABELS_DIR):
+        assert detect_image_type(photo.data) == "image/jpeg"
+        assert photo.expected
+
+
+SHOES = {
+    "label": "Shoes",
+    "box_2d": [0, 0, 100, 100],
+    "category": "footwear",
+    "description": "White shoes.",
+}
+
+
+@pytest.mark.parametrize(
+    ("items", "problem"),
+    [
+        ([SHOES | {"box_2d": [500, 0, 400, 100]}], "box_2d"),
+        ([SHOES | {"box_2d": [0, 0, 100, 1001]}], "box_2d"),
+        ([SHOES | {"category": "footware"}], "category"),
+        ([SHOES | {"category": []}], "category"),
+        ([SHOES | {"description": " "}], "description"),
+        ([SHOES, SHOES | {"box_2d": [200, 0, 300, 100]}], "repeated"),
+    ],
+    ids=[
+        "inverted_box",
+        "box_outside",
+        "unknown_category",
+        "no_category",
+        "no_description",
+        "repeated_label",
+    ],
+)
+def test_ground_truth_with_a_bad_item_is_rejected(
+    tmp_path: Path, items: list[dict[str, Any]], problem: str
+) -> None:
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps({"items": items}))
+
+    with pytest.raises(ValueError, match=problem):
+        load_case(path)
 
 
 def test_every_knowledge_case_names_sections_of_the_library() -> None:
@@ -412,7 +462,7 @@ def recognition_dir(tmp_path: Path) -> Path:
     """Two Stage 2 photos, each with a tote bag where ITEM_OUTPUT has its box."""
     root = tmp_path / "recognition"
     (root / "images").mkdir(parents=True)
-    (root / "cases").mkdir()
+    (root / "labels").mkdir()
     tote = {
         "label": "Tote bag",
         "box_2d": ITEM_OUTPUT["box_2d"],
@@ -421,7 +471,7 @@ def recognition_dir(tmp_path: Path) -> Path:
     }
     for name in ("first", "second"):
         (root / "images" / f"{name}.jpg").write_bytes(JPEG_BYTES)
-        (root / "cases" / f"{name}.json").write_text(json.dumps({"items": [tote]}))
+        (root / "labels" / f"{name}.json").write_text(json.dumps({"items": [tote]}))
     return root
 
 
@@ -441,7 +491,11 @@ def test_the_capture_saves_each_photos_items_with_their_labels(
             ]
         )
         code = capture.main(
-            [], settings=settings, eval_dir=tmp_path, recognition_dir=recognition_dir
+            [],
+            settings=settings,
+            eval_dir=tmp_path,
+            recognition_dir=recognition_dir,
+            labels_dir=recognition_dir / "labels",
         )
 
     # The second photo's call failed, so it has no capture.
