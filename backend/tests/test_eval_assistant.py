@@ -1,4 +1,4 @@
-"""The Stage 5 assistant checks, offline: their cases against the seed and the library, the
+"""The assistant checks, offline: their cases against the seed and the library, the
 judging rules, the cases on the test database with a scripted model, and the command against a
 mocked OpenRouter.
 

@@ -239,7 +239,7 @@ INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
     # Postgres cannot store either, and JSON can escape both.
     "nul": (ITEM | {"name": "Tote\x00bag"}, "body.name", "nul_character"),
     "unpaired_surrogate": (ITEM | {"tags": ["tote \ud83d"]}, "body.tags.0", "unpaired_surrogate"),
-    # Until 2026-09-27, the server normalized these as the frontend once did.
+    # Rejected, never normalized: the item API corrects no value.
     "negative_price": (ITEM | {"purchasePrice": -12}, "body.purchasePrice", "greater_than_equal"),
     "negative_upkeep": (ITEM | {"annualUpkeep": -1}, "body.annualUpkeep", "greater_than_equal"),
     "unknown_usage_frequency": (

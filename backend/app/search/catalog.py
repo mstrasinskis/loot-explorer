@@ -17,8 +17,8 @@ async def search_catalog(
     MAX_RESULTS, best first, with ties broken by name.
 
     An item without an embedding entry is missed until the backfill embeds it. There is no
-    full-text channel: the Stage 4 eval found that it changed no score, as section 4.9 of its plan
-    records.
+    full-text channel: the search eval found that it changed no score, as docs/architecture.md
+    records under "Catalog search".
     """
     nearest = await session.scalars(
         select(Item.id)

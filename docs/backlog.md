@@ -175,11 +175,6 @@ Each entry is one mechanism in several places, or a mixed convention, found by a
 - **Why:** the contract lists the colors and the materials, so `Item.color` and `Item.material` in `frontend/src/api/schema.gen.ts` are unions, but `frontend/src/itemColor.ts` and `frontend/src/itemMaterial.ts` keep lists of their own, checked against the recognition's in `frontend/src/api/contractChecks.ts`, and `frontend/src/features/inventory/itemDraft.ts` still coerces an unknown color to `multicolor` and an unknown material to `mixed`, values the API no longer lets through.
 - **Where to start:** `ItemColor` and `ItemMaterial` from `schema.gen.ts`, `ITEM_COLORS` derived from the swatch table, and the normalizers, the coercions and `contractChecks.ts` gone.
 
-### Comments that tell the history
-
-- **Why:** comments explain the code by what came before it: Dexie in `backend/app/catalog/service.py`, the stages in `backend/app/config.py` and `backend/app/recognition/constants.py`, a section of a deleted plan in `backend/app/knowledge/store.py`, `backend/app/knowledge/chunking.py` and `backend/app/search/catalog.py`, and the TypeScript SDK in `backend/app/llm/openrouter.py`.
-- **Where to start:** rewrite each into the current fact, or delete it. Git holds the history.
-
 ### One way to word a failed request, everywhere
 
 - **Why:** `userMessage()` in `frontend/src/api/client.ts` words a failed request, but four places still test `instanceof ServerUnreachableError` themselves: `frontend/src/components/app/LoadError.tsx`, `frontend/src/features/account/StartScreen.tsx`, `frontend/src/features/account/TokenSignInForm.tsx` and `frontend/src/features/capture/CapturePreview.tsx`. `frontend/src/features/assistant/AssistantChat.tsx` repeats the markup of `LoadError`, and the "Photo capture failed" alert exists three times.

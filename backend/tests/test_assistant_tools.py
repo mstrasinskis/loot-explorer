@@ -42,7 +42,7 @@ SEED_ITEMS: list[dict[str, Any]] = json.loads(
 )
 BY_NAME = {item["name"]: item["id"] for item in SEED_ITEMS}
 
-# The listing cases of the Stage 4 eval that list_catalog's filters express. The other two,
+# The listing cases of the search eval that list_catalog's filters express. The other two,
 # "trousers" and "jackets", name kinds of clothing, which only the search knows.
 FILTERS: dict[str, dict[str, Any]] = {
     "blue-clothing": {"categories": ["clothing"], "colors": ["blue"]},

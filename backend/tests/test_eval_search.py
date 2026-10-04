@@ -1,4 +1,4 @@
-"""The Stage 4 search eval, offline: its ground truth, its metrics, the capture round, its phases
+"""The search eval, offline: its ground truth, its metrics, the capture round, its phases
 on the test database, and the command, against a mocked OpenRouter.
 
 A whole run starts a throwaway database of its own, as the eval does.
@@ -492,7 +492,7 @@ def test_the_capture_saves_each_photos_items_with_their_labels(
         ("Tote bag", 1, "Canvas tote bag"),
         (None, None, "Desk lamp"),
     ]
-    # The capture keeps what the embedding reads, which the Stage 2 results lack.
+    # The capture keeps what the embedding reads: the tags, the color and the material too.
     tote = first.items[0]
     assert (tote.tags, tote.color, tote.material) == (("tote", "shopping"), "beige", "canvas")
     out = capsys.readouterr().out

@@ -33,7 +33,7 @@ from tests.helpers import (
 
 FRONTEND_ORIGIN = "http://localhost:5173"
 
-# ITEM_OUTPUT as the API returns it: the 200 example in section 1.2 of the Stage 1 plan.
+# ITEM_OUTPUT as the API returns it.
 EXPECTED_ITEM = {
     "box_2d": [120, 80, 640, 410],
     "name": "Canvas tote bag",

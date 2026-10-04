@@ -34,7 +34,8 @@ class ChunkSetting:
         return f"v{CHUNKER_REVISION}-{self.size}-{self.overlap}"
 
 
-# The Stage 4 eval kept this over 500 with 50, as section 4.9 of its plan records.
+# The search eval scored this and 500 with 50 the same, as docs/architecture.md records under
+# "Chunking".
 CHUNK_SETTING = ChunkSetting(size=1500, overlap=150)
 
 

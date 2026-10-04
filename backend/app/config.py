@@ -40,7 +40,6 @@ class Settings(BaseSettings):
     embedding_model: str = "voyageai/voyage-4-lite"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_timeout_seconds: float = Field(default=60, gt=0)
-    # The limit the browser client enforced before Stage 1 moved recognition here.
     max_upload_bytes: int = Field(default=8 * 1024 * 1024, gt=0)
     cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
     # The password comes from POSTGRES_PASSWORD, which Compose reads too. So the URL holds no
@@ -48,7 +47,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer"
     postgres_password: SecretStr | None = None
     photo_dir: Path = Path("data/photos")
-    # From Stage 7: the photos as files in PHOTO_DIR, or as objects in a private bucket of
+    # The photos as files in PHOTO_DIR, or as objects in a private bucket of
     # Supabase Storage, which the three settings below reach.
     photo_store: Literal["directory", "supabase"] = "directory"
     supabase_url: str | None = None

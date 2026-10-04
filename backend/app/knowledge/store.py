@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.models import KnowledgeChunk
 
-# The Stage 4 eval kept these, as section 4.9 of its plan records.
+# Kept by the search eval, as docs/architecture.md records under "Store and search".
 RRF_K = 60
 FULL_TEXT_DEPTH = 20
 VECTOR_DEPTH = 20

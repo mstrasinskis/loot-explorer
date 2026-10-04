@@ -15,7 +15,7 @@ from app.search.index import delete_stale_entry
 
 
 async def list_items(session: AsyncSession, account_id: uuid.UUID) -> list[Item]:
-    """The account's items, ordered by ID, as Dexie returned them."""
+    """The account's items, ordered by ID."""
     items = await session.scalars(
         select(Item).where(Item.account_id == account_id).order_by(Item.id)
     )
@@ -42,8 +42,8 @@ async def save_item(
     item: ItemInput,
     embedding_model: str,
 ) -> tuple[Item, bool, str | None]:
-    """Create or replace an item, as saveItemWithPhoto() did. Return it, whether it was created,
-    and the text to embed, or None when its embedding entry is current.
+    """Create or replace an item. Return it, whether it was created, and the text to embed, or
+    None when its embedding entry is current.
 
     The server sets the times. A replace keeps the creation time and deletes a stale entry, so a
     search never meets a vector of old text.
@@ -81,11 +81,9 @@ async def save_item(
 async def delete_item(
     session: AsyncSession, photos: PhotoStore, account_id: uuid.UUID, item_id: uuid.UUID
 ) -> None:
-    """Delete an item with its photo, and empty the storedIn of the items it held, as
-    deleteItemWithPhoto() did.
+    """Delete an item with its photo, and empty the storedIn of the items it held.
 
-    A missing item is no error, as in Dexie. The photo goes after the commit, so a failed delete
-    keeps it.
+    A missing item is no error. The photo goes after the commit, so a failed delete keeps it.
     """
     await session.execute(
         update(Item)
