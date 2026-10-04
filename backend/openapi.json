@@ -599,7 +599,29 @@
             "type": "string"
           },
           "color": {
-            "maxLength": 100,
+            "enum": [
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "blue",
+              "purple",
+              "pink",
+              "brown",
+              "navy",
+              "olive",
+              "maroon",
+              "black",
+              "white",
+              "gray",
+              "beige",
+              "silver",
+              "gold",
+              "rose gold",
+              "transparent",
+              "black and white",
+              "multicolor"
+            ],
             "title": "Color",
             "type": "string"
           },
@@ -636,7 +658,21 @@
             "type": "integer"
           },
           "material": {
-            "maxLength": 100,
+            "enum": [
+              "plastic",
+              "metal",
+              "glass",
+              "wood",
+              "ceramic",
+              "paper",
+              "rubber",
+              "leather",
+              "cotton",
+              "wool",
+              "canvas",
+              "synthetic",
+              "mixed"
+            ],
             "title": "Material",
             "type": "string"
           },
@@ -752,7 +788,29 @@
             "type": "string"
           },
           "color": {
-            "maxLength": 100,
+            "enum": [
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "blue",
+              "purple",
+              "pink",
+              "brown",
+              "navy",
+              "olive",
+              "maroon",
+              "black",
+              "white",
+              "gray",
+              "beige",
+              "silver",
+              "gold",
+              "rose gold",
+              "transparent",
+              "black and white",
+              "multicolor"
+            ],
             "title": "Color",
             "type": "string"
           },
@@ -774,7 +832,21 @@
             "type": "boolean"
           },
           "material": {
-            "maxLength": 100,
+            "enum": [
+              "plastic",
+              "metal",
+              "glass",
+              "wood",
+              "ceramic",
+              "paper",
+              "rubber",
+              "leather",
+              "cotton",
+              "wool",
+              "canvas",
+              "synthetic",
+              "mixed"
+            ],
             "title": "Material",
             "type": "string"
           },
@@ -987,7 +1059,29 @@
             "type": "string"
           },
           "color": {
-            "maxLength": 100,
+            "enum": [
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "blue",
+              "purple",
+              "pink",
+              "brown",
+              "navy",
+              "olive",
+              "maroon",
+              "black",
+              "white",
+              "gray",
+              "beige",
+              "silver",
+              "gold",
+              "rose gold",
+              "transparent",
+              "black and white",
+              "multicolor"
+            ],
             "title": "Color",
             "type": "string"
           },
@@ -1003,7 +1097,21 @@
             "type": "string"
           },
           "material": {
-            "maxLength": 100,
+            "enum": [
+              "plastic",
+              "metal",
+              "glass",
+              "wood",
+              "ceramic",
+              "paper",
+              "rubber",
+              "leather",
+              "cotton",
+              "wool",
+              "canvas",
+              "synthetic",
+              "mixed"
+            ],
             "title": "Material",
             "type": "string"
           },

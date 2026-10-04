@@ -583,7 +583,7 @@ The four tools are closures, built per request by `build_tools()` in `app/assist
 | Tool | Arguments | Returns | Model calls |
 |------|-----------|---------|-------------|
 | `search_catalog` | `query` | the 10 items nearest to the query's embedding, each with its ID, name, category, color, material, description, purchase price, annual upkeep, how often it is used and the item that holds it | one embedding request |
-| `list_catalog` | `categories`, `colors`, `container`, each optional | the items that match every given filter, by name, at most 50, each with its ID, name, category, color, purchase price, annual upkeep and how often it is used, with `totalCount` and `hasMore`. The values of one filter combine with OR, and the filters with AND. A color matches when the item's color contains it. Without filters, the whole catalog. | none |
+| `list_catalog` | `categories`, `colors`, `container`, each optional | the items that match every given filter, by name, at most 50, each with its ID, name, category, color, purchase price, annual upkeep and how often it is used, with `totalCount` and `hasMore`. The values of one filter combine with OR, and the filters with AND. A category or a color outside the catalog's lists is an error. Without filters, the whole catalog. | none |
 | `search_knowledge_base` | `question` | the 5 chunks nearest to the question's embedding, each with its ID, document title, section and text | one embedding request |
 | `summarize_catalog` | none | the number of items, the counts by category and by container, the total purchase price and annual upkeep, and the items that are never used | none |
 
@@ -904,7 +904,7 @@ On 2026-09-28 the prompt dropped the size and the volume estimate and asked only
 
 - **Text only between requests:** an answer's tool results are not replayed, so a follow-up such as "and the second one?" depends on the reply's text.
 - **A container is one level deep:** the contents of a suitcase in the wardrobe are not the wardrobe's.
-- **Three filters:** `list_catalog` filters by category, color and container alone. A question by material, tag or size goes to `search_catalog`, which ranks by distance and may pad or cut the list. The color match is a substring, so `navy` is not `blue`, and `light blue` is.
+- **Three filters:** `list_catalog` filters by category, color and container alone. A question by material, tag or size goes to `search_catalog`, which ranks by distance and may pad or cut the list. The colors are the catalog's list, so `navy` is not `blue`.
 - **English:** the knowledge base is English, and the items are as the user or the recognition wrote them.
 - **Seven checks, judged by rules:** their result depends on the model's mood on the day. They settle the chat model provisionally, not as an eval would.
 - **Cost per request:** a request is two to four model calls, each with the whole conversation and the tool results so far, so it costs more than a search did. The limits cap a request at 6 model calls and 10 tool calls.

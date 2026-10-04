@@ -191,8 +191,6 @@ async def test_put_accepts_values_at_the_limits(api: httpx.AsyncClient) -> None:
     item = ITEM | {
         "name": "n" * 200,
         "description": "d" * 2_000,
-        "color": "c" * 100,
-        "material": "m" * 100,
         "tags": ["t" * 100] * 50,
         "purchaseDate": 2**53 - 1,
     }
@@ -234,8 +232,8 @@ INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
         "body.description",
         "string_too_long",
     ),
-    "long_color": (ITEM | {"color": "c" * 101}, "body.color", "string_too_long"),
-    "long_material": (ITEM | {"material": "m" * 101}, "body.material", "string_too_long"),
+    "unknown_color": (ITEM | {"color": "chartreuse"}, "body.color", "literal_error"),
+    "unknown_material": (ITEM | {"material": "pewter"}, "body.material", "literal_error"),
     "too_many_tags": (ITEM | {"tags": ["tag"] * 51}, "body.tags", "too_long"),
     "long_tag": (ITEM | {"tags": ["t" * 101]}, "body.tags.0", "string_too_long"),
     # Postgres cannot store either, and JSON can escape both.

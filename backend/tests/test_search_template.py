@@ -31,8 +31,6 @@ def test_an_item_gets_one_line_per_field_with_the_category_label() -> None:
         ("description", "", "Description"),
         ("tags", [], "Tags"),
         ("tags", ["", " "], "Tags"),
-        ("color", "", "Color"),
-        ("material", "  ", "Material"),
     ],
 )
 def test_an_empty_field_has_no_line(field: str, value: object, label: str) -> None:

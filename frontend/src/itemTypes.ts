@@ -1,5 +1,7 @@
 import type { ItemCategory } from './itemCategory';
+import type { ItemColor } from './itemColor';
 import type { ItemDimensions } from './itemDimensions';
+import type { ItemMaterial } from './itemMaterial';
 
 export interface Item {
   id: string;
@@ -8,8 +10,8 @@ export interface Item {
   name: string;
   description: string;
   tags: string[];
-  color: string;
-  material: string;
+  color: ItemColor;
+  material: ItemMaterial;
   // Unix milliseconds, or UNKNOWN_PURCHASE_DATE_VALUE
   purchaseDate: number;
   purchasePrice: number;

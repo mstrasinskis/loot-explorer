@@ -91,7 +91,7 @@ async def test_a_new_item_gets_its_entry(
         ("description", "Jute shopping tote"),
         ("tags", ["jute"]),
         ("color", "brown"),
-        ("material", "jute"),
+        ("material", "cotton"),
     ],
 )
 async def test_a_change_to_a_template_field_replaces_the_entry(
@@ -252,8 +252,8 @@ async def test_the_log_holds_no_item_text(
         "name": "Zanzibar lamp",
         "description": "Quirky reading light, found at a flea market",
         "tags": ["heirloom"],
-        "color": "verdigris",
-        "material": "pewter",
+        "color": "maroon",
+        "material": "ceramic",
     }
     embeddings_route.mock(side_effect=[answer(1, usage=EMBEDDING_USAGE), UPSTREAM_DOWN])
 
@@ -262,5 +262,5 @@ async def test_the_log_holds_no_item_text(
         await put_item(api, token, item_id, item | {"name": "Zanzibar lantern"})
 
     assert embedding_log_fields(caplog) == [{"embedding_error": "provider_error"}]
-    for text in ("Zanzibar", "Quirky", "flea market", "heirloom", "verdigris", "pewter"):
+    for text in ("Zanzibar", "Quirky", "flea market", "heirloom", "maroon", "ceramic"):
         assert text not in caplog.text

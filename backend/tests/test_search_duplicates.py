@@ -224,7 +224,7 @@ async def test_the_check_embeds_the_items_as_documents_in_one_billed_request(
         category="home",
         tags=["lamp", "", "desk "],
         color="black",
-        material="",
+        material="metal",
     )
 
     await candidates(api, token, unsaved("Canvas tote bag"), lamp)
@@ -243,7 +243,8 @@ async def test_the_check_embeds_the_items_as_documents_in_one_billed_request(
             "Category: Home\n"
             "Description: An adjustable desk lamp\n"
             "Tags: lamp, desk\n"
-            "Color: black",
+            "Color: black\n"
+            "Material: metal",
         ],
         "input_type": "document",
     }

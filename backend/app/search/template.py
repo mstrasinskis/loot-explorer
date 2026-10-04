@@ -40,8 +40,8 @@ def render(item: TemplateFields) -> str:
         ("Category", CATEGORY_LABELS[item.category]),
         ("Description", _one_line(item.description)),
         ("Tags", ", ".join(tag for tag in map(_one_line, item.tags) if tag)),
-        ("Color", _one_line(item.color)),
-        ("Material", _one_line(item.material)),
+        ("Color", item.color),
+        ("Material", item.material),
     ]
     return "\n".join(f"{label}: {value}" for label, value in lines if value)
 

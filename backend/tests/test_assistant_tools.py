@@ -14,7 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 
 from app import seed
 from app.accounts.service import create_account
-from app.assistant.tools import CATEGORIES, MAX_LISTED, Billed, ToolCall, ToolContext, build_tools
+from app.assistant.tools import MAX_LISTED, Billed, ToolCall, ToolContext, build_tools
+from app.catalog.fields import CATEGORIES, COLORS
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item
 from app.config import Settings
@@ -220,7 +221,7 @@ async def test_list_catalog_combines_values_with_or_and_filters_with_and(
 ) -> None:
     def matches(item: dict[str, Any], categories: list[str], colors: list[str]) -> bool:
         return (not categories or item["category"] in categories) and (
-            not colors or any(color in item["color"].lower() for color in colors)
+            not colors or item["color"] in colors
         )
 
     for categories, colors in [([], ["red", "green"]), (["clothing", "sports"], ["red", "green"])]:
@@ -232,11 +233,14 @@ async def test_list_catalog_combines_values_with_or_and_filters_with_and(
         assert len(result["items"]) > 0
 
 
-async def test_list_catalog_matches_colors_case_insensitively(context: ToolContext) -> None:
-    result = await call(context, "list_catalog", colors=["BLUE"])
+async def test_list_catalog_rejects_an_unknown_color(context: ToolContext) -> None:
+    result = await call(context, "list_catalog", colors=["BLUE", "chartreuse"])
 
-    assert set(ids_of(result)) == {item["id"] for item in SEED_ITEMS if "blue" in item["color"]}
-    assert len(result["items"]) == 4
+    assert result == {
+        "error": f"Unknown colors: BLUE, chartreuse. The colors are: {', '.join(COLORS)}."
+    }
+    assert context.trace.items == {}
+    assert context.trace.calls[0].status == "error"
 
 
 async def test_list_catalog_without_filters_lists_the_catalog_cut_at_the_cap(

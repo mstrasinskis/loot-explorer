@@ -168,14 +168,12 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ## Simplification
 
-Each entry is one mechanism in several places, or a mixed convention, found by a review of the code. None changes what the app does, except the closed lists of color and material, which turn a silent coercion into a validation error.
+Each entry is one mechanism in several places, or a mixed convention, found by a review of the code. None changes what the app does.
 
-### Color and material as closed lists in the catalog
+### The frontend's own lists of color and material
 
-- **Why:** recognition gives a color and a material from its lists, and the editor offers only those, but `ItemFields` in `backend/app/catalog/schemas.py` and `UnsavedItem` in `backend/app/search/schemas.py` take any short text. The frontend therefore keeps `Item.color` as a string, checks the recognition lists against unions of its own in `frontend/src/api/contractChecks.ts`, and `frontend/src/features/inventory/itemDraft.ts` silently turns an unknown color into `multicolor` and an unknown material into `mixed`.
-- **Decision:** the lists close in the catalog too, as `Literal` string values: no Python `Enum`, no TypeScript `enum`, no Postgres `ENUM`. The column stays `text`, the OpenAPI schema lists the strings, and `openapi-typescript` makes a string union of them.
-- **Where to start:** `color: Color` and `material: Material` in both models. `list_catalog` in `backend/app/assistant/tools.py` takes exact colors and refuses an unknown one, as it does for categories, with the list in its docstring. A data migration rewrites the rows outside the lists to the defaults, because nothing constrained the values before. The fixtures outside the lists in `backend/tests/` and `backend/evals/assistant/cases.json` change. Then `openapi.json`, and the frontend takes `ItemColor` and `ItemMaterial` from `schema.gen.ts`, derives `ITEM_COLORS` from its swatch table, and drops the normalizers, the coercions and `contractChecks.ts`.
-- **The rule, for `backend/AGENTS.md`:** adding a value is the `Literal`, the frontend's swatch rows and the regenerated contract. A value leaves a list only with a data migration that rewrites the rows holding it, in the same commit, because `GET /api/items` fails for an account with a row outside the list. Embedding those items again is optional: only the writers compare the text hash, and `backend/app/search/backfill.py` renews a stale entry.
+- **Why:** the contract lists the colors and the materials, so `Item.color` and `Item.material` in `frontend/src/api/schema.gen.ts` are unions, but `frontend/src/itemColor.ts` and `frontend/src/itemMaterial.ts` keep lists of their own, checked against the recognition's in `frontend/src/api/contractChecks.ts`, and `frontend/src/features/inventory/itemDraft.ts` still coerces an unknown color to `multicolor` and an unknown material to `mixed`, values the API no longer lets through.
+- **Where to start:** `ItemColor` and `ItemMaterial` from `schema.gen.ts`, `ITEM_COLORS` derived from the swatch table, and the normalizers, the coercions and `contractChecks.ts` gone.
 
 ### Smaller repeats on the backend
 

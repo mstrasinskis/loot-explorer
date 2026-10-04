@@ -11,11 +11,11 @@ from typing import Any, Literal
 
 from langchain_core.tools import BaseTool, tool
 from langchain_postgres import PGVectorStore
-from sqlalchemy import Text, cast, func, or_, select
+from sqlalchemy import Text, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from app.catalog.fields import CATEGORIES, USAGE_FREQUENCIES
+from app.catalog.fields import CATEGORIES, COLORS, USAGE_FREQUENCIES
 from app.db import SessionFactory
 from app.errors import ApiError, ErrorCode
 from app.knowledge.search import KnowledgeResult, search_by_vector
@@ -141,9 +141,10 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         for "show all", "which", "list" and "how many" questions about a category, a color or the
         contents of a container. `categories` holds exact values from: accessories, bags, cable,
         care, cleaning, clothing, electronics, footwear, furniture, hobbies, home, kitchen,
-        mobility, paper, pets, sports, storage, textiles, tools, other. `colors` holds colors: an
-        item matches when its color contains one of them, so "blue" matches "light blue" but not
-        "navy". `container` is the ID of the item whose contents to list; find it with
+        mobility, paper, pets, sports, storage, textiles, tools, other. `colors` holds exact
+        values from: red, orange, yellow, green, blue, purple, pink, brown, navy, olive, maroon,
+        black, white, gray, beige, silver, gold, rose gold, transparent, black and white,
+        multicolor. `container` is the ID of the item whose contents to list; find it with
         search_catalog first. The values of one filter combine with OR, and the filters with AND.
         Without filters, it lists the whole catalog. The result has the matching items, ordered
         by name, at most 50, each with its ID, name, category, color, purchase price and annual
@@ -237,25 +238,27 @@ async def _find_container(session: AsyncSession, account_id: uuid.UUID, containe
     return holder
 
 
+def _check_values(values: list[str] | None, known: tuple[str, ...], name: str) -> None:
+    unknown = [value for value in values or [] if value not in known]
+    if unknown:
+        raise ToolError(
+            f"Unknown {name}: {', '.join(unknown)}. The {name} are: {', '.join(known)}."
+        )
+
+
 async def _list(
     context: ToolContext,
     categories: list[str] | None,
     colors: list[str] | None,
     container: str | None,
 ) -> tuple[dict[str, Any], str]:
-    unknown = [category for category in categories or [] if category not in CATEGORIES]
-    if unknown:
-        raise ToolError(
-            f"Unknown categories: {', '.join(unknown)}. The categories are: "
-            f"{', '.join(CATEGORIES)}."
-        )
+    _check_values(categories, CATEGORIES, "categories")
+    _check_values(colors, COLORS, "colors")
     query = select(Item).where(Item.account_id == context.account_id)
     if categories:
         query = query.where(Item.category.in_(categories))
     if colors:
-        query = query.where(
-            or_(*(Item.color.icontains(color, autoescape=True) for color in colors))
-        )
+        query = query.where(Item.color.in_(colors))
     async with context.sessionmaker() as session:
         if container:
             holder = await _find_container(session, context.account_id, container)

@@ -10,11 +10,12 @@ from app.catalog.fields import (
     MAX_SAFE_INTEGER,
     STORED_IN_PATTERN,
     Category,
+    Color,
     DaysBetweenUses,
     Description,
     DimensionsCm,
+    Material,
     Name,
-    ShortText,
     Tags,
 )
 from app.schemas import ApiModel, StrictApiModel
@@ -26,8 +27,8 @@ class ItemFields(StrictApiModel):
     name: Name
     description: Description
     tags: Tags
-    color: ShortText
-    material: ShortText
+    color: Color
+    material: Material
     purchase_date: int = Field(
         ge=-MAX_SAFE_INTEGER,
         le=MAX_SAFE_INTEGER,
