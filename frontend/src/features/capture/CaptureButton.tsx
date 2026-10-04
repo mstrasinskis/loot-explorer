@@ -3,8 +3,8 @@ import { Plus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { useAppDialog } from '../../hooks/useAppDialog';
-import { PHOTO_CAPTURE_FAILED_ALERT, useCamera } from '../../hooks/useCamera';
 import { routes } from '../../routes';
+import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT } from '../../utils/capturePhoto';
 import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
 import type { CaptureLocationState } from './preview/types';
 
@@ -14,7 +14,6 @@ import type { CaptureLocationState } from './preview/types';
  */
 const CaptureButton: React.FC = () => {
   const navigate = useNavigate();
-  const { capturePhoto } = useCamera();
   const { dialogNode, showAlert } = useAppDialog();
 
   const handleStartCapture = async () => {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowUturnLeftIcon, ArrowUturnRightIcon, PhotoIcon } from '@heroicons/react/24/outline';
-import { PHOTO_CAPTURE_FAILED_ALERT, useCamera } from '../../hooks/useCamera';
+import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT } from '../../utils/capturePhoto';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { resizeImage, rotateImage } from '../../utils/imageUtils';
 import { Button } from '../../components/ui/button';
@@ -21,7 +21,6 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
   itemName,
   onSave,
 }) => {
-  const { capturePhoto } = useCamera();
   const { dialogNode, showAlert } = useAppDialog();
   const [photoDraft, setPhotoDraft] = React.useState(photo);
   const [isProcessingPhoto, setIsProcessingPhoto] = React.useState(false);

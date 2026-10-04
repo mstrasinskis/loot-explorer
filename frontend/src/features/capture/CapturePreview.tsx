@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowUpIcon } from '@heroicons/react/24/outline';
-import { PHOTO_CAPTURE_FAILED_ALERT, useCamera } from '../../hooks/useCamera';
 import type { Item } from '../../item/itemTypes';
 import { useAllItems, useDuplicateCheck, useSaveItemWithPhoto } from '../../item/itemQueries';
 import { userMessage } from '../../api/errors';
 import { analyzeImage } from './recognitionApi';
+import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT } from '../../utils/capturePhoto';
 import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
 import AppHeader from '../../components/app/AppHeader';
 import NewItemCard from './preview/NewItemCard';
@@ -32,7 +32,6 @@ const CapturePreview: React.FC = () => {
   // then.
   const existingItemsRef = useRef<Item[]>([]);
   const { mutateAsync: saveItem } = useSaveItemWithPhoto();
-  const { capturePhoto } = useCamera();
   const { dialogNode, showAlert } = useAppDialog();
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<string | null>(
