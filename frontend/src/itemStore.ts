@@ -1,4 +1,5 @@
-import { ApiRequestError, apiRequest, apiRequestBlob } from './api/client';
+import { apiRequest, apiRequestBlob } from './api/client';
+import { ApiRequestError } from './api/errors';
 import type { components } from './api/schema.gen';
 import type { Item } from './itemTypes';
 import { dataUrlToBlob, fileToDataUrl } from './utils/imageUtils';

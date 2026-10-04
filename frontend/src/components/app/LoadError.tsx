@@ -1,5 +1,5 @@
 import type React from 'react';
-import { userMessage } from '../../api/client';
+import { userMessage } from '../../api/errors';
 import { Button } from '../ui/button';
 
 interface LoadErrorProps {

@@ -1,71 +1,8 @@
 import { useUserStore } from '../store';
 import { rejectAccountToken } from './authState';
-import type { components } from './schema.gen';
-
-export type ErrorCode = components['schemas']['ErrorDetail']['code'];
-type ErrorResponse = components['schemas']['ErrorResponse'];
+import { ApiRequestError, ServerUnreachableError } from './errors';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
-
-export const SERVER_UNREACHABLE_MESSAGE =
-  "Can't reach the Loot Explorer server. Check your connection and try again.";
-
-// Keyed by the generated union, so a new backend code fails `tsc` until it is listed here, and
-// the features decide whether it needs a text of its own.
-const ERROR_CODES: Record<ErrorCode, true> = {
-  invalid_request: true,
-  unauthorized: true,
-  forbidden: true,
-  invalid_signup_password: true,
-  not_found: true,
-  unsupported_image: true,
-  image_too_large: true,
-  sensitive_content: true,
-  low_confidence: true,
-  unsupported_content: true,
-  invalid_model_output: true,
-  call_limit_exceeded: true,
-  provider_error: true,
-  provider_timeout: true,
-  not_configured: true,
-};
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
-
-const isErrorResponse = (body: unknown): body is ErrorResponse =>
-  isRecord(body) &&
-  isRecord(body.error) &&
-  typeof body.error.code === 'string' &&
-  Object.hasOwn(ERROR_CODES, body.error.code);
-
-/** A response with an error status, or with a body that the API does not send. */
-export class ApiRequestError extends Error {
-  readonly status: number;
-  /** Null when the body is not an error of the API, such as the dev proxy's empty 500. */
-  readonly code: ErrorCode | null;
-  /** The API's message, for developers. Never show it to the user. */
-  readonly apiMessage: string | null;
-  readonly requestId: string | null;
-
-  constructor(path: string, response: Response, body: unknown) {
-    const error = isErrorResponse(body) ? body : null;
-    super(`${path} answered ${response.status} ${error?.error.code ?? 'without an API error'}`);
-    this.name = 'ApiRequestError';
-    this.status = response.status;
-    this.code = error?.error.code ?? null;
-    this.apiMessage = error?.error.message ?? null;
-    this.requestId = response.headers.get('X-Request-ID');
-  }
-}
-
-/** No response arrived: the server is down or unreachable, or the browser refused the request. */
-export class ServerUnreachableError extends Error {
-  constructor(options: ErrorOptions) {
-    super('No response from the Loot Explorer server', options);
-    this.name = 'ServerUnreachableError';
-  }
-}
 
 // Every failed request gets its one console line here, with the request ID when there is one, so
 // that the features only word it for the user.
@@ -76,22 +13,6 @@ const logged = (error: ApiRequestError | ServerUnreachableError) => {
     console.error(error.message, error.cause);
   }
   return error;
-};
-
-/**
- * The text to show the user for a failed request. `messages` holds the feature's own texts for
- * some codes, and `fallback` covers the other codes and a response without an API error. No
- * response at all gets the server message. Pure, so a component may call it while rendering.
- */
-export const userMessage = (
-  error: unknown,
-  fallback: string,
-  messages: Partial<Record<ErrorCode, string>> = {},
-): string => {
-  if (error instanceof ApiRequestError) {
-    return (error.code === null ? undefined : messages[error.code]) ?? fallback;
-  }
-  return error instanceof ServerUnreachableError ? SERVER_UNREACHABLE_MESSAGE : fallback;
 };
 
 type ApiRequestOptions = {

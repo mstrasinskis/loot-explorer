@@ -1,4 +1,5 @@
-import { apiRequest, type ErrorCode, userMessage } from '../../../api/client';
+import { apiRequest } from '../../../api/client';
+import { type ErrorCode, userMessage } from '../../../api/errors';
 import type { components } from '../../../api/schema.gen';
 import { dataUrlToBlob } from '../../../utils/imageUtils';
 

@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useState } from 'react';
 import { storeNewAccount } from '../../api/authState';
-import { ApiRequestError, userMessage } from '../../api/client';
+import { ApiRequestError, userMessage } from '../../api/errors';
 import { TextField } from '../../components/fields';
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert';
 import { Button } from '../../components/ui/button';

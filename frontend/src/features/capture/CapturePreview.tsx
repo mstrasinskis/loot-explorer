@@ -4,7 +4,7 @@ import { ArrowUpIcon } from '@heroicons/react/24/outline';
 import { PHOTO_CAPTURE_FAILED_ALERT, useCamera } from '../../hooks/useCamera';
 import type { Item } from '../../itemTypes';
 import { useAllItems, useDuplicateCheck, useSaveItemWithPhoto } from '../../itemQueries';
-import { userMessage } from '../../api/client';
+import { userMessage } from '../../api/errors';
 import { analyzeImage } from './services/recognitionApi';
 import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
 import AppHeader from '../../components/app/AppHeader';
