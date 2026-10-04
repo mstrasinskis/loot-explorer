@@ -165,12 +165,3 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 - **Why:** [ADR-0012](adr/0012-own-catalog-search-and-embeddings.md) wrote `OpenRouterEmbeddings`, an `Embeddings` class of our own over `httpx`, because `OpenAIEmbeddings` drops the usage and cost that OpenRouter reports, and the usage records need both. On 2026-10-03 the author asked whether that was worth it: LangSmith traces the assistant's runs now ([ADR-0015](adr/0015-langsmith-tracing.md)), and the tokens of an embedding call might be read from a trace instead, which would let `OpenAIEmbeddings` from `langchain-openai` replace the class.
 - **Where to start:** check what a trace of `search_catalog` or `search_knowledge_base` holds for the embedding call, and what `OpenAIEmbeddings` reports to its callbacks. Then weigh that against what the records need: one row per billed call for every account, in the cloud too, where nothing traces, and the cost in dollars, which OpenRouter reports per request and LangSmith prices by its own model names. The duplicate check, the save and the backfill embed outside the assistant, so they would need their usage from somewhere else. If the class stays, ADR-0012 records why. If it goes, `langchain-openai` and the `openai` SDK come in, and the usage records of the kind `embedding` need a new source.
-
-## Simplification
-
-Each entry is one mechanism in several places, or a mixed convention, found by a review of the code. None changes what the app does.
-
-### Leftovers
-
-- **Why:** the migration in `frontend/src/store.ts` deletes eight legacy keys, with comments on three versions, where picking the two live fields would do. The service-worker cleanup in `frontend/src/main.tsx` was temporary. `useCamera` in `frontend/src/hooks/useCamera.ts` is a hook around a plain function. `useBackOnEscape` in `frontend/src/hooks/useBackOnEscape.ts` serves one "back" link in Settings.
-- **Where to start:** each file, with the frontend's checks after.
