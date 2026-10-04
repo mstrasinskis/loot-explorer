@@ -18,33 +18,11 @@ import { useAppDialog } from '../../hooks/useAppDialog';
 import { MoneyAmount } from '../../components/MoneyIcon';
 import { useUserStore } from '../../store';
 import { Button } from '../../components/ui/button';
+import ContentSection from '../../components/app/ContentSection';
 import LoadError from '../../components/app/LoadError';
+import PageBlock from '../../components/app/PageBlock';
 import ItemEditDialog from './ItemEditDialog';
 import PhotoEditDialog from './PhotoEditDialog';
-
-const PageBlock: React.FC<{ alt?: boolean; testId?: string; children: React.ReactNode }> = ({
-  alt,
-  testId,
-  children,
-}) => (
-  <section data-test-id={testId} className={alt ? 'bg-muted/40' : ''}>
-    <div className="mx-auto grid max-w-6xl grid-cols-12 gap-8 px-4 pb-8 md:px-8 md:pb-12">
-      {children}
-    </div>
-  </section>
-);
-
-const ContentSection: React.FC<{
-  title: string;
-  testId?: string;
-  className?: string;
-  children: React.ReactNode;
-}> = ({ title, testId, className, children }) => (
-  <div data-test-id={testId} className={className}>
-    <h2 className="theme-subtle-text mb-3 text-xs font-black uppercase tracking-widest">{title}</h2>
-    {children}
-  </div>
-);
 
 const Field: React.FC<{
   label: React.ReactNode;
@@ -157,7 +135,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   return (
     <div data-test-id="item-detail-page">
       {/* Basic + Physical */}
-      <PageBlock>
+      <PageBlock className="pb-8 md:pb-12">
         <div className="col-span-12 mt-8 md:col-span-3">
           <div className="relative mx-auto aspect-square w-full max-w-[220px] md:max-w-full">
             <Button
@@ -258,7 +236,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
       </PageBlock>
 
       {/* Insights */}
-      <PageBlock alt testId="item-detail-section-insights">
+      <PageBlock alt testId="item-detail-section-insights" className="pb-8 md:pb-12">
         <div className="hidden md:block md:col-span-3" />
         <ContentSection title="Insights" className="col-span-12 md:col-span-9">
           <div className="flex flex-wrap gap-x-8 gap-y-5">
@@ -279,7 +257,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
       </PageBlock>
 
       {/* Actions */}
-      <PageBlock testId="item-detail-section-actions">
+      <PageBlock testId="item-detail-section-actions" className="pb-8 md:pb-12">
         <div className="col-span-12 flex flex-wrap items-center justify-center gap-3">
           <Button
             type="button"

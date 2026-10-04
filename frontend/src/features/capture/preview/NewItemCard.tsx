@@ -6,6 +6,7 @@ import { getDaysBetweenUsesLabel } from '../../../item/daysBetweenUses';
 import { useUserStore } from '../../../store';
 import { formatItemAge } from '../../../utils/itemAgeUtils';
 import { MoneyAmount } from '../../../components/MoneyIcon';
+import ContentSection from '../../../components/app/ContentSection';
 import ItemColorChip from '../../inventory/ItemColorChip';
 import ItemMaterialChip from '../../inventory/ItemMaterialChip';
 import ItemCategoryChip from '../../inventory/ItemCategoryChip';
@@ -26,18 +27,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '../../../components/ui/tooltip';
-
-const ContentSection: React.FC<{ title: string; children: React.ReactNode }> = ({
-  title,
-  children,
-}) => (
-  <div>
-    <h4 className="theme-subtle-text mb-1.5 text-[9px] font-black uppercase tracking-widest">
-      {title}
-    </h4>
-    {children}
-  </div>
-);
 
 const Detail: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="flex flex-col gap-0.5">
@@ -173,7 +162,7 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
 
             {/* Sections */}
             <div className="min-w-0 flex-1 flex flex-col gap-8">
-              <ContentSection title="Basic">
+              <ContentSection as="h4" compact title="Basic">
                 <div className="flex flex-col gap-1.5">
                   <h3
                     className={`theme-heading font-black text-xl leading-tight tracking-tight ${item.ignored ? 'line-through' : ''}`}
@@ -200,7 +189,7 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
 
               {!item.ignored && (
                 <>
-                  <ContentSection title="Cost & Usage">
+                  <ContentSection as="h4" compact title="Cost & Usage">
                     <div className="flex flex-wrap gap-x-6 gap-y-2">
                       <Detail label="Estimated Price">
                         <MoneyAmount usd={item.purchasePrice} rate={rate} />
@@ -217,7 +206,7 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                     </div>
                   </ContentSection>
 
-                  <ContentSection title="Physical">
+                  <ContentSection as="h4" compact title="Physical">
                     <div className="flex flex-wrap gap-2">
                       <ItemDimensionsChip dimensions={item.dimensionsCm} />
                       <ItemWeightChip weight={item.weight} />

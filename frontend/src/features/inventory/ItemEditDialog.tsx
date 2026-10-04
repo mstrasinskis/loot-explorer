@@ -2,6 +2,7 @@ import React from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { SelectField, type SelectOption } from '../../components/fields/SelectField';
 import { TextField } from '../../components/fields/TextField';
+import ContentSection from '../../components/app/ContentSection';
 import { Button } from '../../components/ui/button';
 import {
   Dialog,
@@ -49,13 +50,6 @@ const MATERIAL_OPTIONS = ITEM_MATERIALS.map((material) =>
   iconOption(material, MATERIAL_ICONS[material], ITEM_MATERIAL_LABELS[material]),
 );
 
-const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
-  <section className="flex flex-col gap-4">
-    <h3 className="theme-subtle-text text-xs font-black uppercase tracking-widest">{title}</h3>
-    {children}
-  </section>
-);
-
 type ItemEditFormProps = {
   item: EditableItemFields;
   onSave: (fields: EditableItemFields) => Promise<void>;
@@ -94,7 +88,7 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
     <form onSubmit={handleSubmit}>
       <div className="max-h-[60vh] overflow-y-auto">
         <div className="flex flex-col gap-8 px-1 py-2">
-          <Section title="Basic">
+          <ContentSection as="h3" title="Basic" className="gap-4">
             <TextField
               label="Item Name"
               required
@@ -119,9 +113,9 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
               options={CATEGORY_OPTIONS}
               testId="item-edit-category-select"
             />
-          </Section>
+          </ContentSection>
 
-          <Section title="Cost & Usage">
+          <ContentSection as="h3" title="Cost & Usage" className="gap-4">
             <PriceModeControl
               purchasePrice={draft.purchasePrice}
               annualUpkeep={draft.annualUpkeep}
@@ -140,9 +134,9 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
               onChange={(daysBetweenUses) => update({ daysBetweenUses })}
               testIdPrefix="item-edit-days-between-uses"
             />
-          </Section>
+          </ContentSection>
 
-          <Section title="Physical">
+          <ContentSection as="h3" title="Physical" className="gap-4">
             <div className="grid grid-cols-3 gap-2">
               <TextField
                 label="Width (cm)"
@@ -194,7 +188,7 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
               onChange={(color) => update({ color })}
               testIdPrefix="item-edit"
             />
-          </Section>
+          </ContentSection>
         </div>
       </div>
       <DialogFooter className="mt-4">
