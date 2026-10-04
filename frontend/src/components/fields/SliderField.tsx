@@ -22,9 +22,6 @@ export const SliderField: React.FC<SliderFieldProps> = ({
   step = 1,
   ariaLabel,
   disabled,
-  readOnly,
-  autoFocus,
-  onBlur,
   testId,
   invalid,
   ...baseProps
@@ -38,17 +35,11 @@ export const SliderField: React.FC<SliderFieldProps> = ({
         step={step}
         value={[value]}
         disabled={disabled}
-        autoFocus={autoFocus}
         aria-label={ariaLabel}
         aria-invalid={invalid || undefined}
         aria-describedby={getDescribedBy(descriptionId, errorId)}
         data-test-id={testId}
-        onBlur={onBlur}
-        onValueChange={(nextValue) => {
-          if (!readOnly) {
-            onChange(nextValue[0] ?? min);
-          }
-        }}
+        onValueChange={(nextValue) => onChange(nextValue[0] ?? min)}
       />
     )}
   </FieldShell>

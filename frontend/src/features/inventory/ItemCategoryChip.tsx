@@ -22,7 +22,7 @@ import {
   Watch,
 } from 'lucide-react';
 import { Badge } from '../../components/ui/badge';
-import { ITEM_CATEGORIES, ITEM_CATEGORY_LABELS, type ItemCategory } from '../../item/itemCategory';
+import { ITEM_CATEGORY_LABELS, type ItemCategory } from '../../item/itemCategory';
 
 type ChipSize = 'default' | 'lg' | 'xl';
 
@@ -38,26 +38,26 @@ const iconSizeClass: Record<ChipSize, string> = {
   xl: 'size-4 shrink-0',
 };
 
-const CATEGORY_ICONS: Record<ItemCategory, LucideIcon> = {
+export const CATEGORY_ICONS: Record<ItemCategory, LucideIcon> = {
   accessories: Watch,
   bags: Briefcase,
+  paper: BookOpen,
   cable: Cable,
-  care: ScanHeart,
-  cleaning: SprayCan,
   clothing: Shirt,
+  storage: Archive,
   electronics: TabletSmartphone,
   footwear: SportShoe,
   furniture: Armchair,
+  care: ScanHeart,
   hobbies: FishingRod,
   home: Amphora,
   kitchen: Utensils,
+  textiles: TowelRack,
   mobility: Bike,
-  paper: BookOpen,
   pets: PawPrint,
   sports: Dumbbell,
-  storage: Archive,
-  textiles: TowelRack,
   tools: Hammer,
+  cleaning: SprayCan,
   other: CircleHelp,
 };
 
@@ -80,25 +80,5 @@ const ItemCategoryChip: React.FC<ItemCategoryChipProps> = ({
     </Badge>
   );
 };
-
-// By label, with "Other" last.
-export const CATEGORY_SELECT_OPTIONS_WITH_ICONS = [...ITEM_CATEGORIES]
-  .sort((a, b) => {
-    if (a === 'other') return 1;
-    if (b === 'other') return -1;
-    return ITEM_CATEGORY_LABELS[a].localeCompare(ITEM_CATEGORY_LABELS[b]);
-  })
-  .map((category) => {
-    const Icon = CATEGORY_ICONS[category];
-    return {
-      value: category,
-      label: (
-        <span className="flex items-center gap-1.5">
-          <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-          {ITEM_CATEGORY_LABELS[category]}
-        </span>
-      ),
-    };
-  });
 
 export default ItemCategoryChip;

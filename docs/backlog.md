@@ -170,11 +170,6 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 Each entry is one mechanism in several places, or a mixed convention, found by a review of the code. None changes what the app does.
 
-### Form fields too general for their users
-
-- **Why:** `FieldBaseProps` in `frontend/src/components/fields/types.ts` carries `readOnly`, `required`, `autoFocus` and `onBlur` through six components; `required` and `autoFocus` are used once each, the other two never. `ColorSelectField` is generic over the color type, with three callbacks and a double `onChange`, for one `ColorDotSelector` with one call site. `SelectField` encodes its values as `option-N` for the sake of a generic, while its one user is the category, a string, and `frontend/src/features/inventory/ItemMaterialSelectField.tsx` builds a Select of its own instead of using it.
-- **Where to start:** one `SelectField` for the category and the material, the color field merged into `ColorDotSelector`, and the base props cut to what is used.
-
 ### Repeated markup in the inventory
 
 - **Why:** `ChipSize` with a `sizeClass` table in six chips of `frontend/src/features/inventory/`; `PageBlock` in `frontend/src/features/inventory/ItemDetail.tsx` and `frontend/src/features/settings/Settings.tsx`; `ContentSection` in `ItemDetail` and `frontend/src/features/capture/preview/NewItemCard.tsx`, and `Section` in `ItemEditDialog.tsx`; the segmented control with the same classes in `PriceModeControl.tsx` and `PurchaseDateModeSwitch.tsx`; the slider with three labels in `DaysBetweenUsesField.tsx` and `PurchaseDateField.tsx`.

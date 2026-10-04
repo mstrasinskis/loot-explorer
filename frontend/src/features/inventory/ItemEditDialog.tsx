@@ -1,5 +1,6 @@
 import React from 'react';
-import { SelectField } from '../../components/fields/SelectField';
+import type { LucideIcon } from 'lucide-react';
+import { SelectField, type SelectOption } from '../../components/fields/SelectField';
 import { TextField } from '../../components/fields/TextField';
 import { Button } from '../../components/ui/button';
 import {
@@ -10,10 +11,12 @@ import {
   DialogTitle,
 } from '../../components/ui/dialog';
 import { useAppDialog } from '../../hooks/useAppDialog';
+import { ITEM_CATEGORIES, ITEM_CATEGORY_LABELS } from '../../item/itemCategory';
+import { ITEM_MATERIAL_LABELS, ITEM_MATERIALS } from '../../item/itemMaterial';
 import ColorDotSelector from './ColorDotSelector';
 import DaysBetweenUsesField from './DaysBetweenUsesField';
-import { CATEGORY_SELECT_OPTIONS_WITH_ICONS } from './ItemCategoryChip';
-import ItemMaterialSelectField from './ItemMaterialSelectField';
+import { CATEGORY_ICONS } from './ItemCategoryChip';
+import { MATERIAL_ICONS } from './ItemMaterialIcon';
 import PriceModeControl from './PriceModeControl';
 import PurchaseDateField from './PurchaseDateField';
 import {
@@ -22,6 +25,29 @@ import {
   type EditableItemFields,
   type ItemDraft,
 } from './itemDraft';
+
+// An option of the category and material selects: the icon, then the label.
+const iconOption = <TValue extends string>(
+  value: TValue,
+  Icon: LucideIcon,
+  label: string,
+): SelectOption<TValue> => ({
+  value,
+  label: (
+    <span className="flex items-center gap-2">
+      <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      {label}
+    </span>
+  ),
+});
+
+const CATEGORY_OPTIONS = ITEM_CATEGORIES.map((category) =>
+  iconOption(category, CATEGORY_ICONS[category], ITEM_CATEGORY_LABELS[category]),
+);
+
+const MATERIAL_OPTIONS = ITEM_MATERIALS.map((material) =>
+  iconOption(material, MATERIAL_ICONS[material], ITEM_MATERIAL_LABELS[material]),
+);
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <section className="flex flex-col gap-4">
@@ -90,7 +116,7 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
               label="Category"
               value={draft.category}
               onChange={(category) => update({ category })}
-              options={CATEGORY_SELECT_OPTIONS_WITH_ICONS}
+              options={CATEGORY_OPTIONS}
               testId="item-edit-category-select"
             />
           </Section>
@@ -155,10 +181,11 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
               onChange={(weight) => update({ weight })}
               testId="item-edit-weight-input"
             />
-            <ItemMaterialSelectField
+            <SelectField
               label="Material"
               value={draft.material}
               onChange={(material) => update({ material })}
+              options={MATERIAL_OPTIONS}
               testId="item-edit-material-select"
             />
             <ColorDotSelector

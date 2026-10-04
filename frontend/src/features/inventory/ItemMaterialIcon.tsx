@@ -5,17 +5,18 @@ import {
   CirclePile,
   Hexagon,
   InspectionPanel,
+  type LucideIcon,
+  type LucideProps,
   MirrorRectangular,
   Shapes,
   Spool,
   StickyNote,
   Trees,
   Vegan,
-  type LucideProps,
 } from 'lucide-react';
 import type { ItemMaterial } from '../../item/itemMaterial';
 
-const MATERIAL_ICONS: Record<ItemMaterial, React.FC<LucideProps>> = {
+export const MATERIAL_ICONS: Record<ItemMaterial, LucideIcon> = {
   plastic: CirclePile,
   metal: InspectionPanel,
   glass: MirrorRectangular,

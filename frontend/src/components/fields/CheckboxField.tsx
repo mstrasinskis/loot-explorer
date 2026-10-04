@@ -15,10 +15,6 @@ export const CheckboxField: React.FC<CheckboxFieldProps> = ({
   onChange,
   label,
   disabled,
-  readOnly,
-  required,
-  autoFocus,
-  onBlur,
   testId,
   invalid,
   description,
@@ -36,17 +32,10 @@ export const CheckboxField: React.FC<CheckboxFieldProps> = ({
             id={generatedId}
             checked={value}
             disabled={disabled}
-            required={required}
-            autoFocus={autoFocus}
             aria-invalid={invalid || undefined}
             aria-describedby={getDescribedBy(descriptionId, errorId)}
             data-test-id={testId}
-            onBlur={onBlur}
-            onCheckedChange={(checked) => {
-              if (!readOnly) {
-                onChange(checked === true);
-              }
-            }}
+            onCheckedChange={(checked) => onChange(checked === true)}
           />
           {label && <span>{label}</span>}
         </span>

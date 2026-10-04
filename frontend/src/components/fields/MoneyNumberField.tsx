@@ -35,10 +35,6 @@ export const MoneyNumberField: React.FC<MoneyNumberFieldProps> = ({
   max,
   step,
   disabled,
-  readOnly,
-  required,
-  autoFocus,
-  onBlur,
   testId,
   invalid,
   ...baseProps
@@ -62,9 +58,6 @@ export const MoneyNumberField: React.FC<MoneyNumberFieldProps> = ({
           value={draftValue}
           placeholder={placeholder}
           disabled={disabled}
-          readOnly={readOnly}
-          required={required}
-          autoFocus={autoFocus}
           aria-invalid={invalid || undefined}
           aria-describedby={getDescribedBy(descriptionId, errorId)}
           data-test-id={testId}
@@ -77,7 +70,6 @@ export const MoneyNumberField: React.FC<MoneyNumberFieldProps> = ({
             setDraftValue(
               parsedValue === undefined ? formatMoneyValue(value) : formatMoneyValue(parsedValue),
             );
-            onBlur?.();
           }}
           onChange={(event) => {
             const nextDraft = event.currentTarget.value;

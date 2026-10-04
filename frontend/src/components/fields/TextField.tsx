@@ -19,6 +19,8 @@ export type TextFieldProps = FieldBaseProps & {
   multiline?: boolean;
   rows?: number;
   ariaLabel?: string;
+  required?: boolean;
+  autoFocus?: boolean;
 };
 
 export const TextField: React.FC<TextFieldProps> = ({
@@ -34,11 +36,9 @@ export const TextField: React.FC<TextFieldProps> = ({
   multiline = false,
   rows,
   ariaLabel,
-  disabled,
-  readOnly,
   required,
   autoFocus,
-  onBlur,
+  disabled,
   testId,
   invalid,
   ...baseProps
@@ -51,14 +51,12 @@ export const TextField: React.FC<TextFieldProps> = ({
         placeholder,
         autoComplete,
         disabled,
-        readOnly,
         required,
         autoFocus,
         'aria-label': ariaLabel,
         'aria-invalid': invalid || undefined,
         'aria-describedby': getDescribedBy(descriptionId, errorId),
         'data-test-id': testId,
-        onBlur,
       };
 
       return multiline ? (

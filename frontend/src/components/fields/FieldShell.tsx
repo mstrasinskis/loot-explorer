@@ -8,15 +8,13 @@ export type FieldShellProps = FieldBaseProps & {
 };
 
 export const FieldShell: React.FC<FieldShellProps> = ({
-  id,
   label,
   description,
   invalid = false,
   errorMessage,
   children,
 }) => {
-  const generatedId = React.useId();
-  const fieldId = id ?? generatedId;
+  const fieldId = React.useId();
   const descriptionId = description ? `${fieldId}-description` : undefined;
   const errorId = invalid && errorMessage ? `${fieldId}-error` : undefined;
 
