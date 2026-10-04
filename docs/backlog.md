@@ -178,10 +178,9 @@ Each entry is one mechanism in several places, or a mixed convention, found by a
 ### Smaller repeats on the backend
 
 - **Why:**
-  - The three commands in `backend/app/seed.py`, `backend/app/search/backfill.py` and `backend/app/knowledge/ingest.py` share one skeleton of `main()`, two near-identical counters and one pair of `except` clauses.
   - `ItemInput` in `backend/app/catalog/schemas.py` is an empty subclass. `ToolCall` and `Source` are built field by field in `backend/app/assistant/router.py`, while the catalog uses `model_validate(from_attributes=True)`.
   - `backend/app/main.py` imports the model call's timeout from `app.assistant.agent` to build the chat model. The constant belongs next to the model.
-- **Where to start:** one skeleton for the commands, and the two schema shortcuts.
+- **Where to start:** the two schema shortcuts.
 
 ### Comments that tell the history
 

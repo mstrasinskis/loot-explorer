@@ -15,13 +15,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-import httpx
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.config import Settings
-from app.db import create_engine
+from app.commands import RequestCounts, open_command, report_failure
 from app.errors import ApiError, ErrorCode
 from app.knowledge.chunking import (
     CHUNK_SETTING,
@@ -51,20 +49,13 @@ def chunk_id(chunk: Chunk, model: str) -> uuid.UUID:
 
 
 @dataclass
-class IngestCounts:
+class IngestCounts(RequestCounts):
     """What an ingestion did, for its summary."""
 
     documents: int = 0
     chunks: int = 0
     added: int = 0
     deleted: int = 0
-    requests: int = 0
-    tokens: int = 0
-    cost_cents: float = 0.0
-
-    def add_usage(self, usage: Usage) -> None:
-        self.tokens += usage.total_tokens
-        self.cost_cents += usage.cost_cents
 
 
 def summary(counts: IngestCounts) -> str:
@@ -74,9 +65,7 @@ def summary(counts: IngestCounts) -> str:
             f"Chunks: {counts.chunks}",
             f"Added: {counts.added}",
             f"Deleted: {counts.deleted}",
-            f"Requests: {counts.requests}",
-            f"Tokens: {counts.tokens}",
-            f"Cost: {counts.cost_cents:.6f} cents",
+            *counts.summary_lines(),
         ]
     )
 
@@ -145,16 +134,8 @@ async def run(
     except LibraryError as error:
         print(f"Nothing was ingested: {error}", file=sys.stderr)
         status = 1
-    except ApiError as error:
-        print(f"Embedding failed, so the ingestion stopped: {error.message}", file=sys.stderr)
-        status = 1
-    except SQLAlchemyError as error:
-        # Only the type, as in the backfill
-        print(
-            f"The database failed, so the ingestion stopped: {type(error).__name__}",
-            file=sys.stderr,
-        )
-        status = 1
+    except (ApiError, SQLAlchemyError) as error:
+        status = report_failure(error, "ingestion")
     print(summary(counts))
     return status
 
@@ -166,13 +147,8 @@ async def main() -> int:
         "Embedding the new chunks spends OpenRouter credits.",
     )
     parser.parse_args()
-    settings = Settings()
-    engine = create_engine(settings)
-    try:
-        async with httpx.AsyncClient() as http_client:
-            return await run(engine, OpenRouterEmbeddings(http_client, settings))
-    finally:
-        await engine.dispose()
+    async with open_command() as command:
+        return await run(command.engine, command.embeddings)
 
 
 if __name__ == "__main__":

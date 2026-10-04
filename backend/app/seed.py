@@ -10,15 +10,14 @@ import json
 import sys
 import uuid
 
-import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts.service import create_account
 from app.catalog.photos import PhotoStore, build_photo_store
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item, save_photo
-from app.config import BACKEND_DIR, Settings
-from app.db import create_engine
+from app.commands import open_command
+from app.config import BACKEND_DIR
 from app.errors import ApiError
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.search.index import EmbedCounts, embed_account
@@ -58,19 +57,9 @@ async def load_seed(
 
 
 async def main() -> None:
-    settings = Settings()
-    engine = create_engine(settings)
-    try:
-        # As the app's sessions, because the service functions read objects after a commit.
-        async with (
-            AsyncSession(engine, expire_on_commit=False) as session,
-            httpx.AsyncClient() as http_client,
-        ):
-            embeddings = OpenRouterEmbeddings(http_client, settings)
-            photos = build_photo_store(settings, http_client)
-            token = await load_seed(session, photos, embeddings)
-    finally:
-        await engine.dispose()
+    async with open_command() as command, command.session() as session:
+        photos = build_photo_store(command.settings, command.http_client)
+        token = await load_seed(session, photos, command.embeddings)
     print("Created an account with the seed catalog. Its token:", file=sys.stderr)
     print(token)
 

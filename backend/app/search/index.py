@@ -16,6 +16,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.commands import RequestCounts
 from app.db import SessionFactory
 from app.errors import ApiError, ErrorCode
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST, OpenRouterEmbeddings
@@ -38,7 +39,7 @@ TEMPLATE_COLUMNS = (
 
 
 @dataclass
-class EmbedCounts:
+class EmbedCounts(RequestCounts):
     """What embedding accounts did, for the backfill's summary."""
 
     accounts: int = 0
@@ -47,13 +48,6 @@ class EmbedCounts:
     # Items that changed or went away during their request. Their next save or backfill embeds
     # them.
     changed: int = 0
-    requests: int = 0
-    tokens: int = 0
-    cost_cents: float = 0.0
-
-    def add_usage(self, usage: Usage) -> None:
-        self.tokens += usage.total_tokens
-        self.cost_cents += usage.cost_cents
 
 
 async def delete_stale_entry(session: AsyncSession, item: Item, model: str) -> str | None:

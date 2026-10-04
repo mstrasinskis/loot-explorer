@@ -9,13 +9,11 @@ import argparse
 import asyncio
 import sys
 
-import httpx
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import Settings
-from app.db import create_engine
+from app.commands import open_command, report_failure
 from app.errors import ApiError
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.models import Account
@@ -29,9 +27,7 @@ def summary(counts: EmbedCounts) -> str:
             f"Items: {counts.items}",
             f"Embedded: {counts.embedded}",
             f"Changed during their request, left for their next save or run: {counts.changed}",
-            f"Requests: {counts.requests}",
-            f"Tokens: {counts.tokens}",
-            f"Cost: {counts.cost_cents:.6f} cents",
+            *counts.summary_lines(),
         ]
     )
 
@@ -49,15 +45,8 @@ async def backfill(
         account_ids = (await session.scalars(select(Account.id).order_by(Account.id))).all()
         for account_id in account_ids:
             await embed_account(session, embeddings, account_id, counts, everything=everything)
-    except ApiError as error:
-        print(f"Embedding failed, so the backfill stopped: {error.message}", file=sys.stderr)
-        status = 1
-    except SQLAlchemyError as error:
-        # Only the type, because a database error's message can hold an account ID.
-        print(
-            f"The database failed, so the backfill stopped: {type(error).__name__}", file=sys.stderr
-        )
-        status = 1
+    except (ApiError, SQLAlchemyError) as error:
+        status = report_failure(error, "backfill")
     print(summary(counts))
     return status
 
@@ -75,17 +64,8 @@ async def main() -> int:
         help="re-embed every item, current entries included",
     )
     args = parser.parse_args()
-    settings = Settings()
-    engine = create_engine(settings)
-    try:
-        async with (
-            AsyncSession(engine, expire_on_commit=False) as session,
-            httpx.AsyncClient() as http_client,
-        ):
-            embeddings = OpenRouterEmbeddings(http_client, settings)
-            return await backfill(session, embeddings, everything=args.everything)
-    finally:
-        await engine.dispose()
+    async with open_command() as command, command.session() as session:
+        return await backfill(session, command.embeddings, everything=args.everything)
 
 
 if __name__ == "__main__":
