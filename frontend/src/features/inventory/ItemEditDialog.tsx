@@ -121,8 +121,7 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
               annualUpkeep={draft.annualUpkeep}
               onPurchasePrice={(purchasePrice) => update({ purchasePrice })}
               onAnnualUpkeep={(annualUpkeep) => update({ annualUpkeep })}
-              priceTestId="item-edit-price-input"
-              upkeepTestId="item-edit-annual-upkeep-input"
+              testIdPrefix="item-edit-price"
             />
             <PurchaseDateField
               value={draft.purchaseDate}

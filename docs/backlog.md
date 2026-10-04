@@ -170,11 +170,6 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 Each entry is one mechanism in several places, or a mixed convention, found by a review of the code. None changes what the app does.
 
-### Repeated markup in the inventory
-
-- **Why:** `ChipSize` with a `sizeClass` table in six chips of `frontend/src/features/inventory/`; `PageBlock` in `frontend/src/features/inventory/ItemDetail.tsx` and `frontend/src/features/settings/Settings.tsx`; `ContentSection` in `ItemDetail` and `frontend/src/features/capture/preview/NewItemCard.tsx`, and `Section` in `ItemEditDialog.tsx`; the segmented control with the same classes in `PriceModeControl.tsx` and `PurchaseDateModeSwitch.tsx`; the slider with three labels in `DaysBetweenUsesField.tsx` and `PurchaseDateField.tsx`.
-- **Where to start:** one `ItemChip`, one page block, one section, one segmented control, one labeled slider.
-
 ### Three forms of one price
 
 - **Why:** `ItemDraft` in `frontend/src/features/inventory/itemDraft.ts` keeps the prices as strings. `PriceModeControl.tsx` parses them into numbers for `MoneyNumberField`, which keeps a string draft of its own and emits a number, which becomes a string again.

@@ -1,6 +1,6 @@
 import React from 'react';
-import { cn } from '@/lib/utils';
 import { MoneyNumberField } from '../../components/fields/MoneyNumberField';
+import { SegmentedControl, type SegmentedOption } from '../../components/fields/SegmentedControl';
 import MoneyIcon from '../../components/MoneyIcon';
 
 type PriceMode = 'price' | 'upkeep';
@@ -8,7 +8,7 @@ type PriceMode = 'price' | 'upkeep';
 const deriveInitialPriceMode = (annualUpkeep: string): PriceMode =>
   (parseFloat(annualUpkeep) || 0) > 0 ? 'upkeep' : 'price';
 
-const MODES: { value: PriceMode; label: string }[] = [
+const MODES: SegmentedOption<PriceMode>[] = [
   { value: 'price', label: 'Price' },
   { value: 'upkeep', label: 'Upkeep' },
 ];
@@ -26,8 +26,8 @@ type PriceModeControlProps = {
   annualUpkeep: string;
   onPurchasePrice: (value: string) => void;
   onAnnualUpkeep: (value: string) => void;
-  priceTestId?: string;
-  upkeepTestId?: string;
+  /** The price input gets `${testIdPrefix}-input` and the upkeep input `${testIdPrefix}-upkeep-input`. */
+  testIdPrefix: string;
 };
 
 const PriceModeControl: React.FC<PriceModeControlProps> = ({
@@ -35,8 +35,7 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
   annualUpkeep,
   onPurchasePrice,
   onAnnualUpkeep,
-  priceTestId,
-  upkeepTestId,
+  testIdPrefix,
 }) => {
   const [mode, setMode] = React.useState<PriceMode>(() => deriveInitialPriceMode(annualUpkeep));
 
@@ -50,23 +49,12 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
   return (
     <div className="space-y-2">
       <span className="block text-sm font-medium text-slate-700 dark:text-slate-300">Price</span>
-      <div className="flex overflow-hidden rounded-lg border border-input">
-        {MODES.map(({ value, label }) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => handleModeChange(value)}
-            className={cn(
-              'flex flex-1 items-center justify-center py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors',
-              mode === value
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-background text-muted-foreground hover:bg-muted',
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        value={mode}
+        onChange={handleModeChange}
+        options={MODES}
+        testIdPrefix={testIdPrefix}
+      />
 
       <MoneyNumberField
         label={<MoneyIcon />}
@@ -74,7 +62,7 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
         min={0}
         value={getNullableNumber(purchasePrice)}
         onChange={(v) => onPurchasePrice(getNumberInputValue(v))}
-        testId={priceTestId}
+        testId={`${testIdPrefix}-input`}
       />
 
       {mode === 'upkeep' && (
@@ -88,7 +76,7 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
           min={0}
           value={getNullableNumber(annualUpkeep)}
           onChange={(v) => onAnnualUpkeep(getNumberInputValue(v))}
-          testId={upkeepTestId}
+          testId={`${testIdPrefix}-upkeep-input`}
         />
       )}
     </div>

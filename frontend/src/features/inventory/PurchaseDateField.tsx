@@ -1,5 +1,6 @@
 import React from 'react';
-import PurchaseDateModeSwitch from './PurchaseDateModeSwitch';
+import { OptionSlider } from '../../components/fields/OptionSlider';
+import { SegmentedControl, type SegmentedOption } from '../../components/fields/SegmentedControl';
 import {
   DEFAULT_OWNED_FOR_PRESET,
   OWNED_FOR_PRESET_DEFINITIONS,
@@ -13,8 +14,15 @@ import {
   parseDateInputValue,
   toDateInputValue,
 } from '../../utils/dateInputUtils';
-import { SliderField } from '../../components/fields/SliderField';
 import { TextField } from '../../components/fields/TextField';
+
+const MODES: SegmentedOption<PurchaseDateMode>[] = [
+  { value: 'unknown', label: 'Unknown' },
+  { value: 'owned-for', label: 'Approximate' },
+  { value: 'date', label: 'Purchase Date' },
+];
+
+const OWNED_FOR_LABELS = OWNED_FOR_PRESET_DEFINITIONS.map((preset) => preset.buttonLabel);
 
 type PurchaseDateFieldProps = {
   // The date input's value, empty while the date is unknown
@@ -69,48 +77,22 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({ value, onChange, 
   return (
     <div className="flex flex-col gap-2">
       <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Owned since</span>
-      <PurchaseDateModeSwitch
+      <SegmentedControl
         value={mode}
         onChange={handleModeChange}
+        options={MODES}
         testIdPrefix={testIdPrefix}
       />
 
       {mode === 'unknown' ? null : mode === 'owned-for' ? (
-        <>
-          <p
-            data-test-id={`${testIdPrefix}-owned-for-label`}
-            className="text-sm font-medium text-slate-700 dark:text-slate-100"
-          >
-            {selectedFriendlyLabel}
-          </p>
-          <div>
-            <SliderField
-              min={0}
-              max={OWNED_FOR_PRESET_DEFINITIONS.length - 1}
-              step={1}
-              value={selectedOwnedForPresetIndex < 0 ? 0 : selectedOwnedForPresetIndex}
-              ariaLabel="Owned for presets"
-              testId={`${testIdPrefix}-owned-for-slider`}
-              onChange={updateOwnedForPreset}
-            />
-            <div
-              className="mt-2 flex justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400"
-              aria-hidden="true"
-            >
-              <span>{OWNED_FOR_PRESET_DEFINITIONS[0]?.buttonLabel}</span>
-              <span>
-                {
-                  OWNED_FOR_PRESET_DEFINITIONS[
-                    Math.floor((OWNED_FOR_PRESET_DEFINITIONS.length - 1) / 2)
-                  ]?.buttonLabel
-                }
-              </span>
-              <span>
-                {OWNED_FOR_PRESET_DEFINITIONS[OWNED_FOR_PRESET_DEFINITIONS.length - 1]?.buttonLabel}
-              </span>
-            </div>
-          </div>
-        </>
+        <OptionSlider
+          options={OWNED_FOR_LABELS}
+          index={selectedOwnedForPresetIndex < 0 ? 0 : selectedOwnedForPresetIndex}
+          onChange={updateOwnedForPreset}
+          label={selectedFriendlyLabel}
+          ariaLabel="Owned for presets"
+          testIdPrefix={`${testIdPrefix}-owned-for`}
+        />
       ) : (
         <TextField
           type="date"
