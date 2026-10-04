@@ -170,11 +170,6 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 Each entry is one mechanism in several places, or a mixed convention, found by a review of the code. None changes what the app does.
 
-### Three forms of one price
-
-- **Why:** `ItemDraft` in `frontend/src/features/inventory/itemDraft.ts` keeps the prices as strings. `PriceModeControl.tsx` parses them into numbers for `MoneyNumberField`, which keeps a string draft of its own and emits a number, which becomes a string again.
-- **Where to start:** either the draft keeps `number | null` for the prices, or the prices are entered with `TextField type="number"`, as the dimensions are.
-
 ### The save from the capture review
 
 - **Why:** `saveAll()` in `frontend/src/features/capture/CapturePreview.tsx` builds each `Item` field by field, and `buildPendingItems()` in `frontend/src/features/capture/preview/capturePreviewUtils.ts` lists the fields again after a spread. `creationTime` and `lastEditedTime` are made up on the client, and `toItemInput()` never sends them.

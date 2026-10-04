@@ -110,7 +110,7 @@ For anything not listed here, read the code rather than old notes.
 - shadcn/ui is the base for UI primitives. **Never edit `src/components/ui/`.** Wrap components instead.
 - **Reusable field components** are controlled and value-based: `value` plus `onChange(value)`.
   - Their public props never expose DOM event or element types. Refs and events stay internal.
-  - Parsing and formatting of typed inputs, such as money, stay separate from the typed value contract.
+  - Parsing and formatting of typed inputs stay outside the fields: a number is typed as text into `TextField type="number"`, and `itemDraft.ts` or the settings turn the text into the number.
   - `FieldBaseProps` in `src/components/fields/types.ts` holds what every field takes, and nothing that no caller passes. A prop one field needs, such as the text field's `autoFocus`, is that field's own.
 - Fields may receive `invalid` and `errorMessage` for presentation only. The editor decides what is valid, and `itemDraft.ts` turns its draft into values that the API accepts.
 - Give every new user-visible interactive element a stable kebab-case `data-test-id`.

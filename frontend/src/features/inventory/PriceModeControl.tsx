@@ -1,27 +1,17 @@
 import React from 'react';
-import { MoneyNumberField } from '../../components/fields/MoneyNumberField';
 import { SegmentedControl, type SegmentedOption } from '../../components/fields/SegmentedControl';
+import { TextField } from '../../components/fields/TextField';
 import MoneyIcon from '../../components/MoneyIcon';
 
 type PriceMode = 'price' | 'upkeep';
-
-const deriveInitialPriceMode = (annualUpkeep: string): PriceMode =>
-  (parseFloat(annualUpkeep) || 0) > 0 ? 'upkeep' : 'price';
 
 const MODES: SegmentedOption<PriceMode>[] = [
   { value: 'price', label: 'Price' },
   { value: 'upkeep', label: 'Upkeep' },
 ];
 
-const getNullableNumber = (value: string): number | null => {
-  if (value.trim() === '') return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-};
-
-const getNumberInputValue = (value: number | null): string => (value === null ? '' : String(value));
-
 type PriceModeControlProps = {
+  /** The inputs' text, as the draft keeps it. */
   purchasePrice: string;
   annualUpkeep: string;
   onPurchasePrice: (value: string) => void;
@@ -30,6 +20,8 @@ type PriceModeControlProps = {
   testIdPrefix: string;
 };
 
+// The mode is the control's own state, because the item stores only the upkeep. An item with
+// one opens in upkeep mode.
 const PriceModeControl: React.FC<PriceModeControlProps> = ({
   purchasePrice,
   annualUpkeep,
@@ -37,13 +29,13 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
   onAnnualUpkeep,
   testIdPrefix,
 }) => {
-  const [mode, setMode] = React.useState<PriceMode>(() => deriveInitialPriceMode(annualUpkeep));
+  const [mode, setMode] = React.useState<PriceMode>(() =>
+    Number(annualUpkeep) > 0 ? 'upkeep' : 'price',
+  );
 
   const handleModeChange = (next: PriceMode) => {
     setMode(next);
-    if (next === 'price') {
-      onAnnualUpkeep('0');
-    }
+    if (next === 'price') onAnnualUpkeep('');
   };
 
   return (
@@ -56,26 +48,28 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
         testIdPrefix={testIdPrefix}
       />
 
-      <MoneyNumberField
+      <TextField
         label={<MoneyIcon />}
-        step={0.01}
+        type="number"
         min={0}
-        value={getNullableNumber(purchasePrice)}
-        onChange={(v) => onPurchasePrice(getNumberInputValue(v))}
+        step="0.01"
+        value={purchasePrice}
+        onChange={onPurchasePrice}
         testId={`${testIdPrefix}-input`}
       />
 
       {mode === 'upkeep' && (
-        <MoneyNumberField
+        <TextField
           label={
             <span className="inline-flex items-center gap-1">
               Annual Upkeep <MoneyIcon />
             </span>
           }
-          step={1}
+          type="number"
           min={0}
-          value={getNullableNumber(annualUpkeep)}
-          onChange={(v) => onAnnualUpkeep(getNumberInputValue(v))}
+          step="1"
+          value={annualUpkeep}
+          onChange={onAnnualUpkeep}
           testId={`${testIdPrefix}-upkeep-input`}
         />
       )}

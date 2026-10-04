@@ -1,6 +1,6 @@
-import type React from 'react';
+import React from 'react';
 import { useUserStore } from '../../store';
-import { MoneyNumberField } from '../../components/fields/MoneyNumberField';
+import { TextField } from '../../components/fields/TextField';
 import MoneyIcon from '../../components/MoneyIcon';
 
 const RATE_LABEL = (
@@ -11,15 +11,23 @@ const RATE_LABEL = (
 
 const SettingsConfigSection: React.FC = () => {
   const { moneyConversionRate, setMoneyConversionRate } = useUserStore();
+  // The input keeps its text while the rate is typed: "0." is not a rate yet, and an empty
+  // input leaves the stored rate as it was.
+  const [draft, setDraft] = React.useState(() => String(moneyConversionRate));
 
   return (
     <div data-test-id="settings-form">
-      <MoneyNumberField
+      <TextField
         label={RATE_LABEL}
-        value={moneyConversionRate}
-        onChange={(v) => setMoneyConversionRate(v ?? 1)}
-        min={0.0001}
-        step={0.01}
+        type="number"
+        min={0}
+        step="0.01"
+        value={draft}
+        onChange={(next) => {
+          setDraft(next);
+          const rate = Number(next);
+          if (rate > 0) setMoneyConversionRate(rate);
+        }}
         testId="settings-money-conversion-rate"
       />
     </div>
