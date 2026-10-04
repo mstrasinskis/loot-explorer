@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Slider } from '../../components/ui/slider';
-import { DAYS_BETWEEN_USES_OPTIONS, type DaysBetweenUses } from '../../daysBetweenUses';
+import { DAYS_BETWEEN_USES_OPTIONS, type DaysBetweenUses } from '../../item/daysBetweenUses';
 
 const MAX_IDX = DAYS_BETWEEN_USES_OPTIONS.length - 1;
 const MID_IDX = Math.floor(MAX_IDX / 2);

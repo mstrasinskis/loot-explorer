@@ -1,6 +1,6 @@
 import React from 'react';
 import { PencilIcon, PhotoIcon, TrashIcon } from '@heroicons/react/24/outline';
-import { getDaysBetweenUsesLabel } from '../../daysBetweenUses';
+import { getDaysBetweenUsesLabel } from '../../item/daysBetweenUses';
 import { calculateCostPerUse } from '../../utils/itemCostUtils';
 import { formatItemAge } from '../../utils/itemAgeUtils';
 import ItemCategoryChip from './ItemCategoryChip';
@@ -9,11 +9,11 @@ import ItemMaterialChip from './ItemMaterialChip';
 import ItemDimensionsChip from './ItemDimensionsChip';
 import ItemWeightChip from './ItemWeightChip';
 import {
-  useDeleteItemWithPhoto,
+  useDeleteItem,
   useItemById,
   useItemPhoto,
   useSaveItemWithPhoto,
-} from '../../itemQueries';
+} from '../../item/itemQueries';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { MoneyAmount } from '../../components/MoneyIcon';
 import { useUserStore } from '../../store';
@@ -78,7 +78,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   const item = itemQuery.data;
   const itemPhoto = photoQuery.data;
   const { mutateAsync: saveItem } = useSaveItemWithPhoto();
-  const { mutateAsync: deleteItem } = useDeleteItemWithPhoto();
+  const { mutateAsync: deleteItem } = useDeleteItem();
   const rate = useUserStore((s) => s.moneyConversionRate);
 
   const { dialogNode, showAlert, showConfirm } = useAppDialog();

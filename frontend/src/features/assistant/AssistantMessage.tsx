@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Link } from 'react-router-dom';
-import type { Item } from '../../itemTypes';
+import type { Item } from '../../item/itemTypes';
 import { itemLocationState, routes } from '../../routes';
 import { ItemAvatar } from '../inventory';
 import type { AssistantResponse, ToolCall } from './assistantApi';

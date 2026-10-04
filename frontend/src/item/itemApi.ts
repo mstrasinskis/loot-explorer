@@ -1,14 +1,16 @@
-import { apiRequest, apiRequestBlob } from './api/client';
-import { ApiRequestError } from './api/errors';
-import type { components } from './api/schema.gen';
+import { apiRequest, apiRequestBlob } from '../api/client';
+import { ApiRequestError } from '../api/errors';
+import type { components } from '../api/schema.gen';
+import { dataUrlToBlob, fileToDataUrl } from '../utils/imageUtils';
 import type { Item } from './itemTypes';
-import { dataUrlToBlob, fileToDataUrl } from './utils/imageUtils';
 
 const normalizePhoto = (photo: string): string => photo.trim();
 
 type ApiItem = components['schemas']['Item'];
 type ApiItemInput = components['schemas']['ItemInput'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
+export type UnsavedItem = components['schemas']['UnsavedItem'];
+type DuplicatesResponse = components['schemas']['DuplicatesResponse'];
 
 // The API validates every item it stores, so the app takes its fields as they are. It sends null
 // where `Item` leaves the thumbnail out.
@@ -98,6 +100,15 @@ export const saveItemWithPhoto = async (
 };
 
 /** Delete the item with its photo. The server empties the `storedIn` of the items it held. */
-export const deleteItemWithPhoto = async (itemId: string): Promise<void> => {
+export const deleteItem = async (itemId: string): Promise<void> => {
   await apiRequest<void>(itemPath(itemId), { method: 'DELETE' });
+};
+
+/** The IDs of the stored items that each unsaved item may duplicate, best first, by its key. */
+export const findDuplicates = async (items: UnsavedItem[]): Promise<Map<string, string[]>> => {
+  const { results } = await apiRequest<DuplicatesResponse>('/api/items/duplicates', {
+    method: 'POST',
+    json: { items },
+  });
+  return new Map(results.map(({ key, candidates }) => [key, candidates]));
 };

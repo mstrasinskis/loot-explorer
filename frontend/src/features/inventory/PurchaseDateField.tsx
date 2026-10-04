@@ -7,7 +7,7 @@ import {
   getOwnedForPresetFriendlyLabel,
   getPurchaseDateTimestampForOwnedForPreset,
   type PurchaseDateMode,
-} from '../../itemPurchaseDate';
+} from '../../item/itemPurchaseDate';
 import {
   getTodayDateInputValue,
   parseDateInputValue,

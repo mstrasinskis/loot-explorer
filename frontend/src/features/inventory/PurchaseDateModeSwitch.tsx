@@ -1,6 +1,6 @@
 import type React from 'react';
 import { cn } from '@/lib/utils';
-import type { PurchaseDateMode } from '../../itemPurchaseDate';
+import type { PurchaseDateMode } from '../../item/itemPurchaseDate';
 
 const MODES: { value: PurchaseDateMode; label: string }[] = [
   { value: 'unknown', label: 'Unknown' },

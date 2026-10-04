@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select';
-import { ITEM_MATERIALS, type ItemMaterial } from '../../itemMaterial';
+import { ITEM_MATERIALS, type ItemMaterial } from '../../item/itemMaterial';
 import ItemMaterialIcon from './ItemMaterialIcon';
 
 type ItemMaterialSelectFieldProps = FieldBaseProps & {

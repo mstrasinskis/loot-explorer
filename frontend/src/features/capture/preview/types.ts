@@ -1,4 +1,4 @@
-import type { Item } from '../../../itemTypes';
+import type { Item } from '../../../item/itemTypes';
 import type { DetectedItem } from '../recognitionApi';
 
 /** A recognized item under review: its fields, its box in the photo, and its cropped photo. */

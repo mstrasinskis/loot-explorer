@@ -4,7 +4,7 @@ import {
   normalizeItemColor,
   toColorTestIdPart,
   type ItemColor,
-} from '../../itemColor';
+} from '../../item/itemColor';
 import ColorSwatch from './ColorSwatch';
 import { ColorSelectField } from '../../components/fields/ColorSelectField';
 

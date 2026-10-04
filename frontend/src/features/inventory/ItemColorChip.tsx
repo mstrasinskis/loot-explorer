@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Badge } from '../../components/ui/badge';
-import { getItemColorSwatchDisplayStyle, normalizeItemColor } from '../../itemColor';
+import { getItemColorSwatchDisplayStyle, normalizeItemColor } from '../../item/itemColor';
 
 type ChipSize = 'default' | 'lg' | 'xl';
 

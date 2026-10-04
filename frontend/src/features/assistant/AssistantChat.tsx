@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import LoadError from '../../components/app/LoadError';
 import { Button } from '../../components/ui/button';
 import { Textarea } from '../../components/ui/textarea';
-import { useAllItems } from '../../itemQueries';
-import type { Item } from '../../itemTypes';
+import { useAllItems } from '../../item/itemQueries';
+import type { Item } from '../../item/itemTypes';
 import { type ChatMessage, MAX_MESSAGE_LENGTH, sendMessages } from './assistantApi';
 import AssistantMessage, { type Turn } from './AssistantMessage';
 

@@ -6,15 +6,16 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { findDuplicates, type UnsavedItem } from './api/searchApi';
-import type { Item } from './itemTypes';
 import {
-  deleteItemWithPhoto,
+  deleteItem,
+  findDuplicates,
   getAllItems,
   getItemById,
   getItemPhoto,
   saveItemWithPhoto,
-} from './itemStore';
+  type UnsavedItem,
+} from './itemApi';
+import type { Item } from './itemTypes';
 
 // The prefix of every item query key. Every catalog write invalidates it.
 export const ITEM_QUERY_KEY = ['items'] as const;
@@ -98,5 +99,4 @@ export const useSaveItemWithPhoto = () => {
 // The deleted item's page is still open when the delete succeeds, and a refetch of its query would
 // get 404. Its queries stay in the cache until they are garbage collected: removed while the page
 // still observes them, they can make it fetch again.
-export const useDeleteItemWithPhoto = () =>
-  useItemMutation(deleteItemWithPhoto, itemQueryKeys.byId);
+export const useDeleteItem = () => useItemMutation(deleteItem, itemQueryKeys.byId);

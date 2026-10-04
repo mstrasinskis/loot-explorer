@@ -1,5 +1,5 @@
-import { DEFAULT_DAYS_BETWEEN_USES, normalizeDaysBetweenUses } from '../daysBetweenUses';
-import { UNKNOWN_PURCHASE_DATE_VALUE } from '../itemPurchaseDate';
+import { DEFAULT_DAYS_BETWEEN_USES, normalizeDaysBetweenUses } from '../item/daysBetweenUses';
+import { UNKNOWN_PURCHASE_DATE_VALUE } from '../item/itemPurchaseDate';
 
 const MILLISECONDS_IN_DAY = 24 * 60 * 60 * 1000;
 const AVERAGE_DAYS_IN_YEAR = 365.25;

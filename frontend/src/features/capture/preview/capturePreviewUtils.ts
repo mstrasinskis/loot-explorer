@@ -1,10 +1,10 @@
 import type React from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { DEFAULT_DAYS_BETWEEN_USES } from '../../../daysBetweenUses';
-import type { UnsavedItem } from '../../../api/searchApi';
-import type { Item } from '../../../itemTypes';
-import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../../itemPurchaseDate';
-import { getItemColorSwatchStyle, normalizeItemColor } from '../../../itemColor';
+import { DEFAULT_DAYS_BETWEEN_USES } from '../../../item/daysBetweenUses';
+import type { UnsavedItem } from '../../../item/itemApi';
+import type { Item } from '../../../item/itemTypes';
+import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../../item/itemPurchaseDate';
+import { getItemColorSwatchStyle, normalizeItemColor } from '../../../item/itemColor';
 import { cropImage, resizeImage } from '../../../utils/imageUtils';
 import type { DetectedItem } from '../recognitionApi';
 import type { PendingItem } from './types';

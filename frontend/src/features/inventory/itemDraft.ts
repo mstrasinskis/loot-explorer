@@ -1,10 +1,10 @@
-import { type DaysBetweenUses, normalizeDaysBetweenUses } from '../../daysBetweenUses';
-import type { ItemCategory } from '../../itemCategory';
-import { type ItemColor, normalizeItemColor } from '../../itemColor';
-import { isItemMaterial, type ItemMaterial } from '../../itemMaterial';
-import { hasDimensions, UNKNOWN_DIMENSIONS } from '../../itemDimensions';
-import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../itemPurchaseDate';
-import type { Item } from '../../itemTypes';
+import { type DaysBetweenUses, normalizeDaysBetweenUses } from '../../item/daysBetweenUses';
+import type { ItemCategory } from '../../item/itemCategory';
+import { type ItemColor, normalizeItemColor } from '../../item/itemColor';
+import { isItemMaterial, type ItemMaterial } from '../../item/itemMaterial';
+import { hasDimensions, UNKNOWN_DIMENSIONS } from '../../item/itemDimensions';
+import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../item/itemPurchaseDate';
+import type { Item } from '../../item/itemTypes';
 import { parseDateInputValue, toDateInputValue } from '../../utils/dateInputUtils';
 import { normalizeAnnualUpkeep } from '../../utils/itemCostUtils';
 

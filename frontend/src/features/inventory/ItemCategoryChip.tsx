@@ -27,7 +27,7 @@ import {
   getItemCategoryDetails,
   type ItemCategory,
   type ItemCategoryIconName,
-} from '../../itemCategory';
+} from '../../item/itemCategory';
 
 type ChipSize = 'default' | 'lg' | 'xl';
 

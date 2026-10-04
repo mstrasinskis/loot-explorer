@@ -1,5 +1,5 @@
 import type React from 'react';
-import type { Item } from '../../itemTypes';
+import type { Item } from '../../item/itemTypes';
 import { Avatar, AvatarFallback, AvatarImage } from '../../components/ui/avatar';
 
 type ItemAvatarProps = {

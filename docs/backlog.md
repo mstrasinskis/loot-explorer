@@ -172,22 +172,12 @@ Each entry is one mechanism in several places, or a mixed convention, found by a
 
 ### The frontend's own lists of color and material
 
-- **Why:** the contract lists the colors and the materials, so `Item.color` and `Item.material` in `frontend/src/api/schema.gen.ts` are unions, but `frontend/src/itemColor.ts` and `frontend/src/itemMaterial.ts` keep lists of their own, checked against the recognition's in `frontend/src/api/contractChecks.ts`, and `frontend/src/features/inventory/itemDraft.ts` still coerces an unknown color to `multicolor` and an unknown material to `mixed`, values the API no longer lets through.
+- **Why:** the contract lists the colors and the materials, so `Item.color` and `Item.material` in `frontend/src/api/schema.gen.ts` are unions, but `frontend/src/item/itemColor.ts` and `frontend/src/item/itemMaterial.ts` keep lists of their own, checked against the recognition's in `frontend/src/api/contractChecks.ts`, and `frontend/src/features/inventory/itemDraft.ts` still coerces an unknown color to `multicolor` and an unknown material to `mixed`, values the API no longer lets through.
 - **Where to start:** `ItemColor` and `ItemMaterial` from `schema.gen.ts`, `ITEM_COLORS` derived from the swatch table, and the normalizers, the coercions and `contractChecks.ts` gone.
-
-### Where the API calls live
-
-- **Why:** five conventions: `frontend/src/itemStore.ts` at the root, named from the time of the browser database, `frontend/src/api/searchApi.ts`, `frontend/src/features/account/accountApi.ts`, `frontend/src/features/assistant/assistantApi.ts`, the one `services/` folder in `frontend/src/features/capture/services/recognitionApi.ts`, and an inline request in `frontend/src/features/settings/SettingsAiStatsSection.tsx`. `deleteItemWithPhoto()` sends one `DELETE`, so its suffix says more than it does.
-- **Where to start:** one rule, such as `features/<feature>/<feature>Api.ts`, and the code map in `frontend/AGENTS.md`.
-
-### The item's domain files in `src/`
-
-- **Why:** eight files of the item's domain sit at the root of `frontend/src/`: `itemTypes.ts`, `itemCategory.ts`, `itemColor.ts`, `itemMaterial.ts`, `itemDimensions.ts`, `itemPurchaseDate.ts`, `daysBetweenUses.ts`, and `itemStorageLocation.ts` with one constant for one use, next to `constants.ts` with one `MAX_IMAGE_SIZE`, which `frontend/src/features/inventory/PhotoEditDialog.tsx` passes where it is already the default.
-- **Where to start:** a folder for the domain, such as `frontend/src/item/`, the constant where it is used, and the code map in `frontend/AGENTS.md`.
 
 ### Dead code in the frontend
 
-- **Why:** `ITEM_COLOR_HEX` in `frontend/src/itemColor.ts`, `CATEGORY_SELECT_OPTIONS` and the `description` of each category in `frontend/src/itemCategory.ts`, `getItemIndexBadgeStyle()` with its tables in `frontend/src/features/capture/preview/capturePreviewUtils.ts`, `lastScrollYRef` in `frontend/src/features/capture/CapturePreview.tsx`, the wrapper `fileToDataUrlInternal()` and the wrapped-array branch of `cropImage()` in `frontend/src/utils/imageUtils.ts`, though the backend guarantees a tuple of four. The barrel `frontend/src/features/inventory/index.ts` exports eleven names, two are imported, and `NewItemCard` goes around it. Biome finds unused imports, not unused exports.
+- **Why:** `ITEM_COLOR_HEX` in `frontend/src/item/itemColor.ts`, `CATEGORY_SELECT_OPTIONS` and the `description` of each category in `frontend/src/item/itemCategory.ts`, `getItemIndexBadgeStyle()` with its tables in `frontend/src/features/capture/preview/capturePreviewUtils.ts`, `lastScrollYRef` in `frontend/src/features/capture/CapturePreview.tsx`, the wrapper `fileToDataUrlInternal()` and the wrapped-array branch of `cropImage()` in `frontend/src/utils/imageUtils.ts`, though the backend guarantees a tuple of four. The barrel `frontend/src/features/inventory/index.ts` exports eleven names, two are imported, and `NewItemCard` goes around it. Biome finds unused imports, not unused exports.
 - **Where to start:** a run of `knip`, then delete.
 
 ### Form fields too general for their users

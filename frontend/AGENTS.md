@@ -30,7 +30,7 @@ The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci -
 - **App:** React 19, React Router 7, TypeScript 6 (strict), Vite 8, Biome 2
 - **State and data:**
   - Zustand 5 for persisted settings and the account token
-  - TanStack Query 5 for API reads and writes. The catalog goes through the hooks in `src/itemQueries.ts`.
+  - TanStack Query 5 for API reads and writes. The catalog goes through the hooks in `src/item/itemQueries.ts`.
   - No browser database and no service worker: the catalog lives on the backend, TanStack Query caches it in memory only, and the app needs the server.
 - **Forms:** controlled fields on `useState`. There is no form library and no schema library.
 - **UI:** shadcn/ui on Radix, Tailwind CSS 4, Lucide and Heroicons
@@ -54,20 +54,19 @@ The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci -
   - `inventory/`: `ItemDialog`, the item over the chat, with its arrows, its position such as "1 of 2", and its close button, around `ItemDetail`, the item's photo, fields and actions. `ItemEditDialog` is the one editor of an item's fields, which the item dialog and the capture cards open. `itemDraft.ts` turns an item into the editor's draft, and the draft back into the fields that the API accepts.
   - `settings/`: the sections of `/settings`. The Account section shows the token, signs out, and deletes the catalog with `DELETE /api/accounts/me` after a confirmation that names the item count. Both leave through `signOut()`.
 - `src/components/app/`: app shell, and `LoadError`, the failed-load message with a retry button. `src/components/fields/`: reusable form fields. `src/components/ui/`: shadcn primitives.
-- `src/itemTypes.ts`: the type `Item`.
-- `src/itemStore.ts`: every catalog read and write, through the item API.
-- `src/itemQueries.ts`: the TanStack Query hooks over `itemStore.ts` and `api/searchApi.ts`.
-  - Every item query key starts with `ITEM_QUERY_KEY`, and the mutation hooks invalidate it.
-    - A successful delete leaves out the deleted item's own queries. Its dialog is still open, and their refetch would get 404.
-  - The duplicate check is a billed model call, so it sets `staleTime: Infinity`. Only a catalog write or a retry asks again.
-  - The full photos have keys of their own, outside `ITEM_QUERY_KEY`, so that saving an item's fields does not download its photo again. The save hook updates that cache after an upload.
+- `src/item/`: the item, which every feature reads.
+  - `itemTypes.ts`: the type `Item`. `itemCategory.ts`, `itemColor.ts`, `itemMaterial.ts`, `itemDimensions.ts`, `itemPurchaseDate.ts` and `daysBetweenUses.ts`: the fields' constants and the helpers that the forms parse their inputs with.
+  - `itemApi.ts`: every request to the item API: the reads, `saveItemWithPhoto()`, `deleteItem()`, and `findDuplicates()`, for `POST /api/items/duplicates`.
+  - `itemQueries.ts`: the TanStack Query hooks over `itemApi.ts`.
+    - Every item query key starts with `ITEM_QUERY_KEY`, and the mutation hooks invalidate it.
+      - A successful delete leaves out the deleted item's own queries. Its dialog is still open, and their refetch would get 404.
+    - The duplicate check is a billed model call, so it sets `staleTime: Infinity`. Only a catalog write or a retry asks again.
+    - The full photos have keys of their own, outside `ITEM_QUERY_KEY`, so that saving an item's fields does not download its photo again. The save hook updates that cache after an upload.
 - `src/store.ts`: `useUserStore`, persisted as `user-storage` (v11): the token and the currency rate, and no more. It has no `partialize`, so all state is persisted, `accountToken` included.
-- `src/item*.ts`, `src/daysBetweenUses.ts`: domain types, constants and the helpers that the forms parse their inputs with.
 - `src/features/capture/recognitionApi.ts`: `analyzeImage()`, which sends `POST /api/recognize` through `apiRequest()` and gives a failure its text through `userMessage()`, with texts of its own for the codes about the photo. The backend records the usage of each billed request, and `useUsage()` in `src/features/settings/usageApi.ts` reads it from `GET /api/usage`.
 - `src/api/`: the backend API.
   - `client.ts`: `apiRequest()`, which adds `X-Requested-With` and the stored token to every request and returns the JSON body, and `apiRequestBlob()`, which returns the body as a blob, such as a photo. An error response throws `ApiRequestError`, and a missing response `ServerUnreachableError`, each logged there once, with the request ID. A 401 to the stored token calls `rejectAccountToken()`.
   - `errors.ts`: `ApiRequestError`, with the status and `code`, `ServerUnreachableError`, and `userMessage()`, which turns such an error into the text for the user: the feature's own text for the code, its fallback for the other codes, and `SERVER_UNREACHABLE_MESSAGE` for a missing response. It is pure, so `LoadError` calls it while rendering, and no feature tests the error classes itself. A module of its own, because `queryClient.ts` needs the errors and `client.ts` needs the query client, through `authState.ts`.
-  - `searchApi.ts`: `findDuplicates()`, for `POST /api/items/duplicates`.
   - `authState.ts`: every change of the stored token, from creating a catalog to signing out or deleting it. `useAuthState` holds, in memory only, whether the server rejected the token and the new catalog whose token the start screen still shows.
   - `queryClient.ts`: the app's `QueryClient`, at module level, so that code outside React can clear the cache. Queries retry network errors and 5xx responses, never 4xx.
   - `schema.gen.ts`: the types generated from `../backend/openapi.json`. Never edit it by hand. Biome skips it.
@@ -79,7 +78,7 @@ For anything not listed here, read the code rather than old notes.
 
 ## Data rules
 
-- **No direct API calls for the catalog from UI code.** Components read the catalog through the query hooks in `itemQueries.ts` and write through its mutation hooks, which call `itemStore.ts`.
+- **No direct API calls for the catalog from UI code.** Components read the catalog through the query hooks in `itemQueries.ts` and write through its mutation hooks, which call `itemApi.ts`.
   - A write that bypasses the mutation hooks invalidates `ITEM_QUERY_KEY` itself. Otherwise the screens keep showing stale data.
 - Every item write goes through `saveItemWithPhoto()`:
   - It sends the item with `PUT /api/items/{id}`, and a photo with `PUT /api/items/{id}/photo`. The server validates the item and makes the 256 px thumbnail.
@@ -97,8 +96,8 @@ For anything not listed here, read the code rather than old notes.
 
 **Adding or changing an item field** means updating the whole path, in this order:
 
-1. `itemTypes.ts`: the type
-2. the domain file
+1. `itemTypes.ts` in `src/item/`: the type
+2. the field's file beside it
 3. `itemDraft.ts` and `ItemEditDialog.tsx` in `features/inventory/`, and a field component if the field needs one
 4. the backend, which stores the items: its checklist is in `../backend/AGENTS.md`
 
@@ -134,7 +133,7 @@ For anything not listed here, read the code rather than old notes.
 
 - The API types come only from `src/api/schema.gen.ts`. When `../backend/openapi.json` changes, run `npm run api:types` and commit the regenerated file with the change.
 - The generated file is committed, so a copy of `frontend/` builds without `backend/`.
-- Send every API request through `apiRequest()` or `apiRequestBlob()` in `src/api/client.ts`, never through `fetch` directly.
+- Every module that sends requests is a `*Api.ts` file: `src/item/itemApi.ts` for the item API, and `features/<feature>/<name>Api.ts` for a feature's own calls, `accountApi.ts`, `assistantApi.ts`, `recognitionApi.ts` and `usageApi.ts`. They send through `apiRequest()` or `apiRequestBlob()` in `src/api/client.ts`, never through `fetch`. Components call their functions and hooks, never `apiRequest()` itself.
 - The frontend owns every user-facing error text and picks it by the error `code`. Never show the API's `message` or `details`, which are for developers. A feature gives `userMessage()` the texts of the codes that mean something to it and one fallback for the rest. `ERROR_CODES` in `errors.ts` lists every code, so a new backend code fails `tsc` there.
 - The frontend calls only our API. Biome's `noRestrictedImports` rule rejects `@supabase/**` imports ([ADR-0007](../docs/adr/0007-postgres-pgvector.md)).
 

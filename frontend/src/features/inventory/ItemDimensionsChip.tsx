@@ -1,7 +1,7 @@
 import type React from 'react';
 import { RulerDimensionLine } from 'lucide-react';
 import { Badge } from '../../components/ui/badge';
-import { formatDimensions, hasDimensions, type ItemDimensions } from '../../itemDimensions';
+import { formatDimensions, hasDimensions, type ItemDimensions } from '../../item/itemDimensions';
 
 type ChipSize = 'default' | 'lg' | 'xl';
 

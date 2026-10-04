@@ -1,5 +1,5 @@
 import type React from 'react';
-import { getItemColorSwatchDisplayStyle, normalizeItemColor } from '../../itemColor';
+import { getItemColorSwatchDisplayStyle, normalizeItemColor } from '../../item/itemColor';
 
 interface ColorSwatchProps {
   color: unknown;

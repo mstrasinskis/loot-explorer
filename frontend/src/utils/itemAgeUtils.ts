@@ -1,4 +1,4 @@
-import { UNKNOWN_PURCHASE_DATE_VALUE } from '../itemPurchaseDate';
+import { UNKNOWN_PURCHASE_DATE_VALUE } from '../item/itemPurchaseDate';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 

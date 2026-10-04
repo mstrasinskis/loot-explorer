@@ -230,7 +230,7 @@ flowchart TB
 | `llm/` | what every OpenRouter call shares, the chat model, our own embeddings client and the LangSmith tracing |
 | `evals/` | the recognition eval, the search eval and the assistant checks, with their committed results |
 
-`frontend/src/` is a set of features behind public `index.ts` files, over one data layer. Every request goes through `api/client.ts`, `apiRequest()` for JSON and `apiRequestBlob()` for a photo, and the catalog only through the query hooks in `itemQueries.ts`. The API types are generated from `backend/openapi.json`, the API contract. [frontend/AGENTS.md](../frontend/AGENTS.md) has the details.
+`frontend/src/` is a set of features behind public `index.ts` files, over one data layer. Every request goes through `api/client.ts`, `apiRequest()` for JSON and `apiRequestBlob()` for a photo, and the catalog only through the query hooks in `item/itemQueries.ts`. The API types are generated from `backend/openapi.json`, the API contract. [frontend/AGENTS.md](../frontend/AGENTS.md) has the details.
 
 ```mermaid
 flowchart TB
@@ -249,8 +249,8 @@ flowchart TB
         settingsF["settings/<br/>account, AI statistics"]
     end
     subgraph data["Data layer"]
-        queries["itemQueries.ts<br/>TanStack Query hooks, in-memory cache"]
-        store["itemStore.ts<br/>every catalog read and write"]
+        queries["item/itemQueries.ts<br/>TanStack Query hooks, in-memory cache"]
+        store["item/itemApi.ts<br/>every catalog read and write"]
         client["api/client.ts<br/>apiRequest(), apiRequestBlob():<br/>adds the token and X-Requested-With"]
         zustand["store.ts, Zustand<br/>the token, persisted in localStorage"]
         types["api/schema.gen.ts<br/>generated from backend/openapi.json"]
