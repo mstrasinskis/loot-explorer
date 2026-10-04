@@ -7,7 +7,7 @@ import time
 import uuid
 from collections.abc import Awaitable
 from dataclasses import dataclass, field
-from typing import Any, Literal, get_args
+from typing import Any, Literal
 
 from langchain_core.tools import BaseTool, tool
 from langchain_postgres import PGVectorStore
@@ -15,18 +15,16 @@ from sqlalchemy import Text, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from app.catalog.schemas import USAGE_FREQUENCIES
+from app.catalog.fields import CATEGORIES, USAGE_FREQUENCIES
 from app.db import SessionFactory
 from app.errors import ApiError, ErrorCode
 from app.knowledge.search import KnowledgeResult, search_by_vector
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.models import Item
-from app.recognition.constants import Category
 from app.schemas import Usage
 from app.search.catalog import search_catalog as nearest_items
 from app.usage.service import UsageKind
 
-CATEGORIES: tuple[str, ...] = get_args(Category)
 KNOWLEDGE_RESULTS = 5
 # list_catalog returns at most this many items, and says when more follow.
 MAX_LISTED = 50

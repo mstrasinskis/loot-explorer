@@ -2,12 +2,8 @@
 
 from pydantic import Field
 
+from app.config import MAX_SIGNUP_PASSWORD_LENGTH
 from app.schemas import ApiModel, StrictApiModel
-
-# The bounds of SIGNUP_PASSWORD. Nothing limits the guesses, so the password must be long, and it
-# must fit in the request body below.
-MIN_SIGNUP_PASSWORD_LENGTH = 16
-MAX_SIGNUP_PASSWORD_LENGTH = 128
 
 
 class CreateAccountRequest(StrictApiModel):

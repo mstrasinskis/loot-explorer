@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
 
-from app.catalog.schemas import Storable
+from app.catalog.fields import Storable
 from app.schemas import ApiModel, StrictApiModel, Usage
 
 MAX_MESSAGES = 20

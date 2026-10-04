@@ -6,10 +6,13 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy import make_url
 
-from app.accounts.schemas import MAX_SIGNUP_PASSWORD_LENGTH, MIN_SIGNUP_PASSWORD_LENGTH
-
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 ENV_FILE = BACKEND_DIR / ".env"
+
+# The bounds of SIGNUP_PASSWORD. Nothing limits the guesses, so the password must be long, and it
+# must fit in the body of POST /api/accounts, which checks the upper bound too.
+MIN_SIGNUP_PASSWORD_LENGTH = 16
+MAX_SIGNUP_PASSWORD_LENGTH = 128
 
 
 class Settings(BaseSettings):

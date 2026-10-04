@@ -4,7 +4,7 @@ import hashlib
 from collections.abc import Sequence
 from typing import Protocol
 
-from app.recognition.constants import CATEGORY_PROMPT_HINTS
+from app.catalog.fields import CATEGORY_LABELS
 
 # Raise it with every change to the text, a category label's included. An entry of another
 # version is stale, and the backfill replaces it.
@@ -37,7 +37,7 @@ def render(item: TemplateFields) -> str:
     knows "Bags & Luggage" better than `bags`."""
     lines = [
         ("Name", _one_line(item.name)),
-        ("Category", CATEGORY_PROMPT_HINTS[item.category][0]),
+        ("Category", CATEGORY_LABELS[item.category]),
         ("Description", _one_line(item.description)),
         ("Tags", ", ".join(tag for tag in map(_one_line, item.tags) if tag)),
         ("Color", _one_line(item.color)),

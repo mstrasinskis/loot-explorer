@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
+from app.catalog.fields import CATEGORIES, COLORS, MATERIALS
 from app.catalog.schemas import ItemInput
-from app.recognition.constants import CATEGORIES, COLORS, MATERIALS
 from app.uploads import detect_image_type
 
 SEED_DIR = Path(__file__).parent.parent / "seed"

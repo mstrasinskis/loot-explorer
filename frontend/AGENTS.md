@@ -87,7 +87,7 @@ For anything not listed here, read the code rather than old notes.
 - **Photos:** a full photo comes from `GET /api/items/{id}/photo` and is kept as a data URL. The chat's item cards and the capture screen's similar items use `item.thumbnail`, and only the item dialog loads the full photo. When you change photo behavior, check both paths.
 - **Failures:** a failed load shows `LoadError` with a retry button. A failed save or delete shows an alert and stays on the screen, so the user's input is not lost.
 - **Canvas work:** use `imageUtils.ts`. Never duplicate canvas logic in components.
-- **No normalization on read:** the API validates every item it stores, so the app takes its fields as they are. The editor's `itemDraft.ts` parses its inputs with the domain helpers, such as `normalizeAnnualUpkeep` and `normalizeDaysBetweenUses`, and sends only values that the API accepts: the API's rules are in `../backend/app/catalog/schemas.py`.
+- **No normalization on read:** the API validates every item it stores, so the app takes its fields as they are. The editor's `itemDraft.ts` parses its inputs with the domain helpers, such as `normalizeAnnualUpkeep` and `normalizeDaysBetweenUses`, and sends only values that the API accepts: the API's rules are in `../backend/app/catalog/fields.py`.
 - **Versioned persistence:** changing persisted settings needs a `useUserStore` version bump with a migration. `Item` changes go through the backend, whose checklist is in `../backend/AGENTS.md`.
 - **Pitfalls:**
   - `purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE` (`-1`) means the date is unknown. Check for it before any date math.

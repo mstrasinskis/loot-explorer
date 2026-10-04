@@ -5,9 +5,8 @@ import uuid
 from pydantic import Field, field_validator
 from pydantic_core import PydanticCustomError
 
-from app.catalog.schemas import Description, Name, ShortText, Tags
+from app.catalog.fields import Category, Description, Name, ShortText, Tags
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST
-from app.recognition.constants import Category
 from app.schemas import ApiModel, StrictApiModel
 
 

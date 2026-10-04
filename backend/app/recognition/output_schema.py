@@ -6,7 +6,8 @@ It is a static dict, not generated from Pydantic, because generated schemas brin
 
 from typing import Any
 
-from app.recognition.constants import CATEGORIES, COLORS, MATERIALS, SAFETY_REASONS
+from app.catalog.fields import CATEGORIES, COLORS, MATERIALS
+from app.recognition.constants import SAFETY_REASONS
 
 OUTPUT_SCHEMA: dict[str, Any] = {
     "type": "object",

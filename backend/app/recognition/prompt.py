@@ -1,7 +1,8 @@
 import json
 from string import Template
 
-from app.recognition.constants import CATEGORY_PROMPT_HINTS, COLORS
+from app.catalog.fields import CATEGORY_LABELS, COLORS
+from app.recognition.constants import CATEGORY_HINTS
 
 # A change to the prompt is its own commit, and it gets an evaluation run: see
 # "Recognition eval" in docs/architecture.md.
@@ -39,7 +40,7 @@ Return one JSON object matching the requested schema, with no markdown or surrou
 
 def build_recognition_prompt() -> str:
     categories = "\n".join(
-        f'  - "{key}" ({label}): {hint}' for key, (label, hint) in CATEGORY_PROMPT_HINTS.items()
+        f'  - "{key}" ({CATEGORY_LABELS[key]}): {hint}' for key, hint in CATEGORY_HINTS.items()
     )
     # Compact, like JSON.stringify(): ["red","orange",...]
     colors = json.dumps(COLORS, separators=(",", ":"))

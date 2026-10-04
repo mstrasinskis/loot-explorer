@@ -1,4 +1,4 @@
-"""API models that more than one router uses."""
+"""The base of the API models, and what more than one router shares."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -39,11 +39,3 @@ class StrictApiModel(ApiModel):
     """
 
     model_config = ConfigDict(strict=True, allow_inf_nan=False, extra="forbid")
-
-
-class DimensionsCm(StrictApiModel):
-    """An item's width, height and depth in centimeters."""
-
-    width: float = Field(ge=0)
-    height: float = Field(ge=0)
-    depth: float = Field(ge=0)

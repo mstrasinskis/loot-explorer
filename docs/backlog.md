@@ -170,11 +170,6 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 Each entry is one mechanism in several places, or a mixed convention, found by a review of the code. None changes what the app does, except the closed lists of color and material, which turn a silent coercion into a validation error.
 
-### The catalog owns the item's vocabulary
-
-- **Why:** `backend/app/recognition/constants.py` holds the categories, the colors and the materials, their defaults and the text limits, and the catalog, the search and the assistant import them from recognition, while `backend/app/assistant/tools.py` derives a `CATEGORIES` of its own. The direction is reversed: the catalog is the core, and recognition one of its writers. `backend/app/config.py` likewise takes the password's length bounds from `backend/app/accounts/schemas.py`.
-- **Where to start:** a module of the catalog with the lists, the limits, the `Storable*` types, the usage frequencies and `DimensionsCm`, which recognition, search and the assistant import; the password bounds in `config.py`, which the account schemas import.
-
 ### Color and material as closed lists in the catalog
 
 - **Why:** recognition gives a color and a material from its lists, and the editor offers only those, but `ItemFields` in `backend/app/catalog/schemas.py` and `UnsavedItem` in `backend/app/search/schemas.py` take any short text. The frontend therefore keeps `Item.color` as a string, checks the recognition lists against unions of its own in `frontend/src/api/contractChecks.ts`, and `frontend/src/features/inventory/itemDraft.ts` silently turns an unknown color into `multicolor` and an unknown material into `mixed`.

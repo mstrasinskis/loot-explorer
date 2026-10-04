@@ -10,8 +10,7 @@ import re
 from dataclasses import dataclass
 from typing import TypeGuard
 
-from app.recognition.constants import (
-    BOX_SCALE,
+from app.catalog.fields import (
     CATEGORIES,
     COLORS,
     DEFAULT_CATEGORY,
@@ -22,11 +21,10 @@ from app.recognition.constants import (
     MAX_NAME_LENGTH,
     MAX_TAG_LENGTH,
     MAX_TAGS,
-    SAFETY_REASONS,
-    SafetyReason,
+    DimensionsCm,
 )
+from app.recognition.constants import BOX_SCALE, SAFETY_REASONS, SafetyReason
 from app.recognition.schemas import DetectedItem
-from app.schemas import DimensionsCm
 
 _WHITESPACE = re.compile(r"\s+")
 

@@ -2,8 +2,8 @@
 
 from pydantic import Field
 
-from app.recognition.constants import Category, Color, Material
-from app.schemas import ApiModel, DimensionsCm, Usage
+from app.catalog.fields import Category, Color, DimensionsCm, Material
+from app.schemas import ApiModel, Usage
 
 
 class DetectedItem(ApiModel):

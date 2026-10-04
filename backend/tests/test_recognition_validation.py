@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from app.recognition.constants import MAX_TAGS
+from app.catalog.fields import MAX_TAGS
 from app.recognition.schemas import DetectedItem
 from app.recognition.validation import (
     InvalidModelOutputError,
