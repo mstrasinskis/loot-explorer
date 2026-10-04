@@ -12,6 +12,7 @@ from app.models import EMBEDDING_DIMENSION
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 EMBEDDINGS_URL = "https://openrouter.ai/api/v1/embeddings"
 CLIENT_HEADERS = {"X-Requested-With": "loot-explorer"}
+RECOGNITION_MODEL = "google/gemini-3.5-flash-lite"
 CHAT_MODEL = "openai/gpt-5.6-luna"
 EMBEDDING_MODEL = "voyageai/voyage-4-lite"
 

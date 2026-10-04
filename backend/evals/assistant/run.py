@@ -4,7 +4,8 @@ in a throwaway database, judged by rules.
 They call OpenRouter and spend credits, so only the author starts them. Run them in backend/,
 with Docker running:
 
-    uv run python -m evals.assistant.run --max-cost-usd 0.10 --model google/gemini-3.7-flash
+    uv run python -m evals.assistant.run --max-cost-usd 0.10 \
+        --model google/gemini-3.7-flash --reasoning-effort low
 
 The run starts a Postgres container from the image in compose.yaml and migrates it. It loads the
 seed into a new account, with the item of the checks whose description carries an injected
@@ -59,9 +60,8 @@ from app.knowledge.chunking import CHUNK_SETTING, LIBRARY_DIR, Chunk, LibraryErr
 from app.knowledge.ingest import IngestCounts, ingest
 from app.knowledge.search import KnowledgeResult
 from app.knowledge.store import open_store
-from app.llm.chat import build_chat_model
+from app.llm.chat import REASONING_EFFORT, build_chat_model
 from app.llm.embeddings import InputType, OpenRouterEmbeddings
-from app.llm.model_catalog import CHAT_MODELS
 from app.llm.tracing import Tracing, build_tracing
 from app.models import Item, ItemEmbedding
 from app.schemas import Usage
@@ -500,17 +500,24 @@ async def run_cases(
 
 
 async def run_eval(
-    settings: Settings, inputs: Inputs, meter: Meter, report: Callable[[str], None]
+    settings: Settings,
+    reasoning_effort: str,
+    inputs: Inputs,
+    meter: Meter,
+    report: Callable[[str], None],
 ) -> Results | None:
-    """Migrate the database of `settings`, and run the cases on it with the settings' model,
-    traced into the checks' project when the settings hold a LangSmith key."""
+    """Migrate the database of `settings`, and run the cases on it with the settings' model at
+    `reasoning_effort`, traced into the checks' project when the settings hold a LangSmith key."""
     engine = create_engine(settings)
     tracing = evals_tracing(settings)
     try:
         await migrate(engine)
         async with httpx.AsyncClient(timeout=settings.openrouter_timeout_seconds) as http_client:
             model = build_chat_model(
-                http_client, settings, timeout_seconds=MODEL_CALL_TIMEOUT_SECONDS
+                http_client,
+                settings,
+                timeout_seconds=MODEL_CALL_TIMEOUT_SECONDS,
+                reasoning_effort=reasoning_effort,
             )
             # As the app's sessions, because the service functions read objects after a commit.
             sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
@@ -538,7 +545,9 @@ def _inputs_hash(paths: Sequence[Path]) -> str:
     return digest.hexdigest()
 
 
-def describe_configuration(settings: Settings, eval_dir: Path, library_dir: Path) -> dict[str, Any]:
+def describe_configuration(
+    settings: Settings, reasoning_effort: str, eval_dir: Path, library_dir: Path
+) -> dict[str, Any]:
     """What decides a run's results, so that runs of different models or inputs never share a
     results folder."""
     inputs = [
@@ -548,7 +557,7 @@ def describe_configuration(settings: Settings, eval_dir: Path, library_dir: Path
     ]
     return {
         "chat_model": settings.chat_model,
-        "reasoning_effort": CHAT_MODELS[settings.chat_model],
+        "reasoning_effort": reasoning_effort,
         "embedding_model": settings.embedding_model,
         "chunk_setting": CHUNK_SETTING.version,
         "model_call_limit": MODEL_CALL_LIMIT,
@@ -676,10 +685,14 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="start no further case once the spend reaches this (default: 0.10)",
     )
     parser.add_argument(
-        "--model",
-        choices=sorted(CHAT_MODELS),
-        metavar="ID",
-        help="the chat model to check, one of the model catalog's (default: CHAT_MODEL)",
+        "--model", metavar="ID", help="the chat model to check (default: CHAT_MODEL)"
+    )
+    parser.add_argument(
+        "--reasoning-effort",
+        default=REASONING_EFFORT,
+        metavar="EFFORT",
+        help="the model's reasoning effort, which a Gemini Flash model needs as `low` "
+        f"(default: {REASONING_EFFORT})",
     )
     args = parser.parse_args(argv)
     if not (math.isfinite(args.max_cost_usd) and args.max_cost_usd > 0):
@@ -706,10 +719,12 @@ def main(
     except (OSError, ValueError, LibraryError) as error:
         print(f"The checks cannot start: {error}", file=sys.stderr)
         return 1
-    configuration = describe_configuration(settings, eval_dir, library_dir)
+    configuration = describe_configuration(settings, args.reasoning_effort, eval_dir, library_dir)
     meter = Meter(args.max_cost_usd)
     with throwaway_database(settings) as database_settings:
-        results = asyncio.run(run_eval(database_settings, inputs, meter, print))
+        results = asyncio.run(
+            run_eval(database_settings, args.reasoning_effort, inputs, meter, print)
+        )
     print(f"Spent ${meter.spent_usd:.4f}")
     if results is None:
         print("An item has no embedding, so the checks stopped.", file=sys.stderr)

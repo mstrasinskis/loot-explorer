@@ -1,7 +1,6 @@
 """POST /api/items/duplicates on the test database, against mocked embeddings: the candidates,
 the embedding request, its failures and the log line."""
 
-import dataclasses
 import json
 import logging
 import math
@@ -18,10 +17,11 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.accounts.service import find_account
 from app.config import Settings
-from app.llm.model_catalog import EMBEDDING_MODELS
 from app.main import create_app
 from app.models import Account, UsageRecord
+from app.search import duplicates
 from app.search.duplicates import find_candidates
+from app.search.template import TEMPLATE_VERSION
 from tests.conftest import bearer, create_account, joined_session, without_accounts
 from tests.helpers import (
     CLIENT_HEADERS,
@@ -34,7 +34,7 @@ from tests.items import ITEM, new_id, put_item
 
 pytestmark = pytest.mark.anyio
 
-THRESHOLD = EMBEDDING_MODELS[EMBEDDING_MODEL].duplicate_threshold
+THRESHOLD = duplicates.DUPLICATE_THRESHOLD
 TEMPLATE_FIELDS = ("description", "category", "tags", "color", "material")
 UPSTREAM_DOWN = httpx.Response(502, json={"error": {"code": 502, "message": "Upstream is down"}})
 # The unsaved items point this way, and the stored ones at some angle from it.
@@ -157,10 +157,7 @@ async def test_an_item_exactly_at_the_threshold_is_a_candidate(
     api: httpx.AsyncClient, embeddings_route: respx.Route, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Identical vectors are the pair whose similarity pgvector computes exactly.
-    model = EMBEDDING_MODELS[EMBEDDING_MODEL]
-    monkeypatch.setitem(
-        EMBEDDING_MODELS, EMBEDDING_MODEL, dataclasses.replace(model, duplicate_threshold=1.0)
-    )
+    monkeypatch.setattr(duplicates, "DUPLICATE_THRESHOLD", 1.0)
     embeddings_route.mock(
         side_effect=embed_by_name(
             {"Canvas tote bag": TOTE, "Canvas tote": TOTE, "Beach tote": alike(0.999)}
@@ -429,3 +426,8 @@ async def test_a_record_that_cannot_be_written_keeps_the_result(
     assert found == [[]]
     assert check_log_fields(caplog)["usage_record_error"] == "IntegrityError"
     assert await billed_calls(db_connection) == []
+
+
+def test_the_threshold_is_for_the_current_template() -> None:
+    # A template change makes the threshold stale, so the eval must calibrate it again.
+    assert duplicates.THRESHOLD_TEMPLATE_VERSION == TEMPLATE_VERSION

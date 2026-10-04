@@ -14,10 +14,16 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.accounts.tokens import hash_token
 from app.models import Account, UsageRecord
-from app.recognition.model_catalog import DEFAULT_RECOGNITION_MODEL
 from app.schemas import unix_ms
 from tests.conftest import bearer, create_account
-from tests.helpers import ITEM_OUTPUT, OPENROUTER_URL, PNG_BYTES, completion, model_output
+from tests.helpers import (
+    ITEM_OUTPUT,
+    OPENROUTER_URL,
+    PNG_BYTES,
+    RECOGNITION_MODEL,
+    completion,
+    model_output,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -77,7 +83,7 @@ def usage_row(
         "account_id": account_id,
         "created_at": created_at,
         "kind": "recognition",
-        "model": DEFAULT_RECOGNITION_MODEL,
+        "model": RECOGNITION_MODEL,
         "prompt_tokens": total_tokens,
         "completion_tokens": 0,
         "total_tokens": total_tokens,
@@ -119,7 +125,7 @@ async def test_recognition_records_what_the_provider_billed(
     assert record == {
         "account_id": await account_id_of(db_connection, token),
         "kind": "recognition",
-        "model": DEFAULT_RECOGNITION_MODEL,
+        "model": RECOGNITION_MODEL,
         "prompt_tokens": 1850,
         "completion_tokens": 420,
         "total_tokens": 2270,

@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.config import Settings
 from app.errors import ApiError
-from app.llm.chat import build_chat_model, read_usage
+from app.llm.chat import REASONING_EFFORT, build_chat_model, read_usage
 from app.schemas import Usage
 from tests.conftest import TEST_API_KEY
 from tests.helpers import CHAT_MODEL, OPENROUTER_URL, chat_completion
@@ -35,9 +35,14 @@ async def http_client() -> AsyncIterator[httpx.AsyncClient]:
 
 
 async def ask(
-    http_client: httpx.AsyncClient, settings: Settings, response: httpx.Response
+    http_client: httpx.AsyncClient,
+    settings: Settings,
+    response: httpx.Response,
+    reasoning_effort: str = REASONING_EFFORT,
 ) -> tuple[dict[str, Any], httpx.Request]:
-    model = build_chat_model(http_client, settings, timeout_seconds=10)
+    model = build_chat_model(
+        http_client, settings, timeout_seconds=10, reasoning_effort=reasoning_effort
+    )
     structured = model.with_structured_output(
         Answer, method="json_schema", strict=True, include_raw=True
     )
@@ -66,6 +71,17 @@ async def test_request_asks_for_strict_output_at_the_lowest_effort(
     json_schema = body["response_format"]["json_schema"]
     assert json_schema["strict"] is True
     assert json_schema["schema"]["additionalProperties"] is False
+
+
+async def test_the_caller_can_set_the_reasoning_effort(
+    http_client: httpx.AsyncClient, make_settings: Callable[..., Settings]
+) -> None:
+    # The assistant checks run a candidate model at its own lowest effort.
+    response = httpx.Response(200, json=chat_completion('{"word": "kindle"}'))
+
+    _, request = await ask(http_client, make_settings(), response, reasoning_effort="low")
+
+    assert json.loads(request.content)["reasoning"] == {"effort": "low"}
 
 
 async def test_request_carries_the_key_the_app_title_and_its_own_timeout(

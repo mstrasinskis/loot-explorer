@@ -14,19 +14,25 @@ from openrouter.utils.logger import NoOpLogger
 
 from app.config import Settings
 from app.errors import ApiError
-from app.llm.model_catalog import CHAT_MODELS
 from app.llm.openrouter import APP_TITLE, round_cents
 from app.schemas import Usage
 
 # ChatOpenRouter's max_retries=0 keeps the SDK's default, which retries server errors and lost
 # connections for up to an hour.
 _NO_RETRIES = RetryConfig("none", BackoffStrategy(0, 0, 0, 0), retry_connection_errors=False)
+# The lowest reasoning effort of CHAT_MODEL. A switch to a model without `none`, such as a Gemini
+# Flash model, whose lowest is `low`, changes this too.
+REASONING_EFFORT = "none"
 
 
 def build_chat_model(
-    http_client: httpx.AsyncClient, settings: Settings, *, timeout_seconds: float
+    http_client: httpx.AsyncClient,
+    settings: Settings,
+    *,
+    timeout_seconds: float,
+    reasoning_effort: str = REASONING_EFFORT,
 ) -> ChatOpenRouter:
-    """CHAT_MODEL at its lowest reasoning effort, sending through the app's HTTP client.
+    """CHAT_MODEL at `reasoning_effort`, sending through the app's HTTP client.
 
     `timeout_seconds` bounds each phase of a request, as in httpx, so the caller bounds the
     whole call with `asyncio.timeout()`. Raises ApiError without a key.
@@ -51,7 +57,7 @@ def build_chat_model(
         # Checked even with a client of our own, and read from the environment if left out.
         api_key=api_key,
         model=settings.chat_model,
-        reasoning={"effort": CHAT_MODELS[settings.chat_model]},
+        reasoning={"effort": reasoning_effort},
         # OpenRouter then skips any provider that would ignore a parameter, such as the
         # structured output.
         openrouter_provider={"require_parameters": True},

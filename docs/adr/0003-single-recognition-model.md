@@ -1,6 +1,6 @@
 # ADR-0003: One recognition model in production, chosen by evaluation
 
-**Status:** Accepted · 2026-09-23 · Updated 2026-10-03
+**Status:** Accepted · 2026-09-23 · Updated 2026-10-04
 
 ## Context
 
@@ -8,7 +8,7 @@ The frontend offered a selector with about 30 models and kept the user's choice.
 
 ## Decision
 
-- Production uses exactly one model, set by the backend setting `RECOGNITION_MODEL`. At startup the backend checks it against `backend/app/recognition/model_catalog.py`.
+- Production uses exactly one model, set by the backend setting `RECOGNITION_MODEL`. Nothing lists the models the setting accepts: a switch is a new ID, with an ADR.
 - The API has no model parameter, and there is no `GET /api/models`. The UI has no model selector. The frontend's persisted `recognitionModel` was removed by a settings migration.
 - Other models run only in the recognition eval, which overrides the model at the service layer.
 - The eval chose the model, and [ADR-0011](0011-gemini-flash-lite-recognition.md) records the choice and the evidence: `google/gemini-3.5-flash-lite`, which had been the frontend's default.

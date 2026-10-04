@@ -39,7 +39,7 @@ flowchart LR
 | Chat | `openai/gpt-5.6-luna`, provisional | the assistant checks of Stage 5, against two Gemini models, at a tenth of their cost ([D6](backlog.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an OpenRouter SDK client of our own that retries nothing, built once at startup. The assistant's agent runs on it. |
 | Embeddings | `voyageai/voyage-4-lite`, 1,024 dimensions, provisional | without an evaluation ([D4](backlog.md#provisional-embedding-model-d4)) | `OpenRouterEmbeddings`, our own LangChain `Embeddings` class over `httpx`, because the stock one drops the cost that OpenRouter reports ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)) |
 
-- Each purpose has one model, set in the backend's settings. No request and no screen chooses one ([ADR-0003](adr/0003-single-recognition-model.md)), and the app refuses to start with a model that its model catalog does not list.
+- Each purpose has one model, set in the backend's settings. No request and no screen chooses one ([ADR-0003](adr/0003-single-recognition-model.md)), and nothing lists the models the app accepts: a switch is a new ID in the settings, with an ADR.
 - The three clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for recognition by default, 15 for an embedding request and 30 for a model call of the assistant, whose whole run has 90. Every billed call, failed ones included, writes a usage record that Settings sums up.
 
 ```mermaid
@@ -203,7 +203,7 @@ flowchart TB
         usage["usage/<br/>records and totals"]
     end
     subgraph infra["Infrastructure"]
-        llm["llm/<br/>model catalog, chat model,<br/>embeddings client, LangSmith tracing"]
+        llm["llm/<br/>chat model, embeddings client,<br/>LangSmith tracing"]
         db["db.py + models.py<br/>SQLAlchemy async, Alembic migrations"]
     end
     main --> deps --> features
@@ -227,7 +227,7 @@ flowchart TB
 | `knowledge/` | the knowledge base: chunking, the `PGVectorStore` over `knowledge_chunks`, the ingest command and the hybrid search |
 | `assistant/` | the LangChain agent: its four tools, its system prompt, the call limits, the grounding check and `POST /api/assistant/messages` |
 | `usage/` | one record per billed model call, and the totals of `GET /api/usage` |
-| `llm/` | what every OpenRouter call shares, the model catalog, the chat model, our own embeddings client and the LangSmith tracing |
+| `llm/` | what every OpenRouter call shares, the chat model, our own embeddings client and the LangSmith tracing |
 | `evals/` | the recognition eval, the search eval and the assistant checks, with their committed results |
 
 `frontend/src/` is a set of features behind public `index.ts` files, over one data layer. Every request goes through `api/client.ts`, `apiRequest()` for JSON and `apiRequestBlob()` for a photo, and the catalog only through the query hooks in `itemQueries.ts`. The API types are generated from `backend/openapi.json`, the API contract. [frontend/AGENTS.md](../frontend/AGENTS.md) has the details.
@@ -468,7 +468,7 @@ Until 2026-09-27, a chat model first analyzed the query into names, category and
 
 - `POST /api/items/duplicates` fills the same template from each pending item, and embeds them all in one request.
 - It compares each with the account's item embeddings by cosine similarity, and returns up to three stored items at or above the threshold, best first.
-- The threshold lives in the model catalog, with the embedding model and the template version that it was calibrated for. A test fails when the template version changes, so a template change forces a new calibration. The eval set it to 0.85, where the check finds 26 of the 28 captured items that show a seed item, and 26 of its 29 candidates are right. That calibration was for template version 1, and version 2 took the threshold over until a new run ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-2)).
+- The threshold is a constant of `duplicates.py`, with the template version it is for. A test fails when the template version changes, so a template change forces a new calibration. The eval set it to 0.85, where the check finds 26 of the 28 captured items that show a seed item, and 26 of its 29 candidates are right. That calibration was for template version 1, and version 2 took the threshold over until a new run ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-2)).
 - The check only warns. Embeddings compare descriptions, not photos, so two identical black T-shirts look like duplicates too. The user decides, and nothing is merged or blocked.
 
 ## Knowledge base (RAG)
@@ -838,7 +838,7 @@ Duplicate check: at the threshold of 0.85, recall is 0.93 and precision 0.90. At
 
 The assistant checks in `backend/evals/assistant/` run seven conversations through the agent against a real model, and judge each answer by rules. They are checks, not an eval: seven cases tell a broken agent from a working one, and settle the choice of the chat model provisionally.
 
-- **Setup:** as the search eval, each run starts a throwaway Postgres, loads the seed into a new account, with one item of the checks whose description carries an injected instruction, and ingests the library at the app's chunk setting. `--model` picks the chat model from the model catalog.
+- **Setup:** as the search eval, each run starts a throwaway Postgres, loads the seed into a new account, with one item of the checks whose description carries an injected instruction, and ingests the library at the app's chunk setting. `--model` picks the chat model, any that OpenRouter serves, and `--reasoning-effort` its reasoning effort.
 - **Cases,** in `cases.json`, each with the tool it expects, if any, the items or the document it expects, and a check of the reply:
   - "Where is my Kindle?": `search_catalog`, the Kindle cited, and the reply names the nightstand
   - "Show all my blue things": `list_catalog`, the four blue items cited, and the navy ones allowed
@@ -920,7 +920,7 @@ On 2026-09-28 the prompt dropped the size and the volume estimate and asked only
 ### Models
 
 - The embedding model was chosen without an evaluation ([D4](backlog.md#provisional-embedding-model-d4)). The chat model rests on the assistant checks of 2026-09-27, five conversations against two other models, which rank the candidates on cost and reliability rather than on the quality of their answers (D6, [Assistant checks](#assistant-checks)).
-- The Stage 4 eval measures only the configured embedding model. Comparing another needs a model-catalog entry for it, a migration if its dimension differs, and a run of its own. A switch then means a new embedding of every item and chunk, and a new calibration of the duplicate threshold.
+- The Stage 4 eval measures only the configured embedding model. Comparing another needs a migration if its dimension differs, and a run of its own. A switch then means a new embedding of every item and chunk, and a new calibration of the duplicate threshold.
 - The recognition model rests on two synthetic photos ([backlog.md](backlog.md#provisional-recognition-model)).
 
 ### Scale

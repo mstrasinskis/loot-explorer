@@ -19,7 +19,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
 
-# The dimension of every model in EMBEDDING_MODELS. Another one needs a migration.
+# The dimension of EMBEDDING_MODEL's vectors. A model of another dimension needs a migration.
 EMBEDDING_DIMENSION = 1024
 
 

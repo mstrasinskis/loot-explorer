@@ -73,7 +73,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 - **Cost of a switch:**
   - a new `CHAT_MODEL` value
   - the Stage 5 checks run again
-  - new reasoning-effort values, if the code sets any. The Gemini Flash models above have no `none`, and their lowest effort is `low`.
+  - a new `REASONING_EFFORT` in `app/llm/chat.py`, when the model lacks `none`. The Gemini Flash models above have `low` as their lowest.
 
 ### Provisional recognition model
 

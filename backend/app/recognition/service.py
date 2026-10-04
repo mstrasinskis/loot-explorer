@@ -11,7 +11,6 @@ import httpx
 from app.config import Settings
 from app.errors import ApiError
 from app.llm.openrouter import APP_TITLE, round_cents, upstream_error_message
-from app.recognition.model_catalog import supports_temperature
 from app.recognition.output_schema import OUTPUT_SCHEMA
 from app.recognition.prompt import build_recognition_prompt
 from app.recognition.schemas import RecognizeResponse
@@ -91,17 +90,15 @@ async def recognize_image(
     mime_type: str,
     log: dict[str, object],
     *,
-    use_temperature: bool | None = None,
+    use_temperature: bool = True,
 ) -> RecognizeResponse:
     """Send the photo to `model` and return the normalized items.
 
-    The router passes RECOGNITION_MODEL, and the catalog says whether it accepts `temperature`.
-    The recognition eval passes any model, with `use_temperature` from OpenRouter's model list,
-    because the catalog knows only the configured one. Raises ApiError. Fills `log` with what the
-    request log line reports.
+    The router passes RECOGNITION_MODEL, which accepts `temperature`. A switch to a model that
+    rejects it, as OpenAI's reasoning models do, changes the default here. The recognition eval
+    passes any model, with `use_temperature` from OpenRouter's model list. Raises ApiError. Fills
+    `log` with what the request log line reports.
     """
-    if use_temperature is None:
-        use_temperature = supports_temperature(model)
     api_key = settings.openrouter_api_key.get_secret_value() if settings.openrouter_api_key else ""
     if not api_key:
         raise ApiError("not_configured", "OPENROUTER_API_KEY is not set.")

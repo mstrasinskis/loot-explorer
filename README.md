@@ -90,7 +90,7 @@ The two must not be confused, so here they are apart. [Scalability](docs/archite
 | `POSTGRES_PASSWORD` | none | Required. Compose reads it too. |
 | `DATABASE_URL` | `postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer` | Without a password: the app rejects a URL that holds one |
 | `PHOTO_STORE`, `PHOTO_DIR` | `directory`, `data/photos` | `supabase` with `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `SUPABASE_STORAGE_BUCKET` in the cloud |
-| `RECOGNITION_MODEL`, `CHAT_MODEL`, `EMBEDDING_MODEL` | `google/gemini-3.5-flash-lite`, `openai/gpt-5.6-luna`, `voyageai/voyage-4-lite` | Each must be in the backend's model catalog, or the app does not start |
+| `RECOGNITION_MODEL`, `CHAT_MODEL`, `EMBEDDING_MODEL` | `google/gemini-3.5-flash-lite`, `openai/gpt-5.6-luna`, `voyageai/voyage-4-lite` | OpenRouter model IDs. Nothing lists the accepted models: a wrong ID fails on the first request to it |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | The browser origins allowed to call the API |
 | `SIGNUP_PASSWORD` | none | Optional. Set, `POST /api/accounts` needs it in the body. |
 | `LANGSMITH_API_KEY` | none | Optional. Set, the assistant's runs are traced to LangSmith, in the EU region by default. |

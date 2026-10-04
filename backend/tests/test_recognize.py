@@ -16,7 +16,6 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
-from app.recognition.model_catalog import DEFAULT_RECOGNITION_MODEL
 from app.recognition.schemas import RecognizeResponse
 from app.recognition.service import recognize_image
 from tests.conftest import TEST_API_KEY, without_accounts
@@ -26,6 +25,7 @@ from tests.helpers import (
     JPEG_BYTES,
     OPENROUTER_URL,
     PNG_BYTES,
+    RECOGNITION_MODEL,
     completion,
     model_output,
     post_image,
@@ -47,7 +47,7 @@ EXPECTED_ITEM = {
     "dimensionsCm": {"width": 40, "height": 42, "depth": 10},
 }
 EXPECTED_USAGE = {
-    "model": DEFAULT_RECOGNITION_MODEL,
+    "model": RECOGNITION_MODEL,
     "promptTokens": 1850,
     "completionTokens": 420,
     "totalTokens": 2270,
@@ -394,22 +394,9 @@ def test_slow_answer_hits_the_total_deadline(make_client: Callable[..., TestClie
     )
 
 
-def test_model_without_temperature_support_gets_none(
-    make_client: Callable[..., TestClient],
-) -> None:
-    client = make_client(recognition_model="openai/gpt-5-mini")
-    with respx.mock:
-        route = answer_with_item()
-        response = post_image(client)
-
-    body = sent_body(route)
-    assert body["model"] == "openai/gpt-5-mini"
-    assert "temperature" not in body
-    assert response.json()["usage"]["model"] == "openai/gpt-5-mini"
-
-
 def test_service_sends_the_model_it_is_given(make_settings: Callable[..., Settings]) -> None:
-    # The Stage 2 eval overrides the model here. The HTTP API has no model parameter.
+    # The recognition eval overrides the model here. The HTTP API has no model parameter, and
+    # `temperature` goes unless the caller says otherwise.
     async def recognize() -> RecognizeResponse:
         async with httpx.AsyncClient() as http_client:
             return await recognize_image(
@@ -422,7 +409,7 @@ def test_service_sends_the_model_it_is_given(make_settings: Callable[..., Settin
 
     body = sent_body(route)
     assert body["model"] == "openai/gpt-5-mini"
-    assert "temperature" not in body
+    assert body["temperature"] == 0
     assert response.usage is not None
     assert response.usage.model == "openai/gpt-5-mini"
 
@@ -431,7 +418,7 @@ def test_service_sends_the_model_it_is_given(make_settings: Callable[..., Settin
 def test_the_caller_can_decide_about_the_temperature(
     make_settings: Callable[..., Settings], use_temperature: bool
 ) -> None:
-    # The recognition eval sends models that the catalog does not know.
+    # The recognition eval sends models that may reject `temperature`.
     async def recognize() -> RecognizeResponse:
         async with httpx.AsyncClient() as http_client:
             return await recognize_image(
@@ -503,7 +490,7 @@ def test_request_log_has_the_usage_and_no_secrets(
         "path": "/api/recognize",
         "status": 200,
         "latency_ms": fields["latency_ms"],
-        "model": DEFAULT_RECOGNITION_MODEL,
+        "model": RECOGNITION_MODEL,
         "image_bytes": len(PNG_BYTES),
         "upstream_status": 200,
         "prompt_tokens": 1850,

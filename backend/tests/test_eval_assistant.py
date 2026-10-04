@@ -692,7 +692,9 @@ async def test_a_failed_library_request_stops_the_run(
 
 
 def test_the_summary_of_a_stopped_run_says_so(make_settings: Callable[..., Settings]) -> None:
-    configuration = checks.describe_configuration(make_settings(), checks.EVAL_DIR, LIBRARY)
+    configuration = checks.describe_configuration(
+        make_settings(), checks.REASONING_EFFORT, checks.EVAL_DIR, LIBRARY
+    )
     document = checks.build_document(
         "2026-09-27", "abc", configuration, 0.1, Meter(0.1), Results(stopped="cost_cap")
     )
@@ -739,7 +741,14 @@ def test_a_run_goes_through_every_case_and_writes_the_results(
             side_effect=[httpx.Response(200, json=body) for body in completions]
         )
         code = run_main(
-            eval_dir, make_settings(), "--max-cost-usd", "1", "--model", "google/gemini-3.7-flash"
+            eval_dir,
+            make_settings(),
+            "--max-cost-usd",
+            "1",
+            "--model",
+            "google/gemini-3.7-flash",
+            "--reasoning-effort",
+            "low",
         )
 
     # A case failed
@@ -798,10 +807,9 @@ def test_the_command_needs_the_key(tmp_path: Path, make_settings: Callable[..., 
         ["--max-cost-usd", "-1"],
         ["--max-cost-usd", "nan"],
         ["--max-cost-usd", "inf"],
-        ["--model", "openai/gpt-4"],
     ],
 )
-def test_the_command_rejects_a_bad_cap_or_model(
+def test_the_command_rejects_a_bad_cap(
     eval_dir: Path, make_settings: Callable[..., Settings], args: list[str]
 ) -> None:
     with pytest.raises(SystemExit) as exit_info:

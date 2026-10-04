@@ -11,8 +11,8 @@ from pydantic import BaseModel, FiniteFloat, TypeAdapter, ValidationError
 
 from app.config import Settings
 from app.errors import ApiError
-from app.llm.model_catalog import EMBEDDING_MODELS
 from app.llm.openrouter import APP_TITLE, round_cents, upstream_error_message
+from app.models import EMBEDDING_DIMENSION
 from app.schemas import Usage
 
 EMBEDDING_TIMEOUT_SECONDS = 15
@@ -47,7 +47,6 @@ class OpenRouterEmbeddings(Embeddings):
         self._http_client = http_client
         self._settings = settings
         self.model = settings.embedding_model
-        self.dimension = EMBEDDING_MODELS[self.model].dimension
 
     async def embed(
         self, texts: Sequence[str], *, input_type: InputType
@@ -113,11 +112,11 @@ class OpenRouterEmbeddings(Embeddings):
         if [embedding.index for embedding in embeddings] != list(range(len(texts))):
             raise ApiError("provider_error", "OpenRouter returned unexpected indexes.", usage)
         sizes = (len(embedding.embedding) for embedding in embeddings)
-        wrong = next((size for size in sizes if size != self.dimension), None)
+        wrong = next((size for size in sizes if size != EMBEDDING_DIMENSION), None)
         if wrong is not None:
             raise ApiError(
                 "provider_error",
-                f"OpenRouter returned an embedding of {wrong} dimensions, not {self.dimension}.",
+                f"OpenRouter returned an embedding of {wrong} dimensions, not {EMBEDDING_DIMENSION}.",
                 usage,
             )
         return [embedding.embedding for embedding in embeddings], usage

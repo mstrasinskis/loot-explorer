@@ -7,12 +7,17 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.llm.embeddings import OpenRouterEmbeddings
-from app.llm.model_catalog import EMBEDDING_MODELS
 from app.models import ItemEmbedding
 from app.schemas import Usage
 from app.search.template import TemplateFields, render
 
 MAX_CANDIDATES = 3
+# The cosine similarity from which the check reports a stored item. The search eval calibrated it
+# for EMBEDDING_MODEL on template version 1, and version 2 kept it (docs/backlog.md). A test
+# compares the version below with TEMPLATE_VERSION, so the next template change fails it until the
+# eval calibrates the threshold again.
+DUPLICATE_THRESHOLD = 0.85
+THRESHOLD_TEMPLATE_VERSION = 2
 
 
 async def find_duplicates(
@@ -25,13 +30,13 @@ async def find_duplicates(
 
     The items are embedded in one request, as documents like the stored items, because both
     sides are item descriptions. An item's candidates are up to MAX_CANDIDATES of the account's
-    items, best first, whose cosine similarity reaches the model's duplicate threshold. An item
-    without an embedding yet is never one.
+    items, best first, whose cosine similarity reaches DUPLICATE_THRESHOLD. An item without an
+    embedding yet is never one.
 
     Raises ApiError.
     """
     vectors, usage = await embeddings.embed([render(item) for item in items], input_type="document")
-    threshold = EMBEDDING_MODELS[embeddings.model].duplicate_threshold
+    threshold = DUPLICATE_THRESHOLD
     candidates = []
     for vector in vectors:
         found = await find_candidates(session, account_id, vector, threshold)

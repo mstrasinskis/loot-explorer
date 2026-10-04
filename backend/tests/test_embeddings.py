@@ -13,7 +13,7 @@ from app.config import Settings
 from app.errors import ApiError
 from app.llm import embeddings
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST, OpenRouterEmbeddings
-from app.llm.model_catalog import EMBEDDING_MODELS
+from app.models import EMBEDDING_DIMENSION
 from app.schemas import Usage
 from tests.conftest import TEST_API_KEY
 from tests.helpers import EMBEDDING_USAGE, EMBEDDINGS_URL, embeddings_body, vector
@@ -21,7 +21,7 @@ from tests.helpers import EMBEDDING_USAGE, EMBEDDINGS_URL, embeddings_body, vect
 pytestmark = pytest.mark.anyio
 
 MODEL = "voyageai/voyage-4-lite"
-DIMENSION = EMBEDDING_MODELS[MODEL].dimension
+DIMENSION = EMBEDDING_DIMENSION
 TEXTS = ["Red wool scarf", "USB-C charging cable"]
 
 

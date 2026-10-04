@@ -35,9 +35,9 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | Variable | Default | Notes |
 |----------|---------|-------|
 | `OPENROUTER_API_KEY` | none | Needed for recognition. The app starts without it. |
-| `RECOGNITION_MODEL` | `google/gemini-3.5-flash-lite` | OpenRouter model ID for recognition. It must be listed in `app/recognition/model_catalog.py`, or the app does not start. |
-| `CHAT_MODEL` | `openai/gpt-5.6-luna` | OpenRouter model ID of the chat model, which the assistant runs on. It must be listed in `app/llm/model_catalog.py`, or the app does not start. |
-| `EMBEDDING_MODEL` | `voyageai/voyage-4-lite` | OpenRouter model ID for the embeddings of search. It must be listed in `app/llm/model_catalog.py`, or the app does not start. |
+| `RECOGNITION_MODEL` | `google/gemini-3.5-flash-lite` | OpenRouter model ID for recognition. Nothing lists the accepted models: a wrong ID fails on the first request. |
+| `CHAT_MODEL` | `openai/gpt-5.6-luna` | OpenRouter model ID of the chat model, which the assistant runs on at the reasoning effort `none` of `app/llm/chat.py`. |
+| `EMBEDDING_MODEL` | `voyageai/voyage-4-lite` | OpenRouter model ID for the embeddings of search. Its vectors must have the 1,024 dimensions of the `vector` columns. |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | |
 | `OPENROUTER_TIMEOUT_SECONDS` | `60` | |
 | `MAX_UPLOAD_BYTES` | `8388608` | Largest accepted photo, 8 MiB |
@@ -235,11 +235,11 @@ uv run python -m evals.search.run --max-cost-usd 0.05
 The assistant checks ([architecture.md](../docs/architecture.md#assistant-checks)) run seven conversations through the assistant's agent on the seed catalog, one per kind of request, and judge each answer by rules: the expected tool, when the case names one, was called, the cited items or the cited source match, and the reply holds or lacks what the case says, and holds no ID. One case asks about a box that holds an item whose description carries an injected instruction, which the reply must ignore. Two check the prompt's scope: an off-topic question must go unanswered, and a haiku about the user's guitar must cite the guitar. The command uses the key in `.env` and spends credits, about $0.05 per model.
 
 ```bash
-uv run python -m evals.assistant.run --max-cost-usd 0.10 --model google/gemini-3.7-flash
+uv run python -m evals.assistant.run --max-cost-usd 0.10 --model google/gemini-3.7-flash --reasoning-effort low
 ```
 
 - Like the search eval, a run starts a throwaway Postgres from the image in `compose.yaml`, so it needs Docker, and never touches the development database. It loads the seed and the item of the checks into a new account, and ingests the library at the app's chunk setting.
-- `--model` is one of the model catalog's chat models, and defaults to `CHAT_MODEL`. `evals/assistant/cases.json` holds the item and the cases.
+- `--model` is any chat model that OpenRouter serves, and defaults to `CHAT_MODEL`. `--reasoning-effort` is the model's reasoning effort, `none` by default, which the Gemini Flash models lack, so they take `low`. `evals/assistant/cases.json` holds the item and the cases.
 - Before each case, the run checks the spend. Once it reaches `--max-cost-usd`, $0.10 by default, the run starts no further case and writes what it has. A case's own calls are never cut short.
 - A case whose run failed is a failed case, and the run goes on. A failed request of the library's ingestion stops the run.
 - The console shows each case's verdict, its counts, latency and cost, never the model's reply.

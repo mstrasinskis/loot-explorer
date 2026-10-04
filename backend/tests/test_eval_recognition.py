@@ -15,13 +15,19 @@ import respx
 from PIL import Image
 
 from app.config import Settings
-from app.recognition.model_catalog import DEFAULT_RECOGNITION_MODEL
 from evals.recognition import report as eval_report
 from evals.recognition import run as eval_run
 from evals.recognition.compare import Call, compare, figures, iou, match, rows, to_record
-from tests.helpers import ITEM_OUTPUT, OPENROUTER_URL, USAGE, completion, model_output
+from tests.helpers import (
+    ITEM_OUTPUT,
+    OPENROUTER_URL,
+    RECOGNITION_MODEL,
+    USAGE,
+    completion,
+    model_output,
+)
 
-BASELINE = DEFAULT_RECOGNITION_MODEL
+BASELINE = RECOGNITION_MODEL
 CANDIDATE = "acme/vision-1"
 MODELS_URL = "https://openrouter.ai/api/v1/models"
 # OpenRouter's model list: only the baseline accepts a temperature.
