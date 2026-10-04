@@ -21,22 +21,8 @@ import {
   Utensils,
   Watch,
 } from 'lucide-react';
-import { Badge } from '../../components/ui/badge';
 import { ITEM_CATEGORY_LABELS, type ItemCategory } from '../../item/itemCategory';
-
-type ChipSize = 'default' | 'lg' | 'xl';
-
-const sizeClass: Record<ChipSize, string> = {
-  default: 'gap-1',
-  lg: 'h-auto px-3 py-1 text-xs gap-1.5',
-  xl: 'h-auto px-3.5 py-1.5 text-sm gap-1.5',
-};
-
-const iconSizeClass: Record<ChipSize, string> = {
-  default: 'size-3 shrink-0',
-  lg: 'size-3.5 shrink-0',
-  xl: 'size-4 shrink-0',
-};
+import ItemChip, { type ChipSize } from './ItemChip';
 
 export const CATEGORY_ICONS: Record<ItemCategory, LucideIcon> = {
   accessories: Watch,
@@ -67,17 +53,12 @@ type ItemCategoryChipProps = {
   testId?: string;
 };
 
-const ItemCategoryChip: React.FC<ItemCategoryChipProps> = ({
-  category,
-  size = 'default',
-  testId,
-}) => {
+const ItemCategoryChip: React.FC<ItemCategoryChipProps> = ({ category, size, testId }) => {
   const Icon = CATEGORY_ICONS[category];
   return (
-    <Badge variant="secondary" className={sizeClass[size]} data-test-id={testId}>
-      <Icon className={iconSizeClass[size]} aria-hidden="true" />
+    <ItemChip variant="secondary" size={size} icon={<Icon />} testId={testId}>
       {ITEM_CATEGORY_LABELS[category]}
-    </Badge>
+    </ItemChip>
   );
 };
 

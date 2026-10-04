@@ -10,7 +10,7 @@ import ItemColorChip from '../../inventory/ItemColorChip';
 import ItemMaterialChip from '../../inventory/ItemMaterialChip';
 import ItemCategoryChip from '../../inventory/ItemCategoryChip';
 import ItemDimensionsChip from '../../inventory/ItemDimensionsChip';
-import ItemTagChip from '../../inventory/ItemTagChip';
+import ItemChip from '../../inventory/ItemChip';
 import ItemWeightChip from '../../inventory/ItemWeightChip';
 import ItemAvatar from '../../inventory/ItemAvatar';
 import ItemEditDialog from '../../inventory/ItemEditDialog';
@@ -190,7 +190,9 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                   <div className="flex flex-wrap gap-1">
                     <ItemCategoryChip category={item.category} />
                     {item.tags.map((tag) => (
-                      <ItemTagChip key={tag} tag={tag} />
+                      <ItemChip key={tag} variant="secondary">
+                        {tag}
+                      </ItemChip>
                     ))}
                   </div>
                 </div>
