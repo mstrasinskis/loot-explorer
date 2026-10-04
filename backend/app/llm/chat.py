@@ -1,6 +1,5 @@
 """The chat model for the assistant: ChatOpenRouter on an OpenRouter SDK client of our own."""
 
-import math
 from typing import Annotated
 
 import httpx
@@ -14,7 +13,7 @@ from openrouter.utils.logger import NoOpLogger
 
 from app.config import Settings
 from app.errors import ApiError
-from app.llm.openrouter import APP_TITLE, round_cents
+from app.llm.openrouter import APP_TITLE, api_key, cost_cents
 from app.schemas import Usage
 
 # ChatOpenRouter's max_retries=0 keeps the SDK's default, which retries server errors and lost
@@ -37,11 +36,9 @@ def build_chat_model(
     `timeout_seconds` bounds each phase of a request, as in httpx, so the caller bounds the
     whole call with `asyncio.timeout()`. Raises ApiError without a key.
     """
-    api_key = settings.openrouter_api_key.get_secret_value() if settings.openrouter_api_key else ""
-    if not api_key:
-        raise ApiError("not_configured", "OPENROUTER_API_KEY is not set.")
+    key = api_key(settings)
     client = openrouter.OpenRouter(
-        api_key=api_key,
+        api_key=key,
         # ChatOpenRouter's own client would attribute the calls to LangChain.
         x_open_router_title=APP_TITLE,
         server_url=settings.openrouter_base_url,
@@ -55,7 +52,7 @@ def build_chat_model(
     return ChatOpenRouter(
         client=client,
         # Checked even with a client of our own, and read from the environment if left out.
-        api_key=api_key,
+        api_key=key,
         model=settings.chat_model,
         reasoning={"effort": reasoning_effort},
         # OpenRouter then skips any provider that would ignore a parameter, such as the
@@ -76,16 +73,15 @@ def get_chat_model(request: Request) -> BaseChatModel:
 ChatModelDep = Annotated[BaseChatModel, Depends(get_chat_model)]
 
 
-def read_usage(message: AIMessage, model: str) -> Usage | None:
+def message_usage(message: AIMessage, model: str) -> Usage | None:
     """What OpenRouter billed for the call that returned `message`, if the response says."""
     tokens = message.usage_metadata
     if tokens is None:
         return None
-    cost = message.response_metadata.get("cost")
     return Usage(
         model=model,
         prompt_tokens=tokens["input_tokens"],
         completion_tokens=tokens["output_tokens"],
         total_tokens=tokens["total_tokens"],
-        cost_cents=round_cents(cost) if isinstance(cost, float) and math.isfinite(cost) else 0.0,
+        cost_cents=cost_cents(message.response_metadata.get("cost")),
     )

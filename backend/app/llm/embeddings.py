@@ -1,7 +1,5 @@
 """The embeddings for search: a LangChain Embeddings class over OpenRouter's /embeddings."""
 
-import asyncio
-import math
 from collections.abc import Sequence
 from typing import Literal
 
@@ -11,7 +9,7 @@ from pydantic import BaseModel, FiniteFloat, TypeAdapter, ValidationError
 
 from app.config import Settings
 from app.errors import ApiError
-from app.llm.openrouter import APP_TITLE, round_cents, upstream_error_message
+from app.llm.openrouter import post, read_usage
 from app.models import EMBEDDING_DIMENSION
 from app.schemas import Usage
 
@@ -25,13 +23,6 @@ class _Embedding(BaseModel):
     index: int
     # pgvector rejects NaN and infinity.
     embedding: list[FiniteFloat]
-
-
-class _Usage(BaseModel):
-    prompt_tokens: int
-    completion_tokens: int = 0
-    total_tokens: int
-    cost: float | None = None
 
 
 _EMBEDDINGS = TypeAdapter(list[_Embedding])
@@ -57,44 +48,14 @@ class OpenRouterEmbeddings(Embeddings):
         """
         if not 1 <= len(texts) <= MAX_TEXTS_PER_REQUEST:
             raise ValueError(f"embed() takes 1 to {MAX_TEXTS_PER_REQUEST} texts, not {len(texts)}")
-        settings = self._settings
-        secret = settings.openrouter_api_key
-        api_key = secret.get_secret_value() if secret else ""
-        if not api_key:
-            raise ApiError("not_configured", "OPENROUTER_API_KEY is not set.")
-
-        timeout = EMBEDDING_TIMEOUT_SECONDS
-        try:
-            # httpx applies its timeout to each phase, and this one bounds the whole call.
-            async with asyncio.timeout(timeout):
-                response = await self._http_client.post(
-                    f"{settings.openrouter_base_url.rstrip('/')}/embeddings",
-                    json={"model": self.model, "input": list(texts), "input_type": input_type},
-                    headers={
-                        "accept": "application/json",
-                        "authorization": f"Bearer {api_key}",
-                        "x-openrouter-title": APP_TITLE,
-                    },
-                    timeout=timeout,
-                )
-        except (TimeoutError, httpx.TimeoutException) as error:
-            raise ApiError(
-                "provider_timeout", f"OpenRouter did not answer within {timeout:g} seconds."
-            ) from error
-        except httpx.HTTPError as error:
-            raise ApiError(
-                "provider_error", f"Could not reach OpenRouter ({type(error).__name__})."
-            ) from error
-
-        if not response.is_success:
-            raise ApiError("provider_error", upstream_error_message(response, api_key))
-        try:
-            payload = response.json()
-        except ValueError as error:
-            raise ApiError("provider_error", "OpenRouter returned unreadable JSON.") from error
-        if not isinstance(payload, dict):
-            raise ApiError("provider_error", "OpenRouter returned an unexpected response.")
-        usage = self._read_usage(payload.get("usage"))
+        payload = await post(
+            self._http_client,
+            self._settings,
+            "embeddings",
+            {"model": self.model, "input": list(texts), "input_type": input_type},
+            timeout=EMBEDDING_TIMEOUT_SECONDS,
+        )
+        usage = read_usage(payload, self.model)
         try:
             embeddings = sorted(
                 _EMBEDDINGS.validate_python(payload.get("data")), key=lambda e: e.index
@@ -138,17 +99,3 @@ class OpenRouterEmbeddings(Embeddings):
 
     def embed_query(self, text: str) -> list[float]:
         raise NotImplementedError("The app is async. Use aembed_query().")
-
-    def _read_usage(self, value: object) -> Usage | None:
-        try:
-            usage = _Usage.model_validate(value)
-        except ValidationError:
-            return None
-        cost = usage.cost if usage.cost is not None and math.isfinite(usage.cost) else 0.0
-        return Usage(
-            model=self.model,
-            prompt_tokens=usage.prompt_tokens,
-            completion_tokens=usage.completion_tokens,
-            total_tokens=usage.total_tokens,
-            cost_cents=round_cents(cost),
-        )

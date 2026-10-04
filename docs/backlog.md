@@ -170,11 +170,6 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 Each entry is one mechanism in several places, or a mixed convention, found by a review of the code. None changes what the app does, except the closed lists of color and material, which turn a silent coercion into a validation error.
 
-### One OpenRouter client
-
-- **Why:** `recognize_image()` in `backend/app/recognition/service.py` and `OpenRouterEmbeddings.embed()` in `backend/app/llm/embeddings.py` repeat the same POST: the key check, the headers, the timeout, the mapping to `provider_timeout` and `provider_error`, and the reading of the JSON. The usage is parsed three times, there and in `backend/app/llm/chat.py`, and the key is read out of the settings four times, in `backend/app/assistant/agent.py` too.
-- **Where to start:** `backend/app/llm/openrouter.py`, with the key check, one POST helper and one reader of the usage, and the two callers on them.
-
 ### One style of dependencies
 
 - **Why:** four things come through `Depends`: the session, the session factory, the chat model and the knowledge store. The settings, the HTTP client, the photo store, the embeddings client and the tracing are read from `request.app.state` fourteen times in five routers, most of them in `backend/app/catalog/router.py`. With `Depends`, a route's signature says what it needs, and a test can override it.

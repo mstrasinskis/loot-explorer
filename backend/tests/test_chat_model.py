@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.config import Settings
 from app.errors import ApiError
-from app.llm.chat import REASONING_EFFORT, build_chat_model, read_usage
+from app.llm.chat import REASONING_EFFORT, build_chat_model, message_usage
 from app.schemas import Usage
 from tests.conftest import TEST_API_KEY
 from tests.helpers import CHAT_MODEL, OPENROUTER_URL, chat_completion
@@ -147,7 +147,7 @@ async def test_usage_comes_from_the_raw_message(
 
     result, _ = await ask(http_client, make_settings(), response)
 
-    assert read_usage(result["raw"], CHAT_MODEL) == Usage(
+    assert message_usage(result["raw"], CHAT_MODEL) == Usage(
         model=CHAT_MODEL,
         prompt_tokens=1850,
         completion_tokens=420,
@@ -163,7 +163,7 @@ async def test_a_response_without_usage_has_none(
 
     result, _ = await ask(http_client, make_settings(), response)
 
-    assert read_usage(result["raw"], CHAT_MODEL) is None
+    assert message_usage(result["raw"], CHAT_MODEL) is None
 
 
 async def test_a_missing_cost_counts_as_zero(
@@ -174,7 +174,7 @@ async def test_a_missing_cost_counts_as_zero(
 
     result, _ = await ask(http_client, make_settings(), response)
 
-    usage = read_usage(result["raw"], CHAT_MODEL)
+    usage = message_usage(result["raw"], CHAT_MODEL)
     assert usage is not None
     assert (usage.total_tokens, usage.cost_cents) == (12, 0)
 

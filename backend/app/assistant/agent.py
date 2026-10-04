@@ -27,7 +27,7 @@ from app.assistant.prompt import SYSTEM_PROMPT
 from app.assistant.tools import Billed, ToolContext, Trace, build_tools
 from app.config import Settings
 from app.errors import ApiError
-from app.llm.chat import read_usage
+from app.llm.chat import message_usage
 from app.llm.openrouter import upstream_error_message
 
 MODEL_CALL_LIMIT = 6
@@ -88,7 +88,7 @@ class UsageMiddleware(AgentMiddleware):
         self.trace.model_calls += 1
         for message in response.result:
             if isinstance(message, AIMessage):
-                usage = read_usage(message, self.model)
+                usage = message_usage(message, self.model)
                 if usage is not None:
                     self.trace.billed.append(Billed("chat", usage, None))
         return response
@@ -142,11 +142,8 @@ async def run_assistant(
     except httpx.TimeoutException:
         raise ApiError("provider_timeout", "OpenRouter did not answer in time.") from None
     except OpenRouterError as error:
-        api_key = (
-            settings.openrouter_api_key.get_secret_value() if settings.openrouter_api_key else ""
-        )
         raise ApiError(
-            "provider_error", upstream_error_message(error.raw_response, api_key)
+            "provider_error", upstream_error_message(error.raw_response, settings)
         ) from error
     except httpx.HTTPError as error:
         raise ApiError(

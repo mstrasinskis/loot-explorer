@@ -1,48 +1,22 @@
 """The OpenRouter call behind POST /api/recognize."""
 
-import asyncio
 import base64
 import json
-import math
 import re
 
 import httpx
 
 from app.config import Settings
 from app.errors import ApiError
-from app.llm.openrouter import APP_TITLE, round_cents, upstream_error_message
+from app.llm.openrouter import post, read_usage
 from app.recognition.output_schema import OUTPUT_SCHEMA
 from app.recognition.prompt import build_recognition_prompt
 from app.recognition.schemas import RecognizeResponse
 from app.recognition.validation import InvalidModelOutputError, parse_recognition_response
-from app.schemas import Usage
 
 OUTPUT_SCHEMA_NAME = "inventory_photo_analysis"
 
 _FENCES = re.compile(r"```json|```")
-
-
-def _token_count(value: object) -> int:
-    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
-
-
-def _cost_cents(value: object) -> float:
-    # A missing or null cost counts as zero.
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
-        return 0.0
-    return round_cents(value)
-
-
-def _read_usage(value: object, model: str) -> Usage | None:
-    if not isinstance(value, dict):
-        return None
-    return Usage(
-        model=model,
-        prompt_tokens=_token_count(value.get("prompt_tokens")),
-        completion_tokens=_token_count(value.get("completion_tokens")),
-        total_tokens=_token_count(value.get("total_tokens")),
-        cost_cents=_cost_cents(value.get("cost")),
-    )
 
 
 def _response_text(content: object) -> str:
@@ -99,46 +73,17 @@ async def recognize_image(
     passes any model, with `use_temperature` from OpenRouter's model list. Raises ApiError. Fills
     `log` with what the request log line reports.
     """
-    api_key = settings.openrouter_api_key.get_secret_value() if settings.openrouter_api_key else ""
-    if not api_key:
-        raise ApiError("not_configured", "OPENROUTER_API_KEY is not set.")
-
     data_url = f"data:{mime_type};base64,{base64.b64encode(image).decode('ascii')}"
-    timeout = settings.openrouter_timeout_seconds
-    try:
-        # httpx applies its timeout to each phase. This one bounds the whole call, so the
-        # frontend's longer timeout never fires first.
-        async with asyncio.timeout(timeout):
-            response = await client.post(
-                f"{settings.openrouter_base_url.rstrip('/')}/chat/completions",
-                json=build_request_body(model, data_url, use_temperature=use_temperature),
-                headers={
-                    "accept": "application/json",
-                    "authorization": f"Bearer {api_key}",
-                    "x-openrouter-title": APP_TITLE,
-                },
-                timeout=timeout,
-            )
-    except (TimeoutError, httpx.TimeoutException) as error:
-        raise ApiError(
-            "provider_timeout", f"OpenRouter did not answer within {timeout:g} seconds."
-        ) from error
-    except httpx.HTTPError as error:
-        raise ApiError(
-            "provider_error", f"Could not reach OpenRouter ({type(error).__name__})."
-        ) from error
-
-    log["upstream_status"] = response.status_code
-    if not response.is_success:
-        raise ApiError("provider_error", upstream_error_message(response, api_key))
-    try:
-        payload = response.json()
-    except ValueError as error:
-        raise ApiError("provider_error", "OpenRouter returned unreadable JSON.") from error
-    if not isinstance(payload, dict):
-        raise ApiError("provider_error", "OpenRouter returned an unexpected response.")
-
-    usage = _read_usage(payload.get("usage"), model)
+    payload = await post(
+        client,
+        settings,
+        "chat/completions",
+        build_request_body(model, data_url, use_temperature=use_temperature),
+        # The whole call, so that the frontend's longer timeout never fires first
+        timeout=settings.openrouter_timeout_seconds,
+        log=log,
+    )
+    usage = read_usage(payload, model)
     if usage is not None:
         log.update(
             prompt_tokens=usage.prompt_tokens,
