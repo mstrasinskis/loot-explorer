@@ -10,7 +10,8 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 export const SERVER_UNREACHABLE_MESSAGE =
   "Can't reach the Loot Explorer server. Check your connection and try again.";
 
-// Keyed by the generated union, so a new backend code fails `tsc` until it is listed here.
+// Keyed by the generated union, so a new backend code fails `tsc` until it is listed here, and
+// the features decide whether it needs a text of its own.
 const ERROR_CODES: Record<ErrorCode, true> = {
   invalid_request: true,
   unauthorized: true,
@@ -65,6 +66,24 @@ export class ServerUnreachableError extends Error {
     this.name = 'ServerUnreachableError';
   }
 }
+
+/**
+ * The text to show the user for a failed request, after a console line with its details.
+ * `messages` holds the feature's own texts for some codes, and `fallback` covers the other codes
+ * and a response without an API error. No response at all gets the server message.
+ */
+export const userMessage = (
+  error: unknown,
+  fallback: string,
+  messages: Partial<Record<ErrorCode, string>> = {},
+): string => {
+  if (error instanceof ApiRequestError) {
+    console.error(error.message, { apiMessage: error.apiMessage, requestId: error.requestId });
+    return (error.code === null ? undefined : messages[error.code]) ?? fallback;
+  }
+  console.error('Request failed:', error);
+  return error instanceof ServerUnreachableError ? SERVER_UNREACHABLE_MESSAGE : fallback;
+};
 
 type ApiRequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';

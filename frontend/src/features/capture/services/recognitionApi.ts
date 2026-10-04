@@ -1,10 +1,4 @@
-import {
-  ApiRequestError,
-  apiRequest,
-  type ErrorCode,
-  SERVER_UNREACHABLE_MESSAGE,
-  ServerUnreachableError,
-} from '../../../api/client';
+import { apiRequest, type ErrorCode, userMessage } from '../../../api/client';
 import type { components } from '../../../api/schema.gen';
 import { dataUrlToBlob } from '../../../utils/imageUtils';
 
@@ -26,13 +20,8 @@ const INVALID_RESULT_MESSAGE =
   'Photo analysis returned an invalid result. Try again with a clearer photo.';
 const UNSUPPORTED_IMAGE_MESSAGE = 'Use a JPEG, PNG, WebP, or GIF photo to analyze belongings.';
 
-// Keyed by the generated union, so a new backend code fails `tsc` until it gets a message here.
-const ERROR_MESSAGES: Record<ErrorCode, string> = {
-  invalid_request: UNAVAILABLE_MESSAGE,
-  unauthorized: UNAVAILABLE_MESSAGE,
-  forbidden: UNAVAILABLE_MESSAGE,
-  invalid_signup_password: UNAVAILABLE_MESSAGE,
-  not_found: UNAVAILABLE_MESSAGE,
+// The codes with a text of their own. The others get UNAVAILABLE_MESSAGE.
+const ERROR_MESSAGES: Partial<Record<ErrorCode, string>> = {
   unsupported_image: UNSUPPORTED_IMAGE_MESSAGE,
   image_too_large: 'This photo is too large to analyze safely. Retake it or use a smaller image.',
   sensitive_content:
@@ -42,9 +31,6 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   unsupported_content: INVALID_RESULT_MESSAGE,
   invalid_model_output: INVALID_RESULT_MESSAGE,
   call_limit_exceeded: INVALID_RESULT_MESSAGE,
-  provider_error: UNAVAILABLE_MESSAGE,
-  provider_timeout: UNAVAILABLE_MESSAGE,
-  not_configured: UNAVAILABLE_MESSAGE,
 };
 
 export const analyzeImage = async (base64Image: string): Promise<RecognitionResponse> => {
@@ -67,19 +53,7 @@ export const analyzeImage = async (base64Image: string): Promise<RecognitionResp
       signal: AbortSignal.timeout(RECOGNIZE_TIMEOUT_MS),
     });
   } catch (error) {
-    if (error instanceof ApiRequestError) {
-      console.error('Recognition failed:', {
-        status: error.status,
-        code: error.code,
-        message: error.apiMessage,
-        requestId: error.requestId,
-      });
-      throw new Error(error.code === null ? UNAVAILABLE_MESSAGE : ERROR_MESSAGES[error.code]);
-    }
-    console.error('Recognition request failed:', error);
-    throw new Error(
-      error instanceof ServerUnreachableError ? SERVER_UNREACHABLE_MESSAGE : UNAVAILABLE_MESSAGE,
-    );
+    throw new Error(userMessage(error, UNAVAILABLE_MESSAGE, ERROR_MESSAGES));
   }
 
   const { items, usage } = body;

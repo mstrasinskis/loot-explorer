@@ -1,10 +1,4 @@
-import {
-  ApiRequestError,
-  apiRequest,
-  type ErrorCode,
-  SERVER_UNREACHABLE_MESSAGE,
-  ServerUnreachableError,
-} from '../../api/client';
+import { apiRequest, type ErrorCode, userMessage } from '../../api/client';
 import type { components } from '../../api/schema.gen';
 
 export type ChatMessage = components['schemas']['ChatMessage'];
@@ -21,23 +15,12 @@ const ASSISTANT_TIMEOUT_MS = 100_000;
 const UNAVAILABLE_MESSAGE = 'The assistant is unavailable right now. Try again later.';
 const NO_ANSWER_MESSAGE = 'The assistant could not work out an answer. Try asking differently.';
 
-// Keyed by the generated union, so a new backend code fails `tsc` until it gets a message here.
-const ERROR_MESSAGES: Record<ErrorCode, string> = {
+// The codes with a text of their own. The others get UNAVAILABLE_MESSAGE.
+const ERROR_MESSAGES: Partial<Record<ErrorCode, string>> = {
   invalid_request: 'The assistant could not take this conversation. Reload to start a new one.',
-  unauthorized: UNAVAILABLE_MESSAGE,
-  forbidden: UNAVAILABLE_MESSAGE,
-  invalid_signup_password: UNAVAILABLE_MESSAGE,
-  not_found: UNAVAILABLE_MESSAGE,
-  unsupported_image: UNAVAILABLE_MESSAGE,
-  image_too_large: UNAVAILABLE_MESSAGE,
-  sensitive_content: UNAVAILABLE_MESSAGE,
-  low_confidence: UNAVAILABLE_MESSAGE,
-  unsupported_content: UNAVAILABLE_MESSAGE,
   invalid_model_output: NO_ANSWER_MESSAGE,
   call_limit_exceeded: NO_ANSWER_MESSAGE,
-  provider_error: UNAVAILABLE_MESSAGE,
   provider_timeout: 'The assistant took too long to answer. Try again.',
-  not_configured: UNAVAILABLE_MESSAGE,
 };
 
 /**
@@ -52,18 +35,6 @@ export const sendMessages = async (messages: ChatMessage[]): Promise<AssistantRe
       signal: AbortSignal.timeout(ASSISTANT_TIMEOUT_MS),
     });
   } catch (error) {
-    if (error instanceof ApiRequestError) {
-      console.error('Assistant request failed:', {
-        status: error.status,
-        code: error.code,
-        message: error.apiMessage,
-        requestId: error.requestId,
-      });
-      throw new Error(error.code === null ? UNAVAILABLE_MESSAGE : ERROR_MESSAGES[error.code]);
-    }
-    console.error('Assistant request failed:', error);
-    throw new Error(
-      error instanceof ServerUnreachableError ? SERVER_UNREACHABLE_MESSAGE : UNAVAILABLE_MESSAGE,
-    );
+    throw new Error(userMessage(error, UNAVAILABLE_MESSAGE, ERROR_MESSAGES));
   }
 };
