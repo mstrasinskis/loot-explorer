@@ -43,7 +43,6 @@ from app import seed
 from app.accounts.service import find_account
 from app.assistant.agent import (
     MODEL_CALL_LIMIT,
-    MODEL_CALL_TIMEOUT_SECONDS,
     TOOL_CALL_LIMIT,
     Answer,
     run_assistant,
@@ -516,7 +515,6 @@ async def run_eval(
             model = build_chat_model(
                 http_client,
                 settings,
-                timeout_seconds=MODEL_CALL_TIMEOUT_SECONDS,
                 reasoning_effort=reasoning_effort,
             )
             # As the app's sessions, because the service functions read objects after a commit.

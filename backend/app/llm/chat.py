@@ -22,13 +22,16 @@ _NO_RETRIES = RetryConfig("none", BackoffStrategy(0, 0, 0, 0), retry_connection_
 # The lowest reasoning effort of CHAT_MODEL. A switch to a model without `none`, such as a Gemini
 # Flash model, whose lowest is `low`, changes this too.
 REASONING_EFFORT = "none"
+# Each phase of a model call, as in httpx. The run's deadline in app/assistant/agent.py bounds the
+# whole request.
+MODEL_CALL_TIMEOUT_SECONDS = 30
 
 
 def build_chat_model(
     http_client: httpx.AsyncClient,
     settings: Settings,
     *,
-    timeout_seconds: float,
+    timeout_seconds: float = MODEL_CALL_TIMEOUT_SECONDS,
     reasoning_effort: str = REASONING_EFFORT,
 ) -> ChatOpenRouter:
     """CHAT_MODEL at `reasoning_effort`, sending through the app's HTTP client.

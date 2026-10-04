@@ -18,7 +18,6 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.accounts.router import router as accounts_router
 from app.accounts.tokens import REDACT_TOKENS
-from app.assistant.agent import MODEL_CALL_TIMEOUT_SECONDS
 from app.assistant.router import router as assistant_router
 from app.catalog.photos import build_photo_store
 from app.catalog.router import router as catalog_router
@@ -179,9 +178,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 app.state.photos = build_photo_store(settings, client)
                 app.state.embeddings = OpenRouterEmbeddings(client, settings)
                 try:
-                    app.state.chat_model = build_chat_model(
-                        client, settings, timeout_seconds=MODEL_CALL_TIMEOUT_SECONDS
-                    )
+                    app.state.chat_model = build_chat_model(client, settings)
                 except ApiError:
                     # No key. The assistant then answers not_configured, as recognition does.
                     app.state.chat_model = None

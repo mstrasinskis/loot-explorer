@@ -175,11 +175,6 @@ Each entry is one mechanism in several places, or a mixed convention, found by a
 - **Why:** the contract lists the colors and the materials, so `Item.color` and `Item.material` in `frontend/src/api/schema.gen.ts` are unions, but `frontend/src/itemColor.ts` and `frontend/src/itemMaterial.ts` keep lists of their own, checked against the recognition's in `frontend/src/api/contractChecks.ts`, and `frontend/src/features/inventory/itemDraft.ts` still coerces an unknown color to `multicolor` and an unknown material to `mixed`, values the API no longer lets through.
 - **Where to start:** `ItemColor` and `ItemMaterial` from `schema.gen.ts`, `ITEM_COLORS` derived from the swatch table, and the normalizers, the coercions and `contractChecks.ts` gone.
 
-### Smaller repeats on the backend
-
-- **Why:** `backend/app/main.py` imports the model call's timeout from `app.assistant.agent` to build the chat model. The constant belongs next to the model.
-- **Where to start:** `MODEL_CALL_TIMEOUT_SECONDS` next to `build_chat_model()`.
-
 ### Comments that tell the history
 
 - **Why:** comments explain the code by what came before it: Dexie in `backend/app/catalog/service.py`, the stages in `backend/app/config.py` and `backend/app/recognition/constants.py`, a section of a deleted plan in `backend/app/knowledge/store.py`, `backend/app/knowledge/chunking.py` and `backend/app/search/catalog.py`, and the TypeScript SDK in `backend/app/llm/openrouter.py`.

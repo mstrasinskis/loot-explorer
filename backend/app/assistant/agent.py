@@ -32,8 +32,6 @@ from app.llm.openrouter import upstream_error_message
 
 MODEL_CALL_LIMIT = 6
 TOOL_CALL_LIMIT = 10
-# Each phase of a model call, as in httpx. The run's deadline bounds the whole request.
-MODEL_CALL_TIMEOUT_SECONDS = 30
 RUN_TIMEOUT_SECONDS = 90
 # The name of a run's root in a trace
 RUN_NAME = "assistant"
