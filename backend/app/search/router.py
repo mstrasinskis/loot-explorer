@@ -1,11 +1,14 @@
+from functools import partial
+
 from fastapi import APIRouter, Depends, Request
 
 from app.db import SessionDep
 from app.dependencies import CurrentAccount, UsageRecorder, require_client_header
-from app.errors import ApiError, error_responses
+from app.errors import error_responses
 from app.llm.embeddings import EmbeddingsDep
 from app.search.duplicates import find_duplicates
 from app.search.schemas import Duplicates, DuplicatesRequest, DuplicatesResponse
+from app.usage.service import with_usage
 
 router = APIRouter()
 
@@ -38,15 +41,11 @@ async def check_duplicates(
     """
     log: dict[str, object] = request.state.log_fields
     log["item_count"] = len(body.items)
-    try:
-        candidates, usage = await find_duplicates(session, account.id, body.items, embeddings)
-    except ApiError as error:
-        if error.usage is not None:
-            await record_usage("embedding", error.usage, error.code)
-        raise
-    # After the queries, because a record that fails leaves the session unusable
-    if usage is not None:
-        await record_usage("embedding", usage, None)
+    # The record comes after the queries, because a record that fails leaves the session unusable.
+    candidates = await with_usage(
+        find_duplicates(session, account.id, body.items, embeddings),
+        partial(record_usage, "embedding"),
+    )
     log["candidate_count"] = sum(map(len, candidates))
     return DuplicatesResponse(
         results=[

@@ -22,7 +22,7 @@ from app.llm.embeddings import MAX_TEXTS_PER_REQUEST, OpenRouterEmbeddings
 from app.models import Item, ItemEmbedding
 from app.schemas import Usage
 from app.search.template import TEMPLATE_VERSION, render, text_hash
-from app.usage.service import record_usage
+from app.usage.service import record_usage, with_usage
 
 logger = logging.getLogger(__name__)
 
@@ -197,25 +197,20 @@ async def embed_account(
     # No transaction stays open during the requests.
     await session.commit()
 
+    async def record(usage: Usage, error_code: ErrorCode | None) -> None:
+        counts.add_usage(usage)
+        await record_usage(session, account_id, "embedding", usage, error_code)
+
     for start in range(0, len(pending), MAX_TEXTS_PER_REQUEST):
         batch = pending[start : start + MAX_TEXTS_PER_REQUEST]
         counts.requests += 1
-        try:
-            vectors, usage = await embeddings.embed(
-                [text for _, text in batch], input_type="document"
-            )
-        except ApiError as error:
-            if error.usage is not None:
-                counts.add_usage(error.usage)
-                await record_usage(session, account_id, "embedding", error.usage, error.code)
-            raise
+        vectors = await with_usage(
+            embeddings.embed([text for _, text in batch], input_type="document"), record
+        )
         embedded = [
             (item_id, text, vector) for (item_id, text), vector in zip(batch, vectors, strict=True)
         ]
         stored = await store_entries(session, account_id, embeddings.model, embedded)
-        if usage is not None:
-            counts.add_usage(usage)
-            await record_usage(session, account_id, "embedding", usage, None)
         await session.commit()
         counts.embedded += stored
         counts.changed += len(batch) - stored

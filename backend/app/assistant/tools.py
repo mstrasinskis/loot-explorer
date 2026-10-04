@@ -23,7 +23,7 @@ from app.llm.embeddings import OpenRouterEmbeddings
 from app.models import Item
 from app.schemas import Usage
 from app.search.catalog import search_catalog as nearest_items
-from app.usage.service import UsageKind
+from app.usage.service import UsageKind, with_usage
 
 KNOWLEDGE_RESULTS = 5
 # list_catalog returns at most this many items, and says when more follow.
@@ -97,14 +97,11 @@ class ToolContext:
 
     async def embed_query(self, text: str) -> list[float]:
         """Embed a query, one model call, and note what it billed. Raises ApiError."""
-        try:
-            vectors, usage = await self.embeddings.embed([text], input_type="query")
-        except ApiError as error:
-            if error.usage is not None:
-                self.trace.billed.append(Billed("embedding", error.usage, error.code))
-            raise
-        if usage is not None:
-            self.trace.billed.append(Billed("embedding", usage, None))
+
+        async def note(usage: Usage, error_code: ErrorCode | None) -> None:
+            self.trace.billed.append(Billed("embedding", usage, error_code))
+
+        vectors = await with_usage(self.embeddings.embed([text], input_type="query"), note)
         return vectors[0]
 
 

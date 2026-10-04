@@ -2,13 +2,14 @@
 the account."""
 
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Literal
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.errors import ErrorCode
+from app.errors import ApiError, ErrorCode
 from app.models import UsageRecord
 from app.schemas import Usage, unix_ms
 from app.usage.schemas import UsageResponse
@@ -38,6 +39,24 @@ async def record_usage(
         )
     )
     await session.commit()
+
+
+async def with_usage[T](
+    work: Awaitable[tuple[T, Usage | None]],
+    record: Callable[[Usage, ErrorCode | None], Awaitable[None]],
+) -> T:
+    """Await `work`, a call that returns its result with what the provider billed, hand the
+    usage to `record`, and return the result. A billed ApiError is recorded with its code
+    before it propagates."""
+    try:
+        result, usage = await work
+    except ApiError as error:
+        if error.usage is not None:
+            await record(error.usage, error.code)
+        raise
+    if usage is not None:
+        await record(usage, None)
+    return result
 
 
 async def summarize_usage(session: AsyncSession, account_id: uuid.UUID) -> UsageResponse:

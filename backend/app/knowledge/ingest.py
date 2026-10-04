@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.config import Settings
 from app.db import create_engine
-from app.errors import ApiError
+from app.errors import ApiError, ErrorCode
 from app.knowledge.chunking import (
     CHUNK_SETTING,
     LIBRARY_DIR,
@@ -35,6 +35,7 @@ from app.knowledge.store import open_store
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST, OpenRouterEmbeddings
 from app.models import KnowledgeChunk
 from app.schemas import Usage
+from app.usage.service import with_usage
 
 # Fixed, so that a chunk gets the same ID on every run
 CHUNK_ID_NAMESPACE = uuid.UUID("eafd06ff-0ded-4207-b3bf-dbf1df5211c8")
@@ -107,18 +108,15 @@ async def ingest(
 
     store = await open_store(engine, embeddings)
     missing = [(id_, chunk) for id_, chunk in chunks_by_id.items() if id_ not in stored]
+
+    async def note(usage: Usage, error_code: ErrorCode | None) -> None:
+        counts.add_usage(usage)
+
     for start in range(0, len(missing), MAX_TEXTS_PER_REQUEST):
         batch = missing[start : start + MAX_TEXTS_PER_REQUEST]
         texts = [chunk.content for _, chunk in batch]
         counts.requests += 1
-        try:
-            vectors, usage = await embeddings.embed(texts, input_type="document")
-        except ApiError as error:
-            if error.usage is not None:
-                counts.add_usage(error.usage)
-            raise
-        if usage is not None:
-            counts.add_usage(usage)
+        vectors = await with_usage(embeddings.embed(texts, input_type="document"), note)
         await store.aadd_embeddings(
             texts,
             vectors,
