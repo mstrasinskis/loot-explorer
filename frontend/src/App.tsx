@@ -4,8 +4,8 @@ import { routes } from './routes';
 import HomePage from './pages/HomePage';
 import ItemPage from './pages/ItemPage';
 import SettingsPage from './pages/SettingsPage';
-import CapturePreview from './features/capture';
-import { AccountGate } from './features/account';
+import CapturePreview from './features/capture/CapturePreview';
+import AccountGate from './features/account/AccountGate';
 import { queryClient } from './api/queryClient';
 
 function App() {

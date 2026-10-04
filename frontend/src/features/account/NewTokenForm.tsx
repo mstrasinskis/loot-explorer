@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useState } from 'react';
-import { CheckboxField } from '../../components/fields';
+import { CheckboxField } from '../../components/fields/CheckboxField';
 import { Button } from '../../components/ui/button';
 import type { CreateAccountResponse } from './accountApi';
 import StartLayout from './StartLayout';

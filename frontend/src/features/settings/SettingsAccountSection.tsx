@@ -7,7 +7,8 @@ import { Button } from '../../components/ui/button';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { routes } from '../../routes';
 import { useUserStore } from '../../store';
-import { deleteAccount, TokenField, useAccount } from '../account';
+import { deleteAccount, useAccount } from '../account/accountApi';
+import TokenField from '../account/TokenField';
 
 const SettingsAccountSection: React.FC = () => {
   // Never null here, because the start screen shows while no token is stored.

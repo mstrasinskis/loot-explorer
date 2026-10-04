@@ -4,23 +4,9 @@ import { DEFAULT_DAYS_BETWEEN_USES } from '../../../item/daysBetweenUses';
 import type { UnsavedItem } from '../../../item/itemApi';
 import type { Item } from '../../../item/itemTypes';
 import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../../item/itemPurchaseDate';
-import { getItemColorSwatchStyle, normalizeItemColor } from '../../../item/itemColor';
 import { cropImage, resizeImage } from '../../../utils/imageUtils';
 import type { DetectedItem } from '../recognitionApi';
 import type { PendingItem } from './types';
-
-const LIGHT_ITEM_COLORS = new Set([
-  'white',
-  'yellow',
-  'beige',
-  'silver',
-  'gold',
-  'transparent',
-  'black and white',
-  'multicolor',
-]);
-
-export const ITEM_BADGE_CORNER_TRANSLATE = 'translate(-23%, -23%)';
 
 const normalizeBaseName = (name: string): string => {
   const normalized = name.trim().replace(/\s+/g, ' ');
@@ -39,17 +25,6 @@ export const getDetectionBoxStyle = (
     left: `${clampPercent(xmin / 10)}%`,
     width: `${clampPercent((xmax - xmin) / 10)}%`,
     height: `${clampPercent((ymax - ymin) / 10)}%`,
-  };
-};
-
-export const getItemIndexBadgeStyle = (color: unknown): React.CSSProperties => {
-  const normalizedColor = normalizeItemColor(color);
-  const isLightColor = LIGHT_ITEM_COLORS.has(normalizedColor);
-
-  return {
-    ...getItemColorSwatchStyle(normalizedColor),
-    color: isLightColor ? '#0f172a' : '#ffffff',
-    textShadow: isLightColor ? '0 1px 1px rgba(255,255,255,0.9)' : '0 1px 1px rgba(0,0,0,0.35)',
   };
 };
 

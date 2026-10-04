@@ -15,7 +15,10 @@ npm run lint           # biome check .
 npm run format         # biome format --write .
 npm run api:types      # regenerate src/api/schema.gen.ts from ../backend/openapi.json
 npm run test:e2e -- <spec> -g "<test name>"   # Playwright, Chromium only
+npx --yes knip      # unused files, exports and dependencies, which Biome does not find
 ```
+
+`knip` reports the unused exports of `src/components/ui/` and of `src/api/schema.gen.ts` too. Those are the libraries' and stay.
 
 Use `npx tsc -b` for type checks. `npx tsc --noEmit` checks nothing here, because `tsconfig.json` is a solution file with `"files": []`.
 
@@ -47,21 +50,21 @@ The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci -
 
   A link to an item carries the IDs of the items to page through in `location.state`, made by `itemLocationState()` and read by `readItemIds()` in `routes.ts`. An item opened by its URL has none, so its dialog shows no arrows, and closing it goes to `/`. No route lists the whole catalog. `AccountGate` renders the start screen instead of the routes while no token is stored, or after the server rejected it.
 - `src/pages/`: thin route components.
-- `src/features/{account,assistant,capture,inventory,settings}/`: each feature's `index.ts` is its public API. Import other features through their barrel, not through deep paths.
+- `src/features/{account,assistant,capture,inventory,settings}/`: the features. There are no barrels: every import names its file.
   - `account/`: the start screen, which creates a catalog or opens one by its token, `AccountGate`, `TokenField`, `useAccount()` and `deleteAccount()`. A creation that the server refuses with `invalid_signup_password` makes the start screen ask for the server's sign-up password, and sends it, trimmed, with the next try. A server without one never asks.
   - `capture/`: `CaptureButton`, the **+** that floats at the bottom right of the home page, which takes the photo and opens the capture review with it, and the review itself. The review asks `POST /api/items/duplicates` which stored items the pending ones may be, and never while it saves, because each save refreshes the item queries. Saving or cancelling returns to the chat.
   - `assistant/`: the chat on `/`. `AssistantChat` keeps the conversation in component state, lost on a reload, and sends the last 20 messages of it, the backend's cap, with each message through `assistantApi.ts`, whose texts for the error codes go through `userMessage()`, as `recognitionApi.ts`'s do. `AssistantMessage` shows a turn: an assistant turn's reply, its question, the cited items as cards that open the item dialog, each link carrying the answer's item IDs so that the dialog pages through them, with the thumbnails from `useAllItems()`, the sources, and the tool calls in a collapsible list.
   - `inventory/`: `ItemDialog`, the item over the chat, with its arrows, its position such as "1 of 2", and its close button, around `ItemDetail`, the item's photo, fields and actions. `ItemEditDialog` is the one editor of an item's fields, which the item dialog and the capture cards open. `itemDraft.ts` turns an item into the editor's draft, and the draft back into the fields that the API accepts.
   - `settings/`: the sections of `/settings`. The Account section shows the token, signs out, and deletes the catalog with `DELETE /api/accounts/me` after a confirmation that names the item count. Both leave through `signOut()`.
-- `src/components/app/`: app shell, and `LoadError`, the failed-load message with a retry button. `src/components/fields/`: reusable form fields. `src/components/ui/`: shadcn primitives.
+- `src/components/app/`: app shell, and `LoadError`, the failed-load message with a retry button. `src/components/fields/`: reusable form fields. `src/components/ui/`: the shadcn primitives that the app renders. One that nothing renders is deleted, and `npx shadcn add` brings it back.
 - `src/item/`: the item, which every feature reads.
   - `itemTypes.ts`: the type `Item`. `itemCategory.ts`, `itemColor.ts`, `itemMaterial.ts`, `itemDimensions.ts`, `itemPurchaseDate.ts` and `daysBetweenUses.ts`: the fields' constants and the helpers that the forms parse their inputs with.
   - `itemApi.ts`: every request to the item API: the reads, `saveItemWithPhoto()`, `deleteItem()`, and `findDuplicates()`, for `POST /api/items/duplicates`.
   - `itemQueries.ts`: the TanStack Query hooks over `itemApi.ts`.
-    - Every item query key starts with `ITEM_QUERY_KEY`, and the mutation hooks invalidate it.
+    - Every item query key starts with the `items` prefix, and the mutation hooks invalidate it.
       - A successful delete leaves out the deleted item's own queries. Its dialog is still open, and their refetch would get 404.
     - The duplicate check is a billed model call, so it sets `staleTime: Infinity`. Only a catalog write or a retry asks again.
-    - The full photos have keys of their own, outside `ITEM_QUERY_KEY`, so that saving an item's fields does not download its photo again. The save hook updates that cache after an upload.
+    - The full photos have keys of their own, outside that prefix, so that saving an item's fields does not download its photo again. The save hook updates that cache after an upload.
 - `src/store.ts`: `useUserStore`, persisted as `user-storage` (v11): the token and the currency rate, and no more. It has no `partialize`, so all state is persisted, `accountToken` included.
 - `src/features/capture/recognitionApi.ts`: `analyzeImage()`, which sends `POST /api/recognize` through `apiRequest()` and gives a failure its text through `userMessage()`, with texts of its own for the codes about the photo. The backend records the usage of each billed request, and `useUsage()` in `src/features/settings/usageApi.ts` reads it from `GET /api/usage`.
 - `src/api/`: the backend API.
@@ -78,8 +81,7 @@ For anything not listed here, read the code rather than old notes.
 
 ## Data rules
 
-- **No direct API calls for the catalog from UI code.** Components read the catalog through the query hooks in `itemQueries.ts` and write through its mutation hooks, which call `itemApi.ts`.
-  - A write that bypasses the mutation hooks invalidates `ITEM_QUERY_KEY` itself. Otherwise the screens keep showing stale data.
+- **No direct API calls for the catalog from UI code.** Components read the catalog through the query hooks in `itemQueries.ts` and write through its mutation hooks, which call `itemApi.ts`. A write anywhere else would leave the screens showing stale data.
 - Every item write goes through `saveItemWithPhoto()`:
   - It sends the item with `PUT /api/items/{id}`, and a photo with `PUT /api/items/{id}/photo`. The server validates the item and makes the 256 px thumbnail.
   - An empty photo leaves the stored photo alone, and the save hook sends none when the photo equals the cached one.

@@ -230,7 +230,7 @@ flowchart TB
 | `llm/` | what every OpenRouter call shares, the chat model, our own embeddings client and the LangSmith tracing |
 | `evals/` | the recognition eval, the search eval and the assistant checks, with their committed results |
 
-`frontend/src/` is a set of features behind public `index.ts` files, over one data layer. Every request goes through `api/client.ts`, `apiRequest()` for JSON and `apiRequestBlob()` for a photo, and the catalog only through the query hooks in `item/itemQueries.ts`. The API types are generated from `backend/openapi.json`, the API contract. [frontend/AGENTS.md](../frontend/AGENTS.md) has the details.
+`frontend/src/` is a set of features over one data layer. Every request goes through `api/client.ts`, `apiRequest()` for JSON and `apiRequestBlob()` for a photo, and the catalog only through the query hooks in `item/itemQueries.ts`. The API types are generated from `backend/openapi.json`, the API contract. [frontend/AGENTS.md](../frontend/AGENTS.md) has the details.
 
 ```mermaid
 flowchart TB
@@ -241,7 +241,7 @@ flowchart TB
         capture["/capture — photo, recognition, review"]
         settings["/settings"]
     end
-    subgraph features["src/features/*, each behind its index.ts"]
+    subgraph features["src/features/*"]
         account["account/<br/>start screen, token, sign-up password"]
         assistantF["assistant/<br/>AssistantChat, AssistantMessage"]
         captureF["capture/<br/>CaptureButton, CapturePreview"]

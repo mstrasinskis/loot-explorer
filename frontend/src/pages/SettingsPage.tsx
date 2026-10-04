@@ -1,6 +1,6 @@
 import AppHeader from '../components/app/AppHeader';
 import BackLinkButton from '../components/app/BackLinkButton';
-import Settings from '../features/settings';
+import Settings from '../features/settings/Settings';
 import { routes } from '../routes';
 
 export default function SettingsPage() {

@@ -7,7 +7,7 @@ export type AssistantResponse = components['schemas']['AssistantResponse'];
 export type ToolCall = components['schemas']['ToolCall'];
 
 // The backend's caps. Older turns of a longer conversation are left out of a request.
-export const MAX_MESSAGES = 20;
+const MAX_MESSAGES = 20;
 export const MAX_MESSAGE_LENGTH = 4_000;
 
 // Longer than the backend's 90 s deadline for a run, so the backend's 504 arrives first.

@@ -2,11 +2,11 @@ import type React from 'react';
 import { Link } from 'react-router-dom';
 import type { Item } from '../../item/itemTypes';
 import { itemLocationState, routes } from '../../routes';
-import { ItemAvatar } from '../inventory';
+import ItemAvatar from '../inventory/ItemAvatar';
 import type { AssistantResponse, ToolCall } from './assistantApi';
 
 /** A tool call with a key of its own, because the API gives the calls none. */
-export type ToolCallRow = ToolCall & { id: number };
+type ToolCallRow = ToolCall & { id: number };
 
 export type Turn =
   | { id: number; role: 'user'; content: string }

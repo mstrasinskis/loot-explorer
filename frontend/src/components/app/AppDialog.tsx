@@ -8,7 +8,7 @@ import {
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '../ui/dialog';
 
-export type AppDialogVariant = 'info' | 'success' | 'warning' | 'danger';
+type AppDialogVariant = 'info' | 'success' | 'warning' | 'danger';
 
 export type AppDialogOptions = {
   title: string;

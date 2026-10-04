@@ -1,7 +1,7 @@
 import { Outlet } from 'react-router-dom';
 import AppHeader from '../components/app/AppHeader';
-import AssistantChat from '../features/assistant';
-import { CaptureButton } from '../features/capture';
+import AssistantChat from '../features/assistant/AssistantChat';
+import CaptureButton from '../features/capture/CaptureButton';
 
 /**
  * The home page: the assistant chat, the floating capture button, and the item dialog over them

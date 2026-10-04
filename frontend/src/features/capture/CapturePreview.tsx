@@ -48,16 +48,10 @@ const CapturePreview: React.FC = () => {
   const [isScrollTopVisible, setIsScrollTopVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const hasStartedAnalysis = React.useRef(false);
-  const lastScrollYRef = useRef(0);
 
   useEffect(() => {
-    const handleScroll = () => {
-      const y = window.scrollY || 0;
-      setIsScrollTopVisible(y > 320);
-      lastScrollYRef.current = y;
-    };
-    lastScrollYRef.current = window.scrollY || 0;
-    setIsScrollTopVisible(lastScrollYRef.current > 320);
+    const handleScroll = () => setIsScrollTopVisible(window.scrollY > 320);
+    handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);

@@ -3,7 +3,7 @@ import type { components } from './schema.gen';
 export type ErrorCode = components['schemas']['ErrorDetail']['code'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 
-export const SERVER_UNREACHABLE_MESSAGE =
+const SERVER_UNREACHABLE_MESSAGE =
   "Can't reach the Loot Explorer server. Check your connection and try again.";
 
 // Keyed by the generated union, so a new backend code fails `tsc` until it is listed here, and

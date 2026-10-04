@@ -1,14 +1,5 @@
 const BASE64_DATA_URL_PATTERN = /^data:([^;,]+);base64,(.*)$/;
 
-const fileToDataUrlInternal = (file: File | Blob): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = (event) => resolve(event.target?.result as string);
-    reader.onerror = (err) => reject(err);
-  });
-};
-
 const loadImageFromDataUrl = (dataUrl: string): Promise<HTMLImageElement> => {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -21,7 +12,14 @@ const loadImageFromDataUrl = (dataUrl: string): Promise<HTMLImageElement> => {
 /**
  * Converts a file/blob to a base64 data URL.
  */
-export const fileToDataUrl = (file: File | Blob): Promise<string> => fileToDataUrlInternal(file);
+export const fileToDataUrl = (file: File | Blob): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = (event) => resolve(event.target?.result as string);
+    reader.onerror = (err) => reject(err);
+  });
+};
 
 /**
  * Converts a base64 data URL to a Blob of the same type.
@@ -50,7 +48,7 @@ export const resizeImage = async (
   source: File | Blob | string,
   maxSize: number = MAX_IMAGE_SIZE,
 ): Promise<string> => {
-  const dataUrl = typeof source === 'string' ? source : await fileToDataUrlInternal(source);
+  const dataUrl = typeof source === 'string' ? source : await fileToDataUrl(source);
   const img = await loadImageFromDataUrl(dataUrl);
 
   const canvas = document.createElement('canvas');
@@ -128,22 +126,18 @@ export const rotateImage = async (source: string, quarterTurns: number): Promise
  * Ensures the output is always a square by expanding the smaller dimension.
  * @param base64 - Original image base64
  * @param box_2d - Normalized coordinates from the recognition model
- * @param extraPaddingPercent - Percentage of the max dimension to add as padding to all sides (default: 10)
+ * @param extraPaddingPercent - Percentage of the max dimension to add as padding to all sides (default: 20)
  */
 export const cropImage = (
   base64: string,
-  box_2d: [number, number, number, number] | [[number, number, number, number]],
+  box_2d: [number, number, number, number],
   extraPaddingPercent: number = 20,
 ): Promise<string> => {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.src = base64;
     img.onload = () => {
-      // Solves  the issue when the model returns a wrapped array.
-      // TODO: normalize the response sooner
-      const [ymin, xmin, ymax, xmax] = Array.isArray(box_2d[0])
-        ? (box_2d[0] as [number, number, number, number])
-        : (box_2d as [number, number, number, number]);
+      const [ymin, xmin, ymax, xmax] = box_2d;
 
       const origLeft = (xmin / 1000) * img.width;
       const origTop = (ymin / 1000) * img.height;

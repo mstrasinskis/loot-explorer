@@ -1,5 +1,5 @@
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ItemDialog } from '../features/inventory';
+import ItemDialog from '../features/inventory/ItemDialog';
 import { itemLocationState, readItemIds, routes } from '../routes';
 
 export default function ItemPage() {

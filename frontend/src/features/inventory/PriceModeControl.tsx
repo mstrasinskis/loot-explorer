@@ -3,9 +3,9 @@ import { cn } from '@/lib/utils';
 import { MoneyNumberField } from '../../components/fields/MoneyNumberField';
 import MoneyIcon from '../../components/MoneyIcon';
 
-export type PriceMode = 'price' | 'upkeep';
+type PriceMode = 'price' | 'upkeep';
 
-export const deriveInitialPriceMode = (annualUpkeep: string): PriceMode =>
+const deriveInitialPriceMode = (annualUpkeep: string): PriceMode =>
   (parseFloat(annualUpkeep) || 0) > 0 ? 'upkeep' : 'price';
 
 const MODES: { value: PriceMode; label: string }[] = [

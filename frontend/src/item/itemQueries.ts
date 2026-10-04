@@ -18,7 +18,7 @@ import {
 import type { Item } from './itemTypes';
 
 // The prefix of every item query key. Every catalog write invalidates it.
-export const ITEM_QUERY_KEY = ['items'] as const;
+const ITEM_QUERY_KEY = ['items'] as const;
 
 const itemQueryKeys = {
   all: [...ITEM_QUERY_KEY, 'all'] as const,
