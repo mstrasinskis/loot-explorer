@@ -22,12 +22,7 @@ import {
   Watch,
 } from 'lucide-react';
 import { Badge } from '../../components/ui/badge';
-import {
-  ITEM_CATEGORIES,
-  getItemCategoryDetails,
-  type ItemCategory,
-  type ItemCategoryIconName,
-} from '../../item/itemCategory';
+import { ITEM_CATEGORIES, ITEM_CATEGORY_LABELS, type ItemCategory } from '../../item/itemCategory';
 
 type ChipSize = 'default' | 'lg' | 'xl';
 
@@ -43,27 +38,27 @@ const iconSizeClass: Record<ChipSize, string> = {
   xl: 'size-4 shrink-0',
 };
 
-const ICON_MAP: Record<ItemCategoryIconName, LucideIcon> = {
-  shirt: Shirt,
-  watch: Watch,
-  briefcase: Briefcase,
-  'tablet-smartphone': TabletSmartphone,
+const CATEGORY_ICONS: Record<ItemCategory, LucideIcon> = {
+  accessories: Watch,
+  bags: Briefcase,
   cable: Cable,
-  utensils: Utensils,
-  armchair: Armchair,
-  amphora: Amphora,
-  'towel-rack': TowelRack,
-  'book-open': BookOpen,
-  'scan-heart': ScanHeart,
-  'spray-can': SprayCan,
-  'fishing-rod': FishingRod,
-  dumbbell: Dumbbell,
-  bike: Bike,
-  hammer: Hammer,
-  'paw-print': PawPrint,
-  archive: Archive,
-  'sport-shoe': SportShoe,
-  'circle-help': CircleHelp,
+  care: ScanHeart,
+  cleaning: SprayCan,
+  clothing: Shirt,
+  electronics: TabletSmartphone,
+  footwear: SportShoe,
+  furniture: Armchair,
+  hobbies: FishingRod,
+  home: Amphora,
+  kitchen: Utensils,
+  mobility: Bike,
+  paper: BookOpen,
+  pets: PawPrint,
+  sports: Dumbbell,
+  storage: Archive,
+  textiles: TowelRack,
+  tools: Hammer,
+  other: CircleHelp,
 };
 
 type ItemCategoryChipProps = {
@@ -77,30 +72,30 @@ const ItemCategoryChip: React.FC<ItemCategoryChipProps> = ({
   size = 'default',
   testId,
 }) => {
-  const details = getItemCategoryDetails(category);
-  const Icon = ICON_MAP[details.icon];
+  const Icon = CATEGORY_ICONS[category];
   return (
     <Badge variant="secondary" className={sizeClass[size]} data-test-id={testId}>
       <Icon className={iconSizeClass[size]} aria-hidden="true" />
-      {details.label}
+      {ITEM_CATEGORY_LABELS[category]}
     </Badge>
   );
 };
 
+// By label, with "Other" last.
 export const CATEGORY_SELECT_OPTIONS_WITH_ICONS = [...ITEM_CATEGORIES]
   .sort((a, b) => {
-    if (a.key === 'other') return 1;
-    if (b.key === 'other') return -1;
-    return a.label.localeCompare(b.label);
+    if (a === 'other') return 1;
+    if (b === 'other') return -1;
+    return ITEM_CATEGORY_LABELS[a].localeCompare(ITEM_CATEGORY_LABELS[b]);
   })
-  .map((c) => {
-    const Icon = ICON_MAP[c.icon];
+  .map((category) => {
+    const Icon = CATEGORY_ICONS[category];
     return {
-      value: c.key as ItemCategory,
+      value: category,
       label: (
         <span className="flex items-center gap-1.5">
           <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-          {c.label}
+          {ITEM_CATEGORY_LABELS[category]}
         </span>
       ),
     };

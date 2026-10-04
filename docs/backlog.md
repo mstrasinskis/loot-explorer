@@ -177,7 +177,7 @@ Each entry is one mechanism in several places, or a mixed convention, found by a
 
 ### Dead code in the frontend
 
-- **Why:** `ITEM_COLOR_HEX` in `frontend/src/item/itemColor.ts`, `CATEGORY_SELECT_OPTIONS` and the `description` of each category in `frontend/src/item/itemCategory.ts`, `getItemIndexBadgeStyle()` with its tables in `frontend/src/features/capture/preview/capturePreviewUtils.ts`, `lastScrollYRef` in `frontend/src/features/capture/CapturePreview.tsx`, the wrapper `fileToDataUrlInternal()` and the wrapped-array branch of `cropImage()` in `frontend/src/utils/imageUtils.ts`, though the backend guarantees a tuple of four. The barrel `frontend/src/features/inventory/index.ts` exports eleven names, two are imported, and `NewItemCard` goes around it. Biome finds unused imports, not unused exports.
+- **Why:** `ITEM_COLOR_HEX` in `frontend/src/item/itemColor.ts`, `getItemIndexBadgeStyle()` with its tables in `frontend/src/features/capture/preview/capturePreviewUtils.ts`, `lastScrollYRef` in `frontend/src/features/capture/CapturePreview.tsx`, the wrapper `fileToDataUrlInternal()` and the wrapped-array branch of `cropImage()` in `frontend/src/utils/imageUtils.ts`, though the backend guarantees a tuple of four. The barrel `frontend/src/features/inventory/index.ts` exports eleven names, two are imported, and `NewItemCard` goes around it. Biome finds unused imports, not unused exports.
 - **Where to start:** a run of `knip`, then delete.
 
 ### Form fields too general for their users
