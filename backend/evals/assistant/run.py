@@ -715,7 +715,7 @@ def main(
         print("An item has no embedding, so the checks stopped.", file=sys.stderr)
         return 1
     digest = configuration_hash(configuration)
-    folder = results_folder(eval_dir, digest)
+    folder = results_folder(eval_dir, digest[:12])
     document = build_document(
         folder.name[:10], digest, configuration, args.max_cost_usd, meter, results
     )
