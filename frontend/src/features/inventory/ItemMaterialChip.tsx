@@ -1,5 +1,6 @@
 import type React from 'react';
 import { Badge } from '../../components/ui/badge';
+import type { ItemMaterial } from '../../item/itemMaterial';
 import ItemMaterialIcon from './ItemMaterialIcon';
 
 type ChipSize = 'default' | 'lg' | 'xl';
@@ -11,7 +12,7 @@ const sizeClass: Record<ChipSize, string> = {
 };
 
 type ItemMaterialChipProps = {
-  material: string;
+  material: ItemMaterial;
   size?: ChipSize;
   testId?: string;
 };
@@ -23,7 +24,7 @@ const ItemMaterialChip: React.FC<ItemMaterialChipProps> = ({
 }) => (
   <Badge variant="outline" data-test-id={testId} className={sizeClass[size]}>
     <ItemMaterialIcon material={material} className="shrink-0" aria-hidden="true" />
-    {material || 'N/A'}
+    {material}
   </Badge>
 );
 

@@ -13,29 +13,30 @@ import {
   Vegan,
   type LucideProps,
 } from 'lucide-react';
+import type { ItemMaterial } from '../../item/itemMaterial';
 
-const MATERIAL_ICON_MAP: Record<string, React.FC<LucideProps>> = {
-  canvas: Spool,
-  ceramic: Amphora,
-  cotton: Spool,
-  glass: MirrorRectangular,
-  leather: Vegan,
-  metal: InspectionPanel,
-  mixed: Shapes,
-  paper: StickyNote,
+const MATERIAL_ICONS: Record<ItemMaterial, React.FC<LucideProps>> = {
   plastic: CirclePile,
-  rubber: Balloon,
-  synthetic: Hexagon,
+  metal: InspectionPanel,
+  glass: MirrorRectangular,
   wood: Trees,
+  ceramic: Amphora,
+  paper: StickyNote,
+  rubber: Balloon,
+  leather: Vegan,
+  cotton: Spool,
   wool: Spool,
+  canvas: Spool,
+  synthetic: Hexagon,
+  mixed: Shapes,
 };
 
 type ItemMaterialIconProps = LucideProps & {
-  material: string;
+  material: ItemMaterial;
 };
 
 const ItemMaterialIcon: React.FC<ItemMaterialIconProps> = ({ material, ...props }) => {
-  const Icon = MATERIAL_ICON_MAP[material.toLowerCase()] ?? Shapes;
+  const Icon = MATERIAL_ICONS[material];
   return <Icon {...props} />;
 };
 

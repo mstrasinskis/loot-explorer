@@ -1,7 +1,7 @@
 import { type DaysBetweenUses, normalizeDaysBetweenUses } from '../../item/daysBetweenUses';
 import type { ItemCategory } from '../../item/itemCategory';
-import { type ItemColor, normalizeItemColor } from '../../item/itemColor';
-import { isItemMaterial, type ItemMaterial } from '../../item/itemMaterial';
+import type { ItemColor } from '../../item/itemColor';
+import type { ItemMaterial } from '../../item/itemMaterial';
 import { hasDimensions, UNKNOWN_DIMENSIONS } from '../../item/itemDimensions';
 import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../item/itemPurchaseDate';
 import type { Item } from '../../item/itemTypes';
@@ -63,8 +63,8 @@ export const buildItemDraft = (item: EditableItemFields): ItemDraft => {
     height: toInput(height),
     depth: toInput(depth),
     weight: toInput(item.weight),
-    material: isItemMaterial(item.material) ? item.material : 'mixed',
-    color: normalizeItemColor(item.color),
+    material: item.material,
+    color: item.color,
   };
 };
 

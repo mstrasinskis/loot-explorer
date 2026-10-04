@@ -58,7 +58,9 @@ The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci -
   - `settings/`: the sections of `/settings`. The Account section shows the token, signs out, and deletes the catalog with `DELETE /api/accounts/me` after a confirmation that names the item count. Both leave through `signOut()`.
 - `src/components/app/`: app shell, and `LoadError`, the failed-load message with a retry button. `src/components/fields/`: reusable form fields. `src/components/ui/`: the shadcn primitives that the app renders. One that nothing renders is deleted, and `npx shadcn add` brings it back.
 - `src/item/`: the item, which every feature reads.
-  - `itemTypes.ts`: the type `Item`. `itemCategory.ts`, `itemColor.ts`, `itemMaterial.ts`, `itemDimensions.ts`, `itemPurchaseDate.ts` and `daysBetweenUses.ts`: the fields' constants and the helpers that the forms parse their inputs with.
+  - `itemTypes.ts`: the type `Item`.
+  - `itemCategory.ts`, `itemColor.ts` and `itemMaterial.ts`: the three closed lists. Each takes its union from `schema.gen.ts` and keeps one record keyed by it, the category labels, the color swatches and the material labels, so a value the backend adds fails `tsc` until it has its row there. `ITEM_CATEGORIES`, `ITEM_COLORS` and `ITEM_MATERIALS`, the pickers' orders, are the records' keys. The icons, in `ItemCategoryChip.tsx` and `ItemMaterialIcon.tsx`, are keyed the same way.
+  - `itemDimensions.ts`, `itemPurchaseDate.ts` and `daysBetweenUses.ts`: the other fields' constants and the helpers that the forms parse their inputs with.
   - `itemApi.ts`: every request to the item API: the reads, `saveItemWithPhoto()`, `deleteItem()`, and `findDuplicates()`, for `POST /api/items/duplicates`.
   - `itemQueries.ts`: the TanStack Query hooks over `itemApi.ts`.
     - Every item query key starts with the `items` prefix, and the mutation hooks invalidate it.
@@ -73,7 +75,6 @@ The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci -
   - `authState.ts`: every change of the stored token, from creating a catalog to signing out or deleting it. `useAuthState` holds, in memory only, whether the server rejected the token and the new catalog whose token the start screen still shows.
   - `queryClient.ts`: the app's `QueryClient`, at module level, so that code outside React can clear the cache. Queries retry network errors and 5xx responses, never 4xx.
   - `schema.gen.ts`: the types generated from `../backend/openapi.json`. Never edit it by hand. Biome skips it.
-  - `contractChecks.ts`: type-level checks that the API's recognition enums equal the frontend's own unions, so a drift fails `tsc`.
 - `src/utils/imageUtils.ts`: resize, rotate and crop, and data URL conversion.
 - `src/vite-env.d.ts`: the types of the `VITE_` variables. Declare every new one there.
 

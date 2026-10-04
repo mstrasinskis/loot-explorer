@@ -1,22 +1,24 @@
-export const ITEM_MATERIALS = [
-  'plastic',
-  'metal',
-  'glass',
-  'wood',
-  'ceramic',
-  'paper',
-  'rubber',
-  'leather',
-  'cotton',
-  'wool',
-  'canvas',
-  'synthetic',
-  'mixed',
-] as const;
+import type { components } from '../api/schema.gen';
 
-export type ItemMaterial = (typeof ITEM_MATERIALS)[number];
+/** The catalog's materials, the contract's list. */
+export type ItemMaterial = components['schemas']['Item']['material'];
 
-const ITEM_MATERIAL_SET: ReadonlySet<string> = new Set(ITEM_MATERIALS);
+// Keyed by the contract's union, so a material missing here fails `tsc`. The picker shows the
+// materials in this order.
+export const ITEM_MATERIAL_LABELS: Record<ItemMaterial, string> = {
+  plastic: 'Plastic',
+  metal: 'Metal',
+  glass: 'Glass',
+  wood: 'Wood',
+  ceramic: 'Ceramic',
+  paper: 'Paper',
+  rubber: 'Rubber',
+  leather: 'Leather',
+  cotton: 'Cotton',
+  wool: 'Wool',
+  canvas: 'Canvas',
+  synthetic: 'Synthetic',
+  mixed: 'Mixed',
+};
 
-export const isItemMaterial = (value: string): value is ItemMaterial =>
-  ITEM_MATERIAL_SET.has(value);
+export const ITEM_MATERIALS = Object.keys(ITEM_MATERIAL_LABELS) as ItemMaterial[];

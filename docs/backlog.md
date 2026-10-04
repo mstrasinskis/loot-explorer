@@ -170,11 +170,6 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 Each entry is one mechanism in several places, or a mixed convention, found by a review of the code. None changes what the app does.
 
-### The frontend's own lists of color and material
-
-- **Why:** the contract lists the colors and the materials, so `Item.color` and `Item.material` in `frontend/src/api/schema.gen.ts` are unions, but `frontend/src/item/itemColor.ts` and `frontend/src/item/itemMaterial.ts` keep lists of their own, checked against the recognition's in `frontend/src/api/contractChecks.ts`, and `frontend/src/features/inventory/itemDraft.ts` still coerces an unknown color to `multicolor` and an unknown material to `mixed`, values the API no longer lets through.
-- **Where to start:** `ItemColor` and `ItemMaterial` from `schema.gen.ts`, `ITEM_COLORS` derived from the swatch table, and the normalizers, the coercions and `contractChecks.ts` gone.
-
 ### Form fields too general for their users
 
 - **Why:** `FieldBaseProps` in `frontend/src/components/fields/types.ts` carries `readOnly`, `required`, `autoFocus` and `onBlur` through six components; `required` and `autoFocus` are used once each, the other two never. `ColorSelectField` is generic over the color type, with three callbacks and a double `onChange`, for one `ColorDotSelector` with one call site. `SelectField` encodes its values as `option-N` for the sake of a generic, while its one user is the category, a string, and `frontend/src/features/inventory/ItemMaterialSelectField.tsx` builds a Select of its own instead of using it.

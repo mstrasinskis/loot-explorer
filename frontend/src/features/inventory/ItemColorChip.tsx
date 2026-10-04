@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Badge } from '../../components/ui/badge';
-import { getItemColorSwatchDisplayStyle, normalizeItemColor } from '../../item/itemColor';
+import { getItemColorSwatchStyle, type ItemColor } from '../../item/itemColor';
 
 type ChipSize = 'default' | 'lg' | 'xl';
 
@@ -17,21 +17,20 @@ const swatchSizeClass: Record<ChipSize, string> = {
 };
 
 type ItemColorChipProps = {
-  color?: string;
+  color: ItemColor;
   size?: ChipSize;
   testId?: string;
 };
 
-const ItemColorChip: React.FC<ItemColorChipProps> = ({ color, size = 'default', testId }) => {
-  const normalizedColor = normalizeItemColor(color);
-  const swatchStyle = getItemColorSwatchDisplayStyle(normalizedColor);
-
-  return (
-    <Badge variant="outline" data-test-id={testId} className={chipSizeClass[size]}>
-      <span className={swatchSizeClass[size]} style={swatchStyle} aria-hidden="true" />
-      <span className="capitalize">{normalizedColor || 'N/A'}</span>
-    </Badge>
-  );
-};
+const ItemColorChip: React.FC<ItemColorChipProps> = ({ color, size = 'default', testId }) => (
+  <Badge variant="outline" data-test-id={testId} className={chipSizeClass[size]}>
+    <span
+      className={swatchSizeClass[size]}
+      style={getItemColorSwatchStyle(color)}
+      aria-hidden="true"
+    />
+    <span className="capitalize">{color}</span>
+  </Badge>
+);
 
 export default ItemColorChip;

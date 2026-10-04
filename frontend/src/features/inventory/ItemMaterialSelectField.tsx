@@ -9,28 +9,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select';
-import { ITEM_MATERIALS, type ItemMaterial } from '../../item/itemMaterial';
+import { ITEM_MATERIAL_LABELS, ITEM_MATERIALS, type ItemMaterial } from '../../item/itemMaterial';
 import ItemMaterialIcon from './ItemMaterialIcon';
 
 type ItemMaterialSelectFieldProps = FieldBaseProps & {
   value: ItemMaterial;
   onChange: (value: ItemMaterial) => void;
-};
-
-const MATERIAL_LABELS: Record<ItemMaterial, string> = {
-  canvas: 'Canvas',
-  ceramic: 'Ceramic',
-  cotton: 'Cotton',
-  glass: 'Glass',
-  leather: 'Leather',
-  metal: 'Metal',
-  mixed: 'Mixed',
-  paper: 'Paper',
-  plastic: 'Plastic',
-  rubber: 'Rubber',
-  synthetic: 'Synthetic',
-  wood: 'Wood',
-  wool: 'Wool',
 };
 
 const ItemMaterialSelectField: React.FC<ItemMaterialSelectFieldProps> = ({
@@ -74,7 +58,7 @@ const ItemMaterialSelectField: React.FC<ItemMaterialSelectFieldProps> = ({
                     className="size-4 shrink-0 text-muted-foreground"
                     aria-hidden="true"
                   />
-                  {MATERIAL_LABELS[material]}
+                  {ITEM_MATERIAL_LABELS[material]}
                 </span>
               </SelectItem>
             ))}
