@@ -11,10 +11,15 @@ export const makeApiItem = (name: string, fields: Partial<ApiItem> = {}): ApiIte
     creationTime: now,
     lastEditedTime: now,
     name,
-    description: `A ${name.toLowerCase()}.`,
-    tags: [],
+    notes: [
+      {
+        text: `A ${name.toLowerCase()}.`,
+        source: 'recognition',
+        relatedItemId: null,
+        createdAt: now,
+      },
+    ],
     colors: ['black'],
-    material: 'plastic',
     purchaseDate: -1,
     purchasePrice: 20,
     annualUpkeep: 0,
@@ -22,8 +27,6 @@ export const makeApiItem = (name: string, fields: Partial<ApiItem> = {}): ApiIte
     storedIn: '',
     isContainer: false,
     category: 'other',
-    weight: 0.5,
-    dimensionsCm: { width: 0, height: 0, depth: 0 },
     thumbnail: null,
     ...fields,
   };

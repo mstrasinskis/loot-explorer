@@ -16,7 +16,7 @@ export type SelectFieldProps<TValue extends string> = FieldBaseProps & {
   options: readonly SelectOption<TValue>[];
 };
 
-/** A select over a closed list of strings, such as the category or the material. */
+/** A select over a closed list of strings, such as the category. */
 export const SelectField = <TValue extends string>({
   value,
   onChange,

@@ -6,8 +6,8 @@ export type ChipSize = 'default' | 'lg' | 'xl';
 
 type ChipVariant = 'secondary' | 'outline';
 
-// The secondary chips, the category and the tags, are lighter than the outline chips of the
-// physical fields, so each variant has its own sizes.
+// The secondary chip, the category, is lighter than the outline chips of the colors, so each
+// variant has its own sizes.
 const CHIP_CLASS: Record<ChipVariant, Record<ChipSize, string>> = {
   secondary: {
     default: 'gap-1',

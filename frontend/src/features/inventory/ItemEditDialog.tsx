@@ -1,4 +1,5 @@
 import React from 'react';
+import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import type { LucideIcon } from 'lucide-react';
 import { SelectField, type SelectOption } from '../../components/fields/SelectField';
 import { TextField } from '../../components/fields/TextField';
@@ -13,11 +14,10 @@ import {
 } from '../../components/ui/dialog';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { ITEM_CATEGORIES, ITEM_CATEGORY_LABELS } from '../../item/itemCategory';
-import { ITEM_MATERIAL_LABELS, ITEM_MATERIALS } from '../../item/itemMaterial';
+import { MAX_ITEM_NOTES } from '../../item/itemNote';
 import ColorDotSelector from './ColorDotSelector';
 import DaysBetweenUsesField from './DaysBetweenUsesField';
 import { CATEGORY_ICONS } from './ItemCategoryChip';
-import { MATERIAL_ICONS } from './ItemMaterialIcon';
 import PriceModeControl from './PriceModeControl';
 import PurchaseDateField from './PurchaseDateField';
 import {
@@ -25,9 +25,11 @@ import {
   buildItemDraft,
   type EditableItemFields,
   type ItemDraft,
+  type NoteDraft,
+  newNoteDraft,
 } from './itemDraft';
 
-// An option of the category and material selects: the icon, then the label.
+// An option of the category select: the icon, then the label.
 const iconOption = <TValue extends string>(
   value: TValue,
   Icon: LucideIcon,
@@ -46,10 +48,6 @@ const CATEGORY_OPTIONS = ITEM_CATEGORIES.map((category) =>
   iconOption(category, CATEGORY_ICONS[category], ITEM_CATEGORY_LABELS[category]),
 );
 
-const MATERIAL_OPTIONS = ITEM_MATERIALS.map((material) =>
-  iconOption(material, MATERIAL_ICONS[material], ITEM_MATERIAL_LABELS[material]),
-);
-
 type ItemEditFormProps = {
   item: EditableItemFields;
   onSave: (fields: EditableItemFields) => Promise<void>;
@@ -58,13 +56,17 @@ type ItemEditFormProps = {
 
 const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) => {
   const { dialogNode, showAlert } = useAppDialog();
-  const [draft, setDraft] = React.useState(() => buildItemDraft(item));
+  // Built once: the draft's note rows get their keys when it is built.
+  const [initialDraft] = React.useState(() => buildItemDraft(item));
+  const [draft, setDraft] = React.useState(initialDraft);
   const [isSaving, setIsSaving] = React.useState(false);
   const update = (changes: Partial<ItemDraft>) =>
     setDraft((current) => ({ ...current, ...changes }));
+  const updateNotes = (change: (notes: NoteDraft[]) => NoteDraft[]) =>
+    setDraft((current) => ({ ...current, notes: change(current.notes) }));
 
   const isNameBlank = draft.name.trim() === '';
-  const hasChanges = JSON.stringify(draft) !== JSON.stringify(buildItemDraft(item));
+  const hasChanges = JSON.stringify(draft) !== JSON.stringify(initialDraft);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -98,14 +100,6 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
               errorMessage="Name is required"
               testId="item-edit-name-input"
             />
-            <TextField
-              label="Description"
-              multiline
-              rows={4}
-              value={draft.description}
-              onChange={(description) => update({ description })}
-              testId="item-edit-description-input"
-            />
             <SelectField
               label="Category"
               value={draft.category}
@@ -113,6 +107,53 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
               options={CATEGORY_OPTIONS}
               testId="item-edit-category-select"
             />
+          </ContentSection>
+
+          <ContentSection as="h3" title="Notes">
+            {draft.notes.map((note, index) => (
+              <div key={note.key} className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <TextField
+                    ariaLabel={`Note ${index + 1}`}
+                    multiline
+                    rows={2}
+                    value={note.text}
+                    onChange={(text) =>
+                      updateNotes((notes) =>
+                        notes.map((current) =>
+                          current.key === note.key ? { ...current, text } : current,
+                        ),
+                      )
+                    }
+                    testId={`item-edit-note-input-${index + 1}`}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remove note ${index + 1}`}
+                  onClick={() =>
+                    updateNotes((notes) => notes.filter((current) => current.key !== note.key))
+                  }
+                  data-test-id={`item-edit-note-remove-button-${index + 1}`}
+                >
+                  <XMarkIcon className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="self-start"
+              disabled={draft.notes.length >= MAX_ITEM_NOTES}
+              onClick={() => updateNotes((notes) => [...notes, newNoteDraft()])}
+              data-test-id="item-edit-note-add-button"
+            >
+              <PlusIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              Add note
+            </Button>
           </ContentSection>
 
           <ContentSection as="h3" title="Cost & Usage" className="gap-4">
@@ -136,51 +177,6 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
           </ContentSection>
 
           <ContentSection as="h3" title="Physical" className="gap-4">
-            <div className="grid grid-cols-3 gap-2">
-              <TextField
-                label="Width (cm)"
-                type="number"
-                min={0}
-                step="0.1"
-                value={draft.width}
-                onChange={(width) => update({ width })}
-                testId="item-edit-width-input"
-              />
-              <TextField
-                label="Height (cm)"
-                type="number"
-                min={0}
-                step="0.1"
-                value={draft.height}
-                onChange={(height) => update({ height })}
-                testId="item-edit-height-input"
-              />
-              <TextField
-                label="Depth (cm)"
-                type="number"
-                min={0}
-                step="0.1"
-                value={draft.depth}
-                onChange={(depth) => update({ depth })}
-                testId="item-edit-depth-input"
-              />
-            </div>
-            <TextField
-              label="Weight (kg)"
-              type="number"
-              min={0}
-              step="0.01"
-              value={draft.weight}
-              onChange={(weight) => update({ weight })}
-              testId="item-edit-weight-input"
-            />
-            <SelectField
-              label="Material"
-              value={draft.material}
-              onChange={(material) => update({ material })}
-              options={MATERIAL_OPTIONS}
-              testId="item-edit-material-select"
-            />
             <ColorDotSelector
               label="Colors"
               value={draft.colors}

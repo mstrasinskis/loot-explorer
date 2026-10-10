@@ -29,14 +29,10 @@ const USAGE = {
 const detectedItem = (name: string, box: DetectedItem['box_2d']): DetectedItem => ({
   box_2d: box,
   name,
-  description: `A ${name.toLowerCase()} on a desk.`,
+  notes: [`A ${name.toLowerCase()} on a desk.`, 'Used for office work.'],
   category: 'home',
-  tags: ['desk'],
   colors: ['black'],
-  material: 'plastic',
-  weight: 0.5,
   purchasePrice: 20,
-  dimensionsCm: { width: 20, height: 10, depth: 5 },
 });
 
 const errorResponse = (code: ErrorCode, usage: ErrorResponse['usage'] = null): ErrorResponse => ({
@@ -194,11 +190,9 @@ test('warns about items that the catalog may already hold', async ({ page }) => 
     ['Desk lamp', 'Stapler'].map((name) => ({
       key: expect.any(String),
       name,
-      description: `A ${name.toLowerCase()} on a desk.`,
       category: 'home',
-      tags: ['desk'],
       colors: ['black'],
-      material: 'plastic',
+      notes: [`A ${name.toLowerCase()} on a desk.`, 'Used for office work.'],
     })),
   );
 });
@@ -276,9 +270,12 @@ test('adds the kept items as edited, each with its photo, and returns to the cha
 
   await page.getByTestId('capture-item-edit-button-1').click();
   await page.getByTestId('item-edit-name-input').fill('Reading lamp');
+  await page.getByTestId('item-edit-note-input-1').fill('A lamp on the desk.');
+  await page.getByTestId('item-edit-note-remove-button-2').click();
   await page.getByTestId('item-edit-save-button').click();
   await expect(page.getByTestId('item-edit-dialog')).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Reading lamp' })).toBeVisible();
+  await expect(page.getByTestId('capture-item-notes-1')).toHaveText('A lamp on the desk.');
   await page.getByTestId('capture-item-ignore-toggle-2').click();
   await page.getByRole('button', { name: 'Add 1 Items' }).click();
 
@@ -290,11 +287,11 @@ test('adds the kept items as edited, each with its photo, and returns to the cha
     `PUT ${itemPath}`,
     `PUT ${itemPath}/photo`,
   ]);
+  // The edited note is the user's, and the removed one is gone.
   expect(writes[0].json).toMatchObject({
     name: 'Reading lamp',
-    description: 'A desk lamp on a desk.',
+    notes: [{ text: 'A lamp on the desk.', source: 'user', relatedItemId: null }],
     category: 'home',
-    tags: ['desk'],
     purchasePrice: 20,
   });
   expect(writes[1].multipart).toContain('name="image"');

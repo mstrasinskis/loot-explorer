@@ -203,7 +203,7 @@ The documents:
 - The conversation lives in the chat page. An item opens over it and keeps it, but a reload, the capture screen and Settings start an empty chat.
 - The assistant's tools return an item's price, upkeep and how often it is used, but not its purchase date, so the assistant cannot tell an item's age or its cost per use. `list_catalog` filters by category, color and container alone, and a container is one level deep.
 - Two devices that edit the same item overwrite each other; the last save wins without a warning.
-- The duplicate check compares descriptions, not photos, so two identical black T-shirts look like duplicates too. It only warns.
+- The duplicate check compares names and notes, not photos, so two identical black T-shirts look like duplicates too. It only warns.
 - English only: the knowledge base, the embeddings' evaluation and the item text.
 - The token is the whole account. There is no recovery, and no token rotation: the answer to a leaked token is to delete the catalog and start a new one.
 
