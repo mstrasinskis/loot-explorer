@@ -229,7 +229,7 @@ The first version puts no limit on these runs. Too little is known about the fea
 8. Outcomes: how are intention to part with an item and actual removal represented?
 9. Evaluation: the stopping rule above sets provisional targets for the synthetic reviews. What a review on a real collection must show, and when it runs, is not set.
 
-The next artifact should be a bounded implementation proposal informed by these reviews, with concrete examples and acceptance criteria. This brief does not choose a clustering algorithm, database schema, autonomous write tools or a UI layout. The current assistant is read-only; adding persistent knowledge and trials will require explicit write behavior and authorization design.
+The next artifact is the [implementation proposal](excess-review-proposal.md): the data model, the package layout, the API, the order of the work and the acceptance criteria, with the assisted reviews as its gate. This brief does not choose a clustering algorithm, database schema, autonomous write tools or a UI layout. The current assistant is read-only; adding persistent knowledge and trials will require explicit write behavior and authorization design.
 
 ## Related decisions and documents
 

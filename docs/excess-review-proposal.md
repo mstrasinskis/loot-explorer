@@ -1,0 +1,195 @@
+# Implementation proposal: the excess review
+
+Status: proposal, not accepted. It implements the journey of [product-direction.md](product-direction.md) and fixes what the brief left open: the data model, the package layout, the API, the order of the work and the acceptance criteria. Once accepted, the work becomes a stage in [roadmap.md](roadmap.md), and the decisions below become ADRs.
+
+## Decisions
+
+- **Notes replace the description, the tags and the material.** A note is free text of up to 500 characters with a source and a date, and no type: what kind of statement it is, a purpose, a feature, a reason to keep, lives in the text. The model is the only reader of notes, one mechanism with provenance beats three fields, and the form gets shorter.
+- **The weight and the dimensions go.** The recognition guesses them, nothing computes with them, and the space an item takes is better said in a note. They are cheap to bring back.
+- **The category list stays as it is:** twenty values, one per item. The discovery groups items by purpose, not by category, and a finer list would only add classification errors at the boundaries.
+- **Purposes come from the recognition,** as notes, one purpose per note, and from the person's answers during a review.
+- **Facts about the person and links between items are notes too.** A note without an item is about the person. A note with a related item is a link, and its text says which. One table.
+- **No vectors per note.** The notes are part of the item's embedded text, so a note is found through its item: "I take this bag to the pool" lands in the bag's embedding, and "what do I take to the pool" finds the bag. Per-note vectors wait for one of two triggers: profile notes that no longer fit in a prompt, or items with so many notes that one note's signal drowns in the item's vector.
+- **The journey is a package of its own,** `backend/app/review/` and `frontend/src/features/review/`, with the discovery, the agent, the tools, the trials and the prompts in modules of their own, so that the flow can be reviewed in one place.
+- **No limit on the analysis runs** in the first version, as the brief says. The author's key pays, and every call is recorded under a usage kind of its own.
+- **The assisted reviews run on a synthetic collection with planted excess,** and the brief's stopping rule decides whether the discovery, the sessions and the trials are built.
+- **No end-to-end tests for the journey.** Unit tests with scripted model turns, as the assistant has. An LLM judge over the whole flow is later work.
+
+## Scope
+
+In: the item model change, the recognition's notes, the profile notes, the discovery, the sessions with two write tools, the trials with their cards, the synthetic collection and the documents.
+
+Out, and listed in the backlog with the work: per-note vectors, limits per account, notifications when a trial ends, following an item through donation or sale, records of individual uses, usage from photos, a store for the assistant's own conversation, other languages, and the LLM judge.
+
+## Data model
+
+### Items
+
+| Field | Change |
+|-------|--------|
+| `description`, `tags`, `material` | Removed. The recognition's sentences become notes. |
+| `weight`, `dimensions_cm` | Removed. |
+| `name`, `category`, `colors`, `purchase_date`, `purchase_price`, `annual_upkeep`, `days_between_uses`, `stored_in`, `is_container`, the thumbnail and the photo | Unchanged. |
+
+### `notes`
+
+| Column | Type | Meaning |
+|--------|------|---------|
+| `id` | uuid | |
+| `account_id` | uuid, references `accounts`, cascade | Every note belongs to an account |
+| `item_id` | uuid or null, references `items`, cascade | Null: a fact about the person |
+| `related_item_id` | uuid or null, references `items`, cascade | Set: the note is a link to that item, and the text says which |
+| `text` | text, 1 to 500 characters | |
+| `source` | `recognition`, `user` or `review` | The recognition at capture, the person in a form, or the session agent from what the person said |
+| `created_at` | timestamptz | |
+
+- At most 30 notes per item and 100 about the person. These are validation limits, like the field limits of the item API, not product rules.
+- A note's identity within its item is its text and its related item. A save that changes a text deletes the old row and inserts a new one, so `created_at` survives for the notes that stay, and an edited recognition note becomes the person's statement.
+- Deleting a note deletes the row. Nothing derived keeps it: the only derived data is the item's embedding, and the next embedding is built from the notes that remain.
+- Row-level security with no policy, as every table ([ADR-0013](adr/0013-render-and-supabase.md)).
+
+### The review tables
+
+| Table | Columns | Rows |
+|-------|---------|------|
+| `review_analyses` | `account_id` as the key, `created_at`, `model`, `groups` as JSONB: a list of `{title, purposes, why, item_ids}` | One per account, the latest result |
+| `review_sessions` | `id`, `account_id`, `created_at`, `updated_at`, `status` of `open` or `closed`, `group` as JSONB, the snapshot of the reviewed group, `messages` as JSONB, the turns with the person's text and the agent's structured reply | One per review session |
+| `trials` | `id`, `account_id`, `item_id`, `session_id` or null, `started_at`, `ends_at`, `substitutes` as text of up to 500 characters, `status` of `active` or `ended`, `outcome` of null, `keep` or `part`, `ended_at` | One per trial; a partial unique index allows one active trial per item |
+
+All three reference `accounts` with cascade, `trials` references `items` with cascade, and `session_id` is set to null when its session goes.
+
+The schema change is one Alembic revision. There is no data migration ([backlog.md](backlog.md#data-that-no-longer-fits-the-model)): the development database is recreated, and the cloud holds synthetic data and is recreated too.
+
+### Embedding template, version 3
+
+The text renders the name, the category, the colors, then the notes one per line, a link note with the other item's name. The version becomes 3, the duplicate request carries the name, the category, the colors and the notes' texts, and every item is embedded again when the database is recreated. The duplicate threshold stays uncalibrated, as it already is for version 2 ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-2)).
+
+## Recognition
+
+The output per item becomes the name, the category, the colors, the price and three to six notes, each one sentence: what the item is and what it is made of, its notable features, and its likely purposes, one purpose per note. The validation checks the counts and the lengths as it checks the fields today, and the category instructions stay as they are. The description, the tags, the material, the weight and the dimensions leave the schema and the prompt. In the eval, the "short description" flag becomes "fewer than three notes", and the report lists the notes.
+
+## API
+
+- **Items.** `GET /api/items` and `GET /api/items/{id}` carry `notes`, each with `text`, `source`, `relatedItemId` and `createdAt`. `PUT /api/items/{id}` takes `notes` with `text`, `source` and `relatedItemId`, and replaces the list with the identity rule above. A related item must be the account's and not the item itself.
+- **Profile.** `GET /api/profile` returns the person's notes, `PUT /api/profile` replaces them with the same rule.
+- **Duplicates.** The items of `POST /api/items/duplicates` carry the name, the category, the colors and the notes' texts.
+- **Review.**
+
+| Method | Path | Does |
+|--------|------|------|
+| `POST` | `/api/review/analysis` | Runs the discovery over the account's catalog, stores the result and returns it |
+| `GET` | `/api/review/analysis` | Returns the latest result, or 404 |
+| `POST` | `/api/review/sessions` | Takes a group's index in the latest analysis, snapshots the group, runs the opening turn and returns the session |
+| `GET` | `/api/review/sessions` | Lists the account's sessions, open ones first |
+| `GET` | `/api/review/sessions/{id}` | Returns the session with its messages |
+| `POST` | `/api/review/sessions/{id}/messages` | Takes the person's text, runs the agent and returns its turn |
+| `POST` | `/api/review/sessions/{id}/close` | Closes the session |
+| `GET` | `/api/review/trials` | Lists the active trials with each item's name and thumbnail |
+| `POST` | `/api/review/trials/{id}/needed` | Takes what happened, writes it as a note on the item; the trial stays active |
+| `POST` | `/api/review/trials/{id}/extend` | Takes the new end date |
+| `POST` | `/api/review/trials/{id}/end` | Takes the outcome, `keep` or `part`; the item stays either way |
+
+The agent's turn holds the reply text, the candidates in order, each with the item's ID, why it is a candidate, its substitutes by ID, the losses, the benefit and the missing information, one optional question, what the tools saved, notes and a trial, and the usage. IDs stay in the fields and out of the text, as the assistant does, and a grounding check keeps only the group's items and the items that a tool returned in this turn.
+
+Every endpoint needs the token. `DELETE /api/accounts/me` cascades through the new tables. `openapi.json` and the frontend's types are regenerated.
+
+## The review package
+
+`backend/app/review/` holds `router.py`, `schemas.py`, `discovery.py`, `agent.py`, `tools.py`, `prompts.py`, `trials.py` and `sessions.py`. The read tools `search_catalog` and `list_catalog` come from `app/assistant/tools.py` as they are, bound to the request's account.
+
+### Discovery
+
+One structured call to the chat model, with the output schema enforced as the recognition enforces its own. The input lists every item as an index, the name, the category, the colors, the container, the frequency and the notes, then the profile notes, then the items in an active trial. The output is a list of groups, each with a title, the shared purposes, why the group may hold excess, and item indexes. The code maps the indexes to IDs, drops unknown indexes and groups of fewer than two items, keeps at most ten groups, and stores the result as the account's latest analysis. The prompt carries the brief's rules: a group is a hypothesis, say which purposes come from notes and which are inferred, an item in a trial is absent, and infrequent use alone is not excess. The call is billed under the usage kind `review`.
+
+### Sessions
+
+The agent is `create_agent` with `ToolStrategy`, the limit middlewares and the deadline of the assistant. The system prompt holds the group's items with their notes, the profile notes, the active trials and the rules of the brief's steps 2 to 5: rank by the least meaningful loss; give every candidate its why, substitutes, losses, benefit and missing information; say when a substitute would need a purchase; ask one question when its answer can change the order, and never one the notes already answer; an item set aside in this session or in a trial is not a substitute; "every item has a role" is a valid reply; save only what the person stated, never an inference; no IDs in the text.
+
+The tools, each a function of its own in `tools.py`:
+
+- `save_note(text, item_id, related_item_id)`, the item and the related item optional, writes a note with the source `review`.
+- `start_trial(item_id, days, substitutes)` writes a trial when the item is the account's and has no active trial, and refuses substitutes that are in a trial.
+
+Both write only to the request's account, the reply lists what they wrote, and the UI shows it with a delete. That is the brief's authorization design in its smallest form.
+
+The server opens a session by sending "Start the review" as the first turn, so the first reply is the ranked list. The turns are stored on the session; each request replays the texts and the structured replies, not the tool results, as the assistant does.
+
+### Trials
+
+`trials.py` creates a trial for the tool, lists the active ones, and applies the three actions. "Needed" writes a note on the item, "Needed during the trial on {date}: {what}", with the source `user`. "End" records the outcome and never deletes the item. "Extend" moves the end date.
+
+### Frontend
+
+- `features/review/`: the page at `/review` with the latest groups, a "Find excess" button that runs the analysis, and "Review" on a group that opens a session; the session view with the candidate cards in order, the thread, the composer, and period buttons on a candidate that send "Try living without {name} for {n} days"; the trial cards on the home page above the chat, each with the name, the end date, the substitutes, "Needed it" with a text, and "Finish" with keep, part or extend.
+- The item dialog and the edit dialog show the notes with add and delete, in place of the description, the tags, the material, the weight and the dimensions. The capture preview shows the recognition's notes, editable. Settings gets a section "About you" with the profile notes. The header links to the review page.
+- The material icon and chip, the weight chip, the dimensions and the tags leave.
+
+## The synthetic collection and the gate
+
+The seed, 56 items of one household, becomes the collection of the brief's assisted reviews. Step 1 converts its descriptions to notes. The reviews then need three additions, committed to `backend/seed/`:
+
+- `profile.json`: the owner's notes, their activities, habits and reasons to keep things, enough to answer the questions of a review.
+- Four planted groups and three traps in `items.json`. For example: three bags that cover the same short trips; two jackets for the same cool weather; a kettle and a stovetop kettle; two pairs of headphones for the same use. Traps: two towels used on the same day, a charger kept at work as a backup, a winter coat that no trial in summer can judge.
+- The answer key in the seed's README: the planted groups, the traps and the reason each trap must survive, written before any model run.
+
+The reviews run the discovery prompt as a script over the seed's JSON, with no app change, and then one chat per proposed group in which the author answers as the owner from the profile. Each review is recorded as the brief lists, the stopping rule is applied, and its outcome gates the steps that build the discovery, the trials and the sessions. Passing it means the journey is worth building for a bounded domain, not that a reduction decision is trustworthy; that waits for a real collection and the privacy gate.
+
+The search eval runs its queries over the seed, so added items may change its results. It re-runs after the template change anyway.
+
+## Tests and evals
+
+- **Backend:** pytest on Postgres in testcontainers, and the scripted chat model of the assistant's tests for the discovery and the session turns, tool calls included. Tests cover the identity rule of notes on an item and on the profile, the cascades, template 3, the recognition's validation of notes, the discovery's mapping and caps, the agent's grounding and its two tools, the account scope and the trial rules, the three trial actions, and the usage kind.
+- **Frontend:** the unit tests change where the item form changes. The journey gets no Playwright tests; the existing Playwright tests change where the form changes.
+- **Evals:** the recognition eval's code changes with its report; its run, the search eval's re-run after template 3 and the duplicate threshold are the author's paid runs. The seven assistant checks run again later, because the tools' results change.
+- **Later:** an LLM judge over the whole journey, with the real-collection review, in the backlog.
+
+## Cost
+
+The paid runs of the work: the discovery script over about 60 items, one call per run, and five chats in step 3; the development runs of steps 4 to 6; after them, the recognition eval and the search eval. Nothing limits the analysis runs, and every discovery and session call is recorded under the usage kind `review`, so Settings shows what the journey costs. The first real figures come from the records of step 3.
+
+## Answers to the brief's open decisions
+
+| Decision | Answer |
+|----------|--------|
+| 1. Audience and domain | The author, on the seed's household first; bags are the planted domain among others |
+| 2. Catalog coverage | Not assessed by code. The discovery says what is inferred, and a sparse item gets a question before a proposal |
+| 3. Discovery | On demand, when the person presses "Find excess"; the latest result is kept until the next run; no limit on runs |
+| 4. Ranking | An ordered list with reasons, no scores |
+| 5. Knowledge capture | The agent saves only what the person stated; the reply shows what was saved, with a delete; a correction is an edit or a deletion, and the next embedding and the next session follow it |
+| 6. Sessions | Stored with their turns; the group is a snapshot of IDs, and an item deleted meanwhile drops out of the prompt |
+| 7. Trials | The person picks the days; "needed" is a note; the end is keep, part or extend; no notifications |
+| 8. Outcomes | `part` is an outcome on the trial; the item stays until the person deletes it |
+| 9. Evaluation | The stopping rule for the synthetic reviews; the real-collection review is open |
+
+## Work order
+
+On a branch of its own, in steps that each leave the app working. Steps 1 and 2 are useful without the journey.
+
+1. **Notes replace the fields.** The model and the migration, template 3, the recognition's schema, prompt and validation, the API and `openapi.json`, the backend tests; the frontend's types, forms, dialogs and tests; the seed's conversion; the recognition eval's code. Several commits: the backend and API, the frontend, the seed.
+2. **Profile notes.** The API and the Settings section.
+3. **The synthetic collection and the assisted reviews.** The profile, the planted groups and traps, the answer key, the discovery script, the reviews, the stopping rule. The gate.
+4. **Discovery.** The analysis, its storage and the groups page.
+5. **Trials.** The table, the API and the cards.
+6. **Sessions.** The agent, the tools, the session view. This closes the journey.
+7. **Documents.** The ADRs, the architecture, the backlog, the roadmap, the agent instructions, the README and the demo.
+
+## Acceptance criteria
+
+- An item saved with notes shows them in its dialog; a deleted note is gone from the item's next embedded text.
+- The recognition returns notes, the capture preview shows them, and an edited note is saved with the source `user`.
+- The profile notes are editable in Settings and reach the discovery and the sessions.
+- The discovery over the seed proposes groups of the account's items only, each with its purposes and its why, and finds the planted groups as the stopping rule demands.
+- A session opens with a ranked list, and every candidate carries its why, substitutes, losses, benefit and missing information. No substitute is in a trial, in this session or in another.
+- An answer given in a session appears as a note with the source `review` in the item's dialog, and a later session does not ask it again.
+- A trial started in a session shows as a card on the home page; "needed" adds a note; keep and part end it with the item kept; extend moves the date.
+- Deleting a note changes the next session's reasoning, shown with scripted turns.
+- Every discovery and session call writes a usage record of the kind `review`, and Settings shows it.
+- No review endpoint answers without a token, and deleting the account removes its notes, analyses, sessions and trials.
+- The known limits are written down: no limit on runs, text-only replay between turns, English only.
+
+## Documents to update with the work
+
+- ADRs: one for the notes replacing the description and the descriptive fields, one for the review with its write tools.
+- [architecture.md](architecture.md): the components, the data, the API, the flows, the tools, the known limits.
+- [backlog.md](backlog.md): per-note vectors with their triggers, limits per account, notifications, disposal, usage events, the LLM judge.
+- [roadmap.md](roadmap.md): the stage. The root [AGENTS.md](../AGENTS.md) and the two nested ones: the project paragraph, the code maps. The [README](../README.md) and [demo.md](demo.md): the new step.
