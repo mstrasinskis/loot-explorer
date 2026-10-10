@@ -123,9 +123,9 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         """Find the user's items by meaning: the 10 items nearest to the query, which can be a
         name, a description or a kind of thing. Use it for a specific item, for a descriptive
         question, for things similar to something, and to find a container before listing its
-        contents. Each result has the item's ID, name, category, color, material and
-        description, its purchase price and annual upkeep in dollars, how often it is used, and
-        the container that holds it, with its ID, or null."""
+        contents. Each result has the item's ID, name, category, colors with the dominant
+        first, material and description, its purchase price and annual upkeep in dollars, how
+        often it is used, and the container that holds it, with its ID, or null."""
         return await context.run("search_catalog", {"query": query}, _search(context, query))
 
     @tool
@@ -141,12 +141,13 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         mobility, paper, pets, sports, storage, textiles, tools, other. `colors` holds exact
         values from: red, orange, yellow, green, blue, purple, pink, brown, navy, olive, maroon,
         black, white, gray, beige, silver, gold, rose gold, transparent, black and white,
-        multicolor. `container` is the ID of the item whose contents to list; find it with
-        search_catalog first. The values of one filter combine with OR, and the filters with AND.
-        Without filters, it lists the whole catalog. The result has the matching items, ordered
-        by name, at most 50, each with its ID, name, category, color, purchase price and annual
-        upkeep in dollars, and how often it is used, with `totalCount` and `hasMore`, which says
-        that the list is cut."""
+        multicolor; an item of several colors matches each of them. `container` is the ID of the
+        item whose contents to list; find it with search_catalog first. The values of one filter
+        combine with OR, and the filters with AND. Without filters, it lists the whole catalog.
+        The result has the matching items, ordered by name, at most 50, each with its ID, name,
+        category, colors with the dominant first, purchase price and annual upkeep in dollars,
+        and how often it is used, with `totalCount` and `hasMore`, which says that the list is
+        cut."""
         arguments = {"categories": categories, "colors": colors, "container": container}
         given = {name: value for name, value in arguments.items() if value is not None}
         return await context.run(
@@ -184,7 +185,7 @@ def _brief(item: Item) -> dict[str, Any]:
         "id": str(item.id),
         "name": item.name,
         "category": item.category,
-        "color": item.color,
+        "colors": item.colors,
         "purchasePrice": item.purchase_price,
         "annualUpkeep": item.annual_upkeep,
         "usageFrequency": USAGE_FREQUENCIES.get(item.days_between_uses),
@@ -255,7 +256,7 @@ async def _list(
     if categories:
         query = query.where(Item.category.in_(categories))
     if colors:
-        query = query.where(Item.color.in_(colors))
+        query = query.where(Item.colors.overlap(colors))
     async with context.sessionmaker() as session:
         if container:
             holder = await _find_container(session, context.account_id, container)

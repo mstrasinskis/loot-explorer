@@ -182,9 +182,9 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
               testId="item-edit-material-select"
             />
             <ColorDotSelector
-              label="Color"
-              value={draft.color}
-              onChange={(color) => update({ color })}
+              label="Colors"
+              value={draft.colors}
+              onChange={(colors) => update({ colors })}
               testIdPrefix="item-edit"
             />
           </ContentSection>

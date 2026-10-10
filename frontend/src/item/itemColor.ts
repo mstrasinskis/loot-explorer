@@ -2,7 +2,10 @@ import type React from 'react';
 import type { components } from '../api/schema.gen';
 
 /** The catalog's colors, the contract's list. */
-export type ItemColor = components['schemas']['Item']['color'];
+export type ItemColor = components['schemas']['Item']['colors'][number];
+
+/** The most colors an item has, the item API's limit. */
+export const MAX_ITEM_COLORS = 3;
 
 type ItemColorSwatch = {
   background: string;

@@ -133,7 +133,7 @@ erDiagram
         text name
         text description
         text tags "array"
-        text color
+        text colors "array, the dominant first"
         text material
         text category
         bigint purchase_date "Unix ms, -1 for unknown"
@@ -447,7 +447,7 @@ Until 2026-09-27, a chat model first analyzed the query into names, category and
 
 ### Item embeddings
 
-- An item's embedding is made from a template, version 2, with one line per field and the empty fields left out.
+- An item's embedding is made from a template, version 2, with one line per field and the empty fields left out. An item's colors share their line, in their order.
 
   ```text
   Name: Canvas tote bag
@@ -582,8 +582,8 @@ The four tools are closures, built per request by `build_tools()` in `app/assist
 
 | Tool | Arguments | Returns | Model calls |
 |------|-----------|---------|-------------|
-| `search_catalog` | `query` | the 10 items nearest to the query's embedding, each with its ID, name, category, color, material, description, purchase price, annual upkeep, how often it is used and the item that holds it | one embedding request |
-| `list_catalog` | `categories`, `colors`, `container`, each optional | the items that match every given filter, by name, at most 50, each with its ID, name, category, color, purchase price, annual upkeep and how often it is used, with `totalCount` and `hasMore`. The values of one filter combine with OR, and the filters with AND. A category or a color outside the catalog's lists is an error. Without filters, the whole catalog. | none |
+| `search_catalog` | `query` | the 10 items nearest to the query's embedding, each with its ID, name, category, colors, material, description, purchase price, annual upkeep, how often it is used and the item that holds it | one embedding request |
+| `list_catalog` | `categories`, `colors`, `container`, each optional | the items that match every given filter, by name, at most 50, each with its ID, name, category, colors, purchase price, annual upkeep and how often it is used, with `totalCount` and `hasMore`. The values of one filter combine with OR, and the filters with AND, and an item of several colors matches each of them. A category or a color outside the catalog's lists is an error. Without filters, the whole catalog. | none |
 | `search_knowledge_base` | `question` | the 5 chunks nearest to the question's embedding, each with its ID, document title, section and text | one embedding request |
 | `summarize_catalog` | none | the number of items, the counts by category and by container, the total purchase price and annual upkeep, and the items that are never used | none |
 

@@ -5,7 +5,7 @@ import uuid
 from pydantic import Field, field_validator
 from pydantic_core import PydanticCustomError
 
-from app.catalog.fields import Category, Color, Description, Material, Name, ShortText, Tags
+from app.catalog.fields import Category, Colors, Description, Material, Name, ShortText, Tags
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST
 from app.schemas import ApiModel, StrictApiModel
 
@@ -19,7 +19,7 @@ class UnsavedItem(StrictApiModel):
     description: Description
     category: Category
     tags: Tags
-    color: Color
+    colors: Colors
     material: Material
 
 

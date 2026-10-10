@@ -500,10 +500,10 @@ export interface components {
              */
             category: "accessories" | "bags" | "cable" | "care" | "cleaning" | "clothing" | "electronics" | "footwear" | "furniture" | "hobbies" | "home" | "kitchen" | "mobility" | "paper" | "pets" | "sports" | "storage" | "textiles" | "tools" | "other";
             /**
-             * Color
-             * @enum {string}
+             * Colors
+             * @description The dominant color first, each once
              */
-            color: "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "black and white" | "multicolor";
+            colors: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "black and white" | "multicolor")[];
             /**
              * Creationtime
              * @description Unix milliseconds, set by the server
@@ -581,10 +581,10 @@ export interface components {
              */
             category: "accessories" | "bags" | "cable" | "care" | "cleaning" | "clothing" | "electronics" | "footwear" | "furniture" | "hobbies" | "home" | "kitchen" | "mobility" | "paper" | "pets" | "sports" | "storage" | "textiles" | "tools" | "other";
             /**
-             * Color
-             * @enum {string}
+             * Colors
+             * @description The dominant color first, each once
              */
-            color: "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "black and white" | "multicolor";
+            colors: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "black and white" | "multicolor")[];
             /**
              * Daysbetweenuses
              * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
@@ -705,10 +705,10 @@ export interface components {
              */
             category: "accessories" | "bags" | "cable" | "care" | "cleaning" | "clothing" | "electronics" | "footwear" | "furniture" | "hobbies" | "home" | "kitchen" | "mobility" | "paper" | "pets" | "sports" | "storage" | "textiles" | "tools" | "other";
             /**
-             * Color
-             * @enum {string}
+             * Colors
+             * @description The dominant color first, each once
              */
-            color: "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "black and white" | "multicolor";
+            colors: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "black and white" | "multicolor")[];
             /** Description */
             description: string;
             /**

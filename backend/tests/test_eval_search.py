@@ -550,7 +550,7 @@ async def catalog_of_three(
         description="A green garden hose",
         tags=["garden"],
         category="tools",
-        color="green",
+        colors=["green"],
         material="rubber",
     )
     kindle = await add_item(
@@ -560,7 +560,7 @@ async def catalog_of_three(
         description="An e-reader with a lit screen",
         tags=["reading"],
         category="electronics",
-        color="black",
+        colors=["black"],
         material="plastic",
     )
     return token, [tote, hose, kindle]

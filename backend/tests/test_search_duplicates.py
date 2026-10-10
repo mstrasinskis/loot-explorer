@@ -35,7 +35,7 @@ from tests.items import ITEM, new_id, put_item
 pytestmark = pytest.mark.anyio
 
 THRESHOLD = duplicates.DUPLICATE_THRESHOLD
-TEMPLATE_FIELDS = ("description", "category", "tags", "color", "material")
+TEMPLATE_FIELDS = ("description", "category", "tags", "colors", "material")
 UPSTREAM_DOWN = httpx.Response(502, json={"error": {"code": 502, "message": "Upstream is down"}})
 # The unsaved items point this way, and the stored ones at some angle from it.
 TOTE = direction(1)
@@ -223,7 +223,7 @@ async def test_the_check_embeds_the_items_as_documents_in_one_billed_request(
         description="An adjustable desk lamp",
         category="home",
         tags=["lamp", "", "desk "],
-        color="black",
+        colors=["black", "silver"],
         material="metal",
     )
 
@@ -243,7 +243,7 @@ async def test_the_check_embeds_the_items_as_documents_in_one_billed_request(
             "Category: Home\n"
             "Description: An adjustable desk lamp\n"
             "Tags: lamp, desk\n"
-            "Color: black\n"
+            "Color: black, silver\n"
             "Material: metal",
         ],
         "input_type": "document",

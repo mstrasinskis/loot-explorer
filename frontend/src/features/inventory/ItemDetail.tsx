@@ -1,6 +1,7 @@
 import React from 'react';
 import { PencilIcon, PhotoIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { getDaysBetweenUsesLabel } from '../../item/daysBetweenUses';
+import { toColorTestIdPart } from '../../item/itemColor';
 import { calculateCostPerUse } from '../../utils/itemCostUtils';
 import { formatItemAge } from '../../utils/itemAgeUtils';
 import ItemCategoryChip from './ItemCategoryChip';
@@ -229,7 +230,14 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
               />
               <ItemWeightChip weight={item.weight} size="lg" testId="item-detail-weight" />
               <ItemMaterialChip material={item.material} size="lg" testId="item-detail-material" />
-              <ItemColorChip color={item.color} size="lg" testId="item-detail-color-name" />
+              {item.colors.map((color) => (
+                <ItemColorChip
+                  key={color}
+                  color={color}
+                  size="lg"
+                  testId={`item-detail-color-${toColorTestIdPart(color)}`}
+                />
+              ))}
             </div>
           </ContentSection>
         </div>

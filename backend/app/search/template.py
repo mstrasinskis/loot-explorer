@@ -23,7 +23,7 @@ class TemplateFields(Protocol):
     @property
     def tags(self) -> Sequence[str]: ...
     @property
-    def color(self) -> str: ...
+    def colors(self) -> Sequence[str]: ...
     @property
     def material(self) -> str: ...
 
@@ -40,7 +40,7 @@ def render(item: TemplateFields) -> str:
         ("Category", CATEGORY_LABELS[item.category]),
         ("Description", _one_line(item.description)),
         ("Tags", ", ".join(tag for tag in map(_one_line, item.tags) if tag)),
-        ("Color", item.color),
+        ("Color", ", ".join(item.colors)),
         ("Material", item.material),
     ]
     return "\n".join(f"{label}: {value}" for label, value in lines if value)

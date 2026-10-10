@@ -33,7 +33,7 @@ TEMPLATE_COLUMNS = (
     Item.category,
     Item.description,
     Item.tags,
-    Item.color,
+    Item.colors,
     Item.material,
 )
 

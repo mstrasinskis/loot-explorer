@@ -24,7 +24,7 @@ const toItemInput = (item: ItemFields): ApiItemInput => ({
   name: item.name,
   description: item.description,
   tags: item.tags,
-  color: item.color,
+  colors: item.colors,
   material: item.material,
   purchaseDate: item.purchaseDate,
   purchasePrice: item.purchasePrice,

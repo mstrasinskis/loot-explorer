@@ -30,7 +30,7 @@ def test_each_item_is_a_valid_input(item: dict[str, Any]) -> None:
 @pytest.mark.parametrize("item", ITEMS, ids=[item["name"] for item in ITEMS])
 def test_values_are_ones_recognition_returns(item: dict[str, Any]) -> None:
     assert item["category"] in CATEGORIES
-    assert item["color"] in COLORS
+    assert set(item["colors"]) <= set(COLORS)
     assert item["material"] in MATERIALS
 
 

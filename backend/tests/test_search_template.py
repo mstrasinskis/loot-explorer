@@ -37,6 +37,10 @@ def test_an_empty_field_has_no_line(field: str, value: object, label: str) -> No
     assert f"{label}:" not in rendered(**{field: value})
 
 
+def test_the_colors_share_a_line_in_their_order() -> None:
+    assert "Color: navy, white, gold" in rendered(colors=["navy", "white", "gold"]).splitlines()
+
+
 def test_each_field_stays_on_its_line() -> None:
     text = rendered(name="  Canvas\ntote  bag ", tags=["tote\nbag", " canvas "])
 

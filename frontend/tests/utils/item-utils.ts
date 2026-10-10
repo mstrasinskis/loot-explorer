@@ -13,7 +13,7 @@ export const makeApiItem = (name: string, fields: Partial<ApiItem> = {}): ApiIte
     name,
     description: `A ${name.toLowerCase()}.`,
     tags: [],
-    color: 'black',
+    colors: ['black'],
     material: 'plastic',
     purchaseDate: -1,
     purchasePrice: 20,

@@ -46,6 +46,11 @@ class CapturedItem:
     color: str
     material: str
 
+    @property
+    def colors(self) -> tuple[str, ...]:
+        # Recognition names one color, and the embedding template reads a list.
+        return (self.color,)
+
 
 @dataclass(frozen=True)
 class Capture:
