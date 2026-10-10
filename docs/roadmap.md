@@ -39,6 +39,8 @@ Every stage was done by 2026-09-28, and no stage is planned after Stage 7. The c
 
 ## Open decisions
 
+The [product direction brief](product-direction.md), drafted on 2026-10-10, explores the next core journey: discovering functional overlap between belongings and trying life without selected items. It is discovery work, not a scheduled stage or an implemented capability.
+
 | ID | Question | Decide before | Recommendation |
 |----|----------|---------------|----------------|
 | D3 | What are the privacy and legal terms for server-side storage? The PRD kept all data client-side "to avoid legal issues". | Going live on Render and Supabase, which Stage 7 prepared. | Deferred. [backlog.md](backlog.md#privacy-and-legal-terms-d3) lists what the ADR must cover. Since Stage 3b, deletion is answered for the live data, not for backups. |
