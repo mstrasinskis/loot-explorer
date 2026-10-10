@@ -28,7 +28,7 @@ For each item, provide exactly:
 - category: Classify the item into exactly one category key from this list:
 $categories
 - tags: An array of 2-5 lowercase keywords. Do not add color. Avoid synonyms.
-- color: The single lowercase most dominant color of the item. You must choose exactly one from this list: $colors.
+- colors: An array of 1-3 lowercase colors of the item, the most dominant first. You must choose them from this list: $colors. Add a second or third color only when it covers a large part of the item. Use "multicolor" alone for an item of many colors, such as a print.
 - material: The primary material of the item. You must choose exactly one from this list: ["plastic", "metal", "glass", "wood", "ceramic", "paper", "rubber", "leather", "cotton", "wool", "canvas", "synthetic", "mixed"]. If it does not clearly fit any, output "mixed".
 - weight: Estimate the weight of the item in kg (number).
 - purchasePrice: Estimate the approximate purchase price of the item in USD (number).

@@ -95,12 +95,10 @@ export const buildPendingItems = async (
   const resolvedNames = resolveDetectedItemNames(detectedItems, existingItems);
 
   return Promise.all(
-    detectedItems.map(async ({ color, ...item }, index): Promise<PendingItem> => {
+    detectedItems.map(async (item, index): Promise<PendingItem> => {
       const croppedPhoto = await cropImage(originalPhoto, item.box_2d);
       return {
         ...item,
-        // Recognition names one color.
-        colors: [color],
         id: uuidv4(),
         name: resolvedNames[index],
         croppedPhoto: await resizeImage(croppedPhoto),

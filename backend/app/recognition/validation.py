@@ -1,8 +1,8 @@
 """Check the model's recognition output and drop the unusable items.
 
 Only an unusable item is bad, and _normalize_item() says what that means. The other flaws are
-repaired: unknown enum values become the defaults, negative numbers become 0, and text is trimmed
-and clipped.
+repaired: unknown enum values become the defaults, or are left out of the colors, negative numbers
+become 0, and text is trimmed and clipped.
 """
 
 import math
@@ -17,10 +17,12 @@ from app.catalog.fields import (
     DEFAULT_COLOR,
     DEFAULT_MATERIAL,
     MATERIALS,
+    MAX_COLORS,
     MAX_DESCRIPTION_LENGTH,
     MAX_NAME_LENGTH,
     MAX_TAG_LENGTH,
     MAX_TAGS,
+    Color,
     DimensionsCm,
 )
 from app.recognition.constants import BOX_SCALE, SAFETY_REASONS, SafetyReason
@@ -107,6 +109,15 @@ def _normalize_tags(value: object) -> list[str]:
     return list(dict.fromkeys(tag for tag in tags if tag))[:MAX_TAGS]
 
 
+def _normalize_colors(value: object) -> list[Color]:
+    """The known colors in their order, each once and at most MAX_COLORS of them, or the
+    default when none is known."""
+    if not isinstance(value, list):
+        raise InvalidModelOutputError("colors must be an array.")
+    known = [color for color in (_find_option(entry, COLORS) for entry in value) if color]
+    return list(dict.fromkeys(known))[:MAX_COLORS] or [DEFAULT_COLOR]
+
+
 def _normalize_number(value: object, field_name: str) -> float:
     """A finite number. Negative values become 0."""
     number = _finite_number(value)
@@ -136,8 +147,8 @@ def _normalize_item(value: object) -> DetectedItem:
 
     An item is bad when it is not an object, when a field is missing or has the wrong type, when
     a number is not finite, when its box does not describe an area within the image, or when it
-    has no name. Unknown enum values become the defaults, negative numbers become 0, and text is
-    clipped.
+    has no name. Unknown enum values become the defaults, or are left out of the colors, negative
+    numbers become 0, and text is clipped.
     """
     if not _is_record(value):
         raise InvalidModelOutputError("Each detected item must be an object.")
@@ -151,7 +162,7 @@ def _normalize_item(value: object) -> DetectedItem:
         ),
         category=_find_option(value.get("category"), CATEGORIES) or DEFAULT_CATEGORY,
         tags=_normalize_tags(value.get("tags")),
-        color=_find_option(value.get("color"), COLORS) or DEFAULT_COLOR,
+        colors=_normalize_colors(value.get("colors")),
         material=_find_option(value.get("material"), MATERIALS) or DEFAULT_MATERIAL,
         weight=_normalize_number(value.get("weight"), "weight"),
         purchase_price=_normalize_number(value.get("purchasePrice"), "purchasePrice"),

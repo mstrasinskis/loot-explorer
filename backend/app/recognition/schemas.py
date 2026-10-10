@@ -2,7 +2,7 @@
 
 from pydantic import Field
 
-from app.catalog.fields import Category, Color, DimensionsCm, Material
+from app.catalog.fields import Category, Colors, DimensionsCm, Material
 from app.schemas import ApiModel, Usage
 
 
@@ -15,7 +15,7 @@ class DetectedItem(ApiModel):
     description: str
     category: Category
     tags: list[str]
-    color: Color
+    colors: Colors
     material: Material
     weight: float = Field(description="Kilograms")
     purchase_price: float = Field(description="US dollars")

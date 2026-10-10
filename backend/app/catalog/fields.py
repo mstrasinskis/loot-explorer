@@ -51,7 +51,6 @@ Color = Literal[
     "gold",
     "rose gold",
     "transparent",
-    "black and white",
     "multicolor",
 ]
 Material = Literal[

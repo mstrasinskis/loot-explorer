@@ -268,32 +268,37 @@
             "title": "Category",
             "type": "string"
           },
-          "color": {
-            "enum": [
-              "red",
-              "orange",
-              "yellow",
-              "green",
-              "blue",
-              "purple",
-              "pink",
-              "brown",
-              "navy",
-              "olive",
-              "maroon",
-              "black",
-              "white",
-              "gray",
-              "beige",
-              "silver",
-              "gold",
-              "rose gold",
-              "transparent",
-              "black and white",
-              "multicolor"
-            ],
-            "title": "Color",
-            "type": "string"
+          "colors": {
+            "description": "The dominant color first, each once",
+            "items": {
+              "enum": [
+                "red",
+                "orange",
+                "yellow",
+                "green",
+                "blue",
+                "purple",
+                "pink",
+                "brown",
+                "navy",
+                "olive",
+                "maroon",
+                "black",
+                "white",
+                "gray",
+                "beige",
+                "silver",
+                "gold",
+                "rose gold",
+                "transparent",
+                "multicolor"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Colors",
+            "type": "array"
           },
           "description": {
             "title": "Description",
@@ -349,7 +354,7 @@
           "description",
           "category",
           "tags",
-          "color",
+          "colors",
           "material",
           "weight",
           "purchasePrice",
@@ -621,7 +626,6 @@
                 "gold",
                 "rose gold",
                 "transparent",
-                "black and white",
                 "multicolor"
               ],
               "type": "string"
@@ -816,7 +820,6 @@
                 "gold",
                 "rose gold",
                 "transparent",
-                "black and white",
                 "multicolor"
               ],
               "type": "string"
@@ -1093,7 +1096,6 @@
                 "gold",
                 "rose gold",
                 "transparent",
-                "black and white",
                 "multicolor"
               ],
               "type": "string"

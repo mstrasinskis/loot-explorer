@@ -252,8 +252,12 @@ def _cell_html(row: Row, side: str, image: Image.Image) -> str:
 
 
 def _item_html(item: dict[str, Any]) -> str:
+    # A run from before the colors list names one color.
+    colors = item.get("colors") or [item.get("color", "")]
     facts = " · ".join(
-        _esc(item[key]) for key in ("category", "color", "material") if item.get(key)
+        _esc(fact)
+        for fact in (item.get("category"), ", ".join(map(str, colors)), item.get("material"))
+        if fact
     )
     lines = [f'<b>{_esc(item.get("name", ""))}</b> <span class="meta">{facts}</span>']
     lines.append(f"<p>{_esc(item.get('description', ''))}</p>")

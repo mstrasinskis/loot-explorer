@@ -36,11 +36,6 @@ const ITEM_COLOR_SWATCHES: Record<ItemColor, ItemColorSwatch> = {
   gold: { background: '#eab308', borderColor: '#a16207', darkBorderColor: '#fcd34d' },
   'rose gold': { background: '#b76e79', borderColor: '#9f5560', darkBorderColor: '#fbcfe8' },
   transparent: { background: 'transparent', borderColor: '#475569', darkBorderColor: '#cbd5e1' },
-  'black and white': {
-    background: 'linear-gradient(90deg, #0f172a 0 50%, #ffffff 50% 100%)',
-    borderColor: '#64748b',
-    darkBorderColor: '#e2e8f0',
-  },
   multicolor: {
     background: 'conic-gradient(#ef4444, #f97316, #eab308, #22c55e, #3b82f6, #a855f7, #ef4444)',
     borderColor: '#64748b',

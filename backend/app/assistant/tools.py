@@ -140,14 +140,13 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         care, cleaning, clothing, electronics, footwear, furniture, hobbies, home, kitchen,
         mobility, paper, pets, sports, storage, textiles, tools, other. `colors` holds exact
         values from: red, orange, yellow, green, blue, purple, pink, brown, navy, olive, maroon,
-        black, white, gray, beige, silver, gold, rose gold, transparent, black and white,
-        multicolor; an item of several colors matches each of them. `container` is the ID of the
-        item whose contents to list; find it with search_catalog first. The values of one filter
-        combine with OR, and the filters with AND. Without filters, it lists the whole catalog.
-        The result has the matching items, ordered by name, at most 50, each with its ID, name,
-        category, colors with the dominant first, purchase price and annual upkeep in dollars,
-        and how often it is used, with `totalCount` and `hasMore`, which says that the list is
-        cut."""
+        black, white, gray, beige, silver, gold, rose gold, transparent, multicolor; an item of
+        several colors matches each of them. `container` is the ID of the item whose contents to
+        list; find it with search_catalog first. The values of one filter combine with OR, and
+        the filters with AND. Without filters, it lists the whole catalog. The result has the
+        matching items, ordered by name, at most 50, each with its ID, name, category, colors
+        with the dominant first, purchase price and annual upkeep in dollars, and how often it is
+        used, with `totalCount` and `hasMore`, which says that the list is cut."""
         arguments = {"categories": categories, "colors": colors, "container": container}
         given = {name: value for name, value in arguments.items() if value is not None}
         return await context.run(
