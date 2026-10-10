@@ -32,7 +32,7 @@ const detectedItem = (name: string, box: DetectedItem['box_2d']): DetectedItem =
   description: `A ${name.toLowerCase()} on a desk.`,
   category: 'home',
   tags: ['desk'],
-  color: 'black',
+  colors: ['black'],
   material: 'plastic',
   weight: 0.5,
   purchasePrice: 20,
@@ -197,7 +197,7 @@ test('warns about items that the catalog may already hold', async ({ page }) => 
       description: `A ${name.toLowerCase()} on a desk.`,
       category: 'home',
       tags: ['desk'],
-      color: 'black',
+      colors: ['black'],
       material: 'plastic',
     })),
   );

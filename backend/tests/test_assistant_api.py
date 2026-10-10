@@ -116,7 +116,7 @@ async def test_the_reply_carries_the_cited_items_sources_tool_calls_and_usage(
     use_model: Callable[[BaseChatModel], None],
 ) -> None:
     token = await create_account(api)
-    boots = await add_item(api, token, "Brown Chelsea boots", category="footwear", color="brown")
+    boots = await add_item(api, token, "Brown Chelsea boots", category="footwear", colors=["brown"])
     await add_item(api, token, "Canvas tote bag")
     question = "How do I care for leather boots?"
     async with httpx.AsyncClient() as http_client:

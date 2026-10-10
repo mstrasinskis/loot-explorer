@@ -8,7 +8,8 @@ export interface ItemFields {
   name: string;
   description: string;
   tags: string[];
-  color: ItemColor;
+  // 1 to MAX_ITEM_COLORS, each once, the dominant first
+  colors: ItemColor[];
   material: ItemMaterial;
   // Unix milliseconds, or UNKNOWN_PURCHASE_DATE_VALUE
   purchaseDate: number;

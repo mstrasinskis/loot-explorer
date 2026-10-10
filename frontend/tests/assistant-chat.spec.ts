@@ -9,7 +9,7 @@ type ErrorResponse = components['schemas']['ErrorResponse'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
 
 const TOKEN = makeToken();
-const BOOTS = makeApiItem('Brown Chelsea boots', { category: 'footwear', color: 'brown' });
+const BOOTS = makeApiItem('Brown Chelsea boots', { category: 'footwear', colors: ['brown'] });
 const USAGE = {
   model: 'openai/gpt-5.6-luna',
   promptTokens: 312,
@@ -189,7 +189,7 @@ test('shows a failed request with a retry button that sends the conversation aga
 test('opens a cited item over the chat, pages through the answer, and keeps the conversation', async ({
   page,
 }) => {
-  const sneakers = makeApiItem('White sneakers', { category: 'footwear', color: 'white' });
+  const sneakers = makeApiItem('White sneakers', { category: 'footwear', colors: ['white'] });
   const catalog: ItemListResponse = { items: [BOOTS, sneakers] };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
   for (const item of [BOOTS, sneakers]) {

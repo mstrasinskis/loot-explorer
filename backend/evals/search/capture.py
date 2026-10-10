@@ -43,7 +43,7 @@ class CapturedItem:
     description: str
     category: str
     tags: tuple[str, ...]
-    color: str
+    colors: tuple[str, ...]
     material: str
 
 
@@ -71,7 +71,8 @@ def load_captures(captures_dir: Path) -> dict[str, Capture]:
                 description=item["description"],
                 category=item["category"],
                 tags=tuple(item["tags"]),
-                color=item["color"],
+                # A capture from before the colors list names one color.
+                colors=tuple(item["colors"]) if "colors" in item else (item["color"],),
                 material=item["material"],
             )
             for item in document["items"]
@@ -133,7 +134,7 @@ async def capture_photos(
                         "description": item.description,
                         "category": item.category,
                         "tags": item.tags,
-                        "color": item.color,
+                        "colors": item.colors,
                         "material": item.material,
                     }
                     for index, item in enumerate(response.items)

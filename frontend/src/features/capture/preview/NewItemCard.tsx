@@ -211,7 +211,9 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                       <ItemDimensionsChip dimensions={item.dimensionsCm} />
                       <ItemWeightChip weight={item.weight} />
                       <ItemMaterialChip material={item.material} />
-                      <ItemColorChip color={item.color} />
+                      {item.colors.map((color) => (
+                        <ItemColorChip key={color} color={color} />
+                      ))}
                     </div>
                   </ContentSection>
                 </>

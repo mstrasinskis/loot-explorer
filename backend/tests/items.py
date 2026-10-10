@@ -13,7 +13,7 @@ ITEM: dict[str, Any] = {
     "name": "Canvas tote bag",
     "description": "Natural canvas shopping tote with long handles",
     "tags": ["tote", "canvas", "shopping"],
-    "color": "beige",
+    "colors": ["beige"],
     "material": "canvas",
     "purchaseDate": -1,
     "purchasePrice": 12,

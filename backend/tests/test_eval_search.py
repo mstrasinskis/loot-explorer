@@ -492,9 +492,9 @@ def test_the_capture_saves_each_photos_items_with_their_labels(
         ("Tote bag", 1, "Canvas tote bag"),
         (None, None, "Desk lamp"),
     ]
-    # The capture keeps what the embedding reads: the tags, the color and the material too.
+    # The capture keeps what the embedding reads: the tags, the colors and the material too.
     tote = first.items[0]
-    assert (tote.tags, tote.color, tote.material) == (("tote", "shopping"), "beige", "canvas")
+    assert (tote.tags, tote.colors, tote.material) == (("tote", "shopping"), ("beige",), "canvas")
     out = capsys.readouterr().out
     assert "first: 2 items, 1 of 1 golden labels matched" in out
     assert "second: provider_error" in out
@@ -550,7 +550,7 @@ async def catalog_of_three(
         description="A green garden hose",
         tags=["garden"],
         category="tools",
-        color="green",
+        colors=["green"],
         material="rubber",
     )
     kindle = await add_item(
@@ -560,7 +560,7 @@ async def catalog_of_three(
         description="An e-reader with a lit screen",
         tags=["reading"],
         category="electronics",
-        color="black",
+        colors=["black"],
         material="plastic",
     )
     return token, [tote, hose, kindle]
@@ -704,7 +704,7 @@ def captured_item(label: str | None, name: str) -> CapturedItem:
         description=f"A {name.lower()}.",
         category="home",
         tags=(),
-        color="white",
+        colors=("white",),
         material="plastic",
     )
 
@@ -920,7 +920,7 @@ CAPTURED_BOOK = {
     "description": "A hardcover novel with a blue jacket.",
     "category": "paper",
     "tags": ["book", "novel"],
-    "color": "blue",
+    "colors": ["blue"],
     "material": "paper",
 }
 
@@ -949,6 +949,16 @@ def eval_dir(tmp_path: Path) -> Path:
         path.parent.mkdir(exist_ok=True)
         path.write_text(json.dumps(document))
     return tmp_path
+
+
+def test_a_capture_from_before_the_colors_list_names_one_color(tmp_path: Path) -> None:
+    book = {key: value for key, value in CAPTURED_BOOK.items() if key != "colors"}
+    document = {"model": "m", "prompt_hash": "0" * 64, "items": [book | {"color": "blue"}]}
+    (tmp_path / "old.json").write_text(json.dumps(document))
+
+    [captured] = capture.load_captures(tmp_path)["old"].items
+
+    assert captured.colors == ("blue",)
 
 
 def run_main(eval_dir: Path, settings: Settings, *args: str) -> int:

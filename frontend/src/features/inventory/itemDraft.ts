@@ -20,7 +20,7 @@ export type EditableItemFields = Pick<
   | 'daysBetweenUses'
   | 'weight'
   | 'material'
-  | 'color'
+  | 'colors'
   | 'dimensionsCm'
 >;
 
@@ -39,7 +39,7 @@ export type ItemDraft = {
   depth: string;
   weight: string;
   material: ItemMaterial;
-  color: ItemColor;
+  colors: ItemColor[];
 };
 
 // Every number field means zero as none, and shows none as an empty input.
@@ -64,7 +64,7 @@ export const buildItemDraft = (item: EditableItemFields): ItemDraft => {
     depth: toInput(depth),
     weight: toInput(item.weight),
     material: item.material,
-    color: item.color,
+    colors: item.colors,
   };
 };
 
@@ -88,7 +88,7 @@ export const applyItemDraft = (draft: ItemDraft): EditableItemFields => {
     daysBetweenUses: draft.daysBetweenUses,
     weight: fromInput(draft.weight),
     material: draft.material,
-    color: draft.color,
+    colors: draft.colors,
     dimensionsCm: hasDimensions(dimensions) ? dimensions : UNKNOWN_DIMENSIONS,
   };
 };

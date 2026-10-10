@@ -44,7 +44,7 @@ def test_a_valid_item_comes_back_as_it_was_with_floats() -> None:
         "description": "A beige canvas tote bag.",
         "category": "bags",
         "tags": ["tote", "shopping"],
-        "color": "beige",
+        "colors": ["beige"],
         "material": "canvas",
         "weight": 0.3,
         "purchasePrice": 25.0,
@@ -66,8 +66,16 @@ def test_text_is_trimmed_and_its_whitespace_collapsed() -> None:
         ({"description": None}, "description must be a string."),
         ({"tags": "tote"}, "tags must be an array."),
         ({"tags": ["tote", 5]}, "tag must be a string."),
+        ({"colors": "beige"}, "colors must be an array."),
     ],
-    ids=["blank-name", "name-number", "description-null", "tags-string", "tag-number"],
+    ids=[
+        "blank-name",
+        "name-number",
+        "description-null",
+        "tags-string",
+        "tag-number",
+        "colors-string",
+    ],
 )
 def test_a_missing_text_makes_the_item_bad(changes: dict[str, Any], message: str) -> None:
     assert rejected(model_output(ITEM_OUTPUT | changes)) == message
@@ -83,9 +91,19 @@ def test_tags_are_lowercased_deduplicated_and_capped() -> None:
 
 
 def test_unknown_enum_values_become_the_defaults() -> None:
-    item = parse_item(category="vehicles", color="chartreuse", material=5)
+    item = parse_item(category="vehicles", colors=["chartreuse", 5], material=5)
 
-    assert (item.category, item.color, item.material) == ("other", "multicolor", "mixed")
+    assert (item.category, item.colors, item.material) == ("other", ["multicolor"], "mixed")
+
+
+def test_colors_keep_the_known_ones_in_their_order_once_and_at_most_three() -> None:
+    item = parse_item(colors=["black", "chartreuse", "black", "white", "red", "blue"])
+
+    assert item.colors == ["black", "white", "red"]
+
+
+def test_no_colors_become_the_default() -> None:
+    assert parse_item(colors=[]).colors == ["multicolor"]
 
 
 def test_negative_numbers_become_zero() -> None:

@@ -45,7 +45,7 @@ TOTE: dict[str, Any] = {
     "description": "A beige canvas tote bag with two long straps and a small inner pocket.",
     "category": "bags",
     "tags": ["tote", "shopping"],
-    "color": "beige",
+    "colors": ["beige"],
     "material": "canvas",
     "weight": 0.3,
     "purchasePrice": 25,
@@ -244,6 +244,14 @@ def test_the_report_shows_every_round_of_every_model() -> None:
     assert 'id="only-flagged"' in text
 
 
+def test_the_report_shows_the_colors_and_the_one_color_of_an_earlier_run() -> None:
+    assert "bags · beige, white · canvas" in eval_report._item_html(
+        TOTE | {"colors": ["beige", "white"]}
+    )
+    old_tote = {key: value for key, value in TOTE.items() if key != "colors"} | {"color": "beige"}
+    assert "bags · beige · canvas" in eval_report._item_html(old_tote)
+
+
 def write_run(folder: Path, model: str, calls: list[Call]) -> None:
     """A results folder with a metrics.json of the calls of one model."""
     folder.mkdir(parents=True)
@@ -370,7 +378,7 @@ def test_eval_sends_each_photo_to_both_models_in_rounds_and_writes_the_results(
             "description": ITEM_OUTPUT["description"],
             "category": ITEM_OUTPUT["category"],
             "tags": ITEM_OUTPUT["tags"],
-            "color": ITEM_OUTPUT["color"],
+            "colors": ITEM_OUTPUT["colors"],
             "material": ITEM_OUTPUT["material"],
             "weight": ITEM_OUTPUT["weight"],
             "purchasePrice": ITEM_OUTPUT["purchasePrice"],

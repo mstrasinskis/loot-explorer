@@ -125,7 +125,12 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
     account, _ = await create_account(session)
     nightstand = await add(session, account.id, "Nightstand", direction(0, 1), isContainer=True)
     kindle = await add(
-        session, account.id, "Kindle", direction(1, 0), storedIn=str(nightstand), color="black"
+        session,
+        account.id,
+        "Kindle",
+        direction(1, 0),
+        storedIn=str(nightstand),
+        colors=["black", "gray"],
     )
     await add(session, account.id, "Sun hat")  # without an entry
     embeddings_route.respond(json=embeddings_body(direction(1, 0), usage=EMBEDDING_USAGE))
@@ -139,7 +144,7 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
                 "id": str(kindle),
                 "name": "Kindle",
                 "category": "bags",
-                "color": "black",
+                "colors": ["black", "gray"],
                 "purchasePrice": 12,
                 "annualUpkeep": 0,
                 "usageFrequency": "Weekly",
@@ -151,7 +156,7 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
                 "id": str(nightstand),
                 "name": "Nightstand",
                 "category": "bags",
-                "color": "beige",
+                "colors": ["beige"],
                 "purchasePrice": 12,
                 "annualUpkeep": 0,
                 "usageFrequency": "Weekly",
@@ -221,7 +226,7 @@ async def test_list_catalog_combines_values_with_or_and_filters_with_and(
 ) -> None:
     def matches(item: dict[str, Any], categories: list[str], colors: list[str]) -> bool:
         return (not categories or item["category"] in categories) and (
-            not colors or item["color"] in colors
+            not colors or bool(set(item["colors"]) & set(colors))
         )
 
     for categories, colors in [([], ["red", "green"]), (["clothing", "sports"], ["red", "green"])]:
@@ -231,6 +236,21 @@ async def test_list_catalog_combines_values_with_or_and_filters_with_and(
             item["id"] for item in SEED_ITEMS if matches(item, categories, colors)
         }
         assert len(result["items"]) > 0
+
+
+async def test_list_catalog_matches_any_of_an_items_colors(
+    session: AsyncSession, db_connection: AsyncConnection, embeddings: OpenRouterEmbeddings
+) -> None:
+    account, _ = await create_account(session)
+    scarf = await add(session, account.id, "Striped scarf", colors=["navy", "white"])
+    await add(session, account.id, "Sun hat")
+    context = make_context(db_connection, account.id, embeddings)
+
+    for colors in (["navy"], ["white"], ["red", "white"]):
+        result = await call(context, "list_catalog", colors=colors)
+
+        assert ids_of(result) == [str(scarf)]
+        assert result["items"][0]["colors"] == ["navy", "white"]
 
 
 async def test_list_catalog_rejects_an_unknown_color(context: ToolContext) -> None:

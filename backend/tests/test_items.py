@@ -192,6 +192,7 @@ async def test_put_accepts_values_at_the_limits(api: httpx.AsyncClient) -> None:
         "name": "n" * 200,
         "description": "d" * 2_000,
         "tags": ["t" * 100] * 50,
+        "colors": ["navy", "white", "rose gold"],
         "purchaseDate": 2**53 - 1,
     }
 
@@ -232,7 +233,14 @@ INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
         "body.description",
         "string_too_long",
     ),
-    "unknown_color": (ITEM | {"color": "chartreuse"}, "body.color", "literal_error"),
+    "unknown_color": (ITEM | {"colors": ["chartreuse"]}, "body.colors.0", "literal_error"),
+    "no_color": (ITEM | {"colors": []}, "body.colors", "too_short"),
+    "too_many_colors": (
+        ITEM | {"colors": ["red", "green", "blue", "white"]},
+        "body.colors",
+        "too_long",
+    ),
+    "repeated_color": (ITEM | {"colors": ["red", "red"]}, "body.colors", "duplicate_color"),
     "unknown_material": (ITEM | {"material": "pewter"}, "body.material", "literal_error"),
     "too_many_tags": (ITEM | {"tags": ["tag"] * 51}, "body.tags", "too_long"),
     "long_tag": (ITEM | {"tags": ["t" * 101]}, "body.tags.0", "string_too_long"),

@@ -35,7 +35,7 @@ export const toUnsavedItem = (item: PendingItem): UnsavedItem => ({
   description: item.description,
   category: item.category,
   tags: item.tags,
-  color: item.color,
+  colors: item.colors,
   material: item.material,
 });
 

@@ -51,7 +51,6 @@ Color = Literal[
     "gold",
     "rose gold",
     "transparent",
-    "black and white",
     "multicolor",
 ]
 Material = Literal[
@@ -162,6 +161,21 @@ Description = Annotated[str, StringConstraints(max_length=MAX_DESCRIPTION_LENGTH
 ShortText = Annotated[str, StringConstraints(max_length=MAX_SHORT_TEXT_LENGTH), Storable]
 Tag = Annotated[str, StringConstraints(max_length=MAX_TAG_LENGTH), Storable]
 Tags = Annotated[list[Tag], Field(max_length=MAX_TAGS)]
+
+MAX_COLORS = 3
+
+
+def _check_unique_colors(value: list[Color]) -> list[Color]:
+    if len(set(value)) < len(value):
+        raise PydanticCustomError("duplicate_color", "Each color may appear only once")
+    return value
+
+
+Colors = Annotated[
+    list[Color],
+    Field(min_length=1, max_length=MAX_COLORS, description="The dominant color first, each once"),
+    AfterValidator(_check_unique_colors),
+]
 
 
 def _check_days_between_uses(value: float) -> float:

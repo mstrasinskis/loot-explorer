@@ -10,7 +10,7 @@ from app.catalog.fields import (
     MAX_SAFE_INTEGER,
     STORED_IN_PATTERN,
     Category,
-    Color,
+    Colors,
     DaysBetweenUses,
     Description,
     DimensionsCm,
@@ -28,7 +28,7 @@ class ItemInput(StrictApiModel):
     name: Name
     description: Description
     tags: Tags
-    color: Color
+    colors: Colors
     material: Material
     purchase_date: int = Field(
         ge=-MAX_SAFE_INTEGER,

@@ -90,7 +90,8 @@ async def test_a_new_item_gets_its_entry(
         ("category", "storage"),
         ("description", "Jute shopping tote"),
         ("tags", ["jute"]),
-        ("color", "brown"),
+        ("colors", ["brown"]),
+        ("colors", ["beige", "brown"]),
         ("material", "cotton"),
     ],
 )
@@ -252,7 +253,7 @@ async def test_the_log_holds_no_item_text(
         "name": "Zanzibar lamp",
         "description": "Quirky reading light, found at a flea market",
         "tags": ["heirloom"],
-        "color": "maroon",
+        "colors": ["maroon"],
         "material": "ceramic",
     }
     embeddings_route.mock(side_effect=[answer(1, usage=EMBEDDING_USAGE), UPSTREAM_DOWN])

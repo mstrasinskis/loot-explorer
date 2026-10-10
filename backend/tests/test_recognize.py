@@ -40,7 +40,7 @@ EXPECTED_ITEM = {
     "description": "A beige canvas tote bag.",
     "category": "bags",
     "tags": ["tote", "shopping"],
-    "color": "beige",
+    "colors": ["beige"],
     "material": "canvas",
     "weight": 0.3,
     "purchasePrice": 25,

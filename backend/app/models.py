@@ -6,7 +6,6 @@ from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
-    ARRAY,
     BigInteger,
     DateTime,
     ForeignKey,
@@ -14,7 +13,7 @@ from sqlalchemy import (
     Identity,
     Text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -51,7 +50,7 @@ class Item(Base):
     name: Mapped[str]
     description: Mapped[str]
     tags: Mapped[list[str]] = mapped_column(ARRAY(Text))
-    color: Mapped[str]
+    colors: Mapped[list[str]] = mapped_column(ARRAY(Text))
     material: Mapped[str]
     category: Mapped[str]
     # -1 means unknown.

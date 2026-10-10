@@ -6,7 +6,7 @@ It is a static dict, not generated from Pydantic, because generated schemas brin
 
 from typing import Any
 
-from app.catalog.fields import CATEGORIES, COLORS, MATERIALS
+from app.catalog.fields import CATEGORIES, COLORS, MATERIALS, MAX_COLORS
 from app.recognition.constants import SAFETY_REASONS
 
 OUTPUT_SCHEMA: dict[str, Any] = {
@@ -25,7 +25,7 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                     "description",
                     "category",
                     "tags",
-                    "color",
+                    "colors",
                     "material",
                     "weight",
                     "purchasePrice",
@@ -48,7 +48,12 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                         "minItems": 2,
                         "maxItems": 5,
                     },
-                    "color": {"type": "string", "enum": list(COLORS)},
+                    "colors": {
+                        "type": "array",
+                        "items": {"type": "string", "enum": list(COLORS)},
+                        "minItems": 1,
+                        "maxItems": MAX_COLORS,
+                    },
                     "material": {"type": "string", "enum": list(MATERIALS)},
                     "weight": {"type": "number"},
                     "purchasePrice": {"type": "number"},

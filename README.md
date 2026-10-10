@@ -28,7 +28,7 @@ The frontend is a Render Static Site, and the backend a Render Web Service in Fr
 
 ## Key features
 
-- **Recognition from a photo.** One call to the recognition model, with a strict JSON schema, returns every item in the photo with its box, name, description, category, tags, color, material, dimensions, weight and an estimated price. The browser crops each item by its box, and the crop becomes the item's photo.
+- **Recognition from a photo.** One call to the recognition model, with a strict JSON schema, returns every item in the photo with its box, name, description, category, tags, colors, material, dimensions, weight and an estimated price. The browser crops each item by its box, and the crop becomes the item's photo.
 - **Duplicate warnings.** Before the save, the pending items are embedded and compared with the catalog by cosine similarity. The check warns, and never merges or blocks.
 - **A catalog on the server.** Items with photos and thumbnails, per account, in Postgres and a photo store. The browser keeps only the token and the settings.
 - **Cost of ownership.** Each item's age and cost per use, from its price, its purchase date, its upkeep and how often it is used. Containers hold items: a box in a wardrobe, a Kindle in the box.
