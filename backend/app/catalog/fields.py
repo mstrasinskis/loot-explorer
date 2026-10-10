@@ -96,6 +96,7 @@ MAX_NAME_LENGTH = 200
 # A note is one statement in free text, about an item or about the person.
 MAX_NOTE_LENGTH = 500
 MAX_NOTES_PER_ITEM = 30
+MAX_NOTES_PER_PERSON = 100
 # The limit of the free-text fields that recognition does not fill.
 MAX_SHORT_TEXT_LENGTH = 100
 # The largest integer that a JavaScript number holds exactly.

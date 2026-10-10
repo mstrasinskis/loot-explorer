@@ -32,10 +32,10 @@ from app.accounts.tokens import (
 )
 from app.config import Settings
 from app.main import create_app
-from app.models import Account, Item, ItemEmbedding, UsageRecord
+from app.models import Account, Item, ItemEmbedding, Note, UsageRecord
 from tests.conftest import bearer, create_account
 from tests.helpers import ITEM_OUTPUT, OPENROUTER_URL, PNG_BYTES, completion, model_output
-from tests.items import ITEM, new_id, put_item
+from tests.items import ITEM, new_id, note, put_item
 
 pytestmark = pytest.mark.anyio
 
@@ -103,9 +103,12 @@ async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID
 
 
 async def fill_account(api: httpx.AsyncClient, token: str) -> None:
-    """Give the account an item with its embedding entry, a photo and a usage record."""
+    """Give the account an item with its note and its embedding entry, a photo, a note about the
+    person and a usage record."""
     item_id = new_id()
     assert (await put_item(api, token, item_id, ITEM)).status_code == 201
+    profile = {"notes": [note("I cycle to work", "user")]}
+    assert (await api.put("/api/profile", json=profile, headers=bearer(token))).status_code == 200
     photo = io.BytesIO()
     Image.new("RGB", (4, 4), "teal").save(photo, "JPEG")
     response = await api.put(
@@ -173,8 +176,14 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
 
     assert response.status_code == 204
     assert response.content == b""
-    for column in (Account.id, Item.account_id, ItemEmbedding.account_id, UsageRecord.account_id):
-        assert list(await db_connection.scalars(select(column))) == [other_id]
+    for column in (
+        Account.id,
+        Item.account_id,
+        Note.account_id,
+        ItemEmbedding.account_id,
+        UsageRecord.account_id,
+    ):
+        assert set(await db_connection.scalars(select(column))) == {other_id}
     assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
     assert not (tmp_path / "photos" / str(account_id)).exists()
     # The token stops working at once.

@@ -36,18 +36,6 @@ async def count_items(session: AsyncSession, account_id: uuid.UUID) -> int:
     return result.scalar_one()
 
 
-async def missing_items(
-    session: AsyncSession, account_id: uuid.UUID, item_ids: set[uuid.UUID]
-) -> set[uuid.UUID]:
-    """The IDs among `item_ids` that are not the account's items."""
-    if not item_ids:
-        return set()
-    found = await session.scalars(
-        select(Item.id).where(Item.account_id == account_id, Item.id.in_(item_ids))
-    )
-    return item_ids - set(found)
-
-
 async def save_item(
     session: AsyncSession,
     account_id: uuid.UUID,

@@ -853,7 +853,7 @@
       },
       "NoteInput": {
         "additionalProperties": false,
-        "description": "A note as a client saves it. Within its item, a note is identified by its text and its\nrelated item: a save keeps the matching notes as they are, and writes the others anew.",
+        "description": "A note as a client saves it. Within its list, an item's notes or the person's, a note is\nidentified by its text and its related item: a save keeps the matching notes as they are, and\nwrites the others anew.",
         "properties": {
           "relatedItemId": {
             "anyOf": [
@@ -891,6 +891,43 @@
           "relatedItemId"
         ],
         "title": "NoteInput",
+        "type": "object"
+      },
+      "Profile": {
+        "description": "The notes about the person, as saved.",
+        "properties": {
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/Note"
+            },
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "notes"
+        ],
+        "title": "Profile",
+        "type": "object"
+      },
+      "ProfileInput": {
+        "additionalProperties": false,
+        "description": "The notes about the person, as a client saves them.",
+        "properties": {
+          "notes": {
+            "description": "In the order they are shown",
+            "items": {
+              "$ref": "#/components/schemas/NoteInput"
+            },
+            "maxItems": 100,
+            "title": "Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "notes"
+        ],
+        "title": "ProfileInput",
         "type": "object"
       },
       "RecognizeResponse": {
@@ -2192,6 +2229,152 @@
           }
         ],
         "summary": "Save Photo"
+      }
+    },
+    "/api/profile": {
+      "get": {
+        "description": "The notes about the person, in their order.",
+        "operationId": "read_profile",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Read Profile"
+      },
+      "put": {
+        "description": "Replace the notes about the person. The server sets the times, and the notes that the\nrequest repeats keep their creation times and sources.",
+        "operationId": "save_profile",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Save Profile"
       }
     },
     "/api/recognize": {

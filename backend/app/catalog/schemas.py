@@ -24,8 +24,9 @@ from app.schemas import ApiModel, StrictApiModel, unix_ms
 
 
 class NoteInput(StrictApiModel):
-    """A note as a client saves it. Within its item, a note is identified by its text and its
-    related item: a save keeps the matching notes as they are, and writes the others anew."""
+    """A note as a client saves it. Within its list, an item's notes or the person's, a note is
+    identified by its text and its related item: a save keeps the matching notes as they are, and
+    writes the others anew."""
 
     text: NoteText = Field(description="One statement in free text")
     source: NoteSource = Field(
@@ -55,7 +56,7 @@ class Note(NoteInput):
         return value
 
 
-def _check_unique_notes(value: list[NoteInput]) -> list[NoteInput]:
+def check_unique_notes(value: list[NoteInput]) -> list[NoteInput]:
     if len({(note.text, note.related_item_id) for note in value}) < len(value):
         raise PydanticCustomError(
             "duplicate_note", "Each note needs a text of its own, or another related item"
@@ -66,7 +67,7 @@ def _check_unique_notes(value: list[NoteInput]) -> list[NoteInput]:
 Notes = Annotated[
     list[NoteInput],
     Field(max_length=MAX_NOTES_PER_ITEM, description="In the order they are shown"),
-    AfterValidator(_check_unique_notes),
+    AfterValidator(check_unique_notes),
 ]
 
 

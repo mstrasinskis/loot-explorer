@@ -198,6 +198,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Profile
+         * @description The notes about the person, in their order.
+         */
+        get: operations["read_profile"];
+        /**
+         * Save Profile
+         * @description Replace the notes about the person. The server sets the times, and the notes that the
+         *     request repeats keep their creation times and sources.
+         */
+        put: operations["save_profile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recognize": {
         parameters: {
             query?: never;
@@ -618,8 +643,9 @@ export interface components {
         };
         /**
          * NoteInput
-         * @description A note as a client saves it. Within its item, a note is identified by its text and its
-         *     related item: a save keeps the matching notes as they are, and writes the others anew.
+         * @description A note as a client saves it. Within its list, an item's notes or the person's, a note is
+         *     identified by its text and its related item: a save keeps the matching notes as they are, and
+         *     writes the others anew.
          */
         NoteInput: {
             /**
@@ -638,6 +664,25 @@ export interface components {
              * @description One statement in free text
              */
             text: string;
+        };
+        /**
+         * Profile
+         * @description The notes about the person, as saved.
+         */
+        Profile: {
+            /** Notes */
+            notes: components["schemas"]["Note"][];
+        };
+        /**
+         * ProfileInput
+         * @description The notes about the person, as a client saves them.
+         */
+        ProfileInput: {
+            /**
+             * Notes
+             * @description In the order they are shown
+             */
+            notes: components["schemas"]["NoteInput"][];
         };
         /** RecognizeResponse */
         RecognizeResponse: {
@@ -1448,6 +1493,101 @@ export interface operations {
             };
             /** @description unsupported_image */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_profile: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_profile: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -217,3 +217,10 @@ What the implementation decided where the proposal was silent or where it deviat
 - **The item page and the capture card show the notes as a bulleted list** under the name, where the description was, without their sources. The *Physical* section stays, with the colors alone.
 - **The capture preview** sends the texts of the notes to the duplicate check and saves the recognition's notes with the source `recognition`; a note edited on the card becomes the user's.
 - **The Playwright specs** cover keeping and adding a note in the item dialog, editing and removing one on the capture card, and that a save sends no note times.
+
+### Step 2, profile notes
+
+- **The profile is a package of its own,** `app/profile/`, with the schemas and the two routes, and no service: `GET` reads the person's notes and `PUT` replaces them through `read_notes()` and `replace_notes()` of the catalog's notes module, with no item, so the identity rule has one implementation. Both routes answer `{notes: [...]}`, and `PUT` takes the same shape with the input notes, so that the errors of the notes sit at `body.notes.{i}` as in the item API.
+- **The link check is shared.** `related_item_problems()` in the notes module gives the item route and the profile route the same `FieldError`s, `related_item_self` and `unknown_related_item`, and `missing_items()` left the catalog service, because that check was its one caller. `invalid_request()` in `app/errors.py` builds the error from the problems, as both routes did by hand.
+- **The person's cap, 100, sits beside the item's** in `app/catalog/fields.py`, and the uniqueness rule of a list of notes, `duplicate_note`, is one validator that both input models use.
+- **The notes about the person go with the account:** the foreign key cascades, and the account deletion test fills the account with a note about the person too.

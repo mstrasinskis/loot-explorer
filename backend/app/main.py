@@ -27,6 +27,7 @@ from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResp
 from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import build_tracing
+from app.profile.router import router as profile_router
 from app.recognition.router import router as recognition_router
 from app.responses import AsciiJSONResponse
 from app.schemas import Usage
@@ -220,6 +221,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(accounts_router)
     app.include_router(assistant_router)
     app.include_router(catalog_router)
+    app.include_router(profile_router)
     app.include_router(recognition_router)
     app.include_router(search_router)
     app.include_router(usage_router)

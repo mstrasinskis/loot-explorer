@@ -109,7 +109,7 @@ Six tables hold the app's data. A seventh, `alembic_version`, is Alembic's own, 
 |-------|---------------|------------|---------|
 | `accounts` | One row per catalog: its ID, the SHA-256 of its token and when it was created. No name, no email, and never the token itself. | `POST /api/accounts` and the seed command. `DELETE /api/accounts/me` deletes the row, and the cascade takes everything the account owns. | Every request with a token, by the token's hash, and `GET /api/accounts/me`, for the creation time and the item count |
 | `items` | One row per item, containers included: the fields of the API's `Item` except its notes, the 256 px JPEG thumbnail, and the name and type of the photo in the photo store. The key is the account and the ID that the client made. `stored_in` names the container by its ID, as text without a foreign key, or is empty. | `PUT /api/items/{id}`, which creates or replaces the item, and the seed. `PUT /api/items/{id}/photo` sets the thumbnail and the photo. `DELETE /api/items/{id}` deletes the row with its photo, and empties the `stored_in` of the items it held. | The item API, and the assistant's `search_catalog`, `list_catalog` and `summarize_catalog` |
-| `notes` | One row per note: one statement in free text of up to 500 characters, with its source, `recognition`, `user` or `review`, its position in its list and when it was first saved. A note with an item is about that item: what it is, what it is made of, its features, its purposes, what the person said about it. A note without an item is about the person. A note with a related item is a link to that item, and its text says which. Both foreign keys to `items` include the account, so a note never points into another account ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)). | `PUT /api/items/{id}`, which replaces the item's notes with the request's list: a note whose text and related item the request repeats keeps its row, with its source and its time, and the others are deleted or written anew. The seed, through the same function. An item's deletion takes its notes and the links to it. | The item API, the embedding text, and the assistant's `search_catalog` |
+| `notes` | One row per note: one statement in free text of up to 500 characters, with its source, `recognition`, `user` or `review`, its position in its list and when it was first saved. A note with an item is about that item: what it is, what it is made of, its features, its purposes, what the person said about it. A note without an item is about the person. A note with a related item is a link to that item, and its text says which. Both foreign keys to `items` include the account, so a note never points into another account ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)). | `PUT /api/items/{id}`, which replaces the item's notes with the request's list: a note whose text and related item the request repeats keeps its row, with its source and its time, and the others are deleted or written anew. `PUT /api/profile`, which replaces the notes about the person the same way. The seed, through the same function. An item's deletion takes its notes and the links to it. | The item API, the profile API, the embedding text, and the assistant's `search_catalog` |
 | `item_embeddings` | At most one row per item: the 1,024-dimension vector, and what it was made from: the model, the template version and the SHA-256 of the embedded text. Its foreign key includes the account, so an entry never points into another account. | The save's background task, the backfill and the seed, each after comparing the text hashes under a row lock. A save deletes the entry when it is stale, and an item's deletion takes its entry with it. | `search_catalog`, which ranks by cosine distance, and the duplicate check, which compares by cosine similarity |
 | `knowledge_chunks` | The knowledge base, shared by every account: one row per chunk of the library, with its text, its vector, its `tsvector` for the full-text side, and where it comes from: the document's path, its title, its section path and the chunker's version. The layout is the one that langchain-postgres's `PGVectorStore` reads and writes. | Only `python -m app.knowledge.ingest`, run by hand locally and by each cloud deploy. It adds the chunks that the table lacks, and deletes the ones that no document produces any more. | The assistant's `search_knowledge_base`, through the store's hybrid search |
 | `usage_records` | One row per request that the provider billed, failed ones included: its kind, `recognition`, `embedding` or `chat`, the model, the tokens, the cost in cents, and the error code of a failed request | Recognition, the duplicate check, the embedding after a save, the assistant, one row per model call and per embedding of its tools, and the backfill and the seed. The ingest writes none, because the library belongs to no account. Only an account's deletion deletes them. | `GET /api/usage`, whose totals Settings shows |
@@ -205,7 +205,8 @@ flowchart TB
     subgraph features["Feature packages, one router each"]
         accounts["accounts/<br/>tokens, sign-up password, deletion"]
         recognition["recognition/<br/>prompt, JSON schema, validation"]
-        catalog["catalog/<br/>items, validation, PhotoStore"]
+        catalog["catalog/<br/>items, notes, validation, PhotoStore"]
+        profile["profile/<br/>the notes about the person"]
         search["search/<br/>embedding template and index,<br/>catalog search, duplicates, backfill"]
         knowledge["knowledge/<br/>chunking, PGVectorStore,<br/>ingest, search"]
         assistant["assistant/<br/>tools, prompt, agent,<br/>grounding check"]
@@ -216,6 +217,7 @@ flowchart TB
         db["db.py + models.py<br/>SQLAlchemy async, Alembic migrations"]
     end
     main --> deps --> features
+    profile -- "the notes module" --> catalog
     catalog -- "background task after a save" --> search
     assistant --> search
     assistant --> knowledge
@@ -224,7 +226,7 @@ flowchart TB
     knowledge --> llm
     assistant --> llm
     llm --> openrouter
-    accounts & catalog & search & knowledge & assistant & usage --> db
+    accounts & catalog & profile & search & knowledge & assistant & usage --> db
 ```
 
 | Package | Responsibility |
@@ -235,6 +237,7 @@ flowchart TB
 | `search/` | the text an item is embedded from, the embedding entries and their freshness, the catalog search, the duplicate check and the backfill command |
 | `knowledge/` | the knowledge base: chunking, the `PGVectorStore` over `knowledge_chunks`, the ingest command and the hybrid search |
 | `assistant/` | the LangChain agent: its four tools, its system prompt, the call limits, the grounding check and `POST /api/assistant/messages` |
+| `profile/` | the notes about the person, `GET` and `PUT /api/profile`, over the notes module of `catalog/` |
 | `usage/` | one record per billed model call, and the totals of `GET /api/usage` |
 | `llm/` | what every OpenRouter call shares, the chat model, our own embeddings client and the LangSmith tracing |
 | `evals/` | the recognition eval, the search eval and the assistant checks, with their committed results |
@@ -293,6 +296,7 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `POST` | `/api/recognize` | the items in a photo, from the recognition model |
 | `POST` | `/api/items/duplicates` | which stored items the pending ones may be, by embedding similarity |
 | `POST` | `/api/assistant/messages` | one turn of the assistant over the conversation so far |
+| `GET`, `PUT` | `/api/profile` | the notes about the person: read them, or replace the list, keeping the notes it repeats with their times and sources |
 | `GET` | `/api/usage` | what the account's model calls cost: the billed requests, their tokens and their cents, with the times of the first and the last |
 
 ## Request flows
