@@ -10,7 +10,7 @@ The engineering focus is the RAG pipeline behind the assistant, the cloud deploy
 2. Press the **+** button, take a photo or pick a file. The recognition model lists the items in the photo, with a box for each.
 3. Review the items: their crops, the fields the model filled in, and a warning for each item you may already have. Edit, ignore or accept each one. The accepted items are saved with their crops.
 4. Ask the assistant, which is the home page: "Where is my Kindle?", "Show all my blue things", "How do I wash a wool sweater?", "What do I never use?". Each answer shows its item cards, its sources from the knowledge base and the tool calls it made.
-5. A card opens the item over the chat: its photo, its fields, its age and its cost per use, with arrows through the answer's items. Edit or delete it there. Settings shows what the model calls cost, signs out, or deletes the catalog with everything it owns.
+5. A card opens the item over the chat: its photo, its fields, its age and its cost per use, with arrows through the answer's items. Edit or delete it there. Settings holds the notes about you, which the review of your belongings reads, shows what the model calls cost, signs out, or deletes the catalog with everything it owns.
 
 ## Demo
 

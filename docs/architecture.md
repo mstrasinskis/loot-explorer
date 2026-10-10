@@ -258,7 +258,7 @@ flowchart TB
         assistantF["assistant/<br/>AssistantChat, AssistantMessage"]
         captureF["capture/<br/>CaptureButton, CapturePreview"]
         inventory["inventory/<br/>ItemDialog, ItemDetail, ItemEditDialog"]
-        settingsF["settings/<br/>account, AI statistics"]
+        settingsF["settings/<br/>account, the notes about you,<br/>AI statistics"]
     end
     subgraph data["Data layer"]
         queries["item/itemQueries.ts<br/>TanStack Query hooks, in-memory cache"]
@@ -323,7 +323,7 @@ flowchart TD
     answer -- "an item card" --> item["Item dialog over the chat:<br/>photo, fields, age, cost per use,<br/>arrows through the answer's items"]
     item -- "Edit / Delete" --> item
     item -- close --> home
-    home -- "Settings" --> settings["Settings: usage statistics,<br/>sign out, delete the catalog"]
+    home -- "Settings" --> settings["Settings: the notes about you,<br/>usage statistics, sign out,<br/>delete the catalog"]
     settings -- "sign out or delete" --> start
 ```
 

@@ -9,5 +9,8 @@ export type Note = components['schemas']['NoteInput'];
 /** The most notes an item has, the item API's limit. */
 export const MAX_ITEM_NOTES = 30;
 
+/** The most notes about the person, the profile API's limit. */
+export const MAX_PROFILE_NOTES = 100;
+
 /** A note's identity within its list, as the API sees it: its text and its related item. */
 export const noteKey = ({ text, relatedItemId }: Note): string => `${relatedItemId ?? ''}\n${text}`;
