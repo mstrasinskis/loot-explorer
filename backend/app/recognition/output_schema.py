@@ -6,8 +6,8 @@ It is a static dict, not generated from Pydantic, because generated schemas brin
 
 from typing import Any
 
-from app.catalog.fields import CATEGORIES, COLORS, MATERIALS, MAX_COLORS
-from app.recognition.constants import SAFETY_REASONS
+from app.catalog.fields import CATEGORIES, COLORS, MAX_COLORS
+from app.recognition.constants import MAX_NOTES, MIN_NOTES, SAFETY_REASONS
 
 OUTPUT_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -19,18 +19,7 @@ OUTPUT_SCHEMA: dict[str, Any] = {
             "items": {
                 "type": "object",
                 "additionalProperties": False,
-                "required": [
-                    "box_2d",
-                    "name",
-                    "description",
-                    "category",
-                    "tags",
-                    "colors",
-                    "material",
-                    "weight",
-                    "purchasePrice",
-                    "dimensions_cm",
-                ],
+                "required": ["box_2d", "name", "notes", "category", "colors", "purchasePrice"],
                 "properties": {
                     "box_2d": {
                         "type": "array",
@@ -40,33 +29,20 @@ OUTPUT_SCHEMA: dict[str, Any] = {
                         "maxItems": 4,
                     },
                     "name": {"type": "string"},
-                    "description": {"type": "string"},
-                    "category": {"type": "string", "enum": list(CATEGORIES)},
-                    "tags": {
+                    "notes": {
                         "type": "array",
                         "items": {"type": "string"},
-                        "minItems": 2,
-                        "maxItems": 5,
+                        "minItems": MIN_NOTES,
+                        "maxItems": MAX_NOTES,
                     },
+                    "category": {"type": "string", "enum": list(CATEGORIES)},
                     "colors": {
                         "type": "array",
                         "items": {"type": "string", "enum": list(COLORS)},
                         "minItems": 1,
                         "maxItems": MAX_COLORS,
                     },
-                    "material": {"type": "string", "enum": list(MATERIALS)},
-                    "weight": {"type": "number"},
                     "purchasePrice": {"type": "number"},
-                    "dimensions_cm": {
-                        "type": "object",
-                        "additionalProperties": False,
-                        "required": ["width", "height", "depth"],
-                        "properties": {
-                            "width": {"type": "number"},
-                            "height": {"type": "number"},
-                            "depth": {"type": "number"},
-                        },
-                    },
                 },
             },
         },

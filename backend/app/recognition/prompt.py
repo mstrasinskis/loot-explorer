@@ -24,15 +24,11 @@ Use grouping rules for multi-part belongings:
 For each item, provide exactly:
 - box_2d: The bounding box as [ymin, xmin, ymax, xmax]. Use exactly the 0 to 1000 normalized scale. Always ensure ymax > ymin and xmax > xmin. The last two values are absolute corner coordinates, not width and height.
 - name: A title for the object. Identify the brand or model only if it is clearly visible.
-- description: A description in 3-5 sentences for a user inventory. The first sentence says what the item is, as a list entry would. Then describe what is visible: colors, materials, pattern, shape, parts, text, damage or distinctive design details. End with what the item is typically used for.
+- notes: An array of 3-6 notes for a user inventory, each one sentence of plain text. The first note says what the item is and what it is mostly made of, as a list entry would. The next notes each give one visible detail worth keeping: pattern, shape, parts, text, damage or a distinctive design feature. The last notes each name one purpose the item is likely used for, at least one, such as "Used for carrying groceries."
 - category: Classify the item into exactly one category key from this list:
 $categories
-- tags: An array of 2-5 lowercase keywords. Do not add color. Avoid synonyms.
 - colors: An array of 1-3 lowercase colors of the item, the most dominant first. You must choose them from this list: $colors. Add a second or third color only when it covers a large part of the item. Use "multicolor" alone for an item of many colors, such as a print.
-- material: The primary material of the item. You must choose exactly one from this list: ["plastic", "metal", "glass", "wood", "ceramic", "paper", "rubber", "leather", "cotton", "wool", "canvas", "synthetic", "mixed"]. If it does not clearly fit any, output "mixed".
-- weight: Estimate the weight of the item in kg (number).
 - purchasePrice: Estimate the approximate purchase price of the item in USD (number).
-- dimensions_cm: The item's estimated real-world { width, height, depth } in centimeters.
 
 Return one JSON object matching the requested schema, with no markdown or surrounding text."""
 )

@@ -5,8 +5,10 @@ import math
 from typing import Any
 
 import pytest
+from pydantic import TypeAdapter
 
-from app.catalog.fields import MAX_TAGS
+from app.catalog.fields import MAX_NOTE_LENGTH, MAX_NOTES_PER_ITEM
+from app.catalog.schemas import Notes
 from app.recognition.schemas import DetectedItem
 from app.recognition.validation import (
     InvalidModelOutputError,
@@ -14,8 +16,6 @@ from app.recognition.validation import (
     parse_recognition_response,
 )
 from tests.helpers import ITEM_OUTPUT, model_output
-
-DIMENSIONS = ITEM_OUTPUT["dimensions_cm"]
 
 
 def parse_item(**changes: Any) -> DetectedItem:
@@ -41,21 +41,21 @@ def test_a_valid_item_comes_back_as_it_was_with_floats() -> None:
     assert item.model_dump(mode="json", by_alias=True) == {
         "box_2d": [120.0, 80.0, 640.0, 410.0],
         "name": "Canvas tote bag",
-        "description": "A beige canvas tote bag.",
+        "notes": [
+            "A beige canvas tote bag.",
+            "Has two long handles.",
+            "Used for carrying groceries.",
+        ],
         "category": "bags",
-        "tags": ["tote", "shopping"],
         "colors": ["beige"],
-        "material": "canvas",
-        "weight": 0.3,
         "purchasePrice": 25.0,
-        "dimensionsCm": {"width": 40.0, "height": 42.0, "depth": 10.0},
     }
 
 
 def test_text_is_trimmed_and_its_whitespace_collapsed() -> None:
-    item = parse_item(name=" Canvas\n\ttote   bag ", description="　Beige.　")
+    item = parse_item(name=" Canvas\n\ttote   bag ", notes=["　Beige.　", "Two\n\nhandles."])
 
-    assert (item.name, item.description) == ("Canvas tote bag", "Beige.")
+    assert (item.name, item.notes) == ("Canvas tote bag", ["Beige.", "Two handles."])
 
 
 @pytest.mark.parametrize(
@@ -63,37 +63,42 @@ def test_text_is_trimmed_and_its_whitespace_collapsed() -> None:
     [
         ({"name": " \n "}, "name is required."),
         ({"name": 5}, "name must be a string."),
-        ({"description": None}, "description must be a string."),
-        ({"tags": "tote"}, "tags must be an array."),
-        ({"tags": ["tote", 5]}, "tag must be a string."),
+        ({"notes": "A tote."}, "notes must be an array."),
+        ({"notes": ["A tote.", None]}, "note must be a string."),
         ({"colors": "beige"}, "colors must be an array."),
     ],
-    ids=[
-        "blank-name",
-        "name-number",
-        "description-null",
-        "tags-string",
-        "tag-number",
-        "colors-string",
-    ],
+    ids=["blank-name", "name-number", "notes-string", "note-null", "colors-string"],
 )
 def test_a_missing_text_makes_the_item_bad(changes: dict[str, Any], message: str) -> None:
     assert rejected(model_output(ITEM_OUTPUT | changes)) == message
 
 
-def test_tags_are_lowercased_deduplicated_and_capped() -> None:
-    tags = ["Tote", " tote ", "", "Shopping", *(f"tag {number}" for number in range(MAX_TAGS))]
+def test_blank_and_repeated_notes_are_left_out_and_the_rest_are_capped() -> None:
+    more = [f"Note {number}." for number in range(MAX_NOTES_PER_ITEM)]
 
-    item = parse_item(tags=tags)
+    item = parse_item(notes=["A tote. ", "", " ", " A tote.", *more])
 
-    assert item.tags[:2] == ["tote", "shopping"]
-    assert len(item.tags) == MAX_TAGS
+    assert item.notes[:2] == ["A tote.", "Note 0."]
+    assert len(item.notes) == MAX_NOTES_PER_ITEM
+
+
+def test_an_item_without_a_usable_note_keeps_an_empty_list() -> None:
+    assert parse_item(notes=["", "  "]).notes == []
+
+
+def test_the_notes_fit_the_item_api_as_they_are() -> None:
+    # The item API refuses a blank, a repeated and an overlong note.
+    item = parse_item(notes=["Long. " * 100, " Long.  Long. " * 50, "", "A tote."])
+
+    notes = [{"text": note, "source": "recognition", "relatedItemId": None} for note in item.notes]
+    assert len(TypeAdapter(Notes).validate_python(notes)) == 2
+    assert len(notes[0]["text"]) == MAX_NOTE_LENGTH
 
 
 def test_unknown_enum_values_become_the_defaults() -> None:
-    item = parse_item(category="vehicles", colors=["chartreuse", 5], material=5)
+    item = parse_item(category="vehicles", colors=["chartreuse", 5])
 
-    assert (item.category, item.colors, item.material) == ("other", ["multicolor"], "mixed")
+    assert (item.category, item.colors) == ("other", ["multicolor"])
 
 
 def test_colors_keep_the_known_ones_in_their_order_once_and_at_most_three() -> None:
@@ -106,36 +111,19 @@ def test_no_colors_become_the_default() -> None:
     assert parse_item(colors=[]).colors == ["multicolor"]
 
 
-def test_negative_numbers_become_zero() -> None:
-    item = parse_item(
-        weight=-1,
-        purchasePrice=-5.5,
-        dimensions_cm=DIMENSIONS | {"height": -3},
-    )
-
-    assert (item.weight, item.purchase_price) == (0.0, 0.0)
-    assert item.dimensions_cm.height == 0.0
+def test_a_negative_price_becomes_zero() -> None:
+    assert parse_item(purchasePrice=-5.5).purchase_price == 0.0
 
 
 @pytest.mark.parametrize(
-    ("changes", "message"),
-    [
-        ({"weight": "heavy"}, "weight must be a finite number."),
-        ({"weight": True}, "weight must be a finite number."),
-        ({"weight": math.nan}, "weight must be a finite number."),
-        ({"purchasePrice": math.inf}, "purchasePrice must be a finite number."),
-        (
-            {"dimensions_cm": DIMENSIONS | {"width": "wide"}},
-            "dimensions_cm contains invalid values.",
-        ),
-        ({"dimensions_cm": None}, "dimensions_cm must be an object."),
-    ],
-    ids=["string", "bool", "nan", "infinity", "dimension-string", "dimensions-null"],
+    "price",
+    ["cheap", True, math.nan, math.inf, None],
+    ids=["string", "bool", "nan", "infinity", "null"],
 )
-def test_a_number_that_is_not_finite_makes_the_item_bad(
-    changes: dict[str, Any], message: str
-) -> None:
-    assert rejected(model_output(ITEM_OUTPUT | changes)) == message
+def test_a_price_that_is_not_a_finite_number_makes_the_item_bad(price: object) -> None:
+    response = model_output(ITEM_OUTPUT | {"purchasePrice": price})
+
+    assert rejected(response) == "purchasePrice must be a finite number."
 
 
 def test_reversed_box_corners_are_put_in_order() -> None:

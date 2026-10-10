@@ -300,95 +300,33 @@
             "title": "Colors",
             "type": "array"
           },
-          "description": {
-            "title": "Description",
-            "type": "string"
-          },
-          "dimensionsCm": {
-            "$ref": "#/components/schemas/DimensionsCm"
-          },
-          "material": {
-            "enum": [
-              "plastic",
-              "metal",
-              "glass",
-              "wood",
-              "ceramic",
-              "paper",
-              "rubber",
-              "leather",
-              "cotton",
-              "wool",
-              "canvas",
-              "synthetic",
-              "mixed"
-            ],
-            "title": "Material",
-            "type": "string"
-          },
           "name": {
             "title": "Name",
             "type": "string"
           },
-          "purchasePrice": {
-            "description": "US dollars",
-            "title": "Purchaseprice",
-            "type": "number"
-          },
-          "tags": {
+          "notes": {
+            "description": "One sentence each, in the model's order: what the item is and what it is made of, then its visible details, then its purposes, one per note. They fit the item API's notes as they are.",
             "items": {
               "type": "string"
             },
-            "title": "Tags",
+            "title": "Notes",
             "type": "array"
           },
-          "weight": {
-            "description": "Kilograms",
-            "title": "Weight",
+          "purchasePrice": {
+            "description": "US dollars",
+            "title": "Purchaseprice",
             "type": "number"
           }
         },
         "required": [
           "box_2d",
           "name",
-          "description",
+          "notes",
           "category",
-          "tags",
           "colors",
-          "material",
-          "weight",
-          "purchasePrice",
-          "dimensionsCm"
+          "purchasePrice"
         ],
         "title": "DetectedItem",
-        "type": "object"
-      },
-      "DimensionsCm": {
-        "additionalProperties": false,
-        "description": "An item's width, height and depth in centimeters.",
-        "properties": {
-          "depth": {
-            "minimum": 0.0,
-            "title": "Depth",
-            "type": "number"
-          },
-          "height": {
-            "minimum": 0.0,
-            "title": "Height",
-            "type": "number"
-          },
-          "width": {
-            "minimum": 0.0,
-            "title": "Width",
-            "type": "number"
-          }
-        },
-        "required": [
-          "width",
-          "height",
-          "depth"
-        ],
-        "title": "DimensionsCm",
         "type": "object"
       },
       "Duplicates": {

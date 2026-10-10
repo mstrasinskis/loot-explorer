@@ -8,7 +8,7 @@ The candidate is any model ID that OpenRouter serves. The baseline is RECOGNITIO
 runs again every time, because a model can change behind its ID. Each round sends every photo to
 both models once, two rounds by default. The results folder gets metrics.json with every answer,
 summary.md with the figures and the flag counts, and report.html, which shows every item as each
-model cropped it, with its description and metadata, for the check by eye that decides.
+model cropped it, with its notes and metadata, for the check by eye that decides.
 
 Each call gets the app's timeout, OPENROUTER_TIMEOUT_SECONDS. Set it for the command to give slow
 models longer.
@@ -217,14 +217,14 @@ def render_summary(document: dict[str, Any], comparisons: list[PhotoComparison])
     lines += [
         "",
         "| Photo | Rows | Flagged | Boxes differ | Category differs | Missed | Unstable "
-        "| Short description |",
+        "| Few notes |",
         "|-------|-----:|--------:|-------------:|-----------------:|--------|----------"
-        "|-------------------|",
+        "|-----------|",
     ]
     for comparison in comparisons:
         per_model = [
             " / ".join(str(comparison.count(flag, model)) for model in models)
-            for flag in ("missed", "unstable", "short description")
+            for flag in ("missed", "unstable", "few notes")
         ]
         lines.append(
             f"| `{comparison.photo}` | {len(comparison.rows)} | {comparison.flagged} "

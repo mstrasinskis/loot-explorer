@@ -2,7 +2,7 @@
 
 from pydantic import Field
 
-from app.catalog.fields import Category, Colors, DimensionsCm, Material
+from app.catalog.fields import Category, Colors
 from app.schemas import ApiModel, Usage
 
 
@@ -12,14 +12,14 @@ class DetectedItem(ApiModel):
         alias="box_2d", description="[ymin, xmin, ymax, xmax] on a 0-1000 scale"
     )
     name: str
-    description: str
+    notes: list[str] = Field(
+        description="One sentence each, in the model's order: what the item is and what it is "
+        "made of, then its visible details, then its purposes, one per note. They fit the item "
+        "API's notes as they are."
+    )
     category: Category
-    tags: list[str]
     colors: Colors
-    material: Material
-    weight: float = Field(description="Kilograms")
     purchase_price: float = Field(description="US dollars")
-    dimensions_cm: DimensionsCm
 
 
 class RecognizeResponse(ApiModel):

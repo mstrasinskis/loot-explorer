@@ -494,7 +494,7 @@ def test_the_capture_saves_each_photos_items_with_their_labels(
     ]
     # The capture keeps what the embedding reads: the colors and the notes too.
     tote = first.items[0]
-    assert (tote.colors, tote.notes) == (("beige",), (ITEM_OUTPUT["description"],))
+    assert (tote.colors, tote.notes) == (("beige",), tuple(ITEM_OUTPUT["notes"]))
     out = capsys.readouterr().out
     assert "first: 2 items, 1 of 1 golden labels matched" in out
     assert "second: provider_error" in out

@@ -371,40 +371,18 @@ export interface components {
              * @description The dominant color first, each once
              */
             colors: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "multicolor")[];
-            /** Description */
-            description: string;
-            dimensionsCm: components["schemas"]["DimensionsCm"];
-            /**
-             * Material
-             * @enum {string}
-             */
-            material: "plastic" | "metal" | "glass" | "wood" | "ceramic" | "paper" | "rubber" | "leather" | "cotton" | "wool" | "canvas" | "synthetic" | "mixed";
             /** Name */
             name: string;
+            /**
+             * Notes
+             * @description One sentence each, in the model's order: what the item is and what it is made of, then its visible details, then its purposes, one per note. They fit the item API's notes as they are.
+             */
+            notes: string[];
             /**
              * Purchaseprice
              * @description US dollars
              */
             purchasePrice: number;
-            /** Tags */
-            tags: string[];
-            /**
-             * Weight
-             * @description Kilograms
-             */
-            weight: number;
-        };
-        /**
-         * DimensionsCm
-         * @description An item's width, height and depth in centimeters.
-         */
-        DimensionsCm: {
-            /** Depth */
-            depth: number;
-            /** Height */
-            height: number;
-            /** Width */
-            width: number;
         };
         /** Duplicates */
         Duplicates: {

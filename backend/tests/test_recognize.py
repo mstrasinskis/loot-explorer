@@ -37,14 +37,10 @@ FRONTEND_ORIGIN = "http://localhost:5173"
 EXPECTED_ITEM = {
     "box_2d": [120, 80, 640, 410],
     "name": "Canvas tote bag",
-    "description": "A beige canvas tote bag.",
+    "notes": ["A beige canvas tote bag.", "Has two long handles.", "Used for carrying groceries."],
     "category": "bags",
-    "tags": ["tote", "shopping"],
     "colors": ["beige"],
-    "material": "canvas",
-    "weight": 0.3,
     "purchasePrice": 25,
-    "dimensionsCm": {"width": 40, "height": 42, "depth": 10},
 }
 EXPECTED_USAGE = {
     "model": RECOGNITION_MODEL,
@@ -139,23 +135,15 @@ def test_bad_item_is_dropped_and_the_others_are_kept(
     assert logged_fields(caplog)["dropped_items"] == 1
 
 
-def test_texts_and_tags_are_clipped_to_the_item_api_limits(client: TestClient) -> None:
-    tags = [f"tag {number}" for number in range(60)]
+def test_the_name_and_the_notes_are_clipped_to_the_item_api_limits(client: TestClient) -> None:
+    notes = [f"Note {number}." for number in range(31)]
     with respx.mock:
-        answer_with_item(
-            {
-                **ITEM_OUTPUT,
-                "name": "n" * 201,
-                "description": "d" * 2_001,
-                "tags": ["t" * 101, *tags],
-            }
-        )
+        answer_with_item({**ITEM_OUTPUT, "name": "n" * 201, "notes": ["t" * 501, *notes]})
         response = post_image(client)
 
     [item] = response.json()["items"]
     assert item["name"] == "n" * 200
-    assert item["description"] == "d" * 2_000
-    assert item["tags"] == ["t" * 100, *tags[:49]]
+    assert item["notes"] == ["t" * 500, *notes[:29]]
 
 
 @pytest.mark.parametrize(

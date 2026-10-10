@@ -11,15 +11,15 @@ from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass, fields
 from typing import Any
 
+from app.recognition.constants import MIN_NOTES
+
 IOU_THRESHOLD = 0.5
 # Two boxes of one object that overlap less than this count as different boxes
 AGREEMENT_IOU = 0.8
-# The prompt asks for three to five sentences. A description of fewer words is flagged.
-MIN_DESCRIPTION_WORDS = 10
 # Failures before the model answered. The schema-valid rate leaves these calls out.
 NO_ANSWER_CODES = frozenset({"provider_error", "provider_timeout", "not_configured"})
 # The flags of one side on a row, and the flags between the sides
-SIDE_FLAGS = ("missed", "unstable", "short description")
+SIDE_FLAGS = ("missed", "unstable", "few notes")
 PAIR_FLAGS = ("boxes differ", "category differs")
 FIGURE_HEADERS = (
     "Calls",
@@ -218,13 +218,15 @@ def _side_flags(side: str, cells: list[Cell], items: list[dict[str, Any]]) -> fr
         or any(iou(a, b) < AGREEMENT_IOU for a, b in _pairs(boxes))
     ):
         flags.add("unstable")
-    if any(_short(item) for item in items):
-        flags.add("short description")
+    if any(_few_notes(item) for item in items):
+        flags.add("few notes")
     return frozenset(flags)
 
 
-def _short(item: dict[str, Any]) -> bool:
-    return len(str(item.get("description", "")).split()) < MIN_DESCRIPTION_WORDS
+def _few_notes(item: dict[str, Any]) -> bool:
+    """The prompt asks for three to six notes. A run from before the notes has a description
+    instead, which the flag leaves alone."""
+    return "notes" in item and len(item["notes"]) < MIN_NOTES
 
 
 def _pairs[T](values: Sequence[T]) -> Iterable[tuple[T, T]]:

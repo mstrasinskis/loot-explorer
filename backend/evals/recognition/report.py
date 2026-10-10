@@ -4,7 +4,7 @@
 
 Per photo, the report shows the photo with each model's boxes, then a table with a row per object
 and a column per model, whose cells show the item of every round as that model cropped it, with
-its description and metadata. The run writes report.html itself. This command renders it again
+its notes and metadata. The run writes report.html itself. This command renders it again
 from metrics.json and the photos, and with --against puts the models of another run beside this
 run's, to compare two runs of one model, before and after a prompt change for example. Git
 ignores the reports, because the embedded images make them a few megabytes.
@@ -22,10 +22,10 @@ from typing import Any
 
 from PIL import Image, ImageDraw
 
+from app.recognition.constants import MIN_NOTES
 from evals.recognition.compare import (
     AGREEMENT_IOU,
     FIGURE_HEADERS,
-    MIN_DESCRIPTION_WORDS,
     Call,
     PhotoComparison,
     Row,
@@ -77,7 +77,7 @@ table.rows td.num b { display: block; font-size: 16px; }
 .call { display: flex; gap: 12px; margin: 6px 0 12px; }
 .call .round { flex: none; width: 4.5em; color: #666; font-size: 12px; }
 .crop { flex: none; max-width: 320px; max-height: 320px; border: 1px solid #ddd; }
-.item p { margin: 4px 0; }
+.item ul { margin: 4px 0; padding-left: 18px; }
 .meta { color: #555; font-size: 13px; }
 .none { color: #999; font-style: italic; margin: 0; }
 """
@@ -181,9 +181,9 @@ def _legend() -> str:
         f"{AGREEMENT_IOU:g}, and {flag.format('category differs')}. Per model: "
         f"{flag.format('missed')}, the model found the object in no round; "
         f"{flag.format('unstable')}, its rounds disagree on the box or the category, or found "
-        f"the object only in some; {flag.format('short description')}, fewer than "
-        f"{MIN_DESCRIPTION_WORDS} words. <b>Boxes</b> on the photos: a solid line is round 1, a "
-        "dashed line round 2 and a dotted line a later round. The number is the row.</p>"
+        f"the object only in some; {flag.format('few notes')}, fewer than {MIN_NOTES}. "
+        "<b>Boxes</b> on the photos: a solid line is round 1, a dashed line round 2 and a dotted "
+        "line a later round. The number is the row.</p>"
     )
 
 
@@ -252,7 +252,9 @@ def _cell_html(row: Row, side: str, image: Image.Image) -> str:
 
 
 def _item_html(item: dict[str, Any]) -> str:
-    # A run from before the colors list names one color.
+    """The item's fields. A run from before the notes has a description, tags, a material, a
+    weight and dimensions, and one from before the colors list names one color. The report shows
+    them, so that `--against` reaches back to such a run."""
     colors = item.get("colors") or [item.get("color", "")]
     facts = " · ".join(
         _esc(fact)
@@ -260,7 +262,8 @@ def _item_html(item: dict[str, Any]) -> str:
         if fact
     )
     lines = [f'<b>{_esc(item.get("name", ""))}</b> <span class="meta">{facts}</span>']
-    lines.append(f"<p>{_esc(item.get('description', ''))}</p>")
+    notes = item.get("notes") or [item.get("description", "")]
+    lines.append("<ul>" + "".join(f"<li>{_esc(note)}</li>" for note in notes if note) + "</ul>")
     if tags := item.get("tags"):
         lines.append(f'<div class="meta">{_esc(", ".join(map(str, tags)))}</div>')
     measures = []

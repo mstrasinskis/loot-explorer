@@ -130,7 +130,7 @@ async def capture_photos(
                         "name": item.name,
                         "category": item.category,
                         "colors": item.colors,
-                        "notes": [item.description],
+                        "notes": item.notes,
                     }
                     for index, item in enumerate(response.items)
                 ],

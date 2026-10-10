@@ -42,29 +42,38 @@ MODEL_LIST = {
 TOTE: dict[str, Any] = {
     "box_2d": [120, 80, 640, 410],
     "name": "Canvas tote bag",
-    "description": "A beige canvas tote bag with two long straps and a small inner pocket.",
+    "notes": [
+        "A beige canvas tote bag with two long straps.",
+        "Has a small inner pocket.",
+        "Used for shopping.",
+    ],
     "category": "bags",
-    "tags": ["tote", "shopping"],
     "colors": ["beige"],
-    "material": "canvas",
-    "weight": 0.3,
     "purchasePrice": 25,
-    "dimensionsCm": {"width": 40, "height": 42, "depth": 10},
 }
 MUG = TOTE | {
     "box_2d": [700, 700, 800, 800],
     "name": "Mug",
-    "description": "A white ceramic mug with a chipped handle, for coffee or tea at a desk.",
+    "notes": ["A white ceramic mug.", "Its handle is chipped.", "For coffee or tea at a desk."],
     "category": "kitchen",
 }
 LAMP = TOTE | {
     "box_2d": [100, 600, 300, 800],
     "name": "Desk lamp",
-    "description": "A black metal desk lamp with a bent arm and a round base, for a desk.",
+    "notes": ["A black metal desk lamp.", "Has a bent arm and a round base.", "Lights a desk."],
     "category": "home",
 }
-# The candidate's tote: a looser box, another category and a short description
-LOOSE_TOTE = TOTE | {"box_2d": [90, 50, 670, 440], "category": "sports", "description": "A bag."}
+# The candidate's tote: a looser box, another category and too few notes
+LOOSE_TOTE = TOTE | {"box_2d": [90, 50, 670, 440], "category": "sports", "notes": ["A bag."]}
+# The tote as a run from before the notes and the colors list recorded it
+OLD_TOTE = {key: value for key, value in TOTE.items() if key not in ("colors", "notes")} | {
+    "color": "beige",
+    "description": "A beige canvas tote bag.",
+    "tags": ["tote", "shopping"],
+    "material": "canvas",
+    "weight": 0.3,
+    "dimensionsCm": {"width": 40, "height": 42, "depth": 10},
+}
 
 
 def tiny_jpeg() -> bytes:
@@ -131,8 +140,8 @@ def test_rows_group_the_boxes_of_every_call_and_flag_the_disagreements() -> None
     assert lamp.side_flags == {BASELINE: {"missed"}, CANDIDATE: set()}
     assert (lamp.flags, lamp.agreement) == (set(), None)
     # Both found the tote, but the candidate's boxes are looser, in another category, and its
-    # descriptions are short. The baseline's shifted box still agrees with its first.
-    assert tote.side_flags == {BASELINE: set(), CANDIDATE: {"short description"}}
+    # notes are few. The baseline's shifted box still agrees with its first.
+    assert tote.side_flags == {BASELINE: set(), CANDIDATE: {"few notes"}}
     assert tote.flags == {"boxes differ", "category differs"}
     assert tote.agreement == pytest.approx(0.749, abs=0.001)
     assert [(cell.side, cell.round) for cell in tote.cells if cell.item] == [
@@ -184,7 +193,7 @@ def test_the_comparison_of_a_photo_counts_its_flags() -> None:
     sides = (BASELINE, CANDIDATE)
     assert [comparison.count("missed", side) for side in sides] == [1, 1]
     assert [comparison.count("unstable", side) for side in sides] == [1, 0]
-    assert [comparison.count("short description", side) for side in sides] == [0, 1]
+    assert [comparison.count("few notes", side) for side in sides] == [0, 1]
 
 
 def test_figures_count_failed_calls_as_finding_nothing() -> None:
@@ -233,23 +242,34 @@ def test_the_report_shows_every_round_of_every_model() -> None:
     assert text.count('<tr class="flagged">') == 3
     assert '<tr class="clean">' not in text
     assert '<span class="flag">boxes differ</span>' in text
-    assert '<span class="flag">short description</span>' in text
+    assert '<span class="flag">few notes</span>' in text
     assert "IoU 0.75" in text
-    # Every text is escaped, and the metadata is there to check.
+    # Every text is escaped, and the notes and the metadata are there to check.
     assert "Tote &amp; &quot;bag&quot; &lt;2&gt;" in text
     assert "<2>" not in text
-    assert "bags · beige · canvas" in text
-    assert "tote, shopping" in text
-    assert "0.3 kg · $25 · 40 x 42 x 10 cm" in text
+    assert "bags · beige" in text
+    assert "<li>Has a small inner pocket.</li>" in text
+    assert '<div class="meta">$25</div>' in text
     assert 'id="only-flagged"' in text
 
 
-def test_the_report_shows_the_colors_and_the_one_color_of_an_earlier_run() -> None:
-    assert "bags · beige, white · canvas" in eval_report._item_html(
-        TOTE | {"colors": ["beige", "white"]}
-    )
-    old_tote = {key: value for key, value in TOTE.items() if key != "colors"} | {"color": "beige"}
-    assert "bags · beige · canvas" in eval_report._item_html(old_tote)
+def test_the_report_shows_the_colors_on_one_line() -> None:
+    assert "bags · beige, white" in eval_report._item_html(TOTE | {"colors": ["beige", "white"]})
+
+
+def test_the_report_shows_the_fields_of_a_run_from_before_the_notes() -> None:
+    text = eval_report._item_html(OLD_TOTE)
+
+    assert "bags · beige · canvas" in text
+    assert "<li>A beige canvas tote bag.</li>" in text
+    assert "tote, shopping" in text
+    assert "0.3 kg · $25 · 40 x 42 x 10 cm" in text
+
+
+def test_an_item_from_before_the_notes_is_not_short_of_them() -> None:
+    [row] = rows([make_call(items=[OLD_TOTE])])
+
+    assert row.side_flags == {BASELINE: set()}
 
 
 def write_run(folder: Path, model: str, calls: list[Call]) -> None:
@@ -375,14 +395,10 @@ def test_eval_sends_each_photo_to_both_models_in_rounds_and_writes_the_results(
         {
             "box_2d": ITEM_OUTPUT["box_2d"],
             "name": ITEM_OUTPUT["name"],
-            "description": ITEM_OUTPUT["description"],
+            "notes": ITEM_OUTPUT["notes"],
             "category": ITEM_OUTPUT["category"],
-            "tags": ITEM_OUTPUT["tags"],
             "colors": ITEM_OUTPUT["colors"],
-            "material": ITEM_OUTPUT["material"],
-            "weight": ITEM_OUTPUT["weight"],
             "purchasePrice": ITEM_OUTPUT["purchasePrice"],
-            "dimensionsCm": ITEM_OUTPUT["dimensions_cm"],
         }
     ]
     good, bad = results["models"][BASELINE], results["models"][CANDIDATE]
@@ -397,8 +413,8 @@ def test_eval_sends_each_photo_to_both_models_in_rounds_and_writes_the_results(
     assert "- **Timeout:** 90 s per call" in summary
     assert f"| `{BASELINE}` | 2 | 1.0 | 100% | none | 0 |" in summary
     assert f"| `{CANDIDATE}` | 2 | 0.0 | 0% | invalid_model_output: 2 | 0 |" in summary
-    # The photo's one row: the candidate missed it, and ITEM_OUTPUT's description is short.
-    assert "| `photo` | 1 | 1 | 0 | 0 | 0 / 1 | 0 / 0 | 1 / 0 |" in summary
+    # The photo's one row: the candidate missed it.
+    assert "| `photo` | 1 | 1 | 0 | 0 | 0 / 1 | 0 / 0 | 0 / 0 |" in summary
     report = (folder / "report.html").read_text()
     assert BASELINE in report and CANDIDATE in report
     assert ITEM_OUTPUT["name"] in report

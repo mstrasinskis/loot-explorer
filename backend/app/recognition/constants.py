@@ -1,5 +1,6 @@
 """What the recognition prompt and the output schema need beyond the item's vocabulary in
-app/catalog/fields.py: the category hints, the safety reasons and the box scale."""
+app/catalog/fields.py: the category hints, the safety reasons, the box scale and how many notes
+the prompt asks for."""
 
 from typing import Literal, get_args
 
@@ -35,3 +36,8 @@ CATEGORY_HINTS: dict[Category, str] = {
 
 # box_2d uses a normalized 0-1000 scale.
 BOX_SCALE = 1000
+
+# How many notes the prompt asks for per item. The item API allows more, and the validation clips
+# the list to its limit. The recognition eval flags an item with fewer than MIN_NOTES.
+MIN_NOTES = 3
+MAX_NOTES = 6
