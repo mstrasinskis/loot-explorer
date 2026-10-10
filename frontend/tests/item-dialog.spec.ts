@@ -1,0 +1,218 @@
+import path from 'node:path';
+import { expect, type Page, test } from '@playwright/test';
+import type { components } from '../src/api/schema.gen';
+import { makeToken, storeAccountToken } from './utils/account-utils';
+import { makeApiItem } from './utils/item-utils';
+import { uploadPhoto } from './utils/photo-utils';
+
+type ApiItem = components['schemas']['Item'];
+type ErrorResponse = components['schemas']['ErrorResponse'];
+type ItemInput = components['schemas']['ItemInput'];
+type ItemListResponse = components['schemas']['ItemListResponse'];
+
+const DEMO_PHOTO = path.join(import.meta.dirname, 'assets', 'demo-small-stuff-01.jpg');
+const TOKEN = makeToken();
+
+const errorResponse = (code: 'not_found' | 'provider_error'): ErrorResponse => ({
+  error: { code, message: 'Developer text that the UI never shows.' },
+  usage: null,
+});
+
+type ItemRequest = { method: string; path: string; json: unknown };
+
+/**
+ * Serve `item` as the server stores it, without a photo: reads get its current fields, a PUT
+ * replaces them, and a DELETE removes it. Keep the writes in their order.
+ */
+const mockStoredItem = async (page: Page, item: ApiItem): Promise<ItemRequest[]> => {
+  let stored: ApiItem | null = item;
+  const writes: ItemRequest[] = [];
+  await page.route(`**/api/items/${item.id}`, (route) => {
+    const request = route.request();
+    const method = request.method();
+    if (method !== 'GET') {
+      writes.push({ method, path: new URL(request.url()).pathname, json: request.postDataJSON() });
+    }
+    if (method === 'PUT' && stored !== null) {
+      stored = { ...stored, ...(request.postDataJSON() as ItemInput) };
+    } else if (method === 'DELETE') {
+      stored = null;
+      return route.fulfill({ status: 204 });
+    }
+    return stored === null
+      ? route.fulfill({ status: 404, json: errorResponse('not_found') })
+      : route.fulfill({ json: stored });
+  });
+  await page.route(`**/api/items/${item.id}/photo`, (route) => {
+    const request = route.request();
+    if (request.method() === 'GET') {
+      return route.fulfill({ status: 404, json: errorResponse('not_found') });
+    }
+    writes.push({ method: request.method(), path: new URL(request.url()).pathname, json: null });
+    return route.fulfill({ json: stored ?? item });
+  });
+  return writes;
+};
+
+/** The fields of `item` that a PUT sends. */
+const toItemInput = ({ id, creationTime, lastEditedTime, thumbnail, ...input }: ApiItem) => input;
+
+test.beforeEach(async ({ page }) => {
+  await storeAccountToken(page, TOKEN);
+  // The chat under the dialog reads the catalog for the thumbnails of the cited items.
+  const catalog: ItemListResponse = { items: [] };
+  await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
+});
+
+test('opens an item by its URL without arrows, and closes to the chat', async ({ page }) => {
+  const lamp = makeApiItem('Desk lamp', { category: 'home' });
+  await mockStoredItem(page, lamp);
+
+  await page.goto(`/item/${lamp.id}`);
+
+  const dialog = page.getByTestId('item-dialog');
+  await expect(dialog.getByTestId('item-detail-name')).toHaveText('Desk lamp');
+  await expect(dialog.getByTestId('item-dialog-position')).toHaveCount(0);
+  await expect(dialog.getByTestId('item-dialog-previous')).toHaveCount(0);
+  await expect(dialog.getByTestId('item-dialog-next')).toHaveCount(0);
+
+  await dialog.getByTestId('item-dialog-close').click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL('/');
+  await expect(page.getByTestId('assistant-input')).toBeVisible();
+});
+
+test('says when the item does not exist', async ({ page }) => {
+  const missingId = makeApiItem('Missing item').id;
+  for (const url of [`**/api/items/${missingId}`, `**/api/items/${missingId}/photo`]) {
+    await page.route(url, (route) =>
+      route.fulfill({ status: 404, json: errorResponse('not_found') }),
+    );
+  }
+
+  await page.goto(`/item/${missingId}`);
+
+  await expect(page.getByTestId('item-dialog')).toContainText('Item not found');
+});
+
+test('offers a retry when the item fails to load', async ({ page }) => {
+  const lamp = makeApiItem('Desk lamp');
+  await mockStoredItem(page, lamp);
+  let isFailing = true;
+  // Registered after mockStoredItem, so Playwright tries it first.
+  await page.route(`**/api/items/${lamp.id}`, (route) =>
+    isFailing
+      ? route.fulfill({ status: 502, json: errorResponse('provider_error') })
+      : route.fallback(),
+  );
+
+  await page.goto(`/item/${lamp.id}`);
+
+  // The query client retries three times first, for about seven seconds.
+  const loadError = page.getByTestId('item-detail-load-error');
+  await expect(loadError).toContainText("Couldn't load the item.", { timeout: 15_000 });
+  isFailing = false;
+  await page.getByTestId('item-detail-load-error-retry-button').click();
+
+  await expect(page.getByTestId('item-detail-name')).toHaveText('Desk lamp');
+  await expect(loadError).toHaveCount(0);
+});
+
+test('edits the item and shows the fields that the server stored', async ({ page }) => {
+  const lamp = makeApiItem('Desk lamp', { category: 'home' });
+  const writes = await mockStoredItem(page, lamp);
+  await page.goto(`/item/${lamp.id}`);
+  const dialog = page.getByTestId('item-dialog');
+  await expect(dialog.getByTestId('item-detail-name')).toHaveText('Desk lamp');
+
+  await dialog.getByTestId('item-detail-edit-button').click();
+  const saveButton = page.getByTestId('item-edit-save-button');
+  await expect(saveButton).toBeDisabled();
+  await page.getByTestId('item-edit-name-input').fill(' ');
+  await expect(saveButton).toBeDisabled();
+  await page.getByTestId('item-edit-name-input').fill('Reading lamp');
+  await page.getByTestId('item-edit-description-input').fill('A lamp by the bed.');
+  await saveButton.click();
+
+  await expect(page.getByTestId('item-edit-dialog')).toHaveCount(0);
+  await expect(dialog.getByTestId('item-detail-name')).toHaveText('Reading lamp');
+  await expect(dialog.getByTestId('item-detail-description')).toHaveText('A lamp by the bed.');
+  // The item has no photo, so the save sends none.
+  expect(writes).toEqual([
+    {
+      method: 'PUT',
+      path: `/api/items/${lamp.id}`,
+      json: { ...toItemInput(lamp), name: 'Reading lamp', description: 'A lamp by the bed.' },
+    },
+  ]);
+});
+
+test('keeps the editor open when the save fails', async ({ page }) => {
+  const lamp = makeApiItem('Desk lamp');
+  await mockStoredItem(page, lamp);
+  await page.route(`**/api/items/${lamp.id}`, (route) =>
+    route.request().method() === 'PUT'
+      ? route.fulfill({ status: 500, contentType: 'text/plain', body: '' })
+      : route.fallback(),
+  );
+  await page.goto(`/item/${lamp.id}`);
+
+  await page.getByTestId('item-detail-edit-button').click();
+  await page.getByTestId('item-edit-name-input').fill('Reading lamp');
+  await page.getByTestId('item-edit-save-button').click();
+
+  await expect(page.getByTestId('app-dialog-title')).toHaveText('Update failed');
+  await page.getByTestId('app-dialog-confirm-button').click();
+  await expect(page.getByTestId('item-edit-name-input')).toHaveValue('Reading lamp');
+  await expect(page.getByTestId('item-detail-name')).toHaveText('Desk lamp');
+});
+
+test('deletes the item only after the confirmation, and closes the dialog', async ({ page }) => {
+  const lamp = makeApiItem('Desk lamp');
+  const writes = await mockStoredItem(page, lamp);
+  await page.goto(`/item/${lamp.id}`);
+  const dialog = page.getByTestId('item-dialog');
+  await expect(dialog.getByTestId('item-detail-name')).toHaveText('Desk lamp');
+
+  await dialog.getByTestId('delete-item-button').click();
+  await expect(page.getByTestId('app-dialog-title')).toHaveText('Delete item?');
+  await page.getByTestId('app-dialog-cancel-button').click();
+
+  await expect(dialog.getByTestId('item-detail-name')).toHaveText('Desk lamp');
+  expect(writes).toEqual([]);
+
+  await dialog.getByTestId('delete-item-button').click();
+  await page.getByTestId('app-dialog-confirm-button').click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL('/');
+  expect(writes).toEqual([{ method: 'DELETE', path: `/api/items/${lamp.id}`, json: null }]);
+});
+
+test('adds a rotated photo to an item that has none', async ({ page }) => {
+  const lamp = makeApiItem('Desk lamp');
+  const writes = await mockStoredItem(page, lamp);
+  await page.goto(`/item/${lamp.id}`);
+  await expect(page.getByTestId('item-detail-name')).toHaveText('Desk lamp');
+
+  await page.getByTestId('item-detail-photo-button').click();
+  await expect(page.getByTestId('photo-modal-save-button')).toBeDisabled();
+  await uploadPhoto(page, page.getByTestId('photo-modal-capture-button'), DEMO_PHOTO);
+  const draft = page.getByRole('dialog', { name: 'Desk lamp photo' }).getByRole('img');
+  const draftSize = () =>
+    draft.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight]);
+  // The demo photo is wider than it is high.
+  await expect.poll(draftSize).toEqual([310, 297]);
+  await page.getByTestId('photo-modal-rotate-right-button').click();
+  await expect.poll(draftSize).toEqual([297, 310]);
+  await page.getByTestId('photo-modal-save-button').click();
+
+  await expect(page.getByTestId('photo-modal-save-button')).toHaveCount(0);
+  await expect(page.getByTestId('item-detail-photo')).toBeVisible();
+  // A stored item gets its photo first, so that a failed upload leaves the item as it was.
+  expect(writes.map(({ method, path }) => `${method} ${path}`)).toEqual([
+    `PUT /api/items/${lamp.id}/photo`,
+    `PUT /api/items/${lamp.id}`,
+  ]);
+});
