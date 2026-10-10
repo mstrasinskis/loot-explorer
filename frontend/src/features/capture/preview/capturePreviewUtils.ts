@@ -2,7 +2,7 @@ import type React from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { DEFAULT_DAYS_BETWEEN_USES } from '../../../item/daysBetweenUses';
 import type { UnsavedItem } from '../../../item/itemApi';
-import type { ItemNote } from '../../../item/itemNote';
+import type { Note } from '../../../item/note';
 import type { Item } from '../../../item/itemTypes';
 import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../../item/itemPurchaseDate';
 import { cropImage, resizeImage } from '../../../utils/imageUtils';
@@ -101,7 +101,7 @@ export const buildPendingItems = async (
         id: uuidv4(),
         name: resolvedNames[index],
         notes: item.notes.map(
-          (text): ItemNote => ({ text, source: 'recognition', relatedItemId: null }),
+          (text): Note => ({ text, source: 'recognition', relatedItemId: null }),
         ),
         croppedPhoto: await resizeImage(croppedPhoto),
         // What recognition does not tell. The editor offers no container to a pending item.

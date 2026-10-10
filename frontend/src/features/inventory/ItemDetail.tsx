@@ -2,7 +2,7 @@ import React from 'react';
 import { PencilIcon, PhotoIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { getDaysBetweenUsesLabel } from '../../item/daysBetweenUses';
 import { toColorTestIdPart } from '../../item/itemColor';
-import { noteKey } from '../../item/itemNote';
+import { noteKey } from '../../item/note';
 import { calculateCostPerUse } from '../../utils/itemCostUtils';
 import { formatItemAge } from '../../utils/itemAgeUtils';
 import ItemCategoryChip from './ItemCategoryChip';

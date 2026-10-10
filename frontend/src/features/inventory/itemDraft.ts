@@ -1,8 +1,7 @@
-import { v4 as uuidv4 } from 'uuid';
 import { type DaysBetweenUses, normalizeDaysBetweenUses } from '../../item/daysBetweenUses';
 import type { ItemCategory } from '../../item/itemCategory';
 import type { ItemColor } from '../../item/itemColor';
-import { type ItemNote, noteKey } from '../../item/itemNote';
+import { applyNoteDrafts, buildNoteDrafts, type NoteDraft } from '../../item/noteDraft';
 import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../item/itemPurchaseDate';
 import type { Item } from '../../item/itemTypes';
 import { parseDateInputValue, toDateInputValue } from '../../utils/dateInputUtils';
@@ -20,14 +19,6 @@ export type EditableItemFields = Pick<
   | 'daysBetweenUses'
   | 'colors'
 >;
-
-/** A note in the editor: the text of its input, and the item's note that it started as, if any. */
-export type NoteDraft = {
-  // The row's React key, made once, so that a row keeps its input when the rows before it go
-  key: string;
-  text: string;
-  original: ItemNote | null;
-};
 
 /** What the editor's fields hold. A number is the text of its input, empty for none. */
 export type ItemDraft = {
@@ -48,14 +39,11 @@ const toInput = (value: number): string => (value > 0 ? String(value) : '');
 // An empty input means none. The fields' `min` keeps a negative number out.
 const fromInput = (value: string): number => Number(value) || 0;
 
-/** An empty note, for the editor's "Add note". */
-export const newNoteDraft = (): NoteDraft => ({ key: uuidv4(), text: '', original: null });
-
 export const buildItemDraft = (item: EditableItemFields): ItemDraft => {
   const isDateUnknown = item.purchaseDate === UNKNOWN_PURCHASE_DATE_VALUE;
   return {
     name: item.name,
-    notes: item.notes.map((note) => ({ key: uuidv4(), text: note.text, original: note })),
+    notes: buildNoteDrafts(item.notes),
     category: item.category,
     purchasePrice: toInput(item.purchasePrice),
     annualUpkeep: toInput(item.annualUpkeep),
@@ -63,26 +51,6 @@ export const buildItemDraft = (item: EditableItemFields): ItemDraft => {
     daysBetweenUses: normalizeDaysBetweenUses(item.daysBetweenUses),
     colors: item.colors,
   };
-};
-
-/**
- * The notes as the API accepts them. A note whose text stayed is sent as it was, and a new or
- * changed text as the user's, with the link of the note it changed. A blank note is left out, and
- * so is a repeat of an earlier one, which the API refuses.
- */
-const applyNoteDrafts = (drafts: NoteDraft[]): ItemNote[] => {
-  const notes = new Map<string, ItemNote>();
-  for (const { text: input, original } of drafts) {
-    const text = input.trim();
-    if (text === '') continue;
-    const note: ItemNote =
-      original !== null && text === original.text
-        ? original
-        : { text, source: 'user', relatedItemId: original?.relatedItemId ?? null };
-    const key = noteKey(note);
-    if (!notes.has(key)) notes.set(key, note);
-  }
-  return [...notes.values()];
 };
 
 /** The draft as the fields that the API accepts. */

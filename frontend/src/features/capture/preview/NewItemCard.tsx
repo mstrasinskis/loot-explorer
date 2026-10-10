@@ -3,7 +3,7 @@ import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { PhotoIcon } from '@heroicons/react/24/outline';
 import { TriangleAlertIcon } from 'lucide-react';
 import { getDaysBetweenUsesLabel } from '../../../item/daysBetweenUses';
-import { noteKey } from '../../../item/itemNote';
+import { noteKey } from '../../../item/note';
 import { useUserStore } from '../../../store';
 import { formatItemAge } from '../../../utils/itemAgeUtils';
 import { MoneyAmount } from '../../../components/MoneyIcon';

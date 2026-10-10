@@ -1,8 +1,8 @@
 import React from 'react';
-import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import type { LucideIcon } from 'lucide-react';
 import { SelectField, type SelectOption } from '../../components/fields/SelectField';
 import { TextField } from '../../components/fields/TextField';
+import { TextListField } from '../../components/fields/TextListField';
 import ContentSection from '../../components/app/ContentSection';
 import { Button } from '../../components/ui/button';
 import {
@@ -14,7 +14,8 @@ import {
 } from '../../components/ui/dialog';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { ITEM_CATEGORIES, ITEM_CATEGORY_LABELS } from '../../item/itemCategory';
-import { MAX_ITEM_NOTES } from '../../item/itemNote';
+import { MAX_ITEM_NOTES } from '../../item/note';
+import { newNoteDraft } from '../../item/noteDraft';
 import ColorDotSelector from './ColorDotSelector';
 import DaysBetweenUsesField from './DaysBetweenUsesField';
 import { CATEGORY_ICONS } from './ItemCategoryChip';
@@ -25,8 +26,6 @@ import {
   buildItemDraft,
   type EditableItemFields,
   type ItemDraft,
-  type NoteDraft,
-  newNoteDraft,
 } from './itemDraft';
 
 // An option of the category select: the icon, then the label.
@@ -62,8 +61,6 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
   const [isSaving, setIsSaving] = React.useState(false);
   const update = (changes: Partial<ItemDraft>) =>
     setDraft((current) => ({ ...current, ...changes }));
-  const updateNotes = (change: (notes: NoteDraft[]) => NoteDraft[]) =>
-    setDraft((current) => ({ ...current, notes: change(current.notes) }));
 
   const isNameBlank = draft.name.trim() === '';
   const hasChanges = JSON.stringify(draft) !== JSON.stringify(initialDraft);
@@ -110,50 +107,14 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
           </ContentSection>
 
           <ContentSection as="h3" title="Notes">
-            {draft.notes.map((note, index) => (
-              <div key={note.key} className="flex items-start gap-2">
-                <div className="min-w-0 flex-1">
-                  <TextField
-                    ariaLabel={`Note ${index + 1}`}
-                    multiline
-                    rows={2}
-                    value={note.text}
-                    onChange={(text) =>
-                      updateNotes((notes) =>
-                        notes.map((current) =>
-                          current.key === note.key ? { ...current, text } : current,
-                        ),
-                      )
-                    }
-                    testId={`item-edit-note-input-${index + 1}`}
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Remove note ${index + 1}`}
-                  onClick={() =>
-                    updateNotes((notes) => notes.filter((current) => current.key !== note.key))
-                  }
-                  data-test-id={`item-edit-note-remove-button-${index + 1}`}
-                >
-                  <XMarkIcon className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              </div>
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="self-start"
-              disabled={draft.notes.length >= MAX_ITEM_NOTES}
-              onClick={() => updateNotes((notes) => [...notes, newNoteDraft()])}
-              data-test-id="item-edit-note-add-button"
-            >
-              <PlusIcon className="h-3.5 w-3.5" aria-hidden="true" />
-              Add note
-            </Button>
+            <TextListField
+              value={draft.notes}
+              onChange={(notes) => update({ notes })}
+              newRow={newNoteDraft}
+              max={MAX_ITEM_NOTES}
+              rowLabel="Note"
+              testIdPrefix="item-edit-note"
+            />
           </ContentSection>
 
           <ContentSection as="h3" title="Cost & Usage" className="gap-4">
