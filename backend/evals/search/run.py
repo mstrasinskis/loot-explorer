@@ -410,7 +410,7 @@ async def run_duplicates(
     for start in range(0, len(scored), MAX_TEXTS_PER_REQUEST):
         batch = scored[start : start + MAX_TEXTS_PER_REQUEST]
         batch_vectors, _ = await embeddings.embed(
-            [render(item) for _, _, item, _ in batch], input_type="document"
+            [render(item, item.notes) for _, _, item, _ in batch], input_type="document"
         )
         vectors.extend(batch_vectors)
     embedding_seconds = time.perf_counter() - started

@@ -128,8 +128,8 @@ export interface paths {
          * Check Duplicates
          * @description Find the stored items that unsaved items may duplicate, for a warning.
          *
-         *     The check compares descriptions, not photos, so two identical T-shirts look like duplicates
-         *     too. A stored item without an embedding yet is missed. The embedding request counts in
+         *     The check compares the items' text, not their photos, so two identical T-shirts look like
+         *     duplicates too. A stored item without an embedding yet is missed. The embedding request counts in
          *     `GET /api/usage` when the provider billed it, a failed one included.
          */
         post: operations["check_duplicates"];
@@ -153,9 +153,10 @@ export interface paths {
         get: operations["read_item"];
         /**
          * Save Item
-         * @description Create or replace an item. The server sets the times.
+         * @description Create or replace an item with its notes. The server sets the times.
          *
-         *     A replace keeps the creation time.
+         *     A replace keeps the creation time, and the notes that the request repeats keep their
+         *     creation times and sources.
          */
         put: operations["save_item"];
         post?: never;
@@ -514,9 +515,6 @@ export interface components {
              * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
              */
             daysBetweenUses: number;
-            /** Description */
-            description: string;
-            dimensionsCm: components["schemas"]["DimensionsCm"];
             /**
              * Id
              * Format: uuid
@@ -529,13 +527,10 @@ export interface components {
              * @description Unix milliseconds, set by the server
              */
             lastEditedTime: number;
-            /**
-             * Material
-             * @enum {string}
-             */
-            material: "plastic" | "metal" | "glass" | "wood" | "ceramic" | "paper" | "rubber" | "leather" | "cotton" | "wool" | "canvas" | "synthetic" | "mixed";
             /** Name */
             name: string;
+            /** Notes */
+            notes: components["schemas"]["Note"][];
             /**
              * Purchasedate
              * @description Unix milliseconds, or -1 when unknown
@@ -551,18 +546,11 @@ export interface components {
              * @description The ID of the item that holds this one, never the item's own, or ''
              */
             storedIn: string;
-            /** Tags */
-            tags: string[];
             /**
              * Thumbnail
              * @description A `data:image/jpeg;base64,…` URL, or null while the item has no photo
              */
             thumbnail: string | null;
-            /**
-             * Weight
-             * @description Kilograms
-             */
-            weight: number;
         };
         /**
          * ItemInput
@@ -590,18 +578,15 @@ export interface components {
              * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
              */
             daysBetweenUses: number;
-            /** Description */
-            description: string;
-            dimensionsCm: components["schemas"]["DimensionsCm"];
             /** Iscontainer */
             isContainer: boolean;
-            /**
-             * Material
-             * @enum {string}
-             */
-            material: "plastic" | "metal" | "glass" | "wood" | "ceramic" | "paper" | "rubber" | "leather" | "cotton" | "wool" | "canvas" | "synthetic" | "mixed";
             /** Name */
             name: string;
+            /**
+             * Notes
+             * @description In the order they are shown
+             */
+            notes: components["schemas"]["NoteInput"][];
             /**
              * Purchasedate
              * @description Unix milliseconds, or -1 when unknown
@@ -617,13 +602,6 @@ export interface components {
              * @description The ID of the item that holds this one, never the item's own, or ''
              */
             storedIn: string;
-            /** Tags */
-            tags: string[];
-            /**
-             * Weight
-             * @description Kilograms
-             */
-            weight: number;
         };
         /** ItemListResponse */
         ItemListResponse: {
@@ -632,6 +610,56 @@ export interface components {
              * @description Ordered by ID
              */
             items: components["schemas"]["Item"][];
+        };
+        /**
+         * Note
+         * @description A saved note.
+         */
+        Note: {
+            /**
+             * Createdat
+             * @description Unix milliseconds, set by the server when the note was first saved
+             */
+            createdAt: number;
+            /**
+             * Relateditemid
+             * @description The ID of the account's item that the note links to, never the item's own, or null
+             */
+            relatedItemId: string | null;
+            /**
+             * Source
+             * @description Who wrote the note: the recognition, the user or the review agent. A note that a save keeps also keeps its source.
+             * @enum {string}
+             */
+            source: "recognition" | "user" | "review";
+            /**
+             * Text
+             * @description One statement in free text
+             */
+            text: string;
+        };
+        /**
+         * NoteInput
+         * @description A note as a client saves it. Within its item, a note is identified by its text and its
+         *     related item: a save keeps the matching notes as they are, and writes the others anew.
+         */
+        NoteInput: {
+            /**
+             * Relateditemid
+             * @description The ID of the account's item that the note links to, never the item's own, or null
+             */
+            relatedItemId: string | null;
+            /**
+             * Source
+             * @description Who wrote the note: the recognition, the user or the review agent. A note that a save keeps also keeps its source.
+             * @enum {string}
+             */
+            source: "recognition" | "user" | "review";
+            /**
+             * Text
+             * @description One statement in free text
+             */
+            text: string;
         };
         /** RecognizeResponse */
         RecognizeResponse: {
@@ -709,22 +737,18 @@ export interface components {
              * @description The dominant color first, each once
              */
             colors: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "multicolor")[];
-            /** Description */
-            description: string;
             /**
              * Key
              * @description The client's ID for the item. Its result repeats it.
              */
             key: string;
-            /**
-             * Material
-             * @enum {string}
-             */
-            material: "plastic" | "metal" | "glass" | "wood" | "ceramic" | "paper" | "rubber" | "leather" | "cotton" | "wool" | "canvas" | "synthetic" | "mixed";
             /** Name */
             name: string;
-            /** Tags */
-            tags: string[];
+            /**
+             * Notes
+             * @description The texts of the item's notes
+             */
+            notes: string[];
         };
         /**
          * Usage

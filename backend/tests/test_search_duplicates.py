@@ -35,7 +35,6 @@ from tests.items import ITEM, new_id, put_item
 pytestmark = pytest.mark.anyio
 
 THRESHOLD = duplicates.DUPLICATE_THRESHOLD
-TEMPLATE_FIELDS = ("description", "category", "tags", "colors", "material")
 UPSTREAM_DOWN = httpx.Response(502, json={"error": {"code": 502, "message": "Upstream is down"}})
 # The unsaved items point this way, and the stored ones at some angle from it.
 TOTE = direction(1)
@@ -68,9 +67,8 @@ def embed_by_name(
 
 def unsaved(name: str, **fields: Any) -> dict[str, Any]:
     """An unsaved item of the capture review, with the other fields of ITEM."""
-    return (
-        {"key": new_id(), "name": name} | {field: ITEM[field] for field in TEMPLATE_FIELDS} | fields
-    )
+    item = {"key": new_id(), "name": name, "category": ITEM["category"], "colors": ITEM["colors"]}
+    return item | {"notes": [note["text"] for note in ITEM["notes"]]} | fields
 
 
 async def add_item(api: httpx.AsyncClient, token: str, name: str) -> str:
@@ -220,11 +218,9 @@ async def test_the_check_embeds_the_items_as_documents_in_one_billed_request(
     )
     lamp = unsaved(
         "Desk lamp",
-        description="An adjustable desk lamp",
         category="home",
-        tags=["lamp", "", "desk "],
         colors=["black", "silver"],
-        material="metal",
+        notes=["An adjustable  desk\nlamp ", "Made of metal"],
     )
 
     await candidates(api, token, unsaved("Canvas tote bag"), lamp)
@@ -235,16 +231,13 @@ async def test_the_check_embeds_the_items_as_documents_in_one_billed_request(
         "input": [
             "Name: Canvas tote bag\n"
             "Category: Bags & Luggage\n"
-            "Description: Natural canvas shopping tote with long handles\n"
-            "Tags: tote, canvas, shopping\n"
             "Color: beige\n"
-            "Material: canvas",
+            "Note: Natural canvas shopping tote with long handles",
             "Name: Desk lamp\n"
             "Category: Home\n"
-            "Description: An adjustable desk lamp\n"
-            "Tags: lamp, desk\n"
             "Color: black, silver\n"
-            "Material: metal",
+            "Note: An adjustable desk lamp\n"
+            "Note: Made of metal",
         ],
         "input_type": "document",
     }
@@ -333,18 +326,15 @@ def items_with(**fields: Any) -> dict[str, Any]:
         (items_with() | {"limit": 3}, "extra_forbidden"),
         (items_with(size="M"), "extra_forbidden"),
         (
-            {
-                "items": [
-                    {key: value for key, value in unsaved("Tote").items() if key != "material"}
-                ]
-            },
+            {"items": [{key: value for key, value in unsaved("Tote").items() if key != "notes"}]},
             "missing",
         ),
         (items_with(key=5), "string_type"),
         (items_with(name="n" * 201), "string_too_long"),
         (items_with(name="a\x00b"), "nul_character"),
         (items_with(category="gadgets"), "literal_error"),
-        (items_with(tags=["tag"] * 51), "too_long"),
+        (items_with(notes=["note"] * 31), "too_long"),
+        (items_with(notes=[" "]), "blank_note"),
         ({"items": [unsaved("Tote", key="same"), unsaved("Bag", key="same")]}, "duplicate_key"),
     ],
     ids=[
@@ -358,7 +348,8 @@ def items_with(**fields: Any) -> dict[str, Any]:
         "name-too-long",
         "nul",
         "unknown-category",
-        "too-many-tags",
+        "too-many-notes",
+        "blank-note",
         "same-key",
     ],
 )
@@ -401,7 +392,7 @@ async def test_the_log_line_has_counts_but_no_item_field(
 
     fields = check_log_fields(caplog)
     assert (fields["item_count"], fields["candidate_count"]) == (2, 1)
-    for text in ("Canvas tote", "Desk lamp", ITEM["description"]):
+    for text in ("Canvas tote", "Desk lamp", ITEM["notes"][0]["text"]):
         assert text not in caplog.text
 
 

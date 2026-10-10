@@ -2,7 +2,6 @@
 
 import uuid
 from datetime import datetime
-from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -11,10 +10,11 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Identity,
+    Index,
     Text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 
@@ -33,10 +33,11 @@ class Account(Base):
 
 
 class Item(Base):
-    """An item of an account's catalog. The columns are the fields of the API's `Item`.
+    """An item of an account's catalog. The columns are the fields of the API's `Item`, and
+    its notes are rows of `notes`.
 
     The client generates the ID, so it is unique only within the account. The times are Unix
-    milliseconds, and `dimensions_cm` holds the API's JSON object.
+    milliseconds.
     """
 
     __tablename__ = "items"
@@ -48,10 +49,7 @@ class Item(Base):
     creation_time: Mapped[int] = mapped_column(BigInteger)
     last_edited_time: Mapped[int] = mapped_column(BigInteger)
     name: Mapped[str]
-    description: Mapped[str]
-    tags: Mapped[list[str]] = mapped_column(ARRAY(Text))
     colors: Mapped[list[str]] = mapped_column(ARRAY(Text))
-    material: Mapped[str]
     category: Mapped[str]
     # -1 means unknown.
     purchase_date: Mapped[int] = mapped_column(BigInteger)
@@ -61,13 +59,53 @@ class Item(Base):
     # The container's item ID, or '' for none. No foreign key, as in the frontend.
     stored_in: Mapped[str]
     is_container: Mapped[bool]
-    weight: Mapped[float]
-    dimensions_cm: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # The JPEG thumbnail, and the photo's file name in the account's photo directory, with its
     # MIME type. An item without a photo has none of them.
     thumbnail: Mapped[bytes | None]
     photo_file: Mapped[str | None]
     photo_type: Mapped[str | None]
+    # The item's notes in their order, loaded with the item, because an async session cannot
+    # lazy-load. app/catalog/notes.py writes them with statements of its own.
+    notes: Mapped[list["Note"]] = relationship(
+        primaryjoin="and_(Item.account_id == Note.account_id, Item.id == Note.item_id)",
+        foreign_keys="[Note.account_id, Note.item_id]",
+        order_by="Note.position",
+        lazy="selectin",
+        viewonly=True,
+    )
+
+
+class Note(Base):
+    """One statement in free text about an item, or about the person when it has no item. A
+    note with a related item is a link to that item, and its text says which.
+
+    Both foreign keys to `items` include the account, so a note never points into another
+    account, and an item's deletion takes its notes and the links to it.
+    """
+
+    __tablename__ = "notes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_id", "item_id"], ["items.account_id", "items.id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(
+            ["account_id", "related_item_id"],
+            ["items.account_id", "items.id"],
+            ondelete="CASCADE",
+        ),
+        Index("ix_notes_account_id_item_id", "account_id", "item_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
+    item_id: Mapped[uuid.UUID | None]
+    related_item_id: Mapped[uuid.UUID | None]
+    # The note's place in its item's list, or in the person's
+    position: Mapped[int]
+    text: Mapped[str]
+    # A NoteSource from app/catalog/fields.py
+    source: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class ItemEmbedding(Base):

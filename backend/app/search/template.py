@@ -8,40 +8,34 @@ from app.catalog.fields import CATEGORY_LABELS
 
 # Raise it with every change to the text, a category label's included. An entry of another
 # version is stale, and the backfill replaces it.
-TEMPLATE_VERSION = 2
+TEMPLATE_VERSION = 3
 
 
 class TemplateFields(Protocol):
-    """What the template reads: a saved item, a row of its columns, or a recognized item."""
+    """What the template reads besides the notes: a saved item, a row of its columns, or an
+    item that is not saved yet."""
 
     @property
     def name(self) -> str: ...
     @property
     def category(self) -> str: ...
     @property
-    def description(self) -> str: ...
-    @property
-    def tags(self) -> Sequence[str]: ...
-    @property
     def colors(self) -> Sequence[str]: ...
-    @property
-    def material(self) -> str: ...
 
 
 def _one_line(value: str) -> str:
     return " ".join(value.split())
 
 
-def render(item: TemplateFields) -> str:
-    """One line per field, without the empty ones. The category is its label, because a model
-    knows "Bags & Luggage" better than `bags`."""
+def render(item: TemplateFields, notes: Sequence[str]) -> str:
+    """One line per field, then one per note, without the empty ones. The category is its label,
+    because a model knows "Bags & Luggage" better than `bags`. A link note renders as its text:
+    the other item's name is not in it, so a rename there never makes this text stale."""
     lines = [
         ("Name", _one_line(item.name)),
         ("Category", CATEGORY_LABELS[item.category]),
-        ("Description", _one_line(item.description)),
-        ("Tags", ", ".join(tag for tag in map(_one_line, item.tags) if tag)),
         ("Color", ", ".join(item.colors)),
-        ("Material", item.material),
+        *(("Note", _one_line(note)) for note in notes),
     ]
     return "\n".join(f"{label}: {value}" for label, value in lines if value)
 

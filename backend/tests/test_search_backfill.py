@@ -30,7 +30,8 @@ WITH_USAGE = partial(embed_each_text, usage=EMBEDDING_USAGE)
 
 
 def text_of(item: dict[str, Any]) -> str:
-    return render(ItemInput.model_validate(item))
+    validated = ItemInput.model_validate(item)
+    return render(validated, [note.text for note in validated.notes])
 
 
 def sent_texts(route: respx.Route) -> list[list[str]]:

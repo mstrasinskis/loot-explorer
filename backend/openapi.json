@@ -645,14 +645,6 @@
             "title": "Daysbetweenuses",
             "type": "number"
           },
-          "description": {
-            "maxLength": 2000,
-            "title": "Description",
-            "type": "string"
-          },
-          "dimensionsCm": {
-            "$ref": "#/components/schemas/DimensionsCm"
-          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -667,29 +659,17 @@
             "title": "Lasteditedtime",
             "type": "integer"
           },
-          "material": {
-            "enum": [
-              "plastic",
-              "metal",
-              "glass",
-              "wood",
-              "ceramic",
-              "paper",
-              "rubber",
-              "leather",
-              "cotton",
-              "wool",
-              "canvas",
-              "synthetic",
-              "mixed"
-            ],
-            "title": "Material",
-            "type": "string"
-          },
           "name": {
             "maxLength": 200,
             "title": "Name",
             "type": "string"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/Note"
+            },
+            "title": "Notes",
+            "type": "array"
           },
           "purchaseDate": {
             "description": "Unix milliseconds, or -1 when unknown",
@@ -710,15 +690,6 @@
             "title": "Storedin",
             "type": "string"
           },
-          "tags": {
-            "items": {
-              "maxLength": 100,
-              "type": "string"
-            },
-            "maxItems": 50,
-            "title": "Tags",
-            "type": "array"
-          },
           "thumbnail": {
             "anyOf": [
               {
@@ -730,20 +701,12 @@
             ],
             "description": "A `data:image/jpeg;base64,\u2026` URL, or null while the item has no photo",
             "title": "Thumbnail"
-          },
-          "weight": {
-            "description": "Kilograms",
-            "minimum": 0.0,
-            "title": "Weight",
-            "type": "number"
           }
         },
         "required": [
           "name",
-          "description",
-          "tags",
+          "notes",
           "colors",
-          "material",
           "purchaseDate",
           "purchasePrice",
           "annualUpkeep",
@@ -751,8 +714,6 @@
           "storedIn",
           "isContainer",
           "category",
-          "weight",
-          "dimensionsCm",
           "id",
           "creationTime",
           "lastEditedTime",
@@ -834,41 +795,23 @@
             "title": "Daysbetweenuses",
             "type": "number"
           },
-          "description": {
-            "maxLength": 2000,
-            "title": "Description",
-            "type": "string"
-          },
-          "dimensionsCm": {
-            "$ref": "#/components/schemas/DimensionsCm"
-          },
           "isContainer": {
             "title": "Iscontainer",
             "type": "boolean"
-          },
-          "material": {
-            "enum": [
-              "plastic",
-              "metal",
-              "glass",
-              "wood",
-              "ceramic",
-              "paper",
-              "rubber",
-              "leather",
-              "cotton",
-              "wool",
-              "canvas",
-              "synthetic",
-              "mixed"
-            ],
-            "title": "Material",
-            "type": "string"
           },
           "name": {
             "maxLength": 200,
             "title": "Name",
             "type": "string"
+          },
+          "notes": {
+            "description": "In the order they are shown",
+            "items": {
+              "$ref": "#/components/schemas/NoteInput"
+            },
+            "maxItems": 30,
+            "title": "Notes",
+            "type": "array"
           },
           "purchaseDate": {
             "description": "Unix milliseconds, or -1 when unknown",
@@ -888,38 +831,19 @@
             "pattern": "^$|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
             "title": "Storedin",
             "type": "string"
-          },
-          "tags": {
-            "items": {
-              "maxLength": 100,
-              "type": "string"
-            },
-            "maxItems": 50,
-            "title": "Tags",
-            "type": "array"
-          },
-          "weight": {
-            "description": "Kilograms",
-            "minimum": 0.0,
-            "title": "Weight",
-            "type": "number"
           }
         },
         "required": [
           "name",
-          "description",
-          "tags",
+          "notes",
           "colors",
-          "material",
           "purchaseDate",
           "purchasePrice",
           "annualUpkeep",
           "daysBetweenUses",
           "storedIn",
           "isContainer",
-          "category",
-          "weight",
-          "dimensionsCm"
+          "category"
         ],
         "title": "ItemInput",
         "type": "object"
@@ -939,6 +863,96 @@
           "items"
         ],
         "title": "ItemListResponse",
+        "type": "object"
+      },
+      "Note": {
+        "additionalProperties": false,
+        "description": "A saved note.",
+        "properties": {
+          "createdAt": {
+            "description": "Unix milliseconds, set by the server when the note was first saved",
+            "title": "Createdat",
+            "type": "integer"
+          },
+          "relatedItemId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ID of the account's item that the note links to, never the item's own, or null",
+            "title": "Relateditemid"
+          },
+          "source": {
+            "description": "Who wrote the note: the recognition, the user or the review agent. A note that a save keeps also keeps its source.",
+            "enum": [
+              "recognition",
+              "user",
+              "review"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "description": "One statement in free text",
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "source",
+          "relatedItemId",
+          "createdAt"
+        ],
+        "title": "Note",
+        "type": "object"
+      },
+      "NoteInput": {
+        "additionalProperties": false,
+        "description": "A note as a client saves it. Within its item, a note is identified by its text and its\nrelated item: a save keeps the matching notes as they are, and writes the others anew.",
+        "properties": {
+          "relatedItemId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ID of the account's item that the note links to, never the item's own, or null",
+            "title": "Relateditemid"
+          },
+          "source": {
+            "description": "Who wrote the note: the recognition, the user or the review agent. A note that a save keeps also keeps its source.",
+            "enum": [
+              "recognition",
+              "user",
+              "review"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "description": "One statement in free text",
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "source",
+          "relatedItemId"
+        ],
+        "title": "NoteInput",
         "type": "object"
       },
       "RecognizeResponse": {
@@ -1105,34 +1119,10 @@
             "title": "Colors",
             "type": "array"
           },
-          "description": {
-            "maxLength": 2000,
-            "title": "Description",
-            "type": "string"
-          },
           "key": {
             "description": "The client's ID for the item. Its result repeats it.",
             "maxLength": 100,
             "title": "Key",
-            "type": "string"
-          },
-          "material": {
-            "enum": [
-              "plastic",
-              "metal",
-              "glass",
-              "wood",
-              "ceramic",
-              "paper",
-              "rubber",
-              "leather",
-              "cotton",
-              "wool",
-              "canvas",
-              "synthetic",
-              "mixed"
-            ],
-            "title": "Material",
             "type": "string"
           },
           "name": {
@@ -1140,24 +1130,23 @@
             "title": "Name",
             "type": "string"
           },
-          "tags": {
+          "notes": {
+            "description": "The texts of the item's notes",
             "items": {
-              "maxLength": 100,
+              "maxLength": 500,
               "type": "string"
             },
-            "maxItems": 50,
-            "title": "Tags",
+            "maxItems": 30,
+            "title": "Notes",
             "type": "array"
           }
         },
         "required": [
           "key",
           "name",
-          "description",
           "category",
-          "tags",
           "colors",
-          "material"
+          "notes"
         ],
         "title": "UnsavedItem",
         "type": "object"
@@ -1657,7 +1646,7 @@
     },
     "/api/items/duplicates": {
       "post": {
-        "description": "Find the stored items that unsaved items may duplicate, for a warning.\n\nThe check compares descriptions, not photos, so two identical T-shirts look like duplicates\ntoo. A stored item without an embedding yet is missed. The embedding request counts in\n`GET /api/usage` when the provider billed it, a failed one included.",
+        "description": "Find the stored items that unsaved items may duplicate, for a warning.\n\nThe check compares the items' text, not their photos, so two identical T-shirts look like\nduplicates too. A stored item without an embedding yet is missed. The embedding request counts in\n`GET /api/usage` when the provider billed it, a failed one included.",
         "operationId": "check_duplicates",
         "parameters": [
           {
@@ -1942,7 +1931,7 @@
         "summary": "Read Item"
       },
       "put": {
-        "description": "Create or replace an item. The server sets the times.\n\nA replace keeps the creation time.",
+        "description": "Create or replace an item with its notes. The server sets the times.\n\nA replace keeps the creation time, and the notes that the request repeats keep their\ncreation times and sources.",
         "operationId": "save_item",
         "parameters": [
           {

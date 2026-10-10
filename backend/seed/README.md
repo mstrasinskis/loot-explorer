@@ -4,9 +4,8 @@ Synthetic items for a demo account and for the evals of later stages. `uv run py
 
 ## Files
 
-- **`items.json`:** 56 items, as a JSON array in the order of their IDs. Each object holds `id` and the fields of an `ItemInput` (section 3a.4 of the plan).
-  - The server sets the times.
-  - The format follows the plan. If the item model of step 9 differs, update this file and `tests/test_seed_data.py` with it.
+- **`items.json`:** 56 items, as a JSON array in the order of their IDs. Each object holds `id` and the fields of an `ItemInput`, the notes included.
+  - The server sets the times, the notes' included.
 - **`photos/<id>.jpg`:** photos of 8 items, cropped from the synthetic eval photos `demo-clothing-01` and `demo-many-stuff-01` in `../evals/recognition/images/`.
 
 ## Rules
@@ -15,9 +14,8 @@ Synthetic items for a demo account and for the evals of later stages. `uv run py
 - **Valid input:** every item passes the item API's validation, `ItemInput`, because the seed loads through it. `tests/test_seed_data.py` checks this, along with the IDs, the enums, the `storedIn` references and the photos.
 - **Dates:** `purchaseDate` is noon UTC of the day, so the day stays the same in nearly every time zone. An unknown date is `-1`, as everywhere else.
 - **Values** look like recognition output:
-  - the enums of `app/recognition/constants.py`
-  - 2–5 lowercase tags without colors or synonyms
-  - a `description` of 3–6 sentences. 35, 36, 55 and 56 have one sentence.
+  - the lists of `app/catalog/fields.py`
+  - `notes` of one sentence each, one to five per item, every one with the source `recognition` and no related item: what the item is, its features and what it is made of, how it is used and how it is cared for. Where the sentences do not say what the item is mostly made of, the last note does, such as "Made mostly of plastic."
 - **Text** is original, in English and ASCII only.
 - **No injected instructions:** no item carries text aimed at a model, so the demo catalog stays clean. The Stage 5 check with an injected instruction needs an item of its own.
 
@@ -34,7 +32,7 @@ IDs are shortened to their last two digits.
 | Unknown purchase date | 02, 06, 17, 35, 36, 45, 48, 55, 56 |
 | Never used | 35, 37, 45, 50 |
 | Annual upkeep | 08, 11, 20, 38, 39, 46 |
-| One-sentence `description` | 35, 36, 55, 56 |
+| Fewer than three notes | 35, 36, 55, 56 |
 | Photos | 06, 08, 09, 12, 16, 22, 39, 54 |
 
 Some items were written with search and assistant questions in mind:
@@ -44,4 +42,4 @@ Some items were written with search and assistant questions in mind:
 - **Rain gear:** 08, 10, 21 and 22.
 - **Warm things:** 12, 24, 25, 26 and 53.
 - **"Where is my Kindle?":** 28, in the nightstand 03.
-- **Care questions:** most descriptions say how the item is cleaned or looked after.
+- **Care questions:** most items have a note on how they are cleaned or looked after.

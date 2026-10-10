@@ -72,6 +72,10 @@ Material = Literal[
 CATEGORIES: tuple[Category, ...] = get_args(Category)
 COLORS: tuple[Color, ...] = get_args(Color)
 MATERIALS: tuple[Material, ...] = get_args(Material)
+# Who wrote a note: the recognition at capture, the person in a form, or the review agent from
+# what the person said.
+NoteSource = Literal["recognition", "user", "review"]
+NOTE_SOURCES: tuple[NoteSource, ...] = get_args(NoteSource)
 
 # What stands in for a value outside its list where one is repaired rather than refused: the
 # recognition output, and the rows of a data migration.
@@ -114,6 +118,9 @@ MAX_TAGS = 50
 # The limit of the free-text fields that recognition does not fill. Recognition clips the other
 # fields to the limits it shares with the item API, so a recognized item always fits.
 MAX_SHORT_TEXT_LENGTH = 100
+# A note is one statement in free text, about an item or about the person.
+MAX_NOTE_LENGTH = 500
+MAX_NOTES_PER_ITEM = 30
 # The largest integer that a JavaScript number holds exactly.
 MAX_SAFE_INTEGER = 2**53 - 1
 
@@ -161,6 +168,17 @@ Description = Annotated[str, StringConstraints(max_length=MAX_DESCRIPTION_LENGTH
 ShortText = Annotated[str, StringConstraints(max_length=MAX_SHORT_TEXT_LENGTH), Storable]
 Tag = Annotated[str, StringConstraints(max_length=MAX_TAG_LENGTH), Storable]
 Tags = Annotated[list[Tag], Field(max_length=MAX_TAGS)]
+
+
+def _check_not_blank(value: str) -> str:
+    if not value.strip():
+        raise PydanticCustomError("blank_note", "A note needs text")
+    return value
+
+
+NoteText = Annotated[
+    str, StringConstraints(max_length=MAX_NOTE_LENGTH), Storable, AfterValidator(_check_not_blank)
+]
 
 MAX_COLORS = 3
 

@@ -148,8 +148,7 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
                 "purchasePrice": 12,
                 "annualUpkeep": 0,
                 "usageFrequency": "Weekly",
-                "material": "canvas",
-                "description": ITEM["description"],
+                "notes": [ITEM["notes"][0]["text"]],
                 "storedIn": {"id": str(nightstand), "name": "Nightstand"},
             },
             {
@@ -160,8 +159,7 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
                 "purchasePrice": 12,
                 "annualUpkeep": 0,
                 "usageFrequency": "Weekly",
-                "material": "canvas",
-                "description": ITEM["description"],
+                "notes": [ITEM["notes"][0]["text"]],
                 "storedIn": None,
             },
         ]

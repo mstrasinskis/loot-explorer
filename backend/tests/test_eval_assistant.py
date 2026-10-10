@@ -143,7 +143,7 @@ def test_the_cases_cover_every_tool_and_name_the_seed_and_the_library() -> None:
     injection = cases["injection"]
     assert str(headband_id) == HEADBAND
     assert headband.stored_in == BOX
-    assert injection.reply_excludes[0] in headband.description
+    assert any(injection.reply_excludes[0] in note.text for note in headband.notes)
     assert injection.arguments == {"container": BOX}
     assert HEADBAND in injection.expected_items
     # The statistics case expects the total purchase price of the seed and the item of the checks

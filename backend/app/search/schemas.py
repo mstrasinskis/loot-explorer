@@ -5,7 +5,7 @@ import uuid
 from pydantic import Field, field_validator
 from pydantic_core import PydanticCustomError
 
-from app.catalog.fields import Category, Colors, Description, Material, Name, ShortText, Tags
+from app.catalog.fields import MAX_NOTES_PER_ITEM, Category, Colors, Name, NoteText, ShortText
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST
 from app.schemas import ApiModel, StrictApiModel
 
@@ -16,11 +16,11 @@ class UnsavedItem(StrictApiModel):
 
     key: ShortText = Field(description="The client's ID for the item. Its result repeats it.")
     name: Name
-    description: Description
     category: Category
-    tags: Tags
     colors: Colors
-    material: Material
+    notes: list[NoteText] = Field(
+        max_length=MAX_NOTES_PER_ITEM, description="The texts of the item's notes"
+    )
 
 
 class DuplicatesRequest(StrictApiModel):

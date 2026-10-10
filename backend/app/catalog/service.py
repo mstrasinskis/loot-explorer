@@ -7,6 +7,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog.notes import replace_notes
 from app.catalog.photos import PhotoStore, make_thumbnail
 from app.catalog.schemas import ItemInput
 from app.models import Item
@@ -35,6 +36,18 @@ async def count_items(session: AsyncSession, account_id: uuid.UUID) -> int:
     return result.scalar_one()
 
 
+async def missing_items(
+    session: AsyncSession, account_id: uuid.UUID, item_ids: set[uuid.UUID]
+) -> set[uuid.UUID]:
+    """The IDs among `item_ids` that are not the account's items."""
+    if not item_ids:
+        return set()
+    found = await session.scalars(
+        select(Item.id).where(Item.account_id == account_id, Item.id.in_(item_ids))
+    )
+    return item_ids - set(found)
+
+
 async def save_item(
     session: AsyncSession,
     account_id: uuid.UUID,
@@ -42,16 +55,20 @@ async def save_item(
     item: ItemInput,
     embedding_model: str,
 ) -> tuple[Item, bool, str | None]:
-    """Create or replace an item. Return it, whether it was created, and the text to embed, or
-    None when its embedding entry is current.
+    """Create or replace an item with its notes. Return it, whether it was created, and the text
+    to embed, or None when its embedding entry is current.
 
-    The server sets the times. A replace keeps the creation time and deletes a stale entry, so a
-    search never meets a vector of old text.
+    The server sets the times. A replace keeps the creation time, keeps the notes that the
+    request repeats, and deletes a stale entry, so a search never meets a vector of old text.
     """
-    now = unix_ms(datetime.now(UTC))
-    fields = item.model_dump(mode="json")
+    now = datetime.now(UTC)
+    fields = item.model_dump(mode="json", exclude={"notes"})
     # The columns have the names of the API model's fields.
-    columns = {name: fields[field.alias] for name, field in ItemInput.model_fields.items()}
+    columns = {
+        name: fields[field.alias]
+        for name, field in ItemInput.model_fields.items()
+        if name != "notes"
+    }
 
     # Two requests that race to create one ID can both get 201. The upsert stores the right
     # row either way.
@@ -61,8 +78,8 @@ async def save_item(
     insert_item = insert(Item).values(
         account_id=account_id,
         id=item_id,
-        creation_time=now,
-        last_edited_time=now,
+        creation_time=unix_ms(now),
+        last_edited_time=unix_ms(now),
         **columns,
     )
     replaced = {name: insert_item.excluded[name] for name in [*columns, "last_edited_time"]}
@@ -72,7 +89,9 @@ async def save_item(
         ).returning(Item)
     )
     saved = result.scalar_one()
-    # After the upsert, whose row lock keeps an embedding task from storing an entry meanwhile
+    # After the upsert, whose row lock keeps a second save and an embedding task waiting
+    await replace_notes(session, account_id, item_id, item.notes, now)
+    await session.refresh(saved, ["notes"])
     text = await delete_stale_entry(session, saved, embedding_model)
     await session.commit()
     return saved, existing_id is None, text

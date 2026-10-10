@@ -1,6 +1,6 @@
 # Implementation proposal: the excess review
 
-Status: proposal, not accepted. It implements the journey of [product-direction.md](product-direction.md) and fixes what the brief left open: the data model, the package layout, the API, the order of the work and the acceptance criteria. Once accepted, the work becomes a stage in [roadmap.md](roadmap.md), and the decisions below become ADRs.
+Status: accepted on 2026-10-11, in progress on the branch `excess-review`. The section [Decisions taken while building](#decisions-taken-while-building) records what the implementation decided on its own. It implements the journey of [product-direction.md](product-direction.md) and fixes what the brief left open: the data model, the package layout, the API, the order of the work and the acceptance criteria. The work becomes a stage in [roadmap.md](roadmap.md) with the documents step, and the decisions below become ADRs, [ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md) first.
 
 ## Decisions
 
@@ -62,7 +62,7 @@ The schema change is one Alembic revision. There is no data migration ([backlog.
 
 ### Embedding template, version 3
 
-The text renders the name, the category, the colors, then the notes one per line, a link note with the other item's name. The version becomes 3, the duplicate request carries the name, the category, the colors and the notes' texts, and every item is embedded again when the database is recreated. The duplicate threshold stays uncalibrated, as it already is for version 2 ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-2)).
+The text renders the name, the category, the colors, then the notes one per line, a link note with the other item's name. The version becomes 3, the duplicate request carries the name, the category, the colors and the notes' texts, and every item is embedded again when the database is recreated. The duplicate threshold stays uncalibrated, as it already is for version 2 ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-3)).
 
 ## Recognition
 
@@ -193,3 +193,19 @@ On a branch of its own, in steps that each leave the app working. Steps 1 and 2 
 - [architecture.md](architecture.md): the components, the data, the API, the flows, the tools, the known limits.
 - [backlog.md](backlog.md): per-note vectors with their triggers, limits per account, notifications, disposal, usage events, the LLM judge.
 - [roadmap.md](roadmap.md): the stage. The root [AGENTS.md](../AGENTS.md) and the two nested ones: the project paragraph, the code maps. The [README](../README.md) and [demo.md](demo.md): the new step.
+
+## Decisions taken while building
+
+What the implementation decided where the proposal was silent or where it deviated, by step, for the author's review.
+
+### Step 1, notes replace the fields
+
+- **A `position` column** keeps a note's place in its list. The recognition writes its notes in a meaningful order, and one save gives every new note the same time, so the time could not order them.
+- **A kept note keeps its source too,** not only its time. The client sends a source with every note, because a new note needs one, and for a note that is already there the stored source wins. The uniqueness of the text and the related item within a list is checked in the request, as `duplicate_note`, not by a database constraint.
+- **A link note renders as its text alone** in the embedding, without the other item's name, against the proposal's wording. With the name in the text, a rename of the other item would make this item's entry stale, and nothing would notice, because a save compares only the item's own text.
+- **The request checks the related items:** `related_item_self` for the item's own ID and `unknown_related_item` for an ID that is not the account's, each a `FieldError` on `body.notes.{i}.relatedItemId`, so that the frontend can show the problem at the note. The foreign keys enforce the same in the database.
+- **Reads load the notes with the item,** as a read-only `selectin` relationship ordered by position, because an async session cannot lazy-load. The writes go through `app/catalog/notes.py` with statements of their own, and the save refreshes the item's notes after them.
+- **One index** on `(account_id, item_id)`. The person's notes are the rows with no item, and the profile API of step 2 reads them through the same filter.
+- **The seed's descriptions became notes,** one sentence each, split at the sentence ends. Nine items whose sentences did not say what they are mostly made of got a last note such as "Made mostly of plastic.", so that nothing the material field said is lost: 30, 32, 35, 36, 38, 40, 47, 54 and 55. The seed converted in the backend commit, because the backend tests load it.
+- **The old captures of the search eval stay readable:** the loader reads a capture from before the notes as an item with one note, its description, so the eval runs on them until the capture round runs again. Until the recognition returns notes, the capture round writes the description as the one note.
+- **The migration's downgrade** brings the five columns back empty and drops the notes with their table.

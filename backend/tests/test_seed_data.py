@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from app.catalog.fields import CATEGORIES, COLORS, MATERIALS
+from app.catalog.fields import CATEGORIES, COLORS
 from app.catalog.schemas import ItemInput
 from app.uploads import detect_image_type
 
@@ -31,7 +31,8 @@ def test_each_item_is_a_valid_input(item: dict[str, Any]) -> None:
 def test_values_are_ones_recognition_returns(item: dict[str, Any]) -> None:
     assert item["category"] in CATEGORIES
     assert set(item["colors"]) <= set(COLORS)
-    assert item["material"] in MATERIALS
+    assert 1 <= len(item["notes"]) <= 6
+    assert all(note["source"] == "recognition" for note in item["notes"])
 
 
 def test_stored_in_points_to_containers_without_cycles() -> None:

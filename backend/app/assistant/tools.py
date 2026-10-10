@@ -124,8 +124,8 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         name, a description or a kind of thing. Use it for a specific item, for a descriptive
         question, for things similar to something, and to find a container before listing its
         contents. Each result has the item's ID, name, category, colors with the dominant
-        first, material and description, its purchase price and annual upkeep in dollars, how
-        often it is used, and the container that holds it, with its ID, or null."""
+        first, its notes, its purchase price and annual upkeep in dollars, how often it is
+        used, and the container that holds it, with its ID, or null."""
         return await context.run("search_catalog", {"query": query}, _search(context, query))
 
     @tool
@@ -217,8 +217,7 @@ async def _search(context: ToolContext, query: str) -> tuple[dict[str, Any], str
         holder = holders.get(item.stored_in)
         stored_in = None if holder is None else {"id": str(holder.id), "name": holder.name}
         results.append(
-            _brief(item)
-            | {"material": item.material, "description": item.description, "storedIn": stored_in}
+            _brief(item) | {"notes": [note.text for note in item.notes], "storedIn": stored_in}
         )
     context.trace.items.update({item.id: item.name for item in [*items, *holders.values()]})
     return {"items": results}, _count(len(items), "item")

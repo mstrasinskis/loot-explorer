@@ -9,33 +9,36 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.models import ItemEmbedding
 from app.schemas import Usage
-from app.search.template import TemplateFields, render
+from app.search.schemas import UnsavedItem
+from app.search.template import render
 
 MAX_CANDIDATES = 3
 # The cosine similarity from which the check reports a stored item. The search eval calibrated it
-# for EMBEDDING_MODEL on template version 1, and version 2 kept it (docs/backlog.md). A test
-# compares the version below with TEMPLATE_VERSION, so the next template change fails it until the
-# eval calibrates the threshold again.
+# for EMBEDDING_MODEL on template version 1, and versions 2 and 3 kept it (docs/backlog.md). A
+# test compares the version below with TEMPLATE_VERSION, so the next template change fails it until
+# the eval calibrates the threshold again.
 DUPLICATE_THRESHOLD = 0.85
-THRESHOLD_TEMPLATE_VERSION = 2
+THRESHOLD_TEMPLATE_VERSION = 3
 
 
 async def find_duplicates(
     session: AsyncSession,
     account_id: uuid.UUID,
-    items: Sequence[TemplateFields],
+    items: Sequence[UnsavedItem],
     embeddings: OpenRouterEmbeddings,
 ) -> tuple[list[list[uuid.UUID]], Usage | None]:
     """The candidates of each item, in the items' order, with what the embedding request billed.
 
     The items are embedded in one request, as documents like the stored items, because both
-    sides are item descriptions. An item's candidates are up to MAX_CANDIDATES of the account's
+    sides are items. An item's candidates are up to MAX_CANDIDATES of the account's
     items, best first, whose cosine similarity reaches DUPLICATE_THRESHOLD. An item without an
     embedding yet is never one.
 
     Raises ApiError.
     """
-    vectors, usage = await embeddings.embed([render(item) for item in items], input_type="document")
+    vectors, usage = await embeddings.embed(
+        [render(item, item.notes) for item in items], input_type="document"
+    )
     threshold = DUPLICATE_THRESHOLD
     candidates = []
     for vector in vectors:

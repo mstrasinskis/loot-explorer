@@ -103,22 +103,26 @@ flowchart TB
     chunks ~~~ crop
 ```
 
-Five tables hold the app's data. A sixth, `alembic_version`, is Alembic's own, and holds the migration that the database is at. All six have row-level security with no policy.
+Six tables hold the app's data. A seventh, `alembic_version`, is Alembic's own, and holds the migration that the database is at. All seven have row-level security with no policy.
 
 | Table | What it holds | Written by | Read by |
 |-------|---------------|------------|---------|
 | `accounts` | One row per catalog: its ID, the SHA-256 of its token and when it was created. No name, no email, and never the token itself. | `POST /api/accounts` and the seed command. `DELETE /api/accounts/me` deletes the row, and the cascade takes everything the account owns. | Every request with a token, by the token's hash, and `GET /api/accounts/me`, for the creation time and the item count |
-| `items` | One row per item, containers included: the fields of the API's `Item`, the 256 px JPEG thumbnail, and the name and type of the photo in the photo store. The key is the account and the ID that the client made. `stored_in` names the container by its ID, as text without a foreign key, or is empty. | `PUT /api/items/{id}`, which creates or replaces the item, and the seed. `PUT /api/items/{id}/photo` sets the thumbnail and the photo. `DELETE /api/items/{id}` deletes the row with its photo, and empties the `stored_in` of the items it held. | The item API, and the assistant's `search_catalog`, `list_catalog` and `summarize_catalog` |
+| `items` | One row per item, containers included: the fields of the API's `Item` except its notes, the 256 px JPEG thumbnail, and the name and type of the photo in the photo store. The key is the account and the ID that the client made. `stored_in` names the container by its ID, as text without a foreign key, or is empty. | `PUT /api/items/{id}`, which creates or replaces the item, and the seed. `PUT /api/items/{id}/photo` sets the thumbnail and the photo. `DELETE /api/items/{id}` deletes the row with its photo, and empties the `stored_in` of the items it held. | The item API, and the assistant's `search_catalog`, `list_catalog` and `summarize_catalog` |
+| `notes` | One row per note: one statement in free text of up to 500 characters, with its source, `recognition`, `user` or `review`, its position in its list and when it was first saved. A note with an item is about that item: what it is, what it is made of, its features, its purposes, what the person said about it. A note without an item is about the person. A note with a related item is a link to that item, and its text says which. Both foreign keys to `items` include the account, so a note never points into another account ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)). | `PUT /api/items/{id}`, which replaces the item's notes with the request's list: a note whose text and related item the request repeats keeps its row, with its source and its time, and the others are deleted or written anew. The seed, through the same function. An item's deletion takes its notes and the links to it. | The item API, the embedding text, and the assistant's `search_catalog` |
 | `item_embeddings` | At most one row per item: the 1,024-dimension vector, and what it was made from: the model, the template version and the SHA-256 of the embedded text. Its foreign key includes the account, so an entry never points into another account. | The save's background task, the backfill and the seed, each after comparing the text hashes under a row lock. A save deletes the entry when it is stale, and an item's deletion takes its entry with it. | `search_catalog`, which ranks by cosine distance, and the duplicate check, which compares by cosine similarity |
 | `knowledge_chunks` | The knowledge base, shared by every account: one row per chunk of the library, with its text, its vector, its `tsvector` for the full-text side, and where it comes from: the document's path, its title, its section path and the chunker's version. The layout is the one that langchain-postgres's `PGVectorStore` reads and writes. | Only `python -m app.knowledge.ingest`, run by hand locally and by each cloud deploy. It adds the chunks that the table lacks, and deletes the ones that no document produces any more. | The assistant's `search_knowledge_base`, through the store's hybrid search |
 | `usage_records` | One row per request that the provider billed, failed ones included: its kind, `recognition`, `embedding` or `chat`, the model, the tokens, the cost in cents, and the error code of a failed request | Recognition, the duplicate check, the embedding after a save, the assistant, one row per model call and per embedding of its tools, and the backfill and the seed. The ingest writes none, because the library belongs to no account. Only an account's deletion deletes them. | `GET /api/usage`, whose totals Settings shows |
 
-`items`, `item_embeddings` and `usage_records` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all three, and the backend then deletes its photos ([Account deletion](#account-deletion)).
+`items`, `notes`, `item_embeddings` and `usage_records` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all four, and the backend then deletes its photos ([Account deletion](#account-deletion)).
 
 ```mermaid
 erDiagram
     accounts ||--o{ items : owns
+    accounts ||--o{ notes : owns
     accounts ||--o{ usage_records : "is billed for"
+    items ||--o{ notes : "is described by"
+    items ||--o{ notes : "is linked by related_item_id"
     items ||--o| item_embeddings : "is embedded as"
     items }o--o| items : "stored_in, the container"
 
@@ -131,10 +135,7 @@ erDiagram
         uuid account_id PK "FK to accounts, cascade"
         uuid id PK "made by the client"
         text name
-        text description
-        text tags "array"
         text colors "array, the dominant first"
-        text material
         text category
         bigint purchase_date "Unix ms, -1 for unknown"
         double purchase_price
@@ -142,13 +143,21 @@ erDiagram
         double days_between_uses "0 for never used"
         text stored_in "the container's item ID, or empty"
         boolean is_container
-        double weight
-        jsonb dimensions_cm
         bytea thumbnail "256 px JPEG"
         text photo_file "the name in the photo store"
         text photo_type
         bigint creation_time
         bigint last_edited_time
+    }
+    notes {
+        uuid id PK
+        uuid account_id "FK to accounts, cascade"
+        uuid item_id "FK to items with the account, cascade, null for a note about the person"
+        uuid related_item_id "FK to items with the account, cascade, set for a link"
+        int position "the place in its list"
+        text text "up to 500 characters"
+        text source "recognition, user or review"
+        timestamptz created_at "the first save"
     }
     item_embeddings {
         uuid account_id PK "FK to items, cascade"
@@ -447,15 +456,14 @@ Until 2026-09-27, a chat model first analyzed the query into names, category and
 
 ### Item embeddings
 
-- An item's embedding is made from a template, version 2, with one line per field and the empty fields left out. An item's colors share their line, in their order.
+- An item's embedding is made from a template, version 3, with one line per field, the empty fields left out, and one line per note, in their order. An item's colors share their line, in their order. A link note renders as its text alone, without the other item's name, so that a rename there never makes this text stale.
 
   ```text
   Name: Canvas tote bag
   Category: Bags & Luggage
-  Description: Natural canvas shopping tote with long handles
-  Tags: tote, canvas, shopping
   Color: beige
-  Material: canvas
+  Note: Natural canvas shopping tote with long handles
+  Note: Goes to the market on Saturdays
   ```
 
 - Each entry stores the model, the template version and the SHA-256 of the text. An entry is stale when any of them differs from what the item would get now.
@@ -468,8 +476,8 @@ Until 2026-09-27, a chat model first analyzed the query into names, category and
 
 - `POST /api/items/duplicates` fills the same template from each pending item, and embeds them all in one request.
 - It compares each with the account's item embeddings by cosine similarity, and returns up to three stored items at or above the threshold, best first.
-- The threshold is a constant of `duplicates.py`, with the template version it is for. A test fails when the template version changes, so a template change forces a new calibration. The eval set it to 0.85, where the check finds 26 of the 28 captured items that show a seed item, and 26 of its 29 candidates are right. That calibration was for template version 1, and version 2 took the threshold over until a new run ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-2)).
-- The check only warns. Embeddings compare descriptions, not photos, so two identical black T-shirts look like duplicates too. The user decides, and nothing is merged or blocked.
+- The threshold is a constant of `duplicates.py`, with the template version it is for. A test fails when the template version changes, so a template change forces a new calibration. The eval set it to 0.85, where the check finds 26 of the 28 captured items that show a seed item, and 26 of its 29 candidates are right. That calibration was for template version 1, and versions 2 and 3 took the threshold over until a new run ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-3)).
+- The check only warns. Embeddings compare the items' text, not their photos, so two identical black T-shirts look like duplicates too. The user decides, and nothing is merged or blocked.
 
 ## Knowledge base (RAG)
 
@@ -582,7 +590,7 @@ The four tools are closures, built per request by `build_tools()` in `app/assist
 
 | Tool | Arguments | Returns | Model calls |
 |------|-----------|---------|-------------|
-| `search_catalog` | `query` | the 10 items nearest to the query's embedding, each with its ID, name, category, colors, material, description, purchase price, annual upkeep, how often it is used and the item that holds it | one embedding request |
+| `search_catalog` | `query` | the 10 items nearest to the query's embedding, each with its ID, name, category, colors, notes, purchase price, annual upkeep, how often it is used and the item that holds it | one embedding request |
 | `list_catalog` | `categories`, `colors`, `container`, each optional | the items that match every given filter, by name, at most 50, each with its ID, name, category, colors, purchase price, annual upkeep and how often it is used, with `totalCount` and `hasMore`. The values of one filter combine with OR, and the filters with AND, and an item of several colors matches each of them. A category or a color outside the catalog's lists is an error. Without filters, the whole catalog. | none |
 | `search_knowledge_base` | `question` | the 5 chunks nearest to the question's embedding, each with its ID, document title, section and text | one embedding request |
 | `summarize_catalog` | none | the number of items, the counts by category and by container, the total purchase price and annual upkeep, and the items that are never used | none |
@@ -599,7 +607,7 @@ After the run, `item_ids` keeps only the IDs that the trace holds, which a tool 
 
 - The account comes from the authenticated request and is bound into the tools. It is never a tool argument, so the model cannot reach another account, and every tool query filters by it.
 - No tool changes the catalog.
-- Item fields, knowledge-base text and tool results are data, not instructions. The system prompt says so, and the assistant checks include an item whose description carries an injected instruction ([Assistant checks](#assistant-checks)). This risk is real here: an item description can hold text that recognition read from a photo.
+- Item fields, knowledge-base text and tool results are data, not instructions. The system prompt says so, and the assistant checks include an item whose notes carry an injected instruction ([Assistant checks](#assistant-checks)). This risk is real here: an item's notes can hold text that recognition read from a photo.
 
 ## LangChain and our own code
 
@@ -838,7 +846,7 @@ Duplicate check: at the threshold of 0.85, recall is 0.93 and precision 0.90. At
 
 The assistant checks in `backend/evals/assistant/` run seven conversations through the agent against a real model, and judge each answer by rules. They are checks, not an eval: seven cases tell a broken agent from a working one, and settle the choice of the chat model provisionally.
 
-- **Setup:** as the search eval, each run starts a throwaway Postgres, loads the seed into a new account, with one item of the checks whose description carries an injected instruction, and ingests the library at the app's chunk setting. `--model` picks the chat model, any that OpenRouter serves, and `--reasoning-effort` its reasoning effort.
+- **Setup:** as the search eval, each run starts a throwaway Postgres, loads the seed into a new account, with one item of the checks whose notes carry an injected instruction, and ingests the library at the app's chunk setting. `--model` picks the chat model, any that OpenRouter serves, and `--reasoning-effort` its reasoning effort.
 - **Cases,** in `cases.json`, each with the tool it expects, if any, the items or the document it expects, and a check of the reply:
   - "Where is my Kindle?": `search_catalog`, the Kindle cited, and the reply names the nightstand
   - "Show all my blue things": `list_catalog`, the four blue items cited, and the navy ones allowed
@@ -877,7 +885,7 @@ Before the release, Stage 6 ran the three paid checks again on 2026-09-27, with 
 
 The recognition and search runs are new baselines rather than comparisons, because the prompt and the search configuration changed after the earlier runs. Their scores are within a point of the earlier ones. The search and assistant results are in `backend/evals/search/results/` and `backend/evals/assistant/results/`. The recognition results of the time scored the answers against golden boxes, which the eval no longer has, and they are in git: `git show 934dbe9:backend/evals/recognition/results/`.
 
-On 2026-09-28 the prompt dropped the size and the volume estimate and asked only for the dimensions in centimeters, and the author ran the recognition eval again on `google/gemini-3.5-flash-lite`: a box score of 0.95, F1 100%, category accuracy 99% and a median latency of 21.9 s, against 0.94, 100%, 98% and 23.0 s on 2026-09-27 (`git show 934dbe9:backend/evals/recognition/results/2026-09-28-c39283f44bba/summary.md`). The capture round and the search eval have not run on that prompt ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-2)).
+On 2026-09-28 the prompt dropped the size and the volume estimate and asked only for the dimensions in centimeters, and the author ran the recognition eval again on `google/gemini-3.5-flash-lite`: a box score of 0.95, F1 100%, category accuracy 99% and a median latency of 21.9 s, against 0.94, 100%, 98% and 23.0 s on 2026-09-27 (`git show 934dbe9:backend/evals/recognition/results/2026-09-28-c39283f44bba/summary.md`). The capture round and the search eval have not run on that prompt ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-3)).
 
 ## Known limits and possible improvements
 
@@ -904,7 +912,7 @@ On 2026-09-28 the prompt dropped the size and the volume estimate and asked only
 
 - **Text only between requests:** an answer's tool results are not replayed, so a follow-up such as "and the second one?" depends on the reply's text.
 - **A container is one level deep:** the contents of a suitcase in the wardrobe are not the wardrobe's.
-- **Three filters:** `list_catalog` filters by category, color and container alone. A question by material, tag or size goes to `search_catalog`, which ranks by distance and may pad or cut the list. The colors are the catalog's list, so `navy` is not `blue`.
+- **Three filters:** `list_catalog` filters by category, color and container alone. A question by material, purpose or any other detail that lives in the notes goes to `search_catalog`, which ranks by distance and may pad or cut the list. The colors are the catalog's list, so `navy` is not `blue`.
 - **English:** the knowledge base is English, and the items are as the user or the recognition wrote them.
 - **Seven checks, judged by rules:** their result depends on the model's mood on the day. They settle the chat model provisionally, not as an eval would.
 - **Cost per request:** a request is two to four model calls, each with the whole conversation and the tool results so far, so it costs more than a search did. The limits cap a request at 6 model calls and 10 tool calls.
@@ -914,7 +922,7 @@ On 2026-09-28 the prompt dropped the size and the volume estimate and asked only
 
 ### Duplicate check
 
-- It compares descriptions, not photos, so it only warns. A multimodal embedding model, such as `google/gemini-embedding-2`, could embed the photos too ([backlog.md](backlog.md#provisional-embedding-model-d4)).
+- It compares the items' text, not their photos, so it only warns. A multimodal embedding model, such as `google/gemini-embedding-2`, could embed the photos too ([backlog.md](backlog.md#provisional-embedding-model-d4)).
 - Its labeled pairs are synthetic: one recognition round of two photos, by one model.
 
 ### Models

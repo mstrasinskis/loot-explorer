@@ -35,8 +35,8 @@ async def check_duplicates(
 ) -> DuplicatesResponse:
     """Find the stored items that unsaved items may duplicate, for a warning.
 
-    The check compares descriptions, not photos, so two identical T-shirts look like duplicates
-    too. A stored item without an embedding yet is missed. The embedding request counts in
+    The check compares the items' text, not their photos, so two identical T-shirts look like
+    duplicates too. A stored item without an embedding yet is missed. The embedding request counts in
     `GET /api/usage` when the provider billed it, a failed one included.
     """
     log: dict[str, object] = request.state.log_fields

@@ -66,16 +66,30 @@ async def save_item(
     open_session: SessionmakerDep,
     embeddings: EmbeddingsDep,
 ) -> Item:
-    """Create or replace an item. The server sets the times.
+    """Create or replace an item with its notes. The server sets the times.
 
-    A replace keeps the creation time.
+    A replace keeps the creation time, and the notes that the request repeats keep their
+    creation times and sources.
     """
+    problems = []
     if item.stored_in == str(id):
         message = "An item cannot hold itself"
+        problems.append(FieldError(field="body.storedIn", code="stored_in_self", message=message))
+    linked = {note.related_item_id for note in item.notes if note.related_item_id is not None}
+    missing = await service.missing_items(session, account.id, linked - {id})
+    for index, note in enumerate(item.notes):
+        field = f"body.notes.{index}.relatedItemId"
+        if note.related_item_id == id:
+            message = "A note cannot link an item to itself"
+            problems.append(FieldError(field=field, code="related_item_self", message=message))
+        elif note.related_item_id in missing:
+            message = "No item has this ID"
+            problems.append(FieldError(field=field, code="unknown_related_item", message=message))
+    if problems:
         raise ApiError(
             "invalid_request",
-            f"body.storedIn: {message}",
-            details=[FieldError(field="body.storedIn", code="stored_in_self", message=message)],
+            "; ".join(f"{problem.field}: {problem.message}" for problem in problems),
+            details=problems,
         )
     stored, created, text = await service.save_item(session, account.id, id, item, embeddings.model)
     # After the response, so that a slow or failed embedding never holds up the save
