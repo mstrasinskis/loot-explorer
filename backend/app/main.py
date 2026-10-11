@@ -30,6 +30,7 @@ from app.llm.tracing import build_tracing
 from app.profile.router import router as profile_router
 from app.recognition.router import router as recognition_router
 from app.responses import AsciiJSONResponse
+from app.review.agent import build_review_model
 from app.review.router import router as review_router
 from app.schemas import Usage
 from app.search.router import router as search_router
@@ -181,9 +182,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 app.state.embeddings = OpenRouterEmbeddings(client, settings)
                 try:
                     app.state.chat_model = build_chat_model(client, settings)
+                    app.state.review_model = build_review_model(client, settings)
                 except ApiError:
-                    # No key. The assistant then answers not_configured, as recognition does.
+                    # No key. The assistant and the review sessions then answer
+                    # not_configured, as recognition does.
                     app.state.chat_model = None
+                    app.state.review_model = None
                 yield
         finally:
             await engine.dispose()

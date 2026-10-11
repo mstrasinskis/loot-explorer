@@ -2,6 +2,7 @@ import type React from 'react';
 import { Link } from 'react-router-dom';
 import ContentSection from '../../components/app/ContentSection';
 import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
 import type { Item } from '../../item/itemTypes';
 import { itemLocationState, routes } from '../../routes';
 import ItemAvatar from '../inventory/ItemAvatar';
@@ -13,13 +14,30 @@ type ReviewGroupCardProps = {
   number: number;
   /** The catalog, for the names and thumbnails of the group's items. */
   itemsById: Map<string, Item>;
+  /** Starts a review session on the group. */
+  onReview: () => void;
+  /** Whether this group's session is starting. */
+  starting: boolean;
+  /** Whether a session is starting anywhere on the page: one starts at a time. */
+  disabled: boolean;
+  /** Why this group's session did not start, for the user, or null. */
+  error: string | null;
 };
 
 /**
- * One proposed group: its title, the purposes its items share, why it may hold excess, and its
- * items as cards that open the item dialog. An item deleted since the analysis is left out.
+ * One proposed group: its title, the purposes its items share, why it may hold excess, its items
+ * as cards that open the item dialog, and the button that starts a review session on it. An item
+ * deleted since the analysis is left out.
  */
-const ReviewGroupCard: React.FC<ReviewGroupCardProps> = ({ group, number, itemsById }) => {
+const ReviewGroupCard: React.FC<ReviewGroupCardProps> = ({
+  group,
+  number,
+  itemsById,
+  onReview,
+  starting,
+  disabled,
+  error,
+}) => {
   const items = group.itemIds.flatMap((id) => itemsById.get(id) ?? []);
   const itemIds = items.map((item) => item.id);
   return (
@@ -73,6 +91,29 @@ const ReviewGroupCard: React.FC<ReviewGroupCardProps> = ({ group, number, itemsB
           </ul>
         )}
       </ContentSection>
+      {items.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            size="sm"
+            onClick={onReview}
+            disabled={disabled}
+            data-test-id="review-group-review-button"
+          >
+            {starting ? 'Starting…' : 'Review'}
+          </Button>
+          {starting && (
+            <p data-test-id="review-group-starting" className="theme-subtle-text text-sm">
+              Reading the group and ranking its items. This takes up to two minutes.
+            </p>
+          )}
+          {error !== null && (
+            <p role="alert" data-test-id="review-group-error" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
+      )}
     </li>
   );
 };

@@ -14,22 +14,14 @@ from typing import Any
 import httpx
 import pytest
 import respx
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
 from app import seed
 from app.config import Settings
+from app.review.agent import MODEL_CALL_TIMEOUT_SECONDS, OPENING
 from app.review.schemas import Purpose, ReviewGroup
 from evals.assistant.run import configuration_hash
 from evals.review import chat, discover
-from evals.review.chat import (
-    MODEL_CALL_TIMEOUT_SECONDS,
-    OPENING,
-    Candidate,
-    NoteToSave,
-    ScriptTurn,
-    TrialToStart,
-    ground,
-)
 from evals.review.collection import (
     AnswerKey,
     Planted,
@@ -97,16 +89,14 @@ FIRST_TURN = {
         },
     ],
     "question": "Do you ever take two bags?",
-    "notes_to_save": [],
-    "trial": None,
 }
-SECOND_TURN = {
-    "reply": "Then a trial of thirty days.",
-    "candidates": [],
-    "question": None,
-    "notes_to_save": [{"text": "I never take two bags.", "item_id": None}],
-    "trial": {"item_id": str(DUFFEL), "days": 30, "substitutes": "the roll-top backpack"},
-}
+# The second turn writes with the tools first, then gives the turn.
+WRITES = (
+    ("save_note", {"text": "I never take two bags."}),
+    ("start_trial", {"item_id": str(DUFFEL), "days": 30, "substitute_ids": [str(BACKPACK)]}),
+)
+SECOND_TURN = {"reply": "Then a trial of thirty days.", "candidates": [], "question": None}
+THIRD_TURN = {"reply": "Good luck.", "candidates": [], "question": None}
 ANSWER = "No, never two bags. Let's try without the duffel."
 
 
@@ -519,27 +509,31 @@ def test_a_review_records_its_turns_and_rewrites_the_summary(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     model, built = install_model(
-        monkeypatch, tool_calls(("ScriptTurn", FIRST_TURN)), tool_calls(("ScriptTurn", SECOND_TURN))
+        monkeypatch,
+        tool_calls(("Turn", FIRST_TURN)),
+        tool_calls(*WRITES),
+        tool_calls(("Turn", SECOND_TURN)),
+        tool_calls(("Turn", THIRD_TURN)),
     )
 
     code = chat.main(
         ["1"],
         settings=make_settings(),
         eval_dir=eval_dir,
-        ask=scripted_answers("", "  ", ANSWER, "/end"),
+        ask=scripted_answers("", "  ", ANSWER, "Thanks", "/end"),
     )
 
     assert code == 0
     assert built == [{"timeout_seconds": MODEL_CALL_TIMEOUT_SECONDS, "reasoning_effort": "low"}]
-    # The first turn opens on the person's opening line, the second replays the first as JSON.
-    first, second = model.calls
+    # The first turn opens on the person's opening line, the later ones replay it as JSON.
+    first, second, third, fourth = model.calls
     assert isinstance(first[0], SystemMessage)
     assert "# The group\n\n**Bags for short trips**\n\n- Purpose: weekend trips\n" in first[0].text
     assert (
         f"- ID {DUFFEL}: Gray weekender duffel (bags; gray, brown; in the Bedroom wardrobe; used a few times a year; bought for $65, upkeep $0 a year)\n"
         in first[0].text
     )
-    assert "Today is 2026-07-15.\n" in first[0].text
+    assert "# Active trials\n\nNone.\n\nToday is 2026-07-15.\n" in first[0].text
     assert (type(first[1]), first[1].text) == (HumanMessage, OPENING)
     assert second[0].text == first[0].text
     assert [type(message) for message in second] == [
@@ -553,42 +547,86 @@ def test_a_review_records_its_turns_and_rewrites_the_summary(
     assert replayed["reply"] == FIRST_TURN["reply"]
     assert [candidate["item_id"] for candidate in replayed["candidates"]] == [str(DUFFEL)]
     assert second[3].text == ANSWER
+    # The tools answer the model, then the next turn's prompt shows what they wrote.
+    assert [type(message) for message in third[4:]] == [AIMessage, ToolMessage, ToolMessage]
+    assert json.loads(third[5].text) == {
+        "saved": {"text": "I never take two bags.", "about": "the person", "relatedItem": None}
+    }
+    assert json.loads(third[6].text) == {
+        "started": {
+            "item": "Gray weekender duffel",
+            "endsOn": "2026-08-14",
+            "substitutes": "Olive roll-top backpack",
+        }
+    }
+    assert (
+        f"\n- I never take two bags.\n\n# Active trials\n\n- ID {DUFFEL}, Gray weekender duffel, "
+        "until 2026-08-14; substitutes: Olive roll-top backpack\n\nToday is 2026-07-15.\n"
+        in fourth[0].text
+    )
+    assert [type(message) for message in fourth[1:]] == [
+        HumanMessage,
+        AIMessage,
+        HumanMessage,
+        AIMessage,
+        HumanMessage,
+    ]
+    assert [note["text"] for note in json.loads(fourth[4].text)["saved_notes"]] == [
+        "I never take two bags."
+    ]
+    assert fourth[5].text == "Thanks"
     document = json.loads((results / "review-1.json").read_text())
     assert (document["group"], document["run"], document["title"]) == (1, 1, "Bags for short trips")
     assert document["item_ids"] == [str(SUITCASE), str(DUFFEL), str(BACKPACK)]
     assert (document["today"], document["ended"], document["error"]) == ("2026-07-15", "end", None)
     assert document["configuration"] == {"chat_model": CHAT_MODEL, "reasoning_effort": "low"}
-    assert [turn["person"] for turn in document["turns"]] == [OPENING, ANSWER]
+    assert [turn["person"] for turn in document["turns"]] == [OPENING, ANSWER, "Thanks"]
     turn = document["turns"][0]["turn"]
     assert turn["candidates"] == [
         {**FIRST_TURN["candidates"][0], "substitute_ids": [str(BACKPACK), str(SUITCASE)]}
     ]
-    # The candidate itself is no substitute, and goes without a record.
-    assert document["turns"][0]["dropped_ids"] == ["bogus", f"{SEED}99"]
-    assert document["turns"][1]["turn"]["trial"] == SECOND_TURN["trial"]
-    assert (document["tokens"], document["cost_usd"]) == (240, pytest.approx(0.0002))
+    assert (turn["saved_notes"], turn["trials"]) == ([], [])
+    # The candidate itself is no substitute, and the check records it like the unknown IDs.
+    assert document["turns"][0]["dropped_ids"] == ["bogus", str(DUFFEL), f"{SEED}99"]
+    second_turn = document["turns"][1]
+    assert second_turn["turn"]["saved_notes"] == [
+        {"text": "I never take two bags.", "item_id": None, "related_item_id": None}
+    ]
+    [trial] = second_turn["turn"]["trials"]
+    assert uuid.UUID(trial["id"])
+    assert {key: value for key, value in trial.items() if key != "id"} == {
+        "item_id": str(DUFFEL),
+        "ends_on": "2026-08-14",
+        "substitutes": "Olive roll-top backpack",
+    }
+    assert second_turn["tool_calls"] == [
+        {"name": name, "arguments": arguments, "status": "ok", "summary": summary}
+        for (name, arguments), summary in zip(WRITES, ["1 note", "1 trial"], strict=True)
+    ]
+    assert [turn["model_calls"] for turn in document["turns"]] == [1, 2, 1]
+    assert (document["tokens"], document["cost_usd"]) == (480, pytest.approx(0.0004))
     transcript = (results / "review-1.md").read_text()
     assert transcript.startswith(
-        "# Review of group 1, Bags for short trips\n\nRun 1. Model `openai/gpt-5.6-luna` at reasoning effort `low`, today 2026-07-15. 2 turns, $0.0002, ended: end.\n\nItems: Navy hard-shell suitcase, Gray weekender duffel, Olive roll-top backpack.\n\n## Transcript\n\n**You:** Start the review\n\n**Agent:**\n\nThe duffel is the first candidate.\n\nCandidates:\n1. Gray weekender duffel: The backpack covers it.\n   Substitutes: Olive roll-top backpack, Navy hard-shell suitcase. Purchase: none.\n   Losses: A flat bag.\n   Benefit: Shelf space.\n\nQuestion: Do you ever take two bags?\nDropped IDs: bogus, "
+        "# Review of group 1, Bags for short trips\n\nRun 1. Model `openai/gpt-5.6-luna` at reasoning effort `low`, today 2026-07-15. 3 turns, $0.0004, ended: end.\n\nItems: Navy hard-shell suitcase, Gray weekender duffel, Olive roll-top backpack.\n\n## Transcript\n\n**You:** Start the review\n\n**Agent:**\n\nThe duffel is the first candidate.\n\nCandidates:\n1. Gray weekender duffel: The backpack covers it.\n   Substitutes: Olive roll-top backpack, Navy hard-shell suitcase. Purchase: none.\n   Losses: A flat bag.\n   Benefit: Shelf space.\n\nQuestion: Do you ever take two bags?\nDropped IDs: bogus, "
     )
     assert (
-        f'\n\n**You:** {ANSWER}\n\n**Agent:**\n\nThen a trial of thirty days.\nWould save: "I never take two bags." (about you)\nWould start a trial: Gray weekender duffel, 30 days; substitutes: the roll-top backpack\n\n## Record\n'
+        f'\n\n**You:** {ANSWER}\n\n**Agent:**\n\nThen a trial of thirty days.\nSaved: "I never take two bags." (about you)\nStarted a trial: Gray weekender duffel, until 2026-08-14; substitutes: Olive roll-top backpack\n\n**You:** Thanks\n\n**Agent:**\n\nGood luck.\n\n## Record\n'
         in transcript
     )
     assert transcript.endswith("- **Rejected candidates:** each with its reason.\n")
     summary = (results / "summary.md").read_text()
-    assert "| 1 | 1 | 2 | end | Gray weekender duffel, 30 days | 1 | $0.0002 |\n" in summary
+    assert "| 1 | 1 | 3 | end | Gray weekender duffel, 30 days | 1 | $0.0004 |\n" in summary
     assert (
         "- At least one review reached a trial with a named substitute: yes (group 1).\n" in summary
     )
-    assert "| Review turns | 2 | 240 | $0.0002 |\n" in summary
+    assert "| Review turns | 4 | 480 | $0.0004 |\n" in summary
     out = capsys.readouterr().out
     assert out.startswith(
         "Group 1: Bags for short trips\nItems: Navy hard-shell suitcase, Gray weekender duffel, Olive roll-top backpack\nToday is 2026-07-15. /end ends the session.\n--- Turn 1, "
     )
     assert "\nQuestion: Do you ever take two bags?\n" in out
     assert out.endswith(
-        f"2 turns, $0.0002. Wrote {results / 'review-1'}.md and {results / 'summary.md'}\n"
+        f"3 turns, $0.0004. Wrote {results / 'review-1'}.md and {results / 'summary.md'}\n"
     )
 
 
@@ -598,7 +636,7 @@ def test_another_review_of_the_same_group_is_another_run(
     eval_dir: Path,
     results: Path,
 ) -> None:
-    install_model(monkeypatch, tool_calls(("ScriptTurn", FIRST_TURN)))
+    install_model(monkeypatch, tool_calls(("Turn", FIRST_TURN)))
     assert (
         chat.main(
             ["1", "--max-turns", "1"],
@@ -608,7 +646,7 @@ def test_another_review_of_the_same_group_is_another_run(
         )
         == 0
     )
-    install_model(monkeypatch, tool_calls(("ScriptTurn", FIRST_TURN)))
+    install_model(monkeypatch, tool_calls(("Turn", FIRST_TURN)))
 
     code = chat.main(
         ["1", "--max-turns", "1", "--today", "2026-01-15"],
@@ -634,7 +672,7 @@ def test_the_review_runs_in_the_named_folder(
     eval_dir: Path,
     results: Path,
 ) -> None:
-    install_model(monkeypatch, tool_calls(("ScriptTurn", FIRST_TURN)))
+    install_model(monkeypatch, tool_calls(("Turn", FIRST_TURN)))
     elsewhere = eval_dir / "elsewhere"
     shutil.copytree(results, elsewhere)
 
@@ -672,9 +710,7 @@ def test_a_failed_turn_ends_the_review_and_is_recorded(
     code: str,
     message: str,
 ) -> None:
-    # The structured output asks the model again when a turn has no tool call, until the call
-    # limit, so the free-text case needs a turn per call.
-    install_model(monkeypatch, turn, turn, turn)
+    install_model(monkeypatch, turn)
 
     exit_code = chat.main(
         ["1"], settings=make_settings(), eval_dir=eval_dir, ask=scripted_answers(ANSWER)
@@ -727,35 +763,3 @@ def test_the_review_needs_a_group_the_discovery_proposed(
         chat.main(["4"], settings=make_settings(), eval_dir=eval_dir, ask=scripted_answers()) == 1
     )
     assert capsys.readouterr().err == "The discovery proposed 3 groups.\n"
-
-
-def test_grounding_keeps_the_group_and_the_catalog_only() -> None:
-    names = {SUITCASE: "Suitcase", DUFFEL: "Duffel", BACKPACK: "Backpack", PARKA: "Parka"}
-    turn = ScriptTurn(
-        reply="Ranked.",
-        candidates=[
-            Candidate(
-                item_id=str(DUFFEL),
-                why="w",
-                substitute_ids=[str(DUFFEL), str(PARKA), "x" * 40],
-                losses="l",
-                benefit="b",
-            ),
-            Candidate(item_id=str(PARKA), why="w", losses="l", benefit="b"),
-        ],
-        notes_to_save=[
-            NoteToSave(text="About me."),
-            NoteToSave(text="About the parka.", item_id=str(PARKA)),
-            NoteToSave(text="About nothing.", item_id=str(uuid.uuid4())),
-        ],
-        trial=TrialToStart(item_id=str(PARKA), days=30, substitutes="the duffel"),
-    )
-
-    grounded = ground(turn, [SUITCASE, DUFFEL, BACKPACK], names)
-
-    assert [candidate.item_id for candidate in grounded.turn.candidates] == [str(DUFFEL)]
-    assert grounded.turn.candidates[0].substitute_ids == [str(PARKA)]
-    assert [note.text for note in grounded.turn.notes_to_save] == ["About me.", "About the parka."]
-    assert grounded.turn.trial is None
-    assert grounded.dropped_ids[:2] == ["x" * 36, str(PARKA)]
-    assert len(grounded.dropped_ids) == 4

@@ -16,6 +16,10 @@ export const MAX_NEED_LENGTH = 461;
 
 const TRIALS_QUERY_KEY = ['review', 'trials'] as const;
 
+/** Read the trials again, after a review session started one. */
+export const invalidateTrials = (queryClient: QueryClient) =>
+  queryClient.invalidateQueries({ queryKey: TRIALS_QUERY_KEY });
+
 const getTrials = async (): Promise<Trial[]> =>
   (await apiRequest<TrialList>('/api/review/trials')).trials;
 

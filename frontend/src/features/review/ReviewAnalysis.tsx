@@ -1,21 +1,29 @@
 import type React from 'react';
 import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import LoadError from '../../components/app/LoadError';
 import { Button } from '../../components/ui/button';
 import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
+import { routes } from '../../routes';
 import { useAnalysis, useRunAnalysis } from './reviewApi';
 import ReviewGroupCard from './ReviewGroupCard';
+import ReviewSessions from './ReviewSessions';
+import { useIsStartingSession, useStartSession } from './sessionsApi';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /**
- * The review page: the latest analysis, groups of items that may hold excess, and the button that
- * runs a new one over the whole catalog.
+ * The review page: the review sessions, the latest analysis, groups of items that may hold excess,
+ * each with the button that starts a session on it, and the button that runs a new analysis over
+ * the whole catalog.
  */
 const ReviewAnalysis: React.FC = () => {
   const analysis = useAnalysis();
   const run = useRunAnalysis();
+  const start = useStartSession();
+  const starting = useIsStartingSession();
+  const navigate = useNavigate();
   const { data: items } = useAllItems();
   const itemsById = useMemo(
     () => new Map<string, Item>((items ?? []).map((item) => [item.id, item])),
@@ -52,6 +60,7 @@ const ReviewAnalysis: React.FC = () => {
           {run.error.message}
         </p>
       )}
+      <ReviewSessions />
       {analysis.isPending ? (
         <p data-test-id="review-analysis-loading" className="theme-subtle-text text-sm">
           Loading…
@@ -84,6 +93,14 @@ const ReviewAnalysis: React.FC = () => {
                   group={group}
                   number={index + 1}
                   itemsById={itemsById}
+                  onReview={() =>
+                    start.mutate(index, {
+                      onSuccess: (session) => navigate(routes.reviewSession(session.id)),
+                    })
+                  }
+                  starting={start.isPending && start.variables === index}
+                  disabled={starting || run.isPending}
+                  error={start.isError && start.variables === index ? start.error.message : null}
                 />
               ))}
             </ul>

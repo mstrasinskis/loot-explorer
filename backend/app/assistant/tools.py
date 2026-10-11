@@ -17,6 +17,7 @@ from sqlalchemy.orm import aliased
 
 from app.catalog.fields import CATEGORIES, COLORS, USAGE_FREQUENCIES
 from app.db import SessionFactory
+from app.dependencies import RecordUsage
 from app.errors import ApiError, ErrorCode
 from app.knowledge.search import KnowledgeResult, search_by_vector
 from app.llm.embeddings import OpenRouterEmbeddings
@@ -69,6 +70,48 @@ class Trace:
     model_calls: int = 0
 
 
+async def run_tool(
+    trace: Trace, name: str, arguments: dict[str, Any], work: Awaitable[tuple[dict[str, Any], str]]
+) -> str:
+    """Run a tool's work, record the call in the trace, and return the result as JSON text, or
+    `{"error": …}` when the work failed. `work` returns the result with a summary such as
+    `3 items`."""
+    started = time.perf_counter()
+    status: Literal["ok", "error"] = "ok"
+    try:
+        result, summary = await work
+    except Exception as error:
+        result, summary, status = {"error": describe_error(error)}, "failed", "error"
+    duration_ms = round((time.perf_counter() - started) * 1000)
+    trace.calls.append(ToolCall(name, arguments, status, duration_ms, summary))
+    return json.dumps(result)
+
+
+async def record_billed(
+    record_usage: RecordUsage, trace: Trace, error_code: ErrorCode | None
+) -> None:
+    """Record each call that the provider billed during a run, after the run, because a record
+    that fails leaves the session unusable. A row gets the request's error code when the request
+    failed, unless its own call failed."""
+    for billed in trace.billed:
+        await record_usage(billed.kind, billed.usage, billed.error_code or error_code)
+
+
+def sum_usage(trace: Trace, model: str) -> Usage | None:
+    """What a run billed in all, under the chat model's name, or None when nothing was billed."""
+    usages = [billed.usage for billed in trace.billed]
+    if not usages:
+        return None
+    return Usage(
+        model=model,
+        prompt_tokens=sum(usage.prompt_tokens for usage in usages),
+        completion_tokens=sum(usage.completion_tokens for usage in usages),
+        total_tokens=sum(usage.total_tokens for usage in usages),
+        # Each usage has six decimals, and adding floats puts noise below them.
+        cost_cents=round(sum(usage.cost_cents for usage in usages), 6),
+    )
+
+
 @dataclass
 class ToolContext:
     """What the tools are bound to: the request's account and trace, and the app's clients."""
@@ -82,18 +125,8 @@ class ToolContext:
     async def run(
         self, name: str, arguments: dict[str, Any], work: Awaitable[tuple[dict[str, Any], str]]
     ) -> str:
-        """Run a tool's work, record the call in the trace, and return the result as JSON text,
-        or `{"error": …}` when the work failed. `work` returns the result with a summary such
-        as `3 items`."""
-        started = time.perf_counter()
-        status: Literal["ok", "error"] = "ok"
-        try:
-            result, summary = await work
-        except Exception as error:
-            result, summary, status = {"error": describe_error(error)}, "failed", "error"
-        duration_ms = round((time.perf_counter() - started) * 1000)
-        self.trace.calls.append(ToolCall(name, arguments, status, duration_ms, summary))
-        return json.dumps(result)
+        """`run_tool()` on the request's trace."""
+        return await run_tool(self.trace, name, arguments, work)
 
     async def embed_query(self, text: str) -> list[float]:
         """Embed a query, one model call, and note what it billed. Raises ApiError."""

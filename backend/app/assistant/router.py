@@ -11,22 +11,15 @@ from app.assistant.schemas import (
     Source,
     ToolCall,
 )
-from app.assistant.tools import ToolContext, Trace
+from app.assistant.tools import ToolContext, Trace, record_billed, sum_usage
 from app.db import SessionmakerDep
-from app.dependencies import (
-    CurrentAccount,
-    RecordUsage,
-    SettingsDep,
-    UsageRecorder,
-    require_client_header,
-)
-from app.errors import ApiError, ErrorCode, error_responses
+from app.dependencies import CurrentAccount, SettingsDep, UsageRecorder, require_client_header
+from app.errors import ApiError, error_responses
 from app.knowledge.store import KnowledgeStoreDep
 from app.llm.chat import ChatModelDep
 from app.llm.embeddings import EmbeddingsDep
 from app.llm.tracing import TracingDep
 from app.responses import AsciiJSONResponse
-from app.schemas import Usage
 
 router = APIRouter()
 
@@ -84,11 +77,11 @@ async def send_messages(
             run_id=uuid.UUID(request.state.request_id),
         )
     except ApiError as error:
-        await _record_billed(record_usage, trace, error.code)
+        await record_billed(record_usage, trace, error.code)
         _log_run(log, trace)
-        error.usage = _sum_usage(trace, settings.chat_model)
+        error.usage = sum_usage(trace, settings.chat_model)
         raise
-    await _record_billed(record_usage, trace, None)
+    await record_billed(record_usage, trace, None)
     _log_run(log, trace)
     log["reply_length"] = len(answer.reply)
     log["asked_question"] = answer.question is not None
@@ -103,35 +96,10 @@ async def send_messages(
             for chunk_id in answer.chunk_ids
         ],
         tool_calls=[ToolCall.model_validate(call, from_attributes=True) for call in trace.calls],
-        usage=_sum_usage(trace, settings.chat_model),
+        usage=sum_usage(trace, settings.chat_model),
     )
-
-
-async def _record_billed(
-    record_usage: RecordUsage, trace: Trace, error_code: ErrorCode | None
-) -> None:
-    """Record each call that the provider billed during the run, after the run, because a record
-    that fails leaves the session unusable. A row gets the request's error code when the request
-    failed, unless its own call failed."""
-    for billed in trace.billed:
-        await record_usage(billed.kind, billed.usage, billed.error_code or error_code)
 
 
 def _log_run(log: dict[str, object], trace: Trace) -> None:
     log["model_call_count"] = trace.model_calls
     log["tool_call_count"] = len(trace.calls)
-
-
-def _sum_usage(trace: Trace, model: str) -> Usage | None:
-    """What the run billed in all, under the chat model's name, or None when nothing was billed."""
-    usages = [billed.usage for billed in trace.billed]
-    if not usages:
-        return None
-    return Usage(
-        model=model,
-        prompt_tokens=sum(usage.prompt_tokens for usage in usages),
-        completion_tokens=sum(usage.completion_tokens for usage in usages),
-        total_tokens=sum(usage.total_tokens for usage in usages),
-        # Each usage has six decimals, and adding floats puts noise below them.
-        cost_cents=round(sum(usage.cost_cents for usage in usages), 6),
-    )

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '../../api/client';
 import type { components } from '../../api/schema.gen';
 import type { Note } from '../../item/note';
@@ -7,6 +7,10 @@ export type Profile = components['schemas']['Profile'];
 type ProfileInput = components['schemas']['ProfileInput'];
 
 const PROFILE_QUERY_KEY = ['profile'] as const;
+
+/** Read the profile again, after a write outside the settings, such as a review session's note. */
+export const invalidateProfile = (queryClient: QueryClient) =>
+  queryClient.invalidateQueries({ queryKey: PROFILE_QUERY_KEY });
 
 /** The notes about the person, as the server stores them. */
 export const useProfile = () =>

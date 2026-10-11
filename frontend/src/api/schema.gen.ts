@@ -276,6 +276,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Review Sessions
+         * @description The account's sessions without their turns, the open ones first, the last updated at
+         *     the top of each part.
+         */
+        get: operations["list_review_sessions"];
+        put?: never;
+        /**
+         * Start Review Session
+         * @description Start a session on a group of the latest analysis, by its index, and run the opening
+         *     turn: the agent ranks the group's items as candidates and asks its first question. The
+         *     session keeps the group as the analysis proposed it, so a later analysis does not change
+         *     it.
+         *
+         *     The agent reads the whole catalog with its notes and the active trials, and writes through
+         *     its tools: a note on an item or about the person, with the source `review`, and a trial,
+         *     once the person agrees. Each model call that the provider billed counts in `GET /api/usage`,
+         *     under `review`, in a failed request too. A failed opening turn leaves no session. Without
+         *     an analysis, 404 `not_found`; with an index past the analysis's groups, 400
+         *     `invalid_request`. Without an OpenRouter key, 503 `not_configured` before any work.
+         */
+        post: operations["start_review_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Review Session
+         * @description The session with its turns, the opening turn first. A session that is not the
+         *     account's gets 404.
+         */
+        get: operations["read_review_session"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/sessions/{session_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Review Session
+         * @description Close the session: it takes no more messages, and stays readable. Closing it again
+         *     changes nothing. A session that is not the account's gets 404.
+         */
+        post: operations["close_review_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/sessions/{session_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Review Message
+         * @description Say something in the session and get the agent's turn on it: its reply, the candidates
+         *     in their new order, its question, and what its tools wrote. The agent reads the session's
+         *     last ten turns and the catalog as it is now.
+         *
+         *     A failed turn leaves the session as it was, and what the tools wrote before the failure
+         *     stays in the catalog. A closed session gets 400 `invalid_request`, and a session that is
+         *     not the account's 404.
+         */
+        post: operations["send_review_message"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/review/trials": {
         parameters: {
             query?: never;
@@ -450,6 +553,47 @@ export interface components {
              * @description The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.
              */
             image: string;
+        };
+        /**
+         * Candidate
+         * @description One item of the group as a candidate for parting, as the agent ranked it.
+         */
+        Candidate: {
+            /**
+             * Benefit
+             * @description What parting with it would give: space, money, upkeep
+             */
+            benefit: string;
+            /**
+             * Itemid
+             * Format: uuid
+             */
+            itemId: string;
+            /**
+             * Losses
+             * @description What living without it would cost the person
+             */
+            losses: string;
+            /**
+             * Missinginformation
+             * @description What the agent would need to know to be sure, or null
+             */
+            missingInformation: string | null;
+            /**
+             * Purchase
+             * @description What a substitute would need bought, or null
+             */
+            purchase: string | null;
+            /**
+             * Substituteids
+             * @description The items the person owns that cover its role: items of the catalog, none in a trial
+             */
+            substituteIds: string[];
+            /**
+             * Why
+             * @description Why it may be excess, for the person
+             */
+            why: string;
         };
         /** ChatMessage */
         ChatMessage: {
@@ -891,6 +1035,215 @@ export interface components {
             why: string;
         };
         /**
+         * ReviewMessage
+         * @description One exchange of a session: what the person said, and the agent's turn on it.
+         */
+        ReviewMessage: {
+            /**
+             * Text
+             * @description The person's message. The first one opens the session.
+             */
+            text: string;
+            turn: components["schemas"]["ReviewTurn"];
+        };
+        /** ReviewMessageInput */
+        ReviewMessageInput: {
+            /**
+             * Text
+             * @description What the person says, at most 4000 characters
+             */
+            text: string;
+        };
+        /**
+         * ReviewSession
+         * @description A session with its turns, the opening turn first.
+         */
+        ReviewSession: {
+            /**
+             * Createdat
+             * @description Unix milliseconds
+             */
+            createdAt: number;
+            /** @description The reviewed group, as the analysis proposed it when the session started */
+            group: components["schemas"]["ReviewGroup"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Messages */
+            messages: components["schemas"]["ReviewMessage"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /**
+             * Updatedat
+             * @description Unix milliseconds, of the last turn or the close
+             */
+            updatedAt: number;
+        };
+        /** ReviewSessionList */
+        ReviewSessionList: {
+            /**
+             * Sessions
+             * @description The open sessions first, the last updated at the top of each part
+             */
+            sessions: components["schemas"]["ReviewSessionSummary"][];
+        };
+        /**
+         * ReviewSessionResult
+         * @description The session that a start returns, with what the opening turn billed.
+         */
+        ReviewSessionResult: {
+            /**
+             * Createdat
+             * @description Unix milliseconds
+             */
+            createdAt: number;
+            /** @description The reviewed group, as the analysis proposed it when the session started */
+            group: components["schemas"]["ReviewGroup"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Messages */
+            messages: components["schemas"]["ReviewMessage"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /**
+             * Updatedat
+             * @description Unix milliseconds, of the last turn or the close
+             */
+            updatedAt: number;
+            /** @description The sum over the opening turn's model calls, under the chat model's name. Null when the provider billed nothing. */
+            usage: components["schemas"]["Usage"] | null;
+        };
+        /** ReviewSessionStart */
+        ReviewSessionStart: {
+            /**
+             * Groupindex
+             * @description The index of the group in the latest analysis's `groups`, from 0
+             */
+            groupIndex: number;
+        };
+        /**
+         * ReviewSessionSummary
+         * @description A session as the list shows it.
+         */
+        ReviewSessionSummary: {
+            /**
+             * Createdat
+             * @description Unix milliseconds
+             */
+            createdAt: number;
+            /** @description The reviewed group, as the analysis proposed it when the session started */
+            group: components["schemas"]["ReviewGroup"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /**
+             * Updatedat
+             * @description Unix milliseconds, of the last turn or the close
+             */
+            updatedAt: number;
+        };
+        /**
+         * ReviewTurn
+         * @description One turn of the agent: its reply with the candidates in order, its question, and what its
+         *     tools wrote.
+         */
+        ReviewTurn: {
+            /**
+             * Candidates
+             * @description The group's items as candidates, the least meaningful loss first. Only items of the group, which the catalog still holds.
+             */
+            candidates: components["schemas"]["Candidate"][];
+            /**
+             * Question
+             * @description One question, when its answer can change the order. Null otherwise.
+             */
+            question: string | null;
+            /**
+             * Reply
+             * @description The answer, in plain text
+             */
+            reply: string;
+            /**
+             * Savednotes
+             * @description The notes the agent saved, in call order
+             */
+            savedNotes: components["schemas"]["SavedNote"][];
+            /**
+             * Trials
+             * @description The trials the agent started, in call order
+             */
+            trials: components["schemas"]["StartedTrial"][];
+        };
+        /**
+         * ReviewTurnResult
+         * @description The turn that a message gets, with what the request billed.
+         */
+        ReviewTurnResult: {
+            /**
+             * Candidates
+             * @description The group's items as candidates, the least meaningful loss first. Only items of the group, which the catalog still holds.
+             */
+            candidates: components["schemas"]["Candidate"][];
+            /**
+             * Question
+             * @description One question, when its answer can change the order. Null otherwise.
+             */
+            question: string | null;
+            /**
+             * Reply
+             * @description The answer, in plain text
+             */
+            reply: string;
+            /**
+             * Savednotes
+             * @description The notes the agent saved, in call order
+             */
+            savedNotes: components["schemas"]["SavedNote"][];
+            /**
+             * Trials
+             * @description The trials the agent started, in call order
+             */
+            trials: components["schemas"]["StartedTrial"][];
+            /** @description The sum over the turn's model calls, under the chat model's name. Null when the provider billed nothing. */
+            usage: components["schemas"]["Usage"] | null;
+        };
+        /**
+         * SavedNote
+         * @description A note that the agent saved during the turn, with the source `review`.
+         */
+        SavedNote: {
+            /**
+             * Itemid
+             * @description The item the note is on, or null for a note about the person
+             */
+            itemId: string | null;
+            /**
+             * Relateditemid
+             * @description The item the note links to, or null
+             */
+            relatedItemId: string | null;
+            /** Text */
+            text: string;
+        };
+        /**
          * Source
          * @description A knowledge-base chunk that the reply draws on.
          */
@@ -915,6 +1268,33 @@ export interface components {
              * @description The document's title
              */
             title: string;
+        };
+        /**
+         * StartedTrial
+         * @description A trial that the agent started during the turn, once the person agreed.
+         */
+        StartedTrial: {
+            /**
+             * Endson
+             * Format: date
+             * @description The last day of the trial, YYYY-MM-DD
+             */
+            endsOn: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Itemid
+             * Format: uuid
+             */
+            itemId: string;
+            /**
+             * Substitutes
+             * @description The names of the substitutes, or empty
+             */
+            substitutes: string;
         };
         /**
          * ToolCall
@@ -2077,6 +2457,334 @@ export interface operations {
                 };
             };
             /** @description invalid_model_output, provider_error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_review_sessions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewSessionList"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_review_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewSessionStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewSessionResult"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description call_limit_exceeded, invalid_model_output, provider_error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_review_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description The session's ID */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewSession"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    close_review_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description The session's ID */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    send_review_message: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description The session's ID */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewMessageInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewTurnResult"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description call_limit_exceeded, invalid_model_output, provider_error */
             502: {
                 headers: {
                     [name: string]: unknown;

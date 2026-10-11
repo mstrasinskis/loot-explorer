@@ -25,8 +25,8 @@ flowchart LR
 
 | Part | What it is | What it holds |
 |------|-----------|---------------|
-| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the active trials of the excess review above it, the items in a dialog over the chat, the capture review, the groups of the excess review and the settings, and no list of the whole catalog. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog only in an in-memory query cache, the conversation only in the chat page's state. |
-| **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the assistant's agent, makes every model call and records what each call billed. It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no session, no conversation, no copy of the catalog. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model and the embeddings client. |
+| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the active trials of the excess review above it, the items in a dialog over the chat, the capture review, the groups and the sessions of the excess review and the settings, and no list of the whole catalog. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog only in an in-memory query cache, the conversation only in the chat page's state. |
+| **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the assistant's agent and the review's, makes every model call and records what each call billed. It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no session, no conversation, no copy of the catalog. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model, the review model and the embeddings client. |
 | **Database** | Postgres with pgvector: the accounts, the items with their thumbnails, the item embeddings, the knowledge chunks and the usage records. Postgres 18 in Docker on the author's machine, Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). Every table has row-level security with no policy: the backend owns the tables and bypasses it, and Supabase's own API roles see no row ([ADR-0013](adr/0013-render-and-supabase.md)). | The source of truth |
 | **Photo store** | `PhotoStore`, one interface with two stores, chosen by `PHOTO_STORE`: files in `PHOTO_DIR` on the author's machine, a private Supabase Storage bucket in the cloud ([ADR-0013](adr/0013-render-and-supabase.md)). | One photo per item, the crop that the review confirmed, or a photo that replaced it. The originals are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
 | **AI providers** | OpenRouter, the only provider, with one model per purpose. Its key lives only in the backend's environment, and the browser never contacts it ([ADR-0002](adr/0002-recognition-on-backend.md)). LangSmith receives the assistant's traces only when `LANGSMITH_API_KEY` is set, which the cloud never does: a trace holds the conversation, each model and tool call and the reply, never a key, a token or an account ID ([ADR-0015](adr/0015-langsmith-tracing.md)). | Nothing of ours. Every call has a deadline, nothing retries, and every billed call writes a usage record. |
@@ -36,26 +36,27 @@ flowchart LR
 | Purpose | Model | Chosen by | Client |
 |---------|-------|-----------|--------|
 | Recognition | `google/gemini-3.5-flash-lite` | the recognition eval of Stage 2 ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)) | a direct `httpx` call with a strict JSON schema |
-| Chat | `openai/gpt-5.6-luna`, provisional | the assistant checks of Stage 5, against two Gemini models, at a tenth of their cost ([D6](backlog.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an OpenRouter SDK client of our own that retries nothing, built once at startup. The assistant's agent runs on it. The excess review's discovery calls the same model directly, as recognition does, with a strict JSON schema. |
+| Chat | `openai/gpt-5.6-luna`, provisional | the assistant checks of Stage 5, against two Gemini models, at a tenth of their cost ([D6](backlog.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an OpenRouter SDK client of our own that retries nothing, built once at startup. The assistant's agent runs on it, and the review sessions' agent on a second one, at the review's reasoning effort. The excess review's discovery calls the same model directly, as recognition does, with a strict JSON schema. |
 | Embeddings | `voyageai/voyage-4-lite`, 1,024 dimensions, provisional | without an evaluation ([D4](backlog.md#provisional-embedding-model-d4)) | `OpenRouterEmbeddings`, our own LangChain `Embeddings` class over `httpx`, because the stock one drops the cost that OpenRouter reports ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)) |
 
 - Each purpose has one model, set in the backend's settings. No request and no screen chooses one ([ADR-0003](adr/0003-single-recognition-model.md)), and nothing lists the models the app accepts: a switch is a new ID in the settings, with an ADR.
-- The three clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for recognition by default, 15 for an embedding request, 30 for a model call of the assistant, whose whole run has 90, and 120 for the review's discovery, which reads the whole catalog. Every billed call, failed ones included, writes a usage record that Settings sums up.
+- The three clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for recognition by default, 15 for an embedding request, 30 for a model call of the assistant, whose whole run has 90, 60 for a model call of a review session, whose whole turn has 120, and 120 for the review's discovery, which reads the whole catalog. Every billed call, failed ones included, writes a usage record that Settings sums up.
 
 ```mermaid
 flowchart LR
     subgraph ops["What calls a model"]
         rec["POST /api/recognize"]
         dup["POST /api/items/duplicates"]
-        save["PUT /api/items/{id}<br/>a background task after the save"]
+        save["PUT /api/items/{id}, a note from the review<br/>a background task after the save"]
         tools["The assistant's tools<br/>search_catalog, search_knowledge_base"]
         chat["The assistant's agent<br/>up to 6 model calls per request"]
         review["POST /api/review/analysis<br/>one call per run"]
+        session["The review session's agent<br/>up to 4 model calls per turn"]
         cmd["Commands: seed, backfill,<br/>knowledge ingest"]
     end
     rec -- "a direct httpx call,<br/>strict JSON schema" --> m1["google/gemini-3.5-flash-lite<br/>recognition"]
     dup & save & tools & cmd -- "OpenRouterEmbeddings,<br/>our own client" --> m2["voyageai/voyage-4-lite<br/>embeddings, 1,024 dimensions"]
-    chat -- "ChatOpenRouter<br/>on our own SDK client" --> m3["openai/gpt-5.6-luna<br/>chat"]
+    chat & session -- "ChatOpenRouter<br/>on our own SDK client" --> m3["openai/gpt-5.6-luna<br/>chat"]
     review -- "a direct httpx call,<br/>strict JSON schema" --> m3
     m1 & m2 & m3 --> openrouter(["OpenRouter<br/>one key, on the backend only"])
     openrouter --> usage[("usage_records<br/>one row per billed call:<br/>kind, model, tokens, cost")]
@@ -73,7 +74,7 @@ flowchart TB
     end
     subgraph server["Backend process"]
         env["Environment, backend/.env locally<br/>OpenRouter key, database password, Supabase secret key,<br/>sign-up password, LangSmith key"]
-        appstate["app.state<br/>engine, HTTP client, photo store,<br/>chat model, embeddings client"]
+        appstate["app.state<br/>engine, HTTP client, photo store,<br/>chat model, review model, embeddings client"]
     end
     subgraph db["Postgres + pgvector: Docker locally, Supabase in the cloud"]
         accounts["accounts<br/>the SHA-256 of each token"]
@@ -82,6 +83,7 @@ flowchart TB
         chunks["knowledge_chunks<br/>shared by all accounts"]
         usage["usage_records<br/>one per billed call"]
         analyses["review_analyses<br/>the latest groups of the excess review, per account"]
+        sessions["review_sessions<br/>the review's chats, one group each"]
         trials["trials<br/>the items the person lives without, for a while"]
     end
     subgraph photos["Photo store: PHOTO_DIR locally, a Supabase bucket in the cloud"]
@@ -116,11 +118,12 @@ Eight tables hold the app's data. A ninth, `alembic_version`, is Alembic's own, 
 | `notes` | One row per note: one statement in free text of up to 500 characters, with its source, `recognition`, `user` or `review`, its position in its list and when it was first saved. A note with an item is about that item: what it is, what it is made of, its features, its purposes, what the person said about it. A note without an item is about the person. A note with a related item is a link to that item, and its text says which. Both foreign keys to `items` include the account, so a note never points into another account ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)). | `PUT /api/items/{id}`, which replaces the item's notes with the request's list: a note whose text and related item the request repeats keeps its row, with its source and its time, and the others are deleted or written anew. `PUT /api/profile`, which replaces the notes about the person the same way. The seed, through the same function. An item's deletion takes its notes and the links to it. | The item API, the profile API, the embedding text, and the assistant's `search_catalog` |
 | `item_embeddings` | At most one row per item: the 1,024-dimension vector, and what it was made from: the model, the template version and the SHA-256 of the embedded text. Its foreign key includes the account, so an entry never points into another account. | The save's background task, the backfill and the seed, each after comparing the text hashes under a row lock. A save deletes the entry when it is stale, and an item's deletion takes its entry with it. | `search_catalog`, which ranks by cosine distance, and the duplicate check, which compares by cosine similarity |
 | `knowledge_chunks` | The knowledge base, shared by every account: one row per chunk of the library, with its text, its vector, its `tsvector` for the full-text side, and where it comes from: the document's path, its title, its section path and the chunker's version. The layout is the one that langchain-postgres's `PGVectorStore` reads and writes. | Only `python -m app.knowledge.ingest`, run by hand locally and by each cloud deploy. It adds the chunks that the table lacks, and deletes the ones that no document produces any more. | The assistant's `search_knowledge_base`, through the store's hybrid search |
-| `usage_records` | One row per request that the provider billed, failed ones included: its kind, `recognition`, `embedding`, `chat` or `review`, the model, the tokens, the cost in cents, and the error code of a failed request | Recognition, the duplicate check, the embedding after a save, the assistant, one row per model call and per embedding of its tools, the review's discovery, and the backfill and the seed. The ingest writes none, because the library belongs to no account. Only an account's deletion deletes them. | `GET /api/usage`, whose totals Settings shows |
+| `usage_records` | One row per request that the provider billed, failed ones included: its kind, `recognition`, `embedding`, `chat` or `review`, the model, the tokens, the cost in cents, and the error code of a failed request | Recognition, the duplicate check, the embedding after a save, the assistant, one row per model call and per embedding of its tools, the review's discovery and each model call of a session's turn, and the backfill and the seed. The ingest writes none, because the library belongs to no account. Only an account's deletion deletes them. | `GET /api/usage`, whose totals Settings shows |
 | `review_analyses` | One row per account: the groups that the excess review's discovery proposed last, as the API returns them, with the time of the run and the model | `POST /api/review/analysis`, which replaces the row. Only an account's deletion deletes it. | `GET /api/review/analysis`, which the review page shows |
-| `trials` | One row per trial: the item the person lives without, when it started, its last day, the substitutes in the person's words, and, once it has ended, the outcome, `keep` or `part`, and the end time. An item has at most one active trial, which a partial unique index enforces. | A review session, which starts one ([the proposal's step 6](excess-review-proposal.md#work-order)). `POST /api/review/trials/{id}/extend` moves the last day, `…/end` ends it, and `…/needed` writes a note on the item instead. An item's deletion takes its trials. | `GET /api/review/trials`, the active ones, which the home page shows, and the discovery, which treats their items as absent |
+| `review_sessions` | One row per session: the group as the analysis proposed it when the session started, its status, `open` or `closed`, and its messages, each the person's text and the agent's turn, as the API returns them | `POST /api/review/sessions`, which creates it with its opening turn, `…/messages`, which appends an exchange, and `…/close`. Only an account's deletion deletes it. | `GET /api/review/sessions` and `…/{id}`, which the review page and the session page show, and the next turn, which replays the last ten exchanges |
+| `trials` | One row per trial: the item the person lives without, when it started, its last day, the substitutes in the person's words, and, once it has ended, the outcome, `keep` or `part`, and the end time. An item has at most one active trial, which a partial unique index enforces. | The `start_trial` tool of a review session, which the trial names in `session_id`. `POST /api/review/trials/{id}/extend` moves the last day, `…/end` ends it, and `…/needed` writes a note on the item instead. An item's deletion takes its trials, and a session's deletion leaves its trials without a session. | `GET /api/review/trials`, the active ones, which the home page shows, and the discovery, which treats their items as absent |
 
-`items`, `notes`, `item_embeddings`, `usage_records`, `review_analyses` and `trials` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all six, and the backend then deletes its photos ([Account deletion](#account-deletion)).
+`items`, `notes`, `item_embeddings`, `usage_records`, `review_analyses`, `review_sessions` and `trials` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all seven, and the backend then deletes its photos ([Account deletion](#account-deletion)).
 
 ```mermaid
 erDiagram
@@ -128,7 +131,9 @@ erDiagram
     accounts ||--o{ notes : owns
     accounts ||--o{ usage_records : "is billed for"
     accounts ||--o| review_analyses : "has the latest analysis of"
+    accounts ||--o{ review_sessions : owns
     accounts ||--o{ trials : owns
+    review_sessions ||--o{ trials : starts
     items ||--o{ trials : "is lived without in"
     items ||--o{ notes : "is described by"
     items ||--o{ notes : "is linked by related_item_id"
@@ -205,10 +210,20 @@ erDiagram
         text model
         jsonb groups "the proposed groups, as the API returns them"
     }
+    review_sessions {
+        uuid id PK
+        uuid account_id "FK to accounts, cascade"
+        timestamptz created_at
+        timestamptz updated_at
+        text status "open or closed"
+        jsonb group "the group, as the analysis proposed it"
+        jsonb messages "the exchanges, as the API returns them"
+    }
     trials {
         uuid id PK
         uuid account_id "FK to accounts, cascade"
         uuid item_id "FK to items with the account, cascade"
+        uuid session_id "FK to review_sessions, set null"
         timestamptz started_at
         date ends_on "the last day"
         text substitutes "in the person's words, or empty"
@@ -261,9 +276,9 @@ flowchart TB
 | `catalog/` | the item API, the item rules, the thumbnails and `PhotoStore` with its two stores |
 | `search/` | the text an item is embedded from, the embedding entries and their freshness, the catalog search, the duplicate check and the backfill command |
 | `knowledge/` | the knowledge base: chunking, the `PGVectorStore` over `knowledge_chunks`, the ingest command and the hybrid search |
-| `assistant/` | the LangChain agent: its four tools, its system prompt, the call limits, the grounding check and `POST /api/assistant/messages` |
+| `assistant/` | the LangChain agent: its four tools, its system prompt, the call limits, the grounding check and `POST /api/assistant/messages`, and what the review's agent shares with it: the trace, the tool runner and the usage middleware |
 | `profile/` | the notes about the person, `GET` and `PUT /api/profile`, over the notes module of `catalog/` |
-| `review/` | the excess review, so far the catalog as its prompts read it, the discovery prompt and the session rules, the discovery call, which the synthetic reviews run too, the analysis, `POST` and `GET /api/review/analysis`, the latest groups per account, and the trials, `GET /api/review/trials` and the actions `needed`, `extend` and `end` on one |
+| `review/` | the excess review: the catalog as its prompts read it, the discovery prompt and the session rules, the discovery call, which the synthetic reviews run too, the analysis, `POST` and `GET /api/review/analysis`, the latest groups per account, the sessions, a second LangChain agent on one group with two tools that write, `save_note` and `start_trial`, under `/api/review/sessions`, and the trials, `GET /api/review/trials` and the actions `needed`, `extend` and `end` on one |
 | `usage/` | one record per billed model call, and the totals of `GET /api/usage` |
 | `llm/` | what every OpenRouter call shares, the chat model, our own embeddings client and the LangSmith tracing |
 | `evals/` | the recognition eval, the search eval, the assistant checks and the synthetic reviews, with their committed results |
@@ -278,7 +293,8 @@ flowchart TB
         item["/item/:id — the item dialog,<br/>a child route over the chat"]
         capture["/capture — photo, recognition, review"]
         settings["/settings"]
-        review["/review — the groups of the excess review"]
+        review["/review — the sessions and the groups<br/>of the excess review"]
+        session["/review/sessions/:id — a review session"]
     end
     subgraph features["src/features/*"]
         account["account/<br/>start screen, token, sign-up password"]
@@ -286,7 +302,7 @@ flowchart TB
         captureF["capture/<br/>CaptureButton, CapturePreview"]
         inventory["inventory/<br/>ItemDialog, ItemDetail, ItemEditDialog"]
         settingsF["settings/<br/>account, the notes about you,<br/>AI statistics"]
-        reviewF["review/<br/>ReviewAnalysis, ReviewGroupCard,<br/>TrialCards, TrialCard"]
+        reviewF["review/<br/>ReviewAnalysis, ReviewGroupCard, ReviewSessions,<br/>ReviewSession, ReviewTurnCard, TrialCards, TrialCard"]
     end
     subgraph data["Data layer"]
         queries["item/itemQueries.ts<br/>TanStack Query hooks, in-memory cache"]
@@ -301,7 +317,7 @@ flowchart TB
     item --> inventory
     capture --> captureF
     settings --> settingsF
-    review --> reviewF
+    review & session --> reviewF
     assistantF & captureF & inventory & settingsF & reviewF --> queries --> store --> client
     account --> client
     client --> zustand
@@ -318,7 +334,7 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `GET` | `/api/health` | the health check, with no header and no token |
 | `POST` | `/api/accounts` | creates an account and returns its token once. With `SIGNUP_PASSWORD` set, the body must carry that password. |
 | `GET` | `/api/accounts/me` | checks a token, and returns the account's creation time and item count |
-| `DELETE` | `/api/accounts/me` | deletes the account, its items, their embeddings, its usage records, its review analysis, its trials and its photos |
+| `DELETE` | `/api/accounts/me` | deletes the account, its items, their embeddings, its usage records, its review analysis, its sessions, its trials and its photos |
 | `GET` | `/api/items` | the account's items, each with its thumbnail |
 | `GET`, `PUT`, `DELETE` | `/api/items/{id}` | one item: read, upsert with validation, delete with its photo |
 | `GET`, `PUT` | `/api/items/{id}/photo` | the item's photo: read it, or replace it and its thumbnail |
@@ -326,6 +342,9 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `POST` | `/api/items/duplicates` | which stored items the pending ones may be, by embedding similarity |
 | `POST` | `/api/assistant/messages` | one turn of the assistant over the conversation so far |
 | `POST`, `GET` | `/api/review/analysis` | the groups of the excess review: run the discovery over the catalog and keep its result, or read the latest one |
+| `POST`, `GET` | `/api/review/sessions` | the sessions of the excess review: start one on a group of the latest analysis, with its opening turn, or list them |
+| `GET` | `/api/review/sessions/{id}` | one session with its messages |
+| `POST` | `/api/review/sessions/{id}/messages`, `…/close` | one turn of the session's agent on the person's message, or the close |
 | `GET` | `/api/review/trials` | the active trials, each with its item's name and thumbnail |
 | `POST` | `/api/review/trials/{id}/needed`, `…/extend`, `…/end` | the actions on a trial: note what the item was needed for, move its last day, or end it with keep or part |
 | `GET`, `PUT` | `/api/profile` | the notes about the person: read them, or replace the list, keeping the notes it repeats with their times and sources |
@@ -469,7 +488,7 @@ sequenceDiagram
 ### Account deletion
 
 1. Settings asks for a confirmation that names the item count, then sends `DELETE /api/accounts/me`.
-2. The backend deletes the account's row. The foreign keys delete its items with their notes, their embedding entries, its usage records, its review analysis and its trials with it, and the transaction commits.
+2. The backend deletes the account's row. The foreign keys delete its items with their notes, their embedding entries, its usage records, its review analysis, its sessions and its trials with it, and the transaction commits.
 3. After the commit, the backend deletes the account's photos, as it deletes an item's photo after the item's commit. The directory store removes the account's directory. The Supabase store lists the account's folder in the bucket and deletes what it finds, page by page. A failed deletion leaves orphaned photos and an error without the path, never an account whose token still works.
 4. The app clears the token and its cache, as signing out does, and shows the start screen. The next request with the old token gets 401, because every request looks the token's hash up: there is no grace period and no way back.
 
@@ -816,11 +835,15 @@ Each error appears in the chat, with a retry button. The page's own deadline, 10
 | The discovery takes more than 120 seconds | 504 `provider_timeout` | "The review took too long. Try again." |
 | OpenRouter fails, or no key is configured | 502 `provider_error`, 503 `not_configured` | "The review is unavailable right now. Try again later." |
 | The account has run no analysis | 404 `not_found` on `GET` | "No review yet." |
+| A session is started without an analysis, or on a group index the analysis lacks | 404 `not_found`, 400 `invalid_request` with `unknown_group` | "Find excess first: a review starts from a group of the analysis.", "The analysis has changed since this page loaded. Reload the page." |
+| A session's turn reaches its limits, 4 model calls or 6 tool calls, or the model gives no turn | 502 `call_limit_exceeded`, 502 `invalid_model_output` | "The review could not work out its turn. Try again." |
+| A session's turn takes more than 120 seconds | 504 `provider_timeout` | "The review took too long. Try again." |
+| A message goes to a closed session | 400 `invalid_request` with `session_closed` | "This review is closed. Reload the page." |
 | A trial's action names a trial that is not the account's or has ended | 404 `not_found` | "This trial has ended already.", and the card goes once the list is read again |
 | "Needed it" on an item with its 30 notes | 400 `invalid_request`, `too_many_notes` | "The item has its 30 notes already. Delete one to add this." |
 | An extension's day is not after today, by the UTC date, or more than a year ahead | 400 `invalid_request` | "Pick a day after today, at most a year ahead." The date input allows only such days by the local date, so this is the gap around midnight |
 
-The review page shows the error under its button, and the last analysis stays. A trial card shows the error of its action under its buttons, and the trials are read again after every action, so a trial that ended on another device goes. The page's own deadline, 130 seconds, is longer than the backend's, so the backend's 504 arrives first. A call that the provider billed is recorded even when the request fails.
+The review page shows the error under its button, and the last analysis stays, and a group's card shows the error of a start under its button. The session page shows a failed turn's error under the person's message, with a retry; the session stays as it was, and a note or a trial that the turn's tools wrote before the failure stays too, as the tools told the model. A trial card shows the error of its action under its buttons, and the trials are read again after every action, so a trial that ended on another device goes. The page's own deadline, 130 seconds, is longer than the backend's, so the backend's 504 arrives first. A call that the provider billed is recorded even when the request fails.
 
 ### Commands
 
@@ -931,11 +954,11 @@ On 2026-09-30, after the scope was added, `openai/gpt-5.6-luna` passed all seven
 The synthetic reviews in `backend/evals/review/` are the gate of the excess review ([excess-review-proposal.md](excess-review-proposal.md#the-synthetic-collection-and-the-gate)): the brief's assisted reviews, run on the seed catalog before the journey is built in the app. The last ten seed items were planted for them, four groups of excess and three traps, and the owner's notes in `backend/seed/profile.json` hold the answers to a review's questions. The answer key in [backend/seed/README.md](../backend/seed/README.md#the-answer-key) was written before the first model run, and `answer_key.json` holds it by ID.
 
 - **Discovery:** `evals.review.discover` makes one call to the chat model with the discovery prompt of `app/review/prompts.py`, its strict output schema and the whole seed: every item as one line with its notes, the notes about the person, and the date, which `--today` sets so that a season can be chosen. The proposals go through the mapping of the app's discovery, `parse_groups()`, which turns the answer's item numbers into IDs and drops a group of fewer than two items or with a blank text. The run then compares them with the key: a planted group is found in full when one proposed group holds all its items, in part when one holds at least two of them, and a trap is noted at every proposed group that holds one of its items.
-- **Reviews:** `evals.review.chat` reviews one proposed group as a chat in the terminal. The model leads under the session rules of the same module, which the app's sessions will use, with the group, its items and their costs, the rest of the catalog, the owner's notes and the date, and the author answers as the owner. Each turn is structured: the candidates ranked with their why, substitutes, losses, benefit and missing information, one question, the notes the agent would save and the trial it would start. The agent has no tools here, the fields stand in for them, and the sessions of the app get the tools. A candidate or a trial outside the group, a substitute outside the catalog and a note on an unknown item are dropped from the turn and recorded.
+- **Reviews:** `evals.review.chat` reviews one proposed group as a chat in the terminal, over the app's session agent, `run_turn()` of `app/review/agent.py`. The model leads under the session rules, with the group, its items and their costs, the rest of the catalog, the owner's notes, the active trials and the date, and the author answers as the owner. The agent's tools write the collection in memory, so a note or a trial shows in the next turn's prompt and is gone with the run. Each turn is structured: the candidates ranked with their why, substitutes, losses, benefit and missing information, one question, the notes the agent saved and the trials it started. A candidate outside the group, and a substitute outside the catalog, in a trial or the candidate itself, are dropped from the turn and recorded.
 - **Record:** each review file ends with the brief's capture points to fill in by hand, and every rejected candidate with its reason.
 - **Stopping rule:** `summary.md` holds the lines of the rule that the files decide, whether at least three planted groups were proposed, whether a review reached a trial with a named substitute, and whether fewer than two planted groups were found, which means stop. The rest, the shared purpose of each proposed group, the traps, the circular substitutions and the revise conditions, is listed for the author to judge.
 - **Output:** `results/<date>-<hash>/`, where the hash is that of the chat model, its reasoning effort, the group cap, the discovery prompt with its schema, the session rules, the inputs and the date: `discovery.json` and `discovery.md`, `review-<n>.json` and `review-<n>.md` per review, a second review of a group as `review-<n>-2`, and `summary.md`, written again after every review.
-- **Tests:** `tests/test_eval_review.py` tests the two commands offline, against a mocked OpenRouter and the scripted model, and `tests/test_review_discovery.py` the prompts, the rendering and the discovery call.
+- **Tests:** `tests/test_eval_review.py` tests the two commands offline, against a mocked OpenRouter and the scripted model, `tests/test_review_discovery.py` the prompts, the rendering and the discovery call, and `tests/test_review_sessions.py` the session agent, its tools and its routes.
 
 The runs are the author's, and none is recorded yet. The gate's outcome waits for them.
 

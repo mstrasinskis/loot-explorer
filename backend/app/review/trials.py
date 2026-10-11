@@ -51,8 +51,10 @@ async def start_trial(
     days: int,
     substitutes: str,
     now: datetime,
+    session_id: uuid.UUID | None = None,
 ) -> Trial:
-    """Start a trial of `days` days without the item, from today. The caller commits.
+    """Start a trial of `days` days without the item, from today, in the review session
+    `session_id` if one started it. The caller commits.
 
     Raises TrialProblem when `days` is not 1 to MAX_TRIAL_DAYS, the item is not the account's,
     or the item is in a trial already.
@@ -71,6 +73,7 @@ async def start_trial(
         id=uuid.uuid4(),
         account_id=account_id,
         item_id=item_id,
+        session_id=session_id,
         started_at=now,
         ends_on=now.date() + timedelta(days=days),
         substitutes=substitutes,

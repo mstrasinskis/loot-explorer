@@ -6,8 +6,8 @@ Instructions for coding agents working in this repository. Agent instructions li
 
 Loot Explorer is a personal inventory. The user photographs their belongings, AI recognizes them, the user reviews and saves them, and the app tracks ownership cost and usage. It is a non-commercial project, built primarily for its author.
 
-- The app is a React SPA in `frontend/` over a FastAPI app in `backend/`: token accounts, an item API with photos, `POST /api/recognize`, the duplicate check `POST /api/items/duplicates`, the assistant chat `POST /api/assistant/messages`, the excess review's analysis `POST /api/review/analysis` and its trials under `/api/review/trials`, the usage statistics and a health check. The catalog lives on the server, in Postgres and a photo store, and the browser keeps only the token and the settings.
-- The assistant, the app's home page, is a LangChain agent with four read-only tools over the catalog and the knowledge base, a library of advice in `backend/knowledge/`. Neither the catalog search nor the knowledge base has an endpoint of its own, and no page lists the whole catalog.
+- The app is a React SPA in `frontend/` over a FastAPI app in `backend/`: token accounts, an item API with photos, `POST /api/recognize`, the duplicate check `POST /api/items/duplicates`, the assistant chat `POST /api/assistant/messages`, the excess review's analysis `POST /api/review/analysis`, its sessions under `/api/review/sessions` and its trials under `/api/review/trials`, the usage statistics and a health check. The catalog lives on the server, in Postgres and a photo store, and the browser keeps only the token and the settings.
+- The assistant, the app's home page, is a LangChain agent with four read-only tools over the catalog and the knowledge base, a library of advice in `backend/knowledge/`. Neither the catalog search nor the knowledge base has an endpoint of its own, and no page lists the whole catalog. The excess review's session is a second LangChain agent, on one group of the review's analysis, with two tools that write: a note, and a trial of living without an item.
 - The app runs on the author's machine and in the cloud, on Render and Supabase, from `render.yaml`. Going live is the author's step, after the gates in [docs/backlog.md](docs/backlog.md#gates).
 - Every stage of the roadmap was done by 2026-09-28, and no stage is planned: [docs/backlog.md](docs/backlog.md) holds the open work. The root [README.md](README.md) is the reviewer's entry point, [docs/architecture.md](docs/architecture.md) the full description, [docs/demo.md](docs/demo.md) the demo script and [docs/deployment.md](docs/deployment.md) the runbook.
 
@@ -42,7 +42,7 @@ Each application can be installed, run and tested from a copy of its own directo
 - The photos go through `PhotoStore`: files in `PHOTO_DIR` on the author's machine and in the tests, a private Supabase Storage bucket in the cloud, as `PHOTO_STORE` chooses. In the cloud, the database is Supabase's Postgres, reached through its session pooler as plain Postgres ([ADR-0013](docs/adr/0013-render-and-supabase.md)).
 - There is one recognition model, set by `RECOGNITION_MODEL`. Neither the API nor the UI offers model selection ([ADR-0003](docs/adr/0003-single-recognition-model.md)).
 - The API contract is `backend/openapi.json`. Frontend API types are generated from it.
-- LangSmith traces the assistant's runs when `LANGSMITH_API_KEY` is set, through `backend/app/llm/tracing.py`. It is the only tracing, nothing enables it in the cloud, and the key follows the rules of the OpenRouter key ([ADR-0015](docs/adr/0015-langsmith-tracing.md)).
+- LangSmith traces the assistant's runs and the review sessions' turns when `LANGSMITH_API_KEY` is set, through `backend/app/llm/tracing.py`. It is the only tracing, nothing enables it in the cloud, and the key follows the rules of the OpenRouter key ([ADR-0015](docs/adr/0015-langsmith-tracing.md)).
 - Adding any new external service requires an ADR.
 
 ## Secrets
@@ -52,7 +52,7 @@ Each application can be installed, run and tested from a copy of its own directo
 - The database password (`POSTGRES_PASSWORD`) follows the same rules as the OpenRouter key. `DATABASE_URL` never holds a password.
 - The Supabase secret key (`SUPABASE_SECRET_KEY`) follows the same rules as the OpenRouter key. It reaches the photo bucket past its policies.
 - The sign-up password (`SIGNUP_PASSWORD`) follows the same rules as the OpenRouter key. It travels only in the body of `POST /api/accounts`. The scan below cannot find it, because it has no format of its own.
-- The LangSmith key (`LANGSMITH_API_KEY`) follows the same rules as the OpenRouter key. With it, the assistant's runs go to LangSmith ([ADR-0015](docs/adr/0015-langsmith-tracing.md)).
+- The LangSmith key (`LANGSMITH_API_KEY`) follows the same rules as the OpenRouter key. With it, the assistant's runs and the review sessions' turns go to LangSmith ([ADR-0015](docs/adr/0015-langsmith-tracing.md)).
 - Commit only `.env.example` files, with empty values. `VITE_*` variables are bundled into the public frontend, so they must never hold secrets.
 - Before every commit, stage the changes and run this scan. It must print nothing.
 

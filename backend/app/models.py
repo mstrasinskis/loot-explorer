@@ -169,13 +169,36 @@ class ReviewAnalysis(Base):
     groups: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
 
 
+class ReviewSession(Base):
+    """A review session of the excess review: the snapshot of the group it reviews, and its
+    turns, the person's text and the agent's turn, as the API returns them. One row per session.
+    The notes and the trials that the agent writes go to their own tables."""
+
+    __tablename__ = "review_sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # When the last turn was stored, or the session closed
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # `open` or `closed`
+    status: Mapped[str]
+    # The group as app/review/schemas.py's ReviewGroup renders it to JSON
+    group: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # The turns as ReviewMessage renders them to JSON, in their order
+    messages: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+
+
 class Trial(Base):
     """A trial of living without an item: the person sets the item aside until a day, with the
     substitutes they named, and ends the trial with an outcome. The item stays either way.
 
     The foreign key to `items` includes the account, so a trial never points into another
     account, and an item's deletion takes its trials. An item has at most one active trial, one
-    without `ended_at`, which the partial unique index enforces.
+    without `ended_at`, which the partial unique index enforces. A trial that a review session
+    started names the session, until the session is deleted.
     """
 
     __tablename__ = "trials"
@@ -195,6 +218,9 @@ class Trial(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
     item_id: Mapped[uuid.UUID]
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("review_sessions.id", ondelete="SET NULL")
+    )
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # The last day of the trial
     ends_on: Mapped[date]

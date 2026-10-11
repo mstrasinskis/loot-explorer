@@ -1,14 +1,17 @@
 """The routes of the excess review: the analysis, which runs the discovery over the account's
-catalog and keeps its latest result, and the trials, living without an item for a while."""
+catalog and keeps its latest result, the sessions, in which the agent reviews one group with the
+person, and the trials, living without an item for a while."""
 
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Path, Request
+from langchain_core.language_models import BaseChatModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
+from app.assistant.tools import Trace, record_billed, sum_usage
 from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.catalog.notes import NotesFull
 from app.catalog.schemas import thumbnail_data_url
@@ -16,25 +19,45 @@ from app.db import SessionDep, SessionmakerDep
 from app.dependencies import (
     CurrentAccount,
     HttpClientDep,
+    RecordUsage,
     SettingsDep,
     UsageRecorder,
     require_client_header,
 )
 from app.errors import ApiError, FieldError, error_responses, invalid_request
-from app.llm.embeddings import EmbeddingsDep
+from app.llm.embeddings import EmbeddingsDep, OpenRouterEmbeddings
 from app.llm.openrouter import api_key
+from app.llm.tracing import Tracing, TracingDep
 from app.responses import AsciiJSONResponse
+from app.review.agent import OPENING, ReviewModelDep
 from app.review.analyses import analysis_response, read_analysis, read_catalog, save_analysis
 from app.review.discovery import discover
 from app.review.schemas import (
     ReviewAnalysis,
     ReviewAnalysisResult,
     ReviewGroup,
+    ReviewMessageInput,
+    ReviewSession,
+    ReviewSessionList,
+    ReviewSessionResult,
+    ReviewSessionStart,
+    ReviewTurn,
+    ReviewTurnResult,
     Trial,
     TrialEnd,
     TrialExtension,
     TrialList,
     TrialNeed,
+)
+from app.review.sessions import (
+    append_turn,
+    close_session,
+    create_session,
+    find_session,
+    list_sessions,
+    run_session_turn,
+    session_response,
+    summary_response,
 )
 from app.review.trials import (
     active_trials,
@@ -53,7 +76,17 @@ router = APIRouter()
 # A discovery needs at least this many items: a group has two.
 MIN_ITEMS = 2
 
+SessionId = Annotated[uuid.UUID, Path(description="The session's ID")]
 TrialId = Annotated[uuid.UUID, Path(description="The trial's ID")]
+
+# The errors of a turn's run, and of the model that is not there without a key
+TURN_ERRORS = (
+    "call_limit_exceeded",
+    "invalid_model_output",
+    "provider_error",
+    "provider_timeout",
+    "not_configured",
+)
 
 
 @router.post(
@@ -129,6 +162,245 @@ async def read_latest_analysis(account: CurrentAccount, session: SessionDep) -> 
     if stored is None:
         raise ApiError("not_found", "The account has no analysis yet.")
     return analysis_response(stored)
+
+
+async def _session(
+    session: AsyncSession, account_id: uuid.UUID, session_id: uuid.UUID
+) -> models.ReviewSession:
+    stored = await find_session(session, account_id, session_id)
+    if stored is None:
+        raise ApiError("not_found", "No session has this ID.")
+    return stored
+
+
+async def _turn(
+    request: Request,
+    stored: models.ReviewSession,
+    text: str,
+    *,
+    session: AsyncSession,
+    settings: SettingsDep,
+    model: BaseChatModel,
+    open_session: SessionmakerDep,
+    embeddings: OpenRouterEmbeddings,
+    tracing: Tracing | None,
+    record_usage: RecordUsage,
+    background_tasks: BackgroundTasks,
+) -> tuple[ReviewTurn, Usage | None]:
+    """Run a turn on the session, record what it billed, log it, store it, and schedule the
+    embedding of the items that got a note. Raises ApiError as the run does, with what the
+    failed run billed on the error."""
+    log: dict[str, object] = request.state.log_fields
+    log["model"] = settings.chat_model
+    # The turns before this one
+    log["turn_count"] = len(stored.messages)
+    trace = Trace()
+    now = datetime.now(UTC)
+    try:
+        outcome = await run_session_turn(
+            session,
+            stored,
+            text,
+            model=model,
+            settings=settings,
+            open_session=open_session,
+            embedding_model=embeddings.model,
+            trace=trace,
+            # The trace's ID is the request's, the one in X-Request-ID and the request log.
+            tracer=None if tracing is None else tracing.tracer(),
+            run_id=uuid.UUID(request.state.request_id),
+            now=now,
+        )
+    except ApiError as error:
+        await record_billed(record_usage, trace, error.code)
+        _log_turn(log, trace)
+        error.usage = sum_usage(trace, settings.chat_model)
+        raise
+    await record_billed(record_usage, trace, None)
+    _log_turn(log, trace)
+    turn = outcome.turn
+    log["reply_length"] = len(turn.reply)
+    log["asked_question"] = turn.question is not None
+    log["candidate_count"] = len(turn.candidates)
+    log["dropped_ids"] = outcome.dropped_ids
+    log["saved_note_count"] = len(turn.saved_notes)
+    log["started_trial_count"] = len(turn.trials)
+    append_turn(stored, text, turn, now)
+    await session.commit()
+    # After the response, so that a slow or failed embedding never holds up the turn
+    for item_id, item_text in outcome.to_embed.items():
+        background_tasks.add_task(
+            embed_item, embeddings, open_session, stored.account_id, item_id, item_text
+        )
+    return turn, sum_usage(trace, settings.chat_model)
+
+
+def _log_turn(log: dict[str, object], trace: Trace) -> None:
+    log["model_call_count"] = trace.model_calls
+    log["tool_call_count"] = len(trace.calls)
+
+
+@router.post(
+    "/api/review/sessions",
+    status_code=201,
+    response_class=AsciiJSONResponse,
+    responses=error_responses(
+        "invalid_request", "unauthorized", "forbidden", "not_found", *TURN_ERRORS
+    ),
+    dependencies=[Depends(require_client_header)],
+)
+async def start_review_session(
+    body: ReviewSessionStart,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    account: CurrentAccount,
+    session: SessionDep,
+    open_session: SessionmakerDep,
+    settings: SettingsDep,
+    model: ReviewModelDep,
+    embeddings: EmbeddingsDep,
+    tracing: TracingDep,
+    record_usage: UsageRecorder,
+) -> ReviewSessionResult:
+    """Start a session on a group of the latest analysis, by its index, and run the opening
+    turn: the agent ranks the group's items as candidates and asks its first question. The
+    session keeps the group as the analysis proposed it, so a later analysis does not change
+    it.
+
+    The agent reads the whole catalog with its notes and the active trials, and writes through
+    its tools: a note on an item or about the person, with the source `review`, and a trial,
+    once the person agrees. Each model call that the provider billed counts in `GET /api/usage`,
+    under `review`, in a failed request too. A failed opening turn leaves no session. Without
+    an analysis, 404 `not_found`; with an index past the analysis's groups, 400
+    `invalid_request`. Without an OpenRouter key, 503 `not_configured` before any work.
+    """
+    analysis = await read_analysis(session, account.id)
+    if analysis is None:
+        raise ApiError("not_found", "The account has no analysis yet.")
+    if body.group_index >= len(analysis.groups):
+        message = f"The analysis has {len(analysis.groups)} groups"
+        problem = FieldError(field="body.groupIndex", code="unknown_group", message=message)
+        raise invalid_request([problem])
+    group = ReviewGroup.model_validate(analysis.groups[body.group_index])
+    stored = await create_session(session, account.id, group, datetime.now(UTC))
+    # The row is there before the turn, so that a trial the turn starts can name it.
+    await session.commit()
+    try:
+        _turn_result, usage = await _turn(
+            request,
+            stored,
+            OPENING,
+            session=session,
+            settings=settings,
+            model=model,
+            open_session=open_session,
+            embeddings=embeddings,
+            tracing=tracing,
+            record_usage=record_usage,
+            background_tasks=background_tasks,
+        )
+    except ApiError:
+        # A session without its opening turn is nothing to show. A trial that the turn started
+        # stays, without its session.
+        await session.delete(stored)
+        await session.commit()
+        raise
+    return ReviewSessionResult(**dict(session_response(stored)), usage=usage)
+
+
+@router.get(
+    "/api/review/sessions",
+    response_class=AsciiJSONResponse,
+    responses=error_responses("unauthorized", "forbidden"),
+    dependencies=[Depends(require_client_header)],
+)
+async def list_review_sessions(account: CurrentAccount, session: SessionDep) -> ReviewSessionList:
+    """The account's sessions without their turns, the open ones first, the last updated at
+    the top of each part."""
+    stored = await list_sessions(session, account.id)
+    return ReviewSessionList(sessions=[summary_response(found) for found in stored])
+
+
+@router.get(
+    "/api/review/sessions/{session_id}",
+    response_class=AsciiJSONResponse,
+    responses=error_responses("unauthorized", "forbidden", "not_found"),
+    dependencies=[Depends(require_client_header)],
+)
+async def read_review_session(
+    session_id: SessionId, account: CurrentAccount, session: SessionDep
+) -> ReviewSession:
+    """The session with its turns, the opening turn first. A session that is not the
+    account's gets 404."""
+    return session_response(await _session(session, account.id, session_id))
+
+
+@router.post(
+    "/api/review/sessions/{session_id}/messages",
+    response_class=AsciiJSONResponse,
+    responses=error_responses(
+        "invalid_request", "unauthorized", "forbidden", "not_found", *TURN_ERRORS
+    ),
+    dependencies=[Depends(require_client_header)],
+)
+async def send_review_message(
+    session_id: SessionId,
+    body: ReviewMessageInput,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    account: CurrentAccount,
+    session: SessionDep,
+    open_session: SessionmakerDep,
+    settings: SettingsDep,
+    model: ReviewModelDep,
+    embeddings: EmbeddingsDep,
+    tracing: TracingDep,
+    record_usage: UsageRecorder,
+) -> ReviewTurnResult:
+    """Say something in the session and get the agent's turn on it: its reply, the candidates
+    in their new order, its question, and what its tools wrote. The agent reads the session's
+    last ten turns and the catalog as it is now.
+
+    A failed turn leaves the session as it was, and what the tools wrote before the failure
+    stays in the catalog. A closed session gets 400 `invalid_request`, and a session that is
+    not the account's 404.
+    """
+    stored = await _session(session, account.id, session_id)
+    if stored.status == "closed":
+        problem = FieldError(
+            field="path.session_id", code="session_closed", message="The session is closed"
+        )
+        raise invalid_request([problem])
+    turn, usage = await _turn(
+        request,
+        stored,
+        body.text,
+        session=session,
+        settings=settings,
+        model=model,
+        open_session=open_session,
+        embeddings=embeddings,
+        tracing=tracing,
+        record_usage=record_usage,
+        background_tasks=background_tasks,
+    )
+    return ReviewTurnResult(**dict(turn), usage=usage)
+
+
+@router.post(
+    "/api/review/sessions/{session_id}/close",
+    status_code=204,
+    responses=error_responses("unauthorized", "forbidden", "not_found"),
+    dependencies=[Depends(require_client_header)],
+)
+async def close_review_session(
+    session_id: SessionId, account: CurrentAccount, session: SessionDep
+) -> None:
+    """Close the session: it takes no more messages, and stays readable. Closing it again
+    changes nothing. A session that is not the account's gets 404."""
+    stored = await _session(session, account.id, session_id)
+    close_session(stored, datetime.now(UTC))
+    await session.commit()
 
 
 def _trial(trial: models.Trial, item: models.Item) -> Trial:

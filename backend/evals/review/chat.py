@@ -1,6 +1,6 @@
 """A review session on one proposed group of a discovery run, as a chat in the terminal: the
-model leads under the session rules of app/review/prompts.py, the author answers as the owner
-from seed/profile.json, and the transcript is recorded with each turn's structured fields.
+app's session agent leads under the session rules of app/review/prompts.py, the author answers
+as the owner from seed/profile.json, and the transcript is recorded with each turn's fields.
 
 It calls OpenRouter and spends credits, so only the author starts it. Run it in backend/, after
 the discovery:
@@ -10,13 +10,13 @@ the discovery:
 
 GROUP is the number of a proposed group in the discovery's summary.md, and the results folder is
 the newest unless `--results` names one. Each turn prints the reply, the candidates by name with
-their substitutes, the question, the notes the agent would save and the trial it would start.
-The answer goes on the next line; `/end` or the end of the input ends the session. The run
-writes review-<group>.json and review-<group>.md, the transcript with the record of the review
-to fill in, to the results folder, and rewrites its summary.md.
+their substitutes, the question, the notes the agent saved and the trials it started. The
+answer goes on the next line; `/end` or the end of the input ends the session. The run writes
+review-<group>.json and review-<group>.md, the transcript with the record of the review to fill
+in, to the results folder, and rewrites its summary.md.
 
-The agent has no tools here: a turn says what it would save and what trial it would start, in
-fields of its answer, and the script prints them. The sessions of the app give it the tools.
+The agent's tools write the collection in memory, not the database: a note or a trial shows in
+the next turn's prompt, as it would in the app, and is gone with the run.
 """
 
 import argparse
@@ -25,187 +25,77 @@ import json
 import sys
 import time
 import uuid
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
-from datetime import date
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
 import httpx
-from langchain.agents import create_agent
-from langchain.agents.middleware import ModelCallLimitMiddleware
-from langchain.agents.structured_output import ToolStrategy
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
-from openrouter.errors import OpenRouterError
-from pydantic import BaseModel, Field, ValidationError
+from langchain_core.messages import BaseMessage, HumanMessage
+from pydantic import ValidationError
 
-from app.assistant.agent import UsageMiddleware
 from app.assistant.tools import Trace
+from app.catalog.fields import MAX_NOTES_PER_ITEM, MAX_NOTES_PER_PERSON
+from app.catalog.notes import NotesFull
+from app.catalog.schemas import NoteInput
 from app.config import Settings
 from app.errors import ApiError
 from app.llm.chat import build_chat_model
-from app.llm.openrouter import upstream_error_message
-from app.review.prompts import REVIEW_REASONING_EFFORT, build_session_prompt
-from app.review.rendering import CatalogItem
-from app.review.schemas import Purpose, ReviewGroup
+from app.review.agent import MODEL_CALL_TIMEOUT_SECONDS, OPENING, Catalog, run_turn, turn_message
+from app.review.prompts import REVIEW_REASONING_EFFORT
+from app.review.rendering import ActiveTrial, CatalogItem, CatalogNote
+from app.review.schemas import Purpose, ReviewGroup, ReviewTurn
+from app.review.tools import StartedTrial
 from evals.review.collection import Collection, load_collection
 from evals.review.discover import EVAL_DIR
 from evals.review.results import latest_results, review_file_name, write_summary
 
-# A turn is one model call, and the limit leaves room for the retries of the structured output.
-MODEL_CALL_LIMIT = 3
-# Each phase of a model call, and the whole turn. A turn reads the whole catalog and ranks with
-# reasoning, so both are longer than the assistant's.
-MODEL_CALL_TIMEOUT_SECONDS = 60
-TURN_TIMEOUT_SECONDS = 120
-# What the person says to open the session: the agent's first turn is the ranking.
-OPENING = "Start the review"
-
-
-class Candidate(BaseModel):
-    """One item of the group as a candidate for parting. The field descriptions are part of
-    what the model reads."""
-
-    item_id: str = Field(description="The ID of the item")
-    why: str = Field(description="Why it may be excess, for the person")
-    substitute_ids: list[str] = Field(
-        default_factory=list, description="The IDs of the items the person owns that cover its role"
-    )
-    purchase: str | None = Field(
-        default=None, description="What a substitute would need bought, or null"
-    )
-    losses: str = Field(description="What living without it would cost the person")
-    benefit: str = Field(description="What parting with it would give: space, money, upkeep")
-    missing_information: str | None = Field(
-        default=None, description="What you would need to know to be sure, or null"
-    )
-
-
-class NoteToSave(BaseModel):
-    text: str = Field(description="A fact the person stated, in their words")
-    item_id: str | None = Field(
-        default=None, description="The item it is about, or null for the person"
-    )
-
-
-class TrialToStart(BaseModel):
-    item_id: str = Field(description="The item to live without")
-    days: int = Field(description="How long, in days")
-    substitutes: str = Field(description="The items that cover its role meanwhile, by name")
-
-
-class ScriptTurn(BaseModel):
-    """A turn of the session. The model gives it by calling a tool of this shape."""
-
-    reply: str = Field(description="The answer, in plain text, with no IDs in it")
-    candidates: list[Candidate] = Field(
-        default_factory=list, description="The candidates, the least meaningful loss first"
-    )
-    question: str | None = Field(
-        default=None, description="One question, when its answer can change the order, or null"
-    )
-    notes_to_save: list[NoteToSave] = Field(
-        default_factory=list, description="The facts the person stated this turn, to save as notes"
-    )
-    trial: TrialToStart | None = Field(
-        default=None, description="The trial to start, once the person agreed, or null"
-    )
-
 
 @dataclass
-class Grounded:
-    """A turn after the grounding check: candidates and trials on the group's items, substitutes
-    and notes on the catalog's."""
+class RecordingWriter:
+    """Where the script's agent writes: the collection in memory. A note joins its item's notes
+    or the person's, a trial the active trials, and the next turn's prompt shows them."""
 
-    turn: ScriptTurn
-    dropped_ids: list[str]
+    items: dict[uuid.UUID, CatalogItem]
+    profile_notes: list[CatalogNote]
+    today: date
+    trials: list[ActiveTrial] = field(default_factory=list)
 
+    def catalog(self) -> Catalog:
+        return Catalog(list(self.items.values()), self.profile_notes, self.trials)
 
-def ground(
-    turn: ScriptTurn, group_ids: Sequence[uuid.UUID], names: Mapping[uuid.UUID, str]
-) -> Grounded:
-    """Drop a candidate or a trial whose item is not in the group, a substitute that the catalog
-    lacks or that is the candidate itself, and a note on an item the catalog lacks."""
-    group = {str(item_id) for item_id in group_ids}
-    catalog = {str(item_id) for item_id in names}
-    dropped: list[str] = []
+    async def save_note(self, item_id: uuid.UUID | None, note: NoteInput) -> None:
+        saved = CatalogNote(note.text, note.related_item_id)
+        if item_id is None:
+            if saved in self.profile_notes:
+                return
+            if len(self.profile_notes) >= MAX_NOTES_PER_PERSON:
+                raise NotesFull
+            self.profile_notes.append(saved)
+            return
+        item = self.items[item_id]
+        if saved in item.notes:
+            return
+        if len(item.notes) >= MAX_NOTES_PER_ITEM:
+            raise NotesFull
+        self.items[item_id] = replace(item, notes=(*item.notes, saved))
 
-    def known(item_id: str, among: set[str]) -> bool:
-        if item_id in among:
-            return True
-        dropped.append(item_id[:36])
-        return False
-
-    candidates = []
-    for candidate in turn.candidates:
-        if not known(candidate.item_id, group):
-            continue
-        substitutes = [
-            item_id
-            for item_id in candidate.substitute_ids
-            if item_id != candidate.item_id and known(item_id, catalog)
-        ]
-        candidates.append(candidate.model_copy(update={"substitute_ids": substitutes}))
-    notes = [
-        note for note in turn.notes_to_save if note.item_id is None or known(note.item_id, catalog)
-    ]
-    trial = turn.trial if turn.trial is not None and known(turn.trial.item_id, group) else None
-    grounded = turn.model_copy(
-        update={"candidates": candidates, "notes_to_save": notes, "trial": trial}
-    )
-    return Grounded(grounded, dropped)
+    async def start_trial(self, item_id: uuid.UUID, days: int, substitutes: str) -> StartedTrial:
+        ends_on = self.today + timedelta(days=days)
+        self.trials.append(ActiveTrial(item_id, ends_on, substitutes))
+        return StartedTrial(uuid.uuid4(), item_id, ends_on, substitutes)
 
 
-async def run_turn(
-    model: BaseChatModel, settings: Settings, prompt: str, history: list[BaseMessage], trace: Trace
-) -> ScriptTurn:
-    """One turn of the agent on the conversation, whose last message is the person's. The
-    middleware notes what the model calls billed in `trace`.
-
-    Raises ApiError as the assistant's run does: `provider_timeout`, `provider_error`, and
-    `invalid_model_output` when the model answered without the turn tool.
-    """
-    agent = create_agent(
-        model,
-        tools=[],
-        system_prompt=prompt,
-        middleware=[
-            ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="end"),
-            UsageMiddleware(trace, settings.chat_model),
-        ],
-        response_format=ToolStrategy(ScriptTurn),
-    )
-    try:
-        async with asyncio.timeout(TURN_TIMEOUT_SECONDS):
-            state = await agent.ainvoke({"messages": history})
-    except TimeoutError:
-        raise ApiError(
-            "provider_timeout", f"The agent did not answer within {TURN_TIMEOUT_SECONDS} seconds."
-        ) from None
-    except httpx.TimeoutException:
-        raise ApiError("provider_timeout", "OpenRouter did not answer in time.") from None
-    except OpenRouterError as error:
-        raise ApiError(
-            "provider_error", upstream_error_message(error.raw_response, settings)
-        ) from error
-    except httpx.HTTPError as error:
-        raise ApiError(
-            "provider_error", f"OpenRouter request failed: {type(error).__name__}"
-        ) from error
-    turn = state.get("structured_response")
-    if turn is None:
-        raise ApiError("invalid_model_output", "The model answered without the turn tool.")
-    return turn
+def _name(item_id: uuid.UUID, names: Mapping[uuid.UUID, str]) -> str:
+    return names.get(item_id, str(item_id))
 
 
-def _name(item_id: str, names: Mapping[uuid.UUID, str]) -> str:
-    return names.get(uuid.UUID(item_id), item_id)
-
-
-def describe_turn(grounded: Grounded, names: Mapping[uuid.UUID, str]) -> list[str]:
+def describe_turn(
+    turn: ReviewTurn, dropped_ids: list[str], names: Mapping[uuid.UUID, str]
+) -> list[str]:
     """The lines of a turn as the terminal and the transcript show it."""
-    turn = grounded.turn
     lines = [turn.reply]
     if turn.candidates:
         lines += ["", "Candidates:"]
@@ -221,16 +111,19 @@ def describe_turn(grounded: Grounded, names: Mapping[uuid.UUID, str]) -> list[st
             lines.append(f"   Missing: {candidate.missing_information}")
     if turn.question:
         lines += ["", f"Question: {turn.question}"]
-    for note in turn.notes_to_save:
+    for note in turn.saved_notes:
         about = "you" if note.item_id is None else _name(note.item_id, names)
-        lines.append(f'Would save: "{note.text}" (about {about})')
-    if turn.trial is not None:
-        lines.append(
-            f"Would start a trial: {_name(turn.trial.item_id, names)}, {turn.trial.days} days; "
-            f"substitutes: {turn.trial.substitutes or 'none named'}"
+        link = (
+            "" if note.related_item_id is None else f"; links {_name(note.related_item_id, names)}"
         )
-    if grounded.dropped_ids:
-        lines.append(f"Dropped IDs: {', '.join(grounded.dropped_ids)}")
+        lines.append(f'Saved: "{note.text}" (about {about}{link})')
+    for trial in turn.trials:
+        lines.append(
+            f"Started a trial: {_name(trial.item_id, names)}, until {trial.ends_on.isoformat()}; "
+            f"substitutes: {trial.substitutes or 'none named'}"
+        )
+    if dropped_ids:
+        lines.append(f"Dropped IDs: {', '.join(dropped_ids)}")
     return lines
 
 
@@ -259,14 +152,13 @@ def render_review(document: dict[str, Any], names: Mapping[uuid.UUID, str]) -> s
         f"`{configuration['reasoning_effort']}`, today {document['today']}. "
         f"{len(document['turns'])} turns, ${document['cost_usd']:.4f}, ended: {document['ended']}.",
         "",
-        f"Items: {', '.join(_name(item_id, names) for item_id in document['item_ids'])}.",
+        f"Items: {', '.join(_name(uuid.UUID(item_id), names) for item_id in document['item_ids'])}.",
         "",
         "## Transcript",
     ]
     for turn in document["turns"]:
-        grounded = Grounded(ScriptTurn.model_validate(turn["turn"]), turn["dropped_ids"])
         lines += ["", f"**You:** {turn['person']}", "", "**Agent:**", ""]
-        lines += describe_turn(grounded, names)
+        lines += describe_turn(ReviewTurn.model_validate(turn["turn"]), turn["dropped_ids"], names)
     if document["error"] is not None:
         lines += [
             "",
@@ -308,8 +200,9 @@ async def run_session(
 ) -> None:
     """The chat: a turn on each of the person's lines, from the opening, reported and saved
     after each turn, until `/end`, the end of the input, `max_turns`, or a failed turn."""
-    items: list[CatalogItem] = collection.items
-    prompt = build_session_prompt(group, items, collection.profile_notes, [], today)
+    writer = RecordingWriter(
+        {item.id: item for item in collection.items}, list(collection.profile_notes), today
+    )
     names = collection.names
     history: list[BaseMessage] = []
     turns: list[dict[str, Any]] = []
@@ -319,27 +212,38 @@ async def run_session(
         trace = Trace()
         started = time.perf_counter()
         try:
-            turn = await run_turn(model, settings, prompt, history, trace)
+            result = await run_turn(
+                model, settings, group, writer.catalog(), today, history, writer, trace
+            )
         except ApiError as error:
             report(f"The turn failed: {error.code} ({error.message})")
             save(turns, "error", {"code": error.code, "message": error.message})
             return
         seconds = time.perf_counter() - started
-        grounded = ground(turn, group.item_ids, names)
         cost = sum(billed.usage.cost_cents for billed in trace.billed) / 100
         turns.append(
             {
                 "person": person,
-                "turn": grounded.turn.model_dump(),
+                "turn": result.turn.model_dump(mode="json", by_alias=False),
                 "seconds": seconds,
+                "model_calls": trace.model_calls,
                 "tokens": sum(billed.usage.total_tokens for billed in trace.billed),
                 "cost_usd": cost,
-                "dropped_ids": grounded.dropped_ids,
+                "dropped_ids": result.dropped_ids,
+                "tool_calls": [
+                    {
+                        "name": call.name,
+                        "arguments": call.arguments,
+                        "status": call.status,
+                        "summary": call.summary,
+                    }
+                    for call in trace.calls
+                ],
             }
         )
-        history.append(AIMessage(json.dumps(grounded.turn.model_dump())))
+        history.append(turn_message(result.turn))
         report(f"--- Turn {len(turns)}, {seconds:.1f} s, ${cost:.4f}")
-        report("\n".join(describe_turn(grounded, names)))
+        report("\n".join(describe_turn(result.turn, result.dropped_ids, names)))
         save(turns, "open", None)
         if max_turns is not None and len(turns) >= max_turns:
             save(turns, "max_turns", None)
@@ -452,7 +356,7 @@ def main(
         (folder / f"{stem}.md").write_text(render_review(document, names), encoding="utf-8")
 
     print(f"Group {args.group}: {group.title}")
-    print(f"Items: {', '.join(_name(item_id, names) for item_id in document['item_ids'])}")
+    print(f"Items: {', '.join(_name(item_id, names) for item_id in group.item_ids)}")
     print(f"Today is {today.isoformat()}. /end ends the session.")
 
     async def run() -> None:

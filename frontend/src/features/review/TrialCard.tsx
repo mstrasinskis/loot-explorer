@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { MAX_ITEM_NOTES } from '../../item/note';
 import { routes } from '../../routes';
+import { formatDay } from './dates';
 import {
   MAX_NEED_LENGTH,
   type Trial,
@@ -19,14 +20,6 @@ import {
 const MAX_TRIAL_DAYS = 365;
 
 type Mode = 'idle' | 'needed' | 'finish' | 'extend';
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-
-/** A `YYYY-MM-DD` day as a local date, so that the formatter does not shift it by the time zone. */
-const localDate = (day: string): Date => {
-  const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
-  return new Date(year, month - 1, date);
-};
 
 /** A local date as `YYYY-MM-DD`, the form the API and the date input take. */
 const isoDay = (date: Date): string =>
@@ -132,7 +125,7 @@ const TrialCard: React.FC<TrialCardProps> = ({ trial }) => {
         <span className="min-w-0">
           <span className="block truncate font-medium">{trial.itemName}</span>
           <span className="theme-subtle-text block text-sm" data-test-id="trial-terms">
-            Living without it until {dateFormat.format(localDate(trial.endsOn))}
+            Living without it until {formatDay(trial.endsOn)}
             {trial.substitutes !== '' && `, with ${trial.substitutes} instead`}
           </span>
         </span>

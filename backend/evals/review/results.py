@@ -4,6 +4,7 @@ discovery.json and review-*.json."""
 
 import json
 from collections.abc import Mapping
+from datetime import date
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -42,12 +43,17 @@ def _names(item_ids: list[str], names: Mapping[UUID, str]) -> str:
 
 
 def trial_with_substitute(review: dict[str, Any]) -> dict[str, Any] | None:
-    """The trial that the review reached, when its turn named a substitute, else None."""
+    """The first trial that the review started with a named substitute, else None."""
     for turn in review["turns"]:
-        trial = turn["turn"]["trial"]
-        if trial is not None and trial["substitutes"].strip():
-            return trial
+        for trial in turn["turn"]["trials"]:
+            if trial["substitutes"].strip():
+                return trial
     return None
+
+
+def trial_days(review: dict[str, Any], trial: dict[str, Any]) -> int:
+    """How many days the trial runs, from the review's date."""
+    return (date.fromisoformat(trial["ends_on"]) - date.fromisoformat(review["today"])).days
 
 
 def _discovery_lines(discovery: dict[str, Any], names: Mapping[UUID, str]) -> list[str]:
@@ -102,15 +108,17 @@ def _review_lines(reviews: list[dict[str, Any]], names: Mapping[UUID, str]) -> l
             "group N.",
         ]
     lines += [
-        "| Group | Run | Turns | Ended | Trial | Notes to save | Cost |",
-        "|------:|----:|------:|-------|-------|--------------:|-----:|",
+        "| Group | Run | Turns | Ended | Trial | Notes saved | Cost |",
+        "|------:|----:|------:|-------|-------|------------:|-----:|",
     ]
     for review in reviews:
         trial = trial_with_substitute(review)
         trial_text = (
-            "" if trial is None else f"{_names([trial['item_id']], names)}, {trial['days']} days"
+            ""
+            if trial is None
+            else f"{_names([trial['item_id']], names)}, {trial_days(review, trial)} days"
         )
-        notes = sum(len(turn["turn"]["notes_to_save"]) for turn in review["turns"])
+        notes = sum(len(turn["turn"]["saved_notes"]) for turn in review["turns"])
         lines.append(
             f"| {review['group']} | {review['run']} | {len(review['turns'])} | {review['ended']} "
             f"| {trial_text} | {notes} | ${review['cost_usd']:.4f} |"
@@ -157,7 +165,7 @@ def _rule_lines(discovery: dict[str, Any], reviews: list[dict[str, Any]]) -> lis
 
 
 def _cost_lines(discovery: dict[str, Any], reviews: list[dict[str, Any]]) -> list[str]:
-    turns = sum(len(review["turns"]) for review in reviews)
+    calls = sum(turn["model_calls"] for review in reviews for turn in review["turns"])
     review_tokens = sum(review["tokens"] for review in reviews)
     review_cost = sum(review["cost_usd"] for review in reviews)
     return [
@@ -167,8 +175,8 @@ def _cost_lines(discovery: dict[str, Any], reviews: list[dict[str, Any]]) -> lis
         "| Calls | Requests | Tokens | Cost |",
         "|-------|---------:|-------:|-----:|",
         f"| Discovery | 1 | {discovery['tokens']} | ${discovery['cost_usd']:.4f} |",
-        f"| Review turns | {turns} | {review_tokens} | ${review_cost:.4f} |",
-        f"| **Total** | {turns + 1} | {discovery['tokens'] + review_tokens} "
+        f"| Review turns | {calls} | {review_tokens} | ${review_cost:.4f} |",
+        f"| **Total** | {calls + 1} | {discovery['tokens'] + review_tokens} "
         f"| ${discovery['cost_usd'] + review_cost:.4f} |",
     ]
 

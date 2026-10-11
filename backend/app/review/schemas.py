@@ -1,14 +1,15 @@
-"""The API models of the review: what the discovery proposes, the analysis that holds it, and
-the trials with their actions."""
+"""The API models of the review: what the discovery proposes, the analysis that holds it, the
+sessions with their turns, and the trials with their actions."""
 
 import re
 import uuid
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import BeforeValidator, Field, StringConstraints
+from pydantic import AfterValidator, BeforeValidator, Field, StringConstraints
 from pydantic_core import PydanticCustomError
 
+from app.assistant.schemas import MAX_MESSAGE_LENGTH
 from app.catalog.fields import MAX_NOTE_LENGTH, NotBlank, Storable
 from app.schemas import ApiModel, StrictApiModel, Usage
 
@@ -16,6 +17,21 @@ from app.schemas import ApiModel, StrictApiModel, Usage
 NEED_NOTE_PREFIX = "Needed during the trial on {date}: "
 MAX_NEED_LENGTH = MAX_NOTE_LENGTH - len(NEED_NOTE_PREFIX.format(date=date(2026, 1, 1).isoformat()))
 NeedText = Annotated[str, StringConstraints(max_length=MAX_NEED_LENGTH), Storable, NotBlank]
+
+
+def _check_message_not_blank(value: str) -> str:
+    if not value.strip():
+        raise PydanticCustomError("blank", "A message must not be blank")
+    return value
+
+
+# What the person says in a session, with the assistant's limit
+MessageText = Annotated[
+    str,
+    StringConstraints(max_length=MAX_MESSAGE_LENGTH),
+    Storable,
+    AfterValidator(_check_message_not_blank),
+]
 
 
 def _parse_iso_date(value: object) -> object:
@@ -73,6 +89,119 @@ class ReviewAnalysisResult(ReviewAnalysis):
     usage: Usage | None = Field(
         description="Null when the provider reported no usage, or when the catalog was too small "
         "for a call"
+    )
+
+
+class Candidate(ApiModel):
+    """One item of the group as a candidate for parting, as the agent ranked it."""
+
+    item_id: uuid.UUID
+    why: str = Field(description="Why it may be excess, for the person")
+    substitute_ids: list[uuid.UUID] = Field(
+        description="The items the person owns that cover its role: items of the catalog, none "
+        "in a trial"
+    )
+    purchase: str | None = Field(description="What a substitute would need bought, or null")
+    losses: str = Field(description="What living without it would cost the person")
+    benefit: str = Field(description="What parting with it would give: space, money, upkeep")
+    missing_information: str | None = Field(
+        description="What the agent would need to know to be sure, or null"
+    )
+
+
+class SavedNote(ApiModel):
+    """A note that the agent saved during the turn, with the source `review`."""
+
+    text: str
+    item_id: uuid.UUID | None = Field(
+        description="The item the note is on, or null for a note about the person"
+    )
+    related_item_id: uuid.UUID | None = Field(description="The item the note links to, or null")
+
+
+class StartedTrial(ApiModel):
+    """A trial that the agent started during the turn, once the person agreed."""
+
+    id: uuid.UUID
+    item_id: uuid.UUID
+    ends_on: date = Field(description="The last day of the trial, YYYY-MM-DD")
+    substitutes: str = Field(description="The names of the substitutes, or empty")
+
+
+class ReviewTurn(ApiModel):
+    """One turn of the agent: its reply with the candidates in order, its question, and what its
+    tools wrote."""
+
+    reply: str = Field(description="The answer, in plain text")
+    candidates: list[Candidate] = Field(
+        description="The group's items as candidates, the least meaningful loss first. Only "
+        "items of the group, which the catalog still holds."
+    )
+    question: str | None = Field(
+        description="One question, when its answer can change the order. Null otherwise."
+    )
+    saved_notes: list[SavedNote] = Field(description="The notes the agent saved, in call order")
+    trials: list[StartedTrial] = Field(description="The trials the agent started, in call order")
+
+
+class ReviewTurnResult(ReviewTurn):
+    """The turn that a message gets, with what the request billed."""
+
+    usage: Usage | None = Field(
+        description="The sum over the turn's model calls, under the chat model's name. Null when "
+        "the provider billed nothing."
+    )
+
+
+class ReviewMessage(ApiModel):
+    """One exchange of a session: what the person said, and the agent's turn on it."""
+
+    text: str = Field(description="The person's message. The first one opens the session.")
+    turn: ReviewTurn
+
+
+class ReviewSessionSummary(ApiModel):
+    """A session as the list shows it."""
+
+    id: uuid.UUID
+    status: Literal["open", "closed"]
+    created_at: int = Field(description="Unix milliseconds")
+    updated_at: int = Field(description="Unix milliseconds, of the last turn or the close")
+    group: ReviewGroup = Field(
+        description="The reviewed group, as the analysis proposed it when the session started"
+    )
+
+
+class ReviewSession(ReviewSessionSummary):
+    """A session with its turns, the opening turn first."""
+
+    messages: list[ReviewMessage]
+
+
+class ReviewSessionResult(ReviewSession):
+    """The session that a start returns, with what the opening turn billed."""
+
+    usage: Usage | None = Field(
+        description="The sum over the opening turn's model calls, under the chat model's name. "
+        "Null when the provider billed nothing."
+    )
+
+
+class ReviewSessionList(ApiModel):
+    sessions: list[ReviewSessionSummary] = Field(
+        description="The open sessions first, the last updated at the top of each part"
+    )
+
+
+class ReviewSessionStart(StrictApiModel):
+    group_index: int = Field(
+        ge=0, description="The index of the group in the latest analysis's `groups`, from 0"
+    )
+
+
+class ReviewMessageInput(StrictApiModel):
+    text: MessageText = Field(
+        description=f"What the person says, at most {MAX_MESSAGE_LENGTH} characters"
     )
 
 
