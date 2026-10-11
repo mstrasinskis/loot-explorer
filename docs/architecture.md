@@ -594,7 +594,7 @@ The assistant's `search_knowledge_base` tool answers care questions from a libra
 ```mermaid
 flowchart TB
     subgraph ingest["Ingestion: python -m app.knowledge.ingest, and each cloud deploy"]
-        docs["backend/knowledge/<br/>15 Markdown documents,<br/>title and tags in the front matter"] --> split["Split at the Markdown headers, keeping the header path,<br/>then into 1,500-character chunks with an overlap of 150"]
+        docs["backend/knowledge/<br/>16 Markdown documents,<br/>title and tags in the front matter"] --> split["Split at the Markdown headers, keeping the header path,<br/>then into 1,500-character chunks with an overlap of 150"]
         split --> chunk["A chunk: title + section + tags + text<br/>ID = UUIDv5 of the model, the chunker, the path and the content"]
         chunk -- "embed only the chunks the table lacks,<br/>100 per request at most" --> kc[("knowledge_chunks<br/>vector + content_tsv")]
     end
@@ -608,8 +608,8 @@ flowchart TB
 
 ### Library
 
-- 15 Markdown documents of advice on belongings, of about 1,000 words each, with a `title` and `tags` in their front matter. They cover care-label symbols, wool knitwear, cotton and denim, waterproof outerwear, leather shoes, other leather goods, sneakers and rubber boots, moths and other pests, seasonal storage, lithium-ion batteries, cleaning electronics, simple clothing repairs, decluttering, cost per use, and packing a suitcase.
-- A model wrote them for this repository, and nothing is copied from websites, manuals or books. Wrong care advice can damage belongings, so a fact check by models compared the advice with sources such as manufacturers, standards, the CDC and IATA, and fixed 31 points. The author approved the library after it, on 2026-09-25.
+- 16 Markdown documents of advice on belongings, of about 1,000 words each, with a `title` and `tags` in their front matter. They cover care-label symbols, wool knitwear, cotton and denim, waterproof outerwear, leather shoes, other leather goods, sneakers and rubber boots, moths and other pests, seasonal storage, lithium-ion batteries, cleaning electronics, simple clothing repairs, decluttering, cost per use, packing a suitcase, and dressing for the weather.
+- A model wrote them for this repository, and nothing is copied from websites, manuals or books. Wrong care advice can damage belongings, so a fact check by models compared the advice with sources such as manufacturers, standards, the CDC and IATA, and fixed 31 points. The author approved the library after it, on 2026-09-25. The document on dressing for the weather, which What to wear added, awaits the same check and the author's review.
 
 ### Chunking
 
