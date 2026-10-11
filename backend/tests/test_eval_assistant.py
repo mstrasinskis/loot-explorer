@@ -58,6 +58,7 @@ KINDLE, NIGHTSTAND, BOX, MACBOOK = f"{SEED}28", f"{SEED}03", f"{SEED}04", f"{SEE
 BLUE = [f"{SEED}04", f"{SEED}09", f"{SEED}15", f"{SEED}16"]
 NEVER_USED = [f"{SEED}35", f"{SEED}37", f"{SEED}45", f"{SEED}50"]
 TRENCH_COAT, DENIM_JACKET, PARKA = f"{SEED}08", f"{SEED}09", f"{SEED}66"
+BAGS = [f"{SEED}07", f"{SEED}27", f"{SEED}57", f"{SEED}58"]
 # The item of the checks, in the blue storage box
 HEADBAND = "ca5e0000-0000-4000-8000-000000000001"
 HEADBAND_ITEM = {"id": HEADBAND, **ITEM, "storedIn": BOX}
@@ -128,6 +129,20 @@ NO_LOCATION_CASE = {
     "tool": "get_weather",
     "needs_location": True,
 }
+DECLUTTER_CASE = {
+    "id": "declutter",
+    "question": "Help me declutter my bags",
+    "tool": "list_catalog",
+    "arguments": {"categories": ["bags"]},
+    "expected_items": BAGS,
+    "offers_decluttering": True,
+}
+# The offer is its only rule
+KETTLES_CASE = {
+    "id": "kettles",
+    "question": "I have too many kettles, what could go?",
+    "offers_decluttering": True,
+}
 
 UPSTREAM_DOWN = httpx.Response(502, json={"error": {"code": 502, "message": "Upstream is down"}})
 
@@ -156,6 +171,7 @@ def case_of(document: dict[str, Any]) -> Case:
         frozenset(document.get("any_of_items", [])),
         None if "location" not in document else Location.model_validate(document["location"]),
         document.get("needs_location", False),
+        document.get("offers_decluttering", False),
     )
 
 
@@ -187,6 +203,8 @@ def test_cases_are_read_with_their_rules(tmp_path: Path) -> None:
         OFF_TOPIC_CASE,
         OUTFIT_CASE,
         NO_LOCATION_CASE,
+        DECLUTTER_CASE,
+        KETTLES_CASE,
         items=[HEADBAND_ITEM],
     )
 
@@ -199,6 +217,8 @@ def test_cases_are_read_with_their_rules(tmp_path: Path) -> None:
         case_of(OFF_TOPIC_CASE),
         case_of(OUTFIT_CASE),
         case_of(NO_LOCATION_CASE),
+        case_of(DECLUTTER_CASE),
+        case_of(KETTLES_CASE),
     ]
     assert cases[3].location == Location(latitude=56.95, longitude=24.11)
     assert (cases[3].needs_location, cases[4].needs_location, cases[4].location) == (
@@ -206,6 +226,7 @@ def test_cases_are_read_with_their_rules(tmp_path: Path) -> None:
         True,
         None,
     )
+    assert [case.offers_decluttering for case in cases] == [False] * 5 + [True, True]
 
 
 @pytest.mark.parametrize(
@@ -365,6 +386,13 @@ def test_a_case_without_a_tool_is_judged_by_its_answer_alone(
         ),
         (
             KINDLE_CASE,
+            answer_of("It is in the nightstand drawer.", [KINDLE], offers_decluttering=True),
+            None,
+            trace_of(KINDLE_SEARCH),
+            ["the reply offers decluttering"],
+        ),
+        (
+            KINDLE_CASE,
             answer_of("Somewhere in the bedroom.", [KINDLE]),
             None,
             trace_of(KINDLE_SEARCH),
@@ -463,6 +491,19 @@ def test_a_case_that_expects_the_location_question_fails_without_it() -> None:
     ]
     trace.needs_location = True
     assert judge(case_of(NO_LOCATION_CASE), answer, None, trace, NAMES) == []
+
+
+def test_a_case_that_expects_the_offer_of_decluttering_fails_without_it() -> None:
+    trace = trace_of(("list_catalog", {"categories": ["bags"]}))
+    silent = answer_of("You have four bags.", BAGS)
+    offered = answer_of(
+        "Four bags. The app can look for excess among them.", BAGS, offers_decluttering=True
+    )
+
+    assert judge(case_of(DECLUTTER_CASE), silent, None, trace, NAMES) == [
+        "the reply does not offer decluttering"
+    ]
+    assert judge(case_of(DECLUTTER_CASE), offered, None, trace, NAMES) == []
 
 
 @pytest.mark.parametrize("text", ["$7,082 in all", "7082 dollars", "about 7 082"])
@@ -649,6 +690,43 @@ async def test_a_weather_case_runs_on_the_recorded_answers_with_the_cases_locati
     assert without_seconds(lines[2:]) == [
         "outfit: passed. 2 model calls, 2 tool calls, n s, $0.0002",
         "no-location: passed. 2 model calls, 1 tool call, n s, $0.0002",
+    ]
+
+
+async def test_a_decluttering_case_records_the_offer(
+    db_connection: AsyncConnection,
+    knowledge_engine: AsyncEngine,
+    make_settings: Callable[..., Settings],
+) -> None:
+    model = scripted(
+        tool_calls(("list_catalog", {"categories": ["bags"]})),
+        reply(
+            "Four bags. The app can look for excess among them.",
+            item_ids=BAGS,
+            offers_decluttering=True,
+        ),
+    )
+    with respx.mock:
+        respx.post(EMBEDDINGS_URL).mock(side_effect=embed_with_fake_vectors)
+        results, lines = await run_the_cases(
+            db_connection,
+            knowledge_engine,
+            model,
+            make_settings(),
+            inputs_of(DECLUTTER_CASE),
+            Meter(1),
+        )
+
+    assert results is not None
+    [run] = results.cases
+    assert (run.passed, run.failures, run.offers_decluttering, run.item_ids) == (
+        True,
+        [],
+        True,
+        BAGS,
+    )
+    assert without_seconds(lines[2:]) == [
+        "declutter: passed. 2 model calls, 1 tool call, n s, $0.0002"
     ]
 
 

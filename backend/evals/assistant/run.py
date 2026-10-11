@@ -194,6 +194,9 @@ class Case:
     # Whether the weather tool must have asked for the location: the question names no place,
     # and the case sends none
     needs_location: bool
+    # Whether the reply must offer decluttering on the items it cites: the question asks to
+    # declutter a part of the catalog
+    offers_decluttering: bool
 
 
 @dataclass(frozen=True)
@@ -238,6 +241,7 @@ def load_cases(path: Path) -> tuple[list[tuple[uuid.UUID, ItemInput]], list[Case
         excludes = case.get("reply_excludes", [])
         any_of = case.get("any_of_items", [])
         needs_location = case.get("needs_location", False)
+        offers_decluttering = case.get("offers_decluttering", False)
         try:
             location = (
                 None if case.get("location") is None else Location.model_validate(case["location"])
@@ -259,7 +263,8 @@ def load_cases(path: Path) -> tuple[list[tuple[uuid.UUID, ItemInput]], list[Case
             raise ValueError(
                 f"{path.name}: {case_id} has a location, and expects the question for one."
             )
-        if not (expected or expected_document or contains or excludes or any_of or needs_location):
+        rules = (expected, expected_document, contains, excludes, any_of, needs_location)
+        if not any(rules) and not offers_decluttering:
             raise ValueError(f"{path.name}: {case_id} has no rule on its answer.")
         cases.append(
             Case(
@@ -275,6 +280,7 @@ def load_cases(path: Path) -> tuple[list[tuple[uuid.UUID, ItemInput]], list[Case
                 frozenset(any_of),
                 location,
                 needs_location,
+                offers_decluttering,
             )
         )
     return items, cases
@@ -364,6 +370,10 @@ def judge(
     if answer is None:
         failures.append(f"the run failed: {error}")
         return failures
+    if answer.offers_decluttering and not case.offers_decluttering:
+        failures.append("the reply offers decluttering")
+    elif case.offers_decluttering and not answer.offers_decluttering:
+        failures.append("the reply does not offer decluttering")
     if case.expected_items:
         cited = {str(item_id) for item_id in answer.item_ids}
         missed = case.expected_items - cited
@@ -414,6 +424,8 @@ class CaseRun:
     tool_calls: list[dict[str, Any]]
     # Whether the weather tool asked for the location
     needs_location: bool
+    # Whether the reply offered decluttering on the items it cites
+    offers_decluttering: bool
     model_calls: int
     seconds: float
     tokens: int
@@ -481,6 +493,7 @@ async def run_case(
         dropped_chunk_ids=[] if answer is None else answer.dropped_chunk_ids,
         tool_calls=[asdict(call) for call in trace.calls],
         needs_location=trace.needs_location,
+        offers_decluttering=False if answer is None else answer.offers_decluttering,
         model_calls=trace.model_calls,
         seconds=seconds,
         tokens=sum(billed.usage.total_tokens for billed in trace.billed),
