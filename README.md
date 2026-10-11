@@ -17,7 +17,7 @@ The engineering focus is the RAG pipeline behind the assistant, the decluttering
 
 **The live app:** <https://loot-explorer.onrender.com>
 
-**Demo account token:** `***REMOVED***`
+**Demo account token:** `loot_…`
 
 **Sign-up password for new accounts:** `***REMOVED***`
 
