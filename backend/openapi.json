@@ -319,7 +319,7 @@
         "type": "object"
       },
       "DeclutteringAnalysis": {
-        "description": "The account's latest analysis: when the discovery ran, on which model, and its groups.",
+        "description": "The account's latest analysis: when the discovery ran, on which model, what it looked at,\nand its groups.",
         "properties": {
           "createdAt": {
             "description": "Unix milliseconds",
@@ -327,12 +327,28 @@
             "type": "integer"
           },
           "groups": {
-            "description": "The most likely excess first, at most ten. Empty when the model found none, or when the catalog had fewer than two items",
+            "description": "The most likely excess first, at most ten. Empty when the model found none, or when the items were fewer than two",
             "items": {
               "$ref": "#/components/schemas/DeclutteringGroup"
             },
             "title": "Groups",
             "type": "array"
+          },
+          "itemIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The items the run looked at, when the request chose them, in its order. Null when the run read the whole catalog.",
+            "title": "Itemids"
           },
           "model": {
             "description": "The chat model that proposed the groups",
@@ -343,9 +359,31 @@
         "required": [
           "createdAt",
           "model",
+          "itemIds",
           "groups"
         ],
         "title": "DeclutteringAnalysis",
+        "type": "object"
+      },
+      "DeclutteringAnalysisInput": {
+        "additionalProperties": false,
+        "description": "The items to look at, when the run is not over the whole catalog.",
+        "properties": {
+          "itemIds": {
+            "description": "The items to look at, at least two of the account's, each once, such as the ones the assistant named. Without a body, the run reads the whole catalog.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "minItems": 2,
+            "title": "Itemids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "itemIds"
+        ],
+        "title": "DeclutteringAnalysisInput",
         "type": "object"
       },
       "DeclutteringAnalysisResult": {
@@ -357,12 +395,28 @@
             "type": "integer"
           },
           "groups": {
-            "description": "The most likely excess first, at most ten. Empty when the model found none, or when the catalog had fewer than two items",
+            "description": "The most likely excess first, at most ten. Empty when the model found none, or when the items were fewer than two",
             "items": {
               "$ref": "#/components/schemas/DeclutteringGroup"
             },
             "title": "Groups",
             "type": "array"
+          },
+          "itemIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The items the run looked at, when the request chose them, in its order. Null when the run read the whole catalog.",
+            "title": "Itemids"
           },
           "model": {
             "description": "The chat model that proposed the groups",
@@ -384,6 +438,7 @@
         "required": [
           "createdAt",
           "model",
+          "itemIds",
           "groups",
           "usage"
         ],
@@ -2408,7 +2463,7 @@
         "summary": "Read Latest Analysis"
       },
       "post": {
-        "description": "Run the discovery over the account's catalog, store the result as the account's analysis,\nin place of the last one, and return it.\n\nOne call to the chat model, with every item, its notes, the notes about the person and the\nactive trials, whose items the discovery treats as absent. A catalog of fewer than two\nitems gets an empty analysis without a call. The call that the provider billed counts in\n`GET /api/usage`, a failed one too. Without an OpenRouter key, the answer is 503\n`not_configured` before any work.",
+        "description": "Run the discovery over the account's catalog, or over the items the body names, store the\nresult as the account's analysis, in place of the last one, and return it.\n\nOne call to the chat model, with every item, its notes, the notes about the person and the\nactive trials, whose items the discovery treats as absent. With a body, the call holds the\nnamed items alone, which must be the account's, at least two, each once, otherwise 400\n`invalid_request`, and the analysis keeps their IDs. A catalog of fewer than two items gets\nan empty analysis without a call. The call that the provider billed counts in\n`GET /api/usage`, a failed one too. Without an OpenRouter key, the answer is 503\n`not_configured` before any work.",
         "operationId": "run_analysis",
         "parameters": [
           {
@@ -2430,6 +2485,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DeclutteringAnalysisInput"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -2440,6 +2512,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
           },
           "401": {
             "content": {

@@ -56,20 +56,28 @@ async def save_analysis(
     model: str,
     groups: Sequence[DeclutteringGroup],
     now: datetime,
+    item_ids: Sequence[uuid.UUID] | None = None,
 ) -> None:
-    """Make the account's analysis the given one, in place of the last. The caller commits."""
+    """Make the account's analysis the given one, in place of the last, with the items the run
+    looked at, or None for the whole catalog. The caller commits."""
     rendered = [group.model_dump(mode="json") for group in groups]
+    chosen = None if item_ids is None else [str(item_id) for item_id in item_ids]
     stored = await session.get(models.DeclutteringAnalysis, account_id)
     if stored is None:
         session.add(
             models.DeclutteringAnalysis(
-                account_id=account_id, created_at=now, model=model, groups=rendered
+                account_id=account_id,
+                created_at=now,
+                model=model,
+                groups=rendered,
+                item_ids=chosen,
             )
         )
     else:
         stored.created_at = now
         stored.model = model
         stored.groups = rendered
+        stored.item_ids = chosen
     await session.flush()
 
 
@@ -77,5 +85,8 @@ def analysis_response(stored: models.DeclutteringAnalysis) -> DeclutteringAnalys
     return DeclutteringAnalysis(
         created_at=unix_ms(stored.created_at),
         model=stored.model,
+        item_ids=None
+        if stored.item_ids is None
+        else [uuid.UUID(item_id) for item_id in stored.item_ids],
         groups=[DeclutteringGroup.model_validate(group) for group in stored.groups],
     )

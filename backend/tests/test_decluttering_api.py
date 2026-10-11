@@ -1,6 +1,6 @@
 """POST and GET /api/decluttering/analysis on the test database, against a mocked OpenRouter: the
-request the discovery sends, the stored result, the usage records, the error codes, the account
-scope, and the catalog that is too small for a call."""
+request the discovery sends, the stored result, a run on chosen items, the usage records, the
+error codes, the account scope, and the catalog that is too small for a call."""
 
 import json
 from collections.abc import Callable
@@ -61,6 +61,12 @@ async def fill_catalog(api: httpx.AsyncClient, token: str) -> list[str]:
     return ids
 
 
+def problems(response: httpx.Response) -> list[tuple[str, str]]:
+    assert response.status_code == 400, response.text
+    assert response.json()["error"]["code"] == "invalid_request"
+    return [(problem["field"], problem["code"]) for problem in response.json()["error"]["details"]]
+
+
 async def usage_rows(db_connection: AsyncConnection) -> list[tuple[str, str, int, str | None]]:
     rows = await db_connection.execute(
         select(
@@ -92,7 +98,7 @@ async def test_a_run_sends_the_catalog_stores_the_groups_and_records_the_usage(
             "itemIds": [ids[0], ids[1]],
         }
     ]
-    assert (body["model"], body["usage"]) == (CHAT_MODEL, BILLED)
+    assert (body["model"], body["usage"], body["itemIds"]) == (CHAT_MODEL, BILLED, None)
     assert isinstance(body["createdAt"], int)
     sent = json.loads(route.calls[0].request.content)
     assert sent["model"] == CHAT_MODEL
@@ -109,6 +115,69 @@ async def test_a_run_sends_the_catalog_stores_the_groups_and_records_the_usage(
     assert stored.status_code == 200
     assert stored.json() == {key: value for key, value in body.items() if key != "usage"}
     assert await usage_rows(db_connection) == [("decluttering", CHAT_MODEL, 2270, None)]
+
+
+async def test_a_run_on_chosen_items_sends_them_alone_and_keeps_which(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    token = await create_account(api)
+    ids = await fill_catalog(api, token)
+    chosen = [ids[2], ids[0]]
+
+    with respx.mock:
+        route = answer_with([group(1, 2)])
+        response = await api.post(PATH, json={"itemIds": chosen}, headers=bearer(token))
+
+    assert response.status_code == 200
+    body = response.json()
+    # The answer's numbers count the chosen items, in the order of their IDs
+    assert body["groups"][0]["itemIds"] == [ids[0], ids[2]]
+    assert body["itemIds"] == chosen
+    catalog = json.loads(route.calls[0].request.content)["messages"][1]["content"]
+    assert (
+        "The person chose these 2 items of their 3 for this run. "
+        "The rest of the catalog is not shown.\n\n# Items\n\n"
+    ) in catalog
+    assert f"\n1. {NAMES[0]} (" in catalog
+    assert f"\n2. {NAMES[2]} (" in catalog
+    assert NAMES[1] not in catalog
+    stored = (await api.get(PATH, headers=bearer(token))).json()
+    assert stored["itemIds"] == chosen
+    assert await usage_rows(db_connection) == [("decluttering", CHAT_MODEL, 2270, None)]
+
+
+async def test_the_chosen_items_must_be_the_accounts_own(api: httpx.AsyncClient) -> None:
+    token, other = await create_account(api), await create_account(api)
+    ids = await fill_catalog(api, token)
+    foreign = new_id()
+    assert (await put_item(api, other, foreign, ITEM)).status_code == 201
+
+    with respx.mock:
+        route = answer_with([group(1, 2)])
+        response = await api.post(
+            PATH, json={"itemIds": [ids[0], foreign, new_id()]}, headers=bearer(token)
+        )
+
+    assert problems(response) == [("body.itemIds", "unknown_item")]
+    assert response.json()["error"]["details"][0]["message"] == (
+        "2 of the items are not in the catalog"
+    )
+    assert route.call_count == 0
+    assert (await api.get(PATH, headers=bearer(token))).status_code == 404
+
+
+async def test_the_chosen_items_are_at_least_two_and_each_once(api: httpx.AsyncClient) -> None:
+    token = await create_account(api)
+    ids = await fill_catalog(api, token)
+
+    with respx.mock:
+        route = answer_with([group(1, 2)])
+        one = await api.post(PATH, json={"itemIds": ids[:1]}, headers=bearer(token))
+        twice = await api.post(PATH, json={"itemIds": [ids[0], ids[0]]}, headers=bearer(token))
+
+    assert problems(one) == [("body.itemIds", "too_short")]
+    assert problems(twice) == [("body.itemIds", "repeated_item")]
+    assert route.call_count == 0
 
 
 async def test_a_run_replaces_the_last_analysis(api: httpx.AsyncClient) -> None:

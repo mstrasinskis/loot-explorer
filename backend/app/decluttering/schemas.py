@@ -5,7 +5,7 @@ import uuid
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, Field, StringConstraints
+from pydantic import AfterValidator, Field, Strict, StringConstraints
 from pydantic_core import PydanticCustomError
 
 from app.assistant.schemas import MAX_MESSAGE_LENGTH
@@ -56,14 +56,39 @@ class DeclutteringGroup(ApiModel):
     )
 
 
+def _check_unique_item_ids(value: list[uuid.UUID]) -> list[uuid.UUID]:
+    if len(set(value)) < len(value):
+        raise PydanticCustomError("repeated_item", "An item is listed twice")
+    return value
+
+
+# An item's ID as a request writes it, a string, which strict mode would otherwise refuse
+ItemId = Annotated[uuid.UUID, Strict(False)]
+
+
+class DeclutteringAnalysisInput(StrictApiModel):
+    """The items to look at, when the run is not over the whole catalog."""
+
+    item_ids: Annotated[list[ItemId], AfterValidator(_check_unique_item_ids)] = Field(
+        min_length=2,
+        description="The items to look at, at least two of the account's, each once, such as the "
+        "ones the assistant named. Without a body, the run reads the whole catalog.",
+    )
+
+
 class DeclutteringAnalysis(ApiModel):
-    """The account's latest analysis: when the discovery ran, on which model, and its groups."""
+    """The account's latest analysis: when the discovery ran, on which model, what it looked at,
+    and its groups."""
 
     created_at: int = Field(description="Unix milliseconds")
     model: str = Field(description="The chat model that proposed the groups")
+    item_ids: list[uuid.UUID] | None = Field(
+        description="The items the run looked at, when the request chose them, in its order. "
+        "Null when the run read the whole catalog."
+    )
     groups: list[DeclutteringGroup] = Field(
         description="The most likely excess first, at most ten. Empty when the model found none, "
-        "or when the catalog had fewer than two items"
+        "or when the items were fewer than two"
     )
 
 
