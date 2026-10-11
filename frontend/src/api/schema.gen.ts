@@ -245,6 +245,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Latest Analysis
+         * @description The account's latest analysis. An account that has run none gets 404 `not_found`.
+         */
+        get: operations["read_latest_analysis"];
+        put?: never;
+        /**
+         * Run Analysis
+         * @description Run the discovery over the account's catalog, store the result as the account's analysis,
+         *     in place of the last one, and return it.
+         *
+         *     One call to the chat model, with every item, its notes and the notes about the person. A
+         *     catalog of fewer than two items gets an empty analysis without a call. The call that the
+         *     provider billed counts in `GET /api/usage`, a failed one too. Without an OpenRouter key, the
+         *     answer is 503 `not_configured` before any work.
+         */
+        post: operations["run_analysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/usage": {
         parameters: {
             query?: never;
@@ -684,12 +714,93 @@ export interface components {
              */
             notes: components["schemas"]["NoteInput"][];
         };
+        /**
+         * Purpose
+         * @description One purpose that the items of a group share.
+         */
+        Purpose: {
+            /**
+             * Inferred
+             * @description True when no note states the purpose and the model inferred it
+             */
+            inferred: boolean;
+            /** Text */
+            text: string;
+        };
         /** RecognizeResponse */
         RecognizeResponse: {
             /** Items */
             items: components["schemas"]["DetectedItem"][];
             /** @description Null when the provider reported no usage */
             usage: components["schemas"]["Usage"] | null;
+        };
+        /**
+         * ReviewAnalysis
+         * @description The account's latest analysis: when the discovery ran, on which model, and its groups.
+         */
+        ReviewAnalysis: {
+            /**
+             * Createdat
+             * @description Unix milliseconds
+             */
+            createdAt: number;
+            /**
+             * Groups
+             * @description The most likely excess first, at most ten. Empty when the model found none, or when the catalog had fewer than two items
+             */
+            groups: components["schemas"]["ReviewGroup"][];
+            /**
+             * Model
+             * @description The chat model that proposed the groups
+             */
+            model: string;
+        };
+        /**
+         * ReviewAnalysisResult
+         * @description The analysis that a run returns, with what the run billed.
+         */
+        ReviewAnalysisResult: {
+            /**
+             * Createdat
+             * @description Unix milliseconds
+             */
+            createdAt: number;
+            /**
+             * Groups
+             * @description The most likely excess first, at most ten. Empty when the model found none, or when the catalog had fewer than two items
+             */
+            groups: components["schemas"]["ReviewGroup"][];
+            /**
+             * Model
+             * @description The chat model that proposed the groups
+             */
+            model: string;
+            /** @description Null when the provider reported no usage, or when the catalog was too small for a call */
+            usage: components["schemas"]["Usage"] | null;
+        };
+        /**
+         * ReviewGroup
+         * @description A hypothesis of the discovery: items that serve the same purpose, so that one of them may
+         *     be excess. The review of the group decides that with the person.
+         */
+        ReviewGroup: {
+            /**
+             * Itemids
+             * @description The group's items, at least two, in the model's order
+             */
+            itemIds: string[];
+            /** Purposes */
+            purposes: components["schemas"]["Purpose"][];
+            /**
+             * Title
+             * @description A few words
+             */
+            title: string;
+            /**
+             * Why
+             * @description What the items share and why the group may hold excess, for the person
+             */
+            why: string;
         };
         /**
          * Source
@@ -1668,6 +1779,133 @@ export interface operations {
                 };
             };
             /** @description sensitive_content, low_confidence, unsupported_content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_model_output, provider_error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_latest_analysis: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewAnalysis"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    run_analysis: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewAnalysisResult"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sensitive_content */
             422: {
                 headers: {
                     [name: string]: unknown;

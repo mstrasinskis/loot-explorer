@@ -30,6 +30,7 @@ from app.llm.tracing import build_tracing
 from app.profile.router import router as profile_router
 from app.recognition.router import router as recognition_router
 from app.responses import AsciiJSONResponse
+from app.review.router import router as review_router
 from app.schemas import Usage
 from app.search.router import router as search_router
 from app.usage.router import router as usage_router
@@ -223,6 +224,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(catalog_router)
     app.include_router(profile_router)
     app.include_router(recognition_router)
+    app.include_router(review_router)
     app.include_router(search_router)
     app.include_router(usage_router)
     return app

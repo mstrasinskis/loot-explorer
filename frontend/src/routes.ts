@@ -3,6 +3,7 @@ export const routes = {
   item: (id: string) => `/item/${id}`,
   capture: '/capture',
   settings: '/settings',
+  review: '/review',
 } as const;
 
 /** What a link to an item carries in `location.state`: the items to page through, in order. */

@@ -32,7 +32,7 @@ from app.accounts.tokens import (
 )
 from app.config import Settings
 from app.main import create_app
-from app.models import Account, Item, ItemEmbedding, Note, UsageRecord
+from app.models import Account, Item, ItemEmbedding, Note, ReviewAnalysis, UsageRecord
 from tests.conftest import bearer, create_account
 from tests.helpers import ITEM_OUTPUT, OPENROUTER_URL, PNG_BYTES, completion, model_output
 from tests.items import ITEM, new_id, note, put_item
@@ -104,7 +104,7 @@ async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID
 
 async def fill_account(api: httpx.AsyncClient, token: str) -> None:
     """Give the account an item with its note and its embedding entry, a photo, a note about the
-    person and a usage record."""
+    person, a usage record and an analysis of the excess review."""
     item_id = new_id()
     assert (await put_item(api, token, item_id, ITEM)).status_code == 201
     profile = {"notes": [note("I cycle to work", "user")]}
@@ -120,6 +120,8 @@ async def fill_account(api: httpx.AsyncClient, token: str) -> None:
     with respx.mock:
         answer_with_an_item()
         assert (await recognize(api, token)).status_code == 200
+    # One item is too few for a model call, so the analysis is stored empty, without a mock.
+    assert (await api.post("/api/review/analysis", headers=bearer(token))).status_code == 200
 
 
 def photo_files(tmp_path: Path) -> list[Path]:
@@ -182,6 +184,7 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
         Note.account_id,
         ItemEmbedding.account_id,
         UsageRecord.account_id,
+        ReviewAnalysis.account_id,
     ):
         assert set(await db_connection.scalars(select(column))) == {other_id}
     assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]

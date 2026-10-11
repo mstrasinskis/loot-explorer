@@ -4,6 +4,7 @@ import { routes } from './routes';
 import HomePage from './pages/HomePage';
 import ItemPage from './pages/ItemPage';
 import SettingsPage from './pages/SettingsPage';
+import ReviewPage from './pages/ReviewPage';
 import CapturePreview from './features/capture/CapturePreview';
 import AccountGate from './features/account/AccountGate';
 import { queryClient } from './api/queryClient';
@@ -21,6 +22,7 @@ function App() {
             </Route>
             <Route path={routes.capture} element={<CapturePreview />} />
             <Route path={routes.settings} element={<SettingsPage />} />
+            <Route path={routes.review} element={<ReviewPage />} />
           </Routes>
         </AccountGate>
       </Router>

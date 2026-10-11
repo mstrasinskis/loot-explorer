@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -13,7 +14,7 @@ from sqlalchemy import (
     Index,
     Text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -150,6 +151,21 @@ class KnowledgeChunk(Base):
     # The headers, joined with " > "
     section_path: Mapped[str]
     chunker_version: Mapped[str]
+
+
+class ReviewAnalysis(Base):
+    """An account's latest analysis of the excess review: the groups that the discovery
+    proposed, as the API returns them. One row per account, which each run replaces."""
+
+    __tablename__ = "review_analyses"
+
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    model: Mapped[str]
+    # The groups as app/review/schemas.py's ReviewGroup renders them to JSON
+    groups: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
 
 
 class UsageRecord(Base):

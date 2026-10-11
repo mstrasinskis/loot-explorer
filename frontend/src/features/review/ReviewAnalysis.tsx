@@ -1,0 +1,97 @@
+import type React from 'react';
+import { useMemo } from 'react';
+import LoadError from '../../components/app/LoadError';
+import { Button } from '../../components/ui/button';
+import { useAllItems } from '../../item/itemQueries';
+import type { Item } from '../../item/itemTypes';
+import { useAnalysis, useRunAnalysis } from './reviewApi';
+import ReviewGroupCard from './ReviewGroupCard';
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/**
+ * The review page: the latest analysis, groups of items that may hold excess, and the button that
+ * runs a new one over the whole catalog.
+ */
+const ReviewAnalysis: React.FC = () => {
+  const analysis = useAnalysis();
+  const run = useRunAnalysis();
+  const { data: items } = useAllItems();
+  const itemsById = useMemo(
+    () => new Map<string, Item>((items ?? []).map((item) => [item.id, item])),
+    [items],
+  );
+
+  return (
+    <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 md:px-8">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="theme-heading text-2xl font-bold">Find excess</h1>
+          <p className="theme-subtle-text mt-1 text-sm">
+            The review reads your catalog and the notes about you, and proposes groups of items that
+            serve the same purpose. Each group is a hypothesis: one of its items may be excess, or
+            every item may have a role.
+          </p>
+        </div>
+        <Button
+          type="button"
+          onClick={() => run.mutate()}
+          disabled={run.isPending || analysis.isPending}
+          data-test-id="review-run-button"
+        >
+          {run.isPending ? 'Looking…' : analysis.data ? 'Look again' : 'Find excess'}
+        </Button>
+      </div>
+      {run.isPending && (
+        <p data-test-id="review-run-pending" className="theme-subtle-text text-sm">
+          Reading the catalog and grouping the items. This takes up to two minutes.
+        </p>
+      )}
+      {run.error !== null && (
+        <p role="alert" data-test-id="review-run-error" className="text-sm text-destructive">
+          {run.error.message}
+        </p>
+      )}
+      {analysis.isPending ? (
+        <p data-test-id="review-analysis-loading" className="theme-subtle-text text-sm">
+          Loading…
+        </p>
+      ) : analysis.isError ? (
+        <LoadError
+          error={analysis.error}
+          message="The last review could not be loaded."
+          onRetry={() => analysis.refetch()}
+          testId="review-analysis-error"
+        />
+      ) : analysis.data === null ? (
+        <p data-test-id="review-analysis-none" className="theme-subtle-text text-sm">
+          No review yet. The first one reads every item, so add what you own first.
+        </p>
+      ) : (
+        <>
+          <p data-test-id="review-analysis-time" className="theme-subtle-text text-sm">
+            Last review: {dateFormat.format(analysis.data.createdAt)}
+          </p>
+          {analysis.data.groups.length === 0 ? (
+            <p data-test-id="review-analysis-empty" className="text-sm">
+              The review found no group of items that serve the same purpose.
+            </p>
+          ) : (
+            <ul data-test-id="review-groups" className="flex flex-col gap-4">
+              {analysis.data.groups.map((group, index) => (
+                <ReviewGroupCard
+                  key={group.title}
+                  group={group}
+                  number={index + 1}
+                  itemsById={itemsById}
+                />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </main>
+  );
+};
+
+export default ReviewAnalysis;
