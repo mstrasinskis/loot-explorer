@@ -55,7 +55,7 @@ The [product direction brief](product-direction.md), drafted on 2026-10-10, set 
 | D1 | After Stage 3, is the server or IndexedDB the source of truth for the catalog? | The server. IndexedDB goes away, and there are no offline writes. | [ADR-0008](adr/0008-server-catalog.md) |
 | D2 | Are confirmed item photos stored on the server or kept only in the browser? | On the server: the confirmed crops and their thumbnails. Original photos are not kept. | [ADR-0008](adr/0008-server-catalog.md) |
 | D4 | Which embedding provider and model? | `voyageai/voyage-4-lite` through OpenRouter, provisionally and without an evaluation | [backlog.md](backlog.md#provisional-embedding-model-d4) |
-| D5 | Which weather data provider? | Open-Meteo, decided on 2026-09-24 and retired on 2026-09-27, before any use: the weather tool left the assistant's plan. The backlog's What to wear entry would bring it back. | [backlog.md](backlog.md#what-to-wear) |
+| D5 | Which weather data provider? | Open-Meteo, chosen on 2026-09-24, retired on 2026-09-27 before any use, and chosen again on 2026-10-11 for What to wear, the assistant's fifth tool: free for non-commercial use, no key, credited in the chat. | [ADR-0018](adr/0018-open-meteo-weather.md) |
 | D6 | Which chat model does the assistant use? | `openai/gpt-5.6-luna` through OpenRouter, chosen provisionally on 2026-09-25 and confirmed on 2026-09-27 by the Stage 5 checks against `google/gemini-3.7-flash` and `google/gemini-3.8-flash`: it passed all five cases at a tenth of the Gemini models' cost. | [backlog.md](backlog.md#provisional-chat-model-d6) |
 
 ## ADRs
