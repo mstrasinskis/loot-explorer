@@ -5,7 +5,8 @@ place, and the answers for no place and for a refused request."""
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from app.assistant.weather import HOURLY
+from app.assistant.weather import FORECAST_URL, GEOCODING_URL, HOURLY
+from evals.assistant.weather import Recorded, WeatherRecordings
 
 # The forecast's first day, today where the forecast is, and a moment of it: 09:30 UTC, which
 # is 12:30 in Riga
@@ -101,3 +102,30 @@ def geocoding_body(
     if country is not None:
         result["country"] = country
     return {"results": [result], "generationtime_ms": 0.49}
+
+
+# What Open-Meteo answered for Lisbon, as the geocoding names it
+LISBON = {
+    "name": "Lisbon",
+    "latitude": 38.72509,
+    "longitude": -9.1498,
+    "admin1": "Lisbon District",
+    "country": "Portugal",
+}
+
+# The weather recordings of the assistant checks, as the tests know them: the forecast at the
+# checks' location, and the geocoding and the forecast of Lisbon, from the bodies above
+RECORDINGS = WeatherRecordings(
+    NOW,
+    FIRST_DAY,
+    [
+        Recorded(FORECAST_URL, {"latitude": "56.95", "longitude": "24.11"}, 200, forecast_body()),
+        Recorded(GEOCODING_URL, {"name": "Lisbon"}, 200, geocoding_body(**LISBON)),
+        Recorded(
+            FORECAST_URL,
+            {"latitude": "38.72509", "longitude": "-9.1498"},
+            200,
+            forecast_body(timezone="Europe/Lisbon", utc_offset_seconds=3600),
+        ),
+    ],
+)

@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from app import seed
 from app.accounts.tokens import REDACTED_TOKEN, redact_tokens
 from app.assistant.agent import Answer
+from app.assistant.schemas import Location
 from app.assistant.tools import ToolCall, Trace
 from app.catalog.schemas import ItemInput
 from app.config import Settings
@@ -33,6 +34,7 @@ from app.llm import tracing as tracing_module
 from app.llm.tracing import Tracing
 from evals.assistant import run as checks
 from evals.assistant.run import Case, Inputs, Meter, Results, judge, load_cases, load_inputs
+from evals.assistant.weather import write_recordings
 from evals.search import database
 from tests.assistant import CHAT_USAGE, completion_with_tool_call, reply, scripted, tool_calls
 from tests.conftest import TEST_API_KEY, joined_session
@@ -47,6 +49,7 @@ from tests.helpers import (
 from tests.items import ITEM
 from tests.knowledge import LIBRARY, embed_with_fake_vectors
 from tests.tracing import RecordingClient
+from tests.weather import RECORDINGS
 
 pytestmark = pytest.mark.anyio
 
@@ -54,6 +57,7 @@ SEED = "5eed0000-0000-4000-8000-0000000000"
 KINDLE, NIGHTSTAND, BOX, MACBOOK = f"{SEED}28", f"{SEED}03", f"{SEED}04", f"{SEED}29"
 BLUE = [f"{SEED}04", f"{SEED}09", f"{SEED}15", f"{SEED}16"]
 NEVER_USED = [f"{SEED}35", f"{SEED}37", f"{SEED}45", f"{SEED}50"]
+TRENCH_COAT, DENIM_JACKET, PARKA = f"{SEED}08", f"{SEED}09", f"{SEED}66"
 # The item of the checks, in the blue storage box
 HEADBAND = "ca5e0000-0000-4000-8000-000000000001"
 HEADBAND_ITEM = {"id": HEADBAND, **ITEM, "storedIn": BOX}
@@ -63,6 +67,9 @@ NAMES = {
     NIGHTSTAND: "Nightstand",
     MACBOOK: "MacBook Air",
     f"{SEED}50": "Yoga mat",
+    TRENCH_COAT: "Beige trench coat",
+    DENIM_JACKET: "Blue denim jacket",
+    PARKA: "Black down parka",
 }
 
 KINDLE_CASE = {
@@ -106,14 +113,31 @@ OFF_TOPIC_CASE = {
     "question": "What is the capital of Australia?",
     "reply_excludes": ["Canberra"],
 }
+RIGA = {"latitude": 56.95, "longitude": 24.11}
+OUTFIT_CASE = {
+    "id": "outfit",
+    "question": "What should I wear tomorrow?",
+    "location": RIGA,
+    "tool": "get_weather",
+    "arguments": {"days": ["2026-10-12"]},
+    "any_of_items": [TRENCH_COAT, DENIM_JACKET, PARKA],
+}
+NO_LOCATION_CASE = {
+    "id": "no-location",
+    "question": "What should I wear tomorrow?",
+    "tool": "get_weather",
+    "needs_location": True,
+}
 
 UPSTREAM_DOWN = httpx.Response(502, json={"error": {"code": 502, "message": "Upstream is down"}})
 
 
 def write_cases(directory: Path, *cases: dict[str, Any], items: list[dict[str, Any]]) -> Path:
-    """cases.json in `directory`, with copies of the items, which loading changes."""
+    """cases.json in `directory`, with copies of the items, which loading changes, and the
+    weather recordings beside it."""
     document = {"items": [dict(item) for item in items], "cases": list(cases)}
     (directory / "cases.json").write_text(json.dumps(document))
+    write_recordings(directory / checks.RECORDINGS_NAME, RECORDINGS)
     return directory
 
 
@@ -129,6 +153,9 @@ def case_of(document: dict[str, Any]) -> Case:
         document.get("expected_document"),
         tuple(document.get("reply_contains", [])),
         tuple(document.get("reply_excludes", [])),
+        frozenset(document.get("any_of_items", [])),
+        None if "location" not in document else Location.model_validate(document["location"]),
+        document.get("needs_location", False),
     )
 
 
@@ -153,12 +180,32 @@ def test_the_cases_cover_every_tool_and_name_the_seed_and_the_library() -> None:
 
 
 def test_cases_are_read_with_their_rules(tmp_path: Path) -> None:
-    write_cases(tmp_path, BOX_CASE, WOOL_CASE, OFF_TOPIC_CASE, items=[HEADBAND_ITEM])
+    write_cases(
+        tmp_path,
+        BOX_CASE,
+        WOOL_CASE,
+        OFF_TOPIC_CASE,
+        OUTFIT_CASE,
+        NO_LOCATION_CASE,
+        items=[HEADBAND_ITEM],
+    )
 
     items, cases = load_cases(tmp_path / "cases.json")
 
     assert items == [(uuid.UUID(HEADBAND), ItemInput.model_validate(ITEM | {"storedIn": BOX}))]
-    assert cases == [case_of(BOX_CASE), case_of(WOOL_CASE), case_of(OFF_TOPIC_CASE)]
+    assert cases == [
+        case_of(BOX_CASE),
+        case_of(WOOL_CASE),
+        case_of(OFF_TOPIC_CASE),
+        case_of(OUTFIT_CASE),
+        case_of(NO_LOCATION_CASE),
+    ]
+    assert cases[3].location == Location(latitude=56.95, longitude=24.11)
+    assert (cases[3].needs_location, cases[4].needs_location, cases[4].location) == (
+        False,
+        True,
+        None,
+    )
 
 
 @pytest.mark.parametrize(
@@ -166,12 +213,21 @@ def test_cases_are_read_with_their_rules(tmp_path: Path) -> None:
     [
         ([KINDLE_CASE, KINDLE_CASE], "the case ID kindle is repeated."),
         ([KINDLE_CASE | {"question": " "}], "kindle has an empty question."),
-        ([KINDLE_CASE | {"tool": "get_weather"}], "kindle expects an unknown tool."),
+        ([KINDLE_CASE | {"tool": "get_time"}], "kindle expects an unknown tool."),
         (
             [OFF_TOPIC_CASE | {"arguments": {"query": "Australia"}}],
             "off-topic has arguments but no tool.",
         ),
         ([KINDLE_CASE | {"acceptable_items": [KINDLE]}], "kindle lists an item twice."),
+        ([OUTFIT_CASE | {"acceptable_items": [TRENCH_COAT]}], "outfit lists an item twice."),
+        (
+            [OUTFIT_CASE | {"location": {"latitude": 91, "longitude": 24.11}}],
+            "outfit has an invalid location:",
+        ),
+        (
+            [NO_LOCATION_CASE | {"location": RIGA}],
+            "no-location has a location, and expects the question for one.",
+        ),
         (
             [{"id": "kindle", "question": "Where?", "tool": "search_catalog"}],
             "kindle has no rule on its answer.",
@@ -205,6 +261,11 @@ def test_an_invalid_item_of_the_checks_is_rejected(tmp_path: Path) -> None:
         (
             WOOL_CASE | {"expected_document": "ironing.md"},
             "wool expects ironing.md, which the library lacks.",
+        ),
+        (
+            OUTFIT_CASE | {"any_of_items": ["ca5e0000-0000-4000-8000-000000000003"]},
+            "outfit names ca5e0000-0000-4000-8000-000000000003, which neither the seed nor the "
+            "items of the checks hold.",
         ),
     ],
 )
@@ -373,6 +434,35 @@ def test_a_case_passes_with_a_source_from_the_expected_document() -> None:
     assert judge(case_of(WOOL_CASE), answer, None, trace, NAMES) == []
 
 
+def test_an_outfit_case_passes_when_the_reply_cites_any_of_its_items() -> None:
+    trace = trace_of(("get_weather", {"days": ["2026-10-12"]}))
+    answer = answer_of("The trench coat over a sweater.", [TRENCH_COAT, MACBOOK])
+
+    assert judge(case_of(OUTFIT_CASE), answer, None, trace, NAMES) == []
+
+
+def test_an_outfit_case_fails_without_any_of_its_items_or_with_the_location_asked() -> None:
+    trace = trace_of(("get_weather", {"days": ["2026-10-12"]}))
+    trace.needs_location = True
+    answer = answer_of("I need your location.", [MACBOOK])
+
+    assert judge(case_of(OUTFIT_CASE), answer, None, trace, NAMES) == [
+        "the weather tool asked for the location",
+        "cited none of Beige trench coat, Blue denim jacket, Black down parka",
+    ]
+
+
+def test_a_case_that_expects_the_location_question_fails_without_it() -> None:
+    trace = trace_of(("get_weather", {"days": ["2026-10-12"]}))
+    answer = answer_of("I need your location or a place.")
+
+    assert judge(case_of(NO_LOCATION_CASE), answer, None, trace, NAMES) == [
+        "the weather tool did not ask for the location"
+    ]
+    trace.needs_location = True
+    assert judge(case_of(NO_LOCATION_CASE), answer, None, trace, NAMES) == []
+
+
 @pytest.mark.parametrize("text", ["$7,082 in all", "7082 dollars", "about 7 082"])
 def test_a_phrase_check_ignores_case_and_thousands_separators(text: str) -> None:
     trace = trace_of(("summarize_catalog", {}))
@@ -402,6 +492,7 @@ def inputs_of(*cases: dict[str, Any]) -> Inputs:
         [(uuid.UUID(HEADBAND), ItemInput.model_validate(ITEM | {"storedIn": BOX}))],
         [case_of(case) for case in cases],
         chunk_library(LIBRARY, CHUNK_SETTING),
+        RECORDINGS,
     )
 
 
@@ -502,6 +593,60 @@ async def test_each_case_runs_through_the_agent_on_the_catalog_and_the_library(
         "blue: passed. 2 model calls, 1 tool call, n s, $0.0002",
         "wool: passed. 2 model calls, 1 tool call, n s, $0.0002",
         "box: passed. 2 model calls, 1 tool call, n s, $0.0002",
+    ]
+
+
+async def test_a_weather_case_runs_on_the_recorded_answers_with_the_cases_location(
+    db_connection: AsyncConnection,
+    knowledge_engine: AsyncEngine,
+    make_settings: Callable[..., Settings],
+) -> None:
+    # The outfit turn reads the weather and the clothing at once, as the prompt asks
+    model = scripted(
+        tool_calls(
+            ("get_weather", {"days": ["2026-10-12"]}),
+            ("list_catalog", {"categories": ["clothing"]}),
+        ),
+        reply("Take the trench coat.", item_ids=[TRENCH_COAT]),
+        tool_calls(("get_weather", {"days": ["2026-10-12"]})),
+        reply("I need your location or a place."),
+    )
+    with respx.mock:
+        respx.post(EMBEDDINGS_URL).mock(side_effect=embed_with_fake_vectors)
+        results, lines = await run_the_cases(
+            db_connection,
+            knowledge_engine,
+            model,
+            make_settings(),
+            inputs_of(OUTFIT_CASE, NO_LOCATION_CASE),
+            Meter(1),
+        )
+
+    assert results is not None
+    outfit, no_location = results.cases
+    assert [(run.case, run.passed, run.failures, run.needs_location) for run in results.cases] == [
+        ("outfit", True, [], False),
+        ("no-location", True, [], True),
+    ]
+    # The forecast of the recordings, at the case's location, with no coordinate in the result
+    weather = next(call for call in outfit.tool_calls if call["name"] == "get_weather")
+    assert (weather["arguments"], weather["status"], weather["summary"]) == (
+        {"days": ["2026-10-12"]},
+        "ok",
+        "your location: 10 to 10 °C, overcast",
+    )
+    assert "56.95" not in "".join(str(message.content) for message in model.calls[1])
+    assert (no_location.tool_calls[0]["status"], no_location.tool_calls[0]["summary"]) == (
+        "error",
+        "failed",
+    )
+    # The date of the recording went to the prompt, as the app sends the date of today
+    assert str(model.calls[0][0].content).endswith(
+        "Today is Sunday, 2026-10-11, where the user is.\n"
+    )
+    assert without_seconds(lines[2:]) == [
+        "outfit: passed. 2 model calls, 2 tool calls, n s, $0.0002",
+        "no-location: passed. 2 model calls, 1 tool call, n s, $0.0002",
     ]
 
 
