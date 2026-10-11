@@ -2,34 +2,18 @@
 
 import base64
 import json
-import re
 
 import httpx
 
 from app.config import Settings
 from app.errors import ApiError
-from app.llm.openrouter import post, read_usage
+from app.llm.openrouter import completion_text, json_text, post, read_usage
 from app.recognition.output_schema import OUTPUT_SCHEMA
 from app.recognition.prompt import build_recognition_prompt
 from app.recognition.schemas import RecognizeResponse
 from app.recognition.validation import InvalidModelOutputError, parse_recognition_response
 
 OUTPUT_SCHEMA_NAME = "inventory_photo_analysis"
-
-_FENCES = re.compile(r"```json|```")
-
-
-def _response_text(content: object) -> str:
-    """The message's text: a string as is, or its text parts joined."""
-    if isinstance(content, str):
-        return content
-    if not isinstance(content, list):
-        return ""
-    return "".join(
-        part["text"]
-        for part in content
-        if isinstance(part, dict) and isinstance(part.get("text"), str)
-    )
 
 
 def build_request_body(model: str, data_url: str, *, use_temperature: bool) -> dict[str, object]:
@@ -92,26 +76,14 @@ async def recognize_image(
             cost_cents=usage.cost_cents,
         )
 
-    choices = payload.get("choices")
-    choice = choices[0] if isinstance(choices, list) and choices else None
-    if not isinstance(choice, dict):
-        raise ApiError("provider_error", "OpenRouter returned no choices.", usage)
-    message = choice.get("message")
-    if not isinstance(message, dict):
-        raise ApiError("provider_error", "OpenRouter returned a choice without a message.", usage)
-    if message.get("refusal"):
-        raise ApiError("sensitive_content", "The model refused the request.", usage)
-    if choice.get("finish_reason") == "content_filter":
-        raise ApiError("sensitive_content", "The provider filtered the model output.", usage)
-
-    text = _response_text(message.get("content"))
+    text = completion_text(payload, usage)
     # Never log the output itself.
     log["output_chars"] = len(text)
-    json_text = _FENCES.sub("", text).strip()
-    if not json_text:
+    answer = json_text(text)
+    if not answer:
         raise ApiError("invalid_model_output", "The model returned no output.", usage)
     try:
-        output = parse_recognition_response(json.loads(json_text))
+        output = parse_recognition_response(json.loads(answer))
     except json.JSONDecodeError as error:
         raise ApiError(
             "invalid_model_output", "The model output is not valid JSON.", usage

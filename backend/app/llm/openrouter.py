@@ -1,8 +1,9 @@
-"""What every OpenRouter call shares: the key, the request, the usage it billed and the message
-of a failed response."""
+"""What every OpenRouter call shares: the key, the request, the usage it billed, the text of a
+completion and the message of a failed response."""
 
 import asyncio
 import math
+import re
 from typing import Any
 
 import httpx
@@ -16,6 +17,7 @@ from app.schemas import Usage
 APP_TITLE = "Loot Explorer"
 
 _MAX_UPSTREAM_MESSAGE_LENGTH = 300
+_FENCES = re.compile(r"```json|```")
 
 
 class _RawUsage(BaseModel):
@@ -102,6 +104,42 @@ def read_usage(payload: dict[str, Any], model: str) -> Usage | None:
         total_tokens=usage.total_tokens,
         cost_cents=cost_cents(usage.cost),
     )
+
+
+def completion_text(payload: dict[str, Any], usage: Usage | None) -> str:
+    """The text of the message of a chat completion. Raises ApiError, with `usage`:
+    `provider_error` for a response without a choice or a message, and `sensitive_content` when
+    the model refused the request or the provider filtered its output."""
+    choices = payload.get("choices")
+    choice = choices[0] if isinstance(choices, list) and choices else None
+    if not isinstance(choice, dict):
+        raise ApiError("provider_error", "OpenRouter returned no choices.", usage)
+    message = choice.get("message")
+    if not isinstance(message, dict):
+        raise ApiError("provider_error", "OpenRouter returned a choice without a message.", usage)
+    if message.get("refusal"):
+        raise ApiError("sensitive_content", "The model refused the request.", usage)
+    if choice.get("finish_reason") == "content_filter":
+        raise ApiError("sensitive_content", "The provider filtered the model output.", usage)
+    return _message_text(message.get("content"))
+
+
+def _message_text(content: object) -> str:
+    """The message's text: a string as is, or its text parts joined."""
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+    return "".join(
+        part["text"]
+        for part in content
+        if isinstance(part, dict) and isinstance(part.get("text"), str)
+    )
+
+
+def json_text(text: str) -> str:
+    """The JSON of a structured answer, without the Markdown fences that a model may add."""
+    return _FENCES.sub("", text).strip()
 
 
 def cost_cents(usd: object) -> float:

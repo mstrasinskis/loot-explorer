@@ -534,7 +534,7 @@ def evals_tracing(settings: Settings) -> Tracing | None:
     return build_tracing(settings, project=f"{settings.langsmith_project}-evals")
 
 
-def _inputs_hash(paths: Sequence[Path]) -> str:
+def inputs_hash(paths: Sequence[Path]) -> str:
     digest = hashlib.sha256()
     for path in paths:
         content = path.read_bytes()
@@ -561,7 +561,7 @@ def describe_configuration(
         "model_call_limit": MODEL_CALL_LIMIT,
         "tool_call_limit": TOOL_CALL_LIMIT,
         "system_prompt": hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest(),
-        "inputs": _inputs_hash(inputs),
+        "inputs": inputs_hash(inputs),
     }
 
 
