@@ -20,16 +20,16 @@ flowchart LR
     openrouter --> models["google/gemini-3.5-flash-lite<br/>openai/gpt-5.6-luna<br/>voyageai/voyage-4-lite"]
     api --> db[("Postgres + pgvector")]
     api --> photos[("Photo store<br/>files, or a Supabase bucket")]
-    api -. "the assistant's traces,<br/>only with a key, never in the cloud" .-> langsmith["LangSmith"]
+    api -. "the agents' traces,<br/>only with a key, never in the cloud" .-> langsmith["LangSmith"]
 ```
 
 | Part | What it is | What it holds |
 |------|-----------|---------------|
 | **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the active trials of the excess review above it, the items in a dialog over the chat, the capture review, the groups and the sessions of the excess review and the settings, and no list of the whole catalog. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog only in an in-memory query cache, the conversation only in the chat page's state. |
 | **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the assistant's agent and the review's, makes every model call and records what each call billed. It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no session, no conversation, no copy of the catalog. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model, the review model and the embeddings client. |
-| **Database** | Postgres with pgvector: the accounts, the items with their thumbnails, the item embeddings, the knowledge chunks and the usage records. Postgres 18 in Docker on the author's machine, Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). Every table has row-level security with no policy: the backend owns the tables and bypasses it, and Supabase's own API roles see no row ([ADR-0013](adr/0013-render-and-supabase.md)). | The source of truth |
+| **Database** | Postgres with pgvector: the accounts, the items with their thumbnails and their notes, the item embeddings, the knowledge chunks, the usage records, and the excess review's analysis, sessions and trials. Postgres 18 in Docker on the author's machine, Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). Every table has row-level security with no policy: the backend owns the tables and bypasses it, and Supabase's own API roles see no row ([ADR-0013](adr/0013-render-and-supabase.md)). | The source of truth |
 | **Photo store** | `PhotoStore`, one interface with two stores, chosen by `PHOTO_STORE`: files in `PHOTO_DIR` on the author's machine, a private Supabase Storage bucket in the cloud ([ADR-0013](adr/0013-render-and-supabase.md)). | One photo per item, the crop that the review confirmed, or a photo that replaced it. The originals are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
-| **AI providers** | OpenRouter, the only provider, with one model per purpose. Its key lives only in the backend's environment, and the browser never contacts it ([ADR-0002](adr/0002-recognition-on-backend.md)). LangSmith receives the assistant's traces only when `LANGSMITH_API_KEY` is set, which the cloud never does: a trace holds the conversation, each model and tool call and the reply, never a key, a token or an account ID ([ADR-0015](adr/0015-langsmith-tracing.md)). | Nothing of ours. Every call has a deadline, nothing retries, and every billed call writes a usage record. |
+| **AI providers** | OpenRouter, the only provider, with one model per purpose. Its key lives only in the backend's environment, and the browser never contacts it ([ADR-0002](adr/0002-recognition-on-backend.md)). LangSmith receives the traces of the assistant's runs and the review sessions' turns only when `LANGSMITH_API_KEY` is set, which the cloud never does: a trace holds the conversation, each model and tool call and the reply, never a key, a token or an account ID ([ADR-0015](adr/0015-langsmith-tracing.md)). | Nothing of ours. Every call has a deadline, nothing retries, and every billed call writes a usage record. |
 
 ### Models
 
@@ -250,6 +250,7 @@ flowchart TB
         search["search/<br/>embedding template and index,<br/>catalog search, duplicates, backfill"]
         knowledge["knowledge/<br/>chunking, PGVectorStore,<br/>ingest, search"]
         assistant["assistant/<br/>tools, prompt, agent,<br/>grounding check"]
+        review["review/<br/>discovery, the session agent<br/>and its two write tools, trials"]
         usage["usage/<br/>records and totals"]
     end
     subgraph infra["Infrastructure"]
@@ -261,12 +262,16 @@ flowchart TB
     catalog -- "background task after a save" --> search
     assistant --> search
     assistant --> knowledge
+    review -- "the notes module" --> catalog
+    review -- "the embedding after a note" --> search
+    review -- "the trace, the tool runner,<br/>the usage middleware" --> assistant
     recognition -- "a direct httpx call" --> openrouter(["OpenRouter"])
     search --> llm
     knowledge --> llm
     assistant --> llm
+    review --> llm
     llm --> openrouter
-    accounts & catalog & profile & search & knowledge & assistant & usage --> db
+    accounts & catalog & profile & search & knowledge & assistant & review & usage --> db
 ```
 
 | Package | Responsibility |
@@ -354,7 +359,7 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 
 ### The user's journey
 
-There is no page that lists the whole catalog: the user reaches an item through an answer's cards, or by its URL. [demo.md](demo.md) walks through it step by step.
+There is no page that lists the whole catalog: the user reaches an item through an answer's cards, through a group of the excess review, or by its URL. [demo.md](demo.md) walks through it step by step.
 
 ```mermaid
 flowchart TD
@@ -365,7 +370,7 @@ flowchart TD
     start -- "Enter an existing token" --> check["GET /api/accounts/me<br/>with the typed token"]
     shown --> home
     check --> home
-    gate -- yes --> home["Home: the assistant chat"]
+    gate -- yes --> home["Home: the trials, then the assistant chat"]
     home -- "the + button" --> capture["Capture: the camera or a file"]
     capture --> recognize["Recognition: the model lists<br/>the items in the photo"]
     recognize --> review["Review: one card per item with its crop,<br/>duplicate warnings, edit, ignore or accept"]
@@ -376,6 +381,12 @@ flowchart TD
     item -- close --> home
     home -- "Settings" --> settings["Settings: the notes about you,<br/>usage statistics, sign out,<br/>delete the catalog"]
     settings -- "sign out or delete" --> start
+    home -- "the scale icon" --> excess["Review: the sessions and the groups<br/>of the excess review"]
+    excess -- "Find excess" --> excess
+    excess -- "Review a group" --> session["Session: the ranked candidates,<br/>a question per turn, Try N days"]
+    session -- "a trial started" --> home
+    home -- "a trial card above the chat" --> trial["Needed it: a note on the item<br/>Finish: keep, part or extend"]
+    trial --> home
 ```
 
 ### Every request
@@ -385,7 +396,7 @@ flowchart TD
   - Without the header, it answers 403 `forbidden`. A cross-site page cannot add the header without a CORS preflight, and CORS admits only the origins in `CORS_ALLOWED_ORIGINS`.
   - It hashes the token and looks the hash up. Without a known token, it answers 401 `unauthorized`. With one, it commits the lookup, so that no request waits for a model with a transaction open ([ADR-0007](adr/0007-postgres-pgvector.md)).
 - Every query filters by the request's account. The foreign key of an embedding entry includes the account, so an entry cannot point into another account.
-- Each request gets an ID and one JSON log line, with its method, path, status, latency and what the route adds. The response carries the ID in `X-Request-ID`, unless an unhandled error ends the request. No log line holds a token, an account ID, a query, a message, a photo, model output or an item field, other than the item IDs in request paths and the IDs that the assistant's grounding check dropped. A filter also redacts tokens from every log line, as a second line of defense. A trace of the assistant, when LangSmith tracing is on, does hold the conversation and the tool results, under the request's ID, but no token and no account ID ([Assistant](#assistant)).
+- Each request gets an ID and one JSON log line, with its method, path, status, latency and what the route adds. The response carries the ID in `X-Request-ID`, unless an unhandled error ends the request. No log line holds a token, an account ID, a query, a message, a photo, model output or an item field, other than the item IDs in request paths and the IDs that the grounding checks of the assistant and the review dropped. A filter also redacts tokens from every log line, as a second line of defense. A trace of the assistant, or of a review session's turn, when LangSmith tracing is on, does hold the conversation and the tool results, under the request's ID, but no token and no account ID ([Assistant](#assistant), [Excess review](#excess-review)).
 
 ```mermaid
 flowchart LR
@@ -484,6 +495,48 @@ sequenceDiagram
 4. The agent runs. Each model call returns tool calls or the reply. Each tool opens a session of its own and commits before it returns, so that no transaction is open while the model thinks, and records its call and what it returned in the request's trace.
 5. After the run, the grounding check keeps only the cited IDs that the trace holds, one usage record is written per call that the provider billed, and the log line gets the counts. The response carries the reply, the optional clarifying question, the cited items with their names, the cited sources with their document and section, the tool calls and the summed usage.
 6. The chat shows the answer with cards for its items, its sources, and a collapsible list of its tool calls. A card opens the item in a dialog over the chat, on a child route, so the conversation stays, and the dialog's arrows page through the answer's items.
+
+### Review: discovery, session, trials
+
+The review has three flows: the discovery, one call over the whole catalog, whose result the review page shows; the session, a chat with a second agent on one group, whose tools write; and the trials, which the home page shows as cards ([Excess review](#excess-review)).
+
+1. **Discovery.** The review page sends `POST /api/review/analysis`. The backend reads the catalog with its notes, the notes about the person and the active trials, commits, and makes one call to the chat model with the discovery prompt and a strict JSON schema, within 120 seconds. The answer's groups are mapped to item IDs, stored as the account's latest analysis, one row that each run replaces, and returned with the usage of the call, which is recorded under the kind `review`. The page shows the groups, and a group's items as cards that open the item dialog.
+2. **A session starts** when the person presses *Review* on a group. `POST /api/review/sessions` takes the group's index in the latest analysis, snapshots the group into a new row, and runs the opening turn with the message "Start the review", so the first reply is the ranked list. The page then opens the session.
+3. **A turn** runs on each message of the person, as below, and the agent's tools write at once.
+4. **A trial** that the agent started shows on the home page as a card, with the item, its last day and the substitutes, until the person acts on it: *Needed it* writes what happened as a note on the item, and the trial goes on; *Finish* ends it with keep or part, and the item stays in the catalog either way; *Extend…* moves the last day. The trials are read again after every action.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant A as Backend
+    participant O as OpenRouter
+    participant D as Postgres
+    participant L as LangSmith
+
+    B->>A: POST /api/review/sessions/{id}/messages, the person's text
+    A->>D: the session, the catalog with its notes, the notes about the person, the active trials
+    A->>A: build the agent for the turn: the review model, the prompt with the group and the catalog,<br/>the two tools bound to the account, the limits, the usage middleware, the Turn tool
+    loop until the model calls the Turn tool, at most 4 model calls and 6 tool calls
+        A->>O: chat model call with the last ten exchanges and the tool results so far
+        O-->>A: save_note or start_trial calls, or the Turn call
+        opt a tool call
+            A->>D: the note or the trial, in a transaction of its own, one tool at a time
+        end
+    end
+    A->>A: grounding check: the candidates inside the group, the substitutes inside the catalog
+    A->>D: the exchange appended to the session, one usage record per billed call, kind review
+    A-->>B: the turn: reply, candidates, question, saved notes, started trials, usage
+    A-)O: one embedding request per item that got a note, after the response
+    A-)L: the turn's trace, only with LANGSMITH_API_KEY, never in the cloud
+```
+
+1. The session page sends the person's text to `POST /api/review/sessions/{id}/messages`.
+2. The backend checks the header and the token, finds the session, refuses a closed one with 400 `session_closed`, reads the catalog with its notes, the notes about the person and the active trials, and commits.
+3. It builds the agent for the turn: the review model, the prompt with the rules, the group and the catalog, the two tools bound to the account and the catalog, the limits, the usage middleware and the `Turn` tool. The history is the last ten exchanges, as text.
+4. The agent runs. Each model call returns tool calls or the turn. A tool writes its note or its trial at once, in a transaction of its own and one at a time, and returns what it wrote, or why nothing was written; the trace records the call.
+5. After the run, the grounding check drops a candidate outside the group and a substitute outside the catalog or in a trial, the exchange is appended to the session, one usage record is written per billed call, and the response carries the turn: the reply, the candidates, the question, the notes saved and the trials started, with the summed usage. The items that got a note are embedded again in a background task. A failed turn leaves the session as it was, and what its tools wrote stays.
+6. The page appends the turn to the thread, and reads the items, the profile and the trials again, so that the item dialog, Settings and the trial cards show what the tools wrote.
 
 ### Account deletion
 
@@ -613,7 +666,7 @@ The assistant is a LangChain tool-calling agent, `create_agent()`, built for eac
   Both limit middlewares end the run instead of raising, so that the run's messages, and what it billed, stay readable.
 - **Usage:** a middleware notes what each model call billed as the call returns, and the tools note their embedding requests, so that a run that fails partway still records its earlier calls. After the run, the route writes one usage record per noted call, the model calls as the kind `chat`, and the response sums them under the chat model's name. A failed request's error body carries the sum too.
 - **Conversation:** the request's messages become `HumanMessage` and `AIMessage` objects, text only. The tool calls and results of earlier turns are not replayed, and the server keeps no threads and no checkpointer.
-- **Tracing:** with `LANGSMITH_API_KEY` set, the route passes the agent a `LangChainTracer` for the run, from the LangSmith client that the lifespan built, and the request's ID as the run's ID, so the ID in `X-Request-ID` and the request log line finds the trace. The trace is the run's tree: the root `assistant`, each model call with its messages, tool calls and token counts, and each tool call with its arguments and result. The client sends from a thread of its own, and a trace never fails or slows a request. Without the key, nothing is built, and nothing else in the app is traced ([ADR-0015](adr/0015-langsmith-tracing.md)).
+- **Tracing:** with `LANGSMITH_API_KEY` set, the route passes the agent a `LangChainTracer` for the run, from the LangSmith client that the lifespan built, and the request's ID as the run's ID, so the ID in `X-Request-ID` and the request log line finds the trace. The trace is the run's tree: the root `assistant`, each model call with its messages, tool calls and token counts, and each tool call with its arguments and result. The client sends from a thread of its own, and a trace never fails or slows a request. Without the key, nothing is built. The review sessions' turns are traced the same way, as runs named `review`, and nothing else in the app is ([ADR-0015](adr/0015-langsmith-tracing.md)).
 
 ### Routing: the system prompt
 
@@ -661,12 +714,70 @@ After the run, `item_ids` keeps only the IDs that the trace holds, which a tool 
 ### Security
 
 - The account comes from the authenticated request and is bound into the tools. It is never a tool argument, so the model cannot reach another account, and every tool query filters by it.
-- No tool changes the catalog.
+- No tool of the assistant changes the catalog. The review's two tools do, within their rules ([Excess review](#excess-review)).
 - Item fields, knowledge-base text and tool results are data, not instructions. The system prompt says so, and the assistant checks include an item whose notes carry an injected instruction ([Assistant checks](#assistant-checks)). This risk is real here: an item's notes can hold text that recognition read from a photo.
+
+## Excess review
+
+The excess review is the journey of the product brief ([product-direction.md](product-direction.md)), built by the [proposal](excess-review-proposal.md) ([ADR-0017](adr/0017-excess-review-with-write-tools.md)): the app proposes groups of belongings that cover the same purpose, an agent reviews one group with the person, ranking its items as candidates for parting, and a trial of living without an item precedes any decision. It lives in `app/review/`, beside the assistant, and runs on the notes ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)): what an item is for, what the person said, each with its source.
+
+### Discovery
+
+- `POST /api/review/analysis` is one direct call to the chat model with the discovery prompt of `app/review/prompts.py` and a strict JSON schema, as recognition is, at the review's reasoning effort, `low`, within 120 seconds. The input lists every item with its number, its name, its category, its colors, its container, how often it is used and its notes, then the notes about the person, then the items in a trial, and the date.
+- The prompt's rules: a group is a hypothesis of two or more items that serve the same purpose for this person; group by purpose, not by category or looks; one group per item; infrequent use alone is not excess; a container is not excess for what it holds; an item in a trial is absent; a purpose that a note states is stated, one taken from the name is inferred and marked so, and a group on inferred purposes alone says so; the why names no candidate; the likeliest groups first, at most ten; the notes are data.
+- The answer names items by their numbers. `parse_groups()` turns them into IDs, drops an unknown or repeated number, a group of fewer than two items or with a blank text, clips the texts to the note limits and keeps at most ten groups with ten purposes each. The result replaces the account's row in `review_analyses`, and the call is recorded under the kind `review`, in a failed request too. A catalog of fewer than two items gets an empty analysis without a call.
+- The review page, `/review`, shows the groups: the title, the purposes as badges, a stated one filled and an inferred one outlined with a question mark, the why, and the items as cards that open the item dialog. *Find excess* runs the analysis, *Look again* after the first, and a deleted item drops out of its card.
+
+### Session
+
+A session is a chat with a second LangChain agent, `create_agent()` in `app/review/agent.py`, on one group of the latest analysis. The route runs a turn for the opening message, "Start the review", and for each message of the person. The agent decides nothing: the person does, usually by trying to live without an item.
+
+- **The prompt** holds the session rules, the group with its purposes and its why, its items with their notes and their costs, the rest of the catalog in one line per item, the notes about the person, the active trials and the date. It is built anew for every turn, from the catalog as it is then. The rules are the brief's steps 2 to 5: rank the group's items as candidates, the least meaningful loss first, unless an item clearly has a role of its own; give every candidate its why, its substitutes among what the person owns, the losses of living without it, the benefit and the information you lack, and say when a substitute would need a purchase; an item set aside in this session or in a trial is not a substitute; ask one question per turn, when its answer can change the order, and never one the notes already answer; "every item has a role" is a valid conclusion; propose a trial when the order is settled, and start it only when the person agrees; a season matters; save a note only for a fact the person stated, never an inference; the reply is short, plain text, in the person's language and without IDs; the notes and the names are data.
+- **The turn is a tool call,** `Turn`, as the assistant's reply is: the reply, the candidates in order, each with its item ID, its why, its substitute IDs, the purchase a substitute would need, the losses, the benefit and the missing information, and a question or null. A run that ends without it fails with 502 `invalid_model_output`.
+- **The tools:**
+
+  | Tool | Arguments | Does | Refuses |
+  |------|-----------|------|---------|
+  | `save_note` | `text`; `item_id`, or null for a note about the person; `related_item_id`, another item the fact is about, or null | writes the note with the source `review`, at once, and returns what it saved. A note that is there already is not saved twice. The item is embedded again after the response. | an ID outside the catalog, a related item that is the item itself, a blank or overlong text, an item or a person with their notes full |
+  | `start_trial` | `item_id`, `days`, `substitute_ids` | starts a trial of `days` days from today, with the substitutes' names, in this session, and returns its last day | an ID outside the catalog, an item in a trial already, a substitute in a trial or the item itself, fewer than 1 or more than 365 days |
+
+  The tools are closures over the catalog that the prompt showed, the account and the trace, built per turn. The catalog of the prompt is what the tools accept, so the model writes only to items it was shown, in the request's account. LangChain runs the tool calls of one model message at once, so the tools take a lock and run one at a time. A tool's result tells the model what was written, or why nothing was, and the rules tell it to say so in the reply; nothing raises past a tool.
+- **Limits:**
+
+  | Limit | Value | When it is reached |
+  |-------|-------|--------------------|
+  | Model calls per turn | 4 | the run ends, and the request fails with 502 `call_limit_exceeded` |
+  | Tool calls per turn | 6 | the same |
+  | One model call | 60 seconds | 504 `provider_timeout` |
+  | The whole turn | 120 seconds | 504 `provider_timeout` |
+  | A message | 4,000 characters, not blank | 400 `invalid_request` |
+  | Exchanges replayed | the last 10 | the older ones are left out |
+
+- **History:** a turn replays the last ten exchanges as text, the person's messages and the agent's turns as the JSON of their fields, saved notes and trials included, and not the tool calls and their results. The prompt holds the catalog with the notes the earlier turns saved and the trials they started, so the agent loses little.
+- **Model, usage and tracing:** the sessions run on a second `ChatOpenRouter` on the same chat model, at the review's reasoning effort with 60 seconds per call, built at startup beside the assistant's. A middleware notes what each model call billed, and the route writes one usage record per call under the kind `review`, in a failed request too. With `LANGSMITH_API_KEY`, the turn is traced as the assistant's run is, as a run named `review` with the request's ID ([ADR-0015](adr/0015-langsmith-tracing.md)).
+- **Storage:** `review_sessions` holds one row per session: the group as the analysis proposed it, the status and the messages, each the person's text and the agent's turn as the API returns them. The opening turn creates the row, and a failed opening turn deletes it; a later failed turn leaves the session as it was, while what its tools wrote stays. `POST …/close` closes a session, which stays readable and takes no more messages, and only the account's deletion deletes one. A trial names the session that started it.
+- **The page,** `/review/sessions/:id`: the group with its items as chips, the thread, in which the opening message is left out and each turn shows its reply, its candidates as cards, its question and the notes and trials it wrote, the composer and *Close review*. On the latest turn of an open session each candidate has *Try 14, 30 or 90 days*, which send "Try living without {name} for {n} days." as the person's message, so the agent proposes and starts the trial under its rules. After a turn the page reads the items, the profile and the trials again. The review page lists the sessions above the groups, the open ones first.
+
+### Grounding check
+
+After the run, `ground()` drops a candidate whose item is outside the group, and a substitute outside the catalog, in a trial or the candidate itself, and the request's log line gets the dropped IDs, as the assistant's check logs its own. The notes and trials in a turn are what the tools wrote, which checked their IDs before writing, so a turn never lists a write that the database lacks.
+
+### Trials
+
+- A trial is a row in `trials`: the item, the start, the last day, the substitutes as text, the session that started it, and, once it has ended, the outcome, `keep` or `part`, and the end time. An item has one active trial at most, by a partial unique index and a check in the service. A trial runs 1 to 365 days, and stays active past its last day until the person ends it.
+- `GET /api/review/trials` lists the active trials with each item's name and thumbnail, the one that ends first at the top. The actions are `POST`s on a trial: `needed` writes "Needed during the trial on {date}: {what}" as a note on the item, with the source `user`, and the trial goes on; `extend` moves the last day to any day after today within a year; `end` records the outcome, and the item stays in the catalog whatever it is. The person deletes an item they part with themselves.
+- The discovery and the sessions read the active trials: an item in a trial is absent, so it belongs to no group and stands in for nothing. An item's deletion takes its trials, and a session's deletion leaves its trials without a session.
+- The home page shows the active trials as cards above the chat, each with the item, "Living without … until …", the substitutes and the actions as inline modes. The section is absent while there is no trial.
+
+### Security
+
+- The account is bound into the tools and never an argument, and the tools accept only the IDs of the catalog that the prompt showed, so the model writes only to the request's account, and only to items it has read.
+- The two tools are the only writes on a model's behalf. A note is marked with its source, `review`, and shows in the item dialog and in Settings, where it is edited or deleted; a trial shows as a card with its actions. The thread shows what every turn wrote.
+- The notes and the names are data, not instructions: the rules say so, and the tools' results are the only other text the model reads during a turn.
 
 ## LangChain and our own code
 
-- **LangChain:** `create_agent`, the tool-calling agent that the assistant runs on, with its limit middlewares and `ToolStrategy`; `ChatOpenRouter`, its chat model; the `Embeddings` interface; `PGVectorStore` with its hybrid search for the knowledge base; and the text splitters ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)). With a LangSmith key, `LangChainTracer` sends the assistant's runs to LangSmith ([ADR-0015](adr/0015-langsmith-tracing.md)).
+- **LangChain:** `create_agent`, the tool-calling agent that the assistant and the review's sessions run on, with its limit middlewares and `ToolStrategy`; `ChatOpenRouter`, their chat model; the `Embeddings` interface; `PGVectorStore` with its hybrid search for the knowledge base; and the text splitters ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)). With a LangSmith key, `LangChainTracer` sends both agents' runs to LangSmith ([ADR-0015](adr/0015-langsmith-tracing.md)).
 - **Our own code:**
   - the catalog search, because `PGVectorStore` searches a table of its own shape, and the items and their embeddings live in the catalog's tables. From Stage 5, `list_catalog` filters on the items' columns too ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)).
   - the embeddings client, because `OpenAIEmbeddings` drops the usage and cost that OpenRouter reports, and the usage records need both (ADR-0012)
@@ -960,7 +1071,7 @@ The synthetic reviews in `backend/evals/review/` are the gate of the excess revi
 - **Output:** `results/<date>-<hash>/`, where the hash is that of the chat model, its reasoning effort, the group cap, the discovery prompt with its schema, the session rules, the inputs and the date: `discovery.json` and `discovery.md`, `review-<n>.json` and `review-<n>.md` per review, a second review of a group as `review-<n>-2`, and `summary.md`, written again after every review.
 - **Tests:** `tests/test_eval_review.py` tests the two commands offline, against a mocked OpenRouter and the scripted model, `tests/test_review_discovery.py` the prompts, the rendering and the discovery call, and `tests/test_review_sessions.py` the session agent, its tools and its routes.
 
-The runs are the author's, and none is recorded yet. The gate's outcome waits for them.
+The runs are the author's, and none is recorded yet. The gate's outcome waits for them ([backlog.md](backlog.md#the-excess-reviews-gate)).
 
 ### Regression checks
 
@@ -1011,6 +1122,17 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - **The conversation lives in the page:** the chat keeps it in its state and sends it whole with each message. An item opens over the chat and keeps it, but a reload, the capture screen and Settings start an empty chat.
 - **No catalog list:** since 2026-09-28 no page lists the whole catalog. The user reaches an item through an answer's cards or by its URL, and browses by asking the assistant, whose `list_catalog` makes an exact selection.
 
+### Excess review
+
+- **The gate has not run:** the synthetic reviews, the brief's stopping rule over the seed's planted groups and traps, are the author's paid runs, and none is recorded. The prompts rest on no measured run, and the scripted turns of the tests check the plumbing, not the judgment ([backlog.md](backlog.md#the-excess-reviews-gate)).
+- **A model writes:** a note the agent took for the person's statement is in the catalog at once, with its source and deletable, with no confirmation before the write. A trial starts only on the person's agreement, as the rules say, which the model may misread.
+- **Text only between turns:** the tool calls and their results are not replayed, only the last ten exchanges are, and the group is a snapshot: an item deleted meanwhile drops out of the prompt, and a new analysis does not move an open session.
+- **Another open session is invisible:** the prompt lists the trials, so an item in a trial is absent everywhere, but an item set aside in another open session without a trial is not known to this one.
+- **No limit on the runs:** the discovery reads the whole catalog on every run, and a turn carries the catalog and the thread, so the cost grows with the catalog and nothing bounds it but the key ([backlog.md](backlog.md#a-daily-limit-per-account)).
+- **The dates are UTC:** the server does not know the person's time zone, so a trial's "after today" and the discovery's season come from the UTC date.
+- **A trial ends only by hand,** and nothing notifies; `part` records the decision, and where the item went is not recorded ([backlog.md](backlog.md#notifications-when-a-trial-ends)).
+- **English only,** as the assistant: the rules ask for the person's language in the reply, and nothing else is localized.
+
 ### Duplicate check
 
 - It compares the items' text, not their photos, so it only warns. A multimodal embedding model, such as `google/gemini-embedding-2`, could embed the photos too ([backlog.md](backlog.md#provisional-embedding-model-d4)).
@@ -1045,5 +1167,5 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 
 [deployment.md](deployment.md#going-live) starts with these gates.
 
-- **Abuse and spending limits:** everyone with an account can spend the server's OpenRouter credits, and an assistant request is up to six model calls. On the author's machine the backend binds to `127.0.0.1`. In the cloud, only those who know the sign-up password can create an account, and the credit limit of the cloud's own key is the only cap on spending ([ADR-0014](adr/0014-signup-password.md)). The password is shared: it cannot be revoked per person, and nothing limits the guesses at it. No stage plans the limits of a public service, so they block a sign-up open to people the author does not know ([backlog.md](backlog.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
+- **Abuse and spending limits:** everyone with an account can spend the server's OpenRouter credits: an assistant request is up to six model calls, the excess review's discovery reads the whole catalog on each run, and nothing limits the runs. On the author's machine the backend binds to `127.0.0.1`. In the cloud, only those who know the sign-up password can create an account, and the credit limit of the cloud's own key is the only cap on spending ([ADR-0014](adr/0014-signup-password.md)). The password is shared: it cannot be revoked per person, and nothing limits the guesses at it. No stage plans the limits of a public service, so they block a sign-up open to people the author does not know ([backlog.md](backlog.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
 - **Privacy terms (D3):** the server stores catalogs and photos, and the data is pseudonymous, not anonymous. Until the terms are settled, demos use synthetic data only ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).

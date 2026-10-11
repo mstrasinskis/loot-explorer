@@ -1,6 +1,6 @@
 # Product brief: fewer things, without losing what matters
 
-Status: discovery draft, based on the discussion of 2026-10-10. This describes the intended product, not functionality already implemented or an approved engineering plan. The core direction and journey come from the discussion; proposed starting scope, validation steps and unresolved decisions are marked below.
+Status: the brief of 2026-10-10, built by the [implementation proposal](excess-review-proposal.md) as Stage 8 on 2026-10-11 ([ADR-0017](adr/0017-excess-review-with-write-tools.md)). It stays the statement of the product's intent: the journey, the knowledge it needs and the validation. The proposal answers the decisions listed at the end, and the synthetic reviews, the gate of the journey, wait for the author's runs ([backlog.md](backlog.md#the-excess-reviews-gate)).
 
 ## Core function: find excess and help the user try living without it
 
@@ -229,11 +229,11 @@ The first version puts no limit on these runs. Too little is known about the fea
 8. Outcomes: how are intention to part with an item and actual removal represented?
 9. Evaluation: the stopping rule above sets provisional targets for the synthetic reviews. What a review on a real collection must show, and when it runs, is not set.
 
-The next artifact is the [implementation proposal](excess-review-proposal.md): the data model, the package layout, the API, the order of the work and the acceptance criteria, with the assisted reviews as its gate. This brief does not choose a clustering algorithm, database schema, autonomous write tools or a UI layout. The current assistant is read-only; adding persistent knowledge and trials will require explicit write behavior and authorization design.
+The [implementation proposal](excess-review-proposal.md) answered them: the data model, the package layout, the API, the order of the work and the acceptance criteria, with the assisted reviews as its gate. The write behavior and its authorization are in [ADR-0017](adr/0017-excess-review-with-write-tools.md): the assistant stays read-only, and the review's agent has two tools that write.
 
 ## Related decisions and documents
 
-- [Architecture](architecture.md) describes the implemented system; the journey above is future work.
-- [Roadmap](roadmap.md) records the completed stages; this brief does not add another scheduled stage.
+- [Architecture](architecture.md#excess-review) describes the journey as it is built.
+- [Roadmap](roadmap.md) records the stages; the journey is Stage 8.
 - [Backlog](backlog.md) retains release gates and deferred work. BYOK through OpenRouter remains deferred: the author's key continues to fund AI calls. Changing who pays is independent of validating the core journey.
 - [Deployment](deployment.md) remains the operational runbook. Public-release preparation is separate from this product discovery work.

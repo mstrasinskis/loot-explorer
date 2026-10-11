@@ -9,7 +9,7 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
 - The app is a React SPA in `frontend/` over a FastAPI app in `backend/`: token accounts, an item API with photos, `POST /api/recognize`, the duplicate check `POST /api/items/duplicates`, the assistant chat `POST /api/assistant/messages`, the excess review's analysis `POST /api/review/analysis`, its sessions under `/api/review/sessions` and its trials under `/api/review/trials`, the usage statistics and a health check. The catalog lives on the server, in Postgres and a photo store, and the browser keeps only the token and the settings.
 - The assistant, the app's home page, is a LangChain agent with four read-only tools over the catalog and the knowledge base, a library of advice in `backend/knowledge/`. Neither the catalog search nor the knowledge base has an endpoint of its own, and no page lists the whole catalog. The excess review's session is a second LangChain agent, on one group of the review's analysis, with two tools that write: a note, and a trial of living without an item.
 - The app runs on the author's machine and in the cloud, on Render and Supabase, from `render.yaml`. Going live is the author's step, after the gates in [docs/backlog.md](docs/backlog.md#gates).
-- Every stage of the roadmap was done by 2026-09-28, and no stage is planned: [docs/backlog.md](docs/backlog.md) holds the open work. The root [README.md](README.md) is the reviewer's entry point, [docs/architecture.md](docs/architecture.md) the full description, [docs/demo.md](docs/demo.md) the demo script and [docs/deployment.md](docs/deployment.md) the runbook.
+- Stages 1 to 7 of the roadmap were done by 2026-09-28, and Stage 8, the excess review, on 2026-10-11; no stage is planned, and [docs/backlog.md](docs/backlog.md) holds the open work, the review's gate among it. The root [README.md](README.md) is the reviewer's entry point, [docs/architecture.md](docs/architecture.md) the full description, [docs/demo.md](docs/demo.md) the demo script and [docs/deployment.md](docs/deployment.md) the runbook.
 
 | Document | Purpose |
 |----------|---------|
@@ -19,12 +19,14 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
 | [docs/backlog.md](docs/backlog.md) | The open work: the gates of going live, the provisional decisions, and unscheduled features such as edit conflicts between devices |
 | [docs/demo.md](docs/demo.md) | The demo script: the setup from a fresh clone, then the demonstration, step by step |
 | [docs/deployment.md](docs/deployment.md) | The runbook of the cloud deployment: Supabase, Render, the checks, operations, backups and going live |
+| [docs/product-direction.md](docs/product-direction.md) | The product brief of the excess review: the journey, the knowledge it needs, the validation and the stopping rule |
+| [docs/excess-review-proposal.md](docs/excess-review-proposal.md) | The implementation proposal of the excess review, with the decisions taken while building it |
 
 ## Layout
 
 - `frontend/`: the React app. [frontend/AGENTS.md](frontend/AGENTS.md) has its commands, code map and rules.
 - `backend/`: the FastAPI app. [backend/AGENTS.md](backend/AGENTS.md) has its commands, code map and rules.
-- `docs/`: the roadmap, the architecture overview, the deployment runbook, the ADRs and the backlog.
+- `docs/`: the roadmap, the architecture overview, the deployment runbook, the ADRs, the backlog, and the product brief and the proposal of the excess review.
 - `demo-stuff/`: AI-generated photos for trying recognition in a demonstration, each a scene of many belongings, next to the prompt that generated it. The recognition eval has two photos of its own, in `backend/evals/recognition/images/`.
 - `render.yaml`: the Render Blueprint of the cloud deployment, the backend's Docker web service and the frontend's static site ([ADR-0013](docs/adr/0013-render-and-supabase.md)). `backend/Dockerfile` is the backend's image.
 - `.agents/`, `.claude/` and `.gemini/`: the agent tools' skills and settings, such as the shadcn skill. `.gitignore` ignores all three, so they stay on each machine, and the repository tracks none of them.
