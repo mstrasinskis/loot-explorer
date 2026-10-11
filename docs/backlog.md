@@ -25,7 +25,7 @@ Each entry says what it blocks. Going live on Render and Supabase, which Stage 7
 - **Blocks:** a sign-up open to people the author does not know. Until 2026-09-29 it blocked going live, because anyone who found the Render URLs could create accounts and spend the key's credits. Since then, the cloud creates an account only for a request with the sign-up password, which Render generates, and the author gives it only to people they trust with the credits ([ADR-0014](adr/0014-signup-password.md)).
 - **Why:**
   - Everyone with an account can send photos to recognition, and the server's OpenRouter key pays for each one. They can also store items and photos.
-  - The decluttering discovery reads the whole catalog on each run, and nothing limits the runs; a session's turn is up to four model calls, each with the catalog ([ADR-0017](adr/0017-decluttering-with-write-tools.md)).
+  - The decluttering discovery reads the whole catalog, or the part the chat named, on each run, and nothing limits the runs; a session's turn is up to four model calls, each with the catalog ([ADR-0017](adr/0017-decluttering-with-write-tools.md)).
   - The app bounds neither the number of requests nor the spending. The checks on the model output run only after a call is billed.
   - The sign-up password is shared. It cannot be revoked per person, and nothing limits the guesses at it.
 - **To resolve:** nothing plans these limits. Stage 7 prepared a deployment without them on 2026-09-28. The daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in [A daily limit per account](#a-daily-limit-per-account) below, and the key's small prepaid balance is the hard cap on spending. A sign-up for anyone needs at least:
@@ -68,7 +68,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
   - OpenRouter serves it from OpenAI, Azure and Amazon Bedrock. Bedrock serves it without structured output.
   - In the checks, it passed all five conversations, for $0.0026 a run and 5.3 seconds per answer at the median. `google/gemini-3.7-flash` passed them too, at ten times the cost and the same latency, and `google/gemini-3.8-flash` lost cases to `HTTP 504` from OpenRouter in two runs out of three.
 - **Why it is still debt:**
-  - The checks are twelve conversations, judged by rules. They tell a broken agent from a working one and rank the candidates on cost and reliability, but not on the quality of the answers.
+  - The checks are fifteen conversations, judged by rules. They tell a broken agent from a working one and rank the candidates on cost and reliability, but not on the quality of the answers.
   - On OpenRouter's τ²-bench airline, which tests tool calling on the endpoints that serve OpenRouter's traffic, it scored 70.7% at $0.009 per task on 2026-09-25, against 80.6% at $0.077 per task for `google/gemini-3.7-flash`. The checks did not show that difference; a harder question might.
 - **To resolve:** an eval with more conversations, follow-ups included, and a judge of the answers, as the Stage 4 eval measures the search. Nothing plans it.
 - **Cost of a switch:**
