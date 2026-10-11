@@ -3,16 +3,13 @@ import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { PhotoIcon } from '@heroicons/react/24/outline';
 import { TriangleAlertIcon } from 'lucide-react';
 import { getDaysBetweenUsesLabel } from '../../../item/daysBetweenUses';
+import { noteKey } from '../../../item/note';
 import { useUserStore } from '../../../store';
 import { formatItemAge } from '../../../utils/itemAgeUtils';
 import { MoneyAmount } from '../../../components/MoneyIcon';
 import ContentSection from '../../../components/app/ContentSection';
 import ItemColorChip from '../../inventory/ItemColorChip';
-import ItemMaterialChip from '../../inventory/ItemMaterialChip';
 import ItemCategoryChip from '../../inventory/ItemCategoryChip';
-import ItemDimensionsChip from '../../inventory/ItemDimensionsChip';
-import ItemChip from '../../inventory/ItemChip';
-import ItemWeightChip from '../../inventory/ItemWeightChip';
 import ItemAvatar from '../../inventory/ItemAvatar';
 import ItemEditDialog from '../../inventory/ItemEditDialog';
 import PhotoEditDialog from '../../inventory/PhotoEditDialog';
@@ -169,20 +166,18 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                   >
                     {item.name}
                   </h3>
-                  {item.description && (
-                    <p
-                      className={`line-clamp-2 text-xs leading-snug text-slate-600 dark:text-slate-300 ${item.ignored ? 'line-through' : ''}`}
+                  {item.notes.length > 0 && (
+                    <ul
+                      data-test-id={`capture-item-notes-${index + 1}`}
+                      className={`list-disc pl-4 text-xs leading-snug text-slate-600 dark:text-slate-300 ${item.ignored ? 'line-through' : ''}`}
                     >
-                      {item.description}
-                    </p>
+                      {item.notes.map((note) => (
+                        <li key={noteKey(note)}>{note.text}</li>
+                      ))}
+                    </ul>
                   )}
                   <div className="flex flex-wrap gap-1">
                     <ItemCategoryChip category={item.category} />
-                    {item.tags.map((tag) => (
-                      <ItemChip key={tag} variant="secondary">
-                        {tag}
-                      </ItemChip>
-                    ))}
                   </div>
                 </div>
               </ContentSection>
@@ -208,9 +203,6 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
 
                   <ContentSection as="h4" compact title="Physical">
                     <div className="flex flex-wrap gap-2">
-                      <ItemDimensionsChip dimensions={item.dimensionsCm} />
-                      <ItemWeightChip weight={item.weight} />
-                      <ItemMaterialChip material={item.material} />
                       {item.colors.map((color) => (
                         <ItemColorChip key={color} color={color} />
                       ))}

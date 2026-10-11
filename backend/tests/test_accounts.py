@@ -12,6 +12,7 @@ import shutil
 import time
 import uuid
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -31,11 +32,23 @@ from app.accounts.tokens import (
     redact_tokens,
 )
 from app.config import Settings
+from app.decluttering.schemas import DeclutteringGroup, Purpose
+from app.decluttering.sessions import create_session
+from app.decluttering.trials import start_trial
 from app.main import create_app
-from app.models import Account, Item, ItemEmbedding, UsageRecord
-from tests.conftest import bearer, create_account
+from app.models import (
+    Account,
+    DeclutteringAnalysis,
+    DeclutteringSession,
+    Item,
+    ItemEmbedding,
+    Note,
+    Trial,
+    UsageRecord,
+)
+from tests.conftest import bearer, create_account, joined_session
 from tests.helpers import ITEM_OUTPUT, OPENROUTER_URL, PNG_BYTES, completion, model_output
-from tests.items import ITEM, new_id, put_item
+from tests.items import ITEM, new_id, note, put_item
 
 pytestmark = pytest.mark.anyio
 
@@ -102,10 +115,13 @@ async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID
     return account_id
 
 
-async def fill_account(api: httpx.AsyncClient, token: str) -> None:
-    """Give the account an item with its embedding entry, a photo and a usage record."""
+async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, token: str) -> None:
+    """Give the account an item with its note and its embedding entry, a photo, a note about the
+    person, a usage record, a decluttering analysis, a decluttering session and a trial."""
     item_id = new_id()
     assert (await put_item(api, token, item_id, ITEM)).status_code == 201
+    profile = {"notes": [note("I cycle to work", "user")]}
+    assert (await api.put("/api/profile", json=profile, headers=bearer(token))).status_code == 200
     photo = io.BytesIO()
     Image.new("RGB", (4, 4), "teal").save(photo, "JPEG")
     response = await api.put(
@@ -117,6 +133,18 @@ async def fill_account(api: httpx.AsyncClient, token: str) -> None:
     with respx.mock:
         answer_with_an_item()
         assert (await recognize(api, token)).status_code == 200
+    # One item is too few for a model call, so the analysis is stored empty, without a mock.
+    assert (await api.post("/api/decluttering/analysis", headers=bearer(token))).status_code == 200
+    # A decluttering session without its turns, and a trial it started, through the services
+    async with joined_session(db_connection) as session:
+        account_id = await account_id_of(db_connection, token)
+        now = datetime.now(UTC)
+        group = DeclutteringGroup(
+            title="Bags", purposes=[Purpose(text="trips", inferred=False)], why="Why.", item_ids=[]
+        )
+        stored = await create_session(session, account_id, group, now)
+        await start_trial(session, account_id, uuid.UUID(item_id), 7, "", now, stored.id)
+        await session.commit()
 
 
 def photo_files(tmp_path: Path) -> list[Path]:
@@ -163,8 +191,8 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
     api: httpx.AsyncClient, db_connection: AsyncConnection, tmp_path: Path
 ) -> None:
     token, other_token = await create_account(api), await create_account(api)
-    await fill_account(api, token)
-    await fill_account(api, other_token)
+    await fill_account(api, db_connection, token)
+    await fill_account(api, db_connection, other_token)
     account_id = await account_id_of(db_connection, token)
     other_id = await account_id_of(db_connection, other_token)
     assert len(photo_files(tmp_path)) == 2
@@ -173,8 +201,17 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
 
     assert response.status_code == 204
     assert response.content == b""
-    for column in (Account.id, Item.account_id, ItemEmbedding.account_id, UsageRecord.account_id):
-        assert list(await db_connection.scalars(select(column))) == [other_id]
+    for column in (
+        Account.id,
+        Item.account_id,
+        Note.account_id,
+        ItemEmbedding.account_id,
+        UsageRecord.account_id,
+        DeclutteringAnalysis.account_id,
+        DeclutteringSession.account_id,
+        Trial.account_id,
+    ):
+        assert set(await db_connection.scalars(select(column))) == {other_id}
     assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
     assert not (tmp_path / "photos" / str(account_id)).exists()
     # The token stops working at once.
@@ -195,10 +232,13 @@ async def test_deleting_an_account_without_photos_is_no_error(api: httpx.AsyncCl
 
 
 async def test_a_failed_directory_removal_keeps_the_files_and_no_path_in_the_error(
-    api: httpx.AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     token = await create_account(api)
-    await fill_account(api, token)
+    await fill_account(api, db_connection, token)
     files = photo_files(tmp_path)
     assert len(files) == 1
 

@@ -171,7 +171,7 @@ After the first deploy, in this order. Together they spend about three cents of 
 
 ## A seed catalog in the cloud
 
-Optional, for a demonstration with the 56 synthetic items of `backend/seed/`. Open the **Shell** of `loot-explorer-api`, which a paid instance has, and run:
+Optional, for a demonstration with the 66 synthetic items of `backend/seed/` and the notes about their owner. Open the **Shell** of `loot-explorer-api`, which a paid instance has, and run:
 
 ```bash
 python -m app.seed

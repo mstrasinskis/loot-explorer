@@ -71,7 +71,7 @@ from tests.helpers import (
     embeddings_body,
     model_output,
 )
-from tests.items import ITEM, new_id, put_item
+from tests.items import ITEM, new_id, note, put_item
 from tests.knowledge import FAKE_EMBEDDINGS, LIBRARY
 
 pytestmark = pytest.mark.anyio
@@ -492,9 +492,9 @@ def test_the_capture_saves_each_photos_items_with_their_labels(
         ("Tote bag", 1, "Canvas tote bag"),
         (None, None, "Desk lamp"),
     ]
-    # The capture keeps what the embedding reads: the tags, the colors and the material too.
+    # The capture keeps what the embedding reads: the colors and the notes too.
     tote = first.items[0]
-    assert (tote.tags, tote.colors, tote.material) == (("tote", "shopping"), ("beige",), "canvas")
+    assert (tote.colors, tote.notes) == (("beige",), tuple(ITEM_OUTPUT["notes"]))
     out = capsys.readouterr().out
     assert "first: 2 items, 1 of 1 golden labels matched" in out
     assert "second: provider_error" in out
@@ -547,21 +547,17 @@ async def catalog_of_three(
         api,
         token,
         "Garden hose",
-        description="A green garden hose",
-        tags=["garden"],
+        notes=[note("A green garden hose"), note("Made of rubber")],
         category="tools",
         colors=["green"],
-        material="rubber",
     )
     kindle = await add_item(
         api,
         token,
         "Kindle Paperwhite",
-        description="An e-reader with a lit screen",
-        tags=["reading"],
+        notes=[note("An e-reader with a lit screen"), note("For reading")],
         category="electronics",
         colors=["black"],
-        material="plastic",
     )
     return token, [tote, hose, kindle]
 
@@ -701,11 +697,9 @@ def captured_item(label: str | None, name: str) -> CapturedItem:
         iou=None if label is None else 0.9,
         box_2d=(0, 0, 100, 100),
         name=name,
-        description=f"A {name.lower()}.",
         category="home",
-        tags=(),
         colors=("white",),
-        material="plastic",
+        notes=(f"A {name.lower()}.",),
     )
 
 
@@ -917,11 +911,9 @@ CAPTURED_BOOK = {
     "iou": 0.8,
     "box_2d": [100, 100, 400, 300],
     "name": "Hardcover novel",
-    "description": "A hardcover novel with a blue jacket.",
     "category": "paper",
-    "tags": ["book", "novel"],
     "colors": ["blue"],
-    "material": "paper",
+    "notes": ["A hardcover novel with a blue jacket.", "Made of paper"],
 }
 
 
@@ -959,6 +951,20 @@ def test_a_capture_from_before_the_colors_list_names_one_color(tmp_path: Path) -
     [captured] = capture.load_captures(tmp_path)["old"].items
 
     assert captured.colors == ("blue",)
+
+
+def test_a_capture_from_before_the_notes_has_a_description(tmp_path: Path) -> None:
+    book = {key: value for key, value in CAPTURED_BOOK.items() if key != "notes"}
+    document = {
+        "model": "m",
+        "prompt_hash": "0" * 64,
+        "items": [book | {"description": "A novel.", "tags": ["book"], "material": "paper"}],
+    }
+    (tmp_path / "old.json").write_text(json.dumps(document))
+
+    [captured] = capture.load_captures(tmp_path)["old"].items
+
+    assert captured.notes == ("A novel.",)
 
 
 def run_main(eval_dir: Path, settings: Settings, *args: str) -> int:

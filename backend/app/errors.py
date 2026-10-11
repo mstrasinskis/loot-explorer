@@ -90,6 +90,13 @@ class ApiError(Exception):
         self.details = details
 
 
+def invalid_request(problems: list[FieldError]) -> ApiError:
+    """The error of a validation that a route does itself: 400 `invalid_request`, with the
+    problems as its details and a message that lists them."""
+    message = "; ".join(f"{problem.field}: {problem.message}" for problem in problems)
+    return ApiError("invalid_request", message, details=problems)
+
+
 def error_responses(*codes: ErrorCode) -> dict[int | str, dict[str, Any]]:
     """The OpenAPI `responses` of a route that returns `codes`: each status with its codes."""
     codes_by_status: dict[int, list[str]] = {}

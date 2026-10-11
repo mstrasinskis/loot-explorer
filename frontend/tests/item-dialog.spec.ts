@@ -132,18 +132,28 @@ test('edits the item and shows the fields that the server stored', async ({ page
   await page.getByTestId('item-edit-name-input').fill(' ');
   await expect(saveButton).toBeDisabled();
   await page.getByTestId('item-edit-name-input').fill('Reading lamp');
-  await page.getByTestId('item-edit-description-input').fill('A lamp by the bed.');
+  await page.getByTestId('item-edit-note-add-button').click();
+  await page.getByTestId('item-edit-note-input-2').fill('A lamp by the bed.');
   await saveButton.click();
 
   await expect(page.getByTestId('item-edit-dialog')).toHaveCount(0);
   await expect(dialog.getByTestId('item-detail-name')).toHaveText('Reading lamp');
-  await expect(dialog.getByTestId('item-detail-description')).toHaveText('A lamp by the bed.');
-  // The item has no photo, so the save sends none.
+  await expect(dialog.getByTestId('item-detail-note-1')).toHaveText('A desk lamp.');
+  await expect(dialog.getByTestId('item-detail-note-2')).toHaveText('A lamp by the bed.');
+  // The item has no photo, so the save sends none. The kept note goes without its time, as it
+  // was, and the added one as the user's.
   expect(writes).toEqual([
     {
       method: 'PUT',
       path: `/api/items/${lamp.id}`,
-      json: { ...toItemInput(lamp), name: 'Reading lamp', description: 'A lamp by the bed.' },
+      json: {
+        ...toItemInput(lamp),
+        name: 'Reading lamp',
+        notes: [
+          { text: 'A desk lamp.', source: 'recognition', relatedItemId: null },
+          { text: 'A lamp by the bed.', source: 'user', relatedItemId: null },
+        ],
+      },
     },
   ]);
 });

@@ -20,22 +20,15 @@ from app.commands import RequestCounts
 from app.db import SessionFactory
 from app.errors import ApiError, ErrorCode
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST, OpenRouterEmbeddings
-from app.models import Item, ItemEmbedding
+from app.models import Item, ItemEmbedding, Note
 from app.schemas import Usage
 from app.search.template import TEMPLATE_VERSION, render, text_hash
 from app.usage.service import record_usage, with_usage
 
 logger = logging.getLogger(__name__)
 
-# What render() reads
-TEMPLATE_COLUMNS = (
-    Item.name,
-    Item.category,
-    Item.description,
-    Item.tags,
-    Item.colors,
-    Item.material,
-)
+# What render() reads from an item's row, besides its notes
+TEMPLATE_COLUMNS = (Item.name, Item.category, Item.colors)
 
 
 @dataclass
@@ -53,7 +46,7 @@ class EmbedCounts(RequestCounts):
 async def delete_stale_entry(session: AsyncSession, item: Item, model: str) -> str | None:
     """Delete the item's entry unless it is current, and return the text to embed, or None
     for a current entry. The caller commits."""
-    text = render(item)
+    text = render(item, [note.text for note in item.notes])
     of_item = (ItemEmbedding.account_id == item.account_id, ItemEmbedding.item_id == item.id)
     result = await session.execute(
         select(ItemEmbedding.text_hash, ItemEmbedding.template_version, ItemEmbedding.model).where(
@@ -69,6 +62,24 @@ async def delete_stale_entry(session: AsyncSession, item: Item, model: str) -> s
     return text
 
 
+async def _note_texts(
+    session: AsyncSession, account_id: uuid.UUID, item_ids: Sequence[uuid.UUID] | None
+) -> dict[uuid.UUID, list[str]]:
+    """The texts of the items' notes in their order, by item: of the items with `item_ids`, or
+    of every item of the account for None."""
+    query = (
+        select(Note.item_id, Note.text)
+        .where(Note.account_id == account_id, Note.item_id.is_not(None))
+        .order_by(Note.item_id, Note.position)
+    )
+    if item_ids is not None:
+        query = query.where(Note.item_id.in_(item_ids))
+    texts: dict[uuid.UUID, list[str]] = {}
+    for item_id, text in await session.execute(query):
+        texts.setdefault(item_id, []).append(text)
+    return texts
+
+
 async def store_entries(
     session: AsyncSession,
     account_id: uuid.UUID,
@@ -81,13 +92,17 @@ async def store_entries(
     The items stay locked until the commit, so a save cannot change one between the comparison
     and the upsert.
     """
+    item_ids = [item_id for item_id, _, _ in embedded]
     locked = await session.execute(
         select(Item.id, *TEMPLATE_COLUMNS)
-        .where(Item.account_id == account_id, Item.id.in_([item_id for item_id, _, _ in embedded]))
+        .where(Item.account_id == account_id, Item.id.in_(item_ids))
         .order_by(Item.id)
         .with_for_update()
     )
-    current = {row.id: text_hash(render(row)) for row in locked}
+    rows = locked.all()
+    # After the lock, so that a save cannot change the notes under the comparison
+    notes = await _note_texts(session, account_id, item_ids)
+    current = {row.id: text_hash(render(row, notes.get(row.id, []))) for row in rows}
     created_at = datetime.now(UTC)
     entries = []
     for item_id, text, vector in embedded:
@@ -180,10 +195,11 @@ async def embed_account(
         .where(Item.account_id == account_id)
         .order_by(Item.id)
     )
+    notes = await _note_texts(session, account_id, None)
     pending: list[tuple[uuid.UUID, str]] = []
     for row in rows:
         counts.items += 1
-        text = render(row)
+        text = render(row, notes.get(row.id, []))
         entry = (row.text_hash, row.template_version, row.model)
         if everything or entry != (text_hash(text), TEMPLATE_VERSION, embeddings.model):
             pending.append((row.id, text))

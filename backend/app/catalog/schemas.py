@@ -3,22 +3,72 @@ of the fields are in app/catalog/fields.py."""
 
 import base64
 import uuid
+from datetime import datetime
+from typing import Annotated
 
-from pydantic import Field, field_validator
+from pydantic import AfterValidator, Field, field_validator
+from pydantic_core import PydanticCustomError
 
 from app.catalog.fields import (
+    MAX_NOTES_PER_ITEM,
     MAX_SAFE_INTEGER,
     STORED_IN_PATTERN,
     Category,
     Colors,
     DaysBetweenUses,
-    Description,
-    DimensionsCm,
-    Material,
     Name,
-    Tags,
+    NoteSource,
+    NoteText,
 )
-from app.schemas import ApiModel, StrictApiModel
+from app.schemas import ApiModel, StrictApiModel, unix_ms
+
+
+class NoteInput(StrictApiModel):
+    """A note as a client saves it. Within its list, an item's notes or the person's, a note is
+    identified by its text and its related item: a save keeps the matching notes as they are, and
+    writes the others anew."""
+
+    text: NoteText = Field(description="One statement in free text")
+    source: NoteSource = Field(
+        description="Who wrote the note: the recognition, the user or the decluttering agent. A note "
+        "that a save keeps also keeps its source."
+    )
+    related_item_id: uuid.UUID | None = Field(
+        strict=False,
+        description="The ID of the account's item that the note links to, never the item's own, "
+        "or null",
+    )
+
+
+class Note(NoteInput):
+    """A saved note."""
+
+    created_at: int = Field(
+        description="Unix milliseconds, set by the server when the note was first saved"
+    )
+
+    @field_validator("created_at", mode="before")
+    @classmethod
+    def created_at_as_unix_ms(cls, value: object) -> object:
+        # The database holds a timestamp.
+        if isinstance(value, datetime):
+            return unix_ms(value)
+        return value
+
+
+def check_unique_notes(value: list[NoteInput]) -> list[NoteInput]:
+    if len({(note.text, note.related_item_id) for note in value}) < len(value):
+        raise PydanticCustomError(
+            "duplicate_note", "Each note needs a text of its own, or another related item"
+        )
+    return value
+
+
+Notes = Annotated[
+    list[NoteInput],
+    Field(max_length=MAX_NOTES_PER_ITEM, description="In the order they are shown"),
+    AfterValidator(check_unique_notes),
+]
 
 
 class ItemInput(StrictApiModel):
@@ -26,10 +76,8 @@ class ItemInput(StrictApiModel):
     table have their names."""
 
     name: Name
-    description: Description
-    tags: Tags
+    notes: Notes
     colors: Colors
-    material: Material
     purchase_date: int = Field(
         ge=-MAX_SAFE_INTEGER,
         le=MAX_SAFE_INTEGER,
@@ -47,14 +95,18 @@ class ItemInput(StrictApiModel):
     )
     is_container: bool
     category: Category
-    weight: float = Field(ge=0, description="Kilograms")
-    dimensions_cm: DimensionsCm
+
+
+def thumbnail_data_url(thumbnail: bytes) -> str:
+    """The stored JPEG as the API returns it."""
+    return "data:image/jpeg;base64," + base64.b64encode(thumbnail).decode("ascii")
 
 
 class Item(ItemInput):
     """A saved item."""
 
     id: uuid.UUID
+    notes: list[Note]  # type: ignore[assignment]  # the saved notes, with their times
     creation_time: int = Field(description="Unix milliseconds, set by the server")
     last_edited_time: int = Field(description="Unix milliseconds, set by the server")
     thumbnail: str | None = Field(
@@ -65,9 +117,7 @@ class Item(ItemInput):
     @classmethod
     def thumbnail_as_data_url(cls, value: object) -> object:
         # The database holds the JPEG itself.
-        if isinstance(value, bytes):
-            return "data:image/jpeg;base64," + base64.b64encode(value).decode("ascii")
-        return value
+        return thumbnail_data_url(value) if isinstance(value, bytes) else value
 
 
 class ItemListResponse(ApiModel):

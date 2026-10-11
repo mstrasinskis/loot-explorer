@@ -29,6 +29,7 @@ from app.config import Settings
 from app.errors import ApiError
 from app.llm.chat import message_usage
 from app.llm.openrouter import upstream_error_message
+from app.usage.service import UsageKind
 
 MODEL_CALL_LIMIT = 6
 TOOL_CALL_LIMIT = 10
@@ -69,13 +70,14 @@ class Answer:
 
 
 class UsageMiddleware(AgentMiddleware):
-    """Notes each model call in the trace as it returns, with what it billed, so that a run that
-    fails partway still records its earlier calls."""
+    """Notes each model call in the trace as it returns, with what it billed under `kind`, so
+    that a run that fails partway still records its earlier calls."""
 
-    def __init__(self, trace: Trace, model: str) -> None:
+    def __init__(self, trace: Trace, model: str, kind: UsageKind = "chat") -> None:
         super().__init__()
         self.trace = trace
         self.model = model
+        self.kind = kind
 
     async def awrap_model_call(
         self,
@@ -88,7 +90,7 @@ class UsageMiddleware(AgentMiddleware):
             if isinstance(message, AIMessage):
                 usage = message_usage(message, self.model)
                 if usage is not None:
-                    self.trace.billed.append(Billed("chat", usage, None))
+                    self.trace.billed.append(Billed(self.kind, usage, None))
         return response
 
 

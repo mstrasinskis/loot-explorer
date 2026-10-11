@@ -40,11 +40,9 @@ class CapturedItem:
     iou: float | None
     box_2d: tuple[float, ...]
     name: str
-    description: str
     category: str
-    tags: tuple[str, ...]
     colors: tuple[str, ...]
-    material: str
+    notes: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -68,12 +66,11 @@ def load_captures(captures_dir: Path) -> dict[str, Capture]:
                 iou=item["iou"],
                 box_2d=tuple(item["box_2d"]),
                 name=item["name"],
-                description=item["description"],
                 category=item["category"],
-                tags=tuple(item["tags"]),
                 # A capture from before the colors list names one color.
                 colors=tuple(item["colors"]) if "colors" in item else (item["color"],),
-                material=item["material"],
+                # A capture from before the notes has a description.
+                notes=tuple(item["notes"]) if "notes" in item else (item["description"],),
             )
             for item in document["items"]
         ]
@@ -131,11 +128,9 @@ async def capture_photos(
                         "iou": found.get(index, (None, None))[1],
                         "box_2d": list(item.box_2d),
                         "name": item.name,
-                        "description": item.description,
                         "category": item.category,
-                        "tags": item.tags,
                         "colors": item.colors,
-                        "material": item.material,
+                        "notes": item.notes,
                     }
                     for index, item in enumerate(response.items)
                 ],

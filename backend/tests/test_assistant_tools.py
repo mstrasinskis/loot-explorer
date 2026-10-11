@@ -148,8 +148,7 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
                 "purchasePrice": 12,
                 "annualUpkeep": 0,
                 "usageFrequency": "Weekly",
-                "material": "canvas",
-                "description": ITEM["description"],
+                "notes": [ITEM["notes"][0]["text"]],
                 "storedIn": {"id": str(nightstand), "name": "Nightstand"},
             },
             {
@@ -160,8 +159,7 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
                 "purchasePrice": 12,
                 "annualUpkeep": 0,
                 "usageFrequency": "Weekly",
-                "material": "canvas",
-                "description": ITEM["description"],
+                "notes": [ITEM["notes"][0]["text"]],
                 "storedIn": None,
             },
         ]
@@ -277,7 +275,7 @@ async def test_list_catalog_without_filters_lists_the_catalog_cut_at_the_cap(
     assert [item["name"] for item in result["items"]] == sorted(BY_NAME, key=str.casefold)[
         :MAX_LISTED
     ]
-    assert (context.trace.calls[0].arguments, context.trace.calls[0].summary) == ({}, "56 items")
+    assert (context.trace.calls[0].arguments, context.trace.calls[0].summary) == ({}, "66 items")
 
 
 async def test_list_catalog_gives_each_items_price_upkeep_and_usage(context: ToolContext) -> None:
@@ -288,6 +286,7 @@ async def test_list_catalog_gives_each_items_price_upkeep_and_usage(context: Too
         for item in result["items"]
     ] == [
         ("Electric kettle", 45, 0, "Many times a day"),
+        ("Enamel stovetop kettle", 35, 0, "Monthly"),
         ("Fondue set", 0, 0, "Never"),
         ("Nonstick frying pan", 39, 0, "Almost every day"),
     ]
@@ -326,14 +325,14 @@ async def test_summarize_catalog_sums_the_seed_up(context: ToolContext) -> None:
 
     assert result["itemCount"] == len(SEED_ITEMS)
     assert result["byCategory"][:2] == [
-        {"category": "clothing", "count": 11},
-        {"category": "accessories", "count": 5},
+        {"category": "clothing", "count": 13},
+        {"category": "cable", "count": 6},
     ]
     assert sum(entry["count"] for entry in result["byCategory"]) == len(SEED_ITEMS)
     assert result["byContainer"] == [
         {"id": BY_NAME[name], "name": name, "itemCount": count}
         for name, count in [
-            ("Bedroom wardrobe", 11),
+            ("Bedroom wardrobe", 15),
             ("Blue storage box", 4),
             ("Desk drawer organizer", 4),
             ("Hallway shoe rack", 3),
@@ -342,7 +341,7 @@ async def test_summarize_catalog_sums_the_seed_up(context: ToolContext) -> None:
             ("Toolbox", 2),
         ]
     ]
-    assert (result["totalPurchasePrice"], result["totalAnnualUpkeep"]) == (7082, 150)
+    assert (result["totalPurchasePrice"], result["totalAnnualUpkeep"]) == (7920, 170)
     assert result["neverUsed"] == [
         {"id": BY_NAME[name], "name": name}
         for name in ["Eau de parfum", "Fondue set", "HDMI cable", "Yoga mat"]
@@ -350,7 +349,7 @@ async def test_summarize_catalog_sums_the_seed_up(context: ToolContext) -> None:
     assert {str(item_id) for item_id in context.trace.items} == {
         entry["id"] for entry in result["byContainer"] + result["neverUsed"]
     }
-    assert context.trace.calls[0].summary == "56 items"
+    assert context.trace.calls[0].summary == "66 items"
 
 
 @pytest.fixture

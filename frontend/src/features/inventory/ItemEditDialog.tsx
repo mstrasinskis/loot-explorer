@@ -2,6 +2,7 @@ import React from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { SelectField, type SelectOption } from '../../components/fields/SelectField';
 import { TextField } from '../../components/fields/TextField';
+import { TextListField } from '../../components/fields/TextListField';
 import ContentSection from '../../components/app/ContentSection';
 import { Button } from '../../components/ui/button';
 import {
@@ -13,11 +14,11 @@ import {
 } from '../../components/ui/dialog';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { ITEM_CATEGORIES, ITEM_CATEGORY_LABELS } from '../../item/itemCategory';
-import { ITEM_MATERIAL_LABELS, ITEM_MATERIALS } from '../../item/itemMaterial';
+import { MAX_ITEM_NOTES } from '../../item/note';
+import { newNoteDraft } from '../../item/noteDraft';
 import ColorDotSelector from './ColorDotSelector';
 import DaysBetweenUsesField from './DaysBetweenUsesField';
 import { CATEGORY_ICONS } from './ItemCategoryChip';
-import { MATERIAL_ICONS } from './ItemMaterialIcon';
 import PriceModeControl from './PriceModeControl';
 import PurchaseDateField from './PurchaseDateField';
 import {
@@ -27,7 +28,7 @@ import {
   type ItemDraft,
 } from './itemDraft';
 
-// An option of the category and material selects: the icon, then the label.
+// An option of the category select: the icon, then the label.
 const iconOption = <TValue extends string>(
   value: TValue,
   Icon: LucideIcon,
@@ -46,10 +47,6 @@ const CATEGORY_OPTIONS = ITEM_CATEGORIES.map((category) =>
   iconOption(category, CATEGORY_ICONS[category], ITEM_CATEGORY_LABELS[category]),
 );
 
-const MATERIAL_OPTIONS = ITEM_MATERIALS.map((material) =>
-  iconOption(material, MATERIAL_ICONS[material], ITEM_MATERIAL_LABELS[material]),
-);
-
 type ItemEditFormProps = {
   item: EditableItemFields;
   onSave: (fields: EditableItemFields) => Promise<void>;
@@ -58,13 +55,15 @@ type ItemEditFormProps = {
 
 const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) => {
   const { dialogNode, showAlert } = useAppDialog();
-  const [draft, setDraft] = React.useState(() => buildItemDraft(item));
+  // Built once: the draft's note rows get their keys when it is built.
+  const [initialDraft] = React.useState(() => buildItemDraft(item));
+  const [draft, setDraft] = React.useState(initialDraft);
   const [isSaving, setIsSaving] = React.useState(false);
   const update = (changes: Partial<ItemDraft>) =>
     setDraft((current) => ({ ...current, ...changes }));
 
   const isNameBlank = draft.name.trim() === '';
-  const hasChanges = JSON.stringify(draft) !== JSON.stringify(buildItemDraft(item));
+  const hasChanges = JSON.stringify(draft) !== JSON.stringify(initialDraft);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -98,20 +97,23 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
               errorMessage="Name is required"
               testId="item-edit-name-input"
             />
-            <TextField
-              label="Description"
-              multiline
-              rows={4}
-              value={draft.description}
-              onChange={(description) => update({ description })}
-              testId="item-edit-description-input"
-            />
             <SelectField
               label="Category"
               value={draft.category}
               onChange={(category) => update({ category })}
               options={CATEGORY_OPTIONS}
               testId="item-edit-category-select"
+            />
+          </ContentSection>
+
+          <ContentSection as="h3" title="Notes">
+            <TextListField
+              value={draft.notes}
+              onChange={(notes) => update({ notes })}
+              newRow={newNoteDraft}
+              max={MAX_ITEM_NOTES}
+              rowLabel="Note"
+              testIdPrefix="item-edit-note"
             />
           </ContentSection>
 
@@ -136,51 +138,6 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
           </ContentSection>
 
           <ContentSection as="h3" title="Physical" className="gap-4">
-            <div className="grid grid-cols-3 gap-2">
-              <TextField
-                label="Width (cm)"
-                type="number"
-                min={0}
-                step="0.1"
-                value={draft.width}
-                onChange={(width) => update({ width })}
-                testId="item-edit-width-input"
-              />
-              <TextField
-                label="Height (cm)"
-                type="number"
-                min={0}
-                step="0.1"
-                value={draft.height}
-                onChange={(height) => update({ height })}
-                testId="item-edit-height-input"
-              />
-              <TextField
-                label="Depth (cm)"
-                type="number"
-                min={0}
-                step="0.1"
-                value={draft.depth}
-                onChange={(depth) => update({ depth })}
-                testId="item-edit-depth-input"
-              />
-            </div>
-            <TextField
-              label="Weight (kg)"
-              type="number"
-              min={0}
-              step="0.01"
-              value={draft.weight}
-              onChange={(weight) => update({ weight })}
-              testId="item-edit-weight-input"
-            />
-            <SelectField
-              label="Material"
-              value={draft.material}
-              onChange={(material) => update({ material })}
-              options={MATERIAL_OPTIONS}
-              testId="item-edit-material-select"
-            />
             <ColorDotSelector
               label="Colors"
               value={draft.colors}

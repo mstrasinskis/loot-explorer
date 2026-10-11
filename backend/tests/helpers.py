@@ -26,14 +26,10 @@ EMBEDDING_USAGE = {"prompt_tokens": 12, "total_tokens": 12, "cost": 0.00000024}
 ITEM_OUTPUT: dict[str, Any] = {
     "box_2d": [120, 80, 640, 410],
     "name": "Canvas tote bag",
-    "description": "A beige canvas tote bag.",
+    "notes": ["A beige canvas tote bag.", "Has two long handles.", "Used for carrying groceries."],
     "category": "bags",
-    "tags": ["tote", "shopping"],
     "colors": ["beige"],
-    "material": "canvas",
-    "weight": 0.3,
     "purchasePrice": 25,
-    "dimensions_cm": {"width": 40, "height": 42, "depth": 10},
 }
 
 

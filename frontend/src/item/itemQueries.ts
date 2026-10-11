@@ -1,6 +1,7 @@
 import {
   keepPreviousData,
   partialMatchKey,
+  type QueryClient,
   type QueryKey,
   useMutation,
   useQuery,
@@ -28,6 +29,10 @@ const itemQueryKeys = {
   // A photo upload updates this cache itself.
   photo: (itemId: string) => ['item-photos', itemId] as const,
 };
+
+/** Fetch every item query again, after a write outside the item API, such as a trial's note. */
+export const invalidateItems = (queryClient: QueryClient) =>
+  queryClient.invalidateQueries({ queryKey: ITEM_QUERY_KEY });
 
 export const useAllItems = () => useQuery({ queryKey: itemQueryKeys.all, queryFn: getAllItems });
 

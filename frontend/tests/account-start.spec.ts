@@ -6,6 +6,7 @@ type AccountResponse = components['schemas']['AccountResponse'];
 type CreateAccountResponse = components['schemas']['CreateAccountResponse'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
+type Profile = components['schemas']['Profile'];
 type UsageResponse = components['schemas']['UsageResponse'];
 
 const CREATED_AT = Date.UTC(2026, 8, 24, 12);
@@ -14,7 +15,10 @@ const UNAUTHORIZED: ErrorResponse = {
   usage: null,
 };
 
-/** Answer GET /api/accounts/me and GET /api/usage for `token`, and 401 for any other token. */
+/**
+ * Answer the reads of Settings, GET /api/accounts/me, /api/usage and /api/profile, for `token`,
+ * and 401 for any other token. The profile holds one note.
+ */
 const mockAccount = async (page: Page, token: string): Promise<void> => {
   const account: AccountResponse = { createdAt: CREATED_AT, itemCount: 3 };
   const usage: UsageResponse = {
@@ -24,12 +28,18 @@ const mockAccount = async (page: Page, token: string): Promise<void> => {
     firstRequestAt: null,
     lastRequestAt: null,
   };
-  const answer = (route: Route, json: AccountResponse | UsageResponse) =>
+  const profile: Profile = {
+    notes: [
+      { text: 'I cycle to work.', source: 'user', relatedItemId: null, createdAt: CREATED_AT },
+    ],
+  };
+  const answer = (route: Route, json: AccountResponse | UsageResponse | Profile) =>
     route.request().headers().authorization === `Bearer ${token}`
       ? route.fulfill({ json })
       : route.fulfill({ status: 401, json: UNAUTHORIZED });
   await page.route('**/api/accounts/me', (route) => answer(route, account));
   await page.route('**/api/usage', (route) => answer(route, usage));
+  await page.route('**/api/profile', (route) => answer(route, profile));
 };
 
 const mockAccountCreation = async (page: Page, token: string): Promise<void> => {
@@ -158,10 +168,47 @@ test('deletes the catalog and comes back to the start screen', async ({ page }) 
   expect(stored).not.toContain(token);
 });
 
+test('saves the notes about the person from Settings', async ({ page }) => {
+  const token = makeToken();
+  await storeAccountToken(page, token);
+  await mockAccount(page, token);
+  // Registered after mockAccount, so Playwright tries it first, and it passes the read on. The
+  // answer is the request's notes, each as old as the save.
+  await page.route('**/api/profile', (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    const input = route.request().postDataJSON() as components['schemas']['ProfileInput'];
+    const saved: Profile = {
+      notes: input.notes.map((note) => ({ ...note, createdAt: Date.UTC(2026, 9, 11, 12) })),
+    };
+    return route.fulfill({ json: saved });
+  });
+  const sentRequest = page.waitForRequest(
+    (request) => request.method() === 'PUT' && request.url().endsWith('/api/profile'),
+  );
+
+  await page.goto('/settings');
+  const saveButton = page.getByTestId('settings-profile-save-button');
+  await expect(page.getByTestId('settings-profile-note-input-1')).toHaveValue('I cycle to work.');
+  await expect(saveButton).toBeDisabled();
+  await page.getByTestId('settings-profile-note-add-button').click();
+  await page.getByTestId('settings-profile-note-input-2').fill('I swim on Mondays.');
+  await saveButton.click();
+
+  // The kept note as it was, without its time, and the new one as the user's.
+  expect((await sentRequest).postDataJSON()).toEqual({
+    notes: [
+      { text: 'I cycle to work.', source: 'user', relatedItemId: null },
+      { text: 'I swim on Mondays.', source: 'user', relatedItemId: null },
+    ],
+  });
+  await expect(saveButton).toBeDisabled();
+  await expect(page.getByTestId('settings-profile-note-input-2')).toHaveValue('I swim on Mondays.');
+});
+
 test('brings back the start screen when the server rejects the stored token', async ({ page }) => {
   const token = makeToken();
   await storeAccountToken(page, token);
-  for (const url of ['**/api/accounts/me', '**/api/usage']) {
+  for (const url of ['**/api/accounts/me', '**/api/usage', '**/api/profile']) {
     await page.route(url, (route) => route.fulfill({ status: 401, json: UNAUTHORIZED }));
   }
 

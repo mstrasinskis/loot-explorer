@@ -8,7 +8,7 @@ with Docker running:
         --model google/gemini-3.7-flash --reasoning-effort low
 
 The run starts a Postgres container from the image in compose.yaml and migrates it. It loads the
-seed into a new account, with the item of the checks whose description carries an injected
+seed into a new account, with the item of the checks whose notes carry an injected
 instruction, and ingests the library at CHUNK_SETTING. Then it runs each case's question through
 the agent and judges the answer by the case's rules: the expected tool, when the case names one,
 was called, the cited items or the cited source match, and the reply holds or lacks what the
@@ -534,7 +534,7 @@ def evals_tracing(settings: Settings) -> Tracing | None:
     return build_tracing(settings, project=f"{settings.langsmith_project}-evals")
 
 
-def _inputs_hash(paths: Sequence[Path]) -> str:
+def inputs_hash(paths: Sequence[Path]) -> str:
     digest = hashlib.sha256()
     for path in paths:
         content = path.read_bytes()
@@ -561,7 +561,7 @@ def describe_configuration(
         "model_call_limit": MODEL_CALL_LIMIT,
         "tool_call_limit": TOOL_CALL_LIMIT,
         "system_prompt": hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest(),
-        "inputs": _inputs_hash(inputs),
+        "inputs": inputs_hash(inputs),
     }
 
 

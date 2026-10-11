@@ -1,7 +1,7 @@
 """The ORM models, one per table. migrations/env.py imports this module, so Alembic sees them all."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from pgvector.sqlalchemy import Vector
@@ -11,10 +11,12 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Identity,
+    Index,
     Text,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 
@@ -33,10 +35,11 @@ class Account(Base):
 
 
 class Item(Base):
-    """An item of an account's catalog. The columns are the fields of the API's `Item`.
+    """An item of an account's catalog. The columns are the fields of the API's `Item`, and
+    its notes are rows of `notes`.
 
     The client generates the ID, so it is unique only within the account. The times are Unix
-    milliseconds, and `dimensions_cm` holds the API's JSON object.
+    milliseconds.
     """
 
     __tablename__ = "items"
@@ -48,10 +51,7 @@ class Item(Base):
     creation_time: Mapped[int] = mapped_column(BigInteger)
     last_edited_time: Mapped[int] = mapped_column(BigInteger)
     name: Mapped[str]
-    description: Mapped[str]
-    tags: Mapped[list[str]] = mapped_column(ARRAY(Text))
     colors: Mapped[list[str]] = mapped_column(ARRAY(Text))
-    material: Mapped[str]
     category: Mapped[str]
     # -1 means unknown.
     purchase_date: Mapped[int] = mapped_column(BigInteger)
@@ -61,13 +61,53 @@ class Item(Base):
     # The container's item ID, or '' for none. No foreign key, as in the frontend.
     stored_in: Mapped[str]
     is_container: Mapped[bool]
-    weight: Mapped[float]
-    dimensions_cm: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # The JPEG thumbnail, and the photo's file name in the account's photo directory, with its
     # MIME type. An item without a photo has none of them.
     thumbnail: Mapped[bytes | None]
     photo_file: Mapped[str | None]
     photo_type: Mapped[str | None]
+    # The item's notes in their order, loaded with the item, because an async session cannot
+    # lazy-load. app/catalog/notes.py writes them with statements of its own.
+    notes: Mapped[list["Note"]] = relationship(
+        primaryjoin="and_(Item.account_id == Note.account_id, Item.id == Note.item_id)",
+        foreign_keys="[Note.account_id, Note.item_id]",
+        order_by="Note.position",
+        lazy="selectin",
+        viewonly=True,
+    )
+
+
+class Note(Base):
+    """One statement in free text about an item, or about the person when it has no item. A
+    note with a related item is a link to that item, and its text says which.
+
+    Both foreign keys to `items` include the account, so a note never points into another
+    account, and an item's deletion takes its notes and the links to it.
+    """
+
+    __tablename__ = "notes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_id", "item_id"], ["items.account_id", "items.id"], ondelete="CASCADE"
+        ),
+        ForeignKeyConstraint(
+            ["account_id", "related_item_id"],
+            ["items.account_id", "items.id"],
+            ondelete="CASCADE",
+        ),
+        Index("ix_notes_account_id_item_id", "account_id", "item_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
+    item_id: Mapped[uuid.UUID | None]
+    related_item_id: Mapped[uuid.UUID | None]
+    # The note's place in its item's list, or in the person's
+    position: Mapped[int]
+    text: Mapped[str]
+    # A NoteSource from app/catalog/fields.py
+    source: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class ItemEmbedding(Base):
@@ -112,6 +152,83 @@ class KnowledgeChunk(Base):
     # The headers, joined with " > "
     section_path: Mapped[str]
     chunker_version: Mapped[str]
+
+
+class DeclutteringAnalysis(Base):
+    """An account's latest decluttering analysis: the groups that the discovery
+    proposed, as the API returns them. One row per account, which each run replaces."""
+
+    __tablename__ = "decluttering_analyses"
+
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    model: Mapped[str]
+    # The groups as app/decluttering/schemas.py's DeclutteringGroup renders them to JSON
+    groups: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+
+
+class DeclutteringSession(Base):
+    """A decluttering session: the snapshot of the group it discusses, and its
+    turns, the person's text and the agent's turn, as the API returns them. One row per session.
+    The notes and the trials that the agent writes go to their own tables."""
+
+    __tablename__ = "decluttering_sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # When the last turn was stored, or the session closed
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # `open` or `closed`
+    status: Mapped[str]
+    # The group as app/decluttering/schemas.py's DeclutteringGroup renders it to JSON
+    group: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # The turns as DeclutteringMessage renders them to JSON, in their order
+    messages: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+
+
+class Trial(Base):
+    """A trial of living without an item: the person sets the item aside until a day, with the
+    substitutes they named, and ends the trial with an outcome. The item stays either way.
+
+    The foreign key to `items` includes the account, so a trial never points into another
+    account, and an item's deletion takes its trials. An item has at most one active trial, one
+    without `ended_at`, which the partial unique index enforces. A trial that a decluttering session
+    started names the session, until the session is deleted.
+    """
+
+    __tablename__ = "trials"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_id", "item_id"], ["items.account_id", "items.id"], ondelete="CASCADE"
+        ),
+        Index(
+            "ix_trials_active_item",
+            "account_id",
+            "item_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
+    item_id: Mapped[uuid.UUID]
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("decluttering_sessions.id", ondelete="SET NULL")
+    )
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # The last day of the trial
+    ends_on: Mapped[date]
+    # What stands in for the item, in the person's words, or empty
+    substitutes: Mapped[str]
+    # `keep` or `part` once the trial has ended, and when
+    outcome: Mapped[str | None]
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class UsageRecord(Base):

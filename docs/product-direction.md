@@ -1,6 +1,6 @@
 # Product brief: fewer things, without losing what matters
 
-Status: discovery draft, based on the discussion of 2026-10-10. This describes the intended product, not functionality already implemented or an approved engineering plan. The core direction and journey come from the discussion; proposed starting scope, validation steps and unresolved decisions are marked below.
+Status: the brief of 2026-10-10, built by the [implementation proposal](excess-review-proposal.md) as Stage 8 on 2026-10-11, under the name decluttering ([ADR-0017](adr/0017-decluttering-with-write-tools.md)). It stays the statement of the product's intent: the journey, the knowledge it needs and the validation. The proposal answers the decisions listed at the end, and the decluttering checks, the gate of the journey, wait for the author's runs ([backlog.md](backlog.md#the-decluttering-gate)).
 
 ## Core function: find excess and help the user try living without it
 
@@ -107,6 +107,26 @@ The exact disposal choices and whether Loot follows the item through donation, s
 
 The application needs to learn enough about the person to assess substitutions without repeating the same questions. "Memory" describes this capability; it does not imply one universal table or one large conversation summary.
 
+### What the catalog records today
+
+An item has a name, a description, tags, a category, a material, colors, a purchase date and price, an annual upkeep, one self-reported frequency of use, a weight, dimensions and a place of storage, which may be another item. The recognition fills the name, the description, the tags, the category, the material, the colors and its estimates of the price, the weight and the dimensions; the purchase date, the upkeep and the frequency are what the person typed. Nothing records what an item is for, why the person keeps it or how it relates to other items, and there are no records of individual uses, only the one frequency per item.
+
+Against the ranking factors of step 2:
+
+| Factor | Recorded today | The first version adds |
+|--------|----------------|------------------------|
+| Coverage of the item's purposes by what the person keeps | Nothing: no field holds a purpose | Purposes inferred by the model from the name, description, tags and category. A purpose the person confirms or corrects becomes an item note |
+| Unique capabilities and their conditions | Partly: the description and tags, as the recognition or the person wrote them | Item notes from the person's answers |
+| Quality and comfort of the substitutes | Nothing | Item notes |
+| Preferences, attachment and reasons to keep | Nothing | Profile facts and item notes |
+| Frequency of use, seasonality and activities | The frequency, one number per item | Profile facts. The frequency stays self-reported |
+| Condition, simultaneous use and backups | Nothing | Item notes and relationships between items |
+| Space or other burden relieved | Partly: the weight, the dimensions and the place of storage | Nothing new |
+
+In the first version, therefore, every purpose that the discovery uses is a model inference from a short text, and the ranking rests on that inference and the person's answers. This is the main technical risk of the journey: a wrongly inferred purpose makes a wrong group, and nothing but the answers of a review corrects it. The discovery must present an inferred purpose as an inference, as step 1 requires, and a sparse description is the first reason to ask before proposing.
+
+The discovery is a separate analysis over the whole catalog, not a turn of the assistant: the assistant's catalog tools return at most 50 items per call, and the discovery needs every item at once. The duplicate check is not this analysis either. It compares descriptions by embedding distance and finds near-identical items, where the discovery looks for different items with the same purpose. Its embeddings may still help to find candidates.
+
 ### Separate information by meaning
 
 | Information | Proposed home | Example |
@@ -152,7 +172,9 @@ These are recommendations for the next step, not a scheduled implementation comm
 
 Preserve the whole journey in the first slice: application-proposed groups, user selection, ranked candidates, consequences, targeted questions, trial cards and a concluding decision. Bound the supported domain instead of making the user discover the excess manually. Bags and backpacks are one possible starting domain, not an agreed restriction.
 
-Before implementing the analysis, run several assisted reviews on a small known collection. A human and model can produce the proposed groups and explanations while recording where judgment or missing information was needed. For repository fixtures and shared demonstrations, use synthetic data; the current cloud privacy gate still applies.
+Before implementing the analysis, run several assisted reviews on a synthetic collection: a few dozen invented items with a written owner, whose activities, habits and reasons to keep things are set down with the items, so that the questions of step 4 have answers. A human and a model produce the proposed groups and explanations while recording where judgment or missing information was needed. The collection is built with the answers known: some groups of planted excess, such as three bags that cover the same trips, and some traps, items that look redundant but are not, because they are used at the same time, kept as a backup or needed in a season. The plan of planted groups and traps is written before the model sees the collection, and the reviews are judged against it.
+
+A synthetic collection keeps personal data out of the reviews. The author's foreknowledge is not a bias here but the answer key, written down beforehand. The collection also removes the stakes: nobody loses comfort over an invented bag. The synthetic reviews can therefore show whether the groups, candidates, explanations and questions are plausible and whether the journey holds together, not whether a person trusts the decision or keeps their comfort. That needs a later review on a real collection, which the privacy gate governs before any of it reaches the cloud. The repository's fixtures and the demonstrations stay synthetic.
 
 Capture for each review:
 
@@ -163,7 +185,26 @@ Capture for each review:
 - Whether the person chose a trial, needed the item again, or ultimately parted with it.
 - Whether the outcome preserved the capabilities and comfort they cared about.
 
+On the synthetic collection, the last two points are the reviewer's judgment in the owner's role, not observed outcomes.
+
 The main uncertainty is whether Loot can produce a useful, trustworthy reduction decision. Similarity retrieval accuracy alone does not answer it. "Every item has a role" is a valid outcome. An accepted trial is an early signal; a completed decision with preserved comfort is stronger evidence. Do not optimize solely for recommendations accepted or possessions removed.
+
+### Stopping rule
+
+Set before the reviews, so that their outcome is judged against a target chosen beforehand. The numbers are provisional.
+
+- The collection holds four planted groups and three traps. Up to five reviews, each on one proposed group.
+- Continue to an implementation proposal when the proposals include at least three of the four planted groups and at most one proposed group has no shared purpose, no trap is recommended for removal without the question that would reveal it, the sessions produce no circular substitution, and at least one review reaches a trial with a named substitute.
+- Revise the approach when the planted groups are found but in two or more reviews the top candidate or its substitute is implausible, or when no question changes a ranking.
+- Stop when fewer than two planted groups are found, or when the explanations need information the catalog could not plausibly hold.
+
+Every rejected candidate gets a recorded reason, whatever the outcome. Passing this rule means the journey is worth building for a bounded domain, not that the reduction decision is trustworthy. That question waits for a real collection.
+
+### Cost
+
+The discovery and the review sessions are a new class of AI spending. An assistant request today is two to four model calls over one question and a few tool results. The discovery reads the whole catalog, so its calls grow with the catalog and repeat on every run, and a review session is a conversation whose every turn carries the session so far. How often the analysis runs decides most of the cost, which makes the trigger, open among the decisions below, a cost decision too.
+
+The first version puts no limit on these runs. Too little is known about the feature's value to design one, and a limit would be tuned to a guess. The author's key pays, as for every AI call, and its prepaid balance stays the hard cap on spending ([backlog.md](backlog.md#abuse-and-spending-limits)). Each run's calls write the same billing records as every other call, so that Settings shows what the reviews cost. A limit per account, and the trigger, are decided after the validation says whether the feature is worth its cost; they then join the spending gate, which already lists a daily budget for the key. The assisted reviews themselves are a handful of conversations over a synthetic collection and need no budget decision.
 
 ### Behaviors to validate in a prototype
 
@@ -180,19 +221,19 @@ The main uncertainty is whether Loot can produce a useful, trustworthy reduction
 
 1. Initial audience and domain: which real situations and kinds of belongings should the first slice support?
 2. Catalog coverage: how does Loot assess whether it has enough information to propose useful groups?
-3. Discovery: when does analysis run, how are purposes represented, and how are groups ranked and refreshed?
+3. Discovery: when does analysis run, and how are groups ranked and refreshed? The trigger sets the cost of the analysis, and a limit on its runs waits for the validation.
 4. Candidate ranking: how are meaningful losses and benefits compared without false precision?
 5. Knowledge capture: which answers are saved automatically, how are inferences confirmed, and how do corrections propagate?
 6. Sessions: what is retained between visits, and what happens when the catalog changes during a review?
 7. Trials: how are durations chosen, needed-again events handled and endings presented? Notifications are not decided.
 8. Outcomes: how are intention to part with an item and actual removal represented?
-9. Evaluation: what evidence would justify implementation, revision or stopping the approach? Numeric targets are not yet set.
+9. Evaluation: the stopping rule above sets provisional targets for the synthetic reviews. What a review on a real collection must show, and when it runs, is not set.
 
-The next artifact should be a bounded implementation proposal informed by these reviews, with concrete examples and acceptance criteria. This brief does not choose a clustering algorithm, database schema, autonomous write tools or a UI layout. The current assistant is read-only; adding persistent knowledge and trials will require explicit write behavior and authorization design.
+The [implementation proposal](excess-review-proposal.md) answered them: the data model, the package layout, the API, the order of the work and the acceptance criteria, with the assisted reviews as its gate. The write behavior and its authorization are in [ADR-0017](adr/0017-decluttering-with-write-tools.md): the assistant stays read-only, and the review's agent has two tools that write.
 
 ## Related decisions and documents
 
-- [Architecture](architecture.md) describes the implemented system; the journey above is future work.
-- [Roadmap](roadmap.md) records the completed stages; this brief does not add another scheduled stage.
+- [Architecture](architecture.md#decluttering) describes the journey as it is built.
+- [Roadmap](roadmap.md) records the stages; the journey is Stage 8.
 - [Backlog](backlog.md) retains release gates and deferred work. BYOK through OpenRouter remains deferred: the author's key continues to fund AI calls. Changing who pays is independent of validating the core journey.
 - [Deployment](deployment.md) remains the operational runbook. Public-release preparation is separate from this product discovery work.

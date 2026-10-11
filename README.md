@@ -1,8 +1,8 @@
 # Loot Explorer
 
-Loot Explorer is a personal inventory. You photograph your belongings, AI recognizes them, and you review and save them. The app then tracks what each item costs you over time and how often you use it, and an assistant answers questions about your things and gives care advice from a built-in knowledge base.
+Loot Explorer is a personal inventory. You photograph your belongings, AI recognizes them, and you review and save them. The app then tracks what each item costs you over time and how often you use it, an assistant answers questions about your things and gives care advice from a built-in knowledge base, and decluttering finds the things that cover the same purpose, ranks them with you in a chat and lets you try living without one.
 
-The engineering focus is the RAG pipeline behind the assistant, the cloud deployment, and an architecture that can grow with its users without a rewrite ([Engineering focus](#engineering-focus)).
+The engineering focus is the RAG pipeline behind the assistant, the decluttering agent with its two write tools, the cloud deployment, and an architecture that can grow with its users without a rewrite ([Engineering focus](#engineering-focus)).
 
 **The main scenario:**
 
@@ -10,7 +10,8 @@ The engineering focus is the RAG pipeline behind the assistant, the cloud deploy
 2. Press the **+** button, take a photo or pick a file. The recognition model lists the items in the photo, with a box for each.
 3. Review the items: their crops, the fields the model filled in, and a warning for each item you may already have. Edit, ignore or accept each one. The accepted items are saved with their crops.
 4. Ask the assistant, which is the home page: "Where is my Kindle?", "Show all my blue things", "How do I wash a wool sweater?", "What do I never use?". Each answer shows its item cards, its sources from the knowledge base and the tool calls it made.
-5. A card opens the item over the chat: its photo, its fields, its age and its cost per use, with arrows through the answer's items. Edit or delete it there. Settings shows what the model calls cost, signs out, or deletes the catalog with everything it owns.
+5. A card opens the item over the chat: its photo, its fields, its age and its cost per use, with arrows through the answer's items. Edit or delete it there. Settings holds the notes about you, which decluttering reads, shows what the model calls cost, signs out, or deletes the catalog with everything it owns.
+6. Open decluttering from the scale icon in the header and press **Find excess**. The app proposes groups of things that cover the same purpose, each with its why. **Discuss** a group: an agent ranks its items as candidates for parting, with the substitutes, the losses and the gain of each, asks what it needs to know, saves what you tell it as notes, and starts a trial when you agree. The trial sits above the chat as a card until you say you needed the item, or finish: keep it, part with it, or extend.
 
 ## Demo
 
@@ -28,11 +29,12 @@ The frontend is a Render Static Site, and the backend a Render Web Service in Fr
 
 ## Key features
 
-- **Recognition from a photo.** One call to the recognition model, with a strict JSON schema, returns every item in the photo with its box, name, description, category, tags, colors, material, dimensions, weight and an estimated price. The browser crops each item by its box, and the crop becomes the item's photo.
+- **Recognition from a photo.** One call to the recognition model, with a strict JSON schema, returns every item in the photo with its box, name, category, colors, an estimated price and three to six notes: what it is and what it is made of, its visible details and its purposes. The browser crops each item by its box, and the crop becomes the item's photo.
 - **Duplicate warnings.** Before the save, the pending items are embedded and compared with the catalog by cosine similarity. The check warns, and never merges or blocks.
-- **A catalog on the server.** Items with photos and thumbnails, per account, in Postgres and a photo store. The browser keeps only the token and the settings.
+- **A catalog on the server.** Items with photos, thumbnails and notes, each note with its source, the recognition, the user or decluttering, per account, in Postgres and a photo store. The browser keeps only the token and the settings.
 - **Cost of ownership.** Each item's age and cost per use, from its price, its purchase date, its upkeep and how often it is used. Containers hold items: a box in a wardrobe, a Kindle in the box.
 - **An assistant with four read-only tools.** `search_catalog`, `list_catalog`, `search_knowledge_base` and `summarize_catalog`, called by a LangChain agent, with a structured reply, a grounding check, prompt-injection rules and call limits.
+- **Decluttering with two write tools.** One structured call proposes groups of items that cover the same purpose, and a second LangChain agent discusses a group with the user: a ranked list with the losses and the substitutes of each candidate, one question per turn, and two tools that write, a note the person stated and a trial the person agreed to, every write shown where it can be undone ([ADR-0017](docs/adr/0017-decluttering-with-write-tools.md)).
 - **A knowledge base (RAG).** 15 documents of care advice, chunked by Markdown section, embedded into pgvector, and searched by vector and by full text with Reciprocal Rank Fusion.
 - **Usage accounting.** Every billed model call writes a record, failed ones included, and Settings shows the totals.
 - **Token accounts.** Anonymous tokens, stored as hashes, every query scoped to its account, and the deletion of an account with everything it owns.
@@ -44,10 +46,10 @@ The frontend is a Render Static Site, and the backend a Render Web Service in Fr
 The system is five parts with one direction of dependency: the browser talks only to our API, and only the backend talks to the database, the photo store and the AI provider. Every model call, every database query and every photo goes through the backend, which is the only place that holds a key ([ADR-0002](docs/adr/0002-recognition-on-backend.md), [ADR-0007](docs/adr/0007-postgres-pgvector.md)).
 
 - **The frontend** is a React SPA in `frontend/`, built to static files. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. The browser keeps only the token and the settings.
-- **The backend** is a FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the assistant's agent, makes every model call and records what each call billed. It keeps nothing between requests: no session, no conversation, no copy of the catalog.
-- **The database** is Postgres with pgvector, the source of truth: the accounts, the items with their thumbnails, the item embeddings, the knowledge chunks and the usage records. Postgres 18 in Docker on the author's machine, Supabase's Postgres in the cloud.
+- **The backend** is a FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the assistant's agent and the decluttering agent, makes every model call and records what each call billed. It keeps nothing between requests: no session, no conversation, no copy of the catalog.
+- **The database** is Postgres with pgvector, the source of truth: the accounts, the items with their thumbnails and notes, the item embeddings, the knowledge chunks, the usage records, and the decluttering analysis, sessions and trials. Postgres 18 in Docker on the author's machine, Supabase's Postgres in the cloud.
 - **The photo store** holds one photo per item, the crop that the review confirmed: files in `PHOTO_DIR` on the author's machine, a private Supabase Storage bucket in the cloud, behind one interface.
-- **The AI provider** is OpenRouter, the only one, with one model per purpose: `google/gemini-3.5-flash-lite` recognizes, `openai/gpt-5.6-luna` chats and `voyageai/voyage-4-lite` embeds. LangSmith receives the assistant's traces only when a key is set, which the cloud never does.
+- **The AI provider** is OpenRouter, the only one, with one model per purpose: `google/gemini-3.5-flash-lite` recognizes, `openai/gpt-5.6-luna` chats and `voyageai/voyage-4-lite` embeds. LangSmith receives the traces of the two agents only when a key is set, which the cloud never does.
 
 [docs/architecture.md](docs/architecture.md) is the full account, with the diagrams: the components and their modules, the API, the request flows, the search and RAG pipeline, the assistant and its tools, the cloud deployment, the error scenarios, the evaluation results and the known limits.
 
@@ -60,7 +62,15 @@ The assistant is a LangChain tool-calling agent, built per request with `create_
 - **`search_knowledge_base`** is the RAG half ([Knowledge base](docs/architecture.md#knowledge-base-rag)). The library is 15 Markdown documents of advice on belongings in [backend/knowledge/](backend/knowledge/): care labels, wool, denim, leather, batteries, moths, seasonal storage, decluttering and more. A model wrote them for this repository, a fact check by models corrected 31 points against sources such as manufacturers and standards, and the author approved them. The ingestion splits each document at its headers into 1,500-character chunks and embeds them into pgvector through langchain-postgres's `PGVectorStore`; it is idempotent, and each cloud deploy runs it. A question is embedded once and searched two ways, vector and full text, fused with Reciprocal Rank Fusion, and the top five chunks reach the model with their IDs, so the reply can cite them.
 - **`search_catalog`** does the same over the user's items ([Catalog search](docs/architecture.md#catalog-search)). Each saved item is embedded from a fixed template of its fields, in a background task after the commit, and the search is the ten nearest items by cosine distance. The same embeddings drive the duplicate check before a save ([ADR-0012](docs/adr/0012-own-catalog-search-and-embeddings.md)).
 
-The settings were chosen by an eval, not by taste: the search eval runs 30 catalog queries, 22 knowledge-base questions at two chunk settings and 66 captured items against the seed catalog, and its results are committed. The vector side alone ranks an expected section first for every one of the 22 questions; the full-text side needs every word of the question, so it matched 10 of them, and stays for the hybrid search. Seven conversations through the agent, judged by rules, check that each kind of question reaches its tool, that the reply cites only what the tools returned, and that an item whose description carries an injected instruction is not obeyed: 7 of 7 passed on 2026-09-30, for $0.0047 ([Evaluation and checks](docs/architecture.md#evaluation-and-checks)). Item fields, knowledge-base text and tool results are data, never instructions, and the tools only read.
+The settings were chosen by an eval, not by taste: the search eval runs 30 catalog queries, 22 knowledge-base questions at two chunk settings and 66 captured items against the seed catalog, and its results are committed. The vector side alone ranks an expected section first for every one of the 22 questions; the full-text side needs every word of the question, so it matched 10 of them, and stays for the hybrid search. Seven conversations through the agent, judged by rules, check that each kind of question reaches its tool, that the reply cites only what the tools returned, and that an item whose notes carry an injected instruction is not obeyed: 7 of 7 passed on 2026-09-30, for $0.0047 ([Evaluation and checks](docs/architecture.md#evaluation-and-checks)). Item fields, knowledge-base text and tool results are data, never instructions, and the tools only read.
+
+### Decluttering: a second agent that writes
+
+Decluttering is the journey of the [product brief](docs/product-direction.md): the app proposes groups of belongings that cover the same purpose, and a session discusses one group with the user, so that a trial of living without an item precedes any decision to part with it ([ADR-0017](docs/adr/0017-decluttering-with-write-tools.md), [Decluttering](docs/architecture.md#decluttering)). It runs on the notes, free text with a source that replaced the descriptive fields of an item ([ADR-0016](docs/adr/0016-notes-replace-the-descriptive-fields.md)), so that a session can tell the recognition's guess from the person's words.
+
+- **The discovery** is one direct call with a strict JSON schema over the whole catalog, as recognition is, not an agent. Its rules make a group a hypothesis: by purpose, not by looks; one group per item; infrequent use alone is not excess; an item in a trial is absent; and a purpose a note states is told from one the model inferred.
+- **The session** is a second `create_agent()`, on one group, with the same structured-turn and grounding design as the assistant: the turn is a tool call with the ranked candidates, each with its why, its substitutes, the losses, the benefit and what is unknown, and one question; a candidate outside the group or a substitute outside the catalog is dropped. Where the assistant only reads, this agent has two tools that write, `save_note` and `start_trial`, bound to the account and to the catalog it was shown, which write at once and tell the model what they wrote. The authorization is the rules, the shape and the visibility: a note is saved only for a fact the person stated, a trial only when the person agreed, and every write shows in the thread and where the data lives, with its source, where the user can undo it. No confirmation step sits in the chat.
+- **The gate** is a set of decluttering checks: the seed catalog's last ten items plant four groups of excess and three traps, an answer key was written before any model run, and scripts run the app's own prompts and agent over them under the brief's stopping rule. The runs are the author's and have not run yet, so the journey is built and its judgment is open ([backlog](docs/backlog.md#the-decluttering-gate)).
 
 ### Cloud deployment
 
@@ -93,7 +103,7 @@ The two must not be confused, so here they are apart. [Scalability](docs/archite
 | `RECOGNITION_MODEL`, `CHAT_MODEL`, `EMBEDDING_MODEL` | `google/gemini-3.5-flash-lite`, `openai/gpt-5.6-luna`, `voyageai/voyage-4-lite` | OpenRouter model IDs. Nothing lists the accepted models: a wrong ID fails on the first request to it |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | The browser origins allowed to call the API |
 | `SIGNUP_PASSWORD` | none | Optional. Set, `POST /api/accounts` needs it in the body. |
-| `LANGSMITH_API_KEY` | none | Optional. Set, the assistant's runs are traced to LangSmith, in the EU region by default. |
+| `LANGSMITH_API_KEY` | none | Optional. Set, the assistant's and the decluttering sessions' runs are traced to LangSmith, in the EU region by default. |
 | `VITE_API_BASE_URL` | empty | The frontend's only variable, in `frontend/.env`. Empty, the dev server proxies `/api` to the backend. On Render it is the backend's URL. |
 
 **The database and the backend.** In `backend/`:
@@ -115,7 +125,7 @@ uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --relo
 
 `http://127.0.0.1:8000/api/health` answers `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API. Bind the server only to `127.0.0.1`: anyone who reaches it can create an account and spend the key's credits.
 
-**A catalog to try.** Optional: this loads the 56 synthetic items of `backend/seed/`, 8 of them with photos, into a new account, embeds them for about $0.0002, and keeps the token in a shell variable, out of the terminal and the history:
+**A catalog to try.** Optional: this loads the 66 synthetic items of `backend/seed/`, 8 of them with photos and the last 10 planted for decluttering, and the notes about their owner into a new account, embeds them for about $0.0002, and keeps the token in a shell variable, out of the terminal and the history:
 
 ```bash
 LOOT_TOKEN=$(uv run python -m app.seed)
@@ -151,7 +161,7 @@ npm run build
 npm run test:e2e
 ```
 
-**These call OpenRouter and spend credits.** Each reads the key in `backend/.env`. The evals cap their spend with `--max-cost-usd`, never overwrite a results folder, and print no model output. Their committed results under `backend/evals/*/results/` are the author's runs; a reviewer with a key of their own can rerun any of them. In `backend/`:
+**These call OpenRouter and spend credits.** Each reads the key in `backend/.env`. The evals cap their spend with `--max-cost-usd`, never overwrite a results folder, and print no model output. The decluttering checks make one call per discovery run and one per turn of a chat, which prints the model's replies, because the author answers them. Their committed results under `backend/evals/*/results/` are the author's runs; a reviewer with a key of their own can rerun any of them. In `backend/`:
 
 | Command | What it does | Cost | Needs |
 |---------|-------------|------|-------|
@@ -161,6 +171,8 @@ npm run test:e2e
 | `uv run python -m evals.search.capture` | Recognizes the two eval photos once, for the duplicate cases | about $0.05 | |
 | `uv run python -m evals.search.run --max-cost-usd 0.05` | The catalog search, the knowledge base at two chunk settings, and the duplicate thresholds, on the seed | $0.0013 on 2026-09-27 | Docker, for a throwaway Postgres |
 | `uv run python -m evals.assistant.run --max-cost-usd 0.10` | Seven conversations through the agent, judged by rules; `--model` tries another chat model | $0.0047 on 2026-09-30 | Docker |
+| `uv run python -m evals.decluttering.discover --today 2026-07-15` | The decluttering discovery prompt over the seed, one call, compared with the answer key in `backend/seed/README.md` | not yet run | |
+| `uv run python -m evals.decluttering.chat <group>` | A session on one proposed group, a chat in the terminal in which you answer as the seed's owner | per turn; not yet run | |
 | `uv run python -m evals.recognition.run <model> --max-cost-usd 1` | Compares a candidate recognition model with the configured one on the two eval photos, and writes an HTML report to check by eye | about $0.08 for the configured model's two rounds, plus the candidate's | |
 
 [architecture.md](docs/architecture.md#evaluation-and-checks) defines the metrics and reads the results, and [backend/README.md](backend/README.md#recognition-eval) describes each command's options and output.
@@ -173,11 +185,12 @@ Where to look for what:
 |----------|------|
 | The RAG pipeline | [backend/app/knowledge/](backend/app/knowledge/): `chunking.py`, `ingest.py`, `store.py`, `search.py`. The library in [backend/knowledge/](backend/knowledge/). The eval in [backend/evals/search/](backend/evals/search/), with its results. [architecture.md](docs/architecture.md#knowledge-base-rag) explains it. |
 | Tool calling | [backend/app/assistant/](backend/app/assistant/): `tools.py`, `prompt.py`, `agent.py`, `router.py`. The checks in [backend/evals/assistant/](backend/evals/assistant/). [architecture.md](docs/architecture.md#assistant) explains it. |
+| Decluttering: the discovery, the session agent and its write tools | [backend/app/decluttering/](backend/app/decluttering/): `prompts.py`, `discovery.py`, `agent.py`, `tools.py`, `sessions.py`, `trials.py`, `router.py`. The decluttering checks in [backend/evals/decluttering/](backend/evals/decluttering/), with the answer key in [backend/seed/README.md](backend/seed/README.md#the-answer-key). [architecture.md](docs/architecture.md#decluttering) explains it. |
 | The catalog search and the duplicate check | [backend/app/search/](backend/app/search/): `template.py`, `index.py`, `catalog.py`, `duplicates.py` |
 | Recognition | [backend/app/recognition/](backend/app/recognition/): `prompt.py`, `output_schema.py`, `validation.py`, `service.py`. The eval in [backend/evals/recognition/](backend/evals/recognition/). |
-| Security | [backend/app/dependencies.py](backend/app/dependencies.py), [backend/app/accounts/](backend/app/accounts/), `ground()` in [backend/app/assistant/agent.py](backend/app/assistant/agent.py), the policy in [render.yaml](render.yaml). [architecture.md](docs/architecture.md#security) explains it. |
+| Security | [backend/app/dependencies.py](backend/app/dependencies.py), [backend/app/accounts/](backend/app/accounts/), `ground()` in [backend/app/assistant/agent.py](backend/app/assistant/agent.py), the two write tools in [backend/app/decluttering/tools.py](backend/app/decluttering/tools.py), the policy in [render.yaml](render.yaml). [architecture.md](docs/architecture.md#security) explains it. |
 | Error handling and validation | [backend/app/errors.py](backend/app/errors.py), [backend/app/catalog/fields.py](backend/app/catalog/fields.py), [backend/app/recognition/validation.py](backend/app/recognition/validation.py). [architecture.md](docs/architecture.md#error-scenarios) walks through the scenarios. |
-| The UI | [frontend/src/features/](frontend/src/features/): `assistant/` for the chat with its sources and tool calls, `capture/` for the photo and the review, `inventory/` for the item dialog and its editing, `settings/` |
+| The UI | [frontend/src/features/](frontend/src/features/): `assistant/` for the chat with its sources and tool calls, `capture/` for the photo and the review, `inventory/` for the item dialog and its editing, `decluttering/` for the groups, the sessions and the trial cards, `settings/` |
 | The API contract | [backend/openapi.json](backend/openapi.json), and the types generated from it in [frontend/src/api/schema.gen.ts](frontend/src/api/schema.gen.ts) |
 | The data model | [backend/app/models.py](backend/app/models.py) and [backend/migrations/](backend/migrations/) |
 | The models and their choice | [backend/app/llm/](backend/app/llm/), [ADR-0003](docs/adr/0003-single-recognition-model.md), [ADR-0011](docs/adr/0011-gemini-flash-lite-recognition.md), [ADR-0012](docs/adr/0012-own-catalog-search-and-embeddings.md), and D4 and D6 in [backlog.md](docs/backlog.md#provisional-decisions) |
@@ -187,6 +200,7 @@ Where to look for what:
 The documents:
 
 - [docs/demo.md](docs/demo.md), the demonstration from a fresh clone, step by step, with what each step costs.
+- [docs/product-direction.md](docs/product-direction.md), the product brief of decluttering, and [docs/excess-review-proposal.md](docs/excess-review-proposal.md), its implementation proposal, with the decisions taken while building.
 - [docs/architecture.md](docs/architecture.md), how the system works, with the diagrams: the components and their modules, the API, the request flows, the search and RAG pipeline, the assistant and its tools, the cloud deployment, the error scenarios, the evaluation results and the known limits.
 - [docs/roadmap.md](docs/roadmap.md), the stages and every decision; [docs/adr/](docs/adr/), the accepted decisions, which override older notes.
 - [docs/backlog.md](docs/backlog.md), the open work: what gates going live, the provisional decisions and the deferred work.
@@ -203,16 +217,18 @@ The documents:
 - The conversation lives in the chat page. An item opens over it and keeps it, but a reload, the capture screen and Settings start an empty chat.
 - The assistant's tools return an item's price, upkeep and how often it is used, but not its purchase date, so the assistant cannot tell an item's age or its cost per use. `list_catalog` filters by category, color and container alone, and a container is one level deep.
 - Two devices that edit the same item overwrite each other; the last save wins without a warning.
-- The duplicate check compares descriptions, not photos, so two identical black T-shirts look like duplicates too. It only warns.
+- The duplicate check compares names and notes, not photos, so two identical black T-shirts look like duplicates too. It only warns.
 - English only: the knowledge base, the embeddings' evaluation and the item text.
 - The token is the whole account. There is no recovery, and no token rotation: the answer to a leaked token is to delete the catalog and start a new one.
+- The decluttering agent writes: a note it took for your statement is in the catalog at once, with its source and deletable, with no confirmation before the write. A trial ends only by hand, nothing notifies when its last day passes, and where an item went after a trial is not recorded.
 
 **The models and the evals**
 
 - The embedding model was chosen without an evaluation ([D4](docs/backlog.md#provisional-embedding-model-d4)), and the chat model rests on seven conversations judged by rules, which rank the candidates on cost and reliability, not on the quality of their answers ([D6](docs/backlog.md#provisional-chat-model-d6)). The recognition model rests on two synthetic photos.
 - The search eval tunes and scores the same 30 queries, so its scores are optimistic, and its 22 questions tell neither the chunk settings nor the two search sides apart. The full-text side matched 10 of them.
-- The duplicate threshold of 0.85 was calibrated for the previous version of the embedding template ([backlog.md](docs/backlog.md#duplicate-threshold-not-calibrated-for-template-version-2)).
+- The duplicate threshold of 0.85 was calibrated for an earlier version of the embedding template ([backlog.md](docs/backlog.md#duplicate-threshold-not-calibrated-for-template-version-3)).
 - An item whose embedding failed is missing from the search and the duplicate check until the backfill runs, which nothing schedules.
+- The decluttering gate has not run: the decluttering checks that the brief set as its stopping rule are the author's paid runs, and none is recorded, so its prompts rest on no measured run ([backlog.md](docs/backlog.md#the-decluttering-gate)).
 
 **The cloud and its operations**
 
@@ -224,18 +240,19 @@ The documents:
 
 **Security and privacy**
 
-- The app bounds neither the requests nor the spending per account. Everyone with a catalog can spend the key's credits, and the key's credit limit is the only cap ([Abuse and spending limits](docs/backlog.md#abuse-and-spending-limits)).
+- The app bounds neither the requests nor the spending per account. Everyone with a catalog can spend the key's credits, and the key's credit limit is the only cap; the decluttering discovery reads the whole catalog on each run, and nothing limits the runs ([Abuse and spending limits](docs/backlog.md#abuse-and-spending-limits)).
 - The sign-up password is shared: it cannot be revoked per person, and nothing limits the guesses at it.
 - The data is pseudonymous, not anonymous, and the privacy terms are not written ([D3](docs/backlog.md#privacy-and-legal-terms-d3)). Until they are, the cloud holds synthetic data only.
 - The cloud traces nothing. With a LangSmith key, a trace would hold the conversation and the catalog's names, which D3 must name first.
 
 ## Next steps
 
-None is scheduled: no stage is planned after Stage 7, and the [backlog](docs/backlog.md) holds the candidates. In the order the author would take them:
+None is scheduled: no stage is planned after Stage 8, and the [backlog](docs/backlog.md) holds the candidates. In the order the author would take them:
 
-1. **An eval of the chat and its tool calls.** The seven conversations tell a broken agent from a working one. The next step is an eval that measures the answers: more conversations, follow-ups included, the tool the model should pick against the one it picked, a judge of the replies as the search eval measures retrieval, and a run per candidate chat model, so that D6 and D4 are settled by numbers. The LangSmith traces already hold every call of a run with its arguments, results and tokens, and the checks trace into a project of their own, so the eval has its data ([ADR-0015](docs/adr/0015-langsmith-tracing.md)).
-2. **Editing items.** The item dialog edits every field and the photo today, through `PUT /api/items/{id}` and `PUT /api/items/{id}/photo`. What is missing is the conflict between devices, a version check on the save with `If-Match` and 409 ([backlog](docs/backlog.md#edit-conflicts-between-devices)), recognizing one item again when its name or description came out poorly, keeping its box ([backlog](docs/backlog.md#recognize-one-item-again)), and edits through the assistant, which today only reads, so a write tool would need a confirmation step in the chat and a decision that the tools may write.
-3. **Comparing items.** Nothing compares items today, in the API, the tools or the UI. A comparison would be a read-only tool, `compare_items`, over the fields the item dialog already shows, price, age, cost per use, upkeep, dimensions, weight and usage, and a side-by-side view over the chat, in the place of the item dialog. It needs the ages in the tools' results first, which the backlog names among the [assistant tools](docs/backlog.md#more-assistant-tools). The prices and the usage are there since 2026-09-30.
-4. **More functionality**, from the backlog: the daily limit per account, designed and ready to build ([backlog](docs/backlog.md#a-daily-limit-per-account)); the conversation kept across pages, with a way to start a new one ([backlog](docs/backlog.md#keep-the-assistants-conversation-across-pages)); a backup of the bucket's photos, and the database's certificate verified ([backlog](docs/backlog.md#backups-of-the-clouds-photos)); a scheduled backfill; a pool size per instance and a larger Supabase compute before a second instance; an HNSW index with iterative scans when a catalog grows past a few thousand items.
+1. **The decluttering gate.** The decluttering checks over the seed's planted groups and traps, judged by the brief's stopping rule, then the prompts revised or the journey rethought; later a review on a real collection, which the privacy gate governs, and an LLM judge over the sessions ([backlog](docs/backlog.md#the-decluttering-gate)).
+2. **An eval of the chat and its tool calls.** The seven conversations tell a broken agent from a working one. The next step is an eval that measures the answers: more conversations, follow-ups included, the tool the model should pick against the one it picked, a judge of the replies as the search eval measures retrieval, and a run per candidate chat model, so that D6 and D4 are settled by numbers. The LangSmith traces already hold every call of a run with its arguments, results and tokens, and the checks trace into a project of their own, so the eval has its data ([ADR-0015](docs/adr/0015-langsmith-tracing.md)).
+3. **Editing items.** The item dialog edits every field and the photo today, through `PUT /api/items/{id}` and `PUT /api/items/{id}/photo`. What is missing is the conflict between devices, a version check on the save with `If-Match` and 409 ([backlog](docs/backlog.md#edit-conflicts-between-devices)), recognizing one item again when its name or notes came out poorly, keeping its box ([backlog](docs/backlog.md#recognize-one-item-again)), and edits through the assistant, which today only reads; the decluttering agent shows how a write tool is bound, checked and shown ([ADR-0017](docs/adr/0017-decluttering-with-write-tools.md)).
+4. **Comparing items.** Nothing compares items today, in the API, the tools or the UI. A comparison would be a read-only tool, `compare_items`, over the fields the item dialog already shows, price, age, cost per use, upkeep and usage, and a side-by-side view over the chat, in the place of the item dialog. It needs the ages in the tools' results first, which the backlog names among the [assistant tools](docs/backlog.md#more-assistant-tools). The prices and the usage are there since 2026-09-30.
+5. **More functionality**, from the backlog: the daily limit per account, designed and ready to build, which now has the decluttering routes to cover ([backlog](docs/backlog.md#a-daily-limit-per-account)); the conversation kept across pages, with a way to start a new one ([backlog](docs/backlog.md#keep-the-assistants-conversation-across-pages)); a backup of the bucket's photos, and the database's certificate verified ([backlog](docs/backlog.md#backups-of-the-clouds-photos)); a scheduled backfill; a pool size per instance and a larger Supabase compute before a second instance; an HNSW index with iterative scans when a catalog grows past a few thousand items.
 
 **What the backend has that the app does not show.** The catalog search, `search_catalog()` in `backend/app/search/catalog.py`, and the knowledge-base search, `search_knowledge()` in `backend/app/knowledge/search.py`, have no endpoint of their own: only the assistant's tools and the evals call them, since the search bar left on 2026-09-27. `GET /api/items` returns the whole catalog with thumbnails, and the app uses it for its queries, but no page lists it since 2026-09-28. The statistics of `summarize_catalog` reach the user only through the assistant. `GET /api/usage` returns totals only, the count, the tokens and the cents, though every record holds its kind and its model, so Settings cannot break the cost down. Each of these is a small endpoint or screen away, and none is planned.

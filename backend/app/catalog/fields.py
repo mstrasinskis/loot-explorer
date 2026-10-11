@@ -7,8 +7,6 @@ from typing import Annotated, Literal, get_args
 from pydantic import AfterValidator, BeforeValidator, Field, StringConstraints
 from pydantic_core import PydanticCustomError
 
-from app.schemas import StrictApiModel
-
 Category = Literal[
     "accessories",
     "bags",
@@ -53,31 +51,18 @@ Color = Literal[
     "transparent",
     "multicolor",
 ]
-Material = Literal[
-    "plastic",
-    "metal",
-    "glass",
-    "wood",
-    "ceramic",
-    "paper",
-    "rubber",
-    "leather",
-    "cotton",
-    "wool",
-    "canvas",
-    "synthetic",
-    "mixed",
-]
 
 CATEGORIES: tuple[Category, ...] = get_args(Category)
 COLORS: tuple[Color, ...] = get_args(Color)
-MATERIALS: tuple[Material, ...] = get_args(Material)
+# Who wrote a note: the recognition at capture, the person in a form, or the decluttering agent from
+# what the person said.
+NoteSource = Literal["recognition", "user", "decluttering"]
+NOTE_SOURCES: tuple[NoteSource, ...] = get_args(NoteSource)
 
 # What stands in for a value outside its list where one is repaired rather than refused: the
 # recognition output, and the rows of a data migration.
 DEFAULT_CATEGORY: Category = "other"
 DEFAULT_COLOR: Color = "multicolor"
-DEFAULT_MATERIAL: Material = "mixed"
 
 # The label of each category, which the recognition prompt and the embedding text use. The
 # embedding text in app/search/template.py holds it, so a label change also raises its
@@ -108,11 +93,11 @@ CATEGORY_LABELS: dict[Category, str] = {
 # Recognition clips its text to these limits of the item API, so a recognized item can always be
 # saved.
 MAX_NAME_LENGTH = 200
-MAX_DESCRIPTION_LENGTH = 2_000
-MAX_TAG_LENGTH = 100
-MAX_TAGS = 50
-# The limit of the free-text fields that recognition does not fill. Recognition clips the other
-# fields to the limits it shares with the item API, so a recognized item always fits.
+# A note is one statement in free text, about an item or about the person.
+MAX_NOTE_LENGTH = 500
+MAX_NOTES_PER_ITEM = 30
+MAX_NOTES_PER_PERSON = 100
+# The limit of the free-text fields that recognition does not fill.
 MAX_SHORT_TEXT_LENGTH = 100
 # The largest integer that a JavaScript number holds exactly.
 MAX_SAFE_INTEGER = 2**53 - 1
@@ -157,10 +142,17 @@ def _check_storable(value: object) -> object:
 Storable = BeforeValidator(_check_storable)
 StorableText = Annotated[str, Storable]
 Name = Annotated[str, StringConstraints(max_length=MAX_NAME_LENGTH), Storable]
-Description = Annotated[str, StringConstraints(max_length=MAX_DESCRIPTION_LENGTH), Storable]
 ShortText = Annotated[str, StringConstraints(max_length=MAX_SHORT_TEXT_LENGTH), Storable]
-Tag = Annotated[str, StringConstraints(max_length=MAX_TAG_LENGTH), Storable]
-Tags = Annotated[list[Tag], Field(max_length=MAX_TAGS)]
+
+
+def _check_not_blank(value: str) -> str:
+    if not value.strip():
+        raise PydanticCustomError("blank_note", "A note needs text")
+    return value
+
+
+NotBlank = AfterValidator(_check_not_blank)
+NoteText = Annotated[str, StringConstraints(max_length=MAX_NOTE_LENGTH), Storable, NotBlank]
 
 MAX_COLORS = 3
 
@@ -190,11 +182,3 @@ def _check_days_between_uses(value: float) -> float:
 
 
 DaysBetweenUses = Annotated[float, AfterValidator(_check_days_between_uses)]
-
-
-class DimensionsCm(StrictApiModel):
-    """An item's width, height and depth in centimeters."""
-
-    width: float = Field(ge=0)
-    height: float = Field(ge=0)
-    depth: float = Field(ge=0)

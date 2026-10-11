@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Link } from 'react-router-dom';
-import { Cog6ToothIcon } from '@heroicons/react/24/outline';
+import { Cog6ToothIcon, ScaleIcon } from '@heroicons/react/24/outline';
 import { routes } from '../../routes';
 import { Button } from '../ui/button';
 
@@ -18,6 +18,16 @@ const AppHeader: React.FC = () => {
           Loot Explorer
         </Link>
         <div className="flex items-center gap-2">
+          <Button asChild variant="outline" size="icon">
+            <Link
+              data-test-id="decluttering-link"
+              to={routes.decluttering}
+              title="Decluttering"
+              aria-label="Decluttering"
+            >
+              <ScaleIcon className="h-5 w-5" aria-hidden="true" />
+            </Link>
+          </Button>
           <Button asChild variant="outline" size="icon">
             <Link
               data-test-id="settings-link"

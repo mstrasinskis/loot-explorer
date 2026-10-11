@@ -1,16 +1,14 @@
 import type { ItemCategory } from './itemCategory';
 import type { ItemColor } from './itemColor';
-import type { ItemDimensions } from './itemDimensions';
-import type { ItemMaterial } from './itemMaterial';
+import type { Note } from './note';
 
 /** The fields of an item: what the app sends, and what recognition and the editor fill. */
 export interface ItemFields {
   name: string;
-  description: string;
-  tags: string[];
+  // Up to MAX_ITEM_NOTES, in the order they are shown
+  notes: Note[];
   // 1 to MAX_ITEM_COLORS, each once, the dominant first
   colors: ItemColor[];
-  material: ItemMaterial;
   // Unix milliseconds, or UNKNOWN_PURCHASE_DATE_VALUE
   purchaseDate: number;
   purchasePrice: number;
@@ -22,8 +20,6 @@ export interface ItemFields {
   // Marks this item as a selectable storage location for other items.
   isContainer: boolean;
   category: ItemCategory;
-  weight: number;
-  dimensionsCm: ItemDimensions;
 }
 
 /** What the app saves: the fields and the ID, which the client makes. */

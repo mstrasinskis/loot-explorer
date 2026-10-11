@@ -2,13 +2,11 @@ import React from 'react';
 import { PencilIcon, PhotoIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { getDaysBetweenUsesLabel } from '../../item/daysBetweenUses';
 import { toColorTestIdPart } from '../../item/itemColor';
+import { noteKey } from '../../item/note';
 import { calculateCostPerUse } from '../../utils/itemCostUtils';
 import { formatItemAge } from '../../utils/itemAgeUtils';
 import ItemCategoryChip from './ItemCategoryChip';
 import ItemColorChip from './ItemColorChip';
-import ItemMaterialChip from './ItemMaterialChip';
-import ItemDimensionsChip from './ItemDimensionsChip';
-import ItemWeightChip from './ItemWeightChip';
 import {
   useDeleteItem,
   useItemById,
@@ -174,15 +172,19 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
               >
                 {item.name}
               </h1>
-              {item.description && (
-                <p
-                  data-test-id="item-detail-description"
-                  className="font-medium leading-relaxed text-slate-600 dark:text-slate-300"
+              {item.notes.length > 0 && (
+                <ul
+                  data-test-id="item-detail-notes"
+                  className="list-disc space-y-1 pl-5 font-medium leading-relaxed text-slate-600 dark:text-slate-300"
                 >
-                  {item.description}
-                </p>
+                  {item.notes.map((note, index) => (
+                    <li key={noteKey(note)} data-test-id={`item-detail-note-${index + 1}`}>
+                      {note.text}
+                    </li>
+                  ))}
+                </ul>
               )}
-              <div data-test-id="item-detail-tags" className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2">
                 <ItemCategoryChip
                   category={item.category}
                   size="xl"
@@ -223,13 +225,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
 
           <ContentSection title="Physical" testId="item-detail-section-physical">
             <div className="flex flex-wrap gap-3">
-              <ItemDimensionsChip
-                dimensions={item.dimensionsCm}
-                size="lg"
-                testId="item-detail-dimensions"
-              />
-              <ItemWeightChip weight={item.weight} size="lg" testId="item-detail-weight" />
-              <ItemMaterialChip material={item.material} size="lg" testId="item-detail-material" />
               {item.colors.map((color) => (
                 <ItemColorChip
                   key={color}

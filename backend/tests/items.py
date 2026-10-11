@@ -8,13 +8,19 @@ import httpx
 
 from tests.conftest import bearer
 
+
+def note(
+    text: str, source: str = "recognition", related_item_id: str | None = None
+) -> dict[str, Any]:
+    """A note as a client sends it."""
+    return {"text": text, "source": source, "relatedItemId": related_item_id}
+
+
 # A valid ItemInput, as the frontend's form produces it.
 ITEM: dict[str, Any] = {
     "name": "Canvas tote bag",
-    "description": "Natural canvas shopping tote with long handles",
-    "tags": ["tote", "canvas", "shopping"],
+    "notes": [note("Natural canvas shopping tote with long handles")],
     "colors": ["beige"],
-    "material": "canvas",
     "purchaseDate": -1,
     "purchasePrice": 12,
     "annualUpkeep": 0,
@@ -22,8 +28,6 @@ ITEM: dict[str, Any] = {
     "storedIn": "",
     "isContainer": False,
     "category": "bags",
-    "weight": 0.3,
-    "dimensionsCm": {"width": 38, "height": 42, "depth": 2},
 }
 
 

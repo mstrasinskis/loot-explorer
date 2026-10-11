@@ -18,7 +18,7 @@ from app.models import ItemEmbedding, UsageRecord
 from app.search.template import TEMPLATE_VERSION, render, text_hash
 from tests.conftest import bearer, create_account
 from tests.helpers import EMBEDDING_USAGE, embed_each_text, embeddings_body, vector
-from tests.items import ITEM, new_id, put_item
+from tests.items import ITEM, new_id, note, put_item
 
 pytestmark = pytest.mark.anyio
 
@@ -31,7 +31,8 @@ def answer(marker: float, usage: object = None) -> httpx.Response:
 
 
 def text_of(item: dict[str, Any]) -> str:
-    return render(ItemInput.model_validate(item))
+    validated = ItemInput.model_validate(item)
+    return render(validated, [item_note.text for item_note in validated.notes])
 
 
 def sent_texts(route: respx.Route) -> list[list[str]]:
@@ -88,11 +89,11 @@ async def test_a_new_item_gets_its_entry(
     [
         ("name", "Jute tote bag"),
         ("category", "storage"),
-        ("description", "Jute shopping tote"),
-        ("tags", ["jute"]),
         ("colors", ["brown"]),
         ("colors", ["beige", "brown"]),
-        ("material", "cotton"),
+        ("notes", [note("Jute shopping tote")]),
+        ("notes", [*ITEM["notes"], note("Goes to the market")]),
+        ("notes", []),
     ],
 )
 async def test_a_change_to_a_template_field_replaces_the_entry(
@@ -120,9 +121,10 @@ async def test_a_change_to_a_template_field_replaces_the_entry(
     ("field", "value"),
     [
         ("purchasePrice", 30),
-        ("dimensionsCm", {"width": 40, "height": 45, "depth": 3}),
         ("storedIn", new_id()),
         ("isContainer", True),
+        # A kept note keeps its source, and the text reads none anyway.
+        ("notes", [ITEM["notes"][0] | {"source": "user"}]),
     ],
 )
 async def test_a_change_to_another_field_keeps_the_entry(
@@ -251,10 +253,8 @@ async def test_the_log_holds_no_item_text(
     token, item_id = await create_account(api), new_id()
     item = ITEM | {
         "name": "Zanzibar lamp",
-        "description": "Quirky reading light, found at a flea market",
-        "tags": ["heirloom"],
+        "notes": [note("Quirky reading light, found at a flea market"), note("An heirloom")],
         "colors": ["maroon"],
-        "material": "ceramic",
     }
     embeddings_route.mock(side_effect=[answer(1, usage=EMBEDDING_USAGE), UPSTREAM_DOWN])
 
@@ -263,5 +263,5 @@ async def test_the_log_holds_no_item_text(
         await put_item(api, token, item_id, item | {"name": "Zanzibar lantern"})
 
     assert embedding_log_fields(caplog) == [{"embedding_error": "provider_error"}]
-    for text in ("Zanzibar", "Quirky", "flea market", "heirloom", "maroon", "ceramic"):
+    for text in ("Zanzibar", "Quirky", "flea market", "heirloom", "maroon"):
         assert text not in caplog.text

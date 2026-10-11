@@ -5,11 +5,12 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Path, Request, Response
 
 from app import models
 from app.catalog import service
+from app.catalog.notes import related_item_problems
 from app.catalog.photos import PhotoStoreDep
 from app.catalog.schemas import Item, ItemInput, ItemListResponse
 from app.db import SessionDep, SessionmakerDep
 from app.dependencies import CurrentAccount, SettingsDep, require_client_header
-from app.errors import ApiError, FieldError, error_responses
+from app.errors import ApiError, FieldError, error_responses, invalid_request
 from app.llm.embeddings import EmbeddingsDep
 from app.search.index import embed_item
 from app.uploads import ImageUpload, read_image
@@ -66,17 +67,18 @@ async def save_item(
     open_session: SessionmakerDep,
     embeddings: EmbeddingsDep,
 ) -> Item:
-    """Create or replace an item. The server sets the times.
+    """Create or replace an item with its notes. The server sets the times.
 
-    A replace keeps the creation time.
+    A replace keeps the creation time, and the notes that the request repeats keep their
+    creation times and sources.
     """
+    problems: list[FieldError] = []
     if item.stored_in == str(id):
         message = "An item cannot hold itself"
-        raise ApiError(
-            "invalid_request",
-            f"body.storedIn: {message}",
-            details=[FieldError(field="body.storedIn", code="stored_in_self", message=message)],
-        )
+        problems.append(FieldError(field="body.storedIn", code="stored_in_self", message=message))
+    problems += await related_item_problems(session, account.id, item.notes, id)
+    if problems:
+        raise invalid_request(problems)
     stored, created, text = await service.save_item(session, account.id, id, item, embeddings.model)
     # After the response, so that a slow or failed embedding never holds up the save
     if text is not None:

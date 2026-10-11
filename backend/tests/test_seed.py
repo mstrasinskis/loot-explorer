@@ -26,6 +26,7 @@ from tests.items import list_items
 pytestmark = pytest.mark.anyio
 
 SEED_ITEMS = json.loads((seed.SEED_DIR / "items.json").read_text(encoding="utf-8"))
+SEED_PROFILE = json.loads((seed.SEED_DIR / "profile.json").read_text(encoding="utf-8"))
 
 
 async def load_seed(db_connection: AsyncConnection, settings: Settings) -> str:
@@ -53,11 +54,22 @@ async def test_seed_loads_into_a_new_account(
     assert redact_tokens(caplog.text) == caplog.text
     assert REDACTED_TOKEN not in caplog.text
     items = await list_items(api, token)
-    # The server adds the times and the thumbnail.
-    assert [
+    # The server adds the times and the thumbnail, and each note's time.
+    saved = [
         {key: item[key] for key in seed_item}
         for item, seed_item in zip(items, SEED_ITEMS, strict=True)
-    ] == SEED_ITEMS
+    ]
+    for item in saved:
+        item["notes"] = [
+            {key: value for key, value in note.items() if key != "createdAt"}
+            for note in item["notes"]
+        ]
+    assert saved == SEED_ITEMS
+    profile = (await api.get("/api/profile", headers=bearer(token))).json()
+    assert [
+        {key: value for key, value in note.items() if key != "createdAt"}
+        for note in profile["notes"]
+    ] == SEED_PROFILE["notes"]
     assert {item["id"] for item in items if item["thumbnail"] is not None} == {
         path.stem for path in photos
     }
@@ -106,9 +118,9 @@ async def test_seed_without_a_key_leaves_the_embeddings_to_the_backfill(
 def test_seed_items_are_checked_as_the_api_checks_a_request_body(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    items = [SEED_ITEMS[0] | {"weight": "0.3"}]
+    items = [SEED_ITEMS[0] | {"purchasePrice": "12"}]
     (tmp_path / "items.json").write_text(json.dumps(items), encoding="utf-8")
     monkeypatch.setattr(seed, "SEED_DIR", tmp_path)
 
-    with pytest.raises(ValidationError, match="weight"):
+    with pytest.raises(ValidationError, match="purchasePrice"):
         seed.read_seed_items()

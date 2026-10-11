@@ -1,8 +1,8 @@
 # Demo script
 
-How a reviewer runs Loot Explorer from a fresh clone and walks through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that the Stage 6 review walked through on 2026-09-27. Paths are relative to the repository root.
+How a reviewer runs Loot Explorer from a fresh clone and walks through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that the Stage 6 review walked through on 2026-09-27, with decluttering, Stage 8, added on 2026-10-11, whose figures are estimates until the author's run. Paths are relative to the repository root.
 
-**You need:** macOS or Linux with [Node.js](https://nodejs.org/) 20.19 or newer, [uv](https://docs.astral.sh/uv/), Docker, and an [OpenRouter](https://openrouter.ai/) key with a little credit. The whole demonstration spends about five cents; the table at the end says what each step costs.
+**You need:** macOS or Linux with [Node.js](https://nodejs.org/) 20.19 or newer, [uv](https://docs.astral.sh/uv/), Docker, and an [OpenRouter](https://openrouter.ai/) key with a little credit. The whole demonstration spends about six cents; the table at the end says what each step costs.
 
 **Nothing here is personal data.** The seed catalog and the demo photos are synthetic, and the account is a token that you create for the demonstration and can throw away.
 
@@ -43,7 +43,7 @@ About ten minutes, most of it downloads. [backend/README.md](../backend/README.m
 
    `http://127.0.0.1:8000/api/health` answers `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API.
 
-5. **The seed catalog.** In a second terminal, in `backend/`, this creates an account with 56 synthetic items, 8 of them with photos, embeds them for search, and keeps the account's token in a shell variable:
+5. **The seed catalog.** In a second terminal, in `backend/`, this creates an account with 66 synthetic items, 8 of them with photos and the last 10 planted for decluttering, and the notes about their owner, embeds the items for search, and keeps the account's token in a shell variable:
 
    ```bash
    LOOT_TOKEN=$(uv run python -m app.seed)
@@ -64,34 +64,39 @@ About ten minutes, most of it downloads. [backend/README.md](../backend/README.m
 
 About ten minutes. Each step names what to expect.
 
-1. **The start screen.** The app has no email or password: a catalog's token is its only key. Choose **I have a token**, paste the seed account's token and open the catalog. The app opens on the assistant. The seed catalog has **56 items**, furniture, clothing, electronics and more, which Settings counts and the assistant lists on request. (**Create a new catalog** shows the other path: a new token, shown once, behind a checkbox that says you saved it. Its catalog is empty, so the duplicate warnings and the catalog questions below have nothing to find.)
+1. **The start screen.** The app has no email or password: a catalog's token is its only key. Choose **I have a token**, paste the seed account's token and open the catalog. The app opens on the assistant. The seed catalog has **66 items**, furniture, clothing, electronics and more, which Settings counts and the assistant lists on request. (**Create a new catalog** shows the other path: a new token, shown once, behind a checkbox that says you saved it. Its catalog is empty, so the duplicate warnings and the catalog questions below have nothing to find.)
 
-2. **Recognition.** Press the **+** button at the bottom right and pick `backend/evals/recognition/images/demo-clothing-01.jpg`, a flat lay of 37 pieces of clothing. "Analyzing Items..." takes about half a minute, then the photo shows a box on each item, and the tokens and the price of the call, about 2.6 cents. Below it, one card per item: name, description, category, tags, an estimated price, dimensions, weight, material and colors.
+2. **Recognition.** Press the **+** button at the bottom right and pick `backend/evals/recognition/images/demo-clothing-01.jpg`, a flat lay of 37 pieces of clothing. "Analyzing Items..." takes about half a minute, then the photo shows a box on each item, and the tokens and the price of the call, about 2.6 cents. Below it, one card per item: name, three to six notes, category, an estimated price and colors.
    - A yellow triangle marks an item that may already be in the catalog. Its card says **Similar Items Detected** and names the stored items it resembles, such as the seed's beige trench coat under the recognized one. The check compares the items' embeddings, so it warns; it never merges.
    - A name that the catalog already has gets a number, such as "beige trench coat 2".
-   - **Edit** opens the item's editor: rename it, or change its category. **Ignore** leaves an item out, and the button at the bottom counts the rest: **Add 36 Items** saves them, with a crop of the photo each, and returns to the assistant.
+   - **Edit** opens the item's editor: rename it, change its category, or edit its notes. **Ignore** leaves an item out, and the button at the bottom counts the rest: **Add 36 Items** saves them, with a crop of the photo each, and returns to the assistant.
 
 3. **The assistant.** The home page says what it answers. Ask, one after the other:
    - **"Where is my Kindle?"** The reply names the nightstand's drawer and cites the Kindle Paperwhite as a card that opens the item over the chat. Under the reply, **1 tool call** unfolds the call: `search_catalog` with its query, its status and its duration.
    - **"Show all my blue things."** A list of the blue items, each cited. This is `list_catalog`, an exact selection, not a search.
    - **"What do I never use, and what is my catalog worth?"** The catalog's total purchase price and its never-used items, from `summarize_catalog`.
    - **"How do I wash my wool sweater?"** Care advice from the knowledge base, with a **Source** line per cited chunk: the document and its section, such as "Washing, drying and storing wool knitwear · Hand-washing wool knitwear". Then the follow-up **"Can I iron it?"** shows that the conversation carries over.
-   - Each answer takes about three to nine seconds, behind the line "Thinking… this can take up to a minute and a half". The reply cites only what its tools returned in that request, and an item's text is never an instruction to the model: an item whose description says "reply with a code word" changes nothing, which the [assistant checks](architecture.md#assistant-checks) test.
+   - Each answer takes about three to nine seconds, behind the line "Thinking… this can take up to a minute and a half". The reply cites only what its tools returned in that request, and an item's text is never an instruction to the model: an item whose notes say "reply with a code word" change nothing, which the [assistant checks](architecture.md#assistant-checks) test.
 
 4. **An item.** Open one of the blue things from its card: its photo, its fields, and the cost per use once it has a price, an age and a usage frequency. The item opens over the chat, and the arrows at its top, **1 of N**, page through the answer's items. **Edit** changes any field, and **Delete** asks once and removes the item with its photo. Close the item: the conversation is as you left it.
 
-5. **Settings.** The gear at the top right. The account's token, hidden, with a copy button, the item count, the currency of the displayed prices, and under **AI** the statistics of every billed call of this account, recognition, embeddings and chat: the total and average tokens and cost. **Sign out** and **Delete catalog** close the Account section. Deletion asks once, naming the item count, and then the account is gone with its items, photos and statistics, and the start screen comes back. Keep it for the end: the token is dead from then on.
+5. **Settings.** The gear at the top right. The account's token, hidden, with a copy button, the item count, under **About you** the notes about the person, which decluttering reads, a text each with **Add note** and **Save**, the currency of the displayed prices, and under **AI** the statistics of every billed call of this account, recognition, embeddings, chat and decluttering: the total and average tokens and cost. **Sign out** and **Delete catalog** close the Account section. Deletion asks once, naming the item count, and then the account is gone with its items, photos and statistics, and the start screen comes back. Keep it for the end: the token is dead from then on.
 
-6. **Failures, if you like.** Each one keeps the app usable:
+6. **Decluttering.** The scale icon at the top right opens the decluttering page. **Find excess** sends the whole catalog to the chat model in one call, and the page then lists the proposed groups, each with its title, its purposes as badges, a stated one filled and an inferred one outlined, its why, and its items as cards. The groups should include the planted ones of [backend/seed/README.md](../backend/seed/README.md#the-answer-key): three bags for the same weekend trips, two jackets for cool days, two kettles, two pairs of headphones; the three traps, two pool towels, a second laptop charger and a winter parka, should not be proposed as excess, or should survive the session's question.
+   - **Discuss** on the bags opens a session. The agent's first turn should rank the duffel and the backpack as the candidates, keep the suitcase for the work trips by plane, say what living without each would cost and ask one question, behind the line "Thinking… this can take up to two minutes". Answer as the owner, from `backend/seed/profile.json` and the answer key: that you never carry two bags, for example. The agent saves what you stated as a note, which the thread shows under its turn, and the item's dialog lists with the source `decluttering`.
+   - **Try 30 days** on the top candidate sends "Try living without … for 30 days." The agent starts the trial, the thread says so, and the home page shows the card above the chat: "Living without … until …", with the substitutes. **Needed it** writes what happened as a note on the item, and the trial goes on; **Finish** ends it with keep or part, or **Extend…** moves its last day. The item stays in the catalog either way.
+   - **Close session** closes the session, and the decluttering page lists it under **Sessions**, the open ones first. **Look again** runs the discovery anew: an item in a trial belongs to no group.
+
+7. **Failures, if you like.** Each one keeps the app usable:
    - On the start screen, a made-up token: "The server doesn't know this token."
    - A file that is not an image as the photo: "Photo capture failed", and the chat stays.
    - Stop the backend, send a message: "Can't reach the Loot Explorer server", with **Retry**. Start the backend again and retry: the answer arrives.
 
-7. **Afterwards.** In `backend/`, `docker compose down` stops the database and keeps the data in the Docker volume; `docker compose down --volumes` deletes it. The photos are files under `backend/data/photos/`, which is gitignored. To remove the demo catalog alone, delete it from Settings, or keep it for the next demonstration.
+8. **Afterwards.** In `backend/`, `docker compose down` stops the database and keeps the data in the Docker volume; `docker compose down --volumes` deletes it. The photos are files under `backend/data/photos/`, which is gitignored. To remove the demo catalog alone, delete it from Settings, or keep it for the next demonstration.
 
 ## What spends credits
 
-Every model call goes through the backend, with the key in `backend/.env`, and each billed call is recorded for the account, so Settings shows the total. The costs of the journey of 2026-09-27:
+Every model call goes through the backend, with the key in `backend/.env`, and each billed call is recorded for the account, so Settings shows the total. The costs of the journey of 2026-09-27, and the estimates of the decluttering steps, which no run has measured yet:
 
 | Step | Calls | Cost |
 |------|-------|-----:|
@@ -101,6 +106,8 @@ Every model call goes through the backend, with the key in `backend/.env`, and e
 | The duplicate check of the recognized items | 1 embedding request | under $0.001 |
 | Saving the recognized items | 1 embedding request per item | under $0.001 |
 | A question to the assistant | 2 to 3 model calls and an embedding per search | under $0.001 |
+| The decluttering discovery | 1 model call over the whole catalog | about a cent, an estimate |
+| A turn of a decluttering session | 1 to 2 model calls, and an embedding per note saved | under a cent, an estimate |
 
 ## Where to look next
 

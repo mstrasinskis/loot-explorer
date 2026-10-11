@@ -78,6 +78,227 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/decluttering/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Latest Analysis
+         * @description The account's latest analysis. An account that has run none gets 404 `not_found`.
+         */
+        get: operations["read_latest_analysis"];
+        put?: never;
+        /**
+         * Run Analysis
+         * @description Run the discovery over the account's catalog, store the result as the account's analysis,
+         *     in place of the last one, and return it.
+         *
+         *     One call to the chat model, with every item, its notes, the notes about the person and the
+         *     active trials, whose items the discovery treats as absent. A catalog of fewer than two
+         *     items gets an empty analysis without a call. The call that the provider billed counts in
+         *     `GET /api/usage`, a failed one too. Without an OpenRouter key, the answer is 503
+         *     `not_configured` before any work.
+         */
+        post: operations["run_analysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decluttering/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Decluttering Sessions
+         * @description The account's sessions without their turns, the open ones first, the last updated at
+         *     the top of each part.
+         */
+        get: operations["list_decluttering_sessions"];
+        put?: never;
+        /**
+         * Start Decluttering Session
+         * @description Start a session on a group of the latest analysis, by its index, and run the opening
+         *     turn: the agent ranks the group's items as candidates and asks its first question. The
+         *     session keeps the group as the analysis proposed it, so a later analysis does not change
+         *     it.
+         *
+         *     The agent reads the whole catalog with its notes and the active trials, and writes through
+         *     its tools: a note on an item or about the person, with the source `decluttering`, and a trial,
+         *     once the person agrees. Each model call that the provider billed counts in `GET /api/usage`,
+         *     under `decluttering`, in a failed request too. A failed opening turn leaves no session. Without
+         *     an analysis, 404 `not_found`; with an index past the analysis's groups, 400
+         *     `invalid_request`. Without an OpenRouter key, 503 `not_configured` before any work.
+         */
+        post: operations["start_decluttering_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decluttering/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Decluttering Session
+         * @description The session with its turns, the opening turn first. A session that is not the
+         *     account's gets 404.
+         */
+        get: operations["read_decluttering_session"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decluttering/sessions/{session_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Decluttering Session
+         * @description Close the session: it takes no more messages, and stays readable. Closing it again
+         *     changes nothing. A session that is not the account's gets 404.
+         */
+        post: operations["close_decluttering_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decluttering/sessions/{session_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Decluttering Message
+         * @description Say something in the session and get the agent's turn on it: its reply, the candidates
+         *     in their new order, its question, and what its tools wrote. The agent reads the session's
+         *     last ten turns and the catalog as it is now.
+         *
+         *     A failed turn leaves the session as it was, and what the tools wrote before the failure
+         *     stays in the catalog. A closed session gets 400 `invalid_request`, and a session that is
+         *     not the account's 404.
+         */
+        post: operations["send_decluttering_message"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decluttering/trials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Trials
+         * @description The active trials, the one that ends first at the top, each with its item's name and
+         *     thumbnail. A trial starts in a decluttering session.
+         */
+        get: operations["list_trials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decluttering/trials/{trial_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Trial
+         * @description End the trial with the person's decision, `keep` or `part`. The item stays in the
+         *     catalog either way, and deleting it is the person's step; it can start a new trial later.
+         *     A trial that is not the account's or has ended gets 404.
+         */
+        post: operations["finish_trial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decluttering/trials/{trial_id}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Trial End
+         * @description Move the trial's last day, to a day after today and at most a year ahead, otherwise 400
+         *     `invalid_request`. A trial that is not the account's or has ended gets 404.
+         */
+        post: operations["move_trial_end"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/decluttering/trials/{trial_id}/needed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Trial Need
+         * @description The item was needed: write what for as a note on the item, "Needed during the trial on
+         *     {date}: {what}", with the source `user`, and keep the trial running. The item is embedded
+         *     again after the response, as after a save. A trial that is not the account's or has ended
+         *     gets 404, and an item with its limit of notes 400 `invalid_request`.
+         */
+        post: operations["record_trial_need"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -128,8 +349,8 @@ export interface paths {
          * Check Duplicates
          * @description Find the stored items that unsaved items may duplicate, for a warning.
          *
-         *     The check compares descriptions, not photos, so two identical T-shirts look like duplicates
-         *     too. A stored item without an embedding yet is missed. The embedding request counts in
+         *     The check compares the items' text, not their photos, so two identical T-shirts look like
+         *     duplicates too. A stored item without an embedding yet is missed. The embedding request counts in
          *     `GET /api/usage` when the provider billed it, a failed one included.
          */
         post: operations["check_duplicates"];
@@ -153,9 +374,10 @@ export interface paths {
         get: operations["read_item"];
         /**
          * Save Item
-         * @description Create or replace an item. The server sets the times.
+         * @description Create or replace an item with its notes. The server sets the times.
          *
-         *     A replace keeps the creation time.
+         *     A replace keeps the creation time, and the notes that the request repeats keep their
+         *     creation times and sources.
          */
         put: operations["save_item"];
         post?: never;
@@ -190,6 +412,31 @@ export interface paths {
          *     The item's other fields, `lastEditedTime` included, stay as they are.
          */
         put: operations["save_photo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Profile
+         * @description The notes about the person, in their order.
+         */
+        get: operations["read_profile"];
+        /**
+         * Save Profile
+         * @description Replace the notes about the person. The server sets the times, and the notes that the
+         *     request repeats keep their creation times and sources.
+         */
+        put: operations["save_profile"];
         post?: never;
         delete?: never;
         options?: never;
@@ -307,6 +554,47 @@ export interface components {
              */
             image: string;
         };
+        /**
+         * Candidate
+         * @description One item of the group as a candidate for parting, as the agent ranked it.
+         */
+        Candidate: {
+            /**
+             * Benefit
+             * @description What parting with it would give: space, money, upkeep
+             */
+            benefit: string;
+            /**
+             * Itemid
+             * Format: uuid
+             */
+            itemId: string;
+            /**
+             * Losses
+             * @description What living without it would cost the person
+             */
+            losses: string;
+            /**
+             * Missinginformation
+             * @description What the agent would need to know to be sure, or null
+             */
+            missingInformation: string | null;
+            /**
+             * Purchase
+             * @description What a substitute would need bought, or null
+             */
+            purchase: string | null;
+            /**
+             * Substituteids
+             * @description The items the person owns that cover its role: items of the catalog, none in a trial
+             */
+            substituteIds: string[];
+            /**
+             * Why
+             * @description Why it may be excess, for the person
+             */
+            why: string;
+        };
         /** ChatMessage */
         ChatMessage: {
             /** Content */
@@ -348,6 +636,265 @@ export interface components {
              */
             token: string;
         };
+        /**
+         * DeclutteringAnalysis
+         * @description The account's latest analysis: when the discovery ran, on which model, and its groups.
+         */
+        DeclutteringAnalysis: {
+            /**
+             * Createdat
+             * @description Unix milliseconds
+             */
+            createdAt: number;
+            /**
+             * Groups
+             * @description The most likely excess first, at most ten. Empty when the model found none, or when the catalog had fewer than two items
+             */
+            groups: components["schemas"]["DeclutteringGroup"][];
+            /**
+             * Model
+             * @description The chat model that proposed the groups
+             */
+            model: string;
+        };
+        /**
+         * DeclutteringAnalysisResult
+         * @description The analysis that a run returns, with what the run billed.
+         */
+        DeclutteringAnalysisResult: {
+            /**
+             * Createdat
+             * @description Unix milliseconds
+             */
+            createdAt: number;
+            /**
+             * Groups
+             * @description The most likely excess first, at most ten. Empty when the model found none, or when the catalog had fewer than two items
+             */
+            groups: components["schemas"]["DeclutteringGroup"][];
+            /**
+             * Model
+             * @description The chat model that proposed the groups
+             */
+            model: string;
+            /** @description Null when the provider reported no usage, or when the catalog was too small for a call */
+            usage: components["schemas"]["Usage"] | null;
+        };
+        /**
+         * DeclutteringGroup
+         * @description A hypothesis of the discovery: items that serve the same purpose, so that one of them may
+         *     be excess. The session on the group decides that with the person.
+         */
+        DeclutteringGroup: {
+            /**
+             * Itemids
+             * @description The group's items, at least two, in the model's order
+             */
+            itemIds: string[];
+            /** Purposes */
+            purposes: components["schemas"]["Purpose"][];
+            /**
+             * Title
+             * @description A few words
+             */
+            title: string;
+            /**
+             * Why
+             * @description What the items share and why the group may hold excess, for the person
+             */
+            why: string;
+        };
+        /**
+         * DeclutteringMessage
+         * @description One exchange of a session: what the person said, and the agent's turn on it.
+         */
+        DeclutteringMessage: {
+            /**
+             * Text
+             * @description The person's message. The first one opens the session.
+             */
+            text: string;
+            turn: components["schemas"]["DeclutteringTurn"];
+        };
+        /** DeclutteringMessageInput */
+        DeclutteringMessageInput: {
+            /**
+             * Text
+             * @description What the person says, at most 4000 characters
+             */
+            text: string;
+        };
+        /**
+         * DeclutteringSession
+         * @description A session with its turns, the opening turn first.
+         */
+        DeclutteringSession: {
+            /**
+             * Createdat
+             * @description Unix milliseconds
+             */
+            createdAt: number;
+            /** @description The session's group, as the analysis proposed it when the session started */
+            group: components["schemas"]["DeclutteringGroup"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Messages */
+            messages: components["schemas"]["DeclutteringMessage"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /**
+             * Updatedat
+             * @description Unix milliseconds, of the last turn or the close
+             */
+            updatedAt: number;
+        };
+        /** DeclutteringSessionList */
+        DeclutteringSessionList: {
+            /**
+             * Sessions
+             * @description The open sessions first, the last updated at the top of each part
+             */
+            sessions: components["schemas"]["DeclutteringSessionSummary"][];
+        };
+        /**
+         * DeclutteringSessionResult
+         * @description The session that a start returns, with what the opening turn billed.
+         */
+        DeclutteringSessionResult: {
+            /**
+             * Createdat
+             * @description Unix milliseconds
+             */
+            createdAt: number;
+            /** @description The session's group, as the analysis proposed it when the session started */
+            group: components["schemas"]["DeclutteringGroup"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Messages */
+            messages: components["schemas"]["DeclutteringMessage"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /**
+             * Updatedat
+             * @description Unix milliseconds, of the last turn or the close
+             */
+            updatedAt: number;
+            /** @description The sum over the opening turn's model calls, under the chat model's name. Null when the provider billed nothing. */
+            usage: components["schemas"]["Usage"] | null;
+        };
+        /** DeclutteringSessionStart */
+        DeclutteringSessionStart: {
+            /**
+             * Groupindex
+             * @description The index of the group in the latest analysis's `groups`, from 0
+             */
+            groupIndex: number;
+        };
+        /**
+         * DeclutteringSessionSummary
+         * @description A session as the list shows it.
+         */
+        DeclutteringSessionSummary: {
+            /**
+             * Createdat
+             * @description Unix milliseconds
+             */
+            createdAt: number;
+            /** @description The session's group, as the analysis proposed it when the session started */
+            group: components["schemas"]["DeclutteringGroup"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /**
+             * Updatedat
+             * @description Unix milliseconds, of the last turn or the close
+             */
+            updatedAt: number;
+        };
+        /**
+         * DeclutteringTurn
+         * @description One turn of the agent: its reply with the candidates in order, its question, and what its
+         *     tools wrote.
+         */
+        DeclutteringTurn: {
+            /**
+             * Candidates
+             * @description The group's items as candidates, the least meaningful loss first. Only items of the group, which the catalog still holds.
+             */
+            candidates: components["schemas"]["Candidate"][];
+            /**
+             * Question
+             * @description One question, when its answer can change the order. Null otherwise.
+             */
+            question: string | null;
+            /**
+             * Reply
+             * @description The answer, in plain text
+             */
+            reply: string;
+            /**
+             * Savednotes
+             * @description The notes the agent saved, in call order
+             */
+            savedNotes: components["schemas"]["SavedNote"][];
+            /**
+             * Trials
+             * @description The trials the agent started, in call order
+             */
+            trials: components["schemas"]["StartedTrial"][];
+        };
+        /**
+         * DeclutteringTurnResult
+         * @description The turn that a message gets, with what the request billed.
+         */
+        DeclutteringTurnResult: {
+            /**
+             * Candidates
+             * @description The group's items as candidates, the least meaningful loss first. Only items of the group, which the catalog still holds.
+             */
+            candidates: components["schemas"]["Candidate"][];
+            /**
+             * Question
+             * @description One question, when its answer can change the order. Null otherwise.
+             */
+            question: string | null;
+            /**
+             * Reply
+             * @description The answer, in plain text
+             */
+            reply: string;
+            /**
+             * Savednotes
+             * @description The notes the agent saved, in call order
+             */
+            savedNotes: components["schemas"]["SavedNote"][];
+            /**
+             * Trials
+             * @description The trials the agent started, in call order
+             */
+            trials: components["schemas"]["StartedTrial"][];
+            /** @description The sum over the turn's model calls, under the chat model's name. Null when the provider billed nothing. */
+            usage: components["schemas"]["Usage"] | null;
+        };
         /** DetectedItem */
         DetectedItem: {
             /**
@@ -370,40 +917,18 @@ export interface components {
              * @description The dominant color first, each once
              */
             colors: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "multicolor")[];
-            /** Description */
-            description: string;
-            dimensionsCm: components["schemas"]["DimensionsCm"];
-            /**
-             * Material
-             * @enum {string}
-             */
-            material: "plastic" | "metal" | "glass" | "wood" | "ceramic" | "paper" | "rubber" | "leather" | "cotton" | "wool" | "canvas" | "synthetic" | "mixed";
             /** Name */
             name: string;
+            /**
+             * Notes
+             * @description One sentence each, in the model's order: what the item is and what it is made of, then its visible details, then its purposes, one per note. They fit the item API's notes as they are.
+             */
+            notes: string[];
             /**
              * Purchaseprice
              * @description US dollars
              */
             purchasePrice: number;
-            /** Tags */
-            tags: string[];
-            /**
-             * Weight
-             * @description Kilograms
-             */
-            weight: number;
-        };
-        /**
-         * DimensionsCm
-         * @description An item's width, height and depth in centimeters.
-         */
-        DimensionsCm: {
-            /** Depth */
-            depth: number;
-            /** Height */
-            height: number;
-            /** Width */
-            width: number;
         };
         /** Duplicates */
         Duplicates: {
@@ -514,9 +1039,6 @@ export interface components {
              * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
              */
             daysBetweenUses: number;
-            /** Description */
-            description: string;
-            dimensionsCm: components["schemas"]["DimensionsCm"];
             /**
              * Id
              * Format: uuid
@@ -529,13 +1051,10 @@ export interface components {
              * @description Unix milliseconds, set by the server
              */
             lastEditedTime: number;
-            /**
-             * Material
-             * @enum {string}
-             */
-            material: "plastic" | "metal" | "glass" | "wood" | "ceramic" | "paper" | "rubber" | "leather" | "cotton" | "wool" | "canvas" | "synthetic" | "mixed";
             /** Name */
             name: string;
+            /** Notes */
+            notes: components["schemas"]["Note"][];
             /**
              * Purchasedate
              * @description Unix milliseconds, or -1 when unknown
@@ -551,18 +1070,11 @@ export interface components {
              * @description The ID of the item that holds this one, never the item's own, or ''
              */
             storedIn: string;
-            /** Tags */
-            tags: string[];
             /**
              * Thumbnail
              * @description A `data:image/jpeg;base64,…` URL, or null while the item has no photo
              */
             thumbnail: string | null;
-            /**
-             * Weight
-             * @description Kilograms
-             */
-            weight: number;
         };
         /**
          * ItemInput
@@ -590,18 +1102,15 @@ export interface components {
              * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
              */
             daysBetweenUses: number;
-            /** Description */
-            description: string;
-            dimensionsCm: components["schemas"]["DimensionsCm"];
             /** Iscontainer */
             isContainer: boolean;
-            /**
-             * Material
-             * @enum {string}
-             */
-            material: "plastic" | "metal" | "glass" | "wood" | "ceramic" | "paper" | "rubber" | "leather" | "cotton" | "wool" | "canvas" | "synthetic" | "mixed";
             /** Name */
             name: string;
+            /**
+             * Notes
+             * @description In the order they are shown
+             */
+            notes: components["schemas"]["NoteInput"][];
             /**
              * Purchasedate
              * @description Unix milliseconds, or -1 when unknown
@@ -617,13 +1126,6 @@ export interface components {
              * @description The ID of the item that holds this one, never the item's own, or ''
              */
             storedIn: string;
-            /** Tags */
-            tags: string[];
-            /**
-             * Weight
-             * @description Kilograms
-             */
-            weight: number;
         };
         /** ItemListResponse */
         ItemListResponse: {
@@ -633,12 +1135,113 @@ export interface components {
              */
             items: components["schemas"]["Item"][];
         };
+        /**
+         * Note
+         * @description A saved note.
+         */
+        Note: {
+            /**
+             * Createdat
+             * @description Unix milliseconds, set by the server when the note was first saved
+             */
+            createdAt: number;
+            /**
+             * Relateditemid
+             * @description The ID of the account's item that the note links to, never the item's own, or null
+             */
+            relatedItemId: string | null;
+            /**
+             * Source
+             * @description Who wrote the note: the recognition, the user or the decluttering agent. A note that a save keeps also keeps its source.
+             * @enum {string}
+             */
+            source: "recognition" | "user" | "decluttering";
+            /**
+             * Text
+             * @description One statement in free text
+             */
+            text: string;
+        };
+        /**
+         * NoteInput
+         * @description A note as a client saves it. Within its list, an item's notes or the person's, a note is
+         *     identified by its text and its related item: a save keeps the matching notes as they are, and
+         *     writes the others anew.
+         */
+        NoteInput: {
+            /**
+             * Relateditemid
+             * @description The ID of the account's item that the note links to, never the item's own, or null
+             */
+            relatedItemId: string | null;
+            /**
+             * Source
+             * @description Who wrote the note: the recognition, the user or the decluttering agent. A note that a save keeps also keeps its source.
+             * @enum {string}
+             */
+            source: "recognition" | "user" | "decluttering";
+            /**
+             * Text
+             * @description One statement in free text
+             */
+            text: string;
+        };
+        /**
+         * Profile
+         * @description The notes about the person, as saved.
+         */
+        Profile: {
+            /** Notes */
+            notes: components["schemas"]["Note"][];
+        };
+        /**
+         * ProfileInput
+         * @description The notes about the person, as a client saves them.
+         */
+        ProfileInput: {
+            /**
+             * Notes
+             * @description In the order they are shown
+             */
+            notes: components["schemas"]["NoteInput"][];
+        };
+        /**
+         * Purpose
+         * @description One purpose that the items of a group share.
+         */
+        Purpose: {
+            /**
+             * Inferred
+             * @description True when no note states the purpose and the model inferred it
+             */
+            inferred: boolean;
+            /** Text */
+            text: string;
+        };
         /** RecognizeResponse */
         RecognizeResponse: {
             /** Items */
             items: components["schemas"]["DetectedItem"][];
             /** @description Null when the provider reported no usage */
             usage: components["schemas"]["Usage"] | null;
+        };
+        /**
+         * SavedNote
+         * @description A note that the agent saved during the turn, with the source `decluttering`.
+         */
+        SavedNote: {
+            /**
+             * Itemid
+             * @description The item the note is on, or null for a note about the person
+             */
+            itemId: string | null;
+            /**
+             * Relateditemid
+             * @description The item the note links to, or null
+             */
+            relatedItemId: string | null;
+            /** Text */
+            text: string;
         };
         /**
          * Source
@@ -665,6 +1268,33 @@ export interface components {
              * @description The document's title
              */
             title: string;
+        };
+        /**
+         * StartedTrial
+         * @description A trial that the agent started during the turn, once the person agreed.
+         */
+        StartedTrial: {
+            /**
+             * Endson
+             * Format: date
+             * @description The last day of the trial, YYYY-MM-DD
+             */
+            endsOn: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Itemid
+             * Format: uuid
+             */
+            itemId: string;
+            /**
+             * Substitutes
+             * @description The names of the substitutes, or empty
+             */
+            substitutes: string;
         };
         /**
          * ToolCall
@@ -694,6 +1324,80 @@ export interface components {
             summary: string;
         };
         /**
+         * Trial
+         * @description A trial that is running: the person lives without the item until a day, with the
+         *     substitutes they named.
+         */
+        Trial: {
+            /**
+             * Endson
+             * Format: date
+             * @description The last day of the trial, YYYY-MM-DD
+             */
+            endsOn: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Itemid
+             * Format: uuid
+             */
+            itemId: string;
+            /** Itemname */
+            itemName: string;
+            /**
+             * Itemthumbnail
+             * @description The item's thumbnail, a `data:image/jpeg;base64,…` URL, or null
+             */
+            itemThumbnail: string | null;
+            /**
+             * Startedat
+             * @description Unix milliseconds
+             */
+            startedAt: number;
+            /**
+             * Substitutes
+             * @description What stands in for the item, in the person's words, or empty
+             */
+            substitutes: string;
+        };
+        /** TrialEnd */
+        TrialEnd: {
+            /**
+             * Outcome
+             * @description The person's decision: keep the item, or part with it. The item stays in the catalog either way.
+             * @enum {string}
+             */
+            outcome: "keep" | "part";
+        };
+        /** TrialExtension */
+        TrialExtension: {
+            /**
+             * Endson
+             * Format: date
+             * @description The new last day, YYYY-MM-DD, after today and at most a year ahead
+             */
+            endsOn: string;
+        };
+        /** TrialList */
+        TrialList: {
+            /**
+             * Trials
+             * @description The active trials, the one that ends first at the top
+             */
+            trials: components["schemas"]["Trial"][];
+        };
+        /** TrialNeed */
+        TrialNeed: {
+            /**
+             * What
+             * @description What the item was needed for, at most 461 characters, which the note on the item quotes after the date
+             */
+            what: string;
+        };
+        /**
          * UnsavedItem
          * @description The embedding template's fields of an item that is not saved yet, with the types and
          *     limits of the item API.
@@ -709,22 +1413,18 @@ export interface components {
              * @description The dominant color first, each once
              */
             colors: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "multicolor")[];
-            /** Description */
-            description: string;
             /**
              * Key
              * @description The client's ID for the item. Its result repeats it.
              */
             key: string;
-            /**
-             * Material
-             * @enum {string}
-             */
-            material: "plastic" | "metal" | "glass" | "wood" | "ceramic" | "paper" | "rubber" | "leather" | "cotton" | "wool" | "canvas" | "synthetic" | "mixed";
             /** Name */
             name: string;
-            /** Tags */
-            tags: string[];
+            /**
+             * Notes
+             * @description The texts of the item's notes
+             */
+            notes: string[];
         };
         /**
          * Usage
@@ -979,6 +1679,698 @@ export interface operations {
             };
             /** @description provider_timeout */
             504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_latest_analysis: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeclutteringAnalysis"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    run_analysis: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeclutteringAnalysisResult"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sensitive_content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_model_output, provider_error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_decluttering_sessions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeclutteringSessionList"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_decluttering_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclutteringSessionStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeclutteringSessionResult"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description call_limit_exceeded, invalid_model_output, provider_error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_decluttering_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description The session's ID */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeclutteringSession"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    close_decluttering_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description The session's ID */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    send_decluttering_message: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description The session's ID */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclutteringMessageInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeclutteringTurnResult"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description call_limit_exceeded, invalid_model_output, provider_error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_trials: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialList"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    finish_trial: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description The trial's ID */
+                trial_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialEnd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    move_trial_end: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description The trial's ID */
+                trial_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialExtension"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trial"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    record_trial_need: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description The trial's ID */
+                trial_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialNeed"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trial"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1446,6 +2838,101 @@ export interface operations {
             };
             /** @description unsupported_image */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_profile: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_profile: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

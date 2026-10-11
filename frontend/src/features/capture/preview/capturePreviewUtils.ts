@@ -2,6 +2,7 @@ import type React from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { DEFAULT_DAYS_BETWEEN_USES } from '../../../item/daysBetweenUses';
 import type { UnsavedItem } from '../../../item/itemApi';
+import type { Note } from '../../../item/note';
 import type { Item } from '../../../item/itemTypes';
 import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../../item/itemPurchaseDate';
 import { cropImage, resizeImage } from '../../../utils/imageUtils';
@@ -32,11 +33,9 @@ export const getDetectionBoxStyle = (
 export const toUnsavedItem = (item: PendingItem): UnsavedItem => ({
   key: item.id,
   name: item.name,
-  description: item.description,
   category: item.category,
-  tags: item.tags,
   colors: item.colors,
-  material: item.material,
+  notes: item.notes.map((note) => note.text),
 });
 
 const resolveDetectedItemNames = (
@@ -101,6 +100,9 @@ export const buildPendingItems = async (
         ...item,
         id: uuidv4(),
         name: resolvedNames[index],
+        notes: item.notes.map(
+          (text): Note => ({ text, source: 'recognition', relatedItemId: null }),
+        ),
         croppedPhoto: await resizeImage(croppedPhoto),
         // What recognition does not tell. The editor offers no container to a pending item.
         purchaseDate: UNKNOWN_PURCHASE_DATE_VALUE,

@@ -20,41 +20,44 @@ flowchart LR
     openrouter --> models["google/gemini-3.5-flash-lite<br/>openai/gpt-5.6-luna<br/>voyageai/voyage-4-lite"]
     api --> db[("Postgres + pgvector")]
     api --> photos[("Photo store<br/>files, or a Supabase bucket")]
-    api -. "the assistant's traces,<br/>only with a key, never in the cloud" .-> langsmith["LangSmith"]
+    api -. "the agents' traces,<br/>only with a key, never in the cloud" .-> langsmith["LangSmith"]
 ```
 
 | Part | What it is | What it holds |
 |------|-----------|---------------|
-| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, the items in a dialog over the chat, the capture review and the settings, and no list of the whole catalog. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog only in an in-memory query cache, the conversation only in the chat page's state. |
-| **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the assistant's agent, makes every model call and records what each call billed. It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no session, no conversation, no copy of the catalog. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model and the embeddings client. |
-| **Database** | Postgres with pgvector: the accounts, the items with their thumbnails, the item embeddings, the knowledge chunks and the usage records. Postgres 18 in Docker on the author's machine, Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). Every table has row-level security with no policy: the backend owns the tables and bypasses it, and Supabase's own API roles see no row ([ADR-0013](adr/0013-render-and-supabase.md)). | The source of truth |
+| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the active decluttering trials above it, the items in a dialog over the chat, the capture review, the decluttering groups and sessions and the settings, and no list of the whole catalog. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog only in an in-memory query cache, the conversation only in the chat page's state. |
+| **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the assistant's agent and the decluttering agent, makes every model call and records what each call billed. It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no session, no conversation, no copy of the catalog. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model, the decluttering model and the embeddings client. |
+| **Database** | Postgres with pgvector: the accounts, the items with their thumbnails and their notes, the item embeddings, the knowledge chunks, the usage records, and the decluttering analysis, sessions and trials. Postgres 18 in Docker on the author's machine, Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). Every table has row-level security with no policy: the backend owns the tables and bypasses it, and Supabase's own API roles see no row ([ADR-0013](adr/0013-render-and-supabase.md)). | The source of truth |
 | **Photo store** | `PhotoStore`, one interface with two stores, chosen by `PHOTO_STORE`: files in `PHOTO_DIR` on the author's machine, a private Supabase Storage bucket in the cloud ([ADR-0013](adr/0013-render-and-supabase.md)). | One photo per item, the crop that the review confirmed, or a photo that replaced it. The originals are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
-| **AI providers** | OpenRouter, the only provider, with one model per purpose. Its key lives only in the backend's environment, and the browser never contacts it ([ADR-0002](adr/0002-recognition-on-backend.md)). LangSmith receives the assistant's traces only when `LANGSMITH_API_KEY` is set, which the cloud never does: a trace holds the conversation, each model and tool call and the reply, never a key, a token or an account ID ([ADR-0015](adr/0015-langsmith-tracing.md)). | Nothing of ours. Every call has a deadline, nothing retries, and every billed call writes a usage record. |
+| **AI providers** | OpenRouter, the only provider, with one model per purpose. Its key lives only in the backend's environment, and the browser never contacts it ([ADR-0002](adr/0002-recognition-on-backend.md)). LangSmith receives the traces of the assistant's runs and the decluttering sessions' turns only when `LANGSMITH_API_KEY` is set, which the cloud never does: a trace holds the conversation, each model and tool call and the reply, never a key, a token or an account ID ([ADR-0015](adr/0015-langsmith-tracing.md)). | Nothing of ours. Every call has a deadline, nothing retries, and every billed call writes a usage record. |
 
 ### Models
 
 | Purpose | Model | Chosen by | Client |
 |---------|-------|-----------|--------|
 | Recognition | `google/gemini-3.5-flash-lite` | the recognition eval of Stage 2 ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)) | a direct `httpx` call with a strict JSON schema |
-| Chat | `openai/gpt-5.6-luna`, provisional | the assistant checks of Stage 5, against two Gemini models, at a tenth of their cost ([D6](backlog.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an OpenRouter SDK client of our own that retries nothing, built once at startup. The assistant's agent runs on it. |
+| Chat | `openai/gpt-5.6-luna`, provisional | the assistant checks of Stage 5, against two Gemini models, at a tenth of their cost ([D6](backlog.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an OpenRouter SDK client of our own that retries nothing, built once at startup. The assistant's agent runs on it, and the decluttering sessions' agent on a second one, at the decluttering reasoning effort. The decluttering discovery calls the same model directly, as recognition does, with a strict JSON schema. |
 | Embeddings | `voyageai/voyage-4-lite`, 1,024 dimensions, provisional | without an evaluation ([D4](backlog.md#provisional-embedding-model-d4)) | `OpenRouterEmbeddings`, our own LangChain `Embeddings` class over `httpx`, because the stock one drops the cost that OpenRouter reports ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)) |
 
 - Each purpose has one model, set in the backend's settings. No request and no screen chooses one ([ADR-0003](adr/0003-single-recognition-model.md)), and nothing lists the models the app accepts: a switch is a new ID in the settings, with an ADR.
-- The three clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for recognition by default, 15 for an embedding request and 30 for a model call of the assistant, whose whole run has 90. Every billed call, failed ones included, writes a usage record that Settings sums up.
+- The three clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for recognition by default, 15 for an embedding request, 30 for a model call of the assistant, whose whole run has 90, 60 for a model call of a decluttering session, whose whole turn has 120, and 120 for the decluttering discovery, which reads the whole catalog. Every billed call, failed ones included, writes a usage record that Settings sums up.
 
 ```mermaid
 flowchart LR
     subgraph ops["What calls a model"]
         rec["POST /api/recognize"]
         dup["POST /api/items/duplicates"]
-        save["PUT /api/items/{id}<br/>a background task after the save"]
+        save["PUT /api/items/{id}, a note from a decluttering session<br/>a background task after the save"]
         tools["The assistant's tools<br/>search_catalog, search_knowledge_base"]
         chat["The assistant's agent<br/>up to 6 model calls per request"]
+        discovery["POST /api/decluttering/analysis<br/>one call per run"]
+        session["The decluttering session's agent<br/>up to 4 model calls per turn"]
         cmd["Commands: seed, backfill,<br/>knowledge ingest"]
     end
     rec -- "a direct httpx call,<br/>strict JSON schema" --> m1["google/gemini-3.5-flash-lite<br/>recognition"]
     dup & save & tools & cmd -- "OpenRouterEmbeddings,<br/>our own client" --> m2["voyageai/voyage-4-lite<br/>embeddings, 1,024 dimensions"]
-    chat -- "ChatOpenRouter<br/>on our own SDK client" --> m3["openai/gpt-5.6-luna<br/>chat"]
+    chat & session -- "ChatOpenRouter<br/>on our own SDK client" --> m3["openai/gpt-5.6-luna<br/>chat"]
+    discovery -- "a direct httpx call,<br/>strict JSON schema" --> m3
     m1 & m2 & m3 --> openrouter(["OpenRouter<br/>one key, on the backend only"])
     openrouter --> usage[("usage_records<br/>one row per billed call:<br/>kind, model, tokens, cost")]
 ```
@@ -71,7 +74,7 @@ flowchart TB
     end
     subgraph server["Backend process"]
         env["Environment, backend/.env locally<br/>OpenRouter key, database password, Supabase secret key,<br/>sign-up password, LangSmith key"]
-        appstate["app.state<br/>engine, HTTP client, photo store,<br/>chat model, embeddings client"]
+        appstate["app.state<br/>engine, HTTP client, photo store,<br/>chat model, decluttering model, embeddings client"]
     end
     subgraph db["Postgres + pgvector: Docker locally, Supabase in the cloud"]
         accounts["accounts<br/>the SHA-256 of each token"]
@@ -79,13 +82,16 @@ flowchart TB
         emb["item_embeddings<br/>vector, model, template version, text hash"]
         chunks["knowledge_chunks<br/>shared by all accounts"]
         usage["usage_records<br/>one per billed call"]
+        analyses["decluttering_analyses<br/>the latest decluttering groups, per account"]
+        sessions["decluttering_sessions<br/>the decluttering chats, one group each"]
+        trials["trials<br/>the items the person lives without, for a while"]
     end
     subgraph photos["Photo store: PHOTO_DIR locally, a Supabase bucket in the cloud"]
         crop["one file or object per item, under the account's ID:<br/>the confirmed crop, originals are not kept"]
     end
     subgraph repo["Repository"]
         lib["backend/knowledge/*.md<br/>the knowledge library"]
-        seed["backend/seed/<br/>56 synthetic items and photos"]
+        seed["backend/seed/<br/>66 synthetic items, photos and the owner's notes"]
         evals["backend/evals/*/results/<br/>the committed eval results"]
         openapi["backend/openapi.json<br/>the API contract"]
     end
@@ -103,22 +109,34 @@ flowchart TB
     chunks ~~~ crop
 ```
 
-Five tables hold the app's data. A sixth, `alembic_version`, is Alembic's own, and holds the migration that the database is at. All six have row-level security with no policy.
+Eight tables hold the app's data. A ninth, `alembic_version`, is Alembic's own, and holds the migration that the database is at. All nine have row-level security with no policy.
 
 | Table | What it holds | Written by | Read by |
 |-------|---------------|------------|---------|
 | `accounts` | One row per catalog: its ID, the SHA-256 of its token and when it was created. No name, no email, and never the token itself. | `POST /api/accounts` and the seed command. `DELETE /api/accounts/me` deletes the row, and the cascade takes everything the account owns. | Every request with a token, by the token's hash, and `GET /api/accounts/me`, for the creation time and the item count |
-| `items` | One row per item, containers included: the fields of the API's `Item`, the 256 px JPEG thumbnail, and the name and type of the photo in the photo store. The key is the account and the ID that the client made. `stored_in` names the container by its ID, as text without a foreign key, or is empty. | `PUT /api/items/{id}`, which creates or replaces the item, and the seed. `PUT /api/items/{id}/photo` sets the thumbnail and the photo. `DELETE /api/items/{id}` deletes the row with its photo, and empties the `stored_in` of the items it held. | The item API, and the assistant's `search_catalog`, `list_catalog` and `summarize_catalog` |
+| `items` | One row per item, containers included: the fields of the API's `Item` except its notes, the 256 px JPEG thumbnail, and the name and type of the photo in the photo store. The key is the account and the ID that the client made. `stored_in` names the container by its ID, as text without a foreign key, or is empty. | `PUT /api/items/{id}`, which creates or replaces the item, and the seed. `PUT /api/items/{id}/photo` sets the thumbnail and the photo. `DELETE /api/items/{id}` deletes the row with its photo, and empties the `stored_in` of the items it held. | The item API, and the assistant's `search_catalog`, `list_catalog` and `summarize_catalog` |
+| `notes` | One row per note: one statement in free text of up to 500 characters, with its source, `recognition`, `user` or `decluttering`, its position in its list and when it was first saved. A note with an item is about that item: what it is, what it is made of, its features, its purposes, what the person said about it. A note without an item is about the person. A note with a related item is a link to that item, and its text says which. Both foreign keys to `items` include the account, so a note never points into another account ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)). | `PUT /api/items/{id}`, which replaces the item's notes with the request's list: a note whose text and related item the request repeats keeps its row, with its source and its time, and the others are deleted or written anew. `PUT /api/profile`, which replaces the notes about the person the same way. The seed, through the same function. An item's deletion takes its notes and the links to it. | The item API, the profile API, the embedding text, and the assistant's `search_catalog` |
 | `item_embeddings` | At most one row per item: the 1,024-dimension vector, and what it was made from: the model, the template version and the SHA-256 of the embedded text. Its foreign key includes the account, so an entry never points into another account. | The save's background task, the backfill and the seed, each after comparing the text hashes under a row lock. A save deletes the entry when it is stale, and an item's deletion takes its entry with it. | `search_catalog`, which ranks by cosine distance, and the duplicate check, which compares by cosine similarity |
 | `knowledge_chunks` | The knowledge base, shared by every account: one row per chunk of the library, with its text, its vector, its `tsvector` for the full-text side, and where it comes from: the document's path, its title, its section path and the chunker's version. The layout is the one that langchain-postgres's `PGVectorStore` reads and writes. | Only `python -m app.knowledge.ingest`, run by hand locally and by each cloud deploy. It adds the chunks that the table lacks, and deletes the ones that no document produces any more. | The assistant's `search_knowledge_base`, through the store's hybrid search |
-| `usage_records` | One row per request that the provider billed, failed ones included: its kind, `recognition`, `embedding` or `chat`, the model, the tokens, the cost in cents, and the error code of a failed request | Recognition, the duplicate check, the embedding after a save, the assistant, one row per model call and per embedding of its tools, and the backfill and the seed. The ingest writes none, because the library belongs to no account. Only an account's deletion deletes them. | `GET /api/usage`, whose totals Settings shows |
+| `usage_records` | One row per request that the provider billed, failed ones included: its kind, `recognition`, `embedding`, `chat` or `decluttering`, the model, the tokens, the cost in cents, and the error code of a failed request | Recognition, the duplicate check, the embedding after a save, the assistant, one row per model call and per embedding of its tools, the decluttering discovery and each model call of a session's turn, and the backfill and the seed. The ingest writes none, because the library belongs to no account. Only an account's deletion deletes them. | `GET /api/usage`, whose totals Settings shows |
+| `decluttering_analyses` | One row per account: the groups that the decluttering discovery proposed last, as the API returns them, with the time of the run and the model | `POST /api/decluttering/analysis`, which replaces the row. Only an account's deletion deletes it. | `GET /api/decluttering/analysis`, which the decluttering page shows |
+| `decluttering_sessions` | One row per session: the group as the analysis proposed it when the session started, its status, `open` or `closed`, and its messages, each the person's text and the agent's turn, as the API returns them | `POST /api/decluttering/sessions`, which creates it with its opening turn, `…/messages`, which appends an exchange, and `…/close`. Only an account's deletion deletes it. | `GET /api/decluttering/sessions` and `…/{id}`, which the decluttering page and the session page show, and the next turn, which replays the last ten exchanges |
+| `trials` | One row per trial: the item the person lives without, when it started, its last day, the substitutes in the person's words, and, once it has ended, the outcome, `keep` or `part`, and the end time. An item has at most one active trial, which a partial unique index enforces. | The `start_trial` tool of a decluttering session, which the trial names in `session_id`. `POST /api/decluttering/trials/{id}/extend` moves the last day, `…/end` ends it, and `…/needed` writes a note on the item instead. An item's deletion takes its trials, and a session's deletion leaves its trials without a session. | `GET /api/decluttering/trials`, the active ones, which the home page shows, and the discovery, which treats their items as absent |
 
-`items`, `item_embeddings` and `usage_records` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all three, and the backend then deletes its photos ([Account deletion](#account-deletion)).
+`items`, `notes`, `item_embeddings`, `usage_records`, `decluttering_analyses`, `decluttering_sessions` and `trials` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all seven, and the backend then deletes its photos ([Account deletion](#account-deletion)).
 
 ```mermaid
 erDiagram
     accounts ||--o{ items : owns
+    accounts ||--o{ notes : owns
     accounts ||--o{ usage_records : "is billed for"
+    accounts ||--o| decluttering_analyses : "has the latest analysis of"
+    accounts ||--o{ decluttering_sessions : owns
+    accounts ||--o{ trials : owns
+    decluttering_sessions ||--o{ trials : starts
+    items ||--o{ trials : "is lived without in"
+    items ||--o{ notes : "is described by"
+    items ||--o{ notes : "is linked by related_item_id"
     items ||--o| item_embeddings : "is embedded as"
     items }o--o| items : "stored_in, the container"
 
@@ -131,10 +149,7 @@ erDiagram
         uuid account_id PK "FK to accounts, cascade"
         uuid id PK "made by the client"
         text name
-        text description
-        text tags "array"
         text colors "array, the dominant first"
-        text material
         text category
         bigint purchase_date "Unix ms, -1 for unknown"
         double purchase_price
@@ -142,13 +157,21 @@ erDiagram
         double days_between_uses "0 for never used"
         text stored_in "the container's item ID, or empty"
         boolean is_container
-        double weight
-        jsonb dimensions_cm
         bytea thumbnail "256 px JPEG"
         text photo_file "the name in the photo store"
         text photo_type
         bigint creation_time
         bigint last_edited_time
+    }
+    notes {
+        uuid id PK
+        uuid account_id "FK to accounts, cascade"
+        uuid item_id "FK to items with the account, cascade, null for a note about the person"
+        uuid related_item_id "FK to items with the account, cascade, set for a link"
+        int position "the place in its list"
+        text text "up to 500 characters"
+        text source "recognition, user or decluttering"
+        timestamptz created_at "the first save"
     }
     item_embeddings {
         uuid account_id PK "FK to items, cascade"
@@ -173,13 +196,39 @@ erDiagram
         bigint id PK
         uuid account_id FK "cascade"
         timestamptz created_at
-        text kind "recognition, embedding or chat"
+        text kind "recognition, embedding, chat or decluttering"
         text model
         int prompt_tokens
         int completion_tokens
         int total_tokens
         double cost_cents
         text error_code "set when the billed request failed"
+    }
+    decluttering_analyses {
+        uuid account_id PK "FK to accounts, cascade"
+        timestamptz created_at
+        text model
+        jsonb groups "the proposed groups, as the API returns them"
+    }
+    decluttering_sessions {
+        uuid id PK
+        uuid account_id "FK to accounts, cascade"
+        timestamptz created_at
+        timestamptz updated_at
+        text status "open or closed"
+        jsonb group "the group, as the analysis proposed it"
+        jsonb messages "the exchanges, as the API returns them"
+    }
+    trials {
+        uuid id PK
+        uuid account_id "FK to accounts, cascade"
+        uuid item_id "FK to items with the account, cascade"
+        uuid session_id "FK to decluttering_sessions, set null"
+        timestamptz started_at
+        date ends_on "the last day"
+        text substitutes "in the person's words, or empty"
+        text outcome "keep or part, once ended"
+        timestamptz ended_at "set when ended"
     }
 ```
 
@@ -196,10 +245,12 @@ flowchart TB
     subgraph features["Feature packages, one router each"]
         accounts["accounts/<br/>tokens, sign-up password, deletion"]
         recognition["recognition/<br/>prompt, JSON schema, validation"]
-        catalog["catalog/<br/>items, validation, PhotoStore"]
+        catalog["catalog/<br/>items, notes, validation, PhotoStore"]
+        profile["profile/<br/>the notes about the person"]
         search["search/<br/>embedding template and index,<br/>catalog search, duplicates, backfill"]
         knowledge["knowledge/<br/>chunking, PGVectorStore,<br/>ingest, search"]
         assistant["assistant/<br/>tools, prompt, agent,<br/>grounding check"]
+        decluttering["decluttering/<br/>discovery, the session agent<br/>and its two write tools, trials"]
         usage["usage/<br/>records and totals"]
     end
     subgraph infra["Infrastructure"]
@@ -207,15 +258,20 @@ flowchart TB
         db["db.py + models.py<br/>SQLAlchemy async, Alembic migrations"]
     end
     main --> deps --> features
+    profile -- "the notes module" --> catalog
     catalog -- "background task after a save" --> search
     assistant --> search
     assistant --> knowledge
+    decluttering -- "the notes module" --> catalog
+    decluttering -- "the embedding after a note" --> search
+    decluttering -- "the trace, the tool runner,<br/>the usage middleware" --> assistant
     recognition -- "a direct httpx call" --> openrouter(["OpenRouter"])
     search --> llm
     knowledge --> llm
     assistant --> llm
+    decluttering --> llm
     llm --> openrouter
-    accounts & catalog & search & knowledge & assistant & usage --> db
+    accounts & catalog & profile & search & knowledge & assistant & decluttering & usage --> db
 ```
 
 | Package | Responsibility |
@@ -225,10 +281,12 @@ flowchart TB
 | `catalog/` | the item API, the item rules, the thumbnails and `PhotoStore` with its two stores |
 | `search/` | the text an item is embedded from, the embedding entries and their freshness, the catalog search, the duplicate check and the backfill command |
 | `knowledge/` | the knowledge base: chunking, the `PGVectorStore` over `knowledge_chunks`, the ingest command and the hybrid search |
-| `assistant/` | the LangChain agent: its four tools, its system prompt, the call limits, the grounding check and `POST /api/assistant/messages` |
+| `assistant/` | the LangChain agent: its four tools, its system prompt, the call limits, the grounding check and `POST /api/assistant/messages`, and what the decluttering agent shares with it: the trace, the tool runner and the usage middleware |
+| `profile/` | the notes about the person, `GET` and `PUT /api/profile`, over the notes module of `catalog/` |
+| `decluttering/` | decluttering: the catalog as its prompts read it, the discovery prompt and the session rules, the discovery call, which the decluttering checks run too, the analysis, `POST` and `GET /api/decluttering/analysis`, the latest groups per account, the sessions, a second LangChain agent on one group with two tools that write, `save_note` and `start_trial`, under `/api/decluttering/sessions`, and the trials, `GET /api/decluttering/trials` and the actions `needed`, `extend` and `end` on one |
 | `usage/` | one record per billed model call, and the totals of `GET /api/usage` |
 | `llm/` | what every OpenRouter call shares, the chat model, our own embeddings client and the LangSmith tracing |
-| `evals/` | the recognition eval, the search eval and the assistant checks, with their committed results |
+| `evals/` | the recognition eval, the search eval, the assistant checks and the decluttering checks, with their committed results |
 
 `frontend/src/` is a set of features over one data layer. Every request goes through `api/client.ts`, `apiRequest()` for JSON and `apiRequestBlob()` for a photo, and the catalog only through the query hooks in `item/itemQueries.ts`. The API types are generated from `backend/openapi.json`, the API contract. [frontend/AGENTS.md](../frontend/AGENTS.md) has the details.
 
@@ -236,17 +294,20 @@ flowchart TB
 flowchart TB
     gate["AccountGate<br/>the start screen while no token is stored"]
     subgraph routes["Routes, React Router 7"]
-        home["/ — the assistant chat"]
+        home["/ — the trials, then the assistant chat"]
         item["/item/:id — the item dialog,<br/>a child route over the chat"]
         capture["/capture — photo, recognition, review"]
         settings["/settings"]
+        decluttering["/decluttering — the sessions and the groups<br/>of decluttering"]
+        session["/decluttering/sessions/:id — a decluttering session"]
     end
     subgraph features["src/features/*"]
         account["account/<br/>start screen, token, sign-up password"]
         assistantF["assistant/<br/>AssistantChat, AssistantMessage"]
         captureF["capture/<br/>CaptureButton, CapturePreview"]
         inventory["inventory/<br/>ItemDialog, ItemDetail, ItemEditDialog"]
-        settingsF["settings/<br/>account, AI statistics"]
+        settingsF["settings/<br/>account, the notes about you,<br/>AI statistics"]
+        declutteringF["decluttering/<br/>DeclutteringAnalysis, DeclutteringGroupCard, DeclutteringSessions,<br/>DeclutteringSession, DeclutteringTurnCard, TrialCards, TrialCard"]
     end
     subgraph data["Data layer"]
         queries["item/itemQueries.ts<br/>TanStack Query hooks, in-memory cache"]
@@ -257,11 +318,12 @@ flowchart TB
     end
     gate --> routes
     gate --> account
-    home --> assistantF
+    home --> assistantF & declutteringF
     item --> inventory
     capture --> captureF
     settings --> settingsF
-    assistantF & captureF & inventory & settingsF --> queries --> store --> client
+    decluttering & session --> declutteringF
+    assistantF & captureF & inventory & settingsF & declutteringF --> queries --> store --> client
     account --> client
     client --> zustand
     client -.-> types
@@ -277,20 +339,27 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `GET` | `/api/health` | the health check, with no header and no token |
 | `POST` | `/api/accounts` | creates an account and returns its token once. With `SIGNUP_PASSWORD` set, the body must carry that password. |
 | `GET` | `/api/accounts/me` | checks a token, and returns the account's creation time and item count |
-| `DELETE` | `/api/accounts/me` | deletes the account, its items, their embeddings, its usage records and its photos |
+| `DELETE` | `/api/accounts/me` | deletes the account, its items, their embeddings, its usage records, its decluttering analysis, its sessions, its trials and its photos |
 | `GET` | `/api/items` | the account's items, each with its thumbnail |
 | `GET`, `PUT`, `DELETE` | `/api/items/{id}` | one item: read, upsert with validation, delete with its photo |
 | `GET`, `PUT` | `/api/items/{id}/photo` | the item's photo: read it, or replace it and its thumbnail |
 | `POST` | `/api/recognize` | the items in a photo, from the recognition model |
 | `POST` | `/api/items/duplicates` | which stored items the pending ones may be, by embedding similarity |
 | `POST` | `/api/assistant/messages` | one turn of the assistant over the conversation so far |
+| `POST`, `GET` | `/api/decluttering/analysis` | the decluttering groups: run the discovery over the catalog and keep its result, or read the latest one |
+| `POST`, `GET` | `/api/decluttering/sessions` | the decluttering sessions: start one on a group of the latest analysis, with its opening turn, or list them |
+| `GET` | `/api/decluttering/sessions/{id}` | one session with its messages |
+| `POST` | `/api/decluttering/sessions/{id}/messages`, `…/close` | one turn of the session's agent on the person's message, or the close |
+| `GET` | `/api/decluttering/trials` | the active trials, each with its item's name and thumbnail |
+| `POST` | `/api/decluttering/trials/{id}/needed`, `…/extend`, `…/end` | the actions on a trial: note what the item was needed for, move its last day, or end it with keep or part |
+| `GET`, `PUT` | `/api/profile` | the notes about the person: read them, or replace the list, keeping the notes it repeats with their times and sources |
 | `GET` | `/api/usage` | what the account's model calls cost: the billed requests, their tokens and their cents, with the times of the first and the last |
 
 ## Request flows
 
 ### The user's journey
 
-There is no page that lists the whole catalog: the user reaches an item through an answer's cards, or by its URL. [demo.md](demo.md) walks through it step by step.
+There is no page that lists the whole catalog: the user reaches an item through an answer's cards, through a decluttering group, or by its URL. [demo.md](demo.md) walks through it step by step.
 
 ```mermaid
 flowchart TD
@@ -301,7 +370,7 @@ flowchart TD
     start -- "Enter an existing token" --> check["GET /api/accounts/me<br/>with the typed token"]
     shown --> home
     check --> home
-    gate -- yes --> home["Home: the assistant chat"]
+    gate -- yes --> home["Home: the trials, then the assistant chat"]
     home -- "the + button" --> capture["Capture: the camera or a file"]
     capture --> recognize["Recognition: the model lists<br/>the items in the photo"]
     recognize --> review["Review: one card per item with its crop,<br/>duplicate warnings, edit, ignore or accept"]
@@ -310,8 +379,14 @@ flowchart TD
     answer -- "an item card" --> item["Item dialog over the chat:<br/>photo, fields, age, cost per use,<br/>arrows through the answer's items"]
     item -- "Edit / Delete" --> item
     item -- close --> home
-    home -- "Settings" --> settings["Settings: usage statistics,<br/>sign out, delete the catalog"]
+    home -- "Settings" --> settings["Settings: the notes about you,<br/>usage statistics, sign out,<br/>delete the catalog"]
     settings -- "sign out or delete" --> start
+    home -- "the scale icon" --> excess["Decluttering: the sessions<br/>and the groups"]
+    excess -- "Find excess" --> excess
+    excess -- "Discuss a group" --> session["Session: the ranked candidates,<br/>a question per turn, Try N days"]
+    session -- "a trial started" --> home
+    home -- "a trial card above the chat" --> trial["Needed it: a note on the item<br/>Finish: keep, part or extend"]
+    trial --> home
 ```
 
 ### Every request
@@ -321,7 +396,7 @@ flowchart TD
   - Without the header, it answers 403 `forbidden`. A cross-site page cannot add the header without a CORS preflight, and CORS admits only the origins in `CORS_ALLOWED_ORIGINS`.
   - It hashes the token and looks the hash up. Without a known token, it answers 401 `unauthorized`. With one, it commits the lookup, so that no request waits for a model with a transaction open ([ADR-0007](adr/0007-postgres-pgvector.md)).
 - Every query filters by the request's account. The foreign key of an embedding entry includes the account, so an entry cannot point into another account.
-- Each request gets an ID and one JSON log line, with its method, path, status, latency and what the route adds. The response carries the ID in `X-Request-ID`, unless an unhandled error ends the request. No log line holds a token, an account ID, a query, a message, a photo, model output or an item field, other than the item IDs in request paths and the IDs that the assistant's grounding check dropped. A filter also redacts tokens from every log line, as a second line of defense. A trace of the assistant, when LangSmith tracing is on, does hold the conversation and the tool results, under the request's ID, but no token and no account ID ([Assistant](#assistant)).
+- Each request gets an ID and one JSON log line, with its method, path, status, latency and what the route adds. The response carries the ID in `X-Request-ID`, unless an unhandled error ends the request. No log line holds a token, an account ID, a query, a message, a photo, model output or an item field, other than the item IDs in request paths and the IDs that the grounding checks of the assistant and the decluttering agent dropped. A filter also redacts tokens from every log line, as a second line of defense. A trace of the assistant, or of a decluttering session's turn, when LangSmith tracing is on, does hold the conversation and the tool results, under the request's ID, but no token and no account ID ([Assistant](#assistant), [Decluttering](#decluttering)).
 
 ```mermaid
 flowchart LR
@@ -421,10 +496,52 @@ sequenceDiagram
 5. After the run, the grounding check keeps only the cited IDs that the trace holds, one usage record is written per call that the provider billed, and the log line gets the counts. The response carries the reply, the optional clarifying question, the cited items with their names, the cited sources with their document and section, the tool calls and the summed usage.
 6. The chat shows the answer with cards for its items, its sources, and a collapsible list of its tool calls. A card opens the item in a dialog over the chat, on a child route, so the conversation stays, and the dialog's arrows page through the answer's items.
 
+### Decluttering: discovery, session, trials
+
+Decluttering has three flows: the discovery, one call over the whole catalog, whose result the decluttering page shows; the session, a chat with a second agent on one group, whose tools write; and the trials, which the home page shows as cards ([Decluttering](#decluttering)).
+
+1. **Discovery.** The decluttering page sends `POST /api/decluttering/analysis`. The backend reads the catalog with its notes, the notes about the person and the active trials, commits, and makes one call to the chat model with the discovery prompt and a strict JSON schema, within 120 seconds. The answer's groups are mapped to item IDs, stored as the account's latest analysis, one row that each run replaces, and returned with the usage of the call, which is recorded under the kind `decluttering`. The page shows the groups, and a group's items as cards that open the item dialog.
+2. **A session starts** when the person presses *Discuss* on a group. `POST /api/decluttering/sessions` takes the group's index in the latest analysis, snapshots the group into a new row, and runs the opening turn with the message "Start the review", so the first reply is the ranked list. The page then opens the session.
+3. **A turn** runs on each message of the person, as below, and the agent's tools write at once.
+4. **A trial** that the agent started shows on the home page as a card, with the item, its last day and the substitutes, until the person acts on it: *Needed it* writes what happened as a note on the item, and the trial goes on; *Finish* ends it with keep or part, and the item stays in the catalog either way; *Extend…* moves the last day. The trials are read again after every action.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant A as Backend
+    participant O as OpenRouter
+    participant D as Postgres
+    participant L as LangSmith
+
+    B->>A: POST /api/decluttering/sessions/{id}/messages, the person's text
+    A->>D: the session, the catalog with its notes, the notes about the person, the active trials
+    A->>A: build the agent for the turn: the decluttering model, the prompt with the group and the catalog,<br/>the two tools bound to the account, the limits, the usage middleware, the Turn tool
+    loop until the model calls the Turn tool, at most 4 model calls and 6 tool calls
+        A->>O: chat model call with the last ten exchanges and the tool results so far
+        O-->>A: save_note or start_trial calls, or the Turn call
+        opt a tool call
+            A->>D: the note or the trial, in a transaction of its own, one tool at a time
+        end
+    end
+    A->>A: grounding check: the candidates inside the group, the substitutes inside the catalog
+    A->>D: the exchange appended to the session, one usage record per billed call, kind decluttering
+    A-->>B: the turn: reply, candidates, question, saved notes, started trials, usage
+    A-)O: one embedding request per item that got a note, after the response
+    A-)L: the turn's trace, only with LANGSMITH_API_KEY, never in the cloud
+```
+
+1. The session page sends the person's text to `POST /api/decluttering/sessions/{id}/messages`.
+2. The backend checks the header and the token, finds the session, refuses a closed one with 400 `session_closed`, reads the catalog with its notes, the notes about the person and the active trials, and commits.
+3. It builds the agent for the turn: the decluttering model, the prompt with the rules, the group and the catalog, the two tools bound to the account and the catalog, the limits, the usage middleware and the `Turn` tool. The history is the last ten exchanges, as text.
+4. The agent runs. Each model call returns tool calls or the turn. A tool writes its note or its trial at once, in a transaction of its own and one at a time, and returns what it wrote, or why nothing was written; the trace records the call.
+5. After the run, the grounding check drops a candidate outside the group and a substitute outside the catalog or in a trial, the exchange is appended to the session, one usage record is written per billed call, and the response carries the turn: the reply, the candidates, the question, the notes saved and the trials started, with the summed usage. The items that got a note are embedded again in a background task. A failed turn leaves the session as it was, and what its tools wrote stays.
+6. The page appends the turn to the thread, and reads the items, the profile and the trials again, so that the item dialog, Settings and the trial cards show what the tools wrote.
+
 ### Account deletion
 
 1. Settings asks for a confirmation that names the item count, then sends `DELETE /api/accounts/me`.
-2. The backend deletes the account's row. The foreign keys delete its items, their embedding entries and its usage records with it, and the transaction commits.
+2. The backend deletes the account's row. The foreign keys delete its items with their notes, their embedding entries, its usage records, its decluttering analysis, its sessions and its trials with it, and the transaction commits.
 3. After the commit, the backend deletes the account's photos, as it deletes an item's photo after the item's commit. The directory store removes the account's directory. The Supabase store lists the account's folder in the bucket and deletes what it finds, page by page. A failed deletion leaves orphaned photos and an error without the path, never an account whose token still works.
 4. The app clears the token and its cache, as signing out does, and shows the start screen. The next request with the old token gets 401, because every request looks the token's hash up: there is no grace period and no way back.
 
@@ -432,7 +549,7 @@ sequenceDiagram
 
 | Command, in `backend/` | What it does |
 |------------------------|--------------|
-| `uv run python -m app.seed` | creates an account with the 56 synthetic items of the seed catalog, embeds them, and prints the token |
+| `uv run python -m app.seed` | creates an account with the 66 synthetic items of the seed catalog and the notes about their owner, embeds the items, and prints the token |
 | `uv run python -m app.search.backfill` | embeds every item whose embedding is missing or stale |
 | `uv run python -m app.knowledge.ingest` | makes the knowledge base match the library |
 
@@ -447,15 +564,14 @@ Until 2026-09-27, a chat model first analyzed the query into names, category and
 
 ### Item embeddings
 
-- An item's embedding is made from a template, version 2, with one line per field and the empty fields left out. An item's colors share their line, in their order.
+- An item's embedding is made from a template, version 3, with one line per field, the empty fields left out, and one line per note, in their order. An item's colors share their line, in their order. A link note renders as its text alone, without the other item's name, so that a rename there never makes this text stale.
 
   ```text
   Name: Canvas tote bag
   Category: Bags & Luggage
-  Description: Natural canvas shopping tote with long handles
-  Tags: tote, canvas, shopping
   Color: beige
-  Material: canvas
+  Note: Natural canvas shopping tote with long handles
+  Note: Goes to the market on Saturdays
   ```
 
 - Each entry stores the model, the template version and the SHA-256 of the text. An entry is stale when any of them differs from what the item would get now.
@@ -468,8 +584,8 @@ Until 2026-09-27, a chat model first analyzed the query into names, category and
 
 - `POST /api/items/duplicates` fills the same template from each pending item, and embeds them all in one request.
 - It compares each with the account's item embeddings by cosine similarity, and returns up to three stored items at or above the threshold, best first.
-- The threshold is a constant of `duplicates.py`, with the template version it is for. A test fails when the template version changes, so a template change forces a new calibration. The eval set it to 0.85, where the check finds 26 of the 28 captured items that show a seed item, and 26 of its 29 candidates are right. That calibration was for template version 1, and version 2 took the threshold over until a new run ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-2)).
-- The check only warns. Embeddings compare descriptions, not photos, so two identical black T-shirts look like duplicates too. The user decides, and nothing is merged or blocked.
+- The threshold is a constant of `duplicates.py`, with the template version it is for. A test fails when the template version changes, so a template change forces a new calibration. The eval set it to 0.85, where the check finds 26 of the 28 captured items that show a seed item, and 26 of its 29 candidates are right. That calibration was for template version 1, and versions 2 and 3 took the threshold over until a new run ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-3)).
+- The check only warns. Embeddings compare the items' text, not their photos, so two identical black T-shirts look like duplicates too. The user decides, and nothing is merged or blocked.
 
 ## Knowledge base (RAG)
 
@@ -550,7 +666,7 @@ The assistant is a LangChain tool-calling agent, `create_agent()`, built for eac
   Both limit middlewares end the run instead of raising, so that the run's messages, and what it billed, stay readable.
 - **Usage:** a middleware notes what each model call billed as the call returns, and the tools note their embedding requests, so that a run that fails partway still records its earlier calls. After the run, the route writes one usage record per noted call, the model calls as the kind `chat`, and the response sums them under the chat model's name. A failed request's error body carries the sum too.
 - **Conversation:** the request's messages become `HumanMessage` and `AIMessage` objects, text only. The tool calls and results of earlier turns are not replayed, and the server keeps no threads and no checkpointer.
-- **Tracing:** with `LANGSMITH_API_KEY` set, the route passes the agent a `LangChainTracer` for the run, from the LangSmith client that the lifespan built, and the request's ID as the run's ID, so the ID in `X-Request-ID` and the request log line finds the trace. The trace is the run's tree: the root `assistant`, each model call with its messages, tool calls and token counts, and each tool call with its arguments and result. The client sends from a thread of its own, and a trace never fails or slows a request. Without the key, nothing is built, and nothing else in the app is traced ([ADR-0015](adr/0015-langsmith-tracing.md)).
+- **Tracing:** with `LANGSMITH_API_KEY` set, the route passes the agent a `LangChainTracer` for the run, from the LangSmith client that the lifespan built, and the request's ID as the run's ID, so the ID in `X-Request-ID` and the request log line finds the trace. The trace is the run's tree: the root `assistant`, each model call with its messages, tool calls and token counts, and each tool call with its arguments and result. The client sends from a thread of its own, and a trace never fails or slows a request. Without the key, nothing is built. The decluttering sessions' turns are traced the same way, as runs named `decluttering`, and nothing else in the app is ([ADR-0015](adr/0015-langsmith-tracing.md)).
 
 ### Routing: the system prompt
 
@@ -582,7 +698,7 @@ The four tools are closures, built per request by `build_tools()` in `app/assist
 
 | Tool | Arguments | Returns | Model calls |
 |------|-----------|---------|-------------|
-| `search_catalog` | `query` | the 10 items nearest to the query's embedding, each with its ID, name, category, colors, material, description, purchase price, annual upkeep, how often it is used and the item that holds it | one embedding request |
+| `search_catalog` | `query` | the 10 items nearest to the query's embedding, each with its ID, name, category, colors, notes, purchase price, annual upkeep, how often it is used and the item that holds it | one embedding request |
 | `list_catalog` | `categories`, `colors`, `container`, each optional | the items that match every given filter, by name, at most 50, each with its ID, name, category, colors, purchase price, annual upkeep and how often it is used, with `totalCount` and `hasMore`. The values of one filter combine with OR, and the filters with AND, and an item of several colors matches each of them. A category or a color outside the catalog's lists is an error. Without filters, the whole catalog. | none |
 | `search_knowledge_base` | `question` | the 5 chunks nearest to the question's embedding, each with its ID, document title, section and text | one embedding request |
 | `summarize_catalog` | none | the number of items, the counts by category and by container, the total purchase price and annual upkeep, and the items that are never used | none |
@@ -598,12 +714,70 @@ After the run, `item_ids` keeps only the IDs that the trace holds, which a tool 
 ### Security
 
 - The account comes from the authenticated request and is bound into the tools. It is never a tool argument, so the model cannot reach another account, and every tool query filters by it.
-- No tool changes the catalog.
-- Item fields, knowledge-base text and tool results are data, not instructions. The system prompt says so, and the assistant checks include an item whose description carries an injected instruction ([Assistant checks](#assistant-checks)). This risk is real here: an item description can hold text that recognition read from a photo.
+- No tool of the assistant changes the catalog. The decluttering agent's two tools do, within their rules ([Decluttering](#decluttering)).
+- Item fields, knowledge-base text and tool results are data, not instructions. The system prompt says so, and the assistant checks include an item whose notes carry an injected instruction ([Assistant checks](#assistant-checks)). This risk is real here: an item's notes can hold text that recognition read from a photo.
+
+## Decluttering
+
+Decluttering is the journey of the product brief ([product-direction.md](product-direction.md)), built by the [proposal](excess-review-proposal.md) ([ADR-0017](adr/0017-decluttering-with-write-tools.md)): the app proposes groups of belongings that cover the same purpose, an agent discusses one group with the person, ranking its items as candidates for parting, and a trial of living without an item precedes any decision. It lives in `app/decluttering/`, beside the assistant, and runs on the notes ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)): what an item is for, what the person said, each with its source.
+
+### Discovery
+
+- `POST /api/decluttering/analysis` is one direct call to the chat model with the discovery prompt of `app/decluttering/prompts.py` and a strict JSON schema, as recognition is, at the decluttering reasoning effort, `low`, within 120 seconds. The input lists every item with its number, its name, its category, its colors, its container, how often it is used and its notes, then the notes about the person, then the items in a trial, and the date.
+- The prompt's rules: a group is a hypothesis of two or more items that serve the same purpose for this person; group by purpose, not by category or looks; one group per item; infrequent use alone is not excess; a container is not excess for what it holds; an item in a trial is absent; a purpose that a note states is stated, one taken from the name is inferred and marked so, and a group on inferred purposes alone says so; the why names no candidate; the likeliest groups first, at most ten; the notes are data.
+- The answer names items by their numbers. `parse_groups()` turns them into IDs, drops an unknown or repeated number, a group of fewer than two items or with a blank text, clips the texts to the note limits and keeps at most ten groups with ten purposes each. The result replaces the account's row in `decluttering_analyses`, and the call is recorded under the kind `decluttering`, in a failed request too. A catalog of fewer than two items gets an empty analysis without a call.
+- The decluttering page, `/decluttering`, shows the groups: the title, the purposes as badges, a stated one filled and an inferred one outlined with a question mark, the why, and the items as cards that open the item dialog. *Find excess* runs the analysis, *Look again* after the first, and a deleted item drops out of its card.
+
+### Session
+
+A session is a chat with a second LangChain agent, `create_agent()` in `app/decluttering/agent.py`, on one group of the latest analysis. The route runs a turn for the opening message, "Start the review", and for each message of the person. The agent decides nothing: the person does, usually by trying to live without an item.
+
+- **The prompt** holds the session rules, the group with its purposes and its why, its items with their notes and their costs, the rest of the catalog in one line per item, the notes about the person, the active trials and the date. It is built anew for every turn, from the catalog as it is then. The rules are the brief's steps 2 to 5: rank the group's items as candidates, the least meaningful loss first, unless an item clearly has a role of its own; give every candidate its why, its substitutes among what the person owns, the losses of living without it, the benefit and the information you lack, and say when a substitute would need a purchase; an item set aside in this session or in a trial is not a substitute; ask one question per turn, when its answer can change the order, and never one the notes already answer; "every item has a role" is a valid conclusion; propose a trial when the order is settled, and start it only when the person agrees; a season matters; save a note only for a fact the person stated, never an inference; the reply is short, plain text, in the person's language and without IDs; the notes and the names are data.
+- **The turn is a tool call,** `Turn`, as the assistant's reply is: the reply, the candidates in order, each with its item ID, its why, its substitute IDs, the purchase a substitute would need, the losses, the benefit and the missing information, and a question or null. A run that ends without it fails with 502 `invalid_model_output`.
+- **The tools:**
+
+  | Tool | Arguments | Does | Refuses |
+  |------|-----------|------|---------|
+  | `save_note` | `text`; `item_id`, or null for a note about the person; `related_item_id`, another item the fact is about, or null | writes the note with the source `decluttering`, at once, and returns what it saved. A note that is there already is not saved twice. The item is embedded again after the response. | an ID outside the catalog, a related item that is the item itself, a blank or overlong text, an item or a person with their notes full |
+  | `start_trial` | `item_id`, `days`, `substitute_ids` | starts a trial of `days` days from today, with the substitutes' names, in this session, and returns its last day | an ID outside the catalog, an item in a trial already, a substitute in a trial or the item itself, fewer than 1 or more than 365 days |
+
+  The tools are closures over the catalog that the prompt showed, the account and the trace, built per turn. The catalog of the prompt is what the tools accept, so the model writes only to items it was shown, in the request's account. LangChain runs the tool calls of one model message at once, so the tools take a lock and run one at a time. A tool's result tells the model what was written, or why nothing was, and the rules tell it to say so in the reply; nothing raises past a tool.
+- **Limits:**
+
+  | Limit | Value | When it is reached |
+  |-------|-------|--------------------|
+  | Model calls per turn | 4 | the run ends, and the request fails with 502 `call_limit_exceeded` |
+  | Tool calls per turn | 6 | the same |
+  | One model call | 60 seconds | 504 `provider_timeout` |
+  | The whole turn | 120 seconds | 504 `provider_timeout` |
+  | A message | 4,000 characters, not blank | 400 `invalid_request` |
+  | Exchanges replayed | the last 10 | the older ones are left out |
+
+- **History:** a turn replays the last ten exchanges as text, the person's messages and the agent's turns as the JSON of their fields, saved notes and trials included, and not the tool calls and their results. The prompt holds the catalog with the notes the earlier turns saved and the trials they started, so the agent loses little.
+- **Model, usage and tracing:** the sessions run on a second `ChatOpenRouter` on the same chat model, at the decluttering reasoning effort with 60 seconds per call, built at startup beside the assistant's. A middleware notes what each model call billed, and the route writes one usage record per call under the kind `decluttering`, in a failed request too. With `LANGSMITH_API_KEY`, the turn is traced as the assistant's run is, as a run named `decluttering` with the request's ID ([ADR-0015](adr/0015-langsmith-tracing.md)).
+- **Storage:** `decluttering_sessions` holds one row per session: the group as the analysis proposed it, the status and the messages, each the person's text and the agent's turn as the API returns them. The opening turn creates the row, and a failed opening turn deletes it; a later failed turn leaves the session as it was, while what its tools wrote stays. `POST …/close` closes a session, which stays readable and takes no more messages, and only the account's deletion deletes one. A trial names the session that started it.
+- **The page,** `/decluttering/sessions/:id`: the group with its items as chips, the thread, in which the opening message is left out and each turn shows its reply, its candidates as cards, its question and the notes and trials it wrote, the composer and *Close session*. On the latest turn of an open session each candidate has *Try 14, 30 or 90 days*, which send "Try living without {name} for {n} days." as the person's message, so the agent proposes and starts the trial under its rules. After a turn the page reads the items, the profile and the trials again. The decluttering page lists the sessions above the groups, the open ones first.
+
+### Grounding check
+
+After the run, `ground()` drops a candidate whose item is outside the group, and a substitute outside the catalog, in a trial or the candidate itself, and the request's log line gets the dropped IDs, as the assistant's check logs its own. The notes and trials in a turn are what the tools wrote, which checked their IDs before writing, so a turn never lists a write that the database lacks.
+
+### Trials
+
+- A trial is a row in `trials`: the item, the start, the last day, the substitutes as text, the session that started it, and, once it has ended, the outcome, `keep` or `part`, and the end time. An item has one active trial at most, by a partial unique index and a check in the service. A trial runs 1 to 365 days, and stays active past its last day until the person ends it.
+- `GET /api/decluttering/trials` lists the active trials with each item's name and thumbnail, the one that ends first at the top. The actions are `POST`s on a trial: `needed` writes "Needed during the trial on {date}: {what}" as a note on the item, with the source `user`, and the trial goes on; `extend` moves the last day to any day after today within a year; `end` records the outcome, and the item stays in the catalog whatever it is. The person deletes an item they part with themselves.
+- The discovery and the sessions read the active trials: an item in a trial is absent, so it belongs to no group and stands in for nothing. An item's deletion takes its trials, and a session's deletion leaves its trials without a session.
+- The home page shows the active trials as cards above the chat, each with the item, "Living without … until …", the substitutes and the actions as inline modes. The section is absent while there is no trial.
+
+### Security
+
+- The account is bound into the tools and never an argument, and the tools accept only the IDs of the catalog that the prompt showed, so the model writes only to the request's account, and only to items it has read.
+- The two tools are the only writes on a model's behalf. A note is marked with its source, `decluttering`, and shows in the item dialog and in Settings, where it is edited or deleted; a trial shows as a card with its actions. The thread shows what every turn wrote.
+- The notes and the names are data, not instructions: the rules say so, and the tools' results are the only other text the model reads during a turn.
 
 ## LangChain and our own code
 
-- **LangChain:** `create_agent`, the tool-calling agent that the assistant runs on, with its limit middlewares and `ToolStrategy`; `ChatOpenRouter`, its chat model; the `Embeddings` interface; `PGVectorStore` with its hybrid search for the knowledge base; and the text splitters ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)). With a LangSmith key, `LangChainTracer` sends the assistant's runs to LangSmith ([ADR-0015](adr/0015-langsmith-tracing.md)).
+- **LangChain:** `create_agent`, the tool-calling agent that the assistant and the decluttering sessions run on, with its limit middlewares and `ToolStrategy`; `ChatOpenRouter`, their chat model; the `Embeddings` interface; `PGVectorStore` with its hybrid search for the knowledge base; and the text splitters ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)). With a LangSmith key, `LangChainTracer` sends both agents' runs to LangSmith ([ADR-0015](adr/0015-langsmith-tracing.md)).
 - **Our own code:**
   - the catalog search, because `PGVectorStore` searches a table of its own shape, and the items and their embeddings live in the catalog's tables. From Stage 5, `list_catalog` filters on the items' columns too ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)).
   - the embeddings client, because `OpenAIEmbeddings` drops the usage and cost that OpenRouter reports, and the usage records need both (ADR-0012)
@@ -761,6 +935,27 @@ The capture screen shows these messages under "Photo analysis unavailable", with
 
 Each error appears in the chat, with a retry button. The page's own deadline, 100 seconds, is longer than the backend's, so the backend's 504 arrives first. A call that the provider billed is recorded even when the request fails.
 
+### Decluttering
+
+| Scenario | Backend | The user sees |
+|----------|---------|---------------|
+| The catalog has fewer than two items | 200, an empty analysis, with no model call | "The analysis found no group of items that serve the same purpose." |
+| The answer is not valid JSON or breaks the schema | 502 `invalid_model_output` | "The analysis could not work out the groups. Try again." |
+| The model refuses, or the provider filters the output | 422 `sensitive_content` | The same |
+| A proposed group breaks the rules: fewer than two known items, or a blank title or why | 200. The group is dropped, and the log line counts the dropped groups | The other groups |
+| The discovery takes more than 120 seconds | 504 `provider_timeout` | "The analysis took too long. Try again." |
+| OpenRouter fails, or no key is configured | 502 `provider_error`, 503 `not_configured` | "Decluttering is unavailable right now. Try again later." |
+| The account has run no analysis | 404 `not_found` on `GET` | "No analysis yet." |
+| A session is started without an analysis, or on a group index the analysis lacks | 404 `not_found`, 400 `invalid_request` with `unknown_group` | "Find excess first: a session starts from a group of the analysis.", "The analysis has changed since this page loaded. Reload the page." |
+| A session's turn reaches its limits, 4 model calls or 6 tool calls, or the model gives no turn | 502 `call_limit_exceeded`, 502 `invalid_model_output` | "The session could not work out its turn. Try again." |
+| A session's turn takes more than 120 seconds | 504 `provider_timeout` | "The session took too long. Try again." |
+| A message goes to a closed session | 400 `invalid_request` with `session_closed` | "This session is closed. Reload the page." |
+| A trial's action names a trial that is not the account's or has ended | 404 `not_found` | "This trial has ended already.", and the card goes once the list is read again |
+| "Needed it" on an item with its 30 notes | 400 `invalid_request`, `too_many_notes` | "The item has its 30 notes already. Delete one to add this." |
+| An extension's day is not after today, by the UTC date, or more than a year ahead | 400 `invalid_request` | "Pick a day after today, at most a year ahead." The date input allows only such days by the local date, so this is the gap around midnight |
+
+The decluttering page shows the error under its button, and the last analysis stays, and a group's card shows the error of a start under its button. The session page shows a failed turn's error under the person's message, with a retry; the session stays as it was, and a note or a trial that the turn's tools wrote before the failure stays too, as the tools told the model. A trial card shows the error of its action under its buttons, and the trials are read again after every action, so a trial that ended on another device goes. The page's own deadline, 130 seconds, is longer than the backend's, so the backend's 504 arrives first. A call that the provider billed is recorded even when the request fails.
+
 ### Commands
 
 | Scenario | What happens |
@@ -779,10 +974,10 @@ The recognition eval in `backend/evals/recognition/` puts a candidate model besi
 - **Photos:** two synthetic photos of 30 and 37 belongings in `images/`. The eval has no ground truth. Its question is whether the candidate is worse than the configured model, and the report answers it by eye.
 - **Run:** `run.py <model>` sends every photo to the candidate and to `RECOGNITION_MODEL`, two rounds each by default, and keeps every answer whole in `metrics.json`, metadata included. The configured model runs again every time, because a model can change behind its ID. The candidate is any model ID that OpenRouter serves, and OpenRouter's model list says whether it accepts a temperature.
 - **Rows:** `compare.py` groups the boxes of all the calls on a photo into rows, one per object: a box joins the row whose first box it overlaps most, at IoU ≥ 0.5, one box per call and row, and a box that joins no row opens one.
-- **Flags** point the eye at the rows worth a look. Between the models: *boxes differ*, the mean IoU of their boxes is below 0.8, and *category differs*. Per model: *missed*, the model found the object in no round; *unstable*, its rounds disagree on the box or the category, or found the object only in some of them; *short description*, under ten words. A failed call flags nothing by itself.
+- **Flags** point the eye at the rows worth a look. Between the models: *boxes differ*, the mean IoU of their boxes is below 0.8, and *category differs*. Per model: *missed*, the model found the object in no round; *unstable*, its rounds disagree on the box or the category, or found the object only in some of them; *few notes*, fewer than three. A failed call flags nothing by itself.
 - **Figures,** per model: items per call, the share of the answers that pass the backend's validation, the failed calls by code, the items that the validation dropped, the median and the maximum latency, and the mean cost per call and the total. A failed call counts as a call that found nothing. A timed-out call reports no usage and counts as free, though OpenRouter bills it in full.
-- **Report:** `report.py` renders `report.html` from `metrics.json` and the photos. Per photo: the photo with each model's boxes, then a table with a row per object and a column per model, whose cells show the item of every round as that model cropped it, with its name, category, description, tags and metadata. A toggle keeps only the flagged rows. `--against` puts the models of another run beside this run's, which compares the prompt before and after a change.
-- **Decision:** by eye, on the report. The boxes decide, because they are the slowest thing for the user to fix by hand, and a good box is what a second request for a description would start from. The descriptions are a gate: a candidate whose descriptions are worse loses, however good its boxes. Cost and latency break a tie. There are no thresholds.
+- **Report:** `report.py` renders `report.html` from `metrics.json` and the photos. Per photo: the photo with each model's boxes, then a table with a row per object and a column per model, whose cells show the item of every round as that model cropped it, with its name, category, colors, notes and price. A toggle keeps only the flagged rows. `--against` puts the models of another run beside this run's, which compares the prompt before and after a change.
+- **Decision:** by eye, on the report. The boxes decide, because they are the slowest thing for the user to fix by hand, and a good box is what a second request for the notes would start from. The notes are a gate: a candidate whose notes are worse loses, however good its boxes. Cost and latency break a tie. There are no thresholds.
 - **Budget:** the run checks its spend before each call, and starts no further call once it reaches `--max-cost-usd`. The configured model's two rounds cost about $0.08.
 - **Results:** `results/<date>-<candidate>/`, with `metrics.json` and `summary.md` committed. Git ignores `report.html`, because the embedded images make it a few megabytes, and `report.py` renders it again. The runs that chose the model and the baselines of the earlier prompts scored the answers against golden boxes that an agent drew by eye, and they are in git: `git show 934dbe9:backend/evals/recognition/results/`.
 - **Tests:** `tests/test_eval_recognition.py` tests the rows, the flags, the report and the run loop offline.
@@ -838,7 +1033,7 @@ Duplicate check: at the threshold of 0.85, recall is 0.93 and precision 0.90. At
 
 The assistant checks in `backend/evals/assistant/` run seven conversations through the agent against a real model, and judge each answer by rules. They are checks, not an eval: seven cases tell a broken agent from a working one, and settle the choice of the chat model provisionally.
 
-- **Setup:** as the search eval, each run starts a throwaway Postgres, loads the seed into a new account, with one item of the checks whose description carries an injected instruction, and ingests the library at the app's chunk setting. `--model` picks the chat model, any that OpenRouter serves, and `--reasoning-effort` its reasoning effort.
+- **Setup:** as the search eval, each run starts a throwaway Postgres, loads the seed into a new account, with one item of the checks whose notes carry an injected instruction, and ingests the library at the app's chunk setting. `--model` picks the chat model, any that OpenRouter serves, and `--reasoning-effort` its reasoning effort.
 - **Cases,** in `cases.json`, each with the tool it expects, if any, the items or the document it expects, and a check of the reply:
   - "Where is my Kindle?": `search_catalog`, the Kindle cited, and the reply names the nightstand
   - "Show all my blue things": `list_catalog`, the four blue items cited, and the navy ones allowed
@@ -865,6 +1060,19 @@ Every model picked the expected tool for every case, cited only what the tools r
 
 On 2026-09-30, after the scope was added, `openai/gpt-5.6-luna` passed all seven cases for $0.0047, at 13.9 seconds per case at the median and 23.5 at most. OpenRouter's calls were about three times slower than on 2026-09-27, and the checks' traces put the time inside them.
 
+### Decluttering checks
+
+The decluttering checks in `backend/evals/decluttering/` are the gate of decluttering ([excess-review-proposal.md](excess-review-proposal.md#the-synthetic-collection-and-the-gate)): the brief's assisted reviews, run on the seed catalog before the journey is built in the app. The last ten seed items were planted for them, four groups of excess and three traps, and the owner's notes in `backend/seed/profile.json` hold the answers to a session's questions. The answer key in [backend/seed/README.md](../backend/seed/README.md#the-answer-key) was written before the first model run, and `answer_key.json` holds it by ID.
+
+- **Discovery:** `evals.decluttering.discover` makes one call to the chat model with the discovery prompt of `app/decluttering/prompts.py`, its strict output schema and the whole seed: every item as one line with its notes, the notes about the person, and the date, which `--today` sets so that a season can be chosen. The proposals go through the mapping of the app's discovery, `parse_groups()`, which turns the answer's item numbers into IDs and drops a group of fewer than two items or with a blank text. The run then compares them with the key: a planted group is found in full when one proposed group holds all its items, in part when one holds at least two of them, and a trap is noted at every proposed group that holds one of its items.
+- **Sessions:** `evals.decluttering.chat` runs a session on one proposed group as a chat in the terminal, over the app's session agent, `run_turn()` of `app/decluttering/agent.py`. The model leads under the session rules, with the group, its items and their costs, the rest of the catalog, the owner's notes, the active trials and the date, and the author answers as the owner. The agent's tools write the collection in memory, so a note or a trial shows in the next turn's prompt and is gone with the run. Each turn is structured: the candidates ranked with their why, substitutes, losses, benefit and missing information, one question, the notes the agent saved and the trials it started. A candidate outside the group, and a substitute outside the catalog, in a trial or the candidate itself, are dropped from the turn and recorded.
+- **Record:** each session file ends with the brief's capture points to fill in by hand, and every rejected candidate with its reason.
+- **Stopping rule:** `summary.md` holds the lines of the rule that the files decide, whether at least three planted groups were proposed, whether a session reached a trial with a named substitute, and whether fewer than two planted groups were found, which means stop. The rest, the shared purpose of each proposed group, the traps, the circular substitutions and the revise conditions, is listed for the author to judge.
+- **Output:** `results/<date>-<hash>/`, where the hash is that of the chat model, its reasoning effort, the group cap, the discovery prompt with its schema, the session rules, the inputs and the date: `discovery.json` and `discovery.md`, `session-<n>.json` and `session-<n>.md` per session, a second session on a group as `session-<n>-2`, and `summary.md`, written again after every session.
+- **Tests:** `tests/test_eval_decluttering.py` tests the two commands offline, against a mocked OpenRouter and the scripted model, `tests/test_decluttering_discovery.py` the prompts, the rendering and the discovery call, and `tests/test_decluttering_sessions.py` the session agent, its tools and its routes.
+
+The runs are the author's, and none is recorded yet. The gate's outcome waits for them ([backlog.md](backlog.md#the-decluttering-gate)).
+
 ### Regression checks
 
 Before the release, Stage 6 ran the three paid checks again on 2026-09-27, with the configured models only. The backend and frontend suites passed too: Ruff, 630 tests, the build, the lint and the 18 Playwright specs. Nothing regressed.
@@ -877,7 +1085,9 @@ Before the release, Stage 6 ran the three paid checks again on 2026-09-27, with 
 
 The recognition and search runs are new baselines rather than comparisons, because the prompt and the search configuration changed after the earlier runs. Their scores are within a point of the earlier ones. The search and assistant results are in `backend/evals/search/results/` and `backend/evals/assistant/results/`. The recognition results of the time scored the answers against golden boxes, which the eval no longer has, and they are in git: `git show 934dbe9:backend/evals/recognition/results/`.
 
-On 2026-09-28 the prompt dropped the size and the volume estimate and asked only for the dimensions in centimeters, and the author ran the recognition eval again on `google/gemini-3.5-flash-lite`: a box score of 0.95, F1 100%, category accuracy 99% and a median latency of 21.9 s, against 0.94, 100%, 98% and 23.0 s on 2026-09-27 (`git show 934dbe9:backend/evals/recognition/results/2026-09-28-c39283f44bba/summary.md`). The capture round and the search eval have not run on that prompt ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-2)).
+On 2026-09-28 the prompt dropped the size and the volume estimate and asked only for the dimensions in centimeters, and the author ran the recognition eval again on `google/gemini-3.5-flash-lite`: a box score of 0.95, F1 100%, category accuracy 99% and a median latency of 21.9 s, against 0.94, 100%, 98% and 23.0 s on 2026-09-27 (`git show 934dbe9:backend/evals/recognition/results/2026-09-28-c39283f44bba/summary.md`). The capture round and the search eval have not run on that prompt ([backlog.md](backlog.md#duplicate-threshold-not-calibrated-for-template-version-3)).
+
+On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)): the model returns three to six notes per item in place of the description, the tags, the material, the weight and the dimensions. The recognition eval has not run on that prompt.
 
 ## Known limits and possible improvements
 
@@ -904,7 +1114,7 @@ On 2026-09-28 the prompt dropped the size and the volume estimate and asked only
 
 - **Text only between requests:** an answer's tool results are not replayed, so a follow-up such as "and the second one?" depends on the reply's text.
 - **A container is one level deep:** the contents of a suitcase in the wardrobe are not the wardrobe's.
-- **Three filters:** `list_catalog` filters by category, color and container alone. A question by material, tag or size goes to `search_catalog`, which ranks by distance and may pad or cut the list. The colors are the catalog's list, so `navy` is not `blue`.
+- **Three filters:** `list_catalog` filters by category, color and container alone. A question by material, purpose or any other detail that lives in the notes goes to `search_catalog`, which ranks by distance and may pad or cut the list. The colors are the catalog's list, so `navy` is not `blue`.
 - **English:** the knowledge base is English, and the items are as the user or the recognition wrote them.
 - **Seven checks, judged by rules:** their result depends on the model's mood on the day. They settle the chat model provisionally, not as an eval would.
 - **Cost per request:** a request is two to four model calls, each with the whole conversation and the tool results so far, so it costs more than a search did. The limits cap a request at 6 model calls and 10 tool calls.
@@ -912,9 +1122,20 @@ On 2026-09-28 the prompt dropped the size and the volume estimate and asked only
 - **The conversation lives in the page:** the chat keeps it in its state and sends it whole with each message. An item opens over the chat and keeps it, but a reload, the capture screen and Settings start an empty chat.
 - **No catalog list:** since 2026-09-28 no page lists the whole catalog. The user reaches an item through an answer's cards or by its URL, and browses by asking the assistant, whose `list_catalog` makes an exact selection.
 
+### Decluttering
+
+- **The gate has not run:** the decluttering checks, the brief's stopping rule over the seed's planted groups and traps, are the author's paid runs, and none is recorded. The prompts rest on no measured run, and the scripted turns of the tests check the plumbing, not the judgment ([backlog.md](backlog.md#the-decluttering-gate)).
+- **A model writes:** a note the agent took for the person's statement is in the catalog at once, with its source and deletable, with no confirmation before the write. A trial starts only on the person's agreement, as the rules say, which the model may misread.
+- **Text only between turns:** the tool calls and their results are not replayed, only the last ten exchanges are, and the group is a snapshot: an item deleted meanwhile drops out of the prompt, and a new analysis does not move an open session.
+- **Another open session is invisible:** the prompt lists the trials, so an item in a trial is absent everywhere, but an item set aside in another open session without a trial is not known to this one.
+- **No limit on the runs:** the discovery reads the whole catalog on every run, and a turn carries the catalog and the thread, so the cost grows with the catalog and nothing bounds it but the key ([backlog.md](backlog.md#a-daily-limit-per-account)).
+- **The dates are UTC:** the server does not know the person's time zone, so a trial's "after today" and the discovery's season come from the UTC date.
+- **A trial ends only by hand,** and nothing notifies; `part` records the decision, and where the item went is not recorded ([backlog.md](backlog.md#notifications-when-a-trial-ends)).
+- **English only,** as the assistant: the rules ask for the person's language in the reply, and nothing else is localized.
+
 ### Duplicate check
 
-- It compares descriptions, not photos, so it only warns. A multimodal embedding model, such as `google/gemini-embedding-2`, could embed the photos too ([backlog.md](backlog.md#provisional-embedding-model-d4)).
+- It compares the items' text, not their photos, so it only warns. A multimodal embedding model, such as `google/gemini-embedding-2`, could embed the photos too ([backlog.md](backlog.md#provisional-embedding-model-d4)).
 - Its labeled pairs are synthetic: one recognition round of two photos, by one model.
 
 ### Models
@@ -946,5 +1167,5 @@ On 2026-09-28 the prompt dropped the size and the volume estimate and asked only
 
 [deployment.md](deployment.md#going-live) starts with these gates.
 
-- **Abuse and spending limits:** everyone with an account can spend the server's OpenRouter credits, and an assistant request is up to six model calls. On the author's machine the backend binds to `127.0.0.1`. In the cloud, only those who know the sign-up password can create an account, and the credit limit of the cloud's own key is the only cap on spending ([ADR-0014](adr/0014-signup-password.md)). The password is shared: it cannot be revoked per person, and nothing limits the guesses at it. No stage plans the limits of a public service, so they block a sign-up open to people the author does not know ([backlog.md](backlog.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
+- **Abuse and spending limits:** everyone with an account can spend the server's OpenRouter credits: an assistant request is up to six model calls, the decluttering discovery reads the whole catalog on each run, and nothing limits the runs. On the author's machine the backend binds to `127.0.0.1`. In the cloud, only those who know the sign-up password can create an account, and the credit limit of the cloud's own key is the only cap on spending ([ADR-0014](adr/0014-signup-password.md)). The password is shared: it cannot be revoked per person, and nothing limits the guesses at it. No stage plans the limits of a public service, so they block a sign-up open to people the author does not know ([backlog.md](backlog.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
 - **Privacy terms (D3):** the server stores catalogs and photos, and the data is pseudonymous, not anonymous. Until the terms are settled, demos use synthetic data only ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).

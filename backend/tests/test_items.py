@@ -10,7 +10,7 @@ import pytest
 
 from app.schemas import unix_ms
 from tests.conftest import bearer, create_account
-from tests.items import ITEM, get_item, list_items, new_id, put_item
+from tests.items import ITEM, get_item, list_items, new_id, note, put_item
 
 pytestmark = pytest.mark.anyio
 
@@ -41,6 +41,8 @@ async def test_put_creates_an_item_that_the_other_routes_return(api: httpx.Async
     assert before <= item["creationTime"] <= after
     assert item == ITEM | {
         "id": item_id,
+        # A new note is as old as its save.
+        "notes": [ITEM["notes"][0] | {"createdAt": item["creationTime"]}],
         "creationTime": item["creationTime"],
         "lastEditedTime": item["creationTime"],
         "thumbnail": None,
@@ -74,7 +76,6 @@ async def test_put_stores_the_numbers_as_sent(api: httpx.AsyncClient) -> None:
         "purchasePrice": 12.99,
         "annualUpkeep": 2.5,
         "daysBetweenUses": 182.63,
-        "weight": 0.35,
         "storedIn": new_id(),
     }
 
@@ -105,6 +106,89 @@ async def test_an_item_cannot_hold_itself(api: httpx.AsyncClient) -> None:
     assert await list_items(api, token) == []
 
 
+async def test_a_note_can_link_to_another_item_of_the_account(api: httpx.AsyncClient) -> None:
+    token = await create_account(api)
+    pump, bike = new_id(), new_id()
+    await put_item(api, token, pump, ITEM | {"name": "Bike pump"})
+    notes = [*ITEM["notes"], note("The pump for this bike's tires", "user", pump)]
+
+    response = await put_item(api, token, bike, ITEM | {"name": "Bike", "notes": notes})
+
+    assert response.status_code == 201
+    assert [without(saved, "createdAt") for saved in response.json()["notes"]] == notes
+
+
+async def test_a_note_cannot_link_to_the_item_itself_or_to_a_missing_item(
+    api: httpx.AsyncClient,
+) -> None:
+    owner, other = await create_account(api), await create_account(api)
+    item_id, others = new_id(), new_id()
+    await put_item(api, other, others, ITEM)
+    notes = [
+        note("Itself", related_item_id=item_id),
+        note("Nobody's", related_item_id=new_id()),
+        note("Another account's", related_item_id=others),
+    ]
+
+    response = await put_item(api, owner, item_id, ITEM | {"notes": notes})
+
+    assert response.status_code == 400
+    assert response.json()["error"] == {
+        "code": "invalid_request",
+        "message": "body.notes.0.relatedItemId: A note cannot link an item to itself; "
+        "body.notes.1.relatedItemId: No item has this ID; "
+        "body.notes.2.relatedItemId: No item has this ID",
+        "details": [
+            {
+                "field": "body.notes.0.relatedItemId",
+                "code": "related_item_self",
+                "message": "A note cannot link an item to itself",
+            },
+            {
+                "field": "body.notes.1.relatedItemId",
+                "code": "unknown_related_item",
+                "message": "No item has this ID",
+            },
+            {
+                "field": "body.notes.2.relatedItemId",
+                "code": "unknown_related_item",
+                "message": "No item has this ID",
+            },
+        ],
+    }
+    assert await list_items(api, owner) == []
+
+
+async def test_a_save_keeps_the_notes_it_repeats_and_writes_the_others_anew(
+    api: httpx.AsyncClient,
+) -> None:
+    token, item_id = await create_account(api), new_id()
+    tote, handles = note("Natural canvas tote"), note("Long handles")
+    created = (await put_item(api, token, item_id, ITEM | {"notes": [tote, handles]})).json()
+    # The handles note comes first now and claims another source, the tote note is edited, and
+    # one note is new.
+    notes = [
+        handles | {"source": "user"},
+        note("Natural canvas tote, washed once", "user"),
+        note("Goes to the market on Saturdays", "decluttering"),
+    ]
+
+    response = await put_item(api, token, item_id, ITEM | {"notes": notes})
+
+    assert response.status_code == 200
+    replaced = response.json()
+    # The kept note keeps its source and its time; the others are as old as this save.
+    assert replaced["notes"] == [
+        created["notes"][1],
+        notes[1] | {"createdAt": replaced["lastEditedTime"]},
+        notes[2] | {"createdAt": replaced["lastEditedTime"]},
+    ]
+    assert replaced["lastEditedTime"] > created["notes"][1]["createdAt"] or (
+        replaced["lastEditedTime"] == created["notes"][1]["createdAt"]
+    )
+    assert (await get_item(api, token, item_id)).json() == replaced
+
+
 async def test_list_is_ordered_by_id(api: httpx.AsyncClient) -> None:
     token = await create_account(api)
     ids = [f"{digit}0000000-0000-4000-8000-000000000000" for digit in "c1fa"]
@@ -132,6 +216,23 @@ async def test_delete_removes_the_item_and_empties_the_stored_in_of_its_contents
     items = {item["id"]: item for item in await list_items(api, token)}
     # As in the frontend, emptying storedIn does not count as an edit.
     assert items == {book: stored_book | {"storedIn": ""}, lamp: stored_lamp}
+
+
+async def test_delete_removes_the_notes_that_link_to_the_item(api: httpx.AsyncClient) -> None:
+    token = await create_account(api)
+    pump, bike = new_id(), new_id()
+    await put_item(api, token, pump, ITEM | {"name": "Bike pump"})
+    link = note("The pump for this bike's tires", "user", pump)
+    stored_bike = (
+        await put_item(api, token, bike, ITEM | {"notes": [*ITEM["notes"], link]})
+    ).json()
+
+    response = await api.delete(f"/api/items/{pump}", headers=bearer(token))
+
+    assert response.status_code == 204
+    # As with storedIn, losing the link does not count as an edit.
+    bike_now = (await get_item(api, token, bike)).json()
+    assert bike_now == stored_bike | {"notes": stored_bike["notes"][:1]}
 
 
 async def test_delete_of_a_missing_item_succeeds(api: httpx.AsyncClient) -> None:
@@ -190,8 +291,7 @@ async def test_put_accepts_values_at_the_limits(api: httpx.AsyncClient) -> None:
     token = await create_account(api)
     item = ITEM | {
         "name": "n" * 200,
-        "description": "d" * 2_000,
-        "tags": ["t" * 100] * 50,
+        "notes": [note(f"{number:02d}" + "n" * 498) for number in range(30)],
         "colors": ["navy", "white", "rose gold"],
         "purchaseDate": 2**53 - 1,
     }
@@ -200,39 +300,24 @@ async def test_put_accepts_values_at_the_limits(api: httpx.AsyncClient) -> None:
 
     assert response.status_code == 201
     saved = response.json()
-    assert {key: saved[key] for key in item} == item
+    assert {key: saved[key] for key in item if key != "notes"} == without(item, "notes")
+    assert [without(saved_note, "createdAt") for saved_note in saved["notes"]] == item["notes"]
 
 
-DIMENSIONS = ITEM["dimensionsCm"]
 # Each invalid item with the field and the code of the failed rule that the error details name
 INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
     "unknown_field": (ITEM | {"thumbnail": None}, "body.thumbnail", "extra_forbidden"),
     "missing_field": (without(ITEM, "name"), "body.name", "missing"),
-    "null_text": (ITEM | {"description": None}, "body.description", "string_type"),
-    "text_as_number": (ITEM | {"weight": "0.3"}, "body.weight", "float_type"),
+    "null_text": (ITEM | {"name": None}, "body.name", "string_type"),
+    "text_as_number": (ITEM | {"purchasePrice": "12"}, "body.purchasePrice", "float_type"),
     "boolean_as_number": (ITEM | {"purchasePrice": True}, "body.purchasePrice", "float_type"),
     "number_as_boolean": (ITEM | {"isContainer": 1}, "body.isContainer", "bool_type"),
     "fraction_as_integer": (ITEM | {"purchaseDate": 1.5}, "body.purchaseDate", "int_type"),
     "unsafe_integer": (ITEM | {"purchaseDate": 2**53}, "body.purchaseDate", "less_than_equal"),
-    "not_a_number": (ITEM | {"weight": math.nan}, "body.weight", "finite_number"),
+    "not_a_number": (ITEM | {"purchasePrice": math.nan}, "body.purchasePrice", "finite_number"),
     "infinity": (ITEM | {"annualUpkeep": math.inf}, "body.annualUpkeep", "finite_number"),
     "unknown_category": (ITEM | {"category": "toys"}, "body.category", "literal_error"),
-    "text_as_dimension": (
-        ITEM | {"dimensionsCm": DIMENSIONS | {"width": "38"}},
-        "body.dimensionsCm.width",
-        "float_type",
-    ),
-    "unknown_dimension": (
-        ITEM | {"dimensionsCm": DIMENSIONS | {"volume": 3.2}},
-        "body.dimensionsCm.volume",
-        "extra_forbidden",
-    ),
     "long_name": (ITEM | {"name": "n" * 201}, "body.name", "string_too_long"),
-    "long_description": (
-        ITEM | {"description": "d" * 2_001},
-        "body.description",
-        "string_too_long",
-    ),
     "unknown_color": (ITEM | {"colors": ["chartreuse"]}, "body.colors.0", "literal_error"),
     "no_color": (ITEM | {"colors": []}, "body.colors", "too_short"),
     "too_many_colors": (
@@ -241,12 +326,51 @@ INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
         "too_long",
     ),
     "repeated_color": (ITEM | {"colors": ["red", "red"]}, "body.colors", "duplicate_color"),
-    "unknown_material": (ITEM | {"material": "pewter"}, "body.material", "literal_error"),
-    "too_many_tags": (ITEM | {"tags": ["tag"] * 51}, "body.tags", "too_long"),
-    "long_tag": (ITEM | {"tags": ["t" * 101]}, "body.tags.0", "string_too_long"),
+    "too_many_notes": (
+        ITEM | {"notes": [note(f"Note {number}") for number in range(31)]},
+        "body.notes",
+        "too_long",
+    ),
+    "note_as_text": (
+        ITEM | {"notes": ["Canvas tote"]},
+        "body.notes.0",
+        "model_attributes_type",
+    ),
+    "note_without_source": (
+        ITEM | {"notes": [without(note("Canvas tote"), "source")]},
+        "body.notes.0.source",
+        "missing",
+    ),
+    "unknown_note_source": (
+        ITEM | {"notes": [note("Canvas tote", source="model")]},
+        "body.notes.0.source",
+        "literal_error",
+    ),
+    # The server sets the time.
+    "note_with_a_time": (
+        ITEM | {"notes": [note("Canvas tote") | {"createdAt": 0}]},
+        "body.notes.0.createdAt",
+        "extra_forbidden",
+    ),
+    "long_note": (ITEM | {"notes": [note("n" * 501)]}, "body.notes.0.text", "string_too_long"),
+    "blank_note": (ITEM | {"notes": [note(" \n ")]}, "body.notes.0.text", "blank_note"),
+    "repeated_note": (
+        ITEM | {"notes": [note("Canvas tote"), note("Canvas tote", "user")]},
+        "body.notes",
+        "duplicate_note",
+    ),
+    "related_item_not_an_id": (
+        ITEM | {"notes": [note("Goes with", related_item_id="the pump")]},
+        "body.notes.0.relatedItemId",
+        "uuid_parsing",
+    ),
     # Postgres cannot store either, and JSON can escape both.
     "nul": (ITEM | {"name": "Tote\x00bag"}, "body.name", "nul_character"),
-    "unpaired_surrogate": (ITEM | {"tags": ["tote \ud83d"]}, "body.tags.0", "unpaired_surrogate"),
+    "unpaired_surrogate": (
+        ITEM | {"notes": [note("tote \ud83d")]},
+        "body.notes.0.text",
+        "unpaired_surrogate",
+    ),
     # Rejected, never normalized: the item API corrects no value.
     "negative_price": (ITEM | {"purchasePrice": -12}, "body.purchasePrice", "greater_than_equal"),
     "negative_upkeep": (ITEM | {"annualUpkeep": -1}, "body.annualUpkeep", "greater_than_equal"),
@@ -254,12 +378,6 @@ INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
         ITEM | {"daysBetweenUses": 7.004},
         "body.daysBetweenUses",
         "unknown_usage_frequency",
-    ),
-    "negative_weight": (ITEM | {"weight": -0.3}, "body.weight", "greater_than_equal"),
-    "negative_dimension": (
-        ITEM | {"dimensionsCm": DIMENSIONS | {"depth": -2}},
-        "body.dimensionsCm.depth",
-        "greater_than_equal",
     ),
     "stored_in_with_spaces": (
         ITEM | {"storedIn": f"  {new_id()}\n"},
@@ -291,16 +409,18 @@ async def test_put_rejects_an_invalid_item(api: httpx.AsyncClient, case: str) ->
 async def test_the_error_details_name_every_problem(api: httpx.AsyncClient) -> None:
     token = await create_account(api)
 
-    response = await put_item(api, token, new_id(), without(ITEM | {"weight": "0.3"}, "name"))
+    item = without(ITEM | {"purchasePrice": "12"}, "name")
+
+    response = await put_item(api, token, new_id(), item)
 
     assert response.status_code == 400
     assert response.json()["error"] == {
         "code": "invalid_request",
-        "message": "body.name: Field required; body.weight: Input should be a valid number",
+        "message": "body.name: Field required; body.purchasePrice: Input should be a valid number",
         "details": [
             {"field": "body.name", "code": "missing", "message": "Field required"},
             {
-                "field": "body.weight",
+                "field": "body.purchasePrice",
                 "code": "float_type",
                 "message": "Input should be a valid number",
             },
