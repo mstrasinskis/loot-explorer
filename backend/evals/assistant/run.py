@@ -1,4 +1,4 @@
-"""The assistant's real-model checks: seven conversations through the agent on the seed catalog
+"""The assistant's real-model checks: twelve conversations through the agent on the seed catalog
 in a throwaway database, judged by rules.
 
 They call OpenRouter and spend credits, so only the author starts them. Run them in backend/,
@@ -16,6 +16,11 @@ case says. In every case, neither the reply nor the clarifying question may hold
 writes results.json and summary.md to results/<date>-<hash>/, where the hash is that of the
 configuration, the model included. Once the spend reaches the cap, the run starts no further
 case and writes what it has.
+
+The What to wear cases get Open-Meteo's recorded answers from weather-recordings.json, which
+evals/assistant/weather.py serves and records, with the clock at the recording's time and the
+date of today where the user is, as the app sends it, the recording's. A case with a location
+sends it as the app does, once the person has shared it.
 """
 
 import argparse
@@ -30,12 +35,14 @@ import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any, Literal
 
 import httpx
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -48,7 +55,9 @@ from app.assistant.agent import (
     run_assistant,
 )
 from app.assistant.prompt import SYSTEM_PROMPT
+from app.assistant.schemas import Location
 from app.assistant.tools import ToolContext, Trace
+from app.assistant.weather import WeatherClient
 from app.catalog.photos import DirectoryPhotoStore
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item
@@ -65,13 +74,21 @@ from app.llm.tracing import Tracing, build_tracing
 from app.models import Item, ItemEmbedding
 from app.schemas import Usage
 from app.search.index import EmbedCounts, embed_account
+from evals.assistant.weather import WeatherRecordings, load_recordings
 from evals.recognition.run import results_folder
 from evals.search.database import migrate, throwaway_database
 
 EVAL_DIR = Path(__file__).resolve().parent
 
 # The tools that a case can expect, as build_tools() names them
-TOOLS = ("search_catalog", "list_catalog", "search_knowledge_base", "summarize_catalog")
+TOOLS = (
+    "search_catalog",
+    "list_catalog",
+    "search_knowledge_base",
+    "summarize_catalog",
+    "get_weather",
+)
+RECORDINGS_NAME = "weather-recordings.json"
 
 # An item or chunk ID, which the text of a reply never holds: the app shows the cited items and
 # sources beside it
@@ -169,6 +186,14 @@ class Case:
     # question may hold
     reply_contains: tuple[str, ...]
     reply_excludes: tuple[str, ...]
+    # Items of which the reply must cite at least one, for a choice that is the model's, such as
+    # an outer layer for a cool day
+    any_of_items: frozenset[str]
+    # The person's location, as the app sends it once they have shared it
+    location: Location | None
+    # Whether the weather tool must have asked for the location: the question names no place,
+    # and the case sends none
+    needs_location: bool
 
 
 @dataclass(frozen=True)
@@ -179,6 +204,8 @@ class Inputs:
     items: list[tuple[uuid.UUID, ItemInput]]
     cases: list[Case]
     chunks: list[Chunk]
+    # Open-Meteo's recorded answers, with the time and the date of the checks
+    weather: WeatherRecordings
 
     @property
     def names(self) -> dict[str, str]:
@@ -191,7 +218,8 @@ def load_cases(path: Path) -> tuple[list[tuple[uuid.UUID, ItemInput]], list[Case
     and the cases.
 
     Raises ValueError on an invalid item, a repeated case ID, an empty question, an unknown
-    tool, arguments without a tool, an item listed twice, or a case without a rule on its answer.
+    tool, arguments without a tool, an item listed twice, an invalid location, a location in a
+    case that expects the question for one, or a case without a rule on its answer.
     """
     document = json.loads(path.read_text(encoding="utf-8"))
     items = [
@@ -208,6 +236,14 @@ def load_cases(path: Path) -> tuple[list[tuple[uuid.UUID, ItemInput]], list[Case
         expected_document = case.get("expected_document")
         contains = case.get("reply_contains", [])
         excludes = case.get("reply_excludes", [])
+        any_of = case.get("any_of_items", [])
+        needs_location = case.get("needs_location", False)
+        try:
+            location = (
+                None if case.get("location") is None else Location.model_validate(case["location"])
+            )
+        except ValidationError as error:
+            raise ValueError(f"{path.name}: {case_id} has an invalid location: {error}") from None
         if any(c.id == case_id for c in cases):
             raise ValueError(f"{path.name}: the case ID {case_id} is repeated.")
         if not isinstance(question, str) or not question.strip():
@@ -216,9 +252,14 @@ def load_cases(path: Path) -> tuple[list[tuple[uuid.UUID, ItemInput]], list[Case
             raise ValueError(f"{path.name}: {case_id} expects an unknown tool.")
         if tool is None and arguments:
             raise ValueError(f"{path.name}: {case_id} has arguments but no tool.")
-        if len(set(expected + acceptable)) < len(expected + acceptable):
+        listed = expected + acceptable + any_of
+        if len(set(listed)) < len(listed):
             raise ValueError(f"{path.name}: {case_id} lists an item twice.")
-        if not (expected or expected_document or contains or excludes):
+        if needs_location and location is not None:
+            raise ValueError(
+                f"{path.name}: {case_id} has a location, and expects the question for one."
+            )
+        if not (expected or expected_document or contains or excludes or any_of or needs_location):
             raise ValueError(f"{path.name}: {case_id} has no rule on its answer.")
         cases.append(
             Case(
@@ -231,23 +272,27 @@ def load_cases(path: Path) -> tuple[list[tuple[uuid.UUID, ItemInput]], list[Case
                 expected_document,
                 tuple(contains),
                 tuple(excludes),
+                frozenset(any_of),
+                location,
+                needs_location,
             )
         )
     return items, cases
 
 
 def load_inputs(eval_dir: Path, library_dir: Path) -> Inputs:
-    """Read the cases and the library, and check that the cases name items of the seed or of
-    the checks, and documents of the library.
+    """Read the cases, the library and the weather recordings, and check that the cases name
+    items of the seed or of the checks, and documents of the library.
 
     Raises OSError, ValueError or LibraryError.
     """
     items, cases = load_cases(eval_dir / "cases.json")
+    weather = load_recordings(eval_dir / RECORDINGS_NAME)
     known = {str(item_id) for item_id, _ in [*seed.read_seed_items(), *items]}
     chunks = chunk_library(library_dir, CHUNK_SETTING)
     documents = {chunk.document_path for chunk in chunks}
     for case in cases:
-        unknown = sorted((case.expected_items | case.acceptable_items) - known)
+        unknown = sorted((case.expected_items | case.acceptable_items | case.any_of_items) - known)
         if unknown:
             raise ValueError(
                 f"cases.json: {case.id} names {unknown[0]}, which neither the seed nor the items "
@@ -257,7 +302,7 @@ def load_inputs(eval_dir: Path, library_dir: Path) -> Inputs:
             raise ValueError(
                 f"cases.json: {case.id} expects {case.expected_document}, which the library lacks."
             )
-    return Inputs(items, cases, chunks)
+    return Inputs(items, cases, chunks, weather)
 
 
 async def load_catalog(
@@ -312,6 +357,10 @@ def judge(
             for call in calls
         ):
             failures.append(f"{case.tool} was not called with {json.dumps(case.arguments)}")
+    if trace.needs_location and not case.needs_location:
+        failures.append("the weather tool asked for the location")
+    elif case.needs_location and not trace.needs_location:
+        failures.append("the weather tool did not ask for the location")
     if answer is None:
         failures.append(f"the run failed: {error}")
         return failures
@@ -323,6 +372,8 @@ def judge(
             failures.append(f"missed {named(missed)}")
         if unexpected:
             failures.append(f"cited {named(unexpected)}, which the case does not expect")
+    if case.any_of_items and not case.any_of_items & {str(item_id) for item_id in answer.item_ids}:
+        failures.append(f"cited none of {named(case.any_of_items)}")
     if case.expected_document is not None:
         documents = {trace.chunks[chunk_id].document_path for chunk_id in answer.chunk_ids}
         if case.expected_document not in documents:
@@ -361,6 +412,8 @@ class CaseRun:
     dropped_item_ids: list[str]
     dropped_chunk_ids: list[str]
     tool_calls: list[dict[str, Any]]
+    # Whether the weather tool asked for the location
+    needs_location: bool
     model_calls: int
     seconds: float
     tokens: int
@@ -387,9 +440,11 @@ async def run_case(
     context: ToolContext,
     names: Mapping[str, str],
     tracing: Tracing | None = None,
+    today: date | None = None,
 ) -> CaseRun:
-    """Run the case's question through the agent, and judge the answer. With `tracing`, the
-    run is traced, with the case's ID in its metadata."""
+    """Run the case's question through the agent, with `today` as the date where the user is,
+    and judge the answer. With `tracing`, the run is traced, with the case's ID in its
+    metadata."""
     trace = context.trace
     answer: Answer | None = None
     error: str | None = None
@@ -402,6 +457,7 @@ async def run_case(
             context,
             [HumanMessage(case.question)],
             tracer=None if tracing is None else tracing.tracer({"case": case.id}),
+            today=today,
         )
     except ApiError as api_error:
         error, error_message = api_error.code, api_error.message
@@ -424,6 +480,7 @@ async def run_case(
         dropped_item_ids=[] if answer is None else answer.dropped_item_ids,
         dropped_chunk_ids=[] if answer is None else answer.dropped_chunk_ids,
         tool_calls=[asdict(call) for call in trace.calls],
+        needs_location=trace.needs_location,
         model_calls=trace.model_calls,
         seconds=seconds,
         tokens=sum(billed.usage.total_tokens for billed in trace.billed),
@@ -457,7 +514,7 @@ async def run_cases(
 ) -> Results | None:
     """Load the catalog and the library into the database of `engine`, which must be migrated,
     and run each case through the agent, with tools that open sessions from `sessionmaker`,
-    and each traced through `tracing`, when given.
+    with the weather from the recordings, and each traced through `tracing`, when given.
 
     Returns None when an item has no embedding. The cost cap, or a failed request of the
     library's ingestion, stops the run, and the results hold what it did before. A case whose
@@ -481,14 +538,26 @@ async def run_cases(
         tool_embeddings = OpenRouterEmbeddings(http_client, settings)
         store = await open_store(engine, tool_embeddings)
         names = inputs.names
-        for case in inputs.cases:
-            meter.check()
-            context = ToolContext(sessionmaker, account_id, tool_embeddings, store, Trace())
-            run = await run_case(case, model, settings, context, names, tracing)
-            for billed in context.trace.billed:
-                meter.add("model" if billed.kind == "chat" else "tool_embedding", billed.usage)
-            results.cases.append(run)
-            report(describe_run(run))
+        weather = inputs.weather
+        async with weather.client() as weather_http:
+            for case in inputs.cases:
+                meter.check()
+                context = ToolContext(
+                    sessionmaker,
+                    account_id,
+                    tool_embeddings,
+                    store,
+                    Trace(),
+                    WeatherClient(weather_http, clock=lambda: weather.now),
+                    location=case.location,
+                )
+                run = await run_case(
+                    case, model, settings, context, names, tracing, today=weather.today
+                )
+                for billed in context.trace.billed:
+                    meter.add("model" if billed.kind == "chat" else "tool_embedding", billed.usage)
+                results.cases.append(run)
+                report(describe_run(run))
     except CostCapReached:
         results.stopped = "cost_cap"
         report("The cost cap stopped the run.")
@@ -550,6 +619,7 @@ def describe_configuration(
     results folder."""
     inputs = [
         eval_dir / "cases.json",
+        eval_dir / RECORDINGS_NAME,
         seed.SEED_DIR / "items.json",
         *sorted(library_dir.glob("*.md")),
     ]

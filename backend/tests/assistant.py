@@ -19,7 +19,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app import seed
 from app.accounts.service import find_account
+from app.assistant.schemas import Location
 from app.assistant.tools import ToolContext, Trace
+from app.assistant.weather import WeatherClient
 from app.catalog.photos import DirectoryPhotoStore
 from app.config import Settings
 from app.knowledge import ingest
@@ -59,14 +61,20 @@ def make_context(
     account_id: uuid.UUID,
     embeddings: OpenRouterEmbeddings,
     store: PGVectorStore | None = None,
+    *,
+    weather: WeatherClient | None = None,
+    location: Location | None = None,
 ) -> ToolContext:
-    """A context whose tools open sessions in the test's transaction."""
+    """A context whose tools open sessions in the test's transaction. Without `weather`, the
+    weather tool gets a client of its own, which respx mocks like any other."""
     return ToolContext(
         partial(joined_session, db_connection),
         account_id,
         embeddings,
         store,  # type: ignore[arg-type]  # only the knowledge-base search needs it
         Trace(),
+        weather or WeatherClient(httpx.AsyncClient()),
+        location=location,
     )
 
 

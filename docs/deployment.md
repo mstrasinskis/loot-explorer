@@ -13,6 +13,7 @@ This runbook takes the author from empty Render and Supabase accounts to Loot Ex
 | Database | Supabase Postgres with pgvector, reached through the session pooler | Supabase's Free plan to begin with |
 | Photos | Supabase Storage, a private bucket `loot` | Included in the Supabase plan |
 | Models | OpenRouter, called only by the backend | Per call, on the cloud's own key |
+| Weather | Open-Meteo, called only by the backend, with no key and no setting | Free, for non-commercial use |
 
 - `render.yaml` at the repository root describes the two Render services, both built from `main`. A push deploys neither, because `autoDeployTrigger` is `off`: the author deploys each service by hand ([Operations](#operations)). Only a push that changes `render.yaml` can deploy by itself, when the Blueprint's sync redeploys the services whose settings changed.
 - Before each deploy, the backend runs `backend/predeploy.sh`: `alembic upgrade head`, then `python -m app.knowledge.ingest`, so the database is migrated and the knowledge base matches the library in the image. A failure keeps the old version running.

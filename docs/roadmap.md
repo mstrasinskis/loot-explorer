@@ -55,7 +55,7 @@ The [product direction brief](product-direction.md), drafted on 2026-10-10, set 
 | D1 | After Stage 3, is the server or IndexedDB the source of truth for the catalog? | The server. IndexedDB goes away, and there are no offline writes. | [ADR-0008](adr/0008-server-catalog.md) |
 | D2 | Are confirmed item photos stored on the server or kept only in the browser? | On the server: the confirmed crops and their thumbnails. Original photos are not kept. | [ADR-0008](adr/0008-server-catalog.md) |
 | D4 | Which embedding provider and model? | `voyageai/voyage-4-lite` through OpenRouter, provisionally and without an evaluation | [backlog.md](backlog.md#provisional-embedding-model-d4) |
-| D5 | Which weather data provider? | Open-Meteo, decided on 2026-09-24 and retired on 2026-09-27, before any use: the weather tool left the assistant's plan. The backlog's What to wear entry would bring it back. | [backlog.md](backlog.md#what-to-wear) |
+| D5 | Which weather data provider? | Open-Meteo, chosen on 2026-09-24, retired on 2026-09-27 before any use, and chosen again on 2026-10-11 for What to wear, the assistant's fifth tool: free for non-commercial use, no key, credited in the chat. | [ADR-0018](adr/0018-open-meteo-weather.md) |
 | D6 | Which chat model does the assistant use? | `openai/gpt-5.6-luna` through OpenRouter, chosen provisionally on 2026-09-25 and confirmed on 2026-09-27 by the Stage 5 checks against `google/gemini-3.7-flash` and `google/gemini-3.8-flash`: it passed all five cases at a tenth of the Gemini models' cost. | [backlog.md](backlog.md#provisional-chat-model-d6) |
 
 ## ADRs
@@ -77,3 +77,4 @@ The numbers are sequential, and a withdrawn ADR leaves a gap.
 - [ADR-0015](adr/0015-langsmith-tracing.md): LangSmith traces the assistant's runs and the decluttering sessions' turns when `LANGSMITH_API_KEY` is set, on the author's machine; the cloud traces nothing until the privacy decision (D3)
 - [ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md): notes with a source replace the description, the tags, the material, the weight and the dimensions of an item, and hold the facts about the person and the links between items
 - [ADR-0017](adr/0017-decluttering-with-write-tools.md): decluttering is a package of its own, with a direct discovery call and a second agent on one group, whose two tools write a note and a trial; the decluttering checks are its gate
+- [ADR-0018](adr/0018-open-meteo-weather.md): Open-Meteo is the weather provider of What to wear, called from the backend with the person's rounded location or a place name, free for non-commercial use, credited in the chat

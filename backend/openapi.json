@@ -23,6 +23,17 @@
       "AssistantRequest": {
         "additionalProperties": false,
         "properties": {
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Location"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person's approximate location, for the weather of what to wear when the question names no place: rounded to two decimals, sent once the person has shared it, and never stored or logged."
+          },
           "messages": {
             "description": "The conversation so far, oldest first, with the user's new message last. The server keeps nothing between requests.",
             "items": {
@@ -32,6 +43,19 @@
             "minItems": 1,
             "title": "Messages",
             "type": "array"
+          },
+          "today": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date of today where the person is, YYYY-MM-DD, from which the assistant resolves \"tomorrow\" or \"Saturday\". Without it, the assistant has no date.",
+            "title": "Today"
           }
         },
         "required": [
@@ -49,6 +73,11 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "needsLocation": {
+            "description": "True when the weather tool failed for want of a location: the question named no place, and the request held none. The reply says so, and the app offers to share the location.",
+            "title": "Needslocation",
+            "type": "boolean"
           },
           "question": {
             "anyOf": [
@@ -101,7 +130,8 @@
           "items",
           "sources",
           "toolCalls",
-          "usage"
+          "usage",
+          "needsLocation"
         ],
         "title": "AssistantResponse",
         "type": "object"
@@ -1324,6 +1354,30 @@
         "title": "ItemListResponse",
         "type": "object"
       },
+      "Location": {
+        "additionalProperties": false,
+        "description": "The person's approximate location, as the browser gives it with the person's permission,\nrounded to two decimals there, about a kilometre. The weather tool passes it to Open-Meteo\nwhen the question names no place, and nothing stores or logs it\n(docs/adr/0018-open-meteo-weather.md).",
+        "properties": {
+          "latitude": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude",
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "Location",
+        "type": "object"
+      },
       "Note": {
         "additionalProperties": false,
         "description": "A saved note.",
@@ -2168,7 +2222,7 @@
     },
     "/api/assistant/messages": {
       "post": {
-        "description": "Ask the assistant, with the conversation so far.\n\nIt answers from the account's catalog and the knowledge base, through its tools, and cites\nthe items and the chunks it draws on. A tool's failure is not an error of the request: the\nreply reports it. Each model call and each embedding that the provider billed counts in\n`GET /api/usage`, in a failed request too.",
+        "description": "Ask the assistant, with the conversation so far.\n\nIt answers from the account's catalog and the knowledge base, through its tools, and cites\nthe items and the chunks it draws on. A tool's failure is not an error of the request: the\nreply reports it. Each model call and each embedding that the provider billed counts in\n`GET /api/usage`, in a failed request too.\n\nFor what to wear, the weather tool reads the forecast at `location`, the person's own, when\nthe question names no place, and `today` lets the assistant resolve \"tomorrow\". Nothing\nstores or logs the location. Without one, when the question names no place, the reply asks\nfor it and `needsLocation` is true.",
         "operationId": "send_messages",
         "parameters": [
           {

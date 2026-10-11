@@ -1,9 +1,12 @@
 """The base of the API models, and what more than one router shares."""
 
-from datetime import UTC, datetime, timedelta
+import re
+from datetime import UTC, date, datetime, timedelta
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 from pydantic.alias_generators import to_camel
+from pydantic_core import PydanticCustomError
 
 _UNIX_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
@@ -11,6 +14,21 @@ _UNIX_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 def unix_ms(moment: datetime) -> int:
     """Times in the API are Unix milliseconds, as in the frontend."""
     return (moment - _UNIX_EPOCH) // timedelta(milliseconds=1)
+
+
+def _parse_iso_date(value: object) -> object:
+    """A date as `YYYY-MM-DD`, the form the frontend sends, and nothing else."""
+    if isinstance(value, str):
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            raise PydanticCustomError("invalid_date", "A date in the form YYYY-MM-DD")
+        try:
+            return date.fromisoformat(value)
+        except ValueError:
+            raise PydanticCustomError("invalid_date", "A date in the form YYYY-MM-DD") from None
+    return value
+
+
+IsoDate = Annotated[date, BeforeValidator(_parse_iso_date)]
 
 
 class ApiModel(BaseModel):

@@ -7,7 +7,7 @@ from pydantic import Field, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
 
 from app.catalog.fields import Storable
-from app.schemas import ApiModel, StrictApiModel, Usage
+from app.schemas import ApiModel, IsoDate, StrictApiModel, Usage
 
 MAX_MESSAGES = 20
 MAX_MESSAGE_LENGTH = 4_000
@@ -25,12 +25,33 @@ class ChatMessage(StrictApiModel):
         return value
 
 
+class Location(StrictApiModel):
+    """The person's approximate location, as the browser gives it with the person's permission,
+    rounded to two decimals there, about a kilometre. The weather tool passes it to Open-Meteo
+    when the question names no place, and nothing stores or logs it
+    (docs/adr/0018-open-meteo-weather.md)."""
+
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+
 class AssistantRequest(StrictApiModel):
     messages: list[ChatMessage] = Field(
         min_length=1,
         max_length=MAX_MESSAGES,
         description="The conversation so far, oldest first, with the user's new message last. "
         "The server keeps nothing between requests.",
+    )
+    today: IsoDate | None = Field(
+        default=None,
+        description="The date of today where the person is, YYYY-MM-DD, from which the assistant "
+        'resolves "tomorrow" or "Saturday". Without it, the assistant has no date.',
+    )
+    location: Location | None = Field(
+        default=None,
+        description="The person's approximate location, for the weather of what to wear when the "
+        "question names no place: rounded to two decimals, sent once the person has shared it, "
+        "and never stored or logged.",
     )
 
     @field_validator("messages")
@@ -80,4 +101,9 @@ class AssistantResponse(ApiModel):
     usage: Usage | None = Field(
         description="The sum over the run's model calls and its tools' embeddings, under the chat "
         "model's name. Null when the provider billed nothing."
+    )
+    needs_location: bool = Field(
+        description="True when the weather tool failed for want of a location: the question "
+        "named no place, and the request held none. The reply says so, and the app offers to "
+        "share the location."
     )

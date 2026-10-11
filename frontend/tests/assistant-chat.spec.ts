@@ -18,6 +18,16 @@ const USAGE = {
   costCents: 0.030024,
 };
 const UNAVAILABLE_MESSAGE = 'The assistant is unavailable right now. Try again later.';
+// The clock stands at noon on this day, so that each request carries it as `today`.
+const TODAY = '2026-10-11';
+const RIGA = { latitude: 56.9496, longitude: 24.1052 };
+const WEATHER_CALL = {
+  name: 'get_weather',
+  arguments: { days: ['2026-10-12'] },
+  status: 'ok',
+  durationMs: 240,
+  summary: 'your location: 8 to 12 °C, light rain',
+};
 
 const answer = (reply: string, fields: Partial<AssistantResponse> = {}): AssistantResponse => ({
   reply,
@@ -26,6 +36,7 @@ const answer = (reply: string, fields: Partial<AssistantResponse> = {}): Assista
   sources: [],
   toolCalls: [],
   usage: USAGE,
+  needsLocation: false,
   ...fields,
 });
 
@@ -61,6 +72,7 @@ const ask = async (page: Page, text: string): Promise<void> => {
 };
 
 test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 9, 11, 12, 0));
   await storeAccountToken(page, TOKEN);
   // The chat reads the catalog for the thumbnails of the cited items.
   const catalog: ItemListResponse = { items: [BOOTS] };
@@ -126,13 +138,14 @@ test('shows the answer with its items, sources and tool calls, and sends the who
     'The Chelsea boots, or others?',
   );
   expect(requests).toEqual([
-    { messages: [{ role: 'user', content: 'How do I care for my boots?' }] },
+    { messages: [{ role: 'user', content: 'How do I care for my boots?' }], today: TODAY },
     {
       messages: [
         { role: 'user', content: 'How do I care for my boots?' },
         { role: 'assistant', content: 'Your Brown Chelsea boots want a leather conditioner.' },
         { role: 'user', content: 'And how often?' },
       ],
+      today: TODAY,
     },
   ]);
 });
@@ -181,8 +194,8 @@ test('shows a failed request with a retry button that sends the conversation aga
   await expect(page.getByTestId('assistant-message-assistant')).toContainText('Two items.');
   await expect(error).toHaveCount(0);
   expect(requests).toEqual([
-    { messages: [{ role: 'user', content: 'What do I own?' }] },
-    { messages: [{ role: 'user', content: 'What do I own?' }] },
+    { messages: [{ role: 'user', content: 'What do I own?' }], today: TODAY },
+    { messages: [{ role: 'user', content: 'What do I own?' }], today: TODAY },
   ]);
 });
 
@@ -237,4 +250,86 @@ test('opens a cited item over the chat, pages through the answer, and keeps the 
   await expect(page.getByTestId('assistant-message-assistant')).toContainText(
     'You have Brown Chelsea boots and White sneakers.',
   );
+});
+
+test('offers to share the location when the answer needs it, and sends it with the next requests', async ({
+  page,
+}) => {
+  await page.context().grantPermissions(['geolocation']);
+  await page.context().setGeolocation(RIGA);
+  const requests = await mockAssistant(page, [
+    { json: answer('I need your location or a place.', { needsLocation: true }) },
+    { json: answer('Take the trench coat and an umbrella.', { toolCalls: [WEATHER_CALL] }) },
+    {
+      json: answer('Saturday looks dry: the denim jacket.', {
+        toolCalls: [{ ...WEATHER_CALL, arguments: { days: ['2026-10-17'] } }],
+      }),
+    },
+  ]);
+  await page.goto('/');
+
+  await ask(page, 'What should I wear tomorrow?');
+
+  await expect(page.getByTestId('assistant-message-assistant')).toContainText(
+    'I need your location or a place.',
+  );
+  await expect(page.getByTestId('assistant-weather-credit')).toHaveCount(0);
+
+  await page.getByTestId('assistant-share-location').click();
+
+  await expect(page.getByTestId('assistant-message-user').last()).toHaveText('Use my location');
+  await expect(page.getByTestId('assistant-message-assistant').last()).toContainText(
+    'Take the trench coat and an umbrella.',
+  );
+  const credit = page.getByTestId('assistant-weather-credit');
+  await expect(credit).toContainText('Weather: Open-Meteo');
+  await expect(credit.getByRole('link')).toHaveAttribute('href', 'https://open-meteo.com/');
+  await expect(page.getByTestId('assistant-share-location')).toHaveCount(0);
+
+  await ask(page, 'And on Saturday?');
+
+  await expect(page.getByTestId('assistant-message-assistant')).toHaveCount(3);
+  // Rounded to two decimals in the browser, and only in the body
+  const location = { latitude: 56.95, longitude: 24.11 };
+  expect(requests).toEqual([
+    { messages: [{ role: 'user', content: 'What should I wear tomorrow?' }], today: TODAY },
+    {
+      messages: [
+        { role: 'user', content: 'What should I wear tomorrow?' },
+        { role: 'assistant', content: 'I need your location or a place.' },
+        { role: 'user', content: 'Use my location' },
+      ],
+      today: TODAY,
+      location,
+    },
+    {
+      messages: [
+        { role: 'user', content: 'What should I wear tomorrow?' },
+        { role: 'assistant', content: 'I need your location or a place.' },
+        { role: 'user', content: 'Use my location' },
+        { role: 'assistant', content: 'Take the trench coat and an umbrella.' },
+        { role: 'user', content: 'And on Saturday?' },
+      ],
+      today: TODAY,
+      location,
+    },
+  ]);
+});
+
+test('names the two ways out when the browser does not share the location', async ({ page }) => {
+  const requests = await mockAssistant(page, [
+    { json: answer('I need your location or a place.', { needsLocation: true }) },
+  ]);
+  await page.goto('/');
+  await ask(page, 'What should I wear tomorrow?');
+  await expect(page.getByTestId('assistant-share-location')).toBeVisible();
+
+  await page.getByTestId('assistant-share-location').click();
+
+  await expect(page.getByTestId('assistant-location-notice')).toContainText(
+    'Allow location access for this site in the browser and try again, or name a place in your question.',
+  );
+  await expect(page.getByTestId('assistant-share-location')).toBeVisible();
+  await expect(page.getByTestId('assistant-message-user')).toHaveCount(1);
+  expect(requests).toHaveLength(1);
 });

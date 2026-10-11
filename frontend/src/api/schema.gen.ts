@@ -70,6 +70,11 @@ export interface paths {
          *     the items and the chunks it draws on. A tool's failure is not an error of the request: the
          *     reply reports it. Each model call and each embedding that the provider billed counts in
          *     `GET /api/usage`, in a failed request too.
+         *
+         *     For what to wear, the weather tool reads the forecast at `location`, the person's own, when
+         *     the question names no place, and `today` lets the assistant resolve "tomorrow". Nothing
+         *     stores or logs the location. Without one, when the question names no place, the reply asks
+         *     for it and `needsLocation` is true.
          */
         post: operations["send_messages"];
         delete?: never;
@@ -502,11 +507,18 @@ export interface components {
         };
         /** AssistantRequest */
         AssistantRequest: {
+            /** @description The person's approximate location, for the weather of what to wear when the question names no place: rounded to two decimals, sent once the person has shared it, and never stored or logged. */
+            location?: components["schemas"]["Location"] | null;
             /**
              * Messages
              * @description The conversation so far, oldest first, with the user's new message last. The server keeps nothing between requests.
              */
             messages: components["schemas"]["ChatMessage"][];
+            /**
+             * Today
+             * @description The date of today where the person is, YYYY-MM-DD, from which the assistant resolves "tomorrow" or "Saturday". Without it, the assistant has no date.
+             */
+            today?: string | null;
         };
         /** AssistantResponse */
         AssistantResponse: {
@@ -515,6 +527,11 @@ export interface components {
              * @description The items that the reply names: only ones a tool returned in this request
              */
             items: components["schemas"]["CitedItem"][];
+            /**
+             * Needslocation
+             * @description True when the weather tool failed for want of a location: the question named no place, and the request held none. The reply says so, and the app offers to share the location.
+             */
+            needsLocation: boolean;
             /**
              * Question
              * @description A clarifying question, when the request was ambiguous. Null otherwise.
@@ -1134,6 +1151,19 @@ export interface components {
              * @description Ordered by ID
              */
             items: components["schemas"]["Item"][];
+        };
+        /**
+         * Location
+         * @description The person's approximate location, as the browser gives it with the person's permission,
+         *     rounded to two decimals there, about a kilometre. The weather tool passes it to Open-Meteo
+         *     when the question names no place, and nothing stores or logs it
+         *     (docs/adr/0018-open-meteo-weather.md).
+         */
+        Location: {
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
         };
         /**
          * Note

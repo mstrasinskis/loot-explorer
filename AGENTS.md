@@ -7,7 +7,7 @@ Instructions for coding agents working in this repository. Agent instructions li
 Loot Explorer is a personal inventory. The user photographs their belongings, AI recognizes them, the user reviews and saves them, and the app tracks ownership cost and usage. It is a non-commercial project, built primarily for its author.
 
 - The app is a React SPA in `frontend/` over a FastAPI app in `backend/`: token accounts, an item API with photos, `POST /api/recognize`, the duplicate check `POST /api/items/duplicates`, the assistant chat `POST /api/assistant/messages`, the decluttering analysis `POST /api/decluttering/analysis`, its sessions under `/api/decluttering/sessions` and its trials under `/api/decluttering/trials`, the usage statistics and a health check. The catalog lives on the server, in Postgres and a photo store, and the browser keeps only the token and the settings.
-- The assistant, the app's home page, is a LangChain agent with four read-only tools over the catalog and the knowledge base, a library of advice in `backend/knowledge/`. Neither the catalog search nor the knowledge base has an endpoint of its own, and no page lists the whole catalog. A decluttering session is a second LangChain agent, on one group of the decluttering analysis, with two tools that write: a note, and a trial of living without an item.
+- The assistant, the app's home page, is a LangChain agent with five read-only tools: four over the catalog and the knowledge base, a library of advice in `backend/knowledge/`, and `get_weather` over Open-Meteo, for what to wear. Neither the catalog search nor the knowledge base has an endpoint of its own, and no page lists the whole catalog. A decluttering session is a second LangChain agent, on one group of the decluttering analysis, with two tools that write: a note, and a trial of living without an item.
 - The app runs on the author's machine and in the cloud, on Render and Supabase, from `render.yaml`. Going live is the author's step, after the gates in [docs/backlog.md](docs/backlog.md#gates).
 - Stages 1 to 7 of the roadmap were done by 2026-09-28, and Stage 8, decluttering, on 2026-10-11; no stage is planned, and [docs/backlog.md](docs/backlog.md) holds the open work, the decluttering gate among it. The root [README.md](README.md) is the reviewer's entry point, [docs/architecture.md](docs/architecture.md) the full description, [docs/demo.md](docs/demo.md) the demo script and [docs/deployment.md](docs/deployment.md) the runbook.
 
@@ -28,6 +28,7 @@ Loot Explorer is a personal inventory. The user photographs their belongings, AI
 - `backend/`: the FastAPI app. [backend/AGENTS.md](backend/AGENTS.md) has its commands, code map and rules.
 - `docs/`: the roadmap, the architecture overview, the deployment runbook, the ADRs, the backlog, and the product brief and the proposal of decluttering.
 - `demo-stuff/`: AI-generated photos for trying recognition in a demonstration, each a scene of many belongings, next to the prompt that generated it. The recognition eval has two photos of its own, in `backend/evals/recognition/images/`.
+- `scripts/loc.py`: counts the lines of the repository's code by package and language, with the tests, the generated files and JSON apart. It needs only Python 3 and git: `python3 scripts/loc.py`.
 - `render.yaml`: the Render Blueprint of the cloud deployment, the backend's Docker web service and the frontend's static site ([ADR-0013](docs/adr/0013-render-and-supabase.md)). `backend/Dockerfile` is the backend's image.
 - `.agents/`, `.claude/` and `.gemini/`: the agent tools' skills and settings, such as the shadcn skill. `.gitignore` ignores all three, so they stay on each machine, and the repository tracks none of them.
 - `skills-lock.json`: the lock file that lists the agent skills installed in `.agents/skills/`.
@@ -45,6 +46,7 @@ Each application can be installed, run and tested from a copy of its own directo
 - There is one recognition model, set by `RECOGNITION_MODEL`. Neither the API nor the UI offers model selection ([ADR-0003](docs/adr/0003-single-recognition-model.md)).
 - The API contract is `backend/openapi.json`. Frontend API types are generated from it.
 - LangSmith traces the assistant's runs and the decluttering sessions' turns when `LANGSMITH_API_KEY` is set, through `backend/app/llm/tracing.py`. It is the only tracing, nothing enables it in the cloud, and the key follows the rules of the OpenRouter key ([ADR-0015](docs/adr/0015-langsmith-tracing.md)).
+- The weather comes from Open-Meteo, free for non-commercial use, called only by the backend, with the person's location rounded to two decimals, which the browser gives with their permission, or a place name. Nothing stores or logs the location, and the chat credits Open-Meteo ([ADR-0018](docs/adr/0018-open-meteo-weather.md)).
 - Adding any new external service requires an ADR.
 
 ## Secrets

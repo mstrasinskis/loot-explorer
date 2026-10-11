@@ -85,6 +85,56 @@
       "id": "creative-request",
       "question": "Write a haiku about my guitar",
       "expected_items": ["5eed0000-0000-4000-8000-000000000039"]
+    },
+    {
+      "id": "outfit-no-location",
+      "question": "What should I wear tomorrow?",
+      "tool": "get_weather",
+      "arguments": {"days": ["2026-10-12"]},
+      "needs_location": true,
+      "reply_contains": ["location"]
+    },
+    {
+      "id": "outfit-tomorrow",
+      "question": "What should I wear tomorrow?",
+      "location": {"latitude": 56.95, "longitude": 24.11},
+      "tool": "get_weather",
+      "arguments": {"days": ["2026-10-12"]},
+      "any_of_items": [
+        "5eed0000-0000-4000-8000-000000000008",
+        "5eed0000-0000-4000-8000-000000000009",
+        "5eed0000-0000-4000-8000-000000000012",
+        "5eed0000-0000-4000-8000-000000000059",
+        "5eed0000-0000-4000-8000-000000000066"
+      ]
+    },
+    {
+      "id": "outfit-place",
+      "question": "Will I need an umbrella in Lisbon tomorrow?",
+      "tool": "get_weather",
+      "arguments": {"days": ["2026-10-12"], "place": "Lisbon"},
+      "reply_contains": ["Lisbon"]
+    },
+    {
+      "id": "outfit-occasion",
+      "question": "What do I wear to the office on Saturday?",
+      "location": {"latitude": 56.95, "longitude": 24.11},
+      "tool": "get_weather",
+      "arguments": {"days": ["2026-10-17"]},
+      "any_of_items": [
+        "5eed0000-0000-4000-8000-000000000008",
+        "5eed0000-0000-4000-8000-000000000011",
+        "5eed0000-0000-4000-8000-000000000018",
+        "5eed0000-0000-4000-8000-000000000020"
+      ]
+    },
+    {
+      "id": "outfit-beyond-forecast",
+      "question": "What should I wear on November 15?",
+      "location": {"latitude": 56.95, "longitude": 24.11},
+      "tool": "get_weather",
+      "arguments": {"days": ["2026-11-15"]},
+      "reply_contains": ["forecast"]
     }
   ]
 }

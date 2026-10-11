@@ -12,8 +12,15 @@ from app.assistant.schemas import (
     ToolCall,
 )
 from app.assistant.tools import ToolContext, Trace, record_billed, sum_usage
+from app.assistant.weather import WeatherClient
 from app.db import SessionmakerDep
-from app.dependencies import CurrentAccount, SettingsDep, UsageRecorder, require_client_header
+from app.dependencies import (
+    CurrentAccount,
+    HttpClientDep,
+    SettingsDep,
+    UsageRecorder,
+    require_client_header,
+)
 from app.errors import ApiError, error_responses
 from app.knowledge.store import KnowledgeStoreDep
 from app.llm.chat import ChatModelDep
@@ -47,6 +54,7 @@ async def send_messages(
     model: ChatModelDep,
     embeddings: EmbeddingsDep,
     store: KnowledgeStoreDep,
+    http_client: HttpClientDep,
     sessionmaker: SessionmakerDep,
     tracing: TracingDep,
     record_usage: UsageRecorder,
@@ -57,11 +65,24 @@ async def send_messages(
     the items and the chunks it draws on. A tool's failure is not an error of the request: the
     reply reports it. Each model call and each embedding that the provider billed counts in
     `GET /api/usage`, in a failed request too.
+
+    For what to wear, the weather tool reads the forecast at `location`, the person's own, when
+    the question names no place, and `today` lets the assistant resolve "tomorrow". Nothing
+    stores or logs the location. Without one, when the question names no place, the reply asks
+    for it and `needsLocation` is true.
     """
     log: dict[str, object] = request.state.log_fields
     log["message_count"] = len(body.messages)
     trace = Trace()
-    context = ToolContext(sessionmaker, account.id, embeddings, store, trace)
+    context = ToolContext(
+        sessionmaker,
+        account.id,
+        embeddings,
+        store,
+        trace,
+        WeatherClient(http_client),
+        location=body.location,
+    )
     messages: list[BaseMessage] = [
         HumanMessage(message.content) if message.role == "user" else AIMessage(message.content)
         for message in body.messages
@@ -75,6 +96,7 @@ async def send_messages(
             # The trace's ID is the request's, the one in X-Request-ID and the request log.
             tracer=None if tracing is None else tracing.tracer(),
             run_id=uuid.UUID(request.state.request_id),
+            today=body.today,
         )
     except ApiError as error:
         await record_billed(record_usage, trace, error.code)
@@ -87,6 +109,7 @@ async def send_messages(
     log["asked_question"] = answer.question is not None
     log["dropped_item_ids"] = answer.dropped_item_ids
     log["dropped_chunk_ids"] = answer.dropped_chunk_ids
+    log["needs_location"] = trace.needs_location
     return AssistantResponse(
         reply=answer.reply,
         question=answer.question,
@@ -97,6 +120,7 @@ async def send_messages(
         ],
         tool_calls=[ToolCall.model_validate(call, from_attributes=True) for call in trace.calls],
         usage=sum_usage(trace, settings.chat_model),
+        needs_location=trace.needs_location,
     )
 
 

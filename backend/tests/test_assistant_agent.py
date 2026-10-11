@@ -8,6 +8,7 @@ import json
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable
+from datetime import date
 from typing import Any
 
 import httpx
@@ -55,7 +56,13 @@ pytestmark = pytest.mark.anyio
 SEED = "5eed0000-0000-4000-8000-0000000000"
 # The seed's footwear, in the order of their names, which list_catalog uses
 SHOES = [f"{SEED}20", f"{SEED}21", f"{SEED}19"]
-TOOL_NAMES = ["search_catalog", "list_catalog", "search_knowledge_base", "summarize_catalog"]
+TOOL_NAMES = [
+    "search_catalog",
+    "list_catalog",
+    "search_knowledge_base",
+    "summarize_catalog",
+    "get_weather",
+]
 
 
 @pytest.fixture
@@ -459,3 +466,19 @@ async def test_a_trace_of_the_real_client_holds_no_key_and_no_account(
     assert SHOES[0] in sent
     assert TEST_API_KEY not in sent
     assert str(context.account_id) not in sent
+
+
+async def test_the_date_of_today_goes_to_the_end_of_the_prompt(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    model = scripted(reply("Nothing yet."))
+
+    await run_assistant(
+        model, make_settings(), context, [HumanMessage("What do I own?")], today=date(2026, 10, 11)
+    )
+
+    [(kind, text), _] = texts_of(model.calls[0])
+    assert (kind, text) == (
+        "SystemMessage",
+        SYSTEM_PROMPT + "\n# Today\n\nToday is Sunday, 2026-10-11, where the user is.\n",
+    )

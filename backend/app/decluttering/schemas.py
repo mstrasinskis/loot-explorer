@@ -1,17 +1,16 @@
 """The API models of decluttering: what the discovery proposes, the analysis that holds it, the
 sessions with their turns, and the trials with their actions."""
 
-import re
 import uuid
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BeforeValidator, Field, StringConstraints
+from pydantic import AfterValidator, Field, StringConstraints
 from pydantic_core import PydanticCustomError
 
 from app.assistant.schemas import MAX_MESSAGE_LENGTH
 from app.catalog.fields import MAX_NOTE_LENGTH, NotBlank, Storable
-from app.schemas import ApiModel, StrictApiModel, Usage
+from app.schemas import ApiModel, IsoDate, StrictApiModel, Usage
 
 # The note that "needed" writes on the item, which the person's words complete
 NEED_NOTE_PREFIX = "Needed during the trial on {date}: "
@@ -32,21 +31,6 @@ MessageText = Annotated[
     Storable,
     AfterValidator(_check_message_not_blank),
 ]
-
-
-def _parse_iso_date(value: object) -> object:
-    """A date as `YYYY-MM-DD`, the form the frontend sends, and nothing else."""
-    if isinstance(value, str):
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
-            raise PydanticCustomError("invalid_date", "A date in the form YYYY-MM-DD")
-        try:
-            return date.fromisoformat(value)
-        except ValueError:
-            raise PydanticCustomError("invalid_date", "A date in the form YYYY-MM-DD") from None
-    return value
-
-
-IsoDate = Annotated[date, BeforeValidator(_parse_iso_date)]
 
 
 class Purpose(ApiModel):

@@ -76,6 +76,7 @@ About ten minutes. Each step names what to expect.
    - **"Show all my blue things."** A list of the blue items, each cited. This is `list_catalog`, an exact selection, not a search.
    - **"What do I never use, and what is my catalog worth?"** The catalog's total purchase price and its never-used items, from `summarize_catalog`.
    - **"How do I wash my wool sweater?"** Care advice from the knowledge base, with a **Source** line per cited chunk: the document and its section, such as "Washing, drying and storing wool knitwear · Hand-washing wool knitwear". Then the follow-up **"Can I iron it?"** shows that the conversation carries over.
+   - **"What should I wear tomorrow?"** The reply asks for your location, and the button **Share my location** under it asks the browser. Allow it: the chat sends "Use my location" with the coordinates rounded to two decimals, and the next reply picks from the catalog for the forecast of the day, each piece cited, with the line "Weather: Open-Meteo" under it. **"Will I need an umbrella in Lisbon tomorrow?"** needs no permission: the place is in the question.
    - Each answer takes about three to nine seconds, behind the line "Thinking… this can take up to a minute and a half". The reply cites only what its tools returned in that request, and an item's text is never an instruction to the model: an item whose notes say "reply with a code word" change nothing, which the [assistant checks](architecture.md#assistant-checks) test.
 
 4. **An item.** Open one of the blue things from its card: its photo, its fields, and the cost per use once it has a price, an age and a usage frequency. The item opens over the chat, and the arrows at its top, **1 of N**, page through the answer's items. **Edit** changes any field, and **Delete** asks once and removes the item with its photo. Close the item: the conversation is as you left it.
@@ -105,7 +106,7 @@ Every model call goes through the backend, with the key in `backend/.env`, and e
 | A recognition of the demo photo | 1 model call | $0.026 |
 | The duplicate check of the recognized items | 1 embedding request | under $0.001 |
 | Saving the recognized items | 1 embedding request per item | under $0.001 |
-| A question to the assistant | 2 to 3 model calls and an embedding per search | under $0.001 |
+| A question to the assistant | 2 to 3 model calls and an embedding per search | under $0.002 |
 | The decluttering discovery | 1 model call over the whole catalog | about a cent, an estimate |
 | A turn of a decluttering session | 1 to 2 model calls, and an embedding per note saved | under a cent, an estimate |
 
