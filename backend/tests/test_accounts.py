@@ -12,6 +12,7 @@ import shutil
 import time
 import uuid
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -32,8 +33,9 @@ from app.accounts.tokens import (
 )
 from app.config import Settings
 from app.main import create_app
-from app.models import Account, Item, ItemEmbedding, Note, ReviewAnalysis, UsageRecord
-from tests.conftest import bearer, create_account
+from app.models import Account, Item, ItemEmbedding, Note, ReviewAnalysis, Trial, UsageRecord
+from app.review.trials import start_trial
+from tests.conftest import bearer, create_account, joined_session
 from tests.helpers import ITEM_OUTPUT, OPENROUTER_URL, PNG_BYTES, completion, model_output
 from tests.items import ITEM, new_id, note, put_item
 
@@ -102,9 +104,9 @@ async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID
     return account_id
 
 
-async def fill_account(api: httpx.AsyncClient, token: str) -> None:
+async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, token: str) -> None:
     """Give the account an item with its note and its embedding entry, a photo, a note about the
-    person, a usage record and an analysis of the excess review."""
+    person, a usage record, an analysis of the excess review and a trial."""
     item_id = new_id()
     assert (await put_item(api, token, item_id, ITEM)).status_code == 201
     profile = {"notes": [note("I cycle to work", "user")]}
@@ -122,6 +124,11 @@ async def fill_account(api: httpx.AsyncClient, token: str) -> None:
         assert (await recognize(api, token)).status_code == 200
     # One item is too few for a model call, so the analysis is stored empty, without a mock.
     assert (await api.post("/api/review/analysis", headers=bearer(token))).status_code == 200
+    # A trial, as a review session starts one
+    async with joined_session(db_connection) as session:
+        account_id = await account_id_of(db_connection, token)
+        await start_trial(session, account_id, uuid.UUID(item_id), 7, "", datetime.now(UTC))
+        await session.commit()
 
 
 def photo_files(tmp_path: Path) -> list[Path]:
@@ -168,8 +175,8 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
     api: httpx.AsyncClient, db_connection: AsyncConnection, tmp_path: Path
 ) -> None:
     token, other_token = await create_account(api), await create_account(api)
-    await fill_account(api, token)
-    await fill_account(api, other_token)
+    await fill_account(api, db_connection, token)
+    await fill_account(api, db_connection, other_token)
     account_id = await account_id_of(db_connection, token)
     other_id = await account_id_of(db_connection, other_token)
     assert len(photo_files(tmp_path)) == 2
@@ -185,6 +192,7 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
         ItemEmbedding.account_id,
         UsageRecord.account_id,
         ReviewAnalysis.account_id,
+        Trial.account_id,
     ):
         assert set(await db_connection.scalars(select(column))) == {other_id}
     assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
@@ -207,10 +215,13 @@ async def test_deleting_an_account_without_photos_is_no_error(api: httpx.AsyncCl
 
 
 async def test_a_failed_directory_removal_keeps_the_files_and_no_path_in_the_error(
-    api: httpx.AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     token = await create_account(api)
-    await fill_account(api, token)
+    await fill_account(api, db_connection, token)
     files = photo_files(tmp_path)
     assert len(files) == 1
 

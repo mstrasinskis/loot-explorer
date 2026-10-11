@@ -263,12 +263,100 @@ export interface paths {
          * @description Run the discovery over the account's catalog, store the result as the account's analysis,
          *     in place of the last one, and return it.
          *
-         *     One call to the chat model, with every item, its notes and the notes about the person. A
-         *     catalog of fewer than two items gets an empty analysis without a call. The call that the
-         *     provider billed counts in `GET /api/usage`, a failed one too. Without an OpenRouter key, the
-         *     answer is 503 `not_configured` before any work.
+         *     One call to the chat model, with every item, its notes, the notes about the person and the
+         *     active trials, whose items the discovery treats as absent. A catalog of fewer than two
+         *     items gets an empty analysis without a call. The call that the provider billed counts in
+         *     `GET /api/usage`, a failed one too. Without an OpenRouter key, the answer is 503
+         *     `not_configured` before any work.
          */
         post: operations["run_analysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/trials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Trials
+         * @description The active trials, the one that ends first at the top, each with its item's name and
+         *     thumbnail. A trial starts in a review session.
+         */
+        get: operations["list_trials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/trials/{trial_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish Trial
+         * @description End the trial with the person's decision, `keep` or `part`. The item stays in the
+         *     catalog either way, and deleting it is the person's step; it can start a new trial later.
+         *     A trial that is not the account's or has ended gets 404.
+         */
+        post: operations["finish_trial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/trials/{trial_id}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Trial End
+         * @description Move the trial's last day, to a day after today and at most a year ahead, otherwise 400
+         *     `invalid_request`. A trial that is not the account's or has ended gets 404.
+         */
+        post: operations["move_trial_end"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/trials/{trial_id}/needed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Trial Need
+         * @description The item was needed: write what for as a note on the item, "Needed during the trial on
+         *     {date}: {what}", with the source `user`, and keep the trial running. The item is embedded
+         *     again after the response, as after a save. A trial that is not the account's or has ended
+         *     gets 404, and an item with its limit of notes 400 `invalid_request`.
+         */
+        post: operations["record_trial_need"];
         delete?: never;
         options?: never;
         head?: never;
@@ -854,6 +942,80 @@ export interface components {
              * @description Such as `3 items`, or `failed`
              */
             summary: string;
+        };
+        /**
+         * Trial
+         * @description A trial that is running: the person lives without the item until a day, with the
+         *     substitutes they named.
+         */
+        Trial: {
+            /**
+             * Endson
+             * Format: date
+             * @description The last day of the trial, YYYY-MM-DD
+             */
+            endsOn: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Itemid
+             * Format: uuid
+             */
+            itemId: string;
+            /** Itemname */
+            itemName: string;
+            /**
+             * Itemthumbnail
+             * @description The item's thumbnail, a `data:image/jpeg;base64,…` URL, or null
+             */
+            itemThumbnail: string | null;
+            /**
+             * Startedat
+             * @description Unix milliseconds
+             */
+            startedAt: number;
+            /**
+             * Substitutes
+             * @description What stands in for the item, in the person's words, or empty
+             */
+            substitutes: string;
+        };
+        /** TrialEnd */
+        TrialEnd: {
+            /**
+             * Outcome
+             * @description The person's decision: keep the item, or part with it. The item stays in the catalog either way.
+             * @enum {string}
+             */
+            outcome: "keep" | "part";
+        };
+        /** TrialExtension */
+        TrialExtension: {
+            /**
+             * Endson
+             * Format: date
+             * @description The new last day, YYYY-MM-DD, after today and at most a year ahead
+             */
+            endsOn: string;
+        };
+        /** TrialList */
+        TrialList: {
+            /**
+             * Trials
+             * @description The active trials, the one that ends first at the top
+             */
+            trials: components["schemas"]["Trial"][];
+        };
+        /** TrialNeed */
+        TrialNeed: {
+            /**
+             * What
+             * @description What the item was needed for, at most 461 characters, which the note on the item quotes after the date
+             */
+            what: string;
         };
         /**
          * UnsavedItem
@@ -1934,6 +2096,243 @@ export interface operations {
             };
             /** @description provider_timeout */
             504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_trials: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialList"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    finish_trial: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description The trial's ID */
+                trial_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialEnd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    move_trial_end: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description The trial's ID */
+                trial_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialExtension"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trial"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    record_trial_need: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description The trial's ID */
+                trial_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialNeed"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trial"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,4 +1,5 @@
-"""The notes of an item, or of the person: how a save checks their links and replaces their list."""
+"""The notes of an item, or of the person: how a save checks their links and replaces their
+list, and how the review adds one."""
 
 import uuid
 from collections.abc import Sequence
@@ -10,6 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.catalog.schemas import NoteInput
 from app.errors import FieldError
 from app.models import Item, Note
+
+
+class NotesFull(Exception):
+    """The list has its limit of notes."""
 
 
 def _owned_by(account_id: uuid.UUID, item_id: uuid.UUID | None) -> tuple[object, ...]:
@@ -101,3 +106,38 @@ async def replace_notes(
     await session.execute(delete(Note).where(*owned, Note.id.not_in(kept)))
     session.add_all(added)
     await session.flush()
+
+
+async def append_note(
+    session: AsyncSession,
+    account_id: uuid.UUID,
+    item_id: uuid.UUID | None,
+    note: NoteInput,
+    limit: int,
+    now: datetime,
+) -> Note:
+    """Add the note at the end of the item's notes, or of the person's for no item, and return
+    its row: the row of the note with its text and related item that is there already, which
+    stays as it is, or a new one. The caller checks the note's link and commits.
+
+    Raises NotesFull when the list has `limit` notes.
+    """
+    stored = await read_notes(session, account_id, item_id)
+    for row in stored:
+        if (row.text, row.related_item_id) == (note.text, note.related_item_id):
+            return row
+    if len(stored) >= limit:
+        raise NotesFull
+    row = Note(
+        id=uuid.uuid4(),
+        account_id=account_id,
+        item_id=item_id,
+        related_item_id=note.related_item_id,
+        position=len(stored),
+        text=note.text,
+        source=note.source,
+        created_at=now,
+    )
+    session.add(row)
+    await session.flush()
+    return row

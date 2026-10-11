@@ -97,6 +97,11 @@ class ItemInput(StrictApiModel):
     category: Category
 
 
+def thumbnail_data_url(thumbnail: bytes) -> str:
+    """The stored JPEG as the API returns it."""
+    return "data:image/jpeg;base64," + base64.b64encode(thumbnail).decode("ascii")
+
+
 class Item(ItemInput):
     """A saved item."""
 
@@ -112,9 +117,7 @@ class Item(ItemInput):
     @classmethod
     def thumbnail_as_data_url(cls, value: object) -> object:
         # The database holds the JPEG itself.
-        if isinstance(value, bytes):
-            return "data:image/jpeg;base64," + base64.b64encode(value).decode("ascii")
-        return value
+        return thumbnail_data_url(value) if isinstance(value, bytes) else value
 
 
 class ItemListResponse(ApiModel):

@@ -25,7 +25,7 @@ flowchart LR
 
 | Part | What it is | What it holds |
 |------|-----------|---------------|
-| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, the items in a dialog over the chat, the capture review, the groups of the excess review and the settings, and no list of the whole catalog. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog only in an in-memory query cache, the conversation only in the chat page's state. |
+| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the active trials of the excess review above it, the items in a dialog over the chat, the capture review, the groups of the excess review and the settings, and no list of the whole catalog. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog only in an in-memory query cache, the conversation only in the chat page's state. |
 | **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the assistant's agent, makes every model call and records what each call billed. It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no session, no conversation, no copy of the catalog. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model and the embeddings client. |
 | **Database** | Postgres with pgvector: the accounts, the items with their thumbnails, the item embeddings, the knowledge chunks and the usage records. Postgres 18 in Docker on the author's machine, Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). Every table has row-level security with no policy: the backend owns the tables and bypasses it, and Supabase's own API roles see no row ([ADR-0013](adr/0013-render-and-supabase.md)). | The source of truth |
 | **Photo store** | `PhotoStore`, one interface with two stores, chosen by `PHOTO_STORE`: files in `PHOTO_DIR` on the author's machine, a private Supabase Storage bucket in the cloud ([ADR-0013](adr/0013-render-and-supabase.md)). | One photo per item, the crop that the review confirmed, or a photo that replaced it. The originals are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
@@ -82,6 +82,7 @@ flowchart TB
         chunks["knowledge_chunks<br/>shared by all accounts"]
         usage["usage_records<br/>one per billed call"]
         analyses["review_analyses<br/>the latest groups of the excess review, per account"]
+        trials["trials<br/>the items the person lives without, for a while"]
     end
     subgraph photos["Photo store: PHOTO_DIR locally, a Supabase bucket in the cloud"]
         crop["one file or object per item, under the account's ID:<br/>the confirmed crop, originals are not kept"]
@@ -106,7 +107,7 @@ flowchart TB
     chunks ~~~ crop
 ```
 
-Seven tables hold the app's data. An eighth, `alembic_version`, is Alembic's own, and holds the migration that the database is at. All eight have row-level security with no policy.
+Eight tables hold the app's data. A ninth, `alembic_version`, is Alembic's own, and holds the migration that the database is at. All nine have row-level security with no policy.
 
 | Table | What it holds | Written by | Read by |
 |-------|---------------|------------|---------|
@@ -117,8 +118,9 @@ Seven tables hold the app's data. An eighth, `alembic_version`, is Alembic's own
 | `knowledge_chunks` | The knowledge base, shared by every account: one row per chunk of the library, with its text, its vector, its `tsvector` for the full-text side, and where it comes from: the document's path, its title, its section path and the chunker's version. The layout is the one that langchain-postgres's `PGVectorStore` reads and writes. | Only `python -m app.knowledge.ingest`, run by hand locally and by each cloud deploy. It adds the chunks that the table lacks, and deletes the ones that no document produces any more. | The assistant's `search_knowledge_base`, through the store's hybrid search |
 | `usage_records` | One row per request that the provider billed, failed ones included: its kind, `recognition`, `embedding`, `chat` or `review`, the model, the tokens, the cost in cents, and the error code of a failed request | Recognition, the duplicate check, the embedding after a save, the assistant, one row per model call and per embedding of its tools, the review's discovery, and the backfill and the seed. The ingest writes none, because the library belongs to no account. Only an account's deletion deletes them. | `GET /api/usage`, whose totals Settings shows |
 | `review_analyses` | One row per account: the groups that the excess review's discovery proposed last, as the API returns them, with the time of the run and the model | `POST /api/review/analysis`, which replaces the row. Only an account's deletion deletes it. | `GET /api/review/analysis`, which the review page shows |
+| `trials` | One row per trial: the item the person lives without, when it started, its last day, the substitutes in the person's words, and, once it has ended, the outcome, `keep` or `part`, and the end time. An item has at most one active trial, which a partial unique index enforces. | A review session, which starts one ([the proposal's step 6](excess-review-proposal.md#work-order)). `POST /api/review/trials/{id}/extend` moves the last day, `…/end` ends it, and `…/needed` writes a note on the item instead. An item's deletion takes its trials. | `GET /api/review/trials`, the active ones, which the home page shows, and the discovery, which treats their items as absent |
 
-`items`, `notes`, `item_embeddings`, `usage_records` and `review_analyses` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all five, and the backend then deletes its photos ([Account deletion](#account-deletion)).
+`items`, `notes`, `item_embeddings`, `usage_records`, `review_analyses` and `trials` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all six, and the backend then deletes its photos ([Account deletion](#account-deletion)).
 
 ```mermaid
 erDiagram
@@ -126,6 +128,8 @@ erDiagram
     accounts ||--o{ notes : owns
     accounts ||--o{ usage_records : "is billed for"
     accounts ||--o| review_analyses : "has the latest analysis of"
+    accounts ||--o{ trials : owns
+    items ||--o{ trials : "is lived without in"
     items ||--o{ notes : "is described by"
     items ||--o{ notes : "is linked by related_item_id"
     items ||--o| item_embeddings : "is embedded as"
@@ -201,6 +205,16 @@ erDiagram
         text model
         jsonb groups "the proposed groups, as the API returns them"
     }
+    trials {
+        uuid id PK
+        uuid account_id "FK to accounts, cascade"
+        uuid item_id "FK to items with the account, cascade"
+        timestamptz started_at
+        date ends_on "the last day"
+        text substitutes "in the person's words, or empty"
+        text outcome "keep or part, once ended"
+        timestamptz ended_at "set when ended"
+    }
 ```
 
 ### Code
@@ -249,7 +263,7 @@ flowchart TB
 | `knowledge/` | the knowledge base: chunking, the `PGVectorStore` over `knowledge_chunks`, the ingest command and the hybrid search |
 | `assistant/` | the LangChain agent: its four tools, its system prompt, the call limits, the grounding check and `POST /api/assistant/messages` |
 | `profile/` | the notes about the person, `GET` and `PUT /api/profile`, over the notes module of `catalog/` |
-| `review/` | the excess review, so far the catalog as its prompts read it, the discovery prompt and the session rules, the discovery call, which the synthetic reviews run too, and the analysis, `POST` and `GET /api/review/analysis`, the latest groups per account |
+| `review/` | the excess review, so far the catalog as its prompts read it, the discovery prompt and the session rules, the discovery call, which the synthetic reviews run too, the analysis, `POST` and `GET /api/review/analysis`, the latest groups per account, and the trials, `GET /api/review/trials` and the actions `needed`, `extend` and `end` on one |
 | `usage/` | one record per billed model call, and the totals of `GET /api/usage` |
 | `llm/` | what every OpenRouter call shares, the chat model, our own embeddings client and the LangSmith tracing |
 | `evals/` | the recognition eval, the search eval, the assistant checks and the synthetic reviews, with their committed results |
@@ -260,7 +274,7 @@ flowchart TB
 flowchart TB
     gate["AccountGate<br/>the start screen while no token is stored"]
     subgraph routes["Routes, React Router 7"]
-        home["/ — the assistant chat"]
+        home["/ — the trials, then the assistant chat"]
         item["/item/:id — the item dialog,<br/>a child route over the chat"]
         capture["/capture — photo, recognition, review"]
         settings["/settings"]
@@ -272,7 +286,7 @@ flowchart TB
         captureF["capture/<br/>CaptureButton, CapturePreview"]
         inventory["inventory/<br/>ItemDialog, ItemDetail, ItemEditDialog"]
         settingsF["settings/<br/>account, the notes about you,<br/>AI statistics"]
-        reviewF["review/<br/>ReviewAnalysis, ReviewGroupCard"]
+        reviewF["review/<br/>ReviewAnalysis, ReviewGroupCard,<br/>TrialCards, TrialCard"]
     end
     subgraph data["Data layer"]
         queries["item/itemQueries.ts<br/>TanStack Query hooks, in-memory cache"]
@@ -283,7 +297,7 @@ flowchart TB
     end
     gate --> routes
     gate --> account
-    home --> assistantF
+    home --> assistantF & reviewF
     item --> inventory
     capture --> captureF
     settings --> settingsF
@@ -304,7 +318,7 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `GET` | `/api/health` | the health check, with no header and no token |
 | `POST` | `/api/accounts` | creates an account and returns its token once. With `SIGNUP_PASSWORD` set, the body must carry that password. |
 | `GET` | `/api/accounts/me` | checks a token, and returns the account's creation time and item count |
-| `DELETE` | `/api/accounts/me` | deletes the account, its items, their embeddings, its usage records, its review analysis and its photos |
+| `DELETE` | `/api/accounts/me` | deletes the account, its items, their embeddings, its usage records, its review analysis, its trials and its photos |
 | `GET` | `/api/items` | the account's items, each with its thumbnail |
 | `GET`, `PUT`, `DELETE` | `/api/items/{id}` | one item: read, upsert with validation, delete with its photo |
 | `GET`, `PUT` | `/api/items/{id}/photo` | the item's photo: read it, or replace it and its thumbnail |
@@ -312,6 +326,8 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `POST` | `/api/items/duplicates` | which stored items the pending ones may be, by embedding similarity |
 | `POST` | `/api/assistant/messages` | one turn of the assistant over the conversation so far |
 | `POST`, `GET` | `/api/review/analysis` | the groups of the excess review: run the discovery over the catalog and keep its result, or read the latest one |
+| `GET` | `/api/review/trials` | the active trials, each with its item's name and thumbnail |
+| `POST` | `/api/review/trials/{id}/needed`, `…/extend`, `…/end` | the actions on a trial: note what the item was needed for, move its last day, or end it with keep or part |
 | `GET`, `PUT` | `/api/profile` | the notes about the person: read them, or replace the list, keeping the notes it repeats with their times and sources |
 | `GET` | `/api/usage` | what the account's model calls cost: the billed requests, their tokens and their cents, with the times of the first and the last |
 
@@ -453,7 +469,7 @@ sequenceDiagram
 ### Account deletion
 
 1. Settings asks for a confirmation that names the item count, then sends `DELETE /api/accounts/me`.
-2. The backend deletes the account's row. The foreign keys delete its items with their notes, their embedding entries, its usage records and its review analysis with it, and the transaction commits.
+2. The backend deletes the account's row. The foreign keys delete its items with their notes, their embedding entries, its usage records, its review analysis and its trials with it, and the transaction commits.
 3. After the commit, the backend deletes the account's photos, as it deletes an item's photo after the item's commit. The directory store removes the account's directory. The Supabase store lists the account's folder in the bucket and deletes what it finds, page by page. A failed deletion leaves orphaned photos and an error without the path, never an account whose token still works.
 4. The app clears the token and its cache, as signing out does, and shows the start screen. The next request with the old token gets 401, because every request looks the token's hash up: there is no grace period and no way back.
 
@@ -800,8 +816,11 @@ Each error appears in the chat, with a retry button. The page's own deadline, 10
 | The discovery takes more than 120 seconds | 504 `provider_timeout` | "The review took too long. Try again." |
 | OpenRouter fails, or no key is configured | 502 `provider_error`, 503 `not_configured` | "The review is unavailable right now. Try again later." |
 | The account has run no analysis | 404 `not_found` on `GET` | "No review yet." |
+| A trial's action names a trial that is not the account's or has ended | 404 `not_found` | "This trial has ended already.", and the card goes once the list is read again |
+| "Needed it" on an item with its 30 notes | 400 `invalid_request`, `too_many_notes` | "The item has its 30 notes already. Delete one to add this." |
+| An extension's day is not after today, by the UTC date, or more than a year ahead | 400 `invalid_request` | "Pick a day after today, at most a year ahead." The date input allows only such days by the local date, so this is the gap around midnight |
 
-The review page shows the error under its button, and the last analysis stays. The page's own deadline, 130 seconds, is longer than the backend's, so the backend's 504 arrives first. A call that the provider billed is recorded even when the request fails.
+The review page shows the error under its button, and the last analysis stays. A trial card shows the error of its action under its buttons, and the trials are read again after every action, so a trial that ended on another device goes. The page's own deadline, 130 seconds, is longer than the backend's, so the backend's 504 arrives first. A call that the provider billed is recorded even when the request fails.
 
 ### Commands
 

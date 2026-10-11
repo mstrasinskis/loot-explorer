@@ -151,9 +151,8 @@ def _check_not_blank(value: str) -> str:
     return value
 
 
-NoteText = Annotated[
-    str, StringConstraints(max_length=MAX_NOTE_LENGTH), Storable, AfterValidator(_check_not_blank)
-]
+NotBlank = AfterValidator(_check_not_blank)
+NoteText = Annotated[str, StringConstraints(max_length=MAX_NOTE_LENGTH), Storable, NotBlank]
 
 MAX_COLORS = 3
 

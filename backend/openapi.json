@@ -1163,6 +1163,132 @@
         "title": "ToolCall",
         "type": "object"
       },
+      "Trial": {
+        "description": "A trial that is running: the person lives without the item until a day, with the\nsubstitutes they named.",
+        "properties": {
+          "endsOn": {
+            "description": "The last day of the trial, YYYY-MM-DD",
+            "format": "date",
+            "title": "Endson",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "itemId": {
+            "format": "uuid",
+            "title": "Itemid",
+            "type": "string"
+          },
+          "itemName": {
+            "title": "Itemname",
+            "type": "string"
+          },
+          "itemThumbnail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item's thumbnail, a `data:image/jpeg;base64,\u2026` URL, or null",
+            "title": "Itemthumbnail"
+          },
+          "startedAt": {
+            "description": "Unix milliseconds",
+            "title": "Startedat",
+            "type": "integer"
+          },
+          "substitutes": {
+            "description": "What stands in for the item, in the person's words, or empty",
+            "title": "Substitutes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "itemId",
+          "itemName",
+          "itemThumbnail",
+          "startedAt",
+          "endsOn",
+          "substitutes"
+        ],
+        "title": "Trial",
+        "type": "object"
+      },
+      "TrialEnd": {
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "description": "The person's decision: keep the item, or part with it. The item stays in the catalog either way.",
+            "enum": [
+              "keep",
+              "part"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "TrialEnd",
+        "type": "object"
+      },
+      "TrialExtension": {
+        "additionalProperties": false,
+        "properties": {
+          "endsOn": {
+            "description": "The new last day, YYYY-MM-DD, after today and at most a year ahead",
+            "format": "date",
+            "title": "Endson",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endsOn"
+        ],
+        "title": "TrialExtension",
+        "type": "object"
+      },
+      "TrialList": {
+        "properties": {
+          "trials": {
+            "description": "The active trials, the one that ends first at the top",
+            "items": {
+              "$ref": "#/components/schemas/Trial"
+            },
+            "title": "Trials",
+            "type": "array"
+          }
+        },
+        "required": [
+          "trials"
+        ],
+        "title": "TrialList",
+        "type": "object"
+      },
+      "TrialNeed": {
+        "additionalProperties": false,
+        "properties": {
+          "what": {
+            "description": "What the item was needed for, at most 461 characters, which the note on the item quotes after the date",
+            "maxLength": 461,
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "what"
+        ],
+        "title": "TrialNeed",
+        "type": "object"
+      },
       "UnsavedItem": {
         "additionalProperties": false,
         "description": "The embedding template's fields of an item that is not saved yet, with the types and\nlimits of the item API.",
@@ -2726,7 +2852,7 @@
         "summary": "Read Latest Analysis"
       },
       "post": {
-        "description": "Run the discovery over the account's catalog, store the result as the account's analysis,\nin place of the last one, and return it.\n\nOne call to the chat model, with every item, its notes and the notes about the person. A\ncatalog of fewer than two items gets an empty analysis without a call. The call that the\nprovider billed counts in `GET /api/usage`, a failed one too. Without an OpenRouter key, the\nanswer is 503 `not_configured` before any work.",
+        "description": "Run the discovery over the account's catalog, store the result as the account's analysis,\nin place of the last one, and return it.\n\nOne call to the chat model, with every item, its notes, the notes about the person and the\nactive trials, whose items the discovery treats as absent. A catalog of fewer than two\nitems gets an empty analysis without a call. The call that the provider billed counts in\n`GET /api/usage`, a failed one too. Without an OpenRouter key, the answer is 503\n`not_configured` before any work.",
         "operationId": "run_analysis",
         "parameters": [
           {
@@ -2826,6 +2952,381 @@
           }
         ],
         "summary": "Run Analysis"
+      }
+    },
+    "/api/review/trials": {
+      "get": {
+        "description": "The active trials, the one that ends first at the top, each with its item's name and\nthumbnail. A trial starts in a review session.",
+        "operationId": "list_trials",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "List Trials"
+      }
+    },
+    "/api/review/trials/{trial_id}/end": {
+      "post": {
+        "description": "End the trial with the person's decision, `keep` or `part`. The item stays in the\ncatalog either way, and deleting it is the person's step; it can start a new trial later.\nA trial that is not the account's or has ended gets 404.",
+        "operationId": "finish_trial",
+        "parameters": [
+          {
+            "description": "The trial's ID",
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "description": "The trial's ID",
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialEnd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Finish Trial"
+      }
+    },
+    "/api/review/trials/{trial_id}/extend": {
+      "post": {
+        "description": "Move the trial's last day, to a day after today and at most a year ahead, otherwise 400\n`invalid_request`. A trial that is not the account's or has ended gets 404.",
+        "operationId": "move_trial_end",
+        "parameters": [
+          {
+            "description": "The trial's ID",
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "description": "The trial's ID",
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialExtension"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trial"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Move Trial End"
+      }
+    },
+    "/api/review/trials/{trial_id}/needed": {
+      "post": {
+        "description": "The item was needed: write what for as a note on the item, \"Needed during the trial on\n{date}: {what}\", with the source `user`, and keep the trial running. The item is embedded\nagain after the response, as after a save. A trial that is not the account's or has ended\ngets 404, and an item with its limit of notes 400 `invalid_request`.",
+        "operationId": "record_trial_need",
+        "parameters": [
+          {
+            "description": "The trial's ID",
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "description": "The trial's ID",
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialNeed"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trial"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Record Trial Need"
       }
     },
     "/api/usage": {

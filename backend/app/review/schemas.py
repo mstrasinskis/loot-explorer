@@ -1,10 +1,36 @@
-"""The API models of the review: what the discovery proposes, and the analysis that holds it."""
+"""The API models of the review: what the discovery proposes, the analysis that holds it, and
+the trials with their actions."""
 
+import re
 import uuid
+from datetime import date
+from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import BeforeValidator, Field, StringConstraints
+from pydantic_core import PydanticCustomError
 
-from app.schemas import ApiModel, Usage
+from app.catalog.fields import MAX_NOTE_LENGTH, NotBlank, Storable
+from app.schemas import ApiModel, StrictApiModel, Usage
+
+# The note that "needed" writes on the item, which the person's words complete
+NEED_NOTE_PREFIX = "Needed during the trial on {date}: "
+MAX_NEED_LENGTH = MAX_NOTE_LENGTH - len(NEED_NOTE_PREFIX.format(date=date(2026, 1, 1).isoformat()))
+NeedText = Annotated[str, StringConstraints(max_length=MAX_NEED_LENGTH), Storable, NotBlank]
+
+
+def _parse_iso_date(value: object) -> object:
+    """A date as `YYYY-MM-DD`, the form the frontend sends, and nothing else."""
+    if isinstance(value, str):
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+            raise PydanticCustomError("invalid_date", "A date in the form YYYY-MM-DD")
+        try:
+            return date.fromisoformat(value)
+        except ValueError:
+            raise PydanticCustomError("invalid_date", "A date in the form YYYY-MM-DD") from None
+    return value
+
+
+IsoDate = Annotated[date, BeforeValidator(_parse_iso_date)]
 
 
 class Purpose(ApiModel):
@@ -47,4 +73,45 @@ class ReviewAnalysisResult(ReviewAnalysis):
     usage: Usage | None = Field(
         description="Null when the provider reported no usage, or when the catalog was too small "
         "for a call"
+    )
+
+
+class Trial(ApiModel):
+    """A trial that is running: the person lives without the item until a day, with the
+    substitutes they named."""
+
+    id: uuid.UUID
+    item_id: uuid.UUID
+    item_name: str
+    item_thumbnail: str | None = Field(
+        description="The item's thumbnail, a `data:image/jpeg;base64,…` URL, or null"
+    )
+    started_at: int = Field(description="Unix milliseconds")
+    ends_on: date = Field(description="The last day of the trial, YYYY-MM-DD")
+    substitutes: str = Field(
+        description="What stands in for the item, in the person's words, or empty"
+    )
+
+
+class TrialList(ApiModel):
+    trials: list[Trial] = Field(description="The active trials, the one that ends first at the top")
+
+
+class TrialNeed(StrictApiModel):
+    what: NeedText = Field(
+        description=f"What the item was needed for, at most {MAX_NEED_LENGTH} characters, which "
+        "the note on the item quotes after the date"
+    )
+
+
+class TrialExtension(StrictApiModel):
+    ends_on: IsoDate = Field(
+        description="The new last day, YYYY-MM-DD, after today and at most a year ahead"
+    )
+
+
+class TrialEnd(StrictApiModel):
+    outcome: Literal["keep", "part"] = Field(
+        description="The person's decision: keep the item, or part with it. The item stays in the "
+        "catalog either way."
     )

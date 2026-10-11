@@ -1,7 +1,7 @@
 """The ORM models, one per table. migrations/env.py imports this module, so Alembic sees them all."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from pgvector.sqlalchemy import Vector
@@ -13,6 +13,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Text,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -166,6 +167,42 @@ class ReviewAnalysis(Base):
     model: Mapped[str]
     # The groups as app/review/schemas.py's ReviewGroup renders them to JSON
     groups: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+
+
+class Trial(Base):
+    """A trial of living without an item: the person sets the item aside until a day, with the
+    substitutes they named, and ends the trial with an outcome. The item stays either way.
+
+    The foreign key to `items` includes the account, so a trial never points into another
+    account, and an item's deletion takes its trials. An item has at most one active trial, one
+    without `ended_at`, which the partial unique index enforces.
+    """
+
+    __tablename__ = "trials"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_id", "item_id"], ["items.account_id", "items.id"], ondelete="CASCADE"
+        ),
+        Index(
+            "ix_trials_active_item",
+            "account_id",
+            "item_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
+    item_id: Mapped[uuid.UUID]
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # The last day of the trial
+    ends_on: Mapped[date]
+    # What stands in for the item, in the person's words, or empty
+    substitutes: Mapped[str]
+    # `keep` or `part` once the trial has ended, and when
+    outcome: Mapped[str | None]
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class UsageRecord(Base):
