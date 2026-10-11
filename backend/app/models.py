@@ -154,27 +154,27 @@ class KnowledgeChunk(Base):
     chunker_version: Mapped[str]
 
 
-class ReviewAnalysis(Base):
-    """An account's latest analysis of the excess review: the groups that the discovery
+class DeclutteringAnalysis(Base):
+    """An account's latest decluttering analysis: the groups that the discovery
     proposed, as the API returns them. One row per account, which each run replaces."""
 
-    __tablename__ = "review_analyses"
+    __tablename__ = "decluttering_analyses"
 
     account_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     model: Mapped[str]
-    # The groups as app/decluttering/schemas.py's ReviewGroup renders them to JSON
+    # The groups as app/decluttering/schemas.py's DeclutteringGroup renders them to JSON
     groups: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
 
 
-class ReviewSession(Base):
-    """A review session of the excess review: the snapshot of the group it reviews, and its
+class DeclutteringSession(Base):
+    """A decluttering session: the snapshot of the group it discusses, and its
     turns, the person's text and the agent's turn, as the API returns them. One row per session.
     The notes and the trials that the agent writes go to their own tables."""
 
-    __tablename__ = "review_sessions"
+    __tablename__ = "decluttering_sessions"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     account_id: Mapped[uuid.UUID] = mapped_column(
@@ -185,9 +185,9 @@ class ReviewSession(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # `open` or `closed`
     status: Mapped[str]
-    # The group as app/decluttering/schemas.py's ReviewGroup renders it to JSON
+    # The group as app/decluttering/schemas.py's DeclutteringGroup renders it to JSON
     group: Mapped[dict[str, Any]] = mapped_column(JSONB)
-    # The turns as ReviewMessage renders them to JSON, in their order
+    # The turns as DeclutteringMessage renders them to JSON, in their order
     messages: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
 
 
@@ -197,7 +197,7 @@ class Trial(Base):
 
     The foreign key to `items` includes the account, so a trial never points into another
     account, and an item's deletion takes its trials. An item has at most one active trial, one
-    without `ended_at`, which the partial unique index enforces. A trial that a review session
+    without `ended_at`, which the partial unique index enforces. A trial that a decluttering session
     started names the session, until the session is deleted.
     """
 
@@ -219,7 +219,7 @@ class Trial(Base):
     account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
     item_id: Mapped[uuid.UUID]
     session_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("review_sessions.id", ondelete="SET NULL")
+        ForeignKey("decluttering_sessions.id", ondelete="SET NULL")
     )
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # The last day of the trial

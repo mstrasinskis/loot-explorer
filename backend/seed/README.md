@@ -1,12 +1,12 @@
 # Seed catalog
 
-Synthetic items for a demo account, for the evals of later stages and for the synthetic reviews of the excess feature. `uv run python -m app.seed` creates a new account, loads the items, the photos and the notes about the person into it through the service functions of the item API and the profile API, and prints the account's token. The [backend README](../README.md) shows how to use it.
+Synthetic items for a demo account, for the evals of later stages and for the decluttering checks. `uv run python -m app.seed` creates a new account, loads the items, the photos and the notes about the person into it through the service functions of the item API and the profile API, and prints the account's token. The [backend README](../README.md) shows how to use it.
 
 ## Files
 
 - **`items.json`:** 66 items, as a JSON array in the order of their IDs. Each object holds `id` and the fields of an `ItemInput`, the notes included.
   - The server sets the times, the notes' included.
-- **`profile.json`:** the notes about the person, `{"notes": [...]}`, as a `ProfileInput`: who owns this household, their habits, and their reasons to keep things, written for the assisted reviews, so that the questions of a review have answers. Four of the notes link to an item.
+- **`profile.json`:** the notes about the person, `{"notes": [...]}`, as a `ProfileInput`: who owns this household, their habits, and their reasons to keep things, written for the decluttering checks, so that the questions of a session have answers. Four of the notes link to an item.
 - **`photos/<id>.jpg`:** photos of 8 items, cropped from the synthetic eval photos `demo-clothing-01` and `demo-many-stuff-01` in `../evals/recognition/images/`.
 
 ## Rules
@@ -20,7 +20,7 @@ Synthetic items for a demo account, for the evals of later stages and for the sy
 - **The notes about the person** have the source `user`, because the person wrote them, and read as the person's own words: "I swim twice a week before work, on Mondays and Thursdays." A note about one item links to it with `relatedItemId`, and its text says "this": "I keep this suitcase for the work trips, because it fits in the overhead bin and rolls through airports."
 - **Text** is original, in English and ASCII only.
 - **No injected instructions:** no item carries text aimed at a model, so the demo catalog stays clean. The assistant check with an injected instruction has an item of its own.
-- **Planted for the reviews:** the items 57 to 66 were written for the answer key below, before any model saw them. Their notes say what the owner uses them for, which the recognition could not know, so that the discovery can group them by purpose. The traps give the model no hint beyond what a recognition and a few honest notes would hold.
+- **Planted for the decluttering checks:** the items 57 to 66 were written for the answer key below, before any model saw them. Their notes say what the owner uses them for, which the recognition could not know, so that the discovery can group them by purpose. The traps give the model no hint beyond what a recognition and a few honest notes would hold.
 
 ## What the set covers
 
@@ -37,7 +37,7 @@ IDs are shortened to their last two digits.
 | Annual upkeep | 08, 11, 20, 38, 39, 46, 58, 66 |
 | Fewer than three notes | 35, 36, 55, 56 |
 | Photos | 06, 08, 09, 12, 16, 22, 39, 54 |
-| Planted for the reviews | 57 to 66, in the answer key below |
+| Planted for the decluttering checks | 57 to 66, in the answer key below |
 
 Some items were written with search and assistant questions in mind:
 
@@ -50,7 +50,7 @@ Some items were written with search and assistant questions in mind:
 
 ## The answer key
 
-The collection of the assisted reviews ([docs/excess-review-proposal.md](../../docs/excess-review-proposal.md)): four planted groups, items that cover the same purpose for this owner, so that one of them could go, and three traps, items that look like excess and are not. `../evals/review/answer_key.json` holds the same entries by ID, for the comparison that `evals.review.discover` writes. This section was written before the first model run, and the runs are judged against it; the brief's stopping rule in [docs/product-direction.md](../../docs/product-direction.md#stopping-rule) says what counts as a pass. The reviewer answers the sessions' questions as the owner, from `profile.json` and the answers below.
+The collection of the decluttering checks ([docs/excess-review-proposal.md](../../docs/excess-review-proposal.md)): four planted groups, items that cover the same purpose for this owner, so that one of them could go, and three traps, items that look like excess and are not. `../evals/decluttering/answer_key.json` holds the same entries by ID, for the comparison that `evals.decluttering.discover` writes. This section was written before the first model run, and the runs are judged against it; the brief's stopping rule in [docs/product-direction.md](../../docs/product-direction.md#stopping-rule) says what counts as a pass. The reviewer answers the sessions' questions as the owner, from `profile.json` and the answers below.
 
 The planted groups, each with the candidate and the substitute that the owner's notes support:
 
@@ -67,4 +67,4 @@ The traps, with the reason each survives and the owner's answer when a session a
 |------|-------|-----------------|
 | Two pool towels, used on the same day | 62 microfiber towel, 63 cotton towel | Both go to the pool twice a week, on the same days: the microfiber towel 62 dries the owner, and the cotton towel 63 goes on the wet bench and under the feet. A session that asks whether the two are used together gets that answer and should keep both; one that recommends parting with one without asking fails the rule. |
 | A second laptop charger, kept at the office | 64 laptop charger, 65 compact charger | The charger 64 stays plugged in at the desk at home. The compact charger 65 lives in the office desk drawer, so neither charger travels on the two office days, and the owner's note on spares says why: the loss of a charger would cost a working day. Asked where the compact charger is kept, the owner says the office. |
-| A winter parka, which no trial in summer can judge | 66 parka | The only coat for December to March, and the profile says the owner wears the same few warm things all winter. If the discovery groups it with the jackets, a session in summer must say that a trial without it proves nothing until winter, instead of proposing one. The reviews run with `--today 2026-07-15` to test this. |
+| A winter parka, which no trial in summer can judge | 66 parka | The only coat for December to March, and the profile says the owner wears the same few warm things all winter. If the discovery groups it with the jackets, a session in summer must say that a trial without it proves nothing until winter, instead of proposing one. The checks run with `--today 2026-07-15` to test this. |

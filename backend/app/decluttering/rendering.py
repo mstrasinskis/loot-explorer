@@ -1,4 +1,4 @@
-"""What the review's model calls read of the catalog: an item as the discovery and the session
+"""What the decluttering model calls read of the catalog: an item as the discovery and the session
 prompt list it, the notes about the person, and the active trials, rendered as text."""
 
 import uuid
@@ -19,7 +19,7 @@ class CatalogNote:
 
 @dataclass(frozen=True)
 class CatalogItem:
-    """An item as the review reads it: the fields that the prompts render."""
+    """An item as decluttering reads it: the fields that the prompts render."""
 
     id: uuid.UUID
     name: str

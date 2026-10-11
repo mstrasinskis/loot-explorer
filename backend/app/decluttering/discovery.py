@@ -16,13 +16,13 @@ from pydantic import BaseModel, ValidationError
 from app.catalog.fields import MAX_NOTE_LENGTH, MAX_SHORT_TEXT_LENGTH
 from app.config import Settings
 from app.decluttering.prompts import (
+    DECLUTTERING_REASONING_EFFORT,
     DISCOVERY_OUTPUT_SCHEMA,
     DISCOVERY_PROMPT,
-    REVIEW_REASONING_EFFORT,
     build_discovery_input,
 )
 from app.decluttering.rendering import ActiveTrial, CatalogItem, CatalogNote
-from app.decluttering.schemas import Purpose, ReviewGroup
+from app.decluttering.schemas import DeclutteringGroup, Purpose
 from app.errors import ApiError
 from app.llm.openrouter import completion_text, json_text, post, read_usage
 from app.schemas import Usage
@@ -42,7 +42,7 @@ _WHITESPACE = re.compile(r"\s+")
 class Discovery:
     """The groups of one run, and what the call billed."""
 
-    groups: list[ReviewGroup]
+    groups: list[DeclutteringGroup]
     usage: Usage | None
     # The groups of the answer that the mapping dropped, for the request log
     dropped_groups: int
@@ -72,7 +72,9 @@ def _clean(text: str, limit: int) -> str:
     return _WHITESPACE.sub(" ", text).strip()[:limit]
 
 
-def parse_groups(output: object, items: Sequence[CatalogItem]) -> tuple[list[ReviewGroup], int]:
+def parse_groups(
+    output: object, items: Sequence[CatalogItem]
+) -> tuple[list[DeclutteringGroup], int]:
     """The groups of the model's answer, mapped to the catalog: each number becomes the ID of
     the item at that position, an unknown or repeated number is dropped, and so is a group that
     is left with fewer than two items, or that has no title or no why. The texts are cleaned and
@@ -87,7 +89,7 @@ def parse_groups(output: object, items: Sequence[CatalogItem]) -> tuple[list[Rev
         problem = error.errors()[0]
         location = ".".join(str(part) for part in problem["loc"]) or "the answer"
         raise ValueError(f"{location}: {problem['msg']}") from None
-    groups: list[ReviewGroup] = []
+    groups: list[DeclutteringGroup] = []
     dropped = 0
     for group in raw.groups:
         item_ids: list[uuid.UUID] = []
@@ -104,7 +106,7 @@ def parse_groups(output: object, items: Sequence[CatalogItem]) -> tuple[list[Rev
             for purpose in group.purposes
             if purpose.text.strip()
         ][:MAX_PURPOSES]
-        groups.append(ReviewGroup(title=title, purposes=purposes, why=why, item_ids=item_ids))
+        groups.append(DeclutteringGroup(title=title, purposes=purposes, why=why, item_ids=item_ids))
     dropped += max(0, len(groups) - MAX_GROUPS)
     return groups[:MAX_GROUPS], dropped
 
@@ -141,7 +143,7 @@ async def discover(
     log: dict[str, object],
     *,
     model: str | None = None,
-    reasoning_effort: str = REVIEW_REASONING_EFFORT,
+    reasoning_effort: str = DECLUTTERING_REASONING_EFFORT,
 ) -> Discovery:
     """Send the catalog to the chat model, `model` or CHAT_MODEL, with the output schema enforced
     as the recognition enforces its own, and return the groups. Raises ApiError, with the usage

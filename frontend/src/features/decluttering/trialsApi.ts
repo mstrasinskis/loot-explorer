@@ -14,20 +14,20 @@ export type TrialOutcome = TrialEnd['outcome'];
  * date prefix of the note that the action writes. */
 export const MAX_NEED_LENGTH = 461;
 
-const TRIALS_QUERY_KEY = ['review', 'trials'] as const;
+const TRIALS_QUERY_KEY = ['decluttering', 'trials'] as const;
 
-/** Read the trials again, after a review session started one. */
+/** Read the trials again, after a decluttering session started one. */
 export const invalidateTrials = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ queryKey: TRIALS_QUERY_KEY });
 
 const getTrials = async (): Promise<Trial[]> =>
-  (await apiRequest<TrialList>('/api/review/trials')).trials;
+  (await apiRequest<TrialList>('/api/decluttering/trials')).trials;
 
 /** The active trials, the one that ends first at the top. */
 export const useTrials = () => useQuery({ queryKey: TRIALS_QUERY_KEY, queryFn: getTrials });
 
 const trialPath = (trialId: string, action: 'needed' | 'extend' | 'end') =>
-  `/api/review/trials/${trialId}/${action}`;
+  `/api/decluttering/trials/${trialId}/${action}`;
 
 const replaceTrial = (queryClient: QueryClient, trial: Trial) =>
   queryClient.setQueryData<Trial[]>(TRIALS_QUERY_KEY, (trials) =>

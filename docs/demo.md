@@ -1,6 +1,6 @@
 # Demo script
 
-How a reviewer runs Loot Explorer from a fresh clone and walks through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that the Stage 6 review walked through on 2026-09-27, with the excess review of Stage 8 added on 2026-10-11, whose figures are estimates until the author's run. Paths are relative to the repository root.
+How a reviewer runs Loot Explorer from a fresh clone and walks through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that the Stage 6 review walked through on 2026-09-27, with decluttering, Stage 8, added on 2026-10-11, whose figures are estimates until the author's run. Paths are relative to the repository root.
 
 **You need:** macOS or Linux with [Node.js](https://nodejs.org/) 20.19 or newer, [uv](https://docs.astral.sh/uv/), Docker, and an [OpenRouter](https://openrouter.ai/) key with a little credit. The whole demonstration spends about six cents; the table at the end says what each step costs.
 
@@ -43,7 +43,7 @@ About ten minutes, most of it downloads. [backend/README.md](../backend/README.m
 
    `http://127.0.0.1:8000/api/health` answers `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API.
 
-5. **The seed catalog.** In a second terminal, in `backend/`, this creates an account with 66 synthetic items, 8 of them with photos and the last 10 planted for the excess review, and the notes about their owner, embeds the items for search, and keeps the account's token in a shell variable:
+5. **The seed catalog.** In a second terminal, in `backend/`, this creates an account with 66 synthetic items, 8 of them with photos and the last 10 planted for decluttering, and the notes about their owner, embeds the items for search, and keeps the account's token in a shell variable:
 
    ```bash
    LOOT_TOKEN=$(uv run python -m app.seed)
@@ -80,12 +80,12 @@ About ten minutes. Each step names what to expect.
 
 4. **An item.** Open one of the blue things from its card: its photo, its fields, and the cost per use once it has a price, an age and a usage frequency. The item opens over the chat, and the arrows at its top, **1 of N**, page through the answer's items. **Edit** changes any field, and **Delete** asks once and removes the item with its photo. Close the item: the conversation is as you left it.
 
-5. **Settings.** The gear at the top right. The account's token, hidden, with a copy button, the item count, under **About you** the notes about the person, which the review of the belongings reads, a text each with **Add note** and **Save**, the currency of the displayed prices, and under **AI** the statistics of every billed call of this account, recognition, embeddings, chat and the review: the total and average tokens and cost. **Sign out** and **Delete catalog** close the Account section. Deletion asks once, naming the item count, and then the account is gone with its items, photos and statistics, and the start screen comes back. Keep it for the end: the token is dead from then on.
+5. **Settings.** The gear at the top right. The account's token, hidden, with a copy button, the item count, under **About you** the notes about the person, which decluttering reads, a text each with **Add note** and **Save**, the currency of the displayed prices, and under **AI** the statistics of every billed call of this account, recognition, embeddings, chat and decluttering: the total and average tokens and cost. **Sign out** and **Delete catalog** close the Account section. Deletion asks once, naming the item count, and then the account is gone with its items, photos and statistics, and the start screen comes back. Keep it for the end: the token is dead from then on.
 
-6. **The excess review.** The scale icon at the top right opens the review page. **Find excess** sends the whole catalog to the chat model in one call, and the page then lists the proposed groups, each with its title, its purposes as badges, a stated one filled and an inferred one outlined, its why, and its items as cards. The groups should include the planted ones of [backend/seed/README.md](../backend/seed/README.md#the-answer-key): three bags for the same weekend trips, two jackets for cool days, two kettles, two pairs of headphones; the three traps, two pool towels, a second laptop charger and a winter parka, should not be proposed as excess, or should survive the session's question.
-   - **Review** on the bags opens a session. The agent's first turn should rank the duffel and the backpack as the candidates, keep the suitcase for the work trips by plane, say what living without each would cost and ask one question, behind the line "Thinking… this can take up to two minutes". Answer as the owner, from `backend/seed/profile.json` and the answer key: that you never carry two bags, for example. The agent saves what you stated as a note, which the thread shows under its turn, and the item's dialog lists with the source `review`.
+6. **Decluttering.** The scale icon at the top right opens the decluttering page. **Find excess** sends the whole catalog to the chat model in one call, and the page then lists the proposed groups, each with its title, its purposes as badges, a stated one filled and an inferred one outlined, its why, and its items as cards. The groups should include the planted ones of [backend/seed/README.md](../backend/seed/README.md#the-answer-key): three bags for the same weekend trips, two jackets for cool days, two kettles, two pairs of headphones; the three traps, two pool towels, a second laptop charger and a winter parka, should not be proposed as excess, or should survive the session's question.
+   - **Discuss** on the bags opens a session. The agent's first turn should rank the duffel and the backpack as the candidates, keep the suitcase for the work trips by plane, say what living without each would cost and ask one question, behind the line "Thinking… this can take up to two minutes". Answer as the owner, from `backend/seed/profile.json` and the answer key: that you never carry two bags, for example. The agent saves what you stated as a note, which the thread shows under its turn, and the item's dialog lists with the source `decluttering`.
    - **Try 30 days** on the top candidate sends "Try living without … for 30 days." The agent starts the trial, the thread says so, and the home page shows the card above the chat: "Living without … until …", with the substitutes. **Needed it** writes what happened as a note on the item, and the trial goes on; **Finish** ends it with keep or part, or **Extend…** moves its last day. The item stays in the catalog either way.
-   - **Close review** closes the session, and the review page lists it under **Reviews**, the open ones first. **Look again** runs the discovery anew: an item in a trial belongs to no group.
+   - **Close session** closes the session, and the decluttering page lists it under **Sessions**, the open ones first. **Look again** runs the discovery anew: an item in a trial belongs to no group.
 
 7. **Failures, if you like.** Each one keeps the app usable:
    - On the start screen, a made-up token: "The server doesn't know this token."
@@ -96,7 +96,7 @@ About ten minutes. Each step names what to expect.
 
 ## What spends credits
 
-Every model call goes through the backend, with the key in `backend/.env`, and each billed call is recorded for the account, so Settings shows the total. The costs of the journey of 2026-09-27, and the estimates of the review's steps, which no run has measured yet:
+Every model call goes through the backend, with the key in `backend/.env`, and each billed call is recorded for the account, so Settings shows the total. The costs of the journey of 2026-09-27, and the estimates of the decluttering steps, which no run has measured yet:
 
 | Step | Calls | Cost |
 |------|-------|-----:|
@@ -106,8 +106,8 @@ Every model call goes through the backend, with the key in `backend/.env`, and e
 | The duplicate check of the recognized items | 1 embedding request | under $0.001 |
 | Saving the recognized items | 1 embedding request per item | under $0.001 |
 | A question to the assistant | 2 to 3 model calls and an embedding per search | under $0.001 |
-| The discovery of the excess review | 1 model call over the whole catalog | about a cent, an estimate |
-| A turn of a review session | 1 to 2 model calls, and an embedding per note saved | under a cent, an estimate |
+| The decluttering discovery | 1 model call over the whole catalog | about a cent, an estimate |
+| A turn of a decluttering session | 1 to 2 model calls, and an embedding per note saved | under a cent, an estimate |
 
 ## Where to look next
 

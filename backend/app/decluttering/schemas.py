@@ -1,4 +1,4 @@
-"""The API models of the review: what the discovery proposes, the analysis that holds it, the
+"""The API models of decluttering: what the discovery proposes, the analysis that holds it, the
 sessions with their turns, and the trials with their actions."""
 
 import re
@@ -58,9 +58,9 @@ class Purpose(ApiModel):
     )
 
 
-class ReviewGroup(ApiModel):
+class DeclutteringGroup(ApiModel):
     """A hypothesis of the discovery: items that serve the same purpose, so that one of them may
-    be excess. The review of the group decides that with the person."""
+    be excess. The session on the group decides that with the person."""
 
     title: str = Field(description="A few words")
     purposes: list[Purpose]
@@ -72,18 +72,18 @@ class ReviewGroup(ApiModel):
     )
 
 
-class ReviewAnalysis(ApiModel):
+class DeclutteringAnalysis(ApiModel):
     """The account's latest analysis: when the discovery ran, on which model, and its groups."""
 
     created_at: int = Field(description="Unix milliseconds")
     model: str = Field(description="The chat model that proposed the groups")
-    groups: list[ReviewGroup] = Field(
+    groups: list[DeclutteringGroup] = Field(
         description="The most likely excess first, at most ten. Empty when the model found none, "
         "or when the catalog had fewer than two items"
     )
 
 
-class ReviewAnalysisResult(ReviewAnalysis):
+class DeclutteringAnalysisResult(DeclutteringAnalysis):
     """The analysis that a run returns, with what the run billed."""
 
     usage: Usage | None = Field(
@@ -110,7 +110,7 @@ class Candidate(ApiModel):
 
 
 class SavedNote(ApiModel):
-    """A note that the agent saved during the turn, with the source `review`."""
+    """A note that the agent saved during the turn, with the source `decluttering`."""
 
     text: str
     item_id: uuid.UUID | None = Field(
@@ -128,7 +128,7 @@ class StartedTrial(ApiModel):
     substitutes: str = Field(description="The names of the substitutes, or empty")
 
 
-class ReviewTurn(ApiModel):
+class DeclutteringTurn(ApiModel):
     """One turn of the agent: its reply with the candidates in order, its question, and what its
     tools wrote."""
 
@@ -144,7 +144,7 @@ class ReviewTurn(ApiModel):
     trials: list[StartedTrial] = Field(description="The trials the agent started, in call order")
 
 
-class ReviewTurnResult(ReviewTurn):
+class DeclutteringTurnResult(DeclutteringTurn):
     """The turn that a message gets, with what the request billed."""
 
     usage: Usage | None = Field(
@@ -153,32 +153,32 @@ class ReviewTurnResult(ReviewTurn):
     )
 
 
-class ReviewMessage(ApiModel):
+class DeclutteringMessage(ApiModel):
     """One exchange of a session: what the person said, and the agent's turn on it."""
 
     text: str = Field(description="The person's message. The first one opens the session.")
-    turn: ReviewTurn
+    turn: DeclutteringTurn
 
 
-class ReviewSessionSummary(ApiModel):
+class DeclutteringSessionSummary(ApiModel):
     """A session as the list shows it."""
 
     id: uuid.UUID
     status: Literal["open", "closed"]
     created_at: int = Field(description="Unix milliseconds")
     updated_at: int = Field(description="Unix milliseconds, of the last turn or the close")
-    group: ReviewGroup = Field(
-        description="The reviewed group, as the analysis proposed it when the session started"
+    group: DeclutteringGroup = Field(
+        description="The session's group, as the analysis proposed it when the session started"
     )
 
 
-class ReviewSession(ReviewSessionSummary):
+class DeclutteringSession(DeclutteringSessionSummary):
     """A session with its turns, the opening turn first."""
 
-    messages: list[ReviewMessage]
+    messages: list[DeclutteringMessage]
 
 
-class ReviewSessionResult(ReviewSession):
+class DeclutteringSessionResult(DeclutteringSession):
     """The session that a start returns, with what the opening turn billed."""
 
     usage: Usage | None = Field(
@@ -187,19 +187,19 @@ class ReviewSessionResult(ReviewSession):
     )
 
 
-class ReviewSessionList(ApiModel):
-    sessions: list[ReviewSessionSummary] = Field(
+class DeclutteringSessionList(ApiModel):
+    sessions: list[DeclutteringSessionSummary] = Field(
         description="The open sessions first, the last updated at the top of each part"
     )
 
 
-class ReviewSessionStart(StrictApiModel):
+class DeclutteringSessionStart(StrictApiModel):
     group_index: int = Field(
         ge=0, description="The index of the group in the latest analysis's `groups`, from 0"
     )
 
 
-class ReviewMessageInput(StrictApiModel):
+class DeclutteringMessageInput(StrictApiModel):
     text: MessageText = Field(
         description=f"What the person says, at most {MAX_MESSAGE_LENGTH} characters"
     )

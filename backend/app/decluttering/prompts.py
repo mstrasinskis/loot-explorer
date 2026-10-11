@@ -1,6 +1,6 @@
-"""The prompts of the review: the discovery's, with the schema of its answer, and the session's,
+"""The prompts of decluttering: the discovery's, with the schema of its answer, and the session's,
 built around one group (docs/excess-review-proposal.md), whose tools app/decluttering/tools.py
-describes. A change to either is its own commit, and the synthetic reviews in evals/decluttering/ are
+describes. A change to either is its own commit, and the decluttering checks in evals/decluttering/ are
 how it is judged."""
 
 from collections.abc import Sequence
@@ -16,12 +16,12 @@ from app.decluttering.rendering import (
     render_person,
     render_trials,
 )
-from app.decluttering.schemas import ReviewGroup
+from app.decluttering.schemas import DeclutteringGroup
 
-# The reasoning effort of the review's model calls, the discovery's and the sessions'. Above the
+# The reasoning effort of the decluttering model calls, the discovery's and the sessions'. Above the
 # assistant's `none`: the discovery weighs a whole catalog at once, and a session turn ranks
 # losses, and both read better for a little thought. A switch of CHAT_MODEL changes this too.
-REVIEW_REASONING_EFFORT = "low"
+DECLUTTERING_REASONING_EFFORT = "low"
 
 DISCOVERY_PROMPT = """\
 You analyze the catalog of a person's belongings for excess: things that cover the same purpose as other things the person owns, so that one of them could go without a loss that matters to the person. The catalog lists every item with its number, its name, its category, its colors, its container, how often it is used, and its notes, which say what the item is and what it is for. Then come the notes about the person, and the items that are in a trial.
@@ -126,7 +126,7 @@ You lead the review of one group of a person's belongings: items that may cover 
 
 
 def build_session_prompt(
-    group: ReviewGroup,
+    group: DeclutteringGroup,
     items: Sequence[CatalogItem],
     profile_notes: Sequence[CatalogNote],
     trials: Sequence[ActiveTrial],

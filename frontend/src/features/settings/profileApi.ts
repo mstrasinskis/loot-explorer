@@ -8,7 +8,7 @@ type ProfileInput = components['schemas']['ProfileInput'];
 
 const PROFILE_QUERY_KEY = ['profile'] as const;
 
-/** Read the profile again, after a write outside the settings, such as a review session's note. */
+/** Read the profile again, after a write outside the settings, such as a decluttering session's note. */
 export const invalidateProfile = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ queryKey: PROFILE_QUERY_KEY });
 

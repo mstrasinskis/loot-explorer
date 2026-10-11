@@ -6,19 +6,19 @@ import { Textarea } from '../../components/ui/textarea';
 import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
 import ItemAvatar from '../inventory/ItemAvatar';
-import ReviewTurnCard from './DeclutteringTurnCard';
+import DeclutteringTurnCard from './DeclutteringTurnCard';
 import { MAX_MESSAGE_LENGTH, useCloseSession, useSendMessage, useSession } from './sessionsApi';
 
-type ReviewSessionProps = {
+type DeclutteringSessionProps = {
   sessionId: string;
 };
 
 /**
- * A review session: the group at the top, the thread of the person's messages and the agent's
+ * A decluttering session: the group at the top, the thread of the person's messages and the agent's
  * turns, and the composer, until the session is closed. The opening message is the app's, so the
  * thread starts with the agent's first turn.
  */
-const ReviewSession: React.FC<ReviewSessionProps> = ({ sessionId }) => {
+const DeclutteringSession: React.FC<DeclutteringSessionProps> = ({ sessionId }) => {
   const session = useSession(sessionId);
   const send = useSendMessage(sessionId);
   const close = useCloseSession();
@@ -38,7 +38,7 @@ const ReviewSession: React.FC<ReviewSessionProps> = ({ sessionId }) => {
 
   if (session.isPending) {
     return (
-      <p data-test-id="review-session-loading" className="theme-subtle-text text-sm">
+      <p data-test-id="decluttering-session-loading" className="theme-subtle-text text-sm">
         Loading…
       </p>
     );
@@ -47,9 +47,9 @@ const ReviewSession: React.FC<ReviewSessionProps> = ({ sessionId }) => {
     return (
       <LoadError
         error={session.error}
-        message="The review could not be loaded."
+        message="The session could not be loaded."
         onRetry={() => session.refetch()}
-        testId="review-session-error"
+        testId="decluttering-session-error"
       />
     );
   }
@@ -81,7 +81,7 @@ const ReviewSession: React.FC<ReviewSessionProps> = ({ sessionId }) => {
         <h1 className="theme-heading text-2xl font-bold">{group.title}</h1>
         <p className="theme-subtle-text mt-1 text-sm">{group.why}</p>
         {groupItems.length > 0 && (
-          <ul data-test-id="review-session-items" className="mt-3 flex flex-wrap gap-2">
+          <ul data-test-id="decluttering-session-items" className="mt-3 flex flex-wrap gap-2">
             {groupItems.map((item) => (
               <li
                 key={item.id}
@@ -100,13 +100,13 @@ const ReviewSession: React.FC<ReviewSessionProps> = ({ sessionId }) => {
           <li key={index} className="flex flex-col gap-3">
             {index > 0 && (
               <div
-                data-test-id="review-session-message-user"
+                data-test-id="decluttering-session-message-user"
                 className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl bg-primary px-4 py-2 text-primary-foreground"
               >
                 {message.text}
               </div>
             )}
-            <ReviewTurnCard
+            <DeclutteringTurnCard
               turn={message.turn}
               itemsById={itemsById}
               onSend={open && index === messages.length - 1 ? sendText : undefined}
@@ -117,14 +117,14 @@ const ReviewSession: React.FC<ReviewSessionProps> = ({ sessionId }) => {
         {(send.isPending || send.isError) && send.variables !== undefined && (
           <li className="flex flex-col gap-3">
             <div
-              data-test-id="review-session-message-user"
+              data-test-id="decluttering-session-message-user"
               className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl bg-primary px-4 py-2 text-primary-foreground"
             >
               {send.variables}
             </div>
             {send.isPending ? (
               <p
-                data-test-id="review-session-progress"
+                data-test-id="decluttering-session-progress"
                 role="status"
                 className="theme-subtle-text animate-pulse text-sm"
               >
@@ -135,7 +135,7 @@ const ReviewSession: React.FC<ReviewSessionProps> = ({ sessionId }) => {
                 error={send.error}
                 message={send.error.message}
                 onRetry={() => send.mutate(send.variables)}
-                testId="review-session-send-error"
+                testId="decluttering-session-send-error"
               />
             )}
           </li>
@@ -146,7 +146,7 @@ const ReviewSession: React.FC<ReviewSessionProps> = ({ sessionId }) => {
         <>
           <form onSubmit={handleSubmit} className="flex items-end gap-2">
             <Textarea
-              data-test-id="review-session-input"
+              data-test-id="decluttering-session-input"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={handleKeyDown}
@@ -158,7 +158,7 @@ const ReviewSession: React.FC<ReviewSessionProps> = ({ sessionId }) => {
             />
             <Button
               type="submit"
-              data-test-id="review-session-send"
+              data-test-id="decluttering-session-send"
               disabled={send.isPending || draft.trim() === ''}
             >
               Send
@@ -171,28 +171,28 @@ const ReviewSession: React.FC<ReviewSessionProps> = ({ sessionId }) => {
               size="sm"
               disabled={close.isPending || send.isPending}
               onClick={() => close.mutate(sessionId)}
-              data-test-id="review-session-close"
+              data-test-id="decluttering-session-close"
             >
-              {close.isPending ? 'Closing…' : 'Close review'}
+              {close.isPending ? 'Closing…' : 'Close session'}
             </Button>
             {close.error !== null && (
               <p
                 role="alert"
-                data-test-id="review-session-close-error"
+                data-test-id="decluttering-session-close-error"
                 className="text-sm text-destructive"
               >
-                The review could not be closed. Try again.
+                The session could not be closed. Try again.
               </p>
             )}
           </div>
         </>
       ) : (
-        <p data-test-id="review-session-closed" className="theme-subtle-text text-sm">
-          This review is closed.
+        <p data-test-id="decluttering-session-closed" className="theme-subtle-text text-sm">
+          This session is closed.
         </p>
       )}
     </>
   );
 };
 
-export default ReviewSession;
+export default DeclutteringSession;

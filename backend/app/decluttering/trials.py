@@ -1,4 +1,4 @@
-"""The trials of the excess review: the person lives without an item until a day, with the
+"""The trials of decluttering: the person lives without an item until a day, with the
 substitutes they named, and ends the trial with an outcome. An item has one active trial at
 most, and stays in the catalog whatever the outcome. Every query filters by the account."""
 
@@ -53,7 +53,7 @@ async def start_trial(
     now: datetime,
     session_id: uuid.UUID | None = None,
 ) -> Trial:
-    """Start a trial of `days` days without the item, from today, in the review session
+    """Start a trial of `days` days without the item, from today, in the decluttering session
     `session_id` if one started it. The caller commits.
 
     Raises TrialProblem when `days` is not 1 to MAX_TRIAL_DAYS, the item is not the account's,

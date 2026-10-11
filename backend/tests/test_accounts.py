@@ -32,17 +32,17 @@ from app.accounts.tokens import (
     redact_tokens,
 )
 from app.config import Settings
-from app.decluttering.schemas import Purpose, ReviewGroup
+from app.decluttering.schemas import DeclutteringGroup, Purpose
 from app.decluttering.sessions import create_session
 from app.decluttering.trials import start_trial
 from app.main import create_app
 from app.models import (
     Account,
+    DeclutteringAnalysis,
+    DeclutteringSession,
     Item,
     ItemEmbedding,
     Note,
-    ReviewAnalysis,
-    ReviewSession,
     Trial,
     UsageRecord,
 )
@@ -117,7 +117,7 @@ async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID
 
 async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, token: str) -> None:
     """Give the account an item with its note and its embedding entry, a photo, a note about the
-    person, a usage record, an analysis of the excess review, a review session and a trial."""
+    person, a usage record, a decluttering analysis, a decluttering session and a trial."""
     item_id = new_id()
     assert (await put_item(api, token, item_id, ITEM)).status_code == 201
     profile = {"notes": [note("I cycle to work", "user")]}
@@ -134,12 +134,12 @@ async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, t
         answer_with_an_item()
         assert (await recognize(api, token)).status_code == 200
     # One item is too few for a model call, so the analysis is stored empty, without a mock.
-    assert (await api.post("/api/review/analysis", headers=bearer(token))).status_code == 200
-    # A review session without its turns, and a trial it started, through the services
+    assert (await api.post("/api/decluttering/analysis", headers=bearer(token))).status_code == 200
+    # A decluttering session without its turns, and a trial it started, through the services
     async with joined_session(db_connection) as session:
         account_id = await account_id_of(db_connection, token)
         now = datetime.now(UTC)
-        group = ReviewGroup(
+        group = DeclutteringGroup(
             title="Bags", purposes=[Purpose(text="trips", inferred=False)], why="Why.", item_ids=[]
         )
         stored = await create_session(session, account_id, group, now)
@@ -207,8 +207,8 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
         Note.account_id,
         ItemEmbedding.account_id,
         UsageRecord.account_id,
-        ReviewAnalysis.account_id,
-        ReviewSession.account_id,
+        DeclutteringAnalysis.account_id,
+        DeclutteringSession.account_id,
         Trial.account_id,
     ):
         assert set(await db_connection.scalars(select(column))) == {other_id}

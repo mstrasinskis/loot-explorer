@@ -1,5 +1,5 @@
-"""The agent of a review session: LangChain's tool-calling agent on the chat model at the
-review's reasoning effort, with the session's write tools, the call limits, and the grounding
+"""The agent of a decluttering session: LangChain's tool-calling agent on the chat model at
+the decluttering reasoning effort, with the session's write tools, the call limits, and the grounding
 check of its structured turn. A turn runs on the catalog as the caller read it: the sessions
 read it from the database, and evals/decluttering/chat.py keeps the synthetic collection in memory."""
 
@@ -28,9 +28,9 @@ from app.assistant.agent import UsageMiddleware
 from app.assistant.tools import Trace
 from app.config import Settings
 from app.decluttering import schemas
-from app.decluttering.prompts import REVIEW_REASONING_EFFORT, build_session_prompt
+from app.decluttering.prompts import DECLUTTERING_REASONING_EFFORT, build_session_prompt
 from app.decluttering.rendering import ActiveTrial, CatalogItem, CatalogNote
-from app.decluttering.tools import ReviewToolContext, ReviewWriter, build_tools
+from app.decluttering.tools import DeclutteringToolContext, DeclutteringWriter, build_tools
 from app.errors import ApiError
 from app.llm.chat import build_chat_model
 from app.llm.openrouter import upstream_error_message
@@ -44,7 +44,7 @@ TOOL_CALL_LIMIT = 6
 MODEL_CALL_TIMEOUT_SECONDS = 60
 TURN_TIMEOUT_SECONDS = 120
 # The name of a turn's root in a trace
-RUN_NAME = "review"
+RUN_NAME = "decluttering"
 # What the person says to open the session: the agent's first turn is the ranking.
 OPENING = "Start the review"
 
@@ -144,7 +144,7 @@ def ground(
     return GroundedTurn(turn.reply, turn.question, candidates, dropped)
 
 
-def turn_message(turn: schemas.ReviewTurn) -> AIMessage:
+def turn_message(turn: schemas.DeclutteringTurn) -> AIMessage:
     """A turn as the agent's message in the history of a later turn: its JSON with the field
     names of the turn tool, and what the tools wrote."""
     return AIMessage(json.dumps(turn.model_dump(mode="json", by_alias=False)))
@@ -165,18 +165,18 @@ class TurnResult:
     """A turn that ran: the turn as the API returns it, and what the grounding check dropped,
     for the log."""
 
-    turn: schemas.ReviewTurn
+    turn: schemas.DeclutteringTurn
     dropped_ids: list[str]
 
 
 async def run_turn(
     model: BaseChatModel,
     settings: Settings,
-    group: schemas.ReviewGroup,
+    group: schemas.DeclutteringGroup,
     catalog: Catalog,
     today: date,
     history: list[BaseMessage],
-    writer: ReviewWriter,
+    writer: DeclutteringWriter,
     trace: Trace,
     *,
     tracer: BaseCallbackHandler | None = None,
@@ -186,9 +186,9 @@ async def run_turn(
     `history`, whose last message is the person's. The tools write through `writer` as they
     run, the grounding check keeps the candidates to the group and the substitutes to the
     catalog, and the middleware notes what each model call billed in `trace`, under the kind
-    `review`.
+    `decluttering`.
 
-    `tracer` gets the turn's callbacks: its root run, named `review`, with `run_id` as its ID,
+    `tracer` gets the turn's callbacks: its root run, named `decluttering`, with `run_id` as its ID,
     and every model call and tool call under it (docs/adr/0015-langsmith-tracing.md).
 
     Raises ApiError: `call_limit_exceeded` when a limit ended the run, `invalid_model_output`
@@ -198,7 +198,7 @@ async def run_turn(
     prompt = build_session_prompt(
         group, catalog.items, catalog.profile_notes, catalog.trials, today
     )
-    context = ReviewToolContext(
+    context = DeclutteringToolContext(
         {item.id: item for item in catalog.items},
         {trial.item_id for trial in catalog.trials},
         writer,
@@ -208,7 +208,7 @@ async def run_turn(
         model, settings, prompt, history, build_tools(context), trace, tracer=tracer, run_id=run_id
     )
     grounded = ground(turn, group.item_ids, context.items, context.in_trial)
-    result = schemas.ReviewTurn(
+    result = schemas.DeclutteringTurn(
         reply=grounded.reply,
         candidates=grounded.candidates,
         question=grounded.question,
@@ -252,7 +252,7 @@ async def _run_agent(
             # Both end the run instead of raising, so that the run's trace stays readable.
             ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="end"),
             ToolCallLimitMiddleware(run_limit=TOOL_CALL_LIMIT, exit_behavior="end"),
-            UsageMiddleware(trace, settings.chat_model, "review"),
+            UsageMiddleware(trace, settings.chat_model, "decluttering"),
         ],
         # Explicit, so that the scripted model of the tests answers the way the real one does.
         response_format=ToolStrategy(Turn),
@@ -295,24 +295,24 @@ def _no_turn_error(messages: list[BaseMessage], model_calls: int) -> ApiError:
     return ApiError("invalid_model_output", "The model answered without the turn tool.")
 
 
-def build_review_model(http_client: httpx.AsyncClient, settings: Settings) -> BaseChatModel:
-    """CHAT_MODEL at the review's reasoning effort, with the timeout of a session's model call.
+def build_decluttering_model(http_client: httpx.AsyncClient, settings: Settings) -> BaseChatModel:
+    """CHAT_MODEL at the decluttering reasoning effort, with the timeout of a session's model call.
     Raises ApiError without a key."""
     return build_chat_model(
         http_client,
         settings,
         timeout_seconds=MODEL_CALL_TIMEOUT_SECONDS,
-        reasoning_effort=REVIEW_REASONING_EFFORT,
+        reasoning_effort=DECLUTTERING_REASONING_EFFORT,
     )
 
 
-def get_review_model(request: Request) -> BaseChatModel:
+def get_decluttering_model(request: Request) -> BaseChatModel:
     """The model that the lifespan in `app/main.py` built for the sessions, which the tests
     override. Without a key there is none, and the request fails with `not_configured`."""
-    model: BaseChatModel | None = request.app.state.review_model
+    model: BaseChatModel | None = request.app.state.decluttering_model
     if model is None:
         raise ApiError("not_configured", "OPENROUTER_API_KEY is not set.")
     return model
 
 
-ReviewModelDep = Annotated[BaseChatModel, Depends(get_review_model)]
+DeclutteringModelDep = Annotated[BaseChatModel, Depends(get_decluttering_model)]

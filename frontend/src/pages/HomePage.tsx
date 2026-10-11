@@ -5,7 +5,7 @@ import CaptureButton from '../features/capture/CaptureButton';
 import TrialCards from '../features/decluttering/TrialCards';
 
 /**
- * The home page: the active trials of the excess review, the assistant chat, the floating capture
+ * The home page: the active trials of decluttering, the assistant chat, the floating capture
  * button, and the item dialog over them while an item is open.
  */
 export default function HomePage() {

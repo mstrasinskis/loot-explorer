@@ -66,8 +66,8 @@ const SettingsProfileSection: React.FC = () => {
   return (
     <div data-test-id="settings-profile-section" className="space-y-4">
       <p className="theme-muted-text text-sm">
-        Notes about you: what you do, your habits, your reasons to keep things. The review of your
-        belongings reads them.
+        Notes about you: what you do, your habits, your reasons to keep things. Decluttering reads
+        them.
       </p>
 
       {profile ? (

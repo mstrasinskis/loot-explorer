@@ -1,4 +1,4 @@
-"""The review's discovery: how the catalog is rendered for the prompts, how the model's answer
+"""The decluttering discovery: how the catalog is rendered for the prompts, how the model's answer
 is mapped to groups, the call against a mocked OpenRouter, and the session prompt."""
 
 import json
@@ -37,7 +37,7 @@ from app.decluttering.rendering import (
     frequency_phrase,
     item_summary,
 )
-from app.decluttering.schemas import Purpose, ReviewGroup
+from app.decluttering.schemas import DeclutteringGroup, Purpose
 from app.errors import ApiError
 from app.schemas import Usage
 from tests.helpers import CHAT_MODEL, OPENROUTER_URL, completion
@@ -92,7 +92,7 @@ PROFILE = [
     CatalogNote("I keep this suitcase for work trips.", SUITCASE),
 ]
 TRIALS = [ActiveTrial(DUFFEL, date(2026, 8, 14), "the backpack")]
-GROUP = ReviewGroup(
+GROUP = DeclutteringGroup(
     title="Two bags",
     purposes=[
         Purpose(text="weekend trips", inferred=False),
@@ -135,7 +135,7 @@ OUTPUT = {
     ]
 }
 GROUPS = [
-    ReviewGroup(
+    DeclutteringGroup(
         title="Two bags",
         purposes=[Purpose(text="weekend trips", inferred=False)],
         why="They cover the same trips.",

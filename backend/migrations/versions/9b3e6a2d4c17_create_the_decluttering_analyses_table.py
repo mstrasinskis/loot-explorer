@@ -1,4 +1,4 @@
-"""Create the review analyses table
+"""Create the decluttering analyses table
 
 Revision ID: 9b3e6a2d4c17
 Revises: 1c4d7854a0b5
@@ -19,7 +19,7 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     op.create_table(
-        "review_analyses",
+        "decluttering_analyses",
         sa.Column("account_id", sa.Uuid(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("model", sa.Text(), nullable=False),
@@ -28,8 +28,8 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("account_id"),
     )
     # Every table has row-level security with no policy (ADR-0013).
-    op.execute("ALTER TABLE review_analyses ENABLE ROW LEVEL SECURITY")
+    op.execute("ALTER TABLE decluttering_analyses ENABLE ROW LEVEL SECURITY")
 
 
 def downgrade() -> None:
-    op.drop_table("review_analyses")
+    op.drop_table("decluttering_analyses")

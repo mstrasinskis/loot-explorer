@@ -1,5 +1,5 @@
 """The notes of an item, or of the person: how a save checks their links and replaces their
-list, and how the review adds one."""
+list, and how decluttering adds one."""
 
 import uuid
 from collections.abc import Sequence

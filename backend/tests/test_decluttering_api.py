@@ -1,4 +1,4 @@
-"""POST and GET /api/review/analysis on the test database, against a mocked OpenRouter: the
+"""POST and GET /api/decluttering/analysis on the test database, against a mocked OpenRouter: the
 request the discovery sends, the stored result, the usage records, the error codes, the account
 scope, and the catalog that is too small for a call."""
 
@@ -24,7 +24,7 @@ from tests.items import ITEM, new_id, note, put_item
 
 pytestmark = pytest.mark.anyio
 
-PATH = "/api/review/analysis"
+PATH = "/api/decluttering/analysis"
 NAMES = ["Gray weekender duffel", "Olive roll-top backpack", "Navy hard-shell suitcase"]
 PURPOSE = {"text": "weekend trips", "inferred": False}
 BILLED = {
@@ -66,7 +66,7 @@ async def usage_rows(db_connection: AsyncConnection) -> list[tuple[str, str, int
         select(
             UsageRecord.kind, UsageRecord.model, UsageRecord.total_tokens, UsageRecord.error_code
         )
-        .where(UsageRecord.kind == "review")
+        .where(UsageRecord.kind == "decluttering")
         .order_by(UsageRecord.id)
     )
     return [tuple(row) for row in rows]
@@ -108,7 +108,7 @@ async def test_a_run_sends_the_catalog_stores_the_groups_and_records_the_usage(
     stored = await api.get(PATH, headers=bearer(token))
     assert stored.status_code == 200
     assert stored.json() == {key: value for key, value in body.items() if key != "usage"}
-    assert await usage_rows(db_connection) == [("review", CHAT_MODEL, 2270, None)]
+    assert await usage_rows(db_connection) == [("decluttering", CHAT_MODEL, 2270, None)]
 
 
 async def test_a_run_replaces_the_last_analysis(api: httpx.AsyncClient) -> None:
@@ -191,7 +191,9 @@ async def test_a_bad_answer_fails_with_its_code_and_records_the_usage(
         },
         "usage": BILLED,
     }
-    assert await usage_rows(db_connection) == [("review", CHAT_MODEL, 2270, "invalid_model_output")]
+    assert await usage_rows(db_connection) == [
+        ("decluttering", CHAT_MODEL, 2270, "invalid_model_output")
+    ]
     # A failed run leaves the account without an analysis.
     assert (await api.get(PATH, headers=bearer(token))).status_code == 404
 

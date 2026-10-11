@@ -1,5 +1,5 @@
-"""The synthetic collection of the reviews: the seed's items and the notes about the person, as
-the review reads them, and the answer key, the planted groups and the traps, which the proposed
+"""The synthetic collection of the decluttering checks: the seed's items and the notes about the
+person, as decluttering reads them, and the answer key, the planted groups and the traps, which the proposed
 groups are compared with."""
 
 import json
@@ -12,7 +12,7 @@ from typing import Any, Literal
 from app import seed
 from app.catalog.schemas import ItemInput
 from app.decluttering.rendering import CatalogItem, CatalogNote
-from app.decluttering.schemas import ReviewGroup
+from app.decluttering.schemas import DeclutteringGroup
 
 
 @dataclass(frozen=True)
@@ -26,7 +26,7 @@ class Collection:
 
 
 def catalog_item(item_id: uuid.UUID, item: ItemInput) -> CatalogItem:
-    """An item of the seed as the review reads it."""
+    """An item of the seed as decluttering reads it."""
     return CatalogItem(
         id=item_id,
         name=item.name,
@@ -134,7 +134,7 @@ class Comparison:
         return sum(match.found != "none" for match in self.groups)
 
 
-def compare(groups: Sequence[ReviewGroup], key: AnswerKey) -> Comparison:
+def compare(groups: Sequence[DeclutteringGroup], key: AnswerKey) -> Comparison:
     """The proposed groups against the answer key."""
     matches: list[GroupMatch] = []
     for planted in key.groups:

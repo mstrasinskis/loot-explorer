@@ -1,4 +1,4 @@
-"""The trials of the excess review on the test database: the list, the three actions, the rules
+"""The trials of decluttering on the test database: the list, the three actions, the rules
 of a trial's start and of its last day, the note that "needed" writes, the account scope, and
 the trial in the discovery's input."""
 
@@ -27,7 +27,7 @@ from tests.items import ITEM, get_item, new_id, note, put_item
 
 pytestmark = pytest.mark.anyio
 
-PATH = "/api/review/trials"
+PATH = "/api/decluttering/trials"
 NOT_FOUND = {
     "error": {"code": "not_found", "message": "No active trial has this ID.", "details": None},
     "usage": None,
@@ -81,7 +81,7 @@ async def start(
     days: int = 14,
     substitutes: str = "the backpack",
 ) -> str:
-    """A trial as a review session starts one, through the service."""
+    """A trial as a decluttering session starts one, through the service."""
     async with joined_session(db_connection) as session:
         trial = await start_trial(
             session, account_id, uuid.UUID(item_id), days, substitutes, datetime.now(UTC)
@@ -339,7 +339,7 @@ async def test_the_discovery_reads_the_active_trials(
     with respx.mock:
         body = completion({"groups": []})
         route = respx.post(OPENROUTER_URL).mock(return_value=httpx.Response(200, json=body))
-        response = await api.post("/api/review/analysis", headers=bearer(token))
+        response = await api.post("/api/decluttering/analysis", headers=bearer(token))
 
     assert response.status_code == 200
     sent = json.loads(route.calls[0].request.content)

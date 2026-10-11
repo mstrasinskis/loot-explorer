@@ -6,16 +6,16 @@ import { Button } from '../../components/ui/button';
 import type { Item } from '../../item/itemTypes';
 import { itemLocationState, routes } from '../../routes';
 import ItemAvatar from '../inventory/ItemAvatar';
-import type { ReviewGroup } from './declutteringApi';
+import type { DeclutteringGroup } from './declutteringApi';
 
-type ReviewGroupCardProps = {
-  group: ReviewGroup;
+type DeclutteringGroupCardProps = {
+  group: DeclutteringGroup;
   /** The group's number on the page, from 1. */
   number: number;
   /** The catalog, for the names and thumbnails of the group's items. */
   itemsById: Map<string, Item>;
-  /** Starts a review session on the group. */
-  onReview: () => void;
+  /** Starts a decluttering session on the group. */
+  onDiscuss: () => void;
   /** Whether this group's session is starting. */
   starting: boolean;
   /** Whether a session is starting anywhere on the page: one starts at a time. */
@@ -26,14 +26,14 @@ type ReviewGroupCardProps = {
 
 /**
  * One proposed group: its title, the purposes its items share, why it may hold excess, its items
- * as cards that open the item dialog, and the button that starts a review session on it. An item
+ * as cards that open the item dialog, and the button that starts a decluttering session on it. An item
  * deleted since the analysis is left out.
  */
-const ReviewGroupCard: React.FC<ReviewGroupCardProps> = ({
+const DeclutteringGroupCard: React.FC<DeclutteringGroupCardProps> = ({
   group,
   number,
   itemsById,
-  onReview,
+  onDiscuss,
   starting,
   disabled,
   error,
@@ -42,7 +42,7 @@ const ReviewGroupCard: React.FC<ReviewGroupCardProps> = ({
   const itemIds = items.map((item) => item.id);
   return (
     <li
-      data-test-id="review-group"
+      data-test-id="decluttering-group"
       className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 md:p-6"
     >
       <div>
@@ -58,9 +58,9 @@ const ReviewGroupCard: React.FC<ReviewGroupCardProps> = ({
               <li key={purpose.text}>
                 <Badge
                   variant={purpose.inferred ? 'outline' : 'secondary'}
-                  data-test-id="review-purpose"
+                  data-test-id="decluttering-purpose"
                   // An inferred purpose is the model's guess, which the person may deny.
-                  title={purpose.inferred ? 'Inferred by the review' : 'From the notes'}
+                  title={purpose.inferred ? 'Inferred by the analysis' : 'From the notes'}
                 >
                   {purpose.text}
                   {purpose.inferred && '?'}
@@ -78,7 +78,7 @@ const ReviewGroupCard: React.FC<ReviewGroupCardProps> = ({
             {items.map((item) => (
               <li key={item.id}>
                 <Link
-                  data-test-id="review-item-card"
+                  data-test-id="decluttering-item-card"
                   to={routes.item(item.id)}
                   state={itemLocationState(itemIds)}
                   className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 transition-colors hover:bg-accent"
@@ -96,19 +96,23 @@ const ReviewGroupCard: React.FC<ReviewGroupCardProps> = ({
           <Button
             type="button"
             size="sm"
-            onClick={onReview}
+            onClick={onDiscuss}
             disabled={disabled}
-            data-test-id="review-group-review-button"
+            data-test-id="decluttering-group-discuss-button"
           >
-            {starting ? 'Starting…' : 'Review'}
+            {starting ? 'Starting…' : 'Discuss'}
           </Button>
           {starting && (
-            <p data-test-id="review-group-starting" className="theme-subtle-text text-sm">
+            <p data-test-id="decluttering-group-starting" className="theme-subtle-text text-sm">
               Reading the group and ranking its items. This takes up to two minutes.
             </p>
           )}
           {error !== null && (
-            <p role="alert" data-test-id="review-group-error" className="text-sm text-destructive">
+            <p
+              role="alert"
+              data-test-id="decluttering-group-error"
+              className="text-sm text-destructive"
+            >
               {error}
             </p>
           )}
@@ -118,4 +122,4 @@ const ReviewGroupCard: React.FC<ReviewGroupCardProps> = ({
   );
 };
 
-export default ReviewGroupCard;
+export default DeclutteringGroupCard;

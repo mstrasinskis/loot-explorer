@@ -1,4 +1,4 @@
-"""The synthetic reviews, offline: the collection and the answer key, the comparison, the
+"""The decluttering checks, offline: the collection and the answer key, the comparison, the
 results folder, the discovery command against a mocked OpenRouter, and the chat command with
 the scripted model and scripted answers."""
 
@@ -19,7 +19,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from app import seed
 from app.config import Settings
 from app.decluttering.agent import MODEL_CALL_TIMEOUT_SECONDS, OPENING
-from app.decluttering.schemas import Purpose, ReviewGroup
+from app.decluttering.schemas import DeclutteringGroup, Purpose
 from evals.assistant.run import configuration_hash
 from evals.decluttering import chat, discover
 from evals.decluttering.collection import (
@@ -29,7 +29,7 @@ from evals.decluttering.collection import (
     load_answer_key,
     load_collection,
 )
-from evals.decluttering.results import latest_results, review_file_name
+from evals.decluttering.results import latest_results, session_file_name
 from tests.assistant import scripted, tool_calls
 from tests.helpers import CHAT_MODEL, OPENROUTER_URL, completion
 
@@ -100,8 +100,8 @@ THIRD_TURN = {"reply": "Good luck.", "candidates": [], "question": None}
 ANSWER = "No, never two bags. Let's try without the duffel."
 
 
-def group(*numbers: int) -> ReviewGroup:
-    return ReviewGroup(
+def group(*numbers: int) -> DeclutteringGroup:
+    return DeclutteringGroup(
         title="Group",
         purposes=[Purpose(text="a purpose", inferred=False)],
         why="Why.",
@@ -122,7 +122,7 @@ KEY = AnswerKey(
 # The collection and the answer key
 
 
-def test_the_collection_is_the_seed_as_the_review_reads_it() -> None:
+def test_the_collection_is_the_seed_as_decluttering_reads_it() -> None:
     collection = load_collection()
 
     assert len(collection.items) == len(seed.read_seed_items())
@@ -239,13 +239,13 @@ def test_the_latest_results_are_the_newest_folder_with_a_discovery(tmp_path: Pat
     assert latest_results(tmp_path / "elsewhere") is None
 
 
-def test_the_review_files_count_the_runs_on_a_group(tmp_path: Path) -> None:
-    assert review_file_name(tmp_path, 1) == ("review-1", 1)
-    (tmp_path / "review-1.json").write_text("{}")
-    assert review_file_name(tmp_path, 1) == ("review-1-2", 2)
-    (tmp_path / "review-1-2.json").write_text("{}")
-    assert review_file_name(tmp_path, 1) == ("review-1-3", 3)
-    assert review_file_name(tmp_path, 2) == ("review-2", 1)
+def test_the_session_files_count_the_runs_on_a_group(tmp_path: Path) -> None:
+    assert session_file_name(tmp_path, 1) == ("session-1", 1)
+    (tmp_path / "session-1.json").write_text("{}")
+    assert session_file_name(tmp_path, 1) == ("session-1-2", 2)
+    (tmp_path / "session-1-2.json").write_text("{}")
+    assert session_file_name(tmp_path, 1) == ("session-1-3", 3)
+    assert session_file_name(tmp_path, 2) == ("session-2", 1)
 
 
 # The discovery command
@@ -348,7 +348,7 @@ def test_the_discovery_writes_its_results_and_the_summary(
         in discovery_md
     )
     summary = (folder / "summary.md").read_text()
-    assert summary.startswith("# Synthetic reviews, ")
+    assert summary.startswith("# Decluttering checks, ")
     assert (
         "| 1 | Bags for short trips | Navy hard-shell suitcase, Gray weekender duffel, Olive roll-top backpack | weekend-bags, full |  |\n"
         in summary
@@ -361,9 +361,9 @@ def test_the_discovery_writes_its_results_and_the_summary(
         "Planted groups found: 2 of 4, 2 in full and 0 in part. Missed: cool-weather-jackets, headphones. Traps inside a proposed group: pool-towels (group 2). Groups of the answer dropped by the mapping: 1."
         in summary
     )
-    assert "No review has run." in summary
+    assert "No session has run." in summary
     assert "- At least three of the four planted groups are proposed: no (2 of 4).\n" in summary
-    assert "- At least one review reached a trial with a named substitute: no.\n" in summary
+    assert "- At least one session reached a trial with a named substitute: no.\n" in summary
     assert "- Fewer than two planted groups are found, which means stop: no.\n" in summary
     assert "The traps inside proposed groups: pool-towels in group 2." in summary
     assert "| Discovery | 1 | 2270 | $0.0003 |\n" in summary
@@ -501,7 +501,7 @@ def install_model(
     return model, built
 
 
-def test_a_review_records_its_turns_and_rewrites_the_summary(
+def test_a_session_records_its_turns_and_rewrites_the_summary(
     monkeypatch: pytest.MonkeyPatch,
     make_settings: Callable[..., Settings],
     eval_dir: Path,
@@ -575,7 +575,7 @@ def test_a_review_records_its_turns_and_rewrites_the_summary(
         "I never take two bags."
     ]
     assert fourth[5].text == "Thanks"
-    document = json.loads((results / "review-1.json").read_text())
+    document = json.loads((results / "session-1.json").read_text())
     assert (document["group"], document["run"], document["title"]) == (1, 1, "Bags for short trips")
     assert document["item_ids"] == [str(SUITCASE), str(DUFFEL), str(BACKPACK)]
     assert (document["today"], document["ended"], document["error"]) == ("2026-07-15", "end", None)
@@ -605,9 +605,9 @@ def test_a_review_records_its_turns_and_rewrites_the_summary(
     ]
     assert [turn["model_calls"] for turn in document["turns"]] == [1, 2, 1]
     assert (document["tokens"], document["cost_usd"]) == (480, pytest.approx(0.0004))
-    transcript = (results / "review-1.md").read_text()
+    transcript = (results / "session-1.md").read_text()
     assert transcript.startswith(
-        "# Review of group 1, Bags for short trips\n\nRun 1. Model `openai/gpt-5.6-luna` at reasoning effort `low`, today 2026-07-15. 3 turns, $0.0004, ended: end.\n\nItems: Navy hard-shell suitcase, Gray weekender duffel, Olive roll-top backpack.\n\n## Transcript\n\n**You:** Start the review\n\n**Agent:**\n\nThe duffel is the first candidate.\n\nCandidates:\n1. Gray weekender duffel: The backpack covers it.\n   Substitutes: Olive roll-top backpack, Navy hard-shell suitcase. Purchase: none.\n   Losses: A flat bag.\n   Benefit: Shelf space.\n\nQuestion: Do you ever take two bags?\nDropped IDs: bogus, "
+        "# Session on group 1, Bags for short trips\n\nRun 1. Model `openai/gpt-5.6-luna` at reasoning effort `low`, today 2026-07-15. 3 turns, $0.0004, ended: end.\n\nItems: Navy hard-shell suitcase, Gray weekender duffel, Olive roll-top backpack.\n\n## Transcript\n\n**You:** Start the review\n\n**Agent:**\n\nThe duffel is the first candidate.\n\nCandidates:\n1. Gray weekender duffel: The backpack covers it.\n   Substitutes: Olive roll-top backpack, Navy hard-shell suitcase. Purchase: none.\n   Losses: A flat bag.\n   Benefit: Shelf space.\n\nQuestion: Do you ever take two bags?\nDropped IDs: bogus, "
     )
     assert (
         f'\n\n**You:** {ANSWER}\n\n**Agent:**\n\nThen a trial of thirty days.\nSaved: "I never take two bags." (about you)\nStarted a trial: Gray weekender duffel, until 2026-08-14; substitutes: Olive roll-top backpack\n\n**You:** Thanks\n\n**Agent:**\n\nGood luck.\n\n## Record\n'
@@ -617,20 +617,21 @@ def test_a_review_records_its_turns_and_rewrites_the_summary(
     summary = (results / "summary.md").read_text()
     assert "| 1 | 1 | 3 | end | Gray weekender duffel, 30 days | 1 | $0.0004 |\n" in summary
     assert (
-        "- At least one review reached a trial with a named substitute: yes (group 1).\n" in summary
+        "- At least one session reached a trial with a named substitute: yes (group 1).\n"
+        in summary
     )
-    assert "| Review turns | 4 | 480 | $0.0004 |\n" in summary
+    assert "| Session turns | 4 | 480 | $0.0004 |\n" in summary
     out = capsys.readouterr().out
     assert out.startswith(
         "Group 1: Bags for short trips\nItems: Navy hard-shell suitcase, Gray weekender duffel, Olive roll-top backpack\nToday is 2026-07-15. /end ends the session.\n--- Turn 1, "
     )
     assert "\nQuestion: Do you ever take two bags?\n" in out
     assert out.endswith(
-        f"3 turns, $0.0004. Wrote {results / 'review-1'}.md and {results / 'summary.md'}\n"
+        f"3 turns, $0.0004. Wrote {results / 'session-1'}.md and {results / 'summary.md'}\n"
     )
 
 
-def test_another_review_of_the_same_group_is_another_run(
+def test_another_session_on_the_same_group_is_another_run(
     monkeypatch: pytest.MonkeyPatch,
     make_settings: Callable[..., Settings],
     eval_dir: Path,
@@ -656,17 +657,17 @@ def test_another_review_of_the_same_group_is_another_run(
     )
 
     assert code == 0
-    document = json.loads((results / "review-1-2.json").read_text())
+    document = json.loads((results / "session-1-2.json").read_text())
     assert (document["run"], document["ended"], document["today"]) == (2, "max_turns", "2026-01-15")
     summary = (results / "summary.md").read_text()
     assert (
         "| 1 | 1 | 1 | max_turns |  | 0 | $0.0001 |\n| 1 | 2 | 1 | max_turns |  | 0 | $0.0001 |\n"
         in summary
     )
-    assert "- At least one review reached a trial with a named substitute: no.\n" in summary
+    assert "- At least one session reached a trial with a named substitute: no.\n" in summary
 
 
-def test_the_review_runs_in_the_named_folder(
+def test_the_session_runs_in_the_named_folder(
     monkeypatch: pytest.MonkeyPatch,
     make_settings: Callable[..., Settings],
     eval_dir: Path,
@@ -684,8 +685,8 @@ def test_the_review_runs_in_the_named_folder(
     )
 
     assert code == 0
-    assert (elsewhere / "review-2.json").is_file()
-    assert not (results / "review-2.json").exists()
+    assert (elsewhere / "session-2.json").is_file()
+    assert not (results / "session-2.json").exists()
 
 
 @pytest.mark.parametrize(
@@ -700,7 +701,7 @@ def test_the_review_runs_in_the_named_folder(
     ],
     ids=["timeout", "no-tool"],
 )
-def test_a_failed_turn_ends_the_review_and_is_recorded(
+def test_a_failed_turn_ends_the_session_and_is_recorded(
     monkeypatch: pytest.MonkeyPatch,
     make_settings: Callable[..., Settings],
     eval_dir: Path,
@@ -717,14 +718,14 @@ def test_a_failed_turn_ends_the_review_and_is_recorded(
     )
 
     assert exit_code == 1
-    document = json.loads((results / "review-1.json").read_text())
+    document = json.loads((results / "session-1.json").read_text())
     assert (document["turns"], document["ended"]) == ([], "error")
     assert document["error"] == {"code": code, "message": message}
-    assert f"\nThe turn failed: `{code}`, {message}\n" in (results / "review-1.md").read_text()
+    assert f"\nThe turn failed: `{code}`, {message}\n" in (results / "session-1.md").read_text()
     assert f"The turn failed: {code} ({message})\n" in capsys.readouterr().out
 
 
-def test_the_review_needs_a_discovery_and_a_group_it_proposed(
+def test_the_session_needs_a_discovery_and_a_group_it_proposed(
     monkeypatch: pytest.MonkeyPatch,
     make_settings: Callable[..., Settings],
     eval_dir: Path,
@@ -750,7 +751,7 @@ def test_the_review_needs_a_discovery_and_a_group_it_proposed(
     assert capsys.readouterr().err == "OPENROUTER_API_KEY is not set in backend/.env.\n"
 
 
-def test_the_review_needs_a_group_the_discovery_proposed(
+def test_the_session_needs_a_group_the_discovery_proposed(
     monkeypatch: pytest.MonkeyPatch,
     make_settings: Callable[..., Settings],
     eval_dir: Path,

@@ -20,10 +20,10 @@ const AppHeader: React.FC = () => {
         <div className="flex items-center gap-2">
           <Button asChild variant="outline" size="icon">
             <Link
-              data-test-id="review-link"
-              to={routes.review}
-              title="Find excess"
-              aria-label="Find excess"
+              data-test-id="decluttering-link"
+              to={routes.decluttering}
+              title="Decluttering"
+              aria-label="Decluttering"
             >
               <ScaleIcon className="h-5 w-5" aria-hidden="true" />
             </Link>

@@ -1,5 +1,5 @@
 """The seed catalog in seed/: its IDs, values, references and photos, the notes about the
-person, and the answer key of the synthetic reviews."""
+person, and the answer key of the decluttering checks."""
 
 import json
 import re

@@ -1,6 +1,6 @@
 # Roadmap
 
-Loot Explorer is a personal inventory. It recognizes belongings in photos, lets the user review and save them, answers questions about them, and reviews them for excess: things that cover the same purpose, which the user may try living without. The app started as a browser-only SPA. This roadmap moves AI calls, and later the catalog, to a Python FastAPI backend in the same repository.
+Loot Explorer is a personal inventory. It recognizes belongings in photos, lets the user review and save them, answers questions about them, and helps declutter them: it finds things that cover the same purpose, which the user may try living without. The app started as a browser-only SPA. This roadmap moves AI calls, and later the catalog, to a Python FastAPI backend in the same repository.
 
 Loot Explorer is also the author's course project.
 
@@ -13,8 +13,8 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 - **Only the backend touches the database.** The catalog lives in Postgres with pgvector. The browser talks only to our API, never to the database or to a provider's APIs, such as Supabase's ([ADR-0007](adr/0007-postgres-pgvector.md)).
 - **Accounts without personal data.** An account is a random token, like a Mullvad account number. The token never appears in a URL or a log ([ADR-0006](adr/0006-token-accounts.md)).
 - **One recognition model in production.** The backend configures it. Candidate models are compared only in the evaluation harness ([ADR-0003](adr/0003-single-recognition-model.md)).
-- **LangChain for search, the assistant and the review's sessions.** LangGraph is part of it, and a feature that needs a graph may use it directly. Recognition and the review's discovery stay direct OpenRouter calls ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)).
-- **A tool that writes is explicit.** The assistant's tools only read. The excess review's agent has two tools that write, a note the person stated and a trial the person agreed to, bound to the request's account, and the app shows every write where it can be undone ([ADR-0017](adr/0017-decluttering-with-write-tools.md)).
+- **LangChain for search, the assistant and the decluttering sessions.** LangGraph is part of it, and a feature that needs a graph may use it directly. Recognition and the decluttering discovery stay direct OpenRouter calls ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)).
+- **A tool that writes is explicit.** The assistant's tools only read. The decluttering agent has two tools that write, a note the person stated and a trial the person agreed to, bound to the request's account, and the app shows every write where it can be undone ([ADR-0017](adr/0017-decluttering-with-write-tools.md)).
 - **The backend's OpenAPI schema is the API contract.** The frontend generates types from it and commits them.
 - **Parity before improvement.** Behavior that is being moved is ported first and changed afterwards, each in its own commit.
 - **Synthetic data only.** No personal inventory data or credentials go into the repository.
@@ -33,11 +33,11 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 | 5 | Assistant chat with tools (LangChain agent) | Done | 4 |
 | 6 | Release and demonstration | Done | 1–5 |
 | 7 | Cloud deployment: Render and Supabase, prepared for the author to go live | Done | 1–6 |
-| 8 | The excess review: notes with their provenance, the discovery, the sessions with two write tools, the trials | Done | 3a, 5 |
+| 8 | Decluttering: notes with their provenance, the discovery, the sessions with two write tools, the trials | Done | 3a, 5 |
 
 After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, because search is developed against seed data.
 
-Stages 1 to 7 were done by 2026-09-28, and Stage 8 on 2026-10-11, from the [proposal](excess-review-proposal.md); no stage is planned after it, and the review's gate, the synthetic reviews, waits for the author's runs ([backlog.md](backlog.md#the-excess-reviews-gate)). The course deliverable, due 2026-10-01, needed Stages 1, 3a, 4 and 5, and Stage 2 ran in parallel with 3a. Stage 3b was done without the daily limit, which waits in the [backlog](backlog.md#a-daily-limit-per-account). Going live on Render and Supabase is the author's step, after the gates in [backlog.md](backlog.md#gates), and [deployment.md](deployment.md) is the runbook.
+Stages 1 to 7 were done by 2026-09-28, and Stage 8 on 2026-10-11, from the [proposal](excess-review-proposal.md); no stage is planned after it, and the decluttering gate, the checks on the seed catalog, waits for the author's runs ([backlog.md](backlog.md#the-decluttering-gate)). The course deliverable, due 2026-10-01, needed Stages 1, 3a, 4 and 5, and Stage 2 ran in parallel with 3a. Stage 3b was done without the daily limit, which waits in the [backlog](backlog.md#a-daily-limit-per-account). Going live on Render and Supabase is the author's step, after the gates in [backlog.md](backlog.md#gates), and [deployment.md](deployment.md) is the runbook.
 
 ## Open decisions
 
@@ -74,6 +74,6 @@ The numbers are sequential, and a withdrawn ADR leaves a gap.
 - [ADR-0012](adr/0012-own-catalog-search-and-embeddings.md): the catalog search query and the embeddings client are our own code
 - [ADR-0013](adr/0013-render-and-supabase.md): Render runs the app and Supabase holds the data in the cloud, behind a photo store interface; local development keeps its Docker database
 - [ADR-0014](adr/0014-signup-password.md): a shared sign-up password, `SIGNUP_PASSWORD`, closes the sign-up; Render generates it for the cloud
-- [ADR-0015](adr/0015-langsmith-tracing.md): LangSmith traces the assistant's runs and the review sessions' turns when `LANGSMITH_API_KEY` is set, on the author's machine; the cloud traces nothing until the privacy decision (D3)
+- [ADR-0015](adr/0015-langsmith-tracing.md): LangSmith traces the assistant's runs and the decluttering sessions' turns when `LANGSMITH_API_KEY` is set, on the author's machine; the cloud traces nothing until the privacy decision (D3)
 - [ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md): notes with a source replace the description, the tags, the material, the weight and the dimensions of an item, and hold the facts about the person and the links between items
-- [ADR-0017](adr/0017-decluttering-with-write-tools.md): the excess review is a package of its own, with a direct discovery call and a second agent on one group, whose two tools write a note and a trial; the synthetic reviews are its gate
+- [ADR-0017](adr/0017-decluttering-with-write-tools.md): decluttering is a package of its own, with a direct discovery call and a second agent on one group, whose two tools write a note and a trial; the decluttering checks are its gate

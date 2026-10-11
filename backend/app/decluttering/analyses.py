@@ -1,4 +1,4 @@
-"""The analysis of the excess review: the account's catalog as the discovery reads it, and the
+"""The decluttering analysis: the account's catalog as the discovery reads it, and the
 account's latest result, one row per account. Every query filters by the account."""
 
 import uuid
@@ -11,12 +11,12 @@ from app import models
 from app.catalog.notes import read_notes
 from app.catalog.service import list_items
 from app.decluttering.rendering import CatalogItem, CatalogNote
-from app.decluttering.schemas import ReviewAnalysis, ReviewGroup
+from app.decluttering.schemas import DeclutteringAnalysis, DeclutteringGroup
 from app.schemas import unix_ms
 
 
 def catalog_item(item: models.Item) -> CatalogItem:
-    """A stored item as the review reads it."""
+    """A stored item as decluttering reads it."""
     return CatalogItem(
         id=item.id,
         name=item.name,
@@ -46,23 +46,23 @@ async def read_catalog(
 
 async def read_analysis(
     session: AsyncSession, account_id: uuid.UUID
-) -> models.ReviewAnalysis | None:
-    return await session.get(models.ReviewAnalysis, account_id)
+) -> models.DeclutteringAnalysis | None:
+    return await session.get(models.DeclutteringAnalysis, account_id)
 
 
 async def save_analysis(
     session: AsyncSession,
     account_id: uuid.UUID,
     model: str,
-    groups: Sequence[ReviewGroup],
+    groups: Sequence[DeclutteringGroup],
     now: datetime,
 ) -> None:
     """Make the account's analysis the given one, in place of the last. The caller commits."""
     rendered = [group.model_dump(mode="json") for group in groups]
-    stored = await session.get(models.ReviewAnalysis, account_id)
+    stored = await session.get(models.DeclutteringAnalysis, account_id)
     if stored is None:
         session.add(
-            models.ReviewAnalysis(
+            models.DeclutteringAnalysis(
                 account_id=account_id, created_at=now, model=model, groups=rendered
             )
         )
@@ -73,9 +73,9 @@ async def save_analysis(
     await session.flush()
 
 
-def analysis_response(stored: models.ReviewAnalysis) -> ReviewAnalysis:
-    return ReviewAnalysis(
+def analysis_response(stored: models.DeclutteringAnalysis) -> DeclutteringAnalysis:
+    return DeclutteringAnalysis(
         created_at=unix_ms(stored.created_at),
         model=stored.model,
-        groups=[ReviewGroup.model_validate(group) for group in stored.groups],
+        groups=[DeclutteringGroup.model_validate(group) for group in stored.groups],
     )

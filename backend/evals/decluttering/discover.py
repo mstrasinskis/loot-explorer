@@ -1,4 +1,4 @@
-"""The discovery over the synthetic collection: one call of the review's discovery prompt on the
+"""The discovery over the synthetic collection: one call of the decluttering discovery prompt on the
 seed's items and the notes about the person, compared with the answer key in answer_key.json.
 
 It calls OpenRouter and spends credits, so only the author starts it. Run it in backend/:
@@ -8,7 +8,7 @@ It calls OpenRouter and spends credits, so only the author starts it. Run it in 
 The run writes results/<date>-<hash>/: discovery.json, every proposed group with its purposes,
 its why and its items, and the comparison with the answer key; discovery.md, the same for
 reading; and summary.md, with the comparison and the stopping rule, which the chat script
-rewrites after each review. The hash is that of the configuration: the model, the prompts and
+rewrites after each session. The hash is that of the configuration: the model, the prompts and
 the inputs. `--today` sets the date the prompts read, so that a season can be chosen: the answer
 key holds a winter coat that no trial in summer can judge.
 """
@@ -30,9 +30,9 @@ from app import seed
 from app.config import Settings
 from app.decluttering.discovery import MAX_GROUPS, Discovery, discover
 from app.decluttering.prompts import (
+    DECLUTTERING_REASONING_EFFORT,
     DISCOVERY_OUTPUT_SCHEMA,
     DISCOVERY_PROMPT,
-    REVIEW_REASONING_EFFORT,
     SESSION_RULES,
 )
 from app.errors import ApiError
@@ -56,7 +56,7 @@ def describe_configuration(
 ) -> dict[str, Any]:
     """What decides a run's results, so that runs of different models, prompts, inputs or
     dates never share a results folder. The session rules are part of it, because the chat
-    script's reviews go into the same folder."""
+    script's sessions go into the same folder."""
     inputs = [
         seed.SEED_DIR / "items.json",
         seed.SEED_DIR / "profile.json",
@@ -215,7 +215,7 @@ def describe_comparison(comparison: Comparison) -> str:
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="python -m evals.decluttering.discover",
-        description="Run the review's discovery over the seed catalog and compare its groups "
+        description="Run the decluttering discovery over the seed catalog and compare its groups "
         "with the answer key. This spends OpenRouter credits.",
     )
     parser.add_argument(
@@ -228,9 +228,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--model", metavar="ID", help="the chat model (default: CHAT_MODEL)")
     parser.add_argument(
         "--reasoning-effort",
-        default=REVIEW_REASONING_EFFORT,
+        default=DECLUTTERING_REASONING_EFFORT,
         metavar="EFFORT",
-        help=f"the model's reasoning effort (default: {REVIEW_REASONING_EFFORT})",
+        help=f"the model's reasoning effort (default: {DECLUTTERING_REASONING_EFFORT})",
     )
     return parser.parse_args(argv)
 

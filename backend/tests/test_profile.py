@@ -56,9 +56,9 @@ async def test_a_save_keeps_the_notes_it_repeats_and_writes_the_others_anew(
     # The cycling note comes first now and claims another source, the swimming note is edited,
     # and one note is new.
     notes = [
-        cycles | {"source": "review"},
+        cycles | {"source": "decluttering"},
         note("I swim on Tuesdays", "user"),
-        note("I keep things for guests", "review"),
+        note("I keep things for guests", "decluttering"),
     ]
 
     response = await put_profile(api, token, {"notes": notes})
@@ -161,7 +161,7 @@ INVALID_PROFILES: dict[str, tuple[dict[str, Any], str, str]] = {
         "too_long",
     ),
     "repeated_note": (
-        {"notes": [note("I swim", "user"), note("I swim", "review")]},
+        {"notes": [note("I swim", "user"), note("I swim", "decluttering")]},
         "body.notes",
         "duplicate_note",
     ),

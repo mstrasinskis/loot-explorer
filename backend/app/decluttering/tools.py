@@ -1,4 +1,4 @@
-"""The tools of a review session: two closures that write, bound to the session's account, the
+"""The tools of a decluttering session: two closures that write, bound to the session's account, the
 catalog as the turn read it, and the trace. `save_note` adds a note to an item or to the
 person, and `start_trial` starts a trial. Each records its call in the trace, and returns an
 explicit error result when it fails, so that the model can never mistake a failure for a
@@ -45,7 +45,7 @@ class StartedTrial:
     substitutes: str
 
 
-class ReviewWriter(Protocol):
+class DeclutteringWriter(Protocol):
     """Where the tools write: the catalog, or a record of the script's."""
 
     async def save_note(self, item_id: uuid.UUID | None, note: NoteInput) -> None:
@@ -58,7 +58,7 @@ class ReviewWriter(Protocol):
 
 
 @dataclass
-class ReviewToolContext:
+class DeclutteringToolContext:
     """What a turn's tools are bound to: the catalog as the turn's prompt read it, the items in
     a trial, which a trial started this turn joins, the writer, and the trace. The tools append
     what they wrote, one at a time: the agent runs the calls of one model turn at once, and the
@@ -66,14 +66,14 @@ class ReviewToolContext:
 
     items: Mapping[uuid.UUID, CatalogItem]
     in_trial: set[uuid.UUID]
-    writer: ReviewWriter
+    writer: DeclutteringWriter
     trace: Trace
     saved_notes: list[SavedNote] = field(default_factory=list)
     trials: list[StartedTrial] = field(default_factory=list)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
-def build_tools(context: ReviewToolContext) -> list[BaseTool]:
+def build_tools(context: DeclutteringToolContext) -> list[BaseTool]:
     """The two tools, bound to `context`. Their docstrings are what the model reads."""
 
     @tool
@@ -115,7 +115,7 @@ def _parse_id(text: str, name: str) -> uuid.UUID:
         raise ToolError(f"{name} must be an item ID, as the catalog lists them.") from None
 
 
-def _item_of(context: ReviewToolContext, text: str, name: str) -> CatalogItem:
+def _item_of(context: DeclutteringToolContext, text: str, name: str) -> CatalogItem:
     item = context.items.get(_parse_id(text, name))
     if item is None:
         # Clipped to an ID's length, because it is model output.
@@ -124,14 +124,14 @@ def _item_of(context: ReviewToolContext, text: str, name: str) -> CatalogItem:
 
 
 async def _save_note(
-    context: ReviewToolContext, text: str, item_id: str | None, related_item_id: str | None
+    context: DeclutteringToolContext, text: str, item_id: str | None, related_item_id: str | None
 ) -> tuple[dict[str, Any], str]:
     async with context.lock:
         return await _save_note_now(context, text, item_id, related_item_id)
 
 
 async def _save_note_now(
-    context: ReviewToolContext, text: str, item_id: str | None, related_item_id: str | None
+    context: DeclutteringToolContext, text: str, item_id: str | None, related_item_id: str | None
 ) -> tuple[dict[str, Any], str]:
     item = None if item_id is None else _item_of(context, item_id, "item_id")
     related = (
@@ -141,7 +141,9 @@ async def _save_note_now(
         raise ToolError("related_item_id must be another item than item_id.")
     try:
         note = NoteInput(
-            text=text, source="review", related_item_id=None if related is None else related.id
+            text=text,
+            source="decluttering",
+            related_item_id=None if related is None else related.id,
         )
     except ValidationError as error:
         raise ToolError(f"The note was not saved: {error.errors()[0]['msg']}.") from None
@@ -164,14 +166,14 @@ async def _save_note_now(
 
 
 async def _start_trial(
-    context: ReviewToolContext, item_id: str, days: int, substitute_ids: list[str]
+    context: DeclutteringToolContext, item_id: str, days: int, substitute_ids: list[str]
 ) -> tuple[dict[str, Any], str]:
     async with context.lock:
         return await _start_trial_now(context, item_id, days, substitute_ids)
 
 
 async def _start_trial_now(
-    context: ReviewToolContext, item_id: str, days: int, substitute_ids: list[str]
+    context: DeclutteringToolContext, item_id: str, days: int, substitute_ids: list[str]
 ) -> tuple[dict[str, Any], str]:
     item = _item_of(context, item_id, "item_id")
     if not 1 <= days <= MAX_TRIAL_DAYS:

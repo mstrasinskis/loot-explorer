@@ -1,4 +1,4 @@
-"""The review sessions on the test database, with a scripted model: the opening turn with the
+"""The decluttering sessions on the test database, with a scripted model: the opening turn with the
 snapshot of the group and the usage records, the list and the session, the turns' tools that
 write notes and start trials, the tool results the model sees, the replay of the turns, the
 bodies and the sessions the routes reject, the failed turns, the log line, the trace, and the
@@ -30,16 +30,16 @@ from app.decluttering.agent import (
     OPENING,
     Candidate,
     Turn,
-    get_review_model,
+    get_decluttering_model,
     ground,
 )
 from app.decluttering.prompts import SESSION_RULES
-from app.decluttering.schemas import Purpose, ReviewGroup
+from app.decluttering.schemas import DeclutteringGroup, Purpose
 from app.decluttering.sessions import MAX_REPLAYED_TURNS, create_session
 from app.decluttering.trials import start_trial
 from app.llm.tracing import Tracing
 from app.main import create_app
-from app.models import Note, ReviewSession, Trial, UsageRecord
+from app.models import DeclutteringSession, Note, Trial, UsageRecord
 from tests.assistant import ScriptedChatModel, scripted, tool_calls
 from tests.conftest import bearer, create_account, joined_session, without_accounts
 from tests.helpers import CHAT_MODEL, CLIENT_HEADERS, OPENROUTER_URL, completion
@@ -50,7 +50,7 @@ from tests.tracing import RecordingClient
 
 pytestmark = pytest.mark.anyio
 
-PATH = "/api/review/sessions"
+PATH = "/api/decluttering/sessions"
 # What one scripted model call bills
 BILLED = {
     "model": CHAT_MODEL,
@@ -66,7 +66,7 @@ def use_model(app: FastAPI) -> Callable[[BaseChatModel], None]:
     """Give the app a model of the test's for the sessions."""
 
     def use(model: BaseChatModel) -> None:
-        app.dependency_overrides[get_review_model] = lambda: model
+        app.dependency_overrides[get_decluttering_model] = lambda: model
 
     return use
 
@@ -135,7 +135,7 @@ async def analyze(api: httpx.AsyncClient, token: str, *groups: dict[str, Any]) -
     body = completion({"groups": list(groups)}, usage=None)
     with respx.mock:
         respx.post(OPENROUTER_URL).mock(return_value=httpx.Response(200, json=body))
-        response = await api.post("/api/review/analysis", headers=bearer(token))
+        response = await api.post("/api/decluttering/analysis", headers=bearer(token))
     assert response.status_code == 200, response.text
 
 
@@ -161,7 +161,9 @@ async def billed_calls(db_connection: AsyncConnection) -> list[tuple[Any, ...]]:
 async def session_rows(db_connection: AsyncConnection) -> list[tuple[str, int]]:
     """Each session's status and its number of turns."""
     rows = await db_connection.execute(
-        select(ReviewSession.status, ReviewSession.messages).order_by(ReviewSession.created_at)
+        select(DeclutteringSession.status, DeclutteringSession.messages).order_by(
+            DeclutteringSession.created_at
+        )
     )
     return [(status, len(messages)) for status, messages in rows]
 
@@ -250,7 +252,7 @@ async def test_a_start_runs_the_opening_turn_on_the_group_and_keeps_the_session(
     assert prompt.endswith(f"# Active trials\n\nNone.\n\nToday is {today().isoformat()}.\n")
     assert [(type(message), message.text) for message in messages[1:]] == [(HumanMessage, OPENING)]
     assert model.tool_names == ["save_note", "start_trial", "Turn"]
-    assert await billed_calls(db_connection) == [("review", CHAT_MODEL, 120, None)]
+    assert await billed_calls(db_connection) == [("decluttering", CHAT_MODEL, 120, None)]
     # The list and the session show it
     response = await api.get(PATH, headers=bearer(token))
     assert response.status_code == 200
@@ -360,13 +362,13 @@ async def test_the_tools_write_the_notes_and_the_trial_and_the_turn_reports_them
         "endsOn": (today() + timedelta(days=30)).isoformat(),
         "substitutes": "Olive roll-top backpack",
     }
-    # The notes are in the catalog, with the source `review`, and the item was embedded again
+    # The notes are in the catalog, with the source `decluttering`, and the item was embedded again
     assert stored_notes(await get_item(api, token, duffel)) == [
         note("Packs for a weekend: Gray weekender duffel."),
-        note("The backpack stands in for it on weekends.", "review", backpack),
+        note("The backpack stands in for it on weekends.", "decluttering", backpack),
     ]
     assert stored_notes(await api.get("/api/profile", headers=bearer(token))) == [
-        note("I never take two bags.", "review")
+        note("I never take two bags.", "decluttering")
     ]
     [embedding_call] = embeddings_route.calls[embedded_before:]
     assert "The backpack stands in for it on weekends." in embedding_call.request.content.decode()
@@ -375,7 +377,7 @@ async def test_the_tools_write_the_notes_and_the_trial_and_the_turn_reports_them
         select(Trial.session_id, Trial.substitutes).where(Trial.id == uuid.UUID(trial_id))
     )
     assert row.one() == (uuid.UUID(session_id), "Olive roll-top backpack")
-    response = await api.get("/api/review/trials", headers=bearer(token))
+    response = await api.get("/api/decluttering/trials", headers=bearer(token))
     assert [listed["id"] for listed in response.json()["trials"]] == [trial_id]
     # The model saw each tool's result
     results = [json.loads(str(message.content)) for message in model.calls[1][-3:]]
@@ -397,7 +399,7 @@ async def test_the_tools_write_the_notes_and_the_trial_and_the_turn_reports_them
         },
     ]
     assert await session_rows(db_connection) == [("open", 2)]
-    assert await billed_calls(db_connection) == [("review", CHAT_MODEL, 120, None)] * 3
+    assert await billed_calls(db_connection) == [("decluttering", CHAT_MODEL, 120, None)] * 3
 
 
 REFUSED_CALLS: dict[str, tuple[str, dict[str, Any], str]] = {
@@ -774,7 +776,10 @@ async def test_a_failed_opening_turn_leaves_no_session_and_records_what_it_bille
         }
     else:
         assert body["usage"] is None
-    assert await billed_calls(db_connection) == [("review", CHAT_MODEL, 120, code)] * billed_count
+    assert (
+        await billed_calls(db_connection)
+        == [("decluttering", CHAT_MODEL, 120, code)] * billed_count
+    )
     assert await session_rows(db_connection) == []
     assert (await api.get(PATH, headers=bearer(token))).json() == {"sessions": []}
 
@@ -804,11 +809,11 @@ async def test_a_failed_later_turn_leaves_the_session_as_it_was_and_the_notes_it
     assert response.json()["error"]["code"] == "provider_timeout"
     assert await session_rows(db_connection) == [("open", 1)]
     assert stored_notes(await api.get("/api/profile", headers=bearer(token))) == [
-        note("I never take two bags.", "review")
+        note("I never take two bags.", "decluttering")
     ]
     assert await billed_calls(db_connection) == [
-        ("review", CHAT_MODEL, 120, None),
-        ("review", CHAT_MODEL, 120, "provider_timeout"),
+        ("decluttering", CHAT_MODEL, 120, None),
+        ("decluttering", CHAT_MODEL, 120, "provider_timeout"),
     ]
 
 
@@ -890,7 +895,7 @@ async def test_the_turn_is_traced_under_the_request_id(
     assert response.status_code == 201, response.text
     (root,) = client.roots()
     assert root["id"] == uuid.UUID(response.headers["X-Request-ID"])
-    assert (root["name"], root["session_name"]) == ("review", "loot-explorer")
+    assert (root["name"], root["session_name"]) == ("decluttering", "loot-explorer")
     assert root["inputs"]["messages"][0].content == OPENING
 
 
@@ -900,7 +905,7 @@ async def test_a_deleted_session_leaves_its_trial_without_a_session(
     token = await create_account(api)
     duffel, _backpack, _suitcase = await fill_catalog(api, token)
     account_id = await account_id_of(db_connection, token)
-    stored_group = ReviewGroup(
+    stored_group = DeclutteringGroup(
         title="Bags", purposes=[Purpose(text="trips", inferred=False)], why="Why.", item_ids=[]
     )
     now = datetime.now(UTC)
@@ -914,10 +919,12 @@ async def test_a_deleted_session_leaves_its_trial_without_a_session(
         == session_id
     )
 
-    await db_connection.execute(delete(ReviewSession).where(ReviewSession.id == session_id))
+    await db_connection.execute(
+        delete(DeclutteringSession).where(DeclutteringSession.id == session_id)
+    )
 
     assert await db_connection.scalar(select(Trial.session_id).where(Trial.id == trial_id)) is None
-    response = await api.get("/api/review/trials", headers=bearer(token))
+    response = await api.get("/api/decluttering/trials", headers=bearer(token))
     assert [listed["id"] for listed in response.json()["trials"]] == [str(trial_id)]
 
 

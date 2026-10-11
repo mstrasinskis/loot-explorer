@@ -288,6 +288,458 @@
         "title": "CreateAccountResponse",
         "type": "object"
       },
+      "DeclutteringAnalysis": {
+        "description": "The account's latest analysis: when the discovery ran, on which model, and its groups.",
+        "properties": {
+          "createdAt": {
+            "description": "Unix milliseconds",
+            "title": "Createdat",
+            "type": "integer"
+          },
+          "groups": {
+            "description": "The most likely excess first, at most ten. Empty when the model found none, or when the catalog had fewer than two items",
+            "items": {
+              "$ref": "#/components/schemas/DeclutteringGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "model": {
+            "description": "The chat model that proposed the groups",
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "model",
+          "groups"
+        ],
+        "title": "DeclutteringAnalysis",
+        "type": "object"
+      },
+      "DeclutteringAnalysisResult": {
+        "description": "The analysis that a run returns, with what the run billed.",
+        "properties": {
+          "createdAt": {
+            "description": "Unix milliseconds",
+            "title": "Createdat",
+            "type": "integer"
+          },
+          "groups": {
+            "description": "The most likely excess first, at most ten. Empty when the model found none, or when the catalog had fewer than two items",
+            "items": {
+              "$ref": "#/components/schemas/DeclutteringGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "model": {
+            "description": "The chat model that proposed the groups",
+            "title": "Model",
+            "type": "string"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the provider reported no usage, or when the catalog was too small for a call"
+          }
+        },
+        "required": [
+          "createdAt",
+          "model",
+          "groups",
+          "usage"
+        ],
+        "title": "DeclutteringAnalysisResult",
+        "type": "object"
+      },
+      "DeclutteringGroup": {
+        "description": "A hypothesis of the discovery: items that serve the same purpose, so that one of them may\nbe excess. The session on the group decides that with the person.",
+        "properties": {
+          "itemIds": {
+            "description": "The group's items, at least two, in the model's order",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Itemids",
+            "type": "array"
+          },
+          "purposes": {
+            "items": {
+              "$ref": "#/components/schemas/Purpose"
+            },
+            "title": "Purposes",
+            "type": "array"
+          },
+          "title": {
+            "description": "A few words",
+            "title": "Title",
+            "type": "string"
+          },
+          "why": {
+            "description": "What the items share and why the group may hold excess, for the person",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "purposes",
+          "why",
+          "itemIds"
+        ],
+        "title": "DeclutteringGroup",
+        "type": "object"
+      },
+      "DeclutteringMessage": {
+        "description": "One exchange of a session: what the person said, and the agent's turn on it.",
+        "properties": {
+          "text": {
+            "description": "The person's message. The first one opens the session.",
+            "title": "Text",
+            "type": "string"
+          },
+          "turn": {
+            "$ref": "#/components/schemas/DeclutteringTurn"
+          }
+        },
+        "required": [
+          "text",
+          "turn"
+        ],
+        "title": "DeclutteringMessage",
+        "type": "object"
+      },
+      "DeclutteringMessageInput": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "description": "What the person says, at most 4000 characters",
+            "maxLength": 4000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "DeclutteringMessageInput",
+        "type": "object"
+      },
+      "DeclutteringSession": {
+        "description": "A session with its turns, the opening turn first.",
+        "properties": {
+          "createdAt": {
+            "description": "Unix milliseconds",
+            "title": "Createdat",
+            "type": "integer"
+          },
+          "group": {
+            "$ref": "#/components/schemas/DeclutteringGroup",
+            "description": "The session's group, as the analysis proposed it when the session started"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/DeclutteringMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "Unix milliseconds, of the last turn or the close",
+            "title": "Updatedat",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "group",
+          "messages"
+        ],
+        "title": "DeclutteringSession",
+        "type": "object"
+      },
+      "DeclutteringSessionList": {
+        "properties": {
+          "sessions": {
+            "description": "The open sessions first, the last updated at the top of each part",
+            "items": {
+              "$ref": "#/components/schemas/DeclutteringSessionSummary"
+            },
+            "title": "Sessions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessions"
+        ],
+        "title": "DeclutteringSessionList",
+        "type": "object"
+      },
+      "DeclutteringSessionResult": {
+        "description": "The session that a start returns, with what the opening turn billed.",
+        "properties": {
+          "createdAt": {
+            "description": "Unix milliseconds",
+            "title": "Createdat",
+            "type": "integer"
+          },
+          "group": {
+            "$ref": "#/components/schemas/DeclutteringGroup",
+            "description": "The session's group, as the analysis proposed it when the session started"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/DeclutteringMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "Unix milliseconds, of the last turn or the close",
+            "title": "Updatedat",
+            "type": "integer"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sum over the opening turn's model calls, under the chat model's name. Null when the provider billed nothing."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "group",
+          "messages",
+          "usage"
+        ],
+        "title": "DeclutteringSessionResult",
+        "type": "object"
+      },
+      "DeclutteringSessionStart": {
+        "additionalProperties": false,
+        "properties": {
+          "groupIndex": {
+            "description": "The index of the group in the latest analysis's `groups`, from 0",
+            "minimum": 0.0,
+            "title": "Groupindex",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "groupIndex"
+        ],
+        "title": "DeclutteringSessionStart",
+        "type": "object"
+      },
+      "DeclutteringSessionSummary": {
+        "description": "A session as the list shows it.",
+        "properties": {
+          "createdAt": {
+            "description": "Unix milliseconds",
+            "title": "Createdat",
+            "type": "integer"
+          },
+          "group": {
+            "$ref": "#/components/schemas/DeclutteringGroup",
+            "description": "The session's group, as the analysis proposed it when the session started"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "Unix milliseconds, of the last turn or the close",
+            "title": "Updatedat",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "group"
+        ],
+        "title": "DeclutteringSessionSummary",
+        "type": "object"
+      },
+      "DeclutteringTurn": {
+        "description": "One turn of the agent: its reply with the candidates in order, its question, and what its\ntools wrote.",
+        "properties": {
+          "candidates": {
+            "description": "The group's items as candidates, the least meaningful loss first. Only items of the group, which the catalog still holds.",
+            "items": {
+              "$ref": "#/components/schemas/Candidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One question, when its answer can change the order. Null otherwise.",
+            "title": "Question"
+          },
+          "reply": {
+            "description": "The answer, in plain text",
+            "title": "Reply",
+            "type": "string"
+          },
+          "savedNotes": {
+            "description": "The notes the agent saved, in call order",
+            "items": {
+              "$ref": "#/components/schemas/SavedNote"
+            },
+            "title": "Savednotes",
+            "type": "array"
+          },
+          "trials": {
+            "description": "The trials the agent started, in call order",
+            "items": {
+              "$ref": "#/components/schemas/StartedTrial"
+            },
+            "title": "Trials",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reply",
+          "candidates",
+          "question",
+          "savedNotes",
+          "trials"
+        ],
+        "title": "DeclutteringTurn",
+        "type": "object"
+      },
+      "DeclutteringTurnResult": {
+        "description": "The turn that a message gets, with what the request billed.",
+        "properties": {
+          "candidates": {
+            "description": "The group's items as candidates, the least meaningful loss first. Only items of the group, which the catalog still holds.",
+            "items": {
+              "$ref": "#/components/schemas/Candidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One question, when its answer can change the order. Null otherwise.",
+            "title": "Question"
+          },
+          "reply": {
+            "description": "The answer, in plain text",
+            "title": "Reply",
+            "type": "string"
+          },
+          "savedNotes": {
+            "description": "The notes the agent saved, in call order",
+            "items": {
+              "$ref": "#/components/schemas/SavedNote"
+            },
+            "title": "Savednotes",
+            "type": "array"
+          },
+          "trials": {
+            "description": "The trials the agent started, in call order",
+            "items": {
+              "$ref": "#/components/schemas/StartedTrial"
+            },
+            "title": "Trials",
+            "type": "array"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sum over the turn's model calls, under the chat model's name. Null when the provider billed nothing."
+          }
+        },
+        "required": [
+          "reply",
+          "candidates",
+          "question",
+          "savedNotes",
+          "trials",
+          "usage"
+        ],
+        "title": "DeclutteringTurnResult",
+        "type": "object"
+      },
       "DetectedItem": {
         "properties": {
           "box_2d": {
@@ -895,11 +1347,11 @@
             "title": "Relateditemid"
           },
           "source": {
-            "description": "Who wrote the note: the recognition, the user or the review agent. A note that a save keeps also keeps its source.",
+            "description": "Who wrote the note: the recognition, the user or the decluttering agent. A note that a save keeps also keeps its source.",
             "enum": [
               "recognition",
               "user",
-              "review"
+              "decluttering"
             ],
             "title": "Source",
             "type": "string"
@@ -938,11 +1390,11 @@
             "title": "Relateditemid"
           },
           "source": {
-            "description": "Who wrote the note: the recognition, the user or the review agent. A note that a save keeps also keeps its source.",
+            "description": "Who wrote the note: the recognition, the user or the decluttering agent. A note that a save keeps also keeps its source.",
             "enum": [
               "recognition",
               "user",
-              "review"
+              "decluttering"
             ],
             "title": "Source",
             "type": "string"
@@ -1047,460 +1499,8 @@
         "title": "RecognizeResponse",
         "type": "object"
       },
-      "ReviewAnalysis": {
-        "description": "The account's latest analysis: when the discovery ran, on which model, and its groups.",
-        "properties": {
-          "createdAt": {
-            "description": "Unix milliseconds",
-            "title": "Createdat",
-            "type": "integer"
-          },
-          "groups": {
-            "description": "The most likely excess first, at most ten. Empty when the model found none, or when the catalog had fewer than two items",
-            "items": {
-              "$ref": "#/components/schemas/ReviewGroup"
-            },
-            "title": "Groups",
-            "type": "array"
-          },
-          "model": {
-            "description": "The chat model that proposed the groups",
-            "title": "Model",
-            "type": "string"
-          }
-        },
-        "required": [
-          "createdAt",
-          "model",
-          "groups"
-        ],
-        "title": "ReviewAnalysis",
-        "type": "object"
-      },
-      "ReviewAnalysisResult": {
-        "description": "The analysis that a run returns, with what the run billed.",
-        "properties": {
-          "createdAt": {
-            "description": "Unix milliseconds",
-            "title": "Createdat",
-            "type": "integer"
-          },
-          "groups": {
-            "description": "The most likely excess first, at most ten. Empty when the model found none, or when the catalog had fewer than two items",
-            "items": {
-              "$ref": "#/components/schemas/ReviewGroup"
-            },
-            "title": "Groups",
-            "type": "array"
-          },
-          "model": {
-            "description": "The chat model that proposed the groups",
-            "title": "Model",
-            "type": "string"
-          },
-          "usage": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Usage"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null when the provider reported no usage, or when the catalog was too small for a call"
-          }
-        },
-        "required": [
-          "createdAt",
-          "model",
-          "groups",
-          "usage"
-        ],
-        "title": "ReviewAnalysisResult",
-        "type": "object"
-      },
-      "ReviewGroup": {
-        "description": "A hypothesis of the discovery: items that serve the same purpose, so that one of them may\nbe excess. The review of the group decides that with the person.",
-        "properties": {
-          "itemIds": {
-            "description": "The group's items, at least two, in the model's order",
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Itemids",
-            "type": "array"
-          },
-          "purposes": {
-            "items": {
-              "$ref": "#/components/schemas/Purpose"
-            },
-            "title": "Purposes",
-            "type": "array"
-          },
-          "title": {
-            "description": "A few words",
-            "title": "Title",
-            "type": "string"
-          },
-          "why": {
-            "description": "What the items share and why the group may hold excess, for the person",
-            "title": "Why",
-            "type": "string"
-          }
-        },
-        "required": [
-          "title",
-          "purposes",
-          "why",
-          "itemIds"
-        ],
-        "title": "ReviewGroup",
-        "type": "object"
-      },
-      "ReviewMessage": {
-        "description": "One exchange of a session: what the person said, and the agent's turn on it.",
-        "properties": {
-          "text": {
-            "description": "The person's message. The first one opens the session.",
-            "title": "Text",
-            "type": "string"
-          },
-          "turn": {
-            "$ref": "#/components/schemas/ReviewTurn"
-          }
-        },
-        "required": [
-          "text",
-          "turn"
-        ],
-        "title": "ReviewMessage",
-        "type": "object"
-      },
-      "ReviewMessageInput": {
-        "additionalProperties": false,
-        "properties": {
-          "text": {
-            "description": "What the person says, at most 4000 characters",
-            "maxLength": 4000,
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text"
-        ],
-        "title": "ReviewMessageInput",
-        "type": "object"
-      },
-      "ReviewSession": {
-        "description": "A session with its turns, the opening turn first.",
-        "properties": {
-          "createdAt": {
-            "description": "Unix milliseconds",
-            "title": "Createdat",
-            "type": "integer"
-          },
-          "group": {
-            "$ref": "#/components/schemas/ReviewGroup",
-            "description": "The reviewed group, as the analysis proposed it when the session started"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "messages": {
-            "items": {
-              "$ref": "#/components/schemas/ReviewMessage"
-            },
-            "title": "Messages",
-            "type": "array"
-          },
-          "status": {
-            "enum": [
-              "open",
-              "closed"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "updatedAt": {
-            "description": "Unix milliseconds, of the last turn or the close",
-            "title": "Updatedat",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "createdAt",
-          "updatedAt",
-          "group",
-          "messages"
-        ],
-        "title": "ReviewSession",
-        "type": "object"
-      },
-      "ReviewSessionList": {
-        "properties": {
-          "sessions": {
-            "description": "The open sessions first, the last updated at the top of each part",
-            "items": {
-              "$ref": "#/components/schemas/ReviewSessionSummary"
-            },
-            "title": "Sessions",
-            "type": "array"
-          }
-        },
-        "required": [
-          "sessions"
-        ],
-        "title": "ReviewSessionList",
-        "type": "object"
-      },
-      "ReviewSessionResult": {
-        "description": "The session that a start returns, with what the opening turn billed.",
-        "properties": {
-          "createdAt": {
-            "description": "Unix milliseconds",
-            "title": "Createdat",
-            "type": "integer"
-          },
-          "group": {
-            "$ref": "#/components/schemas/ReviewGroup",
-            "description": "The reviewed group, as the analysis proposed it when the session started"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "messages": {
-            "items": {
-              "$ref": "#/components/schemas/ReviewMessage"
-            },
-            "title": "Messages",
-            "type": "array"
-          },
-          "status": {
-            "enum": [
-              "open",
-              "closed"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "updatedAt": {
-            "description": "Unix milliseconds, of the last turn or the close",
-            "title": "Updatedat",
-            "type": "integer"
-          },
-          "usage": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Usage"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The sum over the opening turn's model calls, under the chat model's name. Null when the provider billed nothing."
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "createdAt",
-          "updatedAt",
-          "group",
-          "messages",
-          "usage"
-        ],
-        "title": "ReviewSessionResult",
-        "type": "object"
-      },
-      "ReviewSessionStart": {
-        "additionalProperties": false,
-        "properties": {
-          "groupIndex": {
-            "description": "The index of the group in the latest analysis's `groups`, from 0",
-            "minimum": 0.0,
-            "title": "Groupindex",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "groupIndex"
-        ],
-        "title": "ReviewSessionStart",
-        "type": "object"
-      },
-      "ReviewSessionSummary": {
-        "description": "A session as the list shows it.",
-        "properties": {
-          "createdAt": {
-            "description": "Unix milliseconds",
-            "title": "Createdat",
-            "type": "integer"
-          },
-          "group": {
-            "$ref": "#/components/schemas/ReviewGroup",
-            "description": "The reviewed group, as the analysis proposed it when the session started"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "open",
-              "closed"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "updatedAt": {
-            "description": "Unix milliseconds, of the last turn or the close",
-            "title": "Updatedat",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "createdAt",
-          "updatedAt",
-          "group"
-        ],
-        "title": "ReviewSessionSummary",
-        "type": "object"
-      },
-      "ReviewTurn": {
-        "description": "One turn of the agent: its reply with the candidates in order, its question, and what its\ntools wrote.",
-        "properties": {
-          "candidates": {
-            "description": "The group's items as candidates, the least meaningful loss first. Only items of the group, which the catalog still holds.",
-            "items": {
-              "$ref": "#/components/schemas/Candidate"
-            },
-            "title": "Candidates",
-            "type": "array"
-          },
-          "question": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "One question, when its answer can change the order. Null otherwise.",
-            "title": "Question"
-          },
-          "reply": {
-            "description": "The answer, in plain text",
-            "title": "Reply",
-            "type": "string"
-          },
-          "savedNotes": {
-            "description": "The notes the agent saved, in call order",
-            "items": {
-              "$ref": "#/components/schemas/SavedNote"
-            },
-            "title": "Savednotes",
-            "type": "array"
-          },
-          "trials": {
-            "description": "The trials the agent started, in call order",
-            "items": {
-              "$ref": "#/components/schemas/StartedTrial"
-            },
-            "title": "Trials",
-            "type": "array"
-          }
-        },
-        "required": [
-          "reply",
-          "candidates",
-          "question",
-          "savedNotes",
-          "trials"
-        ],
-        "title": "ReviewTurn",
-        "type": "object"
-      },
-      "ReviewTurnResult": {
-        "description": "The turn that a message gets, with what the request billed.",
-        "properties": {
-          "candidates": {
-            "description": "The group's items as candidates, the least meaningful loss first. Only items of the group, which the catalog still holds.",
-            "items": {
-              "$ref": "#/components/schemas/Candidate"
-            },
-            "title": "Candidates",
-            "type": "array"
-          },
-          "question": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "One question, when its answer can change the order. Null otherwise.",
-            "title": "Question"
-          },
-          "reply": {
-            "description": "The answer, in plain text",
-            "title": "Reply",
-            "type": "string"
-          },
-          "savedNotes": {
-            "description": "The notes the agent saved, in call order",
-            "items": {
-              "$ref": "#/components/schemas/SavedNote"
-            },
-            "title": "Savednotes",
-            "type": "array"
-          },
-          "trials": {
-            "description": "The trials the agent started, in call order",
-            "items": {
-              "$ref": "#/components/schemas/StartedTrial"
-            },
-            "title": "Trials",
-            "type": "array"
-          },
-          "usage": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Usage"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The sum over the turn's model calls, under the chat model's name. Null when the provider billed nothing."
-          }
-        },
-        "required": [
-          "reply",
-          "candidates",
-          "question",
-          "savedNotes",
-          "trials",
-          "usage"
-        ],
-        "title": "ReviewTurnResult",
-        "type": "object"
-      },
       "SavedNote": {
-        "description": "A note that the agent saved during the turn, with the source `review`.",
+        "description": "A note that the agent saved during the turn, with the source `decluttering`.",
         "properties": {
           "itemId": {
             "anyOf": [
@@ -2278,6 +2278,1044 @@
           }
         ],
         "summary": "Send Messages"
+      }
+    },
+    "/api/decluttering/analysis": {
+      "get": {
+        "description": "The account's latest analysis. An account that has run none gets 404 `not_found`.",
+        "operationId": "read_latest_analysis",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeclutteringAnalysis"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Read Latest Analysis"
+      },
+      "post": {
+        "description": "Run the discovery over the account's catalog, store the result as the account's analysis,\nin place of the last one, and return it.\n\nOne call to the chat model, with every item, its notes, the notes about the person and the\nactive trials, whose items the discovery treats as absent. A catalog of fewer than two\nitems gets an empty analysis without a call. The call that the provider billed counts in\n`GET /api/usage`, a failed one too. Without an OpenRouter key, the answer is 503\n`not_configured` before any work.",
+        "operationId": "run_analysis",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeclutteringAnalysisResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "sensitive_content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_model_output, provider_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_configured"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "provider_timeout"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Run Analysis"
+      }
+    },
+    "/api/decluttering/sessions": {
+      "get": {
+        "description": "The account's sessions without their turns, the open ones first, the last updated at\nthe top of each part.",
+        "operationId": "list_decluttering_sessions",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeclutteringSessionList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "List Decluttering Sessions"
+      },
+      "post": {
+        "description": "Start a session on a group of the latest analysis, by its index, and run the opening\nturn: the agent ranks the group's items as candidates and asks its first question. The\nsession keeps the group as the analysis proposed it, so a later analysis does not change\nit.\n\nThe agent reads the whole catalog with its notes and the active trials, and writes through\nits tools: a note on an item or about the person, with the source `decluttering`, and a trial,\nonce the person agrees. Each model call that the provider billed counts in `GET /api/usage`,\nunder `decluttering`, in a failed request too. A failed opening turn leaves no session. Without\nan analysis, 404 `not_found`; with an index past the analysis's groups, 400\n`invalid_request`. Without an OpenRouter key, 503 `not_configured` before any work.",
+        "operationId": "start_decluttering_session",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclutteringSessionStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeclutteringSessionResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "call_limit_exceeded, invalid_model_output, provider_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_configured"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "provider_timeout"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Start Decluttering Session"
+      }
+    },
+    "/api/decluttering/sessions/{session_id}": {
+      "get": {
+        "description": "The session with its turns, the opening turn first. A session that is not the\naccount's gets 404.",
+        "operationId": "read_decluttering_session",
+        "parameters": [
+          {
+            "description": "The session's ID",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "The session's ID",
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeclutteringSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Read Decluttering Session"
+      }
+    },
+    "/api/decluttering/sessions/{session_id}/close": {
+      "post": {
+        "description": "Close the session: it takes no more messages, and stays readable. Closing it again\nchanges nothing. A session that is not the account's gets 404.",
+        "operationId": "close_decluttering_session",
+        "parameters": [
+          {
+            "description": "The session's ID",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "The session's ID",
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Close Decluttering Session"
+      }
+    },
+    "/api/decluttering/sessions/{session_id}/messages": {
+      "post": {
+        "description": "Say something in the session and get the agent's turn on it: its reply, the candidates\nin their new order, its question, and what its tools wrote. The agent reads the session's\nlast ten turns and the catalog as it is now.\n\nA failed turn leaves the session as it was, and what the tools wrote before the failure\nstays in the catalog. A closed session gets 400 `invalid_request`, and a session that is\nnot the account's 404.",
+        "operationId": "send_decluttering_message",
+        "parameters": [
+          {
+            "description": "The session's ID",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "The session's ID",
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclutteringMessageInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeclutteringTurnResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "call_limit_exceeded, invalid_model_output, provider_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_configured"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "provider_timeout"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Send Decluttering Message"
+      }
+    },
+    "/api/decluttering/trials": {
+      "get": {
+        "description": "The active trials, the one that ends first at the top, each with its item's name and\nthumbnail. A trial starts in a decluttering session.",
+        "operationId": "list_trials",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrialList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "List Trials"
+      }
+    },
+    "/api/decluttering/trials/{trial_id}/end": {
+      "post": {
+        "description": "End the trial with the person's decision, `keep` or `part`. The item stays in the\ncatalog either way, and deleting it is the person's step; it can start a new trial later.\nA trial that is not the account's or has ended gets 404.",
+        "operationId": "finish_trial",
+        "parameters": [
+          {
+            "description": "The trial's ID",
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "description": "The trial's ID",
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialEnd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Finish Trial"
+      }
+    },
+    "/api/decluttering/trials/{trial_id}/extend": {
+      "post": {
+        "description": "Move the trial's last day, to a day after today and at most a year ahead, otherwise 400\n`invalid_request`. A trial that is not the account's or has ended gets 404.",
+        "operationId": "move_trial_end",
+        "parameters": [
+          {
+            "description": "The trial's ID",
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "description": "The trial's ID",
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialExtension"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trial"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Move Trial End"
+      }
+    },
+    "/api/decluttering/trials/{trial_id}/needed": {
+      "post": {
+        "description": "The item was needed: write what for as a note on the item, \"Needed during the trial on\n{date}: {what}\", with the source `user`, and keep the trial running. The item is embedded\nagain after the response, as after a save. A trial that is not the account's or has ended\ngets 404, and an item with its limit of notes 400 `invalid_request`.",
+        "operationId": "record_trial_need",
+        "parameters": [
+          {
+            "description": "The trial's ID",
+            "in": "path",
+            "name": "trial_id",
+            "required": true,
+            "schema": {
+              "description": "The trial's ID",
+              "format": "uuid",
+              "title": "Trial Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrialNeed"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trial"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Record Trial Need"
       }
     },
     "/api/health": {
@@ -3262,1044 +4300,6 @@
           }
         ],
         "summary": "Recognize"
-      }
-    },
-    "/api/review/analysis": {
-      "get": {
-        "description": "The account's latest analysis. An account that has run none gets 404 `not_found`.",
-        "operationId": "read_latest_analysis",
-        "parameters": [
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReviewAnalysis"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "Read Latest Analysis"
-      },
-      "post": {
-        "description": "Run the discovery over the account's catalog, store the result as the account's analysis,\nin place of the last one, and return it.\n\nOne call to the chat model, with every item, its notes, the notes about the person and the\nactive trials, whose items the discovery treats as absent. A catalog of fewer than two\nitems gets an empty analysis without a call. The call that the provider billed counts in\n`GET /api/usage`, a failed one too. Without an OpenRouter key, the answer is 503\n`not_configured` before any work.",
-        "operationId": "run_analysis",
-        "parameters": [
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReviewAnalysisResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "sensitive_content"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_model_output, provider_error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_configured"
-          },
-          "504": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "provider_timeout"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "Run Analysis"
-      }
-    },
-    "/api/review/sessions": {
-      "get": {
-        "description": "The account's sessions without their turns, the open ones first, the last updated at\nthe top of each part.",
-        "operationId": "list_review_sessions",
-        "parameters": [
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReviewSessionList"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "List Review Sessions"
-      },
-      "post": {
-        "description": "Start a session on a group of the latest analysis, by its index, and run the opening\nturn: the agent ranks the group's items as candidates and asks its first question. The\nsession keeps the group as the analysis proposed it, so a later analysis does not change\nit.\n\nThe agent reads the whole catalog with its notes and the active trials, and writes through\nits tools: a note on an item or about the person, with the source `review`, and a trial,\nonce the person agrees. Each model call that the provider billed counts in `GET /api/usage`,\nunder `review`, in a failed request too. A failed opening turn leaves no session. Without\nan analysis, 404 `not_found`; with an index past the analysis's groups, 400\n`invalid_request`. Without an OpenRouter key, 503 `not_configured` before any work.",
-        "operationId": "start_review_session",
-        "parameters": [
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReviewSessionStart"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReviewSessionResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "call_limit_exceeded, invalid_model_output, provider_error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_configured"
-          },
-          "504": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "provider_timeout"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "Start Review Session"
-      }
-    },
-    "/api/review/sessions/{session_id}": {
-      "get": {
-        "description": "The session with its turns, the opening turn first. A session that is not the\naccount's gets 404.",
-        "operationId": "read_review_session",
-        "parameters": [
-          {
-            "description": "The session's ID",
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "description": "The session's ID",
-              "format": "uuid",
-              "title": "Session Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReviewSession"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "Read Review Session"
-      }
-    },
-    "/api/review/sessions/{session_id}/close": {
-      "post": {
-        "description": "Close the session: it takes no more messages, and stays readable. Closing it again\nchanges nothing. A session that is not the account's gets 404.",
-        "operationId": "close_review_session",
-        "parameters": [
-          {
-            "description": "The session's ID",
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "description": "The session's ID",
-              "format": "uuid",
-              "title": "Session Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "Close Review Session"
-      }
-    },
-    "/api/review/sessions/{session_id}/messages": {
-      "post": {
-        "description": "Say something in the session and get the agent's turn on it: its reply, the candidates\nin their new order, its question, and what its tools wrote. The agent reads the session's\nlast ten turns and the catalog as it is now.\n\nA failed turn leaves the session as it was, and what the tools wrote before the failure\nstays in the catalog. A closed session gets 400 `invalid_request`, and a session that is\nnot the account's 404.",
-        "operationId": "send_review_message",
-        "parameters": [
-          {
-            "description": "The session's ID",
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "description": "The session's ID",
-              "format": "uuid",
-              "title": "Session Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReviewMessageInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReviewTurnResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "call_limit_exceeded, invalid_model_output, provider_error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_configured"
-          },
-          "504": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "provider_timeout"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "Send Review Message"
-      }
-    },
-    "/api/review/trials": {
-      "get": {
-        "description": "The active trials, the one that ends first at the top, each with its item's name and\nthumbnail. A trial starts in a review session.",
-        "operationId": "list_trials",
-        "parameters": [
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TrialList"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "List Trials"
-      }
-    },
-    "/api/review/trials/{trial_id}/end": {
-      "post": {
-        "description": "End the trial with the person's decision, `keep` or `part`. The item stays in the\ncatalog either way, and deleting it is the person's step; it can start a new trial later.\nA trial that is not the account's or has ended gets 404.",
-        "operationId": "finish_trial",
-        "parameters": [
-          {
-            "description": "The trial's ID",
-            "in": "path",
-            "name": "trial_id",
-            "required": true,
-            "schema": {
-              "description": "The trial's ID",
-              "format": "uuid",
-              "title": "Trial Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TrialEnd"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "Finish Trial"
-      }
-    },
-    "/api/review/trials/{trial_id}/extend": {
-      "post": {
-        "description": "Move the trial's last day, to a day after today and at most a year ahead, otherwise 400\n`invalid_request`. A trial that is not the account's or has ended gets 404.",
-        "operationId": "move_trial_end",
-        "parameters": [
-          {
-            "description": "The trial's ID",
-            "in": "path",
-            "name": "trial_id",
-            "required": true,
-            "schema": {
-              "description": "The trial's ID",
-              "format": "uuid",
-              "title": "Trial Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TrialExtension"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Trial"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "Move Trial End"
-      }
-    },
-    "/api/review/trials/{trial_id}/needed": {
-      "post": {
-        "description": "The item was needed: write what for as a note on the item, \"Needed during the trial on\n{date}: {what}\", with the source `user`, and keep the trial running. The item is embedded\nagain after the response, as after a save. A trial that is not the account's or has ended\ngets 404, and an item with its limit of notes 400 `invalid_request`.",
-        "operationId": "record_trial_need",
-        "parameters": [
-          {
-            "description": "The trial's ID",
-            "in": "path",
-            "name": "trial_id",
-            "required": true,
-            "schema": {
-              "description": "The trial's ID",
-              "format": "uuid",
-              "title": "Trial Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TrialNeed"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Trial"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "Record Trial Need"
       }
     },
     "/api/usage": {

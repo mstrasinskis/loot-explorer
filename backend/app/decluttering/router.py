@@ -1,4 +1,4 @@
-"""The routes of the excess review: the analysis, which runs the discovery over the account's
+"""The routes of decluttering: the analysis, which runs the discovery over the account's
 catalog and keeps its latest result, the sessions, in which the agent reviews one group with the
 person, and the trials, living without an item for a while."""
 
@@ -16,20 +16,20 @@ from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.catalog.notes import NotesFull
 from app.catalog.schemas import thumbnail_data_url
 from app.db import SessionDep, SessionmakerDep
-from app.decluttering.agent import OPENING, ReviewModelDep
+from app.decluttering.agent import OPENING, DeclutteringModelDep
 from app.decluttering.analyses import analysis_response, read_analysis, read_catalog, save_analysis
 from app.decluttering.discovery import discover
 from app.decluttering.schemas import (
-    ReviewAnalysis,
-    ReviewAnalysisResult,
-    ReviewGroup,
-    ReviewMessageInput,
-    ReviewSession,
-    ReviewSessionList,
-    ReviewSessionResult,
-    ReviewSessionStart,
-    ReviewTurn,
-    ReviewTurnResult,
+    DeclutteringAnalysis,
+    DeclutteringAnalysisResult,
+    DeclutteringGroup,
+    DeclutteringMessageInput,
+    DeclutteringSession,
+    DeclutteringSessionList,
+    DeclutteringSessionResult,
+    DeclutteringSessionStart,
+    DeclutteringTurn,
+    DeclutteringTurnResult,
     Trial,
     TrialEnd,
     TrialExtension,
@@ -90,7 +90,7 @@ TURN_ERRORS = (
 
 
 @router.post(
-    "/api/review/analysis",
+    "/api/decluttering/analysis",
     response_class=AsciiJSONResponse,
     responses=error_responses(
         "unauthorized",
@@ -110,7 +110,7 @@ async def run_analysis(
     settings: SettingsDep,
     http_client: HttpClientDep,
     record_usage: UsageRecorder,
-) -> ReviewAnalysisResult:
+) -> DeclutteringAnalysisResult:
     """Run the discovery over the account's catalog, store the result as the account's analysis,
     in place of the last one, and return it.
 
@@ -129,7 +129,7 @@ async def run_analysis(
     await session.commit()
     log["item_count"] = len(items)
     now = datetime.now(UTC)
-    groups: list[ReviewGroup] = []
+    groups: list[DeclutteringGroup] = []
     usage: Usage | None = None
     if len(items) >= MIN_ITEMS:
         try:
@@ -138,25 +138,27 @@ async def run_analysis(
             )
         except ApiError as error:
             if error.usage is not None:
-                await record_usage("review", error.usage, error.code)
+                await record_usage("decluttering", error.usage, error.code)
             raise
         if discovery.usage is not None:
-            await record_usage("review", discovery.usage, None)
+            await record_usage("decluttering", discovery.usage, None)
         groups, usage = discovery.groups, discovery.usage
     await save_analysis(session, account.id, settings.chat_model, groups, now)
     await session.commit()
-    return ReviewAnalysisResult(
+    return DeclutteringAnalysisResult(
         created_at=unix_ms(now), model=settings.chat_model, groups=groups, usage=usage
     )
 
 
 @router.get(
-    "/api/review/analysis",
+    "/api/decluttering/analysis",
     response_class=AsciiJSONResponse,
     responses=error_responses("unauthorized", "forbidden", "not_found"),
     dependencies=[Depends(require_client_header)],
 )
-async def read_latest_analysis(account: CurrentAccount, session: SessionDep) -> ReviewAnalysis:
+async def read_latest_analysis(
+    account: CurrentAccount, session: SessionDep
+) -> DeclutteringAnalysis:
     """The account's latest analysis. An account that has run none gets 404 `not_found`."""
     stored = await read_analysis(session, account.id)
     if stored is None:
@@ -166,7 +168,7 @@ async def read_latest_analysis(account: CurrentAccount, session: SessionDep) -> 
 
 async def _session(
     session: AsyncSession, account_id: uuid.UUID, session_id: uuid.UUID
-) -> models.ReviewSession:
+) -> models.DeclutteringSession:
     stored = await find_session(session, account_id, session_id)
     if stored is None:
         raise ApiError("not_found", "No session has this ID.")
@@ -175,7 +177,7 @@ async def _session(
 
 async def _turn(
     request: Request,
-    stored: models.ReviewSession,
+    stored: models.DeclutteringSession,
     text: str,
     *,
     session: AsyncSession,
@@ -186,7 +188,7 @@ async def _turn(
     tracing: Tracing | None,
     record_usage: RecordUsage,
     background_tasks: BackgroundTasks,
-) -> tuple[ReviewTurn, Usage | None]:
+) -> tuple[DeclutteringTurn, Usage | None]:
     """Run a turn on the session, record what it billed, log it, store it, and schedule the
     embedding of the items that got a note. Raises ApiError as the run does, with what the
     failed run billed on the error."""
@@ -241,7 +243,7 @@ def _log_turn(log: dict[str, object], trace: Trace) -> None:
 
 
 @router.post(
-    "/api/review/sessions",
+    "/api/decluttering/sessions",
     status_code=201,
     response_class=AsciiJSONResponse,
     responses=error_responses(
@@ -249,28 +251,28 @@ def _log_turn(log: dict[str, object], trace: Trace) -> None:
     ),
     dependencies=[Depends(require_client_header)],
 )
-async def start_review_session(
-    body: ReviewSessionStart,
+async def start_decluttering_session(
+    body: DeclutteringSessionStart,
     request: Request,
     background_tasks: BackgroundTasks,
     account: CurrentAccount,
     session: SessionDep,
     open_session: SessionmakerDep,
     settings: SettingsDep,
-    model: ReviewModelDep,
+    model: DeclutteringModelDep,
     embeddings: EmbeddingsDep,
     tracing: TracingDep,
     record_usage: UsageRecorder,
-) -> ReviewSessionResult:
+) -> DeclutteringSessionResult:
     """Start a session on a group of the latest analysis, by its index, and run the opening
     turn: the agent ranks the group's items as candidates and asks its first question. The
     session keeps the group as the analysis proposed it, so a later analysis does not change
     it.
 
     The agent reads the whole catalog with its notes and the active trials, and writes through
-    its tools: a note on an item or about the person, with the source `review`, and a trial,
+    its tools: a note on an item or about the person, with the source `decluttering`, and a trial,
     once the person agrees. Each model call that the provider billed counts in `GET /api/usage`,
-    under `review`, in a failed request too. A failed opening turn leaves no session. Without
+    under `decluttering`, in a failed request too. A failed opening turn leaves no session. Without
     an analysis, 404 `not_found`; with an index past the analysis's groups, 400
     `invalid_request`. Without an OpenRouter key, 503 `not_configured` before any work.
     """
@@ -281,7 +283,7 @@ async def start_review_session(
         message = f"The analysis has {len(analysis.groups)} groups"
         problem = FieldError(field="body.groupIndex", code="unknown_group", message=message)
         raise invalid_request([problem])
-    group = ReviewGroup.model_validate(analysis.groups[body.group_index])
+    group = DeclutteringGroup.model_validate(analysis.groups[body.group_index])
     stored = await create_session(session, account.id, group, datetime.now(UTC))
     # The row is there before the turn, so that a trial the turn starts can name it.
     await session.commit()
@@ -305,58 +307,60 @@ async def start_review_session(
         await session.delete(stored)
         await session.commit()
         raise
-    return ReviewSessionResult(**dict(session_response(stored)), usage=usage)
+    return DeclutteringSessionResult(**dict(session_response(stored)), usage=usage)
 
 
 @router.get(
-    "/api/review/sessions",
+    "/api/decluttering/sessions",
     response_class=AsciiJSONResponse,
     responses=error_responses("unauthorized", "forbidden"),
     dependencies=[Depends(require_client_header)],
 )
-async def list_review_sessions(account: CurrentAccount, session: SessionDep) -> ReviewSessionList:
+async def list_decluttering_sessions(
+    account: CurrentAccount, session: SessionDep
+) -> DeclutteringSessionList:
     """The account's sessions without their turns, the open ones first, the last updated at
     the top of each part."""
     stored = await list_sessions(session, account.id)
-    return ReviewSessionList(sessions=[summary_response(found) for found in stored])
+    return DeclutteringSessionList(sessions=[summary_response(found) for found in stored])
 
 
 @router.get(
-    "/api/review/sessions/{session_id}",
+    "/api/decluttering/sessions/{session_id}",
     response_class=AsciiJSONResponse,
     responses=error_responses("unauthorized", "forbidden", "not_found"),
     dependencies=[Depends(require_client_header)],
 )
-async def read_review_session(
+async def read_decluttering_session(
     session_id: SessionId, account: CurrentAccount, session: SessionDep
-) -> ReviewSession:
+) -> DeclutteringSession:
     """The session with its turns, the opening turn first. A session that is not the
     account's gets 404."""
     return session_response(await _session(session, account.id, session_id))
 
 
 @router.post(
-    "/api/review/sessions/{session_id}/messages",
+    "/api/decluttering/sessions/{session_id}/messages",
     response_class=AsciiJSONResponse,
     responses=error_responses(
         "invalid_request", "unauthorized", "forbidden", "not_found", *TURN_ERRORS
     ),
     dependencies=[Depends(require_client_header)],
 )
-async def send_review_message(
+async def send_decluttering_message(
     session_id: SessionId,
-    body: ReviewMessageInput,
+    body: DeclutteringMessageInput,
     request: Request,
     background_tasks: BackgroundTasks,
     account: CurrentAccount,
     session: SessionDep,
     open_session: SessionmakerDep,
     settings: SettingsDep,
-    model: ReviewModelDep,
+    model: DeclutteringModelDep,
     embeddings: EmbeddingsDep,
     tracing: TracingDep,
     record_usage: UsageRecorder,
-) -> ReviewTurnResult:
+) -> DeclutteringTurnResult:
     """Say something in the session and get the agent's turn on it: its reply, the candidates
     in their new order, its question, and what its tools wrote. The agent reads the session's
     last ten turns and the catalog as it is now.
@@ -384,16 +388,16 @@ async def send_review_message(
         record_usage=record_usage,
         background_tasks=background_tasks,
     )
-    return ReviewTurnResult(**dict(turn), usage=usage)
+    return DeclutteringTurnResult(**dict(turn), usage=usage)
 
 
 @router.post(
-    "/api/review/sessions/{session_id}/close",
+    "/api/decluttering/sessions/{session_id}/close",
     status_code=204,
     responses=error_responses("unauthorized", "forbidden", "not_found"),
     dependencies=[Depends(require_client_header)],
 )
-async def close_review_session(
+async def close_decluttering_session(
     session_id: SessionId, account: CurrentAccount, session: SessionDep
 ) -> None:
     """Close the session: it takes no more messages, and stays readable. Closing it again
@@ -425,19 +429,19 @@ async def _active_trial(
 
 
 @router.get(
-    "/api/review/trials",
+    "/api/decluttering/trials",
     responses=error_responses("unauthorized", "forbidden"),
     dependencies=[Depends(require_client_header)],
 )
 async def list_trials(account: CurrentAccount, session: SessionDep) -> TrialList:
     """The active trials, the one that ends first at the top, each with its item's name and
-    thumbnail. A trial starts in a review session."""
+    thumbnail. A trial starts in a decluttering session."""
     trials = await list_active_trials(session, account.id)
     return TrialList(trials=[_trial(trial, item) for trial, item in trials])
 
 
 @router.post(
-    "/api/review/trials/{trial_id}/needed",
+    "/api/decluttering/trials/{trial_id}/needed",
     responses=error_responses("invalid_request", "unauthorized", "forbidden", "not_found"),
     dependencies=[Depends(require_client_header)],
 )
@@ -475,7 +479,7 @@ async def record_trial_need(
 
 
 @router.post(
-    "/api/review/trials/{trial_id}/extend",
+    "/api/decluttering/trials/{trial_id}/extend",
     responses=error_responses("invalid_request", "unauthorized", "forbidden", "not_found"),
     dependencies=[Depends(require_client_header)],
 )
@@ -495,7 +499,7 @@ async def move_trial_end(
 
 
 @router.post(
-    "/api/review/trials/{trial_id}/end",
+    "/api/decluttering/trials/{trial_id}/end",
     status_code=204,
     responses=error_responses("invalid_request", "unauthorized", "forbidden", "not_found"),
     dependencies=[Depends(require_client_header)],

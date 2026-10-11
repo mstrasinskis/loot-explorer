@@ -30,7 +30,7 @@ class NoteInput(StrictApiModel):
 
     text: NoteText = Field(description="One statement in free text")
     source: NoteSource = Field(
-        description="Who wrote the note: the recognition, the user or the review agent. A note "
+        description="Who wrote the note: the recognition, the user or the decluttering agent. A note "
         "that a save keeps also keeps its source."
     )
     related_item_id: uuid.UUID | None = Field(

@@ -1,6 +1,6 @@
 # Product brief: fewer things, without losing what matters
 
-Status: the brief of 2026-10-10, built by the [implementation proposal](excess-review-proposal.md) as Stage 8 on 2026-10-11 ([ADR-0017](adr/0017-decluttering-with-write-tools.md)). It stays the statement of the product's intent: the journey, the knowledge it needs and the validation. The proposal answers the decisions listed at the end, and the synthetic reviews, the gate of the journey, wait for the author's runs ([backlog.md](backlog.md#the-excess-reviews-gate)).
+Status: the brief of 2026-10-10, built by the [implementation proposal](excess-review-proposal.md) as Stage 8 on 2026-10-11, under the name decluttering ([ADR-0017](adr/0017-decluttering-with-write-tools.md)). It stays the statement of the product's intent: the journey, the knowledge it needs and the validation. The proposal answers the decisions listed at the end, and the decluttering checks, the gate of the journey, wait for the author's runs ([backlog.md](backlog.md#the-decluttering-gate)).
 
 ## Core function: find excess and help the user try living without it
 
@@ -233,7 +233,7 @@ The [implementation proposal](excess-review-proposal.md) answered them: the data
 
 ## Related decisions and documents
 
-- [Architecture](architecture.md#excess-review) describes the journey as it is built.
+- [Architecture](architecture.md#decluttering) describes the journey as it is built.
 - [Roadmap](roadmap.md) records the stages; the journey is Stage 8.
 - [Backlog](backlog.md) retains release gates and deferred work. BYOK through OpenRouter remains deferred: the author's key continues to fund AI calls. Changing who pays is independent of validating the core journey.
 - [Deployment](deployment.md) remains the operational runbook. Public-release preparation is separate from this product discovery work.

@@ -3,15 +3,15 @@ import { Button } from '../../components/ui/button';
 import type { Item } from '../../item/itemTypes';
 import ItemAvatar from '../inventory/ItemAvatar';
 import { formatDay } from './dates';
-import type { Candidate, ReviewTurn } from './sessionsApi';
+import type { Candidate, DeclutteringTurn } from './sessionsApi';
 
 /** The trials the candidate cards offer, in days. */
 const TRIAL_DAYS = [14, 30, 90] as const;
 
 const UNKNOWN_ITEM = 'An item no longer in the catalog';
 
-type ReviewTurnCardProps = {
-  turn: ReviewTurn;
+type DeclutteringTurnCardProps = {
+  turn: DeclutteringTurn;
   /** The catalog, for the names and thumbnails of the candidates and the substitutes. */
   itemsById: Map<string, Item>;
   /**
@@ -41,7 +41,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
   const substitutes = candidate.substituteIds.map((id) => itemsById.get(id)?.name ?? UNKNOWN_ITEM);
   return (
     <li
-      data-test-id="review-candidate"
+      data-test-id="decluttering-candidate"
       className="flex flex-col gap-2 rounded-xl border border-border px-3 py-2"
     >
       <div className="flex items-center gap-2">
@@ -53,7 +53,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
       <p className="text-sm">{candidate.why}</p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="theme-subtle-text">Instead</dt>
-        <dd data-test-id="review-candidate-substitutes">
+        <dd data-test-id="decluttering-candidate-substitutes">
           {substitutes.length > 0 ? substitutes.join(', ') : 'Nothing stands in for it'}
           {candidate.purchase !== null && `; would need ${candidate.purchase}`}
         </dd>
@@ -78,7 +78,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
               size="sm"
               disabled={disabled}
               onClick={() => onSend(`Try living without ${item.name} for ${days} days.`)}
-              data-test-id="review-candidate-try-button"
+              data-test-id="decluttering-candidate-try-button"
             >
               Try {days} days
             </Button>
@@ -93,7 +93,7 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
  * One turn of the agent: its reply, the candidates in its order as cards, its question, and what
  * its tools wrote, the notes it saved and the trials it started.
  */
-const ReviewTurnCard: React.FC<ReviewTurnCardProps> = ({
+const DeclutteringTurnCard: React.FC<DeclutteringTurnCardProps> = ({
   turn,
   itemsById,
   onSend,
@@ -102,7 +102,7 @@ const ReviewTurnCard: React.FC<ReviewTurnCardProps> = ({
   const nameOf = (itemId: string) => itemsById.get(itemId)?.name ?? UNKNOWN_ITEM;
   return (
     <div
-      data-test-id="review-session-turn"
+      data-test-id="decluttering-session-turn"
       className="mr-auto flex w-full max-w-[85%] flex-col gap-3 rounded-2xl border border-border bg-card px-4 py-3"
     >
       <p className="whitespace-pre-wrap">{turn.reply}</p>
@@ -121,20 +121,20 @@ const ReviewTurnCard: React.FC<ReviewTurnCardProps> = ({
         </ol>
       )}
       {turn.question !== null && (
-        <p data-test-id="review-session-question" className="theme-subtle-text italic">
+        <p data-test-id="decluttering-session-question" className="theme-subtle-text italic">
           {turn.question}
         </p>
       )}
       {(turn.savedNotes.length > 0 || turn.trials.length > 0) && (
         <ul className="flex flex-col gap-1 text-sm">
           {turn.savedNotes.map((note) => (
-            <li key={`${note.itemId}:${note.text}`} data-test-id="review-session-saved-note">
+            <li key={`${note.itemId}:${note.text}`} data-test-id="decluttering-session-saved-note">
               Saved a note {note.itemId === null ? 'about you' : `on ${nameOf(note.itemId)}`}: “
               {note.text}”
             </li>
           ))}
           {turn.trials.map((trial) => (
-            <li key={trial.id} data-test-id="review-session-trial">
+            <li key={trial.id} data-test-id="decluttering-session-trial">
               Started a trial: {nameOf(trial.itemId)}, until {formatDay(trial.endsOn)}
               {trial.substitutes !== '' && `, with ${trial.substitutes} instead`}
             </li>
@@ -145,4 +145,4 @@ const ReviewTurnCard: React.FC<ReviewTurnCardProps> = ({
   );
 };
 
-export default ReviewTurnCard;
+export default DeclutteringTurnCard;

@@ -170,7 +170,7 @@ async def test_a_save_keeps_the_notes_it_repeats_and_writes_the_others_anew(
     notes = [
         handles | {"source": "user"},
         note("Natural canvas tote, washed once", "user"),
-        note("Goes to the market on Saturdays", "review"),
+        note("Goes to the market on Saturdays", "decluttering"),
     ]
 
     response = await put_item(api, token, item_id, ITEM | {"notes": notes})

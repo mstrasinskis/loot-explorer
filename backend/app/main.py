@@ -23,8 +23,8 @@ from app.catalog.photos import build_photo_store
 from app.catalog.router import router as catalog_router
 from app.config import Settings, get_settings
 from app.db import create_engine
-from app.decluttering.agent import build_review_model
-from app.decluttering.router import router as review_router
+from app.decluttering.agent import build_decluttering_model
+from app.decluttering.router import router as decluttering_router
 from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse, FieldError
 from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
@@ -182,12 +182,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 app.state.embeddings = OpenRouterEmbeddings(client, settings)
                 try:
                     app.state.chat_model = build_chat_model(client, settings)
-                    app.state.review_model = build_review_model(client, settings)
+                    app.state.decluttering_model = build_decluttering_model(client, settings)
                 except ApiError:
-                    # No key. The assistant and the review sessions then answer
+                    # No key. The assistant and the decluttering sessions then answer
                     # not_configured, as recognition does.
                     app.state.chat_model = None
-                    app.state.review_model = None
+                    app.state.decluttering_model = None
                 yield
         finally:
             await engine.dispose()
@@ -228,7 +228,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(catalog_router)
     app.include_router(profile_router)
     app.include_router(recognition_router)
-    app.include_router(review_router)
+    app.include_router(decluttering_router)
     app.include_router(search_router)
     app.include_router(usage_router)
     return app

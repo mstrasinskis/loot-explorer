@@ -54,9 +54,9 @@ Color = Literal[
 
 CATEGORIES: tuple[Category, ...] = get_args(Category)
 COLORS: tuple[Color, ...] = get_args(Color)
-# Who wrote a note: the recognition at capture, the person in a form, or the review agent from
+# Who wrote a note: the recognition at capture, the person in a form, or the decluttering agent from
 # what the person said.
-NoteSource = Literal["recognition", "user", "review"]
+NoteSource = Literal["recognition", "user", "decluttering"]
 NOTE_SOURCES: tuple[NoteSource, ...] = get_args(NoteSource)
 
 # What stands in for a value outside its list where one is repaired rather than refused: the

@@ -70,7 +70,7 @@ async def test_a_repeated_note_keeps_its_row_and_the_others_are_written_anew(
         [
             note("Long handles", "user"),
             note("Natural canvas tote, washed once", "user"),
-            note("Goes to the market", "review"),
+            note("Goes to the market", "decluttering"),
         ],
         LATER,
     )
@@ -90,7 +90,7 @@ async def test_a_repeated_note_keeps_its_row_and_the_others_are_written_anew(
     )
     assert (added.text, added.source, added.created_at, added.position) == (
         "Goes to the market",
-        "review",
+        "decluttering",
         LATER,
         2,
     )
