@@ -172,7 +172,7 @@ npm run test:e2e
 | `uv run python -m app.search.backfill` | Embeds the items without a current embedding, `--all` every item | per item | the database |
 | `uv run python -m evals.search.capture` | Recognizes the two eval photos once, for the duplicate cases | about $0.05 | |
 | `uv run python -m evals.search.run --max-cost-usd 0.05` | The catalog search, the knowledge base at two chunk settings, and the duplicate thresholds, on the seed | $0.0013 on 2026-09-27 | Docker, for a throwaway Postgres |
-| `uv run python -m evals.assistant.run --max-cost-usd 0.10` | Twelve conversations through the agent, judged by rules, five of them on recorded weather; `--model` tries another chat model | $0.0047 for seven on 2026-09-30 | Docker |
+| `uv run python -m evals.assistant.run --max-cost-usd 0.10` | Twelve conversations through the agent, judged by rules, five of them on recorded weather; `--model` tries another chat model | $0.0101 on 2026-10-11 | Docker |
 | `uv run python -m evals.decluttering.discover --today 2026-07-15` | The decluttering discovery prompt over the seed, one call, compared with the answer key in `backend/seed/README.md` | not yet run | |
 | `uv run python -m evals.decluttering.chat <group>` | A session on one proposed group, a chat in the terminal in which you answer as the seed's owner | per turn; not yet run | |
 | `uv run python -m evals.recognition.run <model> --max-cost-usd 1` | Compares a candidate recognition model with the configured one on the two eval photos, and writes an HTML report to check by eye | about $0.08 for the configured model's two rounds, plus the candidate's | |

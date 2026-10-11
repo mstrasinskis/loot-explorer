@@ -106,7 +106,7 @@ Every model call goes through the backend, with the key in `backend/.env`, and e
 | A recognition of the demo photo | 1 model call | $0.026 |
 | The duplicate check of the recognized items | 1 embedding request | under $0.001 |
 | Saving the recognized items | 1 embedding request per item | under $0.001 |
-| A question to the assistant | 2 to 3 model calls and an embedding per search | under $0.001 |
+| A question to the assistant | 2 to 3 model calls and an embedding per search | under $0.002 |
 | The decluttering discovery | 1 model call over the whole catalog | about a cent, an estimate |
 | A turn of a decluttering session | 1 to 2 model calls, and an embedding per note saved | under a cent, an estimate |
 
