@@ -131,7 +131,7 @@ A test fails while a model has no migration.
 
 Every table has row-level security enabled, with no policy, so a migration that creates a table enables it too, and another test fails for a table without it. The backend owns the tables and bypasses it. The lock is for Supabase's Data API in the cloud ([ADR-0013](../docs/adr/0013-render-and-supabase.md)).
 
-The seed catalog in [seed/](seed/) holds 56 synthetic items, 8 of them with photos. This command loads it into a new account, embeds its items for search, for about $0.0002, and prints the account's token to stdout and nothing else there. Without an OpenRouter key, or when the request fails, the items stay without embeddings, and stderr says so. Each run creates another account. The variable keeps the token out of the terminal and the shell history.
+The seed catalog in [seed/](seed/) holds 66 synthetic items, 8 of them with photos, and the notes about their owner. This command loads it into a new account, embeds its items for search, for about $0.0002, and prints the account's token to stdout and nothing else there. Without an OpenRouter key, or when the request fails, the items stay without embeddings, and stderr says so. Each run creates another account. The variable keeps the token out of the terminal and the shell history.
 
 ```bash
 LOOT_TOKEN=$(uv run python -m app.seed)
@@ -245,6 +245,25 @@ uv run python -m evals.assistant.run --max-cost-usd 0.10 --model google/gemini-3
 - The console shows each case's verdict, its counts, latency and cost, never the model's reply.
 - With `LANGSMITH_API_KEY` in `.env`, each case is traced into the project `<LANGSMITH_PROJECT>-evals`, with the case's ID in the trace's metadata ([Tracing](#tracing)).
 - The results go to `evals/assistant/results/<date>-<hash>/`, where the hash is that of the configuration: the chat model and its reasoning effort, the embedding model, the chunk setting, the agent's limits, the system prompt and the inputs. `summary.md` holds the table, the failures and the replies, and `results.json` every case with its answer and its calls. Commit both. The command never overwrites a results folder, and exits with 0 only when every case passed.
+
+## Synthetic reviews
+
+The synthetic reviews ([architecture.md](../docs/architecture.md#synthetic-reviews)) are the gate of the excess review ([excess-review-proposal.md](../docs/excess-review-proposal.md#the-synthetic-collection-and-the-gate)): the discovery prompt runs over the seed catalog, whose last ten items were planted for it, and the author then reviews the proposed groups one at a time in a chat, answering as the owner from `seed/profile.json`. The answer key in [seed/README.md](seed/README.md#the-answer-key), four planted groups and three traps, was written before the first run, and `evals/review/answer_key.json` holds it by ID. Both commands use the key in `.env` and spend credits.
+
+```bash
+uv run python -m evals.review.discover --today 2026-07-15
+```
+
+- One call to the chat model with the discovery prompt, its output schema and the whole seed: the items with their notes, the notes about the person and no trials. `--model` is any chat model that OpenRouter serves, `CHAT_MODEL` by default, and `--reasoning-effort` its reasoning effort, `low` by default. `--today` is the date the prompt states, so that a season can be chosen: the parka in the answer key wants a summer date.
+- The console shows the counts, the latency and the cost, then which planted groups the proposals hold, in full or in part, and which traps sit inside a proposed group, never the model's output.
+- The results go to `evals/review/results/<date>-<hash>/`, where the hash is that of the configuration: the chat model and its reasoning effort, the group cap, the discovery prompt with its schema, the session rules, the inputs and the date. `discovery.json` holds every proposed group with its purposes, its why and its items, and the comparison with the key; `discovery.md` the same to read; `summary.md` the tables of the run, which the reviews extend. Commit the folder. The command never overwrites a results folder.
+
+```bash
+uv run python -m evals.review.chat 1
+```
+
+- A review of the proposed group with that number in the newest results, or in the folder that `--results` names. The model gets the session rules, the group with its items and their costs, the rest of the catalog, the notes about the person and the date, and opens the review. Each of its turns is structured: the candidates ranked with their why, substitutes, losses, benefit and missing information, one question, the notes it would save and the trial it would start. Nothing is saved: the script's agent has no tools, and the sessions of the app get them. Type the owner's answers at the prompt, `/end` to stop; the files are written after every turn. `--max-turns` ends the chat after that many turns of the agent, and `--model`, `--reasoning-effort` and `--today` are as above, with the discovery's date by default.
+- Each review goes to `review-<n>.json` and `review-<n>.md` in the results folder, a second review of the same group to `review-<n>-2`, with every turn, the IDs the model named outside the group or the catalog, and a record to fill in by hand: the brief's six capture points and the rejected candidates with their reasons. After every review the command writes `summary.md` again: the review table, the lines of the stopping rule that the files decide, and the ones left to judge.
 
 ## Tests and checks
 

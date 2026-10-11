@@ -26,6 +26,7 @@ from tests.items import list_items
 pytestmark = pytest.mark.anyio
 
 SEED_ITEMS = json.loads((seed.SEED_DIR / "items.json").read_text(encoding="utf-8"))
+SEED_PROFILE = json.loads((seed.SEED_DIR / "profile.json").read_text(encoding="utf-8"))
 
 
 async def load_seed(db_connection: AsyncConnection, settings: Settings) -> str:
@@ -64,6 +65,11 @@ async def test_seed_loads_into_a_new_account(
             for note in item["notes"]
         ]
     assert saved == SEED_ITEMS
+    profile = (await api.get("/api/profile", headers=bearer(token))).json()
+    assert [
+        {key: value for key, value in note.items() if key != "createdAt"}
+        for note in profile["notes"]
+    ] == SEED_PROFILE["notes"]
     assert {item["id"] for item in items if item["thumbnail"] is not None} == {
         path.stem for path in photos
     }

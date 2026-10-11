@@ -9,10 +9,12 @@ import asyncio
 import json
 import sys
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts.service import create_account
+from app.catalog.notes import replace_notes
 from app.catalog.photos import PhotoStore, build_photo_store
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item, save_photo
@@ -20,6 +22,7 @@ from app.commands import open_command
 from app.config import BACKEND_DIR
 from app.errors import ApiError
 from app.llm.embeddings import OpenRouterEmbeddings
+from app.profile.schemas import ProfileInput
 from app.search.index import EmbedCounts, embed_account
 
 SEED_DIR = BACKEND_DIR / "seed"
@@ -31,19 +34,31 @@ def read_seed_items() -> list[tuple[uuid.UUID, ItemInput]]:
     return [(uuid.UUID(item.pop("id")), ItemInput.model_validate(item)) for item in items]
 
 
+def read_seed_profile() -> ProfileInput:
+    """The notes about the person of seed/profile.json, checked as the profile API checks a
+    request body."""
+    profile = json.loads((SEED_DIR / "profile.json").read_text(encoding="utf-8"))
+    return ProfileInput.model_validate(profile)
+
+
 async def load_seed(
     session: AsyncSession, photos: PhotoStore, embeddings: OpenRouterEmbeddings
 ) -> str:
     """Create an account, save the seed items and photos into it through the service functions
-    of the item API, embed the items as the backfill does, and return the account's token.
+    of the item API, save the notes about the person as the profile API does, embed the items as
+    the backfill does, and return the account's token.
 
     Without an OpenRouter key, or when the request fails, the items stay without embeddings
     until the backfill runs, and stderr says so.
     """
     items = read_seed_items()
+    profile = read_seed_profile()
     account, token = await create_account(session)
     for item_id, item in items:
         await save_item(session, account.id, item_id, item, embeddings.model)
+    # After the items, because the notes link to them
+    await replace_notes(session, account.id, None, profile.notes, datetime.now(UTC))
+    await session.commit()
     for path in sorted((SEED_DIR / "photos").glob("*.jpg")):
         await save_photo(
             session, photos, account.id, uuid.UUID(path.stem), path.read_bytes(), "image/jpeg"

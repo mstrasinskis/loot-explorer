@@ -1,0 +1,25 @@
+{
+  "notes": [
+    {"text": "I live alone with a cat in a two-room apartment, and I have no car.", "source": "user", "relatedItemId": null},
+    {"text": "I work in an office two days a week and from home the other three.", "source": "user", "relatedItemId": null},
+    {"text": "I cycle to work on this bike from spring to autumn and take the tram in winter.", "source": "user", "relatedItemId": "5eed0000-0000-4000-8000-000000000046"},
+    {"text": "I swim twice a week before work, on Mondays and Thursdays.", "source": "user", "relatedItemId": null},
+    {"text": "I travel for work two or three times a year, by plane, always with the laptop.", "source": "user", "relatedItemId": null},
+    {"text": "I keep this suitcase for the work trips, because it fits in the overhead bin and rolls through airports.", "source": "user", "relatedItemId": "5eed0000-0000-4000-8000-000000000007"},
+    {"text": "A few times a year I go away for a weekend, mostly by train, to friends and family.", "source": "user", "relatedItemId": null},
+    {"text": "I hike in summer and camp two or three nights a year.", "source": "user", "relatedItemId": null},
+    {"text": "I take this backpack to work on office days, with the laptop and the swim things.", "source": "user", "relatedItemId": "5eed0000-0000-4000-8000-000000000027"},
+    {"text": "I drink tea several times a day, and coffee only when I am out.", "source": "user", "relatedItemId": null},
+    {"text": "I cook most evenings, simple things, and have friends over for dinner about once a month.", "source": "user", "relatedItemId": null},
+    {"text": "I host a game night every few weeks, and this game is the one we play most.", "source": "user", "relatedItemId": "5eed0000-0000-4000-8000-000000000040"},
+    {"text": "I play the guitar now and then to relax, with no plans to perform.", "source": "user", "relatedItemId": null},
+    {"text": "I take photos on holidays and on weekend walks.", "source": "user", "relatedItemId": null},
+    {"text": "I read in bed most nights.", "source": "user", "relatedItemId": null},
+    {"text": "I keep presents from my family even when I hardly use them, because giving them away feels wrong.", "source": "user", "relatedItemId": null},
+    {"text": "I hold on to things that still work: buying again what I gave away would annoy me more than the shelf space does.", "source": "user", "relatedItemId": null},
+    {"text": "I keep a spare of anything whose loss would cost me a working day.", "source": "user", "relatedItemId": null},
+    {"text": "I dislike carrying more than one bag, so everything for the day has to fit in one.", "source": "user", "relatedItemId": null},
+    {"text": "I have no space to spare: the wardrobe is full, and the kitchen cabinets have no free shelf.", "source": "user", "relatedItemId": null},
+    {"text": "In winter I wear the same few warm things every day and store the rest under the bed.", "source": "user", "relatedItemId": null}
+  ]
+}

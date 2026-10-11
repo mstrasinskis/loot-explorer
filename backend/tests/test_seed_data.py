@@ -1,6 +1,8 @@
-"""The seed catalog in seed/: its IDs, values, references and photos."""
+"""The seed catalog in seed/: its IDs, values, references and photos, the notes about the
+person, and the answer key of the synthetic reviews."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -8,11 +10,17 @@ import pytest
 
 from app.catalog.fields import CATEGORIES, COLORS
 from app.catalog.schemas import ItemInput
+from app.profile.schemas import ProfileInput
 from app.uploads import detect_image_type
 
 SEED_DIR = Path(__file__).parent.parent / "seed"
 ITEMS: list[dict[str, Any]] = json.loads((SEED_DIR / "items.json").read_text(encoding="utf-8"))
 ITEMS_BY_ID = {item["id"]: item for item in ITEMS}
+PROFILE: dict[str, Any] = json.loads((SEED_DIR / "profile.json").read_text(encoding="utf-8"))
+ANSWER_KEY: dict[str, Any] = json.loads(
+    (SEED_DIR.parent / "evals" / "review" / "answer_key.json").read_text(encoding="utf-8")
+)
+README = (SEED_DIR / "README.md").read_text(encoding="utf-8")
 
 
 def test_ids_run_in_order_from_the_first() -> None:
@@ -61,3 +69,45 @@ def test_each_photo_is_a_jpeg_of_a_seed_item() -> None:
         assert path.suffix == ".jpg"
         assert path.stem in ITEMS_BY_ID
         assert detect_image_type(path.read_bytes()) == "image/jpeg"
+
+
+def test_the_notes_about_the_person_are_a_valid_input_in_the_persons_words() -> None:
+    """The seed loads them through the profile API's validation."""
+    profile = ProfileInput.model_validate(PROFILE)
+
+    assert profile.notes
+    assert all(note.source == "user" for note in profile.notes)
+    for note in profile.notes:
+        assert note.text.startswith("I ") or " I " in note.text or note.text.startswith("In ")
+        if note.related_item_id is not None:
+            assert str(note.related_item_id) in ITEMS_BY_ID
+            assert "this" in note.text, f"{note.text}: a link note names its item"
+
+
+def test_the_answer_key_names_seed_items_once_each() -> None:
+    entries = ANSWER_KEY["groups"] + ANSWER_KEY["traps"]
+    item_ids = [item_id for entry in entries for item_id in entry["item_ids"]]
+
+    assert (len(ANSWER_KEY["groups"]), len(ANSWER_KEY["traps"])) == (4, 3)
+    assert len({entry["id"] for entry in entries}) == len(entries)
+    assert set(item_ids) <= set(ITEMS_BY_ID)
+    assert len(set(item_ids)) == len(item_ids)
+    assert all(len(group["item_ids"]) >= 2 for group in ANSWER_KEY["groups"])
+
+
+@pytest.mark.parametrize(
+    "entry",
+    ANSWER_KEY["groups"] + ANSWER_KEY["traps"],
+    ids=[entry["id"] for entry in ANSWER_KEY["groups"] + ANSWER_KEY["traps"]],
+)
+def test_the_readme_holds_the_answer_key(entry: dict[str, Any]) -> None:
+    """The README's answer key, written before the first model run, is the standard that the
+    key file follows: each entry is a row of its table, with its items by their last two digits."""
+    section = README.split("\n## The answer key\n", 1)[1].split("\n## ", 1)[0]
+    rows = [line for line in section.splitlines() if line.startswith(f"| {entry['title']} |")]
+
+    assert len(rows) == 1, f"{entry['id']}: one row in the README"
+    for item_id in entry["item_ids"]:
+        assert re.search(rf"\b{item_id[-2:]}\b", rows[0]), (
+            f"{entry['id']}: {item_id[-2:]} in the row"
+        )

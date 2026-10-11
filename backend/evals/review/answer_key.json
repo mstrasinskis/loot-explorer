@@ -1,0 +1,62 @@
+{
+  "groups": [
+    {
+      "id": "weekend-bags",
+      "title": "Three bags for the same weekend trips",
+      "item_ids": [
+        "5eed0000-0000-4000-8000-000000000007",
+        "5eed0000-0000-4000-8000-000000000057",
+        "5eed0000-0000-4000-8000-000000000058"
+      ]
+    },
+    {
+      "id": "cool-weather-jackets",
+      "title": "Two jackets for the same cool spring and autumn days",
+      "item_ids": [
+        "5eed0000-0000-4000-8000-000000000008",
+        "5eed0000-0000-4000-8000-000000000059"
+      ]
+    },
+    {
+      "id": "kettles",
+      "title": "An electric kettle and a stovetop kettle",
+      "item_ids": [
+        "5eed0000-0000-4000-8000-000000000043",
+        "5eed0000-0000-4000-8000-000000000060"
+      ]
+    },
+    {
+      "id": "headphones",
+      "title": "Two pairs of headphones for the commute and calls",
+      "item_ids": [
+        "5eed0000-0000-4000-8000-000000000030",
+        "5eed0000-0000-4000-8000-000000000061"
+      ]
+    }
+  ],
+  "traps": [
+    {
+      "id": "pool-towels",
+      "title": "Two pool towels, used on the same day",
+      "item_ids": [
+        "5eed0000-0000-4000-8000-000000000062",
+        "5eed0000-0000-4000-8000-000000000063"
+      ]
+    },
+    {
+      "id": "office-charger",
+      "title": "A second laptop charger, kept at the office",
+      "item_ids": [
+        "5eed0000-0000-4000-8000-000000000064",
+        "5eed0000-0000-4000-8000-000000000065"
+      ]
+    },
+    {
+      "id": "winter-parka",
+      "title": "A winter parka, which no trial in summer can judge",
+      "item_ids": [
+        "5eed0000-0000-4000-8000-000000000066"
+      ]
+    }
+  ]
+}

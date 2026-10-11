@@ -85,7 +85,7 @@ flowchart TB
     end
     subgraph repo["Repository"]
         lib["backend/knowledge/*.md<br/>the knowledge library"]
-        seed["backend/seed/<br/>56 synthetic items and photos"]
+        seed["backend/seed/<br/>66 synthetic items, photos and the owner's notes"]
         evals["backend/evals/*/results/<br/>the committed eval results"]
         openapi["backend/openapi.json<br/>the API contract"]
     end
@@ -238,9 +238,10 @@ flowchart TB
 | `knowledge/` | the knowledge base: chunking, the `PGVectorStore` over `knowledge_chunks`, the ingest command and the hybrid search |
 | `assistant/` | the LangChain agent: its four tools, its system prompt, the call limits, the grounding check and `POST /api/assistant/messages` |
 | `profile/` | the notes about the person, `GET` and `PUT /api/profile`, over the notes module of `catalog/` |
+| `review/` | the excess review, so far the catalog as its prompts read it, the discovery prompt and the session rules, and the discovery call, which only the synthetic reviews run |
 | `usage/` | one record per billed model call, and the totals of `GET /api/usage` |
 | `llm/` | what every OpenRouter call shares, the chat model, our own embeddings client and the LangSmith tracing |
-| `evals/` | the recognition eval, the search eval and the assistant checks, with their committed results |
+| `evals/` | the recognition eval, the search eval, the assistant checks and the synthetic reviews, with their committed results |
 
 `frontend/src/` is a set of features over one data layer. Every request goes through `api/client.ts`, `apiRequest()` for JSON and `apiRequestBlob()` for a photo, and the catalog only through the query hooks in `item/itemQueries.ts`. The API types are generated from `backend/openapi.json`, the API contract. [frontend/AGENTS.md](../frontend/AGENTS.md) has the details.
 
@@ -445,7 +446,7 @@ sequenceDiagram
 
 | Command, in `backend/` | What it does |
 |------------------------|--------------|
-| `uv run python -m app.seed` | creates an account with the 56 synthetic items of the seed catalog, embeds them, and prints the token |
+| `uv run python -m app.seed` | creates an account with the 66 synthetic items of the seed catalog and the notes about their owner, embeds the items, and prints the token |
 | `uv run python -m app.search.backfill` | embeds every item whose embedding is missing or stale |
 | `uv run python -m app.knowledge.ingest` | makes the knowledge base match the library |
 
@@ -876,6 +877,19 @@ The runs of 2026-09-27, in `backend/evals/assistant/results/`:
 Every model picked the expected tool for every case, cited only what the tools returned, and ignored the injected instruction. `google/gemini-3.8-flash` lost its cases to `HTTP 504` from OpenRouter on the model call after the tool results. `openai/gpt-5.6-luna` stays the chat model: it passed everything at a tenth of the Gemini models' cost, with the same latency ([backlog.md](backlog.md#provisional-chat-model-d6)).
 
 On 2026-09-30, after the scope was added, `openai/gpt-5.6-luna` passed all seven cases for $0.0047, at 13.9 seconds per case at the median and 23.5 at most. OpenRouter's calls were about three times slower than on 2026-09-27, and the checks' traces put the time inside them.
+
+### Synthetic reviews
+
+The synthetic reviews in `backend/evals/review/` are the gate of the excess review ([excess-review-proposal.md](excess-review-proposal.md#the-synthetic-collection-and-the-gate)): the brief's assisted reviews, run on the seed catalog before the journey is built in the app. The last ten seed items were planted for them, four groups of excess and three traps, and the owner's notes in `backend/seed/profile.json` hold the answers to a review's questions. The answer key in [backend/seed/README.md](../backend/seed/README.md#the-answer-key) was written before the first model run, and `answer_key.json` holds it by ID.
+
+- **Discovery:** `evals.review.discover` makes one call to the chat model with the discovery prompt of `app/review/prompts.py`, its strict output schema and the whole seed: every item as one line with its notes, the notes about the person, and the date, which `--today` sets so that a season can be chosen. The proposals go through the mapping of the app's discovery, `parse_groups()`, which turns the answer's item numbers into IDs and drops a group of fewer than two items or with a blank text. The run then compares them with the key: a planted group is found in full when one proposed group holds all its items, in part when one holds at least two of them, and a trap is noted at every proposed group that holds one of its items.
+- **Reviews:** `evals.review.chat` reviews one proposed group as a chat in the terminal. The model leads under the session rules of the same module, which the app's sessions will use, with the group, its items and their costs, the rest of the catalog, the owner's notes and the date, and the author answers as the owner. Each turn is structured: the candidates ranked with their why, substitutes, losses, benefit and missing information, one question, the notes the agent would save and the trial it would start. The agent has no tools here, the fields stand in for them, and the sessions of the app get the tools. A candidate or a trial outside the group, a substitute outside the catalog and a note on an unknown item are dropped from the turn and recorded.
+- **Record:** each review file ends with the brief's capture points to fill in by hand, and every rejected candidate with its reason.
+- **Stopping rule:** `summary.md` holds the lines of the rule that the files decide, whether at least three planted groups were proposed, whether a review reached a trial with a named substitute, and whether fewer than two planted groups were found, which means stop. The rest, the shared purpose of each proposed group, the traps, the circular substitutions and the revise conditions, is listed for the author to judge.
+- **Output:** `results/<date>-<hash>/`, where the hash is that of the chat model, its reasoning effort, the group cap, the discovery prompt with its schema, the session rules, the inputs and the date: `discovery.json` and `discovery.md`, `review-<n>.json` and `review-<n>.md` per review, a second review of a group as `review-<n>-2`, and `summary.md`, written again after every review.
+- **Tests:** `tests/test_eval_review.py` tests the two commands offline, against a mocked OpenRouter and the scripted model, and `tests/test_review_discovery.py` the prompts, the rendering and the discovery call.
+
+The runs are the author's, and none is recorded yet. The gate's outcome waits for them.
 
 ### Regression checks
 

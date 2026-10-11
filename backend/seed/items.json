@@ -1004,5 +1004,183 @@
     "storedIn": "5eed0000-0000-4000-8000-000000000005",
     "isContainer": false,
     "category": "other"
+  },
+  {
+    "id": "5eed0000-0000-4000-8000-000000000057",
+    "name": "Gray weekender duffel",
+    "notes": [
+      {"text": "A 40-liter weekender duffel in gray cotton canvas with brown leather handles and trim, and a detachable padded shoulder strap.", "source": "recognition", "relatedItemId": null},
+      {"text": "The main compartment opens wide on a two-way zipper, and a zippered end pocket keeps shoes apart from the clothes.", "source": "recognition", "relatedItemId": null},
+      {"text": "It packs for two or three nights away by train and squashes flat on the wardrobe shelf between trips.", "source": "recognition", "relatedItemId": null},
+      {"text": "The canvas has a light wax finish that sheds drizzle and gets brushed clean.", "source": "recognition", "relatedItemId": null}
+    ],
+    "colors": ["gray", "brown"],
+    "purchaseDate": 1618056000000,
+    "purchasePrice": 65,
+    "annualUpkeep": 0,
+    "daysBetweenUses": 91.31,
+    "storedIn": "5eed0000-0000-4000-8000-000000000001",
+    "isContainer": false,
+    "category": "bags"
+  },
+  {
+    "id": "5eed0000-0000-4000-8000-000000000058",
+    "name": "Olive roll-top backpack",
+    "notes": [
+      {"text": "A 35-liter roll-top backpack in olive waxed cotton canvas with leather straps, a padded laptop sleeve inside and a cushioned back panel.", "source": "recognition", "relatedItemId": null},
+      {"text": "The roll top closes with two buckles, so the volume grows or shrinks with the load.", "source": "recognition", "relatedItemId": null},
+      {"text": "It was bought for a festival weekend and has carried clothes for two or three nights away since, by train and by car.", "source": "recognition", "relatedItemId": null},
+      {"text": "The waxed canvas gets a fresh coat of wax about once a year.", "source": "recognition", "relatedItemId": null}
+    ],
+    "colors": ["olive"],
+    "purchaseDate": 1685707200000,
+    "purchasePrice": 95,
+    "annualUpkeep": 5,
+    "daysBetweenUses": 91.31,
+    "storedIn": "5eed0000-0000-4000-8000-000000000001",
+    "isContainer": false,
+    "category": "bags"
+  },
+  {
+    "id": "5eed0000-0000-4000-8000-000000000059",
+    "name": "Olive field jacket",
+    "notes": [
+      {"text": "A hip-length field jacket in olive cotton twill with four flap pockets, a stand collar and a drawstring at the waist.", "source": "recognition", "relatedItemId": null},
+      {"text": "A thin quilted lining and a tight weave keep out wind, which makes it right for cool, damp days in spring and autumn.", "source": "recognition", "relatedItemId": null},
+      {"text": "It goes over a sweater or a hoodie for walks, errands and the commute.", "source": "recognition", "relatedItemId": null},
+      {"text": "It washes at 30 degrees and needs no special care.", "source": "recognition", "relatedItemId": null}
+    ],
+    "colors": ["olive"],
+    "purchaseDate": 1726920000000,
+    "purchasePrice": 110,
+    "annualUpkeep": 0,
+    "daysBetweenUses": 7,
+    "storedIn": "5eed0000-0000-4000-8000-000000000001",
+    "isContainer": false,
+    "category": "clothing"
+  },
+  {
+    "id": "5eed0000-0000-4000-8000-000000000060",
+    "name": "Enamel stovetop kettle",
+    "notes": [
+      {"text": "A 2-liter stovetop kettle in white enamel over steel, with a black heat-resistant handle and a whistle cap on the spout.", "source": "recognition", "relatedItemId": null},
+      {"text": "It works on gas, electric and induction hobs.", "source": "recognition", "relatedItemId": null},
+      {"text": "It boils water for tea and for a hot-water bottle, and the whistle calls from the other room.", "source": "recognition", "relatedItemId": null},
+      {"text": "The enamel chips when it is dropped, so it gets washed by hand.", "source": "recognition", "relatedItemId": null}
+    ],
+    "colors": ["white", "black"],
+    "purchaseDate": 1573905600000,
+    "purchasePrice": 35,
+    "annualUpkeep": 0,
+    "daysBetweenUses": 30.44,
+    "storedIn": "",
+    "isContainer": false,
+    "category": "kitchen"
+  },
+  {
+    "id": "5eed0000-0000-4000-8000-000000000061",
+    "name": "Wireless earbuds",
+    "notes": [
+      {"text": "A pair of true wireless earbuds in matte black plastic with silicone tips, in a pocket-sized charging case with a USB-C port.", "source": "recognition", "relatedItemId": null},
+      {"text": "They cancel noise on trains and in the open-plan office, and their microphones handle calls.", "source": "recognition", "relatedItemId": null},
+      {"text": "The buds run about six hours on a charge, and the case holds three more charges.", "source": "recognition", "relatedItemId": null},
+      {"text": "They go in a pocket for the commute and the gym.", "source": "recognition", "relatedItemId": null}
+    ],
+    "colors": ["black"],
+    "purchaseDate": 1737201600000,
+    "purchasePrice": 129,
+    "annualUpkeep": 0,
+    "daysBetweenUses": 2,
+    "storedIn": "",
+    "isContainer": false,
+    "category": "electronics"
+  },
+  {
+    "id": "5eed0000-0000-4000-8000-000000000062",
+    "name": "Gray microfiber swim towel",
+    "notes": [
+      {"text": "A quick-drying towel of light gray polyester microfiber, 80 by 150 cm, with a mesh pouch and a snap hook.", "source": "recognition", "relatedItemId": null},
+      {"text": "It dries off after a swim and packs down to the size of a fist.", "source": "recognition", "relatedItemId": null},
+      {"text": "It goes to the pool twice a week.", "source": "recognition", "relatedItemId": null},
+      {"text": "It gets washed on a cool cycle without softener, which would stop it absorbing.", "source": "recognition", "relatedItemId": null}
+    ],
+    "colors": ["gray"],
+    "purchaseDate": 1709985600000,
+    "purchasePrice": 18,
+    "annualUpkeep": 0,
+    "daysBetweenUses": 3.5,
+    "storedIn": "",
+    "isContainer": false,
+    "category": "textiles"
+  },
+  {
+    "id": "5eed0000-0000-4000-8000-000000000063",
+    "name": "Navy cotton pool towel",
+    "notes": [
+      {"text": "A thick terry towel in navy cotton, 70 by 140 cm, with a white stripe near each end.", "source": "recognition", "relatedItemId": null},
+      {"text": "It goes to the pool twice a week.", "source": "recognition", "relatedItemId": null},
+      {"text": "It gets washed hot with the other towels and tumble-dried.", "source": "recognition", "relatedItemId": null}
+    ],
+    "colors": ["navy", "white"],
+    "purchaseDate": 1661601600000,
+    "purchasePrice": 22,
+    "annualUpkeep": 0,
+    "daysBetweenUses": 3.5,
+    "storedIn": "",
+    "isContainer": false,
+    "category": "textiles"
+  },
+  {
+    "id": "5eed0000-0000-4000-8000-000000000064",
+    "name": "USB-C laptop charger",
+    "notes": [
+      {"text": "A 70-watt USB-C power adapter in white plastic with a detachable two-meter braided cable.", "source": "recognition", "relatedItemId": null},
+      {"text": "It charges the laptop at full speed, and a phone or the headphones from the same port.", "source": "recognition", "relatedItemId": null},
+      {"text": "It stays plugged in at the desk at home.", "source": "recognition", "relatedItemId": null},
+      {"text": "The cable detaches, so a frayed one can be replaced on its own.", "source": "recognition", "relatedItemId": null}
+    ],
+    "colors": ["white"],
+    "purchaseDate": 1706961600000,
+    "purchasePrice": 59,
+    "annualUpkeep": 0,
+    "daysBetweenUses": 1,
+    "storedIn": "",
+    "isContainer": false,
+    "category": "cable"
+  },
+  {
+    "id": "5eed0000-0000-4000-8000-000000000065",
+    "name": "Compact USB-C charger",
+    "notes": [
+      {"text": "A compact 65-watt GaN charger in white plastic with folding prongs and two USB-C ports.", "source": "recognition", "relatedItemId": null},
+      {"text": "It charges the laptop at nearly full speed and a phone at the same time.", "source": "recognition", "relatedItemId": null},
+      {"text": "It is small enough for a jacket pocket.", "source": "recognition", "relatedItemId": null}
+    ],
+    "colors": ["white"],
+    "purchaseDate": 1728734400000,
+    "purchasePrice": 45,
+    "annualUpkeep": 0,
+    "daysBetweenUses": 2,
+    "storedIn": "",
+    "isContainer": false,
+    "category": "cable"
+  },
+  {
+    "id": "5eed0000-0000-4000-8000-000000000066",
+    "name": "Black down parka",
+    "notes": [
+      {"text": "A knee-length parka in matte black nylon with a down filling, a fleece-lined hood and a two-way front zipper under a storm flap.", "source": "recognition", "relatedItemId": null},
+      {"text": "It has fleece-lined hand pockets and an inner pocket for a phone.", "source": "recognition", "relatedItemId": null},
+      {"text": "It keeps out wind and cold down to about minus fifteen degrees.", "source": "recognition", "relatedItemId": null},
+      {"text": "It gets a professional wash once a year, because down clumps in a home machine.", "source": "recognition", "relatedItemId": null}
+    ],
+    "colors": ["black"],
+    "purchaseDate": 1606564800000,
+    "purchasePrice": 260,
+    "annualUpkeep": 15,
+    "daysBetweenUses": 7,
+    "storedIn": "5eed0000-0000-4000-8000-000000000001",
+    "isContainer": false,
+    "category": "clothing"
   }
 ]

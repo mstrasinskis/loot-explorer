@@ -115,7 +115,7 @@ uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --relo
 
 `http://127.0.0.1:8000/api/health` answers `{"status": "ok"}`, and `http://127.0.0.1:8000/docs` shows the API. Bind the server only to `127.0.0.1`: anyone who reaches it can create an account and spend the key's credits.
 
-**A catalog to try.** Optional: this loads the 56 synthetic items of `backend/seed/`, 8 of them with photos, into a new account, embeds them for about $0.0002, and keeps the token in a shell variable, out of the terminal and the history:
+**A catalog to try.** Optional: this loads the 66 synthetic items of `backend/seed/`, 8 of them with photos, and the notes about their owner into a new account, embeds them for about $0.0002, and keeps the token in a shell variable, out of the terminal and the history:
 
 ```bash
 LOOT_TOKEN=$(uv run python -m app.seed)
@@ -151,7 +151,7 @@ npm run build
 npm run test:e2e
 ```
 
-**These call OpenRouter and spend credits.** Each reads the key in `backend/.env`. The evals cap their spend with `--max-cost-usd`, never overwrite a results folder, and print no model output. Their committed results under `backend/evals/*/results/` are the author's runs; a reviewer with a key of their own can rerun any of them. In `backend/`:
+**These call OpenRouter and spend credits.** Each reads the key in `backend/.env`. The evals cap their spend with `--max-cost-usd`, never overwrite a results folder, and print no model output. The synthetic reviews make one call per discovery run and one per turn of a chat, which prints the model's replies, because the author answers them. Their committed results under `backend/evals/*/results/` are the author's runs; a reviewer with a key of their own can rerun any of them. In `backend/`:
 
 | Command | What it does | Cost | Needs |
 |---------|-------------|------|-------|
@@ -161,6 +161,8 @@ npm run test:e2e
 | `uv run python -m evals.search.capture` | Recognizes the two eval photos once, for the duplicate cases | about $0.05 | |
 | `uv run python -m evals.search.run --max-cost-usd 0.05` | The catalog search, the knowledge base at two chunk settings, and the duplicate thresholds, on the seed | $0.0013 on 2026-09-27 | Docker, for a throwaway Postgres |
 | `uv run python -m evals.assistant.run --max-cost-usd 0.10` | Seven conversations through the agent, judged by rules; `--model` tries another chat model | $0.0047 on 2026-09-30 | Docker |
+| `uv run python -m evals.review.discover --today 2026-07-15` | The discovery prompt of the excess review over the seed, one call, compared with the answer key in `backend/seed/README.md` | not yet run | |
+| `uv run python -m evals.review.chat <group>` | A review of one proposed group, a chat in the terminal in which you answer as the seed's owner | per turn; not yet run | |
 | `uv run python -m evals.recognition.run <model> --max-cost-usd 1` | Compares a candidate recognition model with the configured one on the two eval photos, and writes an HTML report to check by eye | about $0.08 for the configured model's two rounds, plus the candidate's | |
 
 [architecture.md](docs/architecture.md#evaluation-and-checks) defines the metrics and reads the results, and [backend/README.md](backend/README.md#recognition-eval) describes each command's options and output.
