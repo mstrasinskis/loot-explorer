@@ -37,6 +37,7 @@ const answer = (reply: string, fields: Partial<AssistantResponse> = {}): Assista
   toolCalls: [],
   usage: USAGE,
   needsLocation: false,
+  offersDecluttering: false,
   ...fields,
 });
 
