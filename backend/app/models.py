@@ -165,7 +165,7 @@ class ReviewAnalysis(Base):
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     model: Mapped[str]
-    # The groups as app/review/schemas.py's ReviewGroup renders them to JSON
+    # The groups as app/decluttering/schemas.py's ReviewGroup renders them to JSON
     groups: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
 
 
@@ -185,7 +185,7 @@ class ReviewSession(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # `open` or `closed`
     status: Mapped[str]
-    # The group as app/review/schemas.py's ReviewGroup renders it to JSON
+    # The group as app/decluttering/schemas.py's ReviewGroup renders it to JSON
     group: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # The turns as ReviewMessage renders them to JSON, in their order
     messages: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)

@@ -1,13 +1,13 @@
 """The prompts of the review: the discovery's, with the schema of its answer, and the session's,
-built around one group (docs/excess-review-proposal.md), whose tools app/review/tools.py
-describes. A change to either is its own commit, and the synthetic reviews in evals/review/ are
+built around one group (docs/excess-review-proposal.md), whose tools app/decluttering/tools.py
+describes. A change to either is its own commit, and the synthetic reviews in evals/decluttering/ are
 how it is judged."""
 
 from collections.abc import Sequence
 from datetime import date
 from typing import Any
 
-from app.review.rendering import (
+from app.decluttering.rendering import (
     ActiveTrial,
     CatalogItem,
     CatalogNote,
@@ -16,7 +16,7 @@ from app.review.rendering import (
     render_person,
     render_trials,
 )
-from app.review.schemas import ReviewGroup
+from app.decluttering.schemas import ReviewGroup
 
 # The reasoning effort of the review's model calls, the discovery's and the sessions'. Above the
 # assistant's `none`: the discovery weighs a whole catalog at once, and a session turn ranks

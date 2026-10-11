@@ -12,10 +12,10 @@ from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.catalog.notes import append_note
 from app.catalog.schemas import NoteInput
 from app.catalog.service import find_item
+from app.decluttering.rendering import ActiveTrial
+from app.decluttering.schemas import NEED_NOTE_PREFIX
 from app.errors import FieldError
 from app.models import Item, Note, Trial
-from app.review.rendering import ActiveTrial
-from app.review.schemas import NEED_NOTE_PREFIX
 
 # A trial runs a day at least, and at most this many.
 MAX_TRIAL_DAYS = 365

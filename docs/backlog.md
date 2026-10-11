@@ -25,7 +25,7 @@ Each entry says what it blocks. Going live on Render and Supabase, which Stage 7
 - **Blocks:** a sign-up open to people the author does not know. Until 2026-09-29 it blocked going live, because anyone who found the Render URLs could create accounts and spend the key's credits. Since then, the cloud creates an account only for a request with the sign-up password, which Render generates, and the author gives it only to people they trust with the credits ([ADR-0014](adr/0014-signup-password.md)).
 - **Why:**
   - Everyone with an account can send photos to recognition, and the server's OpenRouter key pays for each one. They can also store items and photos.
-  - The excess review's discovery reads the whole catalog on each run, and nothing limits the runs; a session's turn is up to four model calls, each with the catalog ([ADR-0017](adr/0017-excess-review-with-write-tools.md)).
+  - The excess review's discovery reads the whole catalog on each run, and nothing limits the runs; a session's turn is up to four model calls, each with the catalog ([ADR-0017](adr/0017-decluttering-with-write-tools.md)).
   - The app bounds neither the number of requests nor the spending. The checks on the model output run only after a call is billed.
   - The sign-up password is shared. It cannot be revoked per person, and nothing limits the guesses at it.
 - **To resolve:** nothing plans these limits. Stage 7 prepared a deployment without them on 2026-09-28. The daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in [A daily limit per account](#a-daily-limit-per-account) below, and the key's small prepaid balance is the hard cap on spending. A sign-up for anyone needs at least:
@@ -93,7 +93,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ### The excess review's gate
 
-- **Blocks:** nothing in the code. The journey is built ([ADR-0017](adr/0017-excess-review-with-write-tools.md)), and the author's judgment of it waits.
+- **Blocks:** nothing in the code. The journey is built ([ADR-0017](adr/0017-decluttering-with-write-tools.md)), and the author's judgment of it waits.
 - **Why it is open:** the brief set a stopping rule for the assisted reviews on the synthetic collection ([product-direction.md](product-direction.md#stopping-rule)), and the proposal made them the gate of the discovery, the sessions and the trials ([excess-review-proposal.md](excess-review-proposal.md#the-synthetic-collection-and-the-gate)). The runs spend credits and are the author's, so the steps were built without waiting for them, and no run is recorded. The prompts in `backend/app/review/prompts.py` rest on no measured run.
 - **To resolve:** in `backend/`, `uv run python -m evals.review.discover --today 2026-07-15`, then `uv run python -m evals.review.chat <group>` for up to five proposed groups, answering as the owner from `backend/seed/profile.json` and the answer key in `backend/seed/README.md`. Judge the stopping rule with the run's `summary.md` and the transcripts, fill in the capture points of each review, commit the results folder and record the outcome in [architecture.md](architecture.md#synthetic-reviews). If the rule says revise, the prompts change, each in a commit of its own, and the reviews run again; if it says stop, ADR-0017 records why and the journey is rethought. Then this entry goes.
 
@@ -163,7 +163,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ### Following an item through donation or sale
 
-- **Why:** a trial ends with `keep` or `part`, and `part` records the decision only: the item stays in the catalog with its photo until the person deletes it ([ADR-0017](adr/0017-excess-review-with-write-tools.md)). Where it went, and for how much, is not recorded, and the brief left the disposal choices open.
+- **Why:** a trial ends with `keep` or `part`, and `part` records the decision only: the item stays in the catalog with its photo until the person deletes it ([ADR-0017](adr/0017-decluttering-with-write-tools.md)). Where it went, and for how much, is not recorded, and the brief left the disposal choices open.
 - **Where to start:** a note on the item at the end of the trial, or a state of the item, such as parted with, which the discovery, the search and the statistics would have to respect.
 
 ### Records of individual uses

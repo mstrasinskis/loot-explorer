@@ -3,7 +3,7 @@ seed's items and the notes about the person, compared with the answer key in ans
 
 It calls OpenRouter and spends credits, so only the author starts it. Run it in backend/:
 
-    uv run python -m evals.review.discover [--today 2026-07-15] [--model ID] [--reasoning-effort E]
+    uv run python -m evals.decluttering.discover [--today 2026-07-15] [--model ID] [--reasoning-effort E]
 
 The run writes results/<date>-<hash>/: discovery.json, every proposed group with its purposes,
 its why and its items, and the comparison with the answer key; discovery.md, the same for
@@ -28,17 +28,16 @@ from pydantic import ValidationError
 
 from app import seed
 from app.config import Settings
-from app.errors import ApiError
-from app.review.discovery import MAX_GROUPS, Discovery, discover
-from app.review.prompts import (
+from app.decluttering.discovery import MAX_GROUPS, Discovery, discover
+from app.decluttering.prompts import (
     DISCOVERY_OUTPUT_SCHEMA,
     DISCOVERY_PROMPT,
     REVIEW_REASONING_EFFORT,
     SESSION_RULES,
 )
+from app.errors import ApiError
 from evals.assistant.run import configuration_hash, inputs_hash
-from evals.recognition.run import results_folder
-from evals.review.collection import (
+from evals.decluttering.collection import (
     AnswerKey,
     Collection,
     Comparison,
@@ -46,7 +45,8 @@ from evals.review.collection import (
     load_answer_key,
     load_collection,
 )
-from evals.review.results import write_summary
+from evals.decluttering.results import write_summary
+from evals.recognition.run import results_folder
 
 EVAL_DIR = Path(__file__).resolve().parent
 
@@ -214,7 +214,7 @@ def describe_comparison(comparison: Comparison) -> str:
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="python -m evals.review.discover",
+        prog="python -m evals.decluttering.discover",
         description="Run the review's discovery over the seed catalog and compare its groups "
         "with the answer key. This spends OpenRouter credits.",
     )

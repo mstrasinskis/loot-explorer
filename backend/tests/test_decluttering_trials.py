@@ -18,9 +18,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.accounts.tokens import hash_token
 from app.catalog.fields import MAX_NOTES_PER_ITEM
+from app.decluttering.schemas import MAX_NEED_LENGTH
+from app.decluttering.trials import MAX_TRIAL_DAYS, TrialProblem, start_trial
 from app.models import Account, Trial
-from app.review.schemas import MAX_NEED_LENGTH
-from app.review.trials import MAX_TRIAL_DAYS, TrialProblem, start_trial
 from tests.conftest import bearer, create_account, joined_session
 from tests.helpers import OPENROUTER_URL, completion
 from tests.items import ITEM, get_item, new_id, note, put_item

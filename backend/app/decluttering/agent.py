@@ -1,7 +1,7 @@
 """The agent of a review session: LangChain's tool-calling agent on the chat model at the
 review's reasoning effort, with the session's write tools, the call limits, and the grounding
 check of its structured turn. A turn runs on the catalog as the caller read it: the sessions
-read it from the database, and evals/review/chat.py keeps the synthetic collection in memory."""
+read it from the database, and evals/decluttering/chat.py keeps the synthetic collection in memory."""
 
 import asyncio
 import json
@@ -27,13 +27,13 @@ from pydantic import BaseModel, Field
 from app.assistant.agent import UsageMiddleware
 from app.assistant.tools import Trace
 from app.config import Settings
+from app.decluttering import schemas
+from app.decluttering.prompts import REVIEW_REASONING_EFFORT, build_session_prompt
+from app.decluttering.rendering import ActiveTrial, CatalogItem, CatalogNote
+from app.decluttering.tools import ReviewToolContext, ReviewWriter, build_tools
 from app.errors import ApiError
 from app.llm.chat import build_chat_model
 from app.llm.openrouter import upstream_error_message
-from app.review import schemas
-from app.review.prompts import REVIEW_REASONING_EFFORT, build_session_prompt
-from app.review.rendering import ActiveTrial, CatalogItem, CatalogNote
-from app.review.tools import ReviewToolContext, ReviewWriter, build_tools
 
 # A turn is one model call for the ranking, one more after the tools, and room for the retries
 # of the structured output. The tools are few: a note or two and a trial.

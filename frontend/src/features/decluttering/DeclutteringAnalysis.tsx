@@ -6,9 +6,9 @@ import { Button } from '../../components/ui/button';
 import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
 import { routes } from '../../routes';
-import { useAnalysis, useRunAnalysis } from './reviewApi';
-import ReviewGroupCard from './ReviewGroupCard';
-import ReviewSessions from './ReviewSessions';
+import { useAnalysis, useRunAnalysis } from './declutteringApi';
+import ReviewGroupCard from './DeclutteringGroupCard';
+import ReviewSessions from './DeclutteringSessions';
 import { useIsStartingSession, useStartSession } from './sessionsApi';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });

@@ -16,23 +16,10 @@ from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.catalog.notes import NotesFull
 from app.catalog.schemas import thumbnail_data_url
 from app.db import SessionDep, SessionmakerDep
-from app.dependencies import (
-    CurrentAccount,
-    HttpClientDep,
-    RecordUsage,
-    SettingsDep,
-    UsageRecorder,
-    require_client_header,
-)
-from app.errors import ApiError, FieldError, error_responses, invalid_request
-from app.llm.embeddings import EmbeddingsDep, OpenRouterEmbeddings
-from app.llm.openrouter import api_key
-from app.llm.tracing import Tracing, TracingDep
-from app.responses import AsciiJSONResponse
-from app.review.agent import OPENING, ReviewModelDep
-from app.review.analyses import analysis_response, read_analysis, read_catalog, save_analysis
-from app.review.discovery import discover
-from app.review.schemas import (
+from app.decluttering.agent import OPENING, ReviewModelDep
+from app.decluttering.analyses import analysis_response, read_analysis, read_catalog, save_analysis
+from app.decluttering.discovery import discover
+from app.decluttering.schemas import (
     ReviewAnalysis,
     ReviewAnalysisResult,
     ReviewGroup,
@@ -49,7 +36,7 @@ from app.review.schemas import (
     TrialList,
     TrialNeed,
 )
-from app.review.sessions import (
+from app.decluttering.sessions import (
     append_turn,
     close_session,
     create_session,
@@ -59,7 +46,7 @@ from app.review.sessions import (
     session_response,
     summary_response,
 )
-from app.review.trials import (
+from app.decluttering.trials import (
     active_trials,
     end_date_problem,
     end_trial,
@@ -68,6 +55,19 @@ from app.review.trials import (
     list_active_trials,
     record_need,
 )
+from app.dependencies import (
+    CurrentAccount,
+    HttpClientDep,
+    RecordUsage,
+    SettingsDep,
+    UsageRecorder,
+    require_client_header,
+)
+from app.errors import ApiError, FieldError, error_responses, invalid_request
+from app.llm.embeddings import EmbeddingsDep, OpenRouterEmbeddings
+from app.llm.openrouter import api_key
+from app.llm.tracing import Tracing, TracingDep
+from app.responses import AsciiJSONResponse
 from app.schemas import Usage, unix_ms
 from app.search.index import delete_stale_entry, embed_item
 

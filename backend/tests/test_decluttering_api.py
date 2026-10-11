@@ -14,10 +14,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.config import Settings
+from app.decluttering.discovery import OUTPUT_SCHEMA_NAME
+from app.decluttering.prompts import DISCOVERY_PROMPT
 from app.main import create_app
 from app.models import UsageRecord
-from app.review.discovery import OUTPUT_SCHEMA_NAME
-from app.review.prompts import DISCOVERY_PROMPT
 from tests.conftest import bearer, create_account, without_accounts
 from tests.helpers import CHAT_MODEL, CLIENT_HEADERS, OPENROUTER_URL, USAGE, completion
 from tests.items import ITEM, new_id, note, put_item

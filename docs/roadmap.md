@@ -14,7 +14,7 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 - **Accounts without personal data.** An account is a random token, like a Mullvad account number. The token never appears in a URL or a log ([ADR-0006](adr/0006-token-accounts.md)).
 - **One recognition model in production.** The backend configures it. Candidate models are compared only in the evaluation harness ([ADR-0003](adr/0003-single-recognition-model.md)).
 - **LangChain for search, the assistant and the review's sessions.** LangGraph is part of it, and a feature that needs a graph may use it directly. Recognition and the review's discovery stay direct OpenRouter calls ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)).
-- **A tool that writes is explicit.** The assistant's tools only read. The excess review's agent has two tools that write, a note the person stated and a trial the person agreed to, bound to the request's account, and the app shows every write where it can be undone ([ADR-0017](adr/0017-excess-review-with-write-tools.md)).
+- **A tool that writes is explicit.** The assistant's tools only read. The excess review's agent has two tools that write, a note the person stated and a trial the person agreed to, bound to the request's account, and the app shows every write where it can be undone ([ADR-0017](adr/0017-decluttering-with-write-tools.md)).
 - **The backend's OpenAPI schema is the API contract.** The frontend generates types from it and commits them.
 - **Parity before improvement.** Behavior that is being moved is ported first and changed afterwards, each in its own commit.
 - **Synthetic data only.** No personal inventory data or credentials go into the repository.
@@ -76,4 +76,4 @@ The numbers are sequential, and a withdrawn ADR leaves a gap.
 - [ADR-0014](adr/0014-signup-password.md): a shared sign-up password, `SIGNUP_PASSWORD`, closes the sign-up; Render generates it for the cloud
 - [ADR-0015](adr/0015-langsmith-tracing.md): LangSmith traces the assistant's runs and the review sessions' turns when `LANGSMITH_API_KEY` is set, on the author's machine; the cloud traces nothing until the privacy decision (D3)
 - [ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md): notes with a source replace the description, the tags, the material, the weight and the dimensions of an item, and hold the facts about the person and the links between items
-- [ADR-0017](adr/0017-excess-review-with-write-tools.md): the excess review is a package of its own, with a direct discovery call and a second agent on one group, whose two tools write a note and a trial; the synthetic reviews are its gate
+- [ADR-0017](adr/0017-decluttering-with-write-tools.md): the excess review is a package of its own, with a direct discovery call and a second agent on one group, whose two tools write a note and a trial; the synthetic reviews are its gate

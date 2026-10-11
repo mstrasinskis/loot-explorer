@@ -23,6 +23,8 @@ from app.catalog.photos import build_photo_store
 from app.catalog.router import router as catalog_router
 from app.config import Settings, get_settings
 from app.db import create_engine
+from app.decluttering.agent import build_review_model
+from app.decluttering.router import router as review_router
 from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse, FieldError
 from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
@@ -30,8 +32,6 @@ from app.llm.tracing import build_tracing
 from app.profile.router import router as profile_router
 from app.recognition.router import router as recognition_router
 from app.responses import AsciiJSONResponse
-from app.review.agent import build_review_model
-from app.review.router import router as review_router
 from app.schemas import Usage
 from app.search.router import router as search_router
 from app.usage.router import router as usage_router

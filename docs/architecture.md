@@ -719,7 +719,7 @@ After the run, `item_ids` keeps only the IDs that the trace holds, which a tool 
 
 ## Excess review
 
-The excess review is the journey of the product brief ([product-direction.md](product-direction.md)), built by the [proposal](excess-review-proposal.md) ([ADR-0017](adr/0017-excess-review-with-write-tools.md)): the app proposes groups of belongings that cover the same purpose, an agent reviews one group with the person, ranking its items as candidates for parting, and a trial of living without an item precedes any decision. It lives in `app/review/`, beside the assistant, and runs on the notes ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)): what an item is for, what the person said, each with its source.
+The excess review is the journey of the product brief ([product-direction.md](product-direction.md)), built by the [proposal](excess-review-proposal.md) ([ADR-0017](adr/0017-decluttering-with-write-tools.md)): the app proposes groups of belongings that cover the same purpose, an agent reviews one group with the person, ranking its items as candidates for parting, and a trial of living without an item precedes any decision. It lives in `app/review/`, beside the assistant, and runs on the notes ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)): what an item is for, what the person said, each with its source.
 
 ### Discovery
 

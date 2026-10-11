@@ -14,8 +14,7 @@ import respx
 
 from app.catalog.fields import MAX_NOTE_LENGTH, MAX_SHORT_TEXT_LENGTH
 from app.config import Settings
-from app.errors import ApiError
-from app.review.discovery import (
+from app.decluttering.discovery import (
     DISCOVERY_TIMEOUT_SECONDS,
     MAX_GROUPS,
     MAX_PURPOSES,
@@ -24,21 +23,22 @@ from app.review.discovery import (
     discover,
     parse_groups,
 )
-from app.review.prompts import (
+from app.decluttering.prompts import (
     DISCOVERY_OUTPUT_SCHEMA,
     DISCOVERY_PROMPT,
     SESSION_RULES,
     build_discovery_input,
     build_session_prompt,
 )
-from app.review.rendering import (
+from app.decluttering.rendering import (
     ActiveTrial,
     CatalogItem,
     CatalogNote,
     frequency_phrase,
     item_summary,
 )
-from app.review.schemas import Purpose, ReviewGroup
+from app.decluttering.schemas import Purpose, ReviewGroup
+from app.errors import ApiError
 from app.schemas import Usage
 from tests.helpers import CHAT_MODEL, OPENROUTER_URL, completion
 

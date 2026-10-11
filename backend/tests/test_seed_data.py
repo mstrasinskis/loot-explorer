@@ -18,7 +18,7 @@ ITEMS: list[dict[str, Any]] = json.loads((SEED_DIR / "items.json").read_text(enc
 ITEMS_BY_ID = {item["id"]: item for item in ITEMS}
 PROFILE: dict[str, Any] = json.loads((SEED_DIR / "profile.json").read_text(encoding="utf-8"))
 ANSWER_KEY: dict[str, Any] = json.loads(
-    (SEED_DIR.parent / "evals" / "review" / "answer_key.json").read_text(encoding="utf-8")
+    (SEED_DIR.parent / "evals" / "decluttering" / "answer_key.json").read_text(encoding="utf-8")
 )
 README = (SEED_DIR / "README.md").read_text(encoding="utf-8")
 

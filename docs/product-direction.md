@@ -1,6 +1,6 @@
 # Product brief: fewer things, without losing what matters
 
-Status: the brief of 2026-10-10, built by the [implementation proposal](excess-review-proposal.md) as Stage 8 on 2026-10-11 ([ADR-0017](adr/0017-excess-review-with-write-tools.md)). It stays the statement of the product's intent: the journey, the knowledge it needs and the validation. The proposal answers the decisions listed at the end, and the synthetic reviews, the gate of the journey, wait for the author's runs ([backlog.md](backlog.md#the-excess-reviews-gate)).
+Status: the brief of 2026-10-10, built by the [implementation proposal](excess-review-proposal.md) as Stage 8 on 2026-10-11 ([ADR-0017](adr/0017-decluttering-with-write-tools.md)). It stays the statement of the product's intent: the journey, the knowledge it needs and the validation. The proposal answers the decisions listed at the end, and the synthetic reviews, the gate of the journey, wait for the author's runs ([backlog.md](backlog.md#the-excess-reviews-gate)).
 
 ## Core function: find excess and help the user try living without it
 
@@ -229,7 +229,7 @@ The first version puts no limit on these runs. Too little is known about the fea
 8. Outcomes: how are intention to part with an item and actual removal represented?
 9. Evaluation: the stopping rule above sets provisional targets for the synthetic reviews. What a review on a real collection must show, and when it runs, is not set.
 
-The [implementation proposal](excess-review-proposal.md) answered them: the data model, the package layout, the API, the order of the work and the acceptance criteria, with the assisted reviews as its gate. The write behavior and its authorization are in [ADR-0017](adr/0017-excess-review-with-write-tools.md): the assistant stays read-only, and the review's agent has two tools that write.
+The [implementation proposal](excess-review-proposal.md) answered them: the data model, the package layout, the API, the order of the work and the acceptance criteria, with the assisted reviews as its gate. The write behavior and its authorization are in [ADR-0017](adr/0017-decluttering-with-write-tools.md): the assistant stays read-only, and the review's agent has two tools that write.
 
 ## Related decisions and documents
 

@@ -20,8 +20,8 @@ from app.catalog.notes import NotesFull, append_note
 from app.catalog.schemas import NoteInput
 from app.catalog.service import find_item
 from app.db import SessionFactory
-from app.review.rendering import CatalogItem
-from app.review.trials import MAX_TRIAL_DAYS, TrialProblem, start_trial
+from app.decluttering.rendering import CatalogItem
+from app.decluttering.trials import MAX_TRIAL_DAYS, TrialProblem, start_trial
 from app.schemas import unix_ms
 from app.search.index import delete_stale_entry
 

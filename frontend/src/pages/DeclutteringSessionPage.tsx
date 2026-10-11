@@ -1,7 +1,7 @@
 import { useParams } from 'react-router-dom';
 import AppHeader from '../components/app/AppHeader';
 import BackLinkButton from '../components/app/BackLinkButton';
-import ReviewSession from '../features/review/ReviewSession';
+import ReviewSession from '../features/decluttering/DeclutteringSession';
 import { routes } from '../routes';
 
 export default function ReviewSessionPage() {

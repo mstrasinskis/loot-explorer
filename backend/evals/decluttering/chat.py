@@ -1,11 +1,11 @@
 """A review session on one proposed group of a discovery run, as a chat in the terminal: the
-app's session agent leads under the session rules of app/review/prompts.py, the author answers
+app's session agent leads under the session rules of app/decluttering/prompts.py, the author answers
 as the owner from seed/profile.json, and the transcript is recorded with each turn's fields.
 
 It calls OpenRouter and spends credits, so only the author starts it. Run it in backend/, after
 the discovery:
 
-    uv run python -m evals.review.chat GROUP [--results FOLDER] [--today DATE] [--model ID]
+    uv run python -m evals.decluttering.chat GROUP [--results FOLDER] [--today DATE] [--model ID]
         [--reasoning-effort E] [--max-turns N]
 
 GROUP is the number of a proposed group in the discovery's summary.md, and the results folder is
@@ -41,16 +41,22 @@ from app.catalog.fields import MAX_NOTES_PER_ITEM, MAX_NOTES_PER_PERSON
 from app.catalog.notes import NotesFull
 from app.catalog.schemas import NoteInput
 from app.config import Settings
+from app.decluttering.agent import (
+    MODEL_CALL_TIMEOUT_SECONDS,
+    OPENING,
+    Catalog,
+    run_turn,
+    turn_message,
+)
+from app.decluttering.prompts import REVIEW_REASONING_EFFORT
+from app.decluttering.rendering import ActiveTrial, CatalogItem, CatalogNote
+from app.decluttering.schemas import Purpose, ReviewGroup, ReviewTurn
+from app.decluttering.tools import StartedTrial
 from app.errors import ApiError
 from app.llm.chat import build_chat_model
-from app.review.agent import MODEL_CALL_TIMEOUT_SECONDS, OPENING, Catalog, run_turn, turn_message
-from app.review.prompts import REVIEW_REASONING_EFFORT
-from app.review.rendering import ActiveTrial, CatalogItem, CatalogNote
-from app.review.schemas import Purpose, ReviewGroup, ReviewTurn
-from app.review.tools import StartedTrial
-from evals.review.collection import Collection, load_collection
-from evals.review.discover import EVAL_DIR
-from evals.review.results import latest_results, review_file_name, write_summary
+from evals.decluttering.collection import Collection, load_collection
+from evals.decluttering.discover import EVAL_DIR
+from evals.decluttering.results import latest_results, review_file_name, write_summary
 
 
 @dataclass
@@ -258,7 +264,7 @@ async def run_session(
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="python -m evals.review.chat",
+        prog="python -m evals.decluttering.chat",
         description="Review one proposed group of the discovery's results in a chat. This "
         "spends OpenRouter credits.",
     )
@@ -307,7 +313,7 @@ def main(
     folder = args.results or latest_results(eval_dir)
     if folder is None or not (folder / "discovery.json").is_file():
         print(
-            "No discovery results. `uv run python -m evals.review.discover` runs the discovery.",
+            "No discovery results. `uv run python -m evals.decluttering.discover` runs the discovery.",
             file=sys.stderr,
         )
         return 1

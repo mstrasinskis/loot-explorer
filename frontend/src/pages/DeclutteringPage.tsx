@@ -1,6 +1,6 @@
 import AppHeader from '../components/app/AppHeader';
 import BackLinkButton from '../components/app/BackLinkButton';
-import ReviewAnalysis from '../features/review/ReviewAnalysis';
+import ReviewAnalysis from '../features/decluttering/DeclutteringAnalysis';
 import { routes } from '../routes';
 
 export default function ReviewPage() {

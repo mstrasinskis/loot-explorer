@@ -18,18 +18,18 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 
 from app import seed
 from app.config import Settings
-from app.review.agent import MODEL_CALL_TIMEOUT_SECONDS, OPENING
-from app.review.schemas import Purpose, ReviewGroup
+from app.decluttering.agent import MODEL_CALL_TIMEOUT_SECONDS, OPENING
+from app.decluttering.schemas import Purpose, ReviewGroup
 from evals.assistant.run import configuration_hash
-from evals.review import chat, discover
-from evals.review.collection import (
+from evals.decluttering import chat, discover
+from evals.decluttering.collection import (
     AnswerKey,
     Planted,
     compare,
     load_answer_key,
     load_collection,
 )
-from evals.review.results import latest_results, review_file_name
+from evals.decluttering.results import latest_results, review_file_name
 from tests.assistant import scripted, tool_calls
 from tests.helpers import CHAT_MODEL, OPENROUTER_URL, completion
 
@@ -736,7 +736,7 @@ def test_the_review_needs_a_discovery_and_a_group_it_proposed(
         chat.main(["1"], settings=make_settings(), eval_dir=eval_dir, ask=scripted_answers()) == 1
     )
     assert capsys.readouterr().err == (
-        "No discovery results. `uv run python -m evals.review.discover` runs the discovery.\n"
+        "No discovery results. `uv run python -m evals.decluttering.discover` runs the discovery.\n"
     )
     assert (
         chat.main(

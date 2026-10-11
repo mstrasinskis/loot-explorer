@@ -15,16 +15,16 @@ from pydantic import BaseModel, ValidationError
 
 from app.catalog.fields import MAX_NOTE_LENGTH, MAX_SHORT_TEXT_LENGTH
 from app.config import Settings
-from app.errors import ApiError
-from app.llm.openrouter import completion_text, json_text, post, read_usage
-from app.review.prompts import (
+from app.decluttering.prompts import (
     DISCOVERY_OUTPUT_SCHEMA,
     DISCOVERY_PROMPT,
     REVIEW_REASONING_EFFORT,
     build_discovery_input,
 )
-from app.review.rendering import ActiveTrial, CatalogItem, CatalogNote
-from app.review.schemas import Purpose, ReviewGroup
+from app.decluttering.rendering import ActiveTrial, CatalogItem, CatalogNote
+from app.decluttering.schemas import Purpose, ReviewGroup
+from app.errors import ApiError
+from app.llm.openrouter import completion_text, json_text, post, read_usage
 from app.schemas import Usage
 
 OUTPUT_SCHEMA_NAME = "excess_discovery"

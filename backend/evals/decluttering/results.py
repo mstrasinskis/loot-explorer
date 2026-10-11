@@ -104,7 +104,7 @@ def _review_lines(reviews: list[dict[str, Any]], names: Mapping[UUID, str]) -> l
     if not reviews:
         return [
             *lines,
-            "No review has run. `uv run python -m evals.review.chat N` reviews the proposed "
+            "No review has run. `uv run python -m evals.decluttering.chat N` reviews the proposed "
             "group N.",
         ]
     lines += [

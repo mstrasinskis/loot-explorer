@@ -32,6 +32,9 @@ from app.accounts.tokens import (
     redact_tokens,
 )
 from app.config import Settings
+from app.decluttering.schemas import Purpose, ReviewGroup
+from app.decluttering.sessions import create_session
+from app.decluttering.trials import start_trial
 from app.main import create_app
 from app.models import (
     Account,
@@ -43,9 +46,6 @@ from app.models import (
     Trial,
     UsageRecord,
 )
-from app.review.schemas import Purpose, ReviewGroup
-from app.review.sessions import create_session
-from app.review.trials import start_trial
 from tests.conftest import bearer, create_account, joined_session
 from tests.helpers import ITEM_OUTPUT, OPENROUTER_URL, PNG_BYTES, completion, model_output
 from tests.items import ITEM, new_id, note, put_item

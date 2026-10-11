@@ -10,8 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import models
 from app.catalog.notes import read_notes
 from app.catalog.service import list_items
-from app.review.rendering import CatalogItem, CatalogNote
-from app.review.schemas import ReviewAnalysis, ReviewGroup
+from app.decluttering.rendering import CatalogItem, CatalogNote
+from app.decluttering.schemas import ReviewAnalysis, ReviewGroup
 from app.schemas import unix_ms
 
 

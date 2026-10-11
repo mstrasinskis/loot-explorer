@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/button';
 import type { Item } from '../../item/itemTypes';
 import { itemLocationState, routes } from '../../routes';
 import ItemAvatar from '../inventory/ItemAvatar';
-import type { ReviewGroup } from './reviewApi';
+import type { ReviewGroup } from './declutteringApi';
 
 type ReviewGroupCardProps = {
   group: ReviewGroup;

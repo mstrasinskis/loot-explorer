@@ -6,7 +6,7 @@ import { Textarea } from '../../components/ui/textarea';
 import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
 import ItemAvatar from '../inventory/ItemAvatar';
-import ReviewTurnCard from './ReviewTurnCard';
+import ReviewTurnCard from './DeclutteringTurnCard';
 import { MAX_MESSAGE_LENGTH, useCloseSession, useSendMessage, useSession } from './sessionsApi';
 
 type ReviewSessionProps = {

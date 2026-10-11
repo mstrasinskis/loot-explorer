@@ -11,8 +11,8 @@ from typing import Any, Literal
 
 from app import seed
 from app.catalog.schemas import ItemInput
-from app.review.rendering import CatalogItem, CatalogNote
-from app.review.schemas import ReviewGroup
+from app.decluttering.rendering import CatalogItem, CatalogNote
+from app.decluttering.schemas import ReviewGroup
 
 
 @dataclass(frozen=True)

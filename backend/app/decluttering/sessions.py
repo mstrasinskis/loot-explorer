@@ -16,17 +16,17 @@ from app import models
 from app.assistant.tools import Trace
 from app.config import Settings
 from app.db import SessionFactory
-from app.review.agent import Catalog, run_turn, turn_message
-from app.review.analyses import read_catalog
-from app.review.schemas import (
+from app.decluttering.agent import Catalog, run_turn, turn_message
+from app.decluttering.analyses import read_catalog
+from app.decluttering.schemas import (
     ReviewGroup,
     ReviewMessage,
     ReviewSession,
     ReviewSessionSummary,
     ReviewTurn,
 )
-from app.review.tools import CatalogWriter
-from app.review.trials import active_trials
+from app.decluttering.tools import CatalogWriter
+from app.decluttering.trials import active_trials
 from app.schemas import unix_ms
 
 # A turn's history holds this many of the session's last turns. The prompt holds the catalog

@@ -25,20 +25,27 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.assistant.schemas import MAX_MESSAGE_LENGTH
 from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.config import Settings
+from app.decluttering.agent import (
+    MODEL_CALL_LIMIT,
+    OPENING,
+    Candidate,
+    Turn,
+    get_review_model,
+    ground,
+)
+from app.decluttering.prompts import SESSION_RULES
+from app.decluttering.schemas import Purpose, ReviewGroup
+from app.decluttering.sessions import MAX_REPLAYED_TURNS, create_session
+from app.decluttering.trials import start_trial
 from app.llm.tracing import Tracing
 from app.main import create_app
 from app.models import Note, ReviewSession, Trial, UsageRecord
-from app.review.agent import MODEL_CALL_LIMIT, OPENING, Candidate, Turn, get_review_model, ground
-from app.review.prompts import SESSION_RULES
-from app.review.schemas import Purpose, ReviewGroup
-from app.review.sessions import MAX_REPLAYED_TURNS, create_session
-from app.review.trials import start_trial
 from tests.assistant import ScriptedChatModel, scripted, tool_calls
 from tests.conftest import bearer, create_account, joined_session, without_accounts
 from tests.helpers import CHAT_MODEL, CLIENT_HEADERS, OPENROUTER_URL, completion
 from tests.items import ITEM, get_item, new_id, note, put_item
-from tests.test_review_api import NAMES, PURPOSE, group
-from tests.test_review_trials import account_id_of, start
+from tests.test_decluttering_api import NAMES, PURPOSE, group
+from tests.test_decluttering_trials import account_id_of, start
 from tests.tracing import RecordingClient
 
 pytestmark = pytest.mark.anyio
