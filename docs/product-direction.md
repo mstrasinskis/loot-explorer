@@ -125,7 +125,7 @@ Against the ranking factors of step 2:
 
 In the first version, therefore, every purpose that the discovery uses is a model inference from a short text, and the ranking rests on that inference and the person's answers. This is the main technical risk of the journey: a wrongly inferred purpose makes a wrong group, and nothing but the answers of a review corrects it. The discovery must present an inferred purpose as an inference, as step 1 requires, and a sparse description is the first reason to ask before proposing.
 
-The discovery is a separate analysis over the whole catalog, not a turn of the assistant: the assistant's catalog tools return at most 50 items per call, and the discovery needs every item at once. The duplicate check is not this analysis either. It compares descriptions by embedding distance and finds near-identical items, where the discovery looks for different items with the same purpose. Its embeddings may still help to find candidates.
+The discovery is a separate analysis, not a turn of the assistant: the assistant's catalog tools return at most 50 items per call, and the discovery needs every item of its scope at once. The assistant can still start it: when the person asks to declutter a part of the catalog, such as a category, the assistant finds the part, and the app runs the discovery over those items alone, told that the rest of the catalog exists unseen. The duplicate check is not this analysis either. It compares descriptions by embedding distance and finds near-identical items, where the discovery looks for different items with the same purpose. Its embeddings may still help to find candidates.
 
 ### Separate information by meaning
 

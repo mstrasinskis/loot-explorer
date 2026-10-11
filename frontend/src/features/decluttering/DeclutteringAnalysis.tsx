@@ -36,18 +36,24 @@ const DeclutteringAnalysis: React.FC = () => {
         <div>
           <h1 className="theme-heading text-2xl font-bold">Find excess</h1>
           <p className="theme-subtle-text mt-1 text-sm">
-            Decluttering reads your catalog and the notes about you, and proposes groups of items
-            that serve the same purpose. Each group is a hypothesis: one of its items may be excess,
-            or every item may have a role.
+            Decluttering reads your catalog, or the part of it you chose in the chat, and the notes
+            about you, and proposes groups of items that serve the same purpose. Each group is a
+            hypothesis: one of its items may be excess, or every item may have a role.
           </p>
         </div>
         <Button
           type="button"
-          onClick={() => run.mutate()}
+          onClick={() => run.mutate(null)}
           disabled={run.isPending || analysis.isPending}
           data-test-id="decluttering-run-button"
         >
-          {run.isPending ? 'Looking…' : analysis.data ? 'Look again' : 'Find excess'}
+          {run.isPending
+            ? 'Looking…'
+            : analysis.data?.itemIds
+              ? 'Look at the whole catalog'
+              : analysis.data
+                ? 'Look again'
+                : 'Find excess'}
         </Button>
       </div>
       {run.isPending && (
@@ -79,7 +85,10 @@ const DeclutteringAnalysis: React.FC = () => {
       ) : (
         <>
           <p data-test-id="decluttering-analysis-time" className="theme-subtle-text text-sm">
-            Last analysis: {dateFormat.format(analysis.data.createdAt)}
+            Last analysis: {dateFormat.format(analysis.data.createdAt)}, over{' '}
+            {analysis.data.itemIds
+              ? `the ${analysis.data.itemIds.length} items you chose in the chat.`
+              : 'the whole catalog.'}
           </p>
           {analysis.data.groups.length === 0 ? (
             <p data-test-id="decluttering-analysis-empty" className="text-sm">

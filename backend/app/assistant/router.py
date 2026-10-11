@@ -70,6 +70,10 @@ async def send_messages(
     the question names no place, and `today` lets the assistant resolve "tomorrow". Nothing
     stores or logs the location. Without one, when the question names no place, the reply asks
     for it and `needsLocation` is true.
+
+    A request to declutter a part of the catalog, such as a category, gets that part in `items`
+    and `offersDecluttering` true: the app then offers a run of `POST /api/decluttering/analysis`
+    on their IDs.
     """
     log: dict[str, object] = request.state.log_fields
     log["message_count"] = len(body.messages)
@@ -110,6 +114,7 @@ async def send_messages(
     log["dropped_item_ids"] = answer.dropped_item_ids
     log["dropped_chunk_ids"] = answer.dropped_chunk_ids
     log["needs_location"] = trace.needs_location
+    log["offers_decluttering"] = answer.offers_decluttering
     return AssistantResponse(
         reply=answer.reply,
         question=answer.question,
@@ -121,6 +126,7 @@ async def send_messages(
         tool_calls=[ToolCall.model_validate(call, from_attributes=True) for call in trace.calls],
         usage=sum_usage(trace, settings.chat_model),
         needs_location=trace.needs_location,
+        offers_decluttering=answer.offers_decluttering,
     )
 
 

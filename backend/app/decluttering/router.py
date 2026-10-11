@@ -20,7 +20,9 @@ from app.decluttering.agent import OPENING, DeclutteringModelDep
 from app.decluttering.analyses import analysis_response, read_analysis, read_catalog, save_analysis
 from app.decluttering.discovery import discover
 from app.decluttering.schemas import (
+    MIN_ITEMS,
     DeclutteringAnalysis,
+    DeclutteringAnalysisInput,
     DeclutteringAnalysisResult,
     DeclutteringGroup,
     DeclutteringMessageInput,
@@ -73,9 +75,6 @@ from app.search.index import delete_stale_entry, embed_item
 
 router = APIRouter()
 
-# A discovery needs at least this many items: a group has two.
-MIN_ITEMS = 2
-
 SessionId = Annotated[uuid.UUID, Path(description="The session's ID")]
 TrialId = Annotated[uuid.UUID, Path(description="The trial's ID")]
 
@@ -93,6 +92,7 @@ TURN_ERRORS = (
     "/api/decluttering/analysis",
     response_class=AsciiJSONResponse,
     responses=error_responses(
+        "invalid_request",
         "unauthorized",
         "forbidden",
         "sensitive_content",
@@ -110,13 +110,16 @@ async def run_analysis(
     settings: SettingsDep,
     http_client: HttpClientDep,
     record_usage: UsageRecorder,
+    body: DeclutteringAnalysisInput | None = None,
 ) -> DeclutteringAnalysisResult:
-    """Run the discovery over the account's catalog, store the result as the account's analysis,
-    in place of the last one, and return it.
+    """Run the discovery over the account's catalog, or over the items the body names, store the
+    result as the account's analysis, in place of the last one, and return it.
 
     One call to the chat model, with every item, its notes, the notes about the person and the
-    active trials, whose items the discovery treats as absent. A catalog of fewer than two
-    items gets an empty analysis without a call. The call that the provider billed counts in
+    active trials, whose items the discovery treats as absent. With a body, the call holds the
+    named items alone, which must be the account's, at least two, each once, otherwise 400
+    `invalid_request`, and the analysis keeps their IDs. A catalog of fewer than two items gets
+    an empty analysis without a call. The call that the provider billed counts in
     `GET /api/usage`, a failed one too. Without an OpenRouter key, the answer is 503
     `not_configured` before any work.
     """
@@ -125,16 +128,35 @@ async def run_analysis(
     log["model"] = settings.chat_model
     items, profile_notes = await read_catalog(session, account.id)
     trials = await active_trials(session, account.id)
+    catalog_size: int | None = None
+    if body is not None:
+        known = {item.id for item in items}
+        unknown = [item_id for item_id in body.item_ids if item_id not in known]
+        if unknown:
+            message = f"{len(unknown)} of the items are not in the catalog"
+            problem = FieldError(field="body.itemIds", code="unknown_item", message=message)
+            raise invalid_request([problem])
+        chosen = set(body.item_ids)
+        catalog_size = len(items)
+        items = [item for item in items if item.id in chosen]
     # Ends the read's transaction, so that none is open during the model call (ADR-0007).
     await session.commit()
     log["item_count"] = len(items)
+    log["chosen"] = body is not None
     now = datetime.now(UTC)
     groups: list[DeclutteringGroup] = []
     usage: Usage | None = None
     if len(items) >= MIN_ITEMS:
         try:
             discovery = await discover(
-                http_client, settings, items, profile_notes, trials, now.date(), log
+                http_client,
+                settings,
+                items,
+                profile_notes,
+                trials,
+                now.date(),
+                log,
+                catalog_size=catalog_size,
             )
         except ApiError as error:
             if error.usage is not None:
@@ -143,10 +165,15 @@ async def run_analysis(
         if discovery.usage is not None:
             await record_usage("decluttering", discovery.usage, None)
         groups, usage = discovery.groups, discovery.usage
-    await save_analysis(session, account.id, settings.chat_model, groups, now)
+    item_ids = None if body is None else body.item_ids
+    await save_analysis(session, account.id, settings.chat_model, groups, now, item_ids)
     await session.commit()
     return DeclutteringAnalysisResult(
-        created_at=unix_ms(now), model=settings.chat_model, groups=groups, usage=usage
+        created_at=unix_ms(now),
+        model=settings.chat_model,
+        item_ids=item_ids,
+        groups=groups,
+        usage=usage,
     )
 
 

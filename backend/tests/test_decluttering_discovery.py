@@ -195,6 +195,16 @@ def test_the_discovery_input_says_when_nothing_is_known() -> None:
     assert text.endswith("# In a trial\n\nNone.\n")
 
 
+def test_the_discovery_input_says_when_the_items_are_a_part_of_the_catalog() -> None:
+    text = build_discovery_input(ITEMS[:2], PROFILE, TRIALS, TODAY, catalog_size=5)
+
+    assert text.startswith(
+        f"Today is {TODAY.isoformat()}.\n"
+        "The person chose these 2 items of their 5 for this run. "
+        "The rest of the catalog is not shown.\n\n# Items\n\n1. "
+    )
+
+
 def test_a_link_to_an_item_the_catalog_lacks_renders_as_the_text_alone() -> None:
     text = build_discovery_input(ITEMS[:2], PROFILE, TRIALS, TODAY)
 
@@ -400,6 +410,21 @@ async def test_the_call_takes_another_model_and_effort(
     assert (body["model"], body["reasoning"]) == ("acme/judge-1", {"effort": "high"})
     assert result.usage is not None
     assert result.usage.model == "acme/judge-1"
+
+
+async def test_the_call_says_when_the_items_are_a_part_of_the_catalog(
+    make_settings: Callable[..., Settings],
+) -> None:
+    _, _, request = await discover_on(
+        make_settings(), httpx.Response(200, json=completion(OUTPUT)), catalog_size=66
+    )
+
+    catalog = json.loads(request.content)["messages"][1]["content"]
+    assert catalog.startswith(
+        f"Today is {TODAY.isoformat()}.\n"
+        f"The person chose these {len(ITEMS)} items of their 66 for this run. "
+        "The rest of the catalog is not shown.\n\n# Items\n"
+    )
 
 
 async def test_fences_around_the_answer_are_removed(

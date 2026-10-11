@@ -24,7 +24,7 @@ from app.decluttering.schemas import DeclutteringGroup
 DECLUTTERING_REASONING_EFFORT = "low"
 
 DISCOVERY_PROMPT = """\
-You analyze the catalog of a person's belongings for excess: things that cover the same purpose as other things the person owns, so that one of them could go without a loss that matters to the person. The catalog lists every item with its number, its name, its category, its colors, its container, how often it is used, and its notes, which say what the item is and what it is for. Then come the notes about the person, and the items that are in a trial.
+You analyze the catalog of a person's belongings for excess: things that cover the same purpose as other things the person owns, so that one of them could go without a loss that matters to the person. The catalog lists every item with its number, its name, its category, its colors, its container, how often it is used, and its notes, which say what the item is and what it is for. When the person chose a part of their catalog for the run, the input says so and lists the chosen items alone: the rest of the catalog exists, and you do not see it. Then come the notes about the person, and the items that are in a trial.
 
 Propose groups. A group is a hypothesis: two or more items that serve the same purpose for this person, so that the person can review them together and decide whether one of them is excess. Follow these rules:
 
@@ -92,12 +92,21 @@ def build_discovery_input(
     profile_notes: Sequence[CatalogNote],
     trials: Sequence[ActiveTrial],
     today: date,
+    *,
+    catalog_size: int | None = None,
 ) -> str:
     """The user message of the discovery: every item with its number, the notes about the
-    person, and the items in a trial."""
+    person, and the items in a trial. When `items` are a part of the catalog that the person
+    chose, `catalog_size` is the size of the whole, and the message says so."""
     names = {item.id: item.name for item in items}
     labels = {item.id: f"item {index}" for index, item in enumerate(items, 1)}
-    lines = [f"Today is {today.isoformat()}.", "", "# Items", ""]
+    lines = [f"Today is {today.isoformat()}."]
+    if catalog_size is not None:
+        lines.append(
+            f"The person chose these {len(items)} items of their {catalog_size} for this run. "
+            "The rest of the catalog is not shown."
+        )
+    lines += ["", "# Items", ""]
     for index, item in enumerate(items, 1):
         lines.append(f"{index}. {item.name} ({item_summary(item, names, with_cost=False)})")
         lines += [f"   - {note_line(note, names, labels)}" for note in item.notes]

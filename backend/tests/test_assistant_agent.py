@@ -1,5 +1,5 @@
 """The assistant's agent with a scripted model on the test database: the tool calls and their
-results, the grounding check, the clarifying question, the limits, an answer without the reply
+results, the grounding check, the offer of decluttering, the clarifying question, the limits, an answer without the reply
 tool, the model's errors, what a run bills, and the trace that a tracer gets. Two tests run the
 real client against a mocked OpenRouter."""
 
@@ -120,6 +120,7 @@ async def test_the_agent_answers_from_the_tools(
         question=None,
         item_ids=[uuid.UUID(item_id) for item_id in SHOES],
         chunk_ids=[],
+        offers_decluttering=False,
         dropped_item_ids=[],
         dropped_chunk_ids=[],
     )
@@ -171,6 +172,29 @@ async def test_invented_ids_are_dropped(
     assert answer.chunk_ids == []
     assert answer.dropped_item_ids == [invented, "not-an-id"]
     assert answer.dropped_chunk_ids == [invented]
+
+
+async def test_an_offer_of_decluttering_needs_two_cited_items(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    question = "Help me declutter my shoes"
+    list_footwear = ("list_catalog", {"categories": ["footwear"]})
+    with_one = scripted(
+        tool_calls(list_footwear),
+        reply("One pair.", item_ids=[SHOES[0], str(uuid.uuid4())], offers_decluttering=True),
+    )
+    with_two = scripted(
+        tool_calls(list_footwear), reply("Two pairs.", item_ids=SHOES[:2], offers_decluttering=True)
+    )
+
+    one = await ask(with_one, make_settings(), context, question)
+    two = await ask(with_two, make_settings(), context, question)
+
+    assert (one.offers_decluttering, one.item_ids) == (False, [uuid.UUID(SHOES[0])])
+    assert (two.offers_decluttering, two.item_ids) == (
+        True,
+        [uuid.UUID(item_id) for item_id in SHOES[:2]],
+    )
 
 
 async def test_a_cited_chunk_comes_through(

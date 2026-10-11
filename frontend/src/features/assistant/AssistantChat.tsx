@@ -1,11 +1,14 @@
 import { useMutation } from '@tanstack/react-query';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import LoadError from '../../components/app/LoadError';
 import { Button } from '../../components/ui/button';
 import { Textarea } from '../../components/ui/textarea';
 import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
+import { routes } from '../../routes';
+import { useRunAnalysis } from '../decluttering/declutteringApi';
 import { type ChatMessage, type Location, MAX_MESSAGE_LENGTH, sendMessages } from './assistantApi';
 import AssistantMessage, { type Turn } from './AssistantMessage';
 import { LOCATION_FAILED_MESSAGE, readLocation } from './geolocation';
@@ -48,22 +51,28 @@ const AssistantChat: React.FC = () => {
       ]);
     },
   });
+  // The run of decluttering on the items of the last answer, when it offered one. The chat waits
+  // for it, because it opens the decluttering page when the run is done.
+  const findExcess = useRunAnalysis();
+  const navigate = useNavigate();
+  const busy = isPending || findExcess.isPending;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn arrives, a request starts or a notice shows
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn arrives, a request or a run starts, or a notice shows
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
-  }, [turns, isPending, locationNotice]);
+  }, [turns, isPending, findExcess.isPending, locationNotice]);
 
   const sendTurn = (content: string, shared: Location | null) => {
     const nextTurns: Turn[] = [...turns, { id: nextId.current++, role: 'user', content }];
     setTurns(nextTurns);
     setLocationNotice(null);
+    findExcess.reset();
     mutate({ messages: toMessages(nextTurns), location: shared });
   };
 
   const send = () => {
     const content = draft.trim();
-    if (content === '' || isPending) return;
+    if (content === '' || busy) return;
     setDraft('');
     sendTurn(content, location);
   };
@@ -100,6 +109,11 @@ const AssistantChat: React.FC = () => {
     lastTurn.answer.needsLocation &&
     location === null &&
     !isPending;
+  // The items of the last answer, when it offered decluttering on them
+  const excessCandidates =
+    lastTurn?.role === 'assistant' && lastTurn.answer.offersDecluttering && !isPending
+      ? lastTurn.answer.items.map((item) => item.id)
+      : null;
 
   // The bottom padding keeps the message row clear of the floating capture button.
   return (
@@ -108,7 +122,8 @@ const AssistantChat: React.FC = () => {
         <h1 className="theme-heading text-2xl font-bold">Assistant</h1>
         <p className="theme-subtle-text mt-1 text-sm">
           Ask where something is, what you own in a color, how to care for an item, what to wear
-          tomorrow, or what your catalog is worth.
+          tomorrow, or what your catalog is worth. Or ask to declutter a part of it, such as your
+          bags.
         </p>
       </div>
       <div className="flex flex-col gap-3">
@@ -137,6 +152,43 @@ const AssistantChat: React.FC = () => {
             </Button>
           </div>
         )}
+        {excessCandidates !== null && (
+          <div className="mr-auto flex max-w-[85%] flex-col items-start gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              data-test-id="assistant-find-excess"
+              onClick={() =>
+                findExcess.mutate(excessCandidates, {
+                  onSuccess: () => navigate(routes.decluttering),
+                })
+              }
+              disabled={findExcess.isPending}
+            >
+              {findExcess.isPending
+                ? 'Looking…'
+                : `Find excess among these ${excessCandidates.length} items`}
+            </Button>
+            {findExcess.isPending && (
+              <p
+                data-test-id="assistant-find-excess-pending"
+                role="status"
+                className="theme-subtle-text animate-pulse text-sm"
+              >
+                Reading the items and grouping them. This takes up to two minutes.
+              </p>
+            )}
+            {findExcess.error !== null && !findExcess.isPending && (
+              <p
+                role="alert"
+                data-test-id="assistant-find-excess-error"
+                className="text-sm text-destructive"
+              >
+                {findExcess.error.message}
+              </p>
+            )}
+          </div>
+        )}
         {isPending && (
           <p
             data-test-id="assistant-progress"
@@ -163,16 +215,12 @@ const AssistantChat: React.FC = () => {
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={handleKeyDown}
           maxLength={MAX_MESSAGE_LENGTH}
-          disabled={isPending}
+          disabled={busy}
           placeholder="Where are my hiking boots?"
           aria-label="Your message"
           rows={2}
         />
-        <Button
-          type="submit"
-          data-test-id="assistant-send"
-          disabled={isPending || draft.trim() === ''}
-        >
+        <Button type="submit" data-test-id="assistant-send" disabled={busy || draft.trim() === ''}>
           Send
         </Button>
       </form>

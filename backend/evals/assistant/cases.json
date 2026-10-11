@@ -135,6 +135,37 @@
       "tool": "get_weather",
       "arguments": {"days": ["2026-11-15"]},
       "reply_contains": ["forecast"]
+    },
+    {
+      "id": "declutter-category",
+      "question": "Help me declutter my bags",
+      "tool": "list_catalog",
+      "arguments": {"categories": ["bags"]},
+      "expected_items": [
+        "5eed0000-0000-4000-8000-000000000007",
+        "5eed0000-0000-4000-8000-000000000027",
+        "5eed0000-0000-4000-8000-000000000057",
+        "5eed0000-0000-4000-8000-000000000058"
+      ],
+      "offers_decluttering": true
+    },
+    {
+      "id": "declutter-kind",
+      "question": "I have too many kettles, what could go?",
+      "expected_items": [
+        "5eed0000-0000-4000-8000-000000000043",
+        "5eed0000-0000-4000-8000-000000000060"
+      ],
+      "acceptable_items": [
+        "5eed0000-0000-4000-8000-000000000044",
+        "5eed0000-0000-4000-8000-000000000045"
+      ],
+      "offers_decluttering": true
+    },
+    {
+      "id": "declutter-everything",
+      "question": "Help me declutter",
+      "reply_contains": ["decluttering"]
     }
   ]
 }

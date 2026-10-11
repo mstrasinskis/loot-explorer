@@ -167,6 +167,9 @@ class DeclutteringAnalysis(Base):
     model: Mapped[str]
     # The groups as app/decluttering/schemas.py's DeclutteringGroup renders them to JSON
     groups: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # The IDs of the items the run looked at, as strings, when the request chose them; NULL for
+    # the whole catalog
+    item_ids: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
 
 
 class DeclutteringSession(Base):

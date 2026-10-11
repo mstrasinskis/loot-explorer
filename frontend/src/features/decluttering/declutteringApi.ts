@@ -33,11 +33,15 @@ const getAnalysis = async (): Promise<DeclutteringAnalysis | null> => {
 
 export const useAnalysis = () => useQuery({ queryKey: ANALYSIS_QUERY_KEY, queryFn: getAnalysis });
 
-/** Run the discovery over the catalog. A failure throws an Error whose message is for the user. */
-const runAnalysis = async (): Promise<DeclutteringAnalysisResult> => {
+/**
+ * Run the discovery over `itemIds`, the items the assistant named, or over the whole catalog with
+ * null. A failure throws an Error whose message is for the user.
+ */
+const runAnalysis = async (itemIds: string[] | null): Promise<DeclutteringAnalysisResult> => {
   try {
     return await apiRequest<DeclutteringAnalysisResult>('/api/decluttering/analysis', {
       method: 'POST',
+      json: itemIds === null ? undefined : { itemIds },
       signal: AbortSignal.timeout(ANALYSIS_TIMEOUT_MS),
     });
   } catch (error) {

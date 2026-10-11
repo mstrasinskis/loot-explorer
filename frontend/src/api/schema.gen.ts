@@ -75,6 +75,10 @@ export interface paths {
          *     the question names no place, and `today` lets the assistant resolve "tomorrow". Nothing
          *     stores or logs the location. Without one, when the question names no place, the reply asks
          *     for it and `needsLocation` is true.
+         *
+         *     A request to declutter a part of the catalog, such as a category, gets that part in `items`
+         *     and `offersDecluttering` true: the app then offers a run of `POST /api/decluttering/analysis`
+         *     on their IDs.
          */
         post: operations["send_messages"];
         delete?: never;
@@ -98,12 +102,14 @@ export interface paths {
         put?: never;
         /**
          * Run Analysis
-         * @description Run the discovery over the account's catalog, store the result as the account's analysis,
-         *     in place of the last one, and return it.
+         * @description Run the discovery over the account's catalog, or over the items the body names, store the
+         *     result as the account's analysis, in place of the last one, and return it.
          *
          *     One call to the chat model, with every item, its notes, the notes about the person and the
-         *     active trials, whose items the discovery treats as absent. A catalog of fewer than two
-         *     items gets an empty analysis without a call. The call that the provider billed counts in
+         *     active trials, whose items the discovery treats as absent. With a body, the call holds the
+         *     named items alone, which must be the account's, at least two, each once, otherwise 400
+         *     `invalid_request`, and the analysis keeps their IDs. A catalog of fewer than two items gets
+         *     an empty analysis without a call. The call that the provider billed counts in
          *     `GET /api/usage`, a failed one too. Without an OpenRouter key, the answer is 503
          *     `not_configured` before any work.
          */
@@ -533,6 +539,11 @@ export interface components {
              */
             needsLocation: boolean;
             /**
+             * Offersdecluttering
+             * @description True when the person asked to declutter a part of their catalog and `items` holds it, two or more: the app then offers to look for excess among them, a run of `POST /api/decluttering/analysis` on their IDs.
+             */
+            offersDecluttering: boolean;
+            /**
              * Question
              * @description A clarifying question, when the request was ambiguous. Null otherwise.
              */
@@ -655,7 +666,8 @@ export interface components {
         };
         /**
          * DeclutteringAnalysis
-         * @description The account's latest analysis: when the discovery ran, on which model, and its groups.
+         * @description The account's latest analysis: when the discovery ran, on which model, what it looked at,
+         *     and its groups.
          */
         DeclutteringAnalysis: {
             /**
@@ -665,14 +677,30 @@ export interface components {
             createdAt: number;
             /**
              * Groups
-             * @description The most likely excess first, at most ten. Empty when the model found none, or when the catalog had fewer than two items
+             * @description The most likely excess first, at most ten. Empty when the model found none, or when the items were fewer than two
              */
             groups: components["schemas"]["DeclutteringGroup"][];
+            /**
+             * Itemids
+             * @description The items the run looked at, when the request chose them, in its order. Null when the run read the whole catalog.
+             */
+            itemIds: string[] | null;
             /**
              * Model
              * @description The chat model that proposed the groups
              */
             model: string;
+        };
+        /**
+         * DeclutteringAnalysisInput
+         * @description The items to look at, when the run is not over the whole catalog.
+         */
+        DeclutteringAnalysisInput: {
+            /**
+             * Itemids
+             * @description The items to look at, at least two of the account's, each once, such as the ones the assistant named. Without a body, the run reads the whole catalog.
+             */
+            itemIds: string[];
         };
         /**
          * DeclutteringAnalysisResult
@@ -686,9 +714,14 @@ export interface components {
             createdAt: number;
             /**
              * Groups
-             * @description The most likely excess first, at most ten. Empty when the model found none, or when the catalog had fewer than two items
+             * @description The most likely excess first, at most ten. Empty when the model found none, or when the items were fewer than two
              */
             groups: components["schemas"]["DeclutteringGroup"][];
+            /**
+             * Itemids
+             * @description The items the run looked at, when the request chose them, in its order. Null when the run read the whole catalog.
+             */
+            itemIds: string[] | null;
             /**
              * Model
              * @description The chat model that proposed the groups
@@ -1778,7 +1811,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeclutteringAnalysisInput"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1787,6 +1824,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeclutteringAnalysisResult"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description unauthorized */
