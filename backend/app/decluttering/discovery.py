@@ -1,5 +1,5 @@
-"""The discovery: one structured call to the chat model over the whole catalog, which proposes
-groups of items that may hold excess. The model names the items by their numbers in the input,
+"""The discovery: one structured call to the chat model over the catalog, or over the part of it
+that the person chose, which proposes groups of items that may hold excess. The model names the items by their numbers in the input,
 and `parse_groups()` maps them to IDs and applies the caps."""
 
 import json
@@ -144,16 +144,17 @@ async def discover(
     *,
     model: str | None = None,
     reasoning_effort: str = DECLUTTERING_REASONING_EFFORT,
+    catalog_size: int | None = None,
 ) -> Discovery:
-    """Send the catalog to the chat model, `model` or CHAT_MODEL, with the output schema enforced
-    as the recognition enforces its own, and return the groups. Raises ApiError, with the usage
-    when the provider billed the call. Fills `log` with what the request log line reports, never
-    the output itself.
+    """Send the items to the chat model, `model` or CHAT_MODEL, with the output schema enforced
+    as the recognition enforces its own, and return the groups. The items are the whole catalog,
+    or the part of it that the person chose, and then `catalog_size` is the size of the whole and
+    the input says so. Raises ApiError, with the usage when the provider billed the call. Fills
+    `log` with what the request log line reports, never the output itself.
     """
     model = model or settings.chat_model
-    body = build_request_body(
-        model, reasoning_effort, build_discovery_input(items, profile_notes, trials, today)
-    )
+    catalog = build_discovery_input(items, profile_notes, trials, today, catalog_size=catalog_size)
+    body = build_request_body(model, reasoning_effort, catalog)
     payload = await post(
         client, settings, "chat/completions", body, timeout=DISCOVERY_TIMEOUT_SECONDS, log=log
     )
