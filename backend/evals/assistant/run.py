@@ -49,6 +49,7 @@ from app.assistant.agent import (
 )
 from app.assistant.prompt import SYSTEM_PROMPT
 from app.assistant.tools import ToolContext, Trace
+from app.assistant.weather import WeatherClient
 from app.catalog.photos import DirectoryPhotoStore
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item
@@ -483,7 +484,14 @@ async def run_cases(
         names = inputs.names
         for case in inputs.cases:
             meter.check()
-            context = ToolContext(sessionmaker, account_id, tool_embeddings, store, Trace())
+            context = ToolContext(
+                sessionmaker,
+                account_id,
+                tool_embeddings,
+                store,
+                Trace(),
+                WeatherClient(http_client),
+            )
             run = await run_case(case, model, settings, context, names, tracing)
             for billed in context.trace.billed:
                 meter.add("model" if billed.kind == "chat" else "tool_embedding", billed.usage)

@@ -14,7 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 
 from app import seed
 from app.accounts.service import create_account
+from app.assistant.schemas import Location
 from app.assistant.tools import MAX_LISTED, Billed, ToolCall, ToolContext, build_tools
+from app.assistant.weather import FORECAST_URL, GEOCODING_URL, WeatherClient
 from app.catalog.fields import CATEGORIES, COLORS
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item
@@ -34,6 +36,7 @@ from tests.conftest import joined_session
 from tests.helpers import EMBEDDING_MODEL, EMBEDDING_USAGE, direction, embeddings_body, vector
 from tests.items import ITEM
 from tests.knowledge import LIBRARY, SETTING
+from tests.weather import NO_PLACE, NOW, forecast_body, geocoding_body
 
 pytestmark = pytest.mark.anyio
 
@@ -445,3 +448,196 @@ def test_list_catalogs_description_names_every_category() -> None:
     description = tools_of(context)["list_catalog"].description
 
     assert all(category in description for category in CATEGORIES)
+
+
+@pytest.fixture
+def weather_context(
+    db_connection: AsyncConnection, seed_account: uuid.UUID, embeddings: OpenRouterEmbeddings
+) -> ToolContext:
+    """A context whose weather client's clock stands at NOW, the first day of the mocked
+    forecast, and whose request holds no location."""
+    weather = WeatherClient(httpx.AsyncClient(), clock=lambda: NOW)
+    return make_context(db_connection, seed_account, embeddings, weather=weather)
+
+
+# A mild afternoon with a shower, in the forecast of tests/weather.py
+RAINY_AFTERNOON = {
+    "2026-10-12T14:00": {"temperature_2m": 13.4, "apparent_temperature": 11.0},
+    "2026-10-12T15:00": {
+        "precipitation": 1.2,
+        "precipitation_probability": 80,
+        "weather_code": 80,
+        "wind_gusts_10m": 41.0,
+    },
+}
+WINDOW_OF_THE_12TH = {
+    "day": "2026-10-12",
+    "part": None,
+    "hours": "07:00-22:00",
+    "temperatureC": {"min": 10, "max": 13},
+    "feelsLikeC": {"min": 8, "max": 11},
+    "precipitationMm": 1.2,
+    "precipitationHours": "15:00-16:00",
+    "precipitationProbabilityMax": 80,
+    "windGustMaxKmh": 41,
+    "weather": "light rain showers",
+}
+NO_LOCATION = (
+    "No location: the question names no place, and the user has not shared their location. "
+    "Say that you need the user's location or a place."
+)
+
+
+async def test_get_weather_at_a_named_place(
+    weather_context: ToolContext, outbound: respx.MockRouter
+) -> None:
+    geocoding = outbound.get(GEOCODING_URL).respond(json=geocoding_body())
+    forecast = outbound.get(FORECAST_URL).respond(json=forecast_body(hours=RAINY_AFTERNOON))
+
+    result = await call(weather_context, "get_weather", days=["2026-10-12"], place="Riga")
+
+    assert result == {
+        "place": "Riga, Latvia",
+        "timezone": "Europe/Riga",
+        "windows": [WINDOW_OF_THE_12TH],
+        "source": "Open-Meteo",
+    }
+    assert geocoding.calls.last.request.url.params["name"] == "Riga"
+    params = forecast.calls.last.request.url.params
+    assert (params["latitude"], params["longitude"]) == ("56.946", "24.10589")
+    (recorded,) = weather_context.trace.calls
+    assert recorded == ToolCall(
+        "get_weather",
+        {"days": ["2026-10-12"], "place": "Riga"},
+        "ok",
+        recorded.duration_ms,
+        "Riga, Latvia: 10 to 13 °C, light rain showers",
+    )
+    assert weather_context.trace.needs_location is False
+
+
+async def test_get_weather_at_the_users_location_names_no_coordinate(
+    db_connection: AsyncConnection,
+    seed_account: uuid.UUID,
+    embeddings: OpenRouterEmbeddings,
+    outbound: respx.MockRouter,
+) -> None:
+    context = make_context(
+        db_connection,
+        seed_account,
+        embeddings,
+        weather=WeatherClient(httpx.AsyncClient(), clock=lambda: NOW),
+        location=Location(latitude=56.95, longitude=24.11),
+    )
+    forecast = outbound.get(FORECAST_URL).respond(json=forecast_body(hours=RAINY_AFTERNOON))
+
+    result = await call(context, "get_weather", days=["2026-10-12"], part="day")
+
+    params = forecast.calls.last.request.url.params
+    assert (params["latitude"], params["longitude"], params["timezone"]) == (
+        "56.95",
+        "24.11",
+        "auto",
+    )
+    assert result["place"] == "your location"
+    assert [window["hours"] for window in result["windows"]] == ["12:00-18:00"]
+    for text in ("56.95", "24.11", "latitude"):
+        assert text not in json.dumps(result)
+    (recorded,) = context.trace.calls
+    assert recorded.arguments == {"days": ["2026-10-12"], "part": "day"}
+
+
+async def test_without_a_place_or_the_users_location_the_tool_asks_for_one(
+    weather_context: ToolContext,
+) -> None:
+    result = await call(weather_context, "get_weather", days=["2026-10-12"])
+
+    assert result == {"error": NO_LOCATION}
+    assert weather_context.trace.needs_location is True
+    (recorded,) = weather_context.trace.calls
+    assert (recorded.status, recorded.summary) == ("error", "failed")
+
+
+async def test_an_unknown_place_is_an_error_result(
+    weather_context: ToolContext, outbound: respx.MockRouter
+) -> None:
+    outbound.get(GEOCODING_URL).respond(json=NO_PLACE)
+
+    result = await call(weather_context, "get_weather", days=["2026-10-12"], place="Xyzzy")
+
+    assert result == {
+        "error": "No place named 'Xyzzy' is known. Ask the user for the city, or a larger place."
+    }
+    assert weather_context.trace.needs_location is False
+
+
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+        ({"days": []}, "days must hold 1 to 16 dates."),
+        ({"days": ["2026-10-12"] * 17}, "days must hold 1 to 16 dates."),
+        ({"days": ["tomorrow"]}, "Each day must be a date as YYYY-MM-DD, not 'tomorrow'."),
+        ({"days": ["2026-13-01"]}, "Each day must be a date as YYYY-MM-DD, not '2026-13-01'."),
+        (
+            {"days": ["2026-10-12"], "part": "noon"},
+            "Unknown part: 'noon'. The parts are: morning, day, evening, night, or none for the day.",
+        ),
+    ],
+    ids=["no-days", "too-many-days", "not-a-date", "bad-month", "unknown-part"],
+)
+async def test_bad_arguments_are_error_results_before_any_request(
+    weather_context: ToolContext, arguments: dict[str, Any], message: str
+) -> None:
+    # With no route mocked, a request to Open-Meteo would fail the test
+    result = await call(weather_context, "get_weather", place="Riga", **arguments)
+
+    assert result == {"error": message}
+
+
+async def test_several_days_get_a_window_each_and_a_day_beyond_the_forecast_an_error_in_place(
+    weather_context: ToolContext, outbound: respx.MockRouter
+) -> None:
+    outbound.get(GEOCODING_URL).respond(json=geocoding_body())
+    outbound.get(FORECAST_URL).respond(json=forecast_body(hours=RAINY_AFTERNOON))
+
+    result = await call(
+        weather_context,
+        "get_weather",
+        days=["2026-10-12", "2026-10-27", "2026-10-12"],
+        place="Riga",
+    )
+
+    assert result["windows"] == [
+        WINDOW_OF_THE_12TH,
+        {
+            "day": "2026-10-27",
+            "error": "No forecast for 2026-10-27: the forecast covers 2026-10-11 to 2026-10-26.",
+        },
+    ]
+    (recorded,) = weather_context.trace.calls
+    assert (recorded.status, recorded.summary) == ("ok", "Riga, Latvia: 2 days")
+
+
+async def test_when_every_day_is_beyond_the_forecast_the_call_fails(
+    weather_context: ToolContext, outbound: respx.MockRouter
+) -> None:
+    outbound.get(GEOCODING_URL).respond(json=geocoding_body())
+    outbound.get(FORECAST_URL).respond(json=forecast_body())
+
+    result = await call(weather_context, "get_weather", days=["2026-10-27"], place="Riga")
+
+    assert result == {
+        "error": "No forecast for 2026-10-27: the forecast covers 2026-10-11 to 2026-10-26."
+    }
+    (recorded,) = weather_context.trace.calls
+    assert (recorded.status, recorded.summary) == ("error", "failed")
+
+
+async def test_a_failed_weather_request_is_an_error_result(
+    weather_context: ToolContext, outbound: respx.MockRouter
+) -> None:
+    outbound.get(GEOCODING_URL).respond(503, text="down")
+
+    result = await call(weather_context, "get_weather", days=["2026-10-12"], place="Riga")
+
+    assert result == {"error": "The weather service answered HTTP 503."}

@@ -5,6 +5,7 @@ import asyncio
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
+from datetime import date
 
 import httpx
 from langchain.agents import create_agent
@@ -23,7 +24,7 @@ from langchain_core.runnables import RunnableConfig
 from openrouter.errors import OpenRouterError
 from pydantic import BaseModel, Field
 
-from app.assistant.prompt import SYSTEM_PROMPT
+from app.assistant.prompt import system_prompt
 from app.assistant.tools import Billed, ToolContext, Trace, build_tools
 from app.config import Settings
 from app.errors import ApiError
@@ -102,13 +103,15 @@ async def run_assistant(
     *,
     tracer: BaseCallbackHandler | None = None,
     run_id: uuid.UUID | None = None,
+    today: date | None = None,
 ) -> Answer:
     """Run the agent on the conversation, whose last message is the user's, and return its
     grounded answer. The tools write `context.trace` as they run, and the middleware notes what
     each model call billed.
 
     `tracer` gets the run's callbacks: its root run, named `assistant`, with `run_id` as its ID,
-    and every model call and tool call under it (docs/adr/0015-langsmith-tracing.md).
+    and every model call and tool call under it (docs/adr/0015-langsmith-tracing.md). `today`,
+    the date where the user is, goes into the system prompt, for the weather tool's days.
 
     Raises ApiError: `call_limit_exceeded` when a limit ended the run, `invalid_model_output`
     when the model answered without the reply tool, `provider_timeout` on the run's deadline or
@@ -117,7 +120,7 @@ async def run_assistant(
     agent = create_agent(
         model,
         tools=build_tools(context),
-        system_prompt=SYSTEM_PROMPT,
+        system_prompt=system_prompt(today),
         middleware=[
             # Both end the run instead of raising, so that the run's trace stays readable.
             ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="end"),

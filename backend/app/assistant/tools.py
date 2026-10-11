@@ -1,12 +1,14 @@
-"""The assistant's tools: four closures over the request's account, which only read the catalog
-and the knowledge base. Each records its call in the request's trace, and returns an explicit
-error result when it fails, so that the model can never mistake a failure for data."""
+"""The assistant's tools: five closures over the request's account, which only read: the catalog,
+the knowledge base and the weather. Each records its call in the request's trace, and returns an
+explicit error result when it fails, so that the model can never mistake a failure for data."""
 
 import json
+import re
 import time
 import uuid
 from collections.abc import Awaitable
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any, Literal
 
 from langchain_core.tools import BaseTool, tool
@@ -15,6 +17,16 @@ from sqlalchemy import Text, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.assistant.schemas import Location
+from app.assistant.weather import (
+    FORECAST_DAYS,
+    OWN_LOCATION,
+    PARTS,
+    SOURCE,
+    WeatherClient,
+    WeatherError,
+    summarize,
+)
 from app.catalog.fields import CATEGORIES, COLORS, USAGE_FREQUENCIES
 from app.db import SessionFactory
 from app.dependencies import RecordUsage
@@ -29,6 +41,7 @@ from app.usage.service import UsageKind, with_usage
 KNOWLEDGE_RESULTS = 5
 # list_catalog returns at most this many items, and says when more follow.
 MAX_LISTED = 50
+_ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 class ToolError(Exception):
@@ -68,6 +81,9 @@ class Trace:
     chunks: dict[uuid.UUID, KnowledgeResult] = field(default_factory=dict)
     billed: list[Billed] = field(default_factory=list)
     model_calls: int = 0
+    # True once the weather tool failed for want of a location: the question named no place,
+    # and the request held none. The response tells the app, which offers to share it.
+    needs_location: bool = False
 
 
 async def run_tool(
@@ -114,13 +130,17 @@ def sum_usage(trace: Trace, model: str) -> Usage | None:
 
 @dataclass
 class ToolContext:
-    """What the tools are bound to: the request's account and trace, and the app's clients."""
+    """What the tools are bound to: the request's account, trace and location, and the app's
+    clients. The location is the person's own, from the request, which the weather tool reads
+    when the question names no place; nothing stores or logs it."""
 
     sessionmaker: SessionFactory
     account_id: uuid.UUID
     embeddings: OpenRouterEmbeddings
     store: PGVectorStore
     trace: Trace
+    weather: WeatherClient
+    location: Location | None = None
 
     async def run(
         self, name: str, arguments: dict[str, Any], work: Awaitable[tuple[dict[str, Any], str]]
@@ -140,7 +160,7 @@ class ToolContext:
 
 def describe_error(error: Exception) -> str:
     """Why a tool failed, in one sentence for the model, with nothing from upstream in it."""
-    if isinstance(error, ToolError):
+    if isinstance(error, ToolError | WeatherError):
         return str(error)
     if isinstance(error, ApiError):
         return f"The embedding request failed: {error.code}."
@@ -149,7 +169,7 @@ def describe_error(error: Exception) -> str:
 
 
 def build_tools(context: ToolContext) -> list[BaseTool]:
-    """The four tools, bound to `context`. Their docstrings are what the model reads."""
+    """The five tools, bound to `context`. Their docstrings are what the model reads."""
 
     @tool
     async def search_catalog(query: str) -> str:
@@ -204,7 +224,27 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         the whole catalog and "what do I never use". It takes no arguments."""
         return await context.run("summarize_catalog", {}, _summarize(context))
 
-    return [search_catalog, list_catalog, search_knowledge_base, summarize_catalog]
+    @tool
+    async def get_weather(
+        days: list[str], part: str | None = None, place: str | None = None
+    ) -> str:
+        """The weather for what to wear or bring: the forecast of one or more days, each as
+        YYYY-MM-DD, at `place`, the city or address that the question names, or at the user's
+        own location when it names none. `part` is a part of the day in local hours: morning
+        (6-12), day (12-18), evening (18-23) or night (23-6, which belongs to the day whose
+        evening it follows); without it, the window is the day without its night (7-22). The
+        hours already past are left out. The result names the place, and has one window per
+        day: the temperature in degrees Celsius as a range, measured and as it feels, the
+        precipitation in mm with the hours it falls in and its highest probability in percent,
+        the strongest gust in km/h, and the worst weather of the window in words. The forecast
+        covers today and the next 15 days; a day beyond it gets an error. Without a place and
+        without the user's location, the tool fails: the user then has to share their location
+        or name a place."""
+        arguments = {"days": days, "part": part, "place": place}
+        given = {name: value for name, value in arguments.items() if value is not None}
+        return await context.run("get_weather", given, _weather(context, days, part, place))
+
+    return [search_catalog, list_catalog, search_knowledge_base, summarize_catalog, get_weather]
 
 
 def _count(number: int, noun: str) -> str:
@@ -372,3 +412,69 @@ async def _summarize(context: ToolContext) -> tuple[dict[str, Any], str]:
         "neverUsed": [{"id": str(item_id), "name": name} for item_id, name in unused],
     }
     return result, _count(item_count, "item")
+
+
+def _parse_days(days: list[str]) -> list[date]:
+    """The dates of `days`, once each, in their order."""
+    if not days or len(days) > FORECAST_DAYS:
+        raise ToolError(f"days must hold 1 to {FORECAST_DAYS} dates.")
+    dates: list[date] = []
+    for text in days:
+        try:
+            if not isinstance(text, str) or not _ISO_DATE.fullmatch(text):
+                raise ValueError
+            day = date.fromisoformat(text)
+        except ValueError:
+            raise ToolError(
+                f"Each day must be a date as YYYY-MM-DD, not {str(text)[:40]!r}."
+            ) from None
+        if day not in dates:
+            dates.append(day)
+    return dates
+
+
+async def _weather(
+    context: ToolContext, days: list[str], part: str | None, place: str | None
+) -> tuple[dict[str, Any], str]:
+    dates = _parse_days(days)
+    if part is not None and part not in PARTS:
+        raise ToolError(
+            f"Unknown part: {part[:40]!r}. The parts are: {', '.join(PARTS)}, or none for the day."
+        )
+    if place and place.strip():
+        found = await context.weather.geocode(place.strip())
+        name, location = found.name, found.location
+    elif context.location is not None:
+        name, location = OWN_LOCATION, context.location
+    else:
+        context.trace.needs_location = True
+        raise ToolError(
+            "No location: the question names no place, and the user has not shared their "
+            "location. Say that you need the user's location or a place."
+        )
+    forecast = await context.weather.forecast(location)
+    now = context.weather.now()
+    windows: list[dict[str, Any]] = []
+    errors: list[WeatherError] = []
+    for day in dates:
+        try:
+            windows.append(summarize(forecast, day, part, now))
+        except WeatherError as error:
+            # One day beyond the forecast leaves the others readable
+            windows.append({"day": day.isoformat(), "error": str(error)})
+            errors.append(error)
+    if len(errors) == len(dates):
+        raise errors[0]
+    result = {"place": name, "timezone": forecast.timezone, "windows": windows, "source": SOURCE}
+    return result, _weather_summary(name, windows)
+
+
+def _weather_summary(place: str, windows: list[dict[str, Any]]) -> str:
+    """A call's summary: the place with the temperatures and the weather of a single window, or
+    with the number of days."""
+    if len(windows) == 1 and "error" not in windows[0]:
+        window = windows[0]
+        temperature = window["temperatureC"]
+        summary = f"{place}: {temperature['min']} to {temperature['max']} °C"
+        return f"{summary}, {window['weather']}" if window["weather"] else summary
+    return f"{place}: {_count(len(windows), 'day')}"

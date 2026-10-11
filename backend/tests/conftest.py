@@ -169,14 +169,21 @@ def joined_session(db_connection: AsyncConnection) -> AsyncSession:
 
 
 @pytest.fixture
-def embeddings_route() -> Iterator[respx.Route]:
+def outbound() -> Iterator[respx.MockRouter]:
+    """The outbound HTTP of a test, mocked: a test adds the routes it needs, such as Open-Meteo's,
+    and any request that no route answers fails."""
+    with respx.MockRouter(assert_all_called=False) as router:
+        yield router
+
+
+@pytest.fixture
+def embeddings_route(outbound: respx.MockRouter) -> respx.Route:
     """OpenRouter's embeddings, mocked for the app of `api`, which embeds each item it saves.
 
     The route answers with `embed_each_text()`, so the saves record no usage, and a test can
     mock other answers. Any other request that the test does not mock fails.
     """
-    with respx.MockRouter(assert_all_called=False) as router:
-        yield router.post(EMBEDDINGS_URL, name="embeddings").mock(side_effect=embed_each_text)
+    return outbound.post(EMBEDDINGS_URL, name="embeddings").mock(side_effect=embed_each_text)
 
 
 @pytest.fixture

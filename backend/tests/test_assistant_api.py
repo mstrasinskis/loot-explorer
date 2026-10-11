@@ -9,6 +9,7 @@ import json
 import logging
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -24,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from app.assistant.agent import MODEL_CALL_LIMIT
 from app.assistant.prompt import SYSTEM_PROMPT
 from app.assistant.schemas import MAX_MESSAGE_LENGTH, MAX_MESSAGES
+from app.assistant.weather import FORECAST_URL
 from app.config import Settings
 from app.knowledge.search import search_by_vector
 from app.knowledge.store import get_knowledge_store
@@ -45,6 +47,7 @@ from tests.helpers import CHAT_MODEL, CLIENT_HEADERS, EMBEDDING_MODEL, OPENROUTE
 from tests.items import ITEM, new_id, put_item
 from tests.knowledge import FAKE_EMBEDDINGS
 from tests.tracing import RecordingClient
+from tests.weather import forecast_body
 
 pytestmark = pytest.mark.anyio
 
@@ -160,6 +163,7 @@ async def test_the_reply_carries_the_cited_items_sources_tool_calls_and_usage(
             "totalTokens": 372,
             "costCents": 0.030024,
         },
+        "needsLocation": False,
     }
     assert [
         (call["name"], call["arguments"], call["status"], call["summary"]) for call in calls
@@ -219,6 +223,19 @@ async def test_the_whole_conversation_reaches_the_model(
             messages_body(USER, {"role": "assistant", "content": "In the hallway."}),
             "last_message_not_user",
         ),
+        (messages_body(USER) | {"today": "tomorrow"}, "invalid_date"),
+        (messages_body(USER) | {"today": 20261011}, "date_type"),
+        (messages_body(USER) | {"location": {"latitude": 91, "longitude": 0}}, "less_than_equal"),
+        (
+            messages_body(USER) | {"location": {"latitude": "56.95", "longitude": 24.11}},
+            "float_type",
+        ),
+        (messages_body(USER) | {"location": {"latitude": 56.95}}, "missing"),
+        (
+            messages_body(USER)
+            | {"location": {"latitude": 56.95, "longitude": 24.11, "accuracy": 10}},
+            "extra_forbidden",
+        ),
     ],
     ids=[
         "no-messages",
@@ -233,6 +250,12 @@ async def test_the_whole_conversation_reaches_the_model(
         "blank",
         "nul",
         "last-message-not-user",
+        "today-not-a-date",
+        "today-a-number",
+        "latitude-out-of-range",
+        "latitude-a-string",
+        "longitude-missing",
+        "unknown-location-field",
     ],
 )
 async def test_a_bad_body_is_rejected_before_any_model_call(
@@ -389,6 +412,7 @@ async def test_the_log_line_has_counts_but_no_message_text(
         "asked_question": True,
         "dropped_item_ids": ["not-an-id"],
         "dropped_chunk_ids": [INVENTED_CHUNK],
+        "needs_location": False,
     }
     for text in ("Where are my brown boots?", "footwear", "Brown Chelsea boots", "Which boots"):
         assert text not in caplog.text
@@ -449,3 +473,76 @@ async def test_the_run_is_traced_under_the_request_id(
     assert root["id"] == uuid.UUID(response.headers["X-Request-ID"])
     assert (root["name"], root["session_name"]) == ("assistant", "loot-explorer")
     assert root["inputs"]["messages"][0].content == "What do I own?"
+
+
+async def test_the_location_and_the_date_reach_the_weather_tool_and_the_prompt(
+    api: httpx.AsyncClient,
+    outbound: respx.MockRouter,
+    use_model: Callable[[BaseChatModel], None],
+) -> None:
+    token = await create_account(api)
+    # The app's weather client reads the clock, so the mocked forecast starts today, in UTC
+    today = datetime.now(UTC).date()
+    tomorrow = (today + timedelta(days=1)).isoformat()
+    forecast = outbound.get(FORECAST_URL).respond(
+        json=forecast_body(today, timezone="UTC", utc_offset_seconds=0)
+    )
+    model = scripted(
+        tool_calls(("get_weather", {"days": [tomorrow]})), reply("Take the trench coat.")
+    )
+    use_model(model)
+
+    response = await api.post(
+        PATH,
+        json={
+            "messages": [{"role": "user", "content": "What should I wear tomorrow?"}],
+            "today": today.isoformat(),
+            "location": {"latitude": 56.95, "longitude": 24.11},
+        },
+        headers=bearer(token),
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["reply"], body["needsLocation"]) == ("Take the trench coat.", False)
+    [call] = body["toolCalls"]
+    assert (call["name"], call["arguments"], call["status"], call["summary"]) == (
+        "get_weather",
+        {"days": [tomorrow]},
+        "ok",
+        "your location: 10 to 10 \u00b0C, overcast",
+    )
+    params = forecast.calls.last.request.url.params
+    assert (params["latitude"], params["longitude"]) == ("56.95", "24.11")
+    system = model.calls[0][0]
+    assert isinstance(system, SystemMessage)
+    assert str(system.content).endswith(
+        f"\n# Today\n\nToday is {today:%A}, {today.isoformat()}, where the user is.\n"
+    )
+    tool_result = model.calls[1][-1]
+    assert json.loads(str(tool_result.content))["place"] == "your location"
+    for text in ("56.95", "24.11", "latitude"):
+        assert text not in str(tool_result.content)
+
+
+async def test_without_a_location_or_a_place_the_response_asks_for_the_location(
+    api: httpx.AsyncClient, use_model: Callable[[BaseChatModel], None]
+) -> None:
+    token = await create_account(api)
+    model = scripted(
+        tool_calls(("get_weather", {"days": ["2026-10-12"]})),
+        reply("I need your location or a place."),
+    )
+    use_model(model)
+
+    response = await post_messages(api, token, "What should I wear tomorrow?")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["reply"], body["needsLocation"]) == ("I need your location or a place.", True)
+    [call] = body["toolCalls"]
+    assert (call["status"], call["summary"]) == ("error", "failed")
+    assert json.loads(str(model.calls[1][-1].content)) == {
+        "error": "No location: the question names no place, and the user has not shared their "
+        "location. Say that you need the user's location or a place."
+    }
