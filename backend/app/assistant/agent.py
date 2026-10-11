@@ -27,6 +27,7 @@ from pydantic import BaseModel, Field
 from app.assistant.prompt import system_prompt
 from app.assistant.tools import Billed, ToolContext, Trace, build_tools
 from app.config import Settings
+from app.decluttering.schemas import MIN_ITEMS as DECLUTTERING_MIN_ITEMS
 from app.errors import ApiError
 from app.llm.chat import message_usage
 from app.llm.openrouter import upstream_error_message
@@ -55,6 +56,12 @@ class AssistantReply(BaseModel):
     question: str | None = Field(
         default=None, description="One clarifying question, when the request is ambiguous"
     )
+    offers_decluttering: bool = Field(
+        default=False,
+        description="True when the user asked to declutter a part of their catalog and the reply "
+        "names its items, every one of them in item_ids: the app then offers to look for excess "
+        "among them",
+    )
 
 
 @dataclass
@@ -65,6 +72,8 @@ class Answer:
     question: str | None
     item_ids: list[uuid.UUID]
     chunk_ids: list[uuid.UUID]
+    # True when the reply offers decluttering on `item_ids`, which then hold enough for a run
+    offers_decluttering: bool
     # What the check dropped, for the request log
     dropped_item_ids: list[str]
     dropped_chunk_ids: list[str]
@@ -174,10 +183,19 @@ def _no_reply_error(messages: list[BaseMessage], model_calls: int) -> ApiError:
 
 def ground(reply: AssistantReply, trace: Trace) -> Answer:
     """Keep only the item IDs that a tool returned in this request, and the chunk IDs that the
-    knowledge-base search returned. An ID that does not parse is dropped too."""
+    knowledge-base search returned. An ID that does not parse is dropped too. An offer of
+    decluttering stands only when the kept items are enough for a run of it."""
     item_ids, dropped_items = _known(reply.item_ids, trace.items)
     chunk_ids, dropped_chunks = _known(reply.chunk_ids, trace.chunks)
-    return Answer(reply.reply, reply.question, item_ids, chunk_ids, dropped_items, dropped_chunks)
+    return Answer(
+        reply=reply.reply,
+        question=reply.question,
+        item_ids=item_ids,
+        chunk_ids=chunk_ids,
+        offers_decluttering=reply.offers_decluttering and len(item_ids) >= DECLUTTERING_MIN_ITEMS,
+        dropped_item_ids=dropped_items,
+        dropped_chunk_ids=dropped_chunks,
+    )
 
 
 def _known(

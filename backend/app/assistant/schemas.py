@@ -107,3 +107,8 @@ class AssistantResponse(ApiModel):
         "named no place, and the request held none. The reply says so, and the app offers to "
         "share the location."
     )
+    offers_decluttering: bool = Field(
+        description="True when the person asked to declutter a part of their catalog and `items` "
+        "holds it, two or more: the app then offers to look for excess among them, a run of "
+        "`POST /api/decluttering/analysis` on their IDs."
+    )

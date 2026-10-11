@@ -20,6 +20,7 @@ from app.decluttering.agent import OPENING, DeclutteringModelDep
 from app.decluttering.analyses import analysis_response, read_analysis, read_catalog, save_analysis
 from app.decluttering.discovery import discover
 from app.decluttering.schemas import (
+    MIN_ITEMS,
     DeclutteringAnalysis,
     DeclutteringAnalysisInput,
     DeclutteringAnalysisResult,
@@ -73,9 +74,6 @@ from app.schemas import Usage, unix_ms
 from app.search.index import delete_stale_entry, embed_item
 
 router = APIRouter()
-
-# A discovery needs at least this many items: a group has two.
-MIN_ITEMS = 2
 
 SessionId = Annotated[uuid.UUID, Path(description="The session's ID")]
 TrialId = Annotated[uuid.UUID, Path(description="The trial's ID")]

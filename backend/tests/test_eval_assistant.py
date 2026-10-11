@@ -298,14 +298,16 @@ def answer_of(
     item_ids: list[str] | None = None,
     chunk_ids: list[str] | None = None,
     question: str | None = None,
+    offers_decluttering: bool = False,
 ) -> Answer:
     return Answer(
-        text,
-        question,
-        [uuid.UUID(item_id) for item_id in item_ids or []],
-        [uuid.UUID(chunk_id) for chunk_id in chunk_ids or []],
-        [],
-        [],
+        reply=text,
+        question=question,
+        item_ids=[uuid.UUID(item_id) for item_id in item_ids or []],
+        chunk_ids=[uuid.UUID(chunk_id) for chunk_id in chunk_ids or []],
+        offers_decluttering=offers_decluttering,
+        dropped_item_ids=[],
+        dropped_chunk_ids=[],
     )
 
 

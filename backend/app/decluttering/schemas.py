@@ -12,6 +12,8 @@ from app.assistant.schemas import MAX_MESSAGE_LENGTH
 from app.catalog.fields import MAX_NOTE_LENGTH, NotBlank, Storable
 from app.schemas import ApiModel, IsoDate, StrictApiModel, Usage
 
+# A discovery needs at least this many items: a group has two.
+MIN_ITEMS = 2
 # The note that "needed" writes on the item, which the person's words complete
 NEED_NOTE_PREFIX = "Needed during the trial on {date}: "
 MAX_NEED_LENGTH = MAX_NOTE_LENGTH - len(NEED_NOTE_PREFIX.format(date=date(2026, 1, 1).isoformat()))
@@ -70,7 +72,7 @@ class DeclutteringAnalysisInput(StrictApiModel):
     """The items to look at, when the run is not over the whole catalog."""
 
     item_ids: Annotated[list[ItemId], AfterValidator(_check_unique_item_ids)] = Field(
-        min_length=2,
+        min_length=MIN_ITEMS,
         description="The items to look at, at least two of the account's, each once, such as the "
         "ones the assistant named. Without a body, the run reads the whole catalog.",
     )

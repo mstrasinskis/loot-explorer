@@ -79,6 +79,11 @@
             "title": "Needslocation",
             "type": "boolean"
           },
+          "offersDecluttering": {
+            "description": "True when the person asked to declutter a part of their catalog and `items` holds it, two or more: the app then offers to look for excess among them, a run of `POST /api/decluttering/analysis` on their IDs.",
+            "title": "Offersdecluttering",
+            "type": "boolean"
+          },
           "question": {
             "anyOf": [
               {
@@ -131,7 +136,8 @@
           "sources",
           "toolCalls",
           "usage",
-          "needsLocation"
+          "needsLocation",
+          "offersDecluttering"
         ],
         "title": "AssistantResponse",
         "type": "object"
@@ -2277,7 +2283,7 @@
     },
     "/api/assistant/messages": {
       "post": {
-        "description": "Ask the assistant, with the conversation so far.\n\nIt answers from the account's catalog and the knowledge base, through its tools, and cites\nthe items and the chunks it draws on. A tool's failure is not an error of the request: the\nreply reports it. Each model call and each embedding that the provider billed counts in\n`GET /api/usage`, in a failed request too.\n\nFor what to wear, the weather tool reads the forecast at `location`, the person's own, when\nthe question names no place, and `today` lets the assistant resolve \"tomorrow\". Nothing\nstores or logs the location. Without one, when the question names no place, the reply asks\nfor it and `needsLocation` is true.",
+        "description": "Ask the assistant, with the conversation so far.\n\nIt answers from the account's catalog and the knowledge base, through its tools, and cites\nthe items and the chunks it draws on. A tool's failure is not an error of the request: the\nreply reports it. Each model call and each embedding that the provider billed counts in\n`GET /api/usage`, in a failed request too.\n\nFor what to wear, the weather tool reads the forecast at `location`, the person's own, when\nthe question names no place, and `today` lets the assistant resolve \"tomorrow\". Nothing\nstores or logs the location. Without one, when the question names no place, the reply asks\nfor it and `needsLocation` is true.\n\nA request to declutter a part of the catalog, such as a category, gets that part in `items`\nand `offersDecluttering` true: the app then offers a run of `POST /api/decluttering/analysis`\non their IDs.",
         "operationId": "send_messages",
         "parameters": [
           {

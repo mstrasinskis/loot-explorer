@@ -164,6 +164,7 @@ async def test_the_reply_carries_the_cited_items_sources_tool_calls_and_usage(
             "costCents": 0.030024,
         },
         "needsLocation": False,
+        "offersDecluttering": False,
     }
     assert [
         (call["name"], call["arguments"], call["status"], call["summary"]) for call in calls
@@ -413,6 +414,7 @@ async def test_the_log_line_has_counts_but_no_message_text(
         "dropped_item_ids": ["not-an-id"],
         "dropped_chunk_ids": [INVENTED_CHUNK],
         "needs_location": False,
+        "offers_decluttering": False,
     }
     for text in ("Where are my brown boots?", "footwear", "Brown Chelsea boots", "Which boots"):
         assert text not in caplog.text
@@ -546,3 +548,31 @@ async def test_without_a_location_or_a_place_the_response_asks_for_the_location(
         "error": "No location: the question names no place, and the user has not shared their "
         "location. Say that you need the user's location or a place."
     }
+
+
+async def test_a_request_to_declutter_a_part_of_the_catalog_offers_decluttering(
+    api: httpx.AsyncClient,
+    use_model: Callable[[BaseChatModel], None],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = await create_account(api)
+    boots = await add_item(api, token, "Brown Chelsea boots", category="footwear")
+    sneakers = await add_item(api, token, "White sneakers", category="footwear")
+    model = scripted(
+        tool_calls(("list_catalog", {"categories": ["footwear"]})),
+        reply(
+            "You have the boots and the sneakers. The app can now look for excess among them.",
+            item_ids=[sneakers, boots],
+            offers_decluttering=True,
+        ),
+    )
+    use_model(model)
+
+    with caplog.at_level(logging.INFO):
+        response = await post_messages(api, token, "Help me declutter my shoes")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["offersDecluttering"] is True
+    assert [item["id"] for item in body["items"]] == [sneakers, boots]
+    assert log_fields(caplog)["offers_decluttering"] is True
