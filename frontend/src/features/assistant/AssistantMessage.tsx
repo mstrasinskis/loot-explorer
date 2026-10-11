@@ -33,6 +33,10 @@ const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) 
   const { reply, question, items, sources } = turn.answer;
   // Each card's link carries the answer's items, so that the item dialog pages through them.
   const itemIds = items.map((item) => item.id);
+  // Open-Meteo's forecast is free for non-commercial use with a credit (ADR-0018).
+  const creditsWeather = turn.toolCalls.some(
+    (call) => call.name === 'get_weather' && call.status === 'ok',
+  );
   return (
     <div
       data-test-id="assistant-message-assistant"
@@ -78,6 +82,14 @@ const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) 
             </li>
           ))}
         </ul>
+      )}
+      {creditsWeather && (
+        <p data-test-id="assistant-weather-credit" className="theme-subtle-text text-xs">
+          Weather:{' '}
+          <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline">
+            Open-Meteo
+          </a>
+        </p>
       )}
       {turn.toolCalls.length > 0 && (
         <details data-test-id="assistant-tool-calls" className="text-xs">

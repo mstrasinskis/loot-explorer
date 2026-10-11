@@ -3,8 +3,10 @@ import { type ErrorCode, userMessage } from '../../api/errors';
 import type { components } from '../../api/schema.gen';
 
 export type ChatMessage = components['schemas']['ChatMessage'];
+export type AssistantRequest = components['schemas']['AssistantRequest'];
 export type AssistantResponse = components['schemas']['AssistantResponse'];
 export type ToolCall = components['schemas']['ToolCall'];
+export type Location = components['schemas']['Location'];
 
 // The backend's caps. Older turns of a longer conversation are left out of a request.
 const MAX_MESSAGES = 20;
@@ -24,15 +26,34 @@ const ERROR_MESSAGES: Partial<Record<ErrorCode, string>> = {
   provider_timeout: 'The assistant took too long to answer. Try again.',
 };
 
+/** The date of today where the person is, as YYYY-MM-DD, from which the assistant resolves "tomorrow". */
+export const localDate = (now: Date = new Date()): string => {
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+};
+
+export type Conversation = {
+  /** The turns so far, the user's new message last. */
+  messages: ChatMessage[];
+  /** The person's location, once they have shared it in this conversation, for the weather. */
+  location: Location | null;
+};
+
 /**
- * Send the conversation, the user's new message last, and return the assistant's answer. A failure
- * throws an Error whose message is for the user.
+ * Send the conversation, with the date of today and the location when the person has shared it,
+ * and return the assistant's answer. A failure throws an Error whose message is for the user.
  */
-export const sendMessages = async (messages: ChatMessage[]): Promise<AssistantResponse> => {
+export const sendMessages = async ({
+  messages,
+  location,
+}: Conversation): Promise<AssistantResponse> => {
+  const body: AssistantRequest = { messages: messages.slice(-MAX_MESSAGES), today: localDate() };
+  if (location !== null) body.location = location;
   try {
     return await apiRequest<AssistantResponse>('/api/assistant/messages', {
       method: 'POST',
-      json: { messages: messages.slice(-MAX_MESSAGES) },
+      json: body,
       signal: AbortSignal.timeout(ASSISTANT_TIMEOUT_MS),
     });
   } catch (error) {
