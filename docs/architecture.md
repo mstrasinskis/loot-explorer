@@ -386,7 +386,7 @@ flowchart TD
     item -- close --> home
     home -- "Settings" --> settings["Settings: the notes about you,<br/>usage statistics, sign out,<br/>delete the catalog"]
     settings -- "sign out or delete" --> start
-    home -- "the scale icon" --> excess["Decluttering: the sessions<br/>and the groups"]
+    home -- "Declutter" --> excess["Decluttering: the sessions<br/>and the groups"]
     excess -- "Find excess" --> excess
     excess -- "Discuss a group" --> session["Session: the ranked candidates,<br/>a question per turn, Try N days"]
     session -- "a trial started" --> home
@@ -924,7 +924,7 @@ flowchart TB
 | A request lacks the client header, such as a cross-site form | 403 `forbidden` | Nothing: the app always sends it |
 | A new catalog, on a server with a sign-up password | 403 `invalid_signup_password` to the first try, which sends none | The start screen asks for the sign-up password |
 | A wrong sign-up password | 403 `invalid_signup_password` | "This isn't the server's sign-up password. Check it and try again." |
-| A load fails | its status | A line such as "Couldn't load the items.", with a Retry button, after the retries |
+| A load fails | its status | A line such as "Couldn't load the items.", with a *Try again* button, after the retries |
 | A save or a delete fails | its status | An alert, such as "Save failed". The screen stays, so the input is not lost. |
 
 ### Recognition

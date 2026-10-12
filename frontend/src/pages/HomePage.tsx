@@ -10,7 +10,7 @@ import TrialCards from '../features/decluttering/TrialCards';
  */
 export default function HomePage() {
   return (
-    <div className="theme-page min-h-screen">
+    <div className="min-h-screen">
       <AppHeader />
       <TrialCards />
       <AssistantChat />

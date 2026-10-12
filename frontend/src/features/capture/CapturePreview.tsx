@@ -187,7 +187,7 @@ const CapturePreview: React.FC = () => {
 
   return (
     <div className="theme-page min-h-screen pb-12">
-      <AppHeader />
+      <AppHeader title="Reviewing a photo" />
       <div className="max-w-6xl mx-auto space-y-8 p-4 md:p-8">
         <div className="relative flex items-center justify-center">
           <h2 className="theme-heading text-xl md:text-4xl font-bold tracking-tight">

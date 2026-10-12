@@ -239,7 +239,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
       </PageBlock>
 
       {/* Insights */}
-      <PageBlock alt testId="item-detail-section-insights" className="pb-8 md:pb-12">
+      <PageBlock testId="item-detail-section-insights" className="pb-8 md:pb-12">
         <div className="hidden md:block md:col-span-3" />
         <ContentSection title="Insights" className="col-span-12 md:col-span-9">
           <div className="flex flex-wrap gap-x-8 gap-y-5">

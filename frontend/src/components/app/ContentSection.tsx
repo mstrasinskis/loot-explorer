@@ -5,14 +5,14 @@ type ContentSectionProps = {
   title: string;
   /** The heading's level in the page's outline. */
   as?: 'h2' | 'h3' | 'h4';
-  /** The capture card's smaller heading and gap. */
+  /** The tighter gap of a card's sections. */
   compact?: boolean;
   testId?: string;
   className?: string;
   children: React.ReactNode;
 };
 
-/** A titled section of a page, a card or a dialog: the small-caps heading, then its content. */
+/** A titled section of a page, a card or a dialog: its label in Small, then its content. */
 const ContentSection: React.FC<ContentSectionProps> = ({
   title,
   as: Heading = 'h2',
@@ -23,16 +23,9 @@ const ContentSection: React.FC<ContentSectionProps> = ({
 }) => (
   <div
     data-test-id={testId}
-    className={cn('flex flex-col', compact ? 'gap-1.5' : 'gap-3', className)}
+    className={cn('flex flex-col', compact ? 'gap-2' : 'gap-3', className)}
   >
-    <Heading
-      className={cn(
-        'theme-subtle-text font-black uppercase tracking-widest',
-        compact ? 'text-[9px]' : 'text-xs',
-      )}
-    >
-      {title}
-    </Heading>
+    <Heading className="text-sm font-normal text-muted-foreground">{title}</Heading>
     {children}
   </div>
 );

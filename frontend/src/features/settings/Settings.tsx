@@ -19,7 +19,7 @@ const Settings: React.FC = () => {
         </div>
       </PageBlock>
 
-      <PageBlock alt className="py-8 md:py-12">
+      <PageBlock className="py-8 md:py-12">
         <div className="col-span-12 md:col-span-3">
           <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">
             About you
@@ -41,7 +41,7 @@ const Settings: React.FC = () => {
         </div>
       </PageBlock>
 
-      <PageBlock alt className="py-8 md:py-12">
+      <PageBlock className="py-8 md:py-12">
         <div className="col-span-12 md:col-span-3">
           <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">AI</h2>
         </div>

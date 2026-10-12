@@ -1,46 +1,111 @@
 import type React from 'react';
-import { Link } from 'react-router-dom';
-import { BrushCleaning, SlidersVertical } from 'lucide-react';
+import { Link, useMatch } from 'react-router-dom';
+import {
+  BrushCleaning,
+  Check,
+  EllipsisVertical,
+  type LucideIcon,
+  SlidersVertical,
+} from 'lucide-react';
+import { cn } from '../../lib/utils';
 import { routes } from '../../routes';
 import { Button } from '../ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
+import BackLinkButton from './BackLinkButton';
+import Logo from './Logo';
 
-const AppHeader: React.FC = () => {
+type AppHeaderProps = {
+  /** The page's name, after the logo on the desktop. The home page has none. */
+  title?: string;
+  /**
+   * Where an inner page goes back to, and the back button's test ID: on the phone, the back
+   * button and the title take the logo's place. A page with a title and no way back is a flow
+   * with a Cancel of its own, the capture review: on the phone, its title takes the menu's place.
+   */
+  back?: { to: string; testId: string };
+};
+
+type MenuLinkProps = {
+  to: string;
+  icon: LucideIcon;
+  testId: string;
+  children: string;
+};
+
+/** A page in the menu. The current one, a decluttering session's page included, is checked. */
+const MenuLink: React.FC<MenuLinkProps> = ({ to, icon: Icon, testId, children }) => {
+  const current = useMatch({ path: to, end: false }) !== null;
   return (
-    <nav
+    <DropdownMenuItem asChild className={cn(current && 'bg-accent')}>
+      <Link to={to} data-test-id={testId} aria-current={current ? 'page' : undefined}>
+        <Icon aria-hidden="true" />
+        {children}
+        {current && <Check aria-hidden="true" className="ml-auto" />}
+      </Link>
+    </DropdownMenuItem>
+  );
+};
+
+/** The header of every page but the start screen: the logo or the way back, and the menu. */
+const AppHeader: React.FC<AppHeaderProps> = ({ title, back }) => {
+  const isFlow = title !== undefined && back === undefined;
+
+  return (
+    <header
       data-test-id="app-header"
-      className="w-full border-b border-border bg-card transition-colors"
+      className="flex h-16 shrink-0 items-center justify-between gap-4 px-6 lg:px-8"
     >
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 md:px-8">
+      <div className="flex min-w-0 items-center gap-2">
+        {back && (
+          <>
+            <BackLinkButton to={back.to} testId={back.testId} className="-ml-3 lg:hidden" />
+            <p className="truncate font-heading text-2xl font-medium lg:hidden">{title}</p>
+          </>
+        )}
         <Link
           to={routes.home}
-          className="theme-heading text-2xl font-black tracking-tight md:text-3xl"
+          data-test-id="app-logo-link"
+          className={cn('flex min-w-0', back && 'max-lg:hidden')}
         >
-          Minifull
+          <Logo tagline={title === undefined} />
         </Link>
-        <div className="flex items-center gap-2">
-          <Button asChild variant="outline" size="icon">
-            <Link
-              data-test-id="decluttering-link"
-              to={routes.decluttering}
-              title="Decluttering"
-              aria-label="Decluttering"
-            >
-              <BrushCleaning className="size-5" aria-hidden="true" />
-            </Link>
-          </Button>
-          <Button asChild variant="outline" size="icon">
-            <Link
-              data-test-id="settings-link"
-              to={routes.settings}
-              title="Settings"
-              aria-label="Settings"
-            >
-              <SlidersVertical className="size-5" aria-hidden="true" />
-            </Link>
-          </Button>
-        </div>
+        {title !== undefined && (
+          <p className="flex shrink-0 items-center gap-2 text-muted-foreground max-lg:hidden">
+            <span aria-hidden="true">/</span>
+            {title}
+          </p>
+        )}
       </div>
-    </nav>
+      {isFlow && <p className="shrink-0 text-muted-foreground lg:hidden">{title}</p>}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Menu"
+            data-test-id="app-menu-button"
+            className={cn('-mr-3', isFlow && 'max-lg:hidden')}
+          >
+            <EllipsisVertical aria-hidden="true" className="size-6" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <MenuLink to={routes.decluttering} icon={BrushCleaning} testId="decluttering-link">
+            Declutter
+          </MenuLink>
+          <DropdownMenuSeparator />
+          <MenuLink to={routes.settings} icon={SlidersVertical} testId="settings-link">
+            Settings
+          </MenuLink>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </header>
   );
 };
 

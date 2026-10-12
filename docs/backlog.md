@@ -100,7 +100,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ## Restyle to Heath
 
-The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Task 3 comes first, after the tokens, fonts and icons of task 1 and the primitives and fields of task 2, which are in the code. Task 4 draws what a screen's task needs, before that task starts. The screens, tasks 5 to 11, may then go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
+The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code. Task 4 draws what a screen's task needs, before that task starts. The screens, tasks 5 to 11, may then go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
 
 What holds for every task:
 
@@ -108,15 +108,6 @@ What holds for every task:
 - **The dark theme stays fixed until task 12.** A task checks its screens against the dark renders, and against the light ones with the `dark` class removed in the browser's tools.
 - **Done when:** the screens match their renders as far as the guide's rules allow; the guide's [checks](style-guide.md#checks) print nothing for the files the task touched; `npm run lint`, `npx tsc -b` and `npm run build` pass in `frontend/`; and the specs that cover the screens pass. A spec that a moved control breaks is updated in the same task, with its coverage kept.
 - **Then** the documents lose any statement that the task made wrong, such as where a control sits: `frontend/AGENTS.md`, the main scenario of the [README](../README.md) and [demo.md](demo.md). The task's entry goes.
-
-### Heath 3: the shell
-
-- **What:**
-  - `AppHeader`: the logo's mark and the wordmark *minifull* on the left, followed on the desktop by the page's name after a slash, and the ⋮ menu on the right, a `dropdown-menu` with *Declutter* and *Settings* and the current page's item marked. The IDs `decluttering-link` and `settings-link` move to the menu's items. On the phone, an inner page shows a back button and its title instead.
-  - The logo's mark as a component, in CSS as the canvas draws it, and `public/favicon.svg`, Vite's bolt, replaced by an SVG of the mark, which the manifest uses too.
-  - `PageBlock` and `ContentSection`: the page's gutters and columns, and a section's heading in Small, without its small caps.
-  - `AppDialog`, `LoadError` and `BackLinkButton` as the guide's dialog, failure and icon button.
-- **Where to start:** the menu renders and [logo.png](style-guide/logo.png); the canvas's board R1 holds the mark's CSS.
 
 ### Heath 4: draw what the canvas lacks
 

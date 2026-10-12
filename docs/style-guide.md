@@ -285,7 +285,7 @@ On the phone, a screen with a main action and a way out, such as the capture rev
 
 ### The header
 
-`h-16`, the logo at its left and the ⋮ button at its right. On the desktop the page's name follows the logo after a slash, in Body, `text-muted-foreground`. On the phone an inner page, such as Settings, shows a back button and its title in the logo's place; a flow with a *Cancel* of its own, the capture review, keeps the logo, loses the menu and shows its name at the right in the menu's place, in Body, `text-muted-foreground`.
+`h-16`, the logo at its left, with its tagline on the home page, which has no name of its own, and the ⋮ button at its right. On the desktop the page's name follows the logo after a slash, in Body, `text-muted-foreground`. On the phone an inner page, such as Settings, shows a back button and its title in the logo's place; a flow with a *Cancel* of its own, the capture review, keeps the logo, loses the menu and shows its name at the right in the menu's place, in Body, `text-muted-foreground`.
 
 ### Fields
 
@@ -333,7 +333,7 @@ The ⋮ button in the header, `size-11`, `bg-accent` while the menu is open. The
 
 ### The logo
 
-The mark is a thin ring open at its top right, with round ends, and a dot inside, in `logo-mark`; the canvas draws it in CSS, with no image. The name beside it is the wordmark *minifull*, in lower case, in `logo-name`, Heading, `font-heading`; in a sentence the name is *Minifull*. The tagline, *Rethink your stuff.*, belongs to the logo and never stands in a sentence. Up to 40 px the ring keeps a stroke of at least 1.5 px, so that the favicon still reads as a ring. [logo.png](style-guide/logo.png) shows it at its sizes. The favicon and the manifest's icon are an SVG of the mark.
+The mark is a thin ring open at its top right, with round ends, and a dot inside, in `logo-mark`; the canvas draws it in CSS, and the app as an inline SVG in `currentColor`, `size-6 text-logo-mark`, which needs no CSS of its own. The name beside it is the wordmark *minifull*, in lower case, in `logo-name`, Heading, `font-heading`; in a sentence the name is *Minifull*. The tagline, *Rethink your stuff.*, belongs to the logo and never stands in a sentence. Up to 40 px the ring keeps a stroke of at least 1.5 px, so that the favicon still reads as a ring. [logo.png](style-guide/logo.png) shows it at its sizes. The favicon and the manifest's icon are `public/favicon.svg`, the same mark drawn for 16 px, in the colour of each scheme.
 
 ### Figures and charts
 

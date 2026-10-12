@@ -23,7 +23,6 @@ export const useAppDialog = () => {
         ...options,
         mode: 'alert',
         confirmLabel: options.confirmLabel ?? 'OK',
-        variant: options.variant ?? 'info',
         resolve: () => resolve(),
       });
     });
@@ -36,7 +35,6 @@ export const useAppDialog = () => {
         mode: 'confirm',
         confirmLabel: options.confirmLabel ?? 'Confirm',
         cancelLabel: options.cancelLabel ?? 'Cancel',
-        variant: options.variant ?? 'warning',
         resolve,
       });
     });
