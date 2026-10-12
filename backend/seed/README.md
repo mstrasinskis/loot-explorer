@@ -4,7 +4,7 @@ Synthetic items for a demo account, for the evals of later stages and for the de
 
 ## Files
 
-- **`items.json`:** 66 items, as a JSON array in the order of their IDs. Each object holds `id` and the fields of an `ItemInput`, the notes included.
+- **`items.json`:** 66 items, as a JSON array in the order of their IDs. Each object holds `id` and the fields of an `ItemInput`, the notes included. The seed command numbers the items in this order, 1 to 66, and the evals name them by the handles of those numbers, so the order is part of the contract: never reorder the array.
   - The server sets the times, the notes' included.
 - **`profile.json`:** the notes about the person, `{"notes": [...]}`, as a `ProfileInput`: who owns this household, their habits, and their reasons to keep things, written for the decluttering checks, so that the questions of a session have answers. Four of the notes link to an item.
 - **`photos/<id>.jpg`:** photos of 8 items, cropped from the synthetic eval photos `demo-clothing-01` and `demo-many-stuff-01` in `../evals/recognition/images/`.

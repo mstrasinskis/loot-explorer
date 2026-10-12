@@ -43,6 +43,7 @@ Each application can be installed, run and tested from a copy of its own directo
 - The catalog lives in Postgres with pgvector ([ADR-0007](docs/adr/0007-postgres-pgvector.md)).
   - Only the backend connects to the database. The frontend calls only our API, never a database or a provider's SDK or API, such as `@supabase/supabase-js`.
 - The photos go through `PhotoStore`: files in `PHOTO_DIR` on the author's machine and in the tests, a private Supabase Storage bucket in the cloud, as `PHOTO_STORE` chooses. In the cloud, the database is Supabase's Postgres, reached through its session pooler as plain Postgres ([ADR-0013](docs/adr/0013-render-and-supabase.md)).
+- A model names an item by its handle, the account's number of the item with a check letter, such as `23K`, never by its UUID: in the assistant's tool results and citations, and in a decluttering session's prompt, turn and tools. The API and the frontend keep the UUIDs ([ADR-0019](docs/adr/0019-item-handles.md)).
 - There is one recognition model, set by `RECOGNITION_MODEL`. Neither the API nor the UI offers model selection ([ADR-0003](docs/adr/0003-single-recognition-model.md)).
 - The API contract is `backend/openapi.json`. Frontend API types are generated from it.
 - LangSmith traces the assistant's runs and the decluttering sessions' turns when `LANGSMITH_API_KEY` is set, through `backend/app/llm/tracing.py`. It is the only tracing, nothing enables it in the cloud, and the key follows the rules of the OpenRouter key ([ADR-0015](docs/adr/0015-langsmith-tracing.md)).
