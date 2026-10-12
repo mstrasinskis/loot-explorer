@@ -40,7 +40,7 @@ docker build -t loot-explorer-backend .      # the image for Render; development
 
 ## Code map
 
-- `app/main.py`: `create_app()`, the application factory: CORS, the error handlers, the request log middleware, which also sets `request.state.request_id`, the routes, and the OpenAPI schema without FastAPI's default 422. There is no module-level app, so imports have no side effects. The lifespan creates the engine, the HTTP client, the photo store, the embeddings client, with a key the chat model and the decluttering model, and with a LangSmith key the tracing, which it flushes at shutdown.
+- `app/main.py`: `create_app()`, the application factory: CORS, the error handlers, `RequestLog`, the request log middleware, which also sets `request.state.request_id` and writes the line once the response has ended, a stream's too, the routes, and the OpenAPI schema without FastAPI's default 422. There is no module-level app, so imports have no side effects. The lifespan creates the engine, the HTTP client, the photo store, the embeddings client, with a key the chat model and the decluttering model, and with a LangSmith key the tracing, which it flushes at shutdown.
 - `app/responses.py`: `AsciiJSONResponse`, JSON with every non-ASCII character escaped.
 - `app/errors.py`: `ApiError`, `ErrorCode` with the HTTP statuses, the error body with `FieldError`, `invalid_request()`, the error of a validation that a route does itself, and `error_responses()`, which documents a route's codes in `openapi.json`.
 - `app/schemas.py`: `ApiModel`, the base of the API models, with camelCase JSON keys, `StrictApiModel` for request bodies, the shared model `Usage`, `IsoDate`, a date as `YYYY-MM-DD` and nothing else, and `unix_ms()`, because the API's times are Unix milliseconds.
