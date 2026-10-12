@@ -8,7 +8,7 @@ import { analyzeImage } from './recognitionApi';
 import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT } from '../../utils/capturePhoto';
 import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
 import AppHeader from '../../components/app/AppHeader';
-import NewItemCard from './preview/NewItemCard';
+import PendingItemRow from './preview/PendingItemRow';
 import CapturePhotoOverlay from './preview/CapturePhotoOverlay';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import {
@@ -278,7 +278,7 @@ const CapturePreview: React.FC = () => {
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {pendingItems.map((item, index) => (
-              <NewItemCard
+              <PendingItemRow
                 key={item.id}
                 item={item}
                 index={index}

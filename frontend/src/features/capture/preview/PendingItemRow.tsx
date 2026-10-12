@@ -32,7 +32,7 @@ const Detail: React.FC<{ label: string; children: React.ReactNode }> = ({ label,
   </div>
 );
 
-type NewItemCardProps = {
+type PendingItemRowProps = {
   item: PendingItem;
   index: number;
   similarItems: SimilarExistingItem[];
@@ -40,7 +40,7 @@ type NewItemCardProps = {
   onUpdateItem: (id: string, updates: Partial<PendingItem>) => void;
 };
 
-const NewItemCard: React.FC<NewItemCardProps> = ({
+const PendingItemRow: React.FC<PendingItemRowProps> = ({
   item,
   index,
   similarItems,
@@ -234,4 +234,4 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
   );
 };
 
-export default NewItemCard;
+export default PendingItemRow;
