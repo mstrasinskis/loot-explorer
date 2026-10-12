@@ -13,6 +13,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Text,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
@@ -32,22 +33,28 @@ class Account(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     token_hash: Mapped[bytes] = mapped_column(unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # The number of the item created last, from which `save_item()` counts on. A number is never
+    # reused, so a deleted item's number stays free.
+    last_item_number: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
 class Item(Base):
     """An item of an account's catalog. The columns are the fields of the API's `Item`, and
     its notes are rows of `notes`.
 
-    The client generates the ID, so it is unique only within the account. The times are Unix
-    milliseconds.
+    The client generates the ID, so it is unique only within the account. The number is the
+    server's, from the account's counter, and the models name the item by its handle, the number
+    with a check letter (app/catalog/handles.py). The times are Unix milliseconds.
     """
 
     __tablename__ = "items"
+    __table_args__ = (UniqueConstraint("account_id", "number", name="uq_items_account_id_number"),)
 
     account_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
     )
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    number: Mapped[int]
     creation_time: Mapped[int] = mapped_column(BigInteger)
     last_edited_time: Mapped[int] = mapped_column(BigInteger)
     name: Mapped[str]

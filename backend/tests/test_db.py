@@ -1,11 +1,13 @@
 """The database plumbing: the engine, the request session and the migrations."""
 
+import uuid
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 from alembic import command
 from fastapi import Request
-from sqlalchemy import text
+from sqlalchemy import Connection, Row, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -73,6 +75,59 @@ async def test_every_table_has_row_level_security_and_no_policy(
     assert {"accounts", "alembic_version"} <= security.keys()
     assert [table for table, enabled in security.items() if not enabled] == []
     assert policies == 0
+
+
+async def test_the_numbering_migration_numbers_the_existing_items_by_creation(
+    db_connection: AsyncConnection,
+) -> None:
+    """The migration that adds the item numbers gives every stored item one, in the order of
+    its creation within its account, and sets each account's counter after its last item."""
+    first, second = uuid.UUID(int=1), uuid.UUID(int=2)
+    older, newer, other = uuid.UUID(int=11), uuid.UUID(int=12), uuid.UUID(int=13)
+    item_columns = (
+        "account_id, id, creation_time, last_edited_time, name, colors, category, purchase_date, "
+        "purchase_price, annual_upkeep, days_between_uses, stored_in, is_container"
+    )
+
+    def run(connection: Connection) -> tuple[list[Row[Any]], list[Row[Any]]]:
+        config = alembic_config(connection)
+        command.downgrade(config, "7b961f4d7896")
+        connection.execute(
+            text(
+                "INSERT INTO accounts (id, token_hash, created_at) VALUES "
+                "(:first, :first_hash, now()), (:second, :second_hash, now())"
+            ),
+            {"first": first, "first_hash": b"1", "second": second, "second_hash": b"2"},
+        )
+        for account_id, item_id, created in [
+            (first, newer, 2000),
+            (first, older, 1000),
+            (second, other, 1500),
+        ]:
+            connection.execute(
+                text(
+                    f"INSERT INTO items ({item_columns}) VALUES (:account_id, :item_id, :created, "
+                    ":created, 'An item', '{{navy}}', 'bags', -1, 0, 0, 7, '', false)"
+                ),
+                {"account_id": account_id, "item_id": item_id, "created": created},
+            )
+        command.upgrade(config, "head")
+        items = connection.execute(
+            text("SELECT account_id, id, number FROM items ORDER BY account_id, number")
+        ).all()
+        accounts = connection.execute(
+            text("SELECT id, last_item_number FROM accounts ORDER BY id")
+        ).all()
+        return items, accounts
+
+    items, accounts = await db_connection.run_sync(run)
+
+    assert [tuple(row) for row in items] == [
+        (first, older, 1),
+        (first, newer, 2),
+        (second, other, 1),
+    ]
+    assert [tuple(row) for row in accounts] == [(first, 2), (second, 1)]
 
 
 @pytest.mark.filterwarnings("error")
