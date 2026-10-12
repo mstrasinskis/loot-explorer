@@ -13,6 +13,7 @@ type DuplicatesResponse = components['schemas']['DuplicatesResponse'];
 type ErrorCode = components['schemas']['ErrorDetail']['code'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
+type Profile = components['schemas']['Profile'];
 type RecognizeResponse = components['schemas']['RecognizeResponse'];
 type UsageResponse = components['schemas']['UsageResponse'];
 
@@ -152,8 +153,10 @@ test('shows the usage that the server recorded', async ({ page }) => {
     firstRequestAt: new Date(2026, 8, 1, 12).getTime(),
     lastRequestAt: new Date(2026, 8, 24, 12).getTime(),
   };
+  const profile: Profile = { notes: [] };
   await page.route('**/api/accounts/me', (route) => route.fulfill({ json: account }));
   await page.route('**/api/usage', (route) => route.fulfill({ json: usage }));
+  await page.route('**/api/profile', (route) => route.fulfill({ json: profile }));
   const sentRequest = page.waitForRequest('**/api/usage');
 
   await page.goto('/settings');
