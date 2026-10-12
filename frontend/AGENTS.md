@@ -110,8 +110,8 @@ For anything not listed here, read the code rather than old notes.
 
 ## UI rules
 
-- Keep the existing visual language, a fixed dark theme.
-- shadcn/ui is the base for UI primitives. **Never edit `src/components/ui/`.** Wrap components instead.
+- **The app is moving to Heather and Mist,** Heath for short ([style guide](../docs/style-guide.md), [ADR-0020](../docs/adr/0020-heather-and-mist.md)), screen by screen, in the order of the restyle's tasks in [the backlog](../docs/backlog.md#restyle-to-heath). A screen whose task is done follows the guide, and so does every change to it. A screen not restyled yet keeps its look, in the fixed dark theme, until its task.
+- shadcn/ui is the base for UI primitives. **Never edit `src/components/ui/`.** Wrap components instead. The restyle's first task decides whether the primitives are restyled in place, which would change this rule ([Heath 1](../docs/backlog.md#heath-1-how-the-shadcn-primitives-change)).
 - **Reusable field components** are controlled and value-based: `value` plus `onChange(value)`.
   - Their public props never expose DOM event or element types. Refs and events stay internal.
   - Parsing and formatting of typed inputs stay outside the fields: a number is typed as text into `TextField type="number"`, and `itemDraft.ts` or the settings turn the text into the number.

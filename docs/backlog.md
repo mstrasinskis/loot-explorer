@@ -1,6 +1,6 @@
 # Backlog
 
-This file holds the open work: the gates of going live, the provisional decisions, and the features and operations that nothing schedules. Add an entry when work is deferred, when a decision is taken provisionally, or when a known gap is accepted for now. When the work is done, record the outcome where it belongs, usually in an ADR or in [architecture.md](architecture.md), and delete the entry. Paths are relative to the repository root.
+This file holds the open work: the gates of going live, the provisional decisions, the restyle to Heath with its tasks in order, and the features and operations that nothing schedules. Add an entry when work is deferred, when a decision is taken provisionally, or when a known gap is accepted for now. When the work is done, record the outcome where it belongs, usually in an ADR or in [architecture.md](architecture.md), and delete the entry. Paths are relative to the repository root.
 
 ## Gates
 
@@ -98,6 +98,128 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 - **To resolve:** in `backend/`, `uv run python -m evals.decluttering.discover --today 2026-07-15`, then `uv run python -m evals.decluttering.chat <group>` for up to five proposed groups, answering as the owner from `backend/seed/profile.json` and the answer key in `backend/seed/README.md`. Judge the stopping rule with the run's `summary.md` and the transcripts, fill in the capture points of each session, commit the results folder and record the outcome in [architecture.md](architecture.md#decluttering-checks). If the rule says revise, the prompts change, each in a commit of its own, and the checks run again; if it says stop, ADR-0017 records why and the journey is rethought. Then this entry goes.
 - **Not covered:** a run over a part of the catalog, as the chat starts one. `evals.decluttering.discover` reads the whole seed, and the API tests check the chosen items and the line that tells the model about them. A scoped check against the answer key's bags would be a flag of that command, if the gate's runs call for it.
 
+## Restyle to Heath
+
+The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 4 come first, one after another. Task 5 draws what a screen's task needs, before that task starts. The screens, tasks 6 to 12, may then go in any order. Task 13 brings back the light theme once every screen is done, and task 14 clears what is left. The app's name is a decision of its own, which blocks none of them.
+
+What holds for every task:
+
+- **A restyle changes the look, never the behaviour.** Every control, state and `data-test-id` of the app stays, also where the canvas leaves it out, and a control that moves keeps its ID. What the renders show beyond the app's data is a feature in [Features](#features), never part of a task.
+- **The dark theme stays fixed until task 13.** A task checks its screens against the dark renders, and against the light ones with the `dark` class removed in the browser's tools.
+- **Done when:** the screens match their renders as far as the guide's rules allow; the guide's [checks](style-guide.md#checks) print nothing for the files the task touched; `npm run lint`, `npx tsc -b` and `npm run build` pass in `frontend/`; and the specs that cover the screens pass. A spec that a moved control breaks is updated in the same task, with its coverage kept.
+- **Then** `frontend/AGENTS.md` loses any statement that the task made wrong, such as where a control sits, and the task's entry goes.
+
+### Heath 1: how the shadcn primitives change
+
+- **Decide:** the primitives in `frontend/src/components/ui/`, generated in shadcn's radix-luma style, carry the old look: `rounded-4xl` buttons, cards and dialogs, `text-sm`, shadcn's focus ring. `frontend/AGENTS.md` says never to edit them and to wrap them instead.
+- **Options:**
+  - **Restyle them in place,** as shadcn intends when it copies the components into the repository: their classes change to the guide's, and the rule becomes that a primitive is restyled when it is added, and never added again over a restyled file. Recommended: the classes live in one place, and a primitive's inner parts, such as a select's items or a dialog's overlay, are within reach.
+  - **Wrap them:** `ui/` stays as generated, and wrappers in `frontend/src/components/app/` pass the guide's classes through `className`, which tailwind-merge lets win. The inner parts that a primitive does not expose keep the old look, and the guide's checks skip `ui/`.
+- **Where to start:** the author's choice, written into the UI rules of `frontend/AGENTS.md` before task 3.
+
+### Heath 2: tokens, fonts and icons
+
+- **What:**
+  - The guide's tokens in `frontend/src/index.css`: the `:root` and `.dark` blocks, the new mappings in `@theme inline`, the utilities `bg-heather` and `bg-heather-soft`, and the base focus rule. shadcn's `--radius` with its steps, the sidebar and chart tokens, which nothing uses, the slate values of `:root.dark` and the body's own colours go.
+  - The `theme-*` classes point at the tokens, so that every screen takes Heath's dark greys at once: `theme-page` at `bg-background text-foreground`, `theme-surface` at `bg-card`, `theme-heading` at `text-foreground`, and `theme-muted-text` and `theme-subtle-text` at `text-muted-foreground`.
+  - Onest: `npm install @fontsource/onest`, its weights 400 and 500 imported in `src/main.tsx`, and `--font-heading` as the guide sets it.
+  - Lucide in place of Heroicons, by the guide's names, in the nine files that import `@heroicons/react`, which then leaves `package.json`.
+  - The `theme-color` of `index.html` and the colours of `public/manifest.webmanifest` take the dark background, `#17171A`.
+- **Where to start:** the guide's [token block](style-guide.md#tokens), which is the code, and its [icons](style-guide.md#icons).
+- **Done when**, beyond the common rules: the app looks as before but for the greys, the headings' font and the icons, still in the dark theme.
+
+### Heath 3: primitives and fields
+
+- **What:** the primitives, in place or wrapped as task 1 decided, and the fields of `frontend/src/components/fields/` follow the guide's [components](style-guide.md#components): the button's sizes and roles, the heather one among them, the input, the textarea, the select, the checkbox, the slider, the badge as the chips, the card, the dialog, the alert as a failure in text, and the tooltip; `SegmentedControl`, `OptionSlider`, `TextField`, `TextListField`, `SelectField`, `CheckboxField` and `FieldShell`. `npx shadcn add switch dropdown-menu sheet` brings the three primitives that the design needs, which import from the `radix-ui` package that the app already has. `radio-group`, which nothing renders, is deleted, as `frontend/AGENTS.md` asks of an unused primitive.
+- **Where to start:** the Settings and capture renders, which show most of them.
+- **Done when**, beyond the common rules: every screen still works, and all four specs pass.
+
+### Heath 4: the shell
+
+- **What:**
+  - `AppHeader`: the logo's mark and the app's name on the left, followed on the desktop by the page's name after a slash, and the ⋮ menu on the right, a `dropdown-menu` with *Declutter* and *Settings* and the current page's item marked. The IDs `decluttering-link` and `settings-link` move to the menu's items. On the phone, an inner page shows a back button and its title instead.
+  - The logo's mark as a component, in CSS as the canvas draws it, and `public/favicon.svg`, Vite's bolt, replaced by an SVG of the mark, which the manifest uses too.
+  - `PageBlock` and `ContentSection`: the page's gutters and columns, and a section's heading in Small, without its small caps.
+  - `AppDialog`, `LoadError` and `BackLinkButton` as the guide's dialog, failure and icon button.
+- **Where to start:** the menu renders and [logo.png](style-guide/logo.png); the canvas's board R1 holds the mark's CSS.
+
+### Heath 5: draw what the canvas lacks
+
+- **What:** the canvas draws the main screens, and these screens and states of the app are not drawn yet, in either theme:
+  - the start screen, with the sign-up password and the new catalog's token shown once
+  - the item's editor and the photo's editor
+  - the capture while it analyses, after a failure and when it found nothing
+  - the decluttering page before the first analysis, while a run is pending and after a failure, the list of sessions, and a closed session
+  - the chat before the first question, a clarifying question, the sources, the offer to share the location with its notice, and the offer *Find excess among these N items*
+  - an active trial with its actions, *Needed it*, *Extend* and *Finish*
+  - the confirmations of a deletion
+- **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
+- **Done when:** each screen's task has its boards before it starts.
+
+### Heath 6: home
+
+- **What:** `/` as the home renders:
+  - the chat, `AssistantChat` and `AssistantMessage`: the person's bubble, the answer as text, the cited items as photos, the footer line with the credit, the tool calls and the price, and the thinking line
+  - the composer at the foot, with the camera: the floating **+** of `CaptureButton` moves into it and keeps `home-add-item-button`; on the desktop, the camera is the pill *Add from a photo*
+  - the trials above the chat, `TrialCards` and `TrialCard`, as rows: an active trial with its actions as task 5 draws them, and a trial whose last day has come as *N days without it, done*, with *How did it go*, which opens its end (task 7). That row is the mark that [Notifications when a trial ends](#notifications-when-a-trial-ends) says costs nothing.
+- **Where to start:** the home renders; `frontend/src/features/assistant/`, `TrialCards.tsx` and `TrialCard.tsx` in `frontend/src/features/decluttering/`, and `frontend/src/features/capture/CaptureButton.tsx`; `tests/assistant-chat.spec.ts`.
+- **Not here:** the figure of what was let go, the weather line and the dropped photos, which are features.
+
+### Heath 7: the end of a trial
+
+- **What:** a trial whose last day has come opens a screen of its own, as the trial's renders show: the item, the days without it, and the decision, *Let it go* for `part` and *Bring it back* for `keep`, through `POST /api/decluttering/trials/{trial_id}/end`, and *Extend* as today. The line under the title says only what the app knows; the render's *You didn't miss it* needs the [check-ins](#check-ins-during-a-trial).
+- **Where to start:** the *Finish* mode of `frontend/src/features/decluttering/TrialCard.tsx`, which does the same inline today; a route of its own or a sheet over the home page.
+
+### Heath 8: the item
+
+- **What:** `ItemDialog` and `ItemDetail` as the item renders: a bottom sheet on the phone and a panel beside the chat on the desktop, with the paging, the photo, the name and its line of category, colours and the container it is stored in, the cost per use as the Figure, the item's other figures in a grid, the notes, and *Edit* and *Delete* at the foot. The frequency reads *Worn* for clothing and footwear and *Used* for the rest. `ItemEditDialog` and `PhotoEditDialog` as task 5 draws them.
+- **Where to start:** `frontend/src/features/inventory/`; `tests/item-dialog.spec.ts`.
+- **Not here:** the chart of the cost per use with *Spent so far* and *Uses so far*, and *Ask about it*, which are features. Until *Ask about it* exists, the foot holds no heather button.
+
+### Heath 9: the capture review
+
+- **What:** `CapturePreview` and `frontend/src/features/capture/preview/` as the capture renders: the photo with its markers; *Needs a look* for a thing that may be stored already, whose *Same one, skip it* and *Keep both* set its keep; a row per thing with its keep switch and its editor; and *Keep N things* as the heather action, with *Cancel*. On the desktop, the photo and the list side by side. The analysing, failed and empty states as task 5 draws them.
+- **Where to start:** `tests/capture-recognition.spec.ts`.
+- **Not here:** the price and the use on the rows, and a missed thing from a point on the photo, which are features.
+
+### Heath 10: decluttering
+
+- **What:** `/decluttering` and `/decluttering/sessions/:id` as the decluttering renders: on the desktop, the groups and the trials in a column on the left, the group in the middle and its session on the right; on the phone, a group's page with its session below it. A group shows its title, its why, its purposes as chips, and its items with their use and cost per use. The session shows its turns, a candidate as a card with what is lost and what is gained, the trial's length as a segmented control with *Live without it* as the heather action, which sends the message that *Try 14, 30 or 90 days* sends today, and the composer. The analysis's line, its run button and the list of sessions as task 5 draws them.
+- **Decide** with the author: whether opening a group starts its session, as the render implies, or the *Discuss* button stays. A session's start is a billed model call.
+- **Where to start:** `frontend/src/features/decluttering/`; no spec covers it.
+- **Not here:** the matrix and the quick answers, which are features.
+
+### Heath 11: Settings
+
+- **What:** `/settings` as the Settings renders: the title; the account with the token, which keeps its show, hide and copy, *Sign out* and *Delete catalog*; the notes about the person as a list with *Add a note*, which keeps its save button, though the render leaves it out; the currency; and the AI use as a statistics grid. The deletion's confirmation as task 5 draws it.
+- **Where to start:** `frontend/src/features/settings/`; `tests/account-start.spec.ts`, and the usage test of `tests/capture-recognition.spec.ts`.
+
+### Heath 12: the start screen
+
+- **What:** the start screen of `frontend/src/features/account/` as task 5 draws it: creating a catalog, opening one with its token, the sign-up password when the server asks for it, and the new token, shown once.
+- **Where to start:** `tests/account-start.spec.ts`.
+
+### Heath 13: the light theme and the choice
+
+- **What:**
+  - `theme: 'auto' | 'light' | 'dark'` in `useUserStore`, version 12, whose migration sets `auto`.
+  - `public/theme.js`, loaded by a plain `<script src="/theme.js">` in the head of `index.html`: it reads the choice from `user-storage` in `localStorage` and sets the `dark` class and `color-scheme` on `<html>` before the first paint, following `prefers-color-scheme` for Auto. The app updates both when the choice or the system's scheme changes, and `index.html` loses its fixed `class="dark"`.
+  - The `theme-color` meta, one per scheme with `media="(prefers-color-scheme: …)"`; the manifest's colours take the light background.
+  - The Theme row of the ⋮ menu: Auto, Light and Dark.
+- **Where to start:** `frontend/src/store.ts` and `frontend/index.html`, then a pass over every screen in light against its renders.
+- **Done when**, beyond the common rules: a reload in either theme shows no flash of the other, and a production build under the site's policy runs the script, which `frontend/AGENTS.md` says the dev server cannot show.
+
+### Heath 14: the cleanup
+
+- **What:** the `theme-*` classes leave `index.css`, the guide's checks print nothing over the whole of `frontend/src/`, the UI rules of `frontend/AGENTS.md` point at the guide in place of the old visual language, and this section goes.
+- **Where to start:** the guide's [checks](style-guide.md#checks).
+
+### The app's name
+
+- **Blocks:** nothing. The header shows the mark with *Loot Explorer*.
+- **Why it is open:** the canvas names the app Minifull, with the tagline *Rethink your stuff.*, and the renders show it. A rename reaches far beyond the header: the code, the token prefix `loot_`, the database's name, the cloud's services and the documents.
+- **To resolve:** the author decides. A rename goes in commits of its own, apart from the restyle, and the tagline comes with the name.
+
 ## Features
 
 ### User-funded AI through OpenRouter (BYOK)
@@ -170,6 +292,56 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 - **Why:** the decluttering tests run on scripted model turns, and the decluttering checks are judged by the author. Nothing measures the sessions' quality: whether the ranking is plausible, whether a question changed the order, whether a trap survived. The brief says that a review on a real collection decides whether the reduction decision is trustworthy, and the privacy gate governs it ([D3](#privacy-and-legal-terms-d3)).
 - **Where to start:** the assistant eval's shape, `backend/evals/assistant/`, over recorded sessions: cases with the seed's planted groups and traps, a judge model over the turns, and the same results folders. The real-collection review waits for D3.
+
+### What you let go this year
+
+- **Why:** the home renders of Heath open with a figure: the things let go this year, *14 things*, with the month's change, *+2 in October*, and a chart of the catalog's size over the year, *132 → 118* ([style-guide.md](style-guide.md#home)). It is the decluttering journey's result in one number, and the app has none of it: `GET /api/decluttering/trials` lists the active trials only, a trial that ends with `part` leaves its item in the catalog ([ADR-0017](adr/0017-decluttering-with-write-tools.md)), and a deleted item leaves no trace. The render's *0.4 m³ of space back* needs the items' volume, which left with the dimensions ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)), so it stays out unless they come back.
+- **Where to start:** a read of the ended trials with their outcome and their day, for the count by month. The catalog's size over time needs a record of the deletions or a count kept per day. [Following an item through donation or sale](#following-an-item-through-donation-or-sale) decides what *let go* counts.
+
+### Cost per use over the years
+
+- **Why:** the item renders chart the cost per use from the purchase to five years on, with its drop since the first year, *−62% since year 1*, and add two figures to the price and the upkeep: *Spent so far* and *Uses so far* ([style-guide.md](style-guide.md#the-item)). All of it comes from the item's price, upkeep, purchase date and days between uses, so the API needs no change.
+- **Where to start:** `calculateCostPerUse` in `frontend/src/utils/itemCostUtils.ts`, for each year of ownership. An unknown purchase date (`-1`) has no curve, and an item never used (`daysBetweenUses === 0`) has no cost per use. *Uses so far* is an estimate from the frequency, shown with `~`, until [Records of individual uses](#records-of-individual-uses) gives a count.
+
+### Ask about an item
+
+- **Why:** the item renders make *Ask about it* the item's main action, and on the desktop the composer reads *Ask about the yellow rain jacket…* while the item is open: a question about one item, without naming it ([style-guide.md](style-guide.md#the-item)).
+- **Where to start:** the simplest form puts the question to the chat with the item's name in it. A scoped form sends the item's handle with the request, so that the tools start from it ([ADR-0019](adr/0019-item-handles.md)).
+
+### The weather line of an answer
+
+- **Why:** the home renders open an answer that used the weather with a line of it, *Rain 9:00–16:00 · 9–12 °C · wind 6 m/s*, with the weather's icon ([style-guide.md](style-guide.md#home)). `get_weather` computes that summary in the backend, but `AssistantResponse` carries only the reply's text ([ADR-0018](adr/0018-open-meteo-weather.md)).
+- **Where to start:** a `weather` field in the response, with the tool's summary when its call succeeded. The credit to Open-Meteo stays.
+
+### Photos dropped on the composer
+
+- **Why:** the composer of the desktop renders reads *Ask about your things, or drop photos here…*: a photo dropped on it starts its capture, as the camera button does ([style-guide.md](style-guide.md#home)).
+- **Where to start:** the file handling of `frontend/src/features/capture/CaptureButton.tsx`, with one photo at first, since the capture reviews one photo.
+
+### Price and use on the capture rows
+
+- **Why:** the capture renders put each thing's price and use on its row, as two sliders, so that the review needs no editor for them, and a row points at its marker on the photo while hovered, as a marker already scrolls to its row ([style-guide.md](style-guide.md#capture)).
+- **Where to start:** `OptionSlider` in `frontend/src/components/fields/`, with steps of price for the one and `DAYS_BETWEEN_USES_OPTIONS` of `frontend/src/item/daysBetweenUses.ts` for the other.
+
+### A missed thing from a point on the photo
+
+- **Why:** the desktop render of the capture says *Missed something? Click it on the photo.*: a click names a point, and the app recognizes the thing there and adds it to the review ([style-guide.md](style-guide.md#capture)).
+- **Where to start:** the question of [Recognize one item again](#recognize-one-item-again), what the model gets, such as a crop around the point, and a check of its own, since the recognition eval sends whole photos.
+
+### The decluttering matrix
+
+- **Why:** the decluttering renders show a group as a matrix: its items against its purposes, a dot where an item serves a purpose, a total per purpose, *Bags per job*, and a guessed purpose with a question mark, which a click corrects ([style-guide.md](style-guide.md#decluttering)). `DeclutteringGroup` holds the group's purposes, not each item's.
+- **Where to start:** each item's purposes in the discovery's output, in `backend/app/decluttering/`, and a corrected dot written as a note on the item, as a session writes what the person said ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)).
+
+### Quick answers to a session's question
+
+- **Why:** the decluttering renders offer the likely answers to the session's question as buttons, *Yes, often*, *Rarely* and *Never* ([style-guide.md](style-guide.md#decluttering)). `DeclutteringTurn.question` is one string.
+- **Where to start:** a list of answers beside the question in the turn's schema, from the session agent. A button sends its text as the person's message, so nothing else changes.
+
+### Check-ins during a trial
+
+- **Why:** the render of a trial's end says *You said you didn't need it at both check-ins.* ([style-guide.md](style-guide.md#the-end-of-a-trial)): the app would ask during a trial whether the item was needed, and the end would say whether it was missed. Today the person records a need with *Needed it*, which writes a note on the item, and a trial carries no count of the needs.
+- **Where to start:** a count of the needs on `Trial`, which the end of a trial can use at once. The check-ins themselves need a prompt during the trial, in the app or through a channel, the question of [Notifications when a trial ends](#notifications-when-a-trial-ends).
 
 ## Operations
 
