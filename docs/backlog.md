@@ -158,7 +158,7 @@ What holds for every task:
   - the item's editor and the photo's editor
   - the capture while it analyses, after a failure and when it found nothing
   - the decluttering page before the first analysis, while a run is pending and after a failure, the list of sessions, a group while its session starts, and a closed session
-  - the chat before the first question, a clarifying question, the sources, the offer to share the location with its notice, and the offer *Find excess among these N items*
+  - the chat before the first question, the steps while an answer is prepared, a clarifying question, the sources, the offer to share the location with its notice, and the offer *Find excess among these N items*
   - an active trial with its actions, *Needed it*, *Extend* and *Finish*
   - the confirmations of a deletion
 - **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
@@ -167,7 +167,7 @@ What holds for every task:
 ### Heath 5: home
 
 - **What:** `/` as the home renders:
-  - the chat, `AssistantChat` and `AssistantMessage`: the person's bubble, the answer as text, the cited items as photos, the footer line with the credit, the tool calls and the price, and the thinking line
+  - the chat, `AssistantChat` and `AssistantMessage`: the person's bubble, the answer as text, the cited items as photos, the footer line with the credit, the tool calls and the price, and the thinking line with the steps above it
   - the composer at the foot, with the camera: the floating **+** of `CaptureButton` moves into it and keeps `home-add-item-button`; on the desktop, the camera is the pill *Add from a photo*
   - the trials above the chat, `TrialCards` and `TrialCard`, as rows: an active trial with its actions as task 4 draws them, and a trial whose last day has come as *N days without it, done*, with *How did it go*, which opens its end (task 6). That row is the mark that [Notifications when a trial ends](#notifications-when-a-trial-ends) says costs nothing.
 - **Where to start:** the home renders; `frontend/src/features/assistant/`, `TrialCards.tsx` and `TrialCard.tsx` in `frontend/src/features/decluttering/`, and `frontend/src/features/capture/CaptureButton.tsx`; `tests/assistant-chat.spec.ts`.

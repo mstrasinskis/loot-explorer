@@ -315,7 +315,7 @@ The ⋮ button in the header, `size-11`, `bg-accent` while the menu is open. The
 
 - **The person's message:** a bubble on the right, `rounded-3xl bg-muted px-4 py-2`, in Body.
 - **The assistant's answer:** plain Body text on the page, with no bubble; the cited items as a row of photos with their names; a footer line in Small, `text-muted-foreground`: the credit to Open-Meteo, the tool calls and the answer's price.
-- **Thinking:** a line in `text-muted-foreground` with a pulse, in the answer's place.
+- **Thinking:** a line in `text-muted-foreground` with a pulse, in the answer's place. Above it, the steps: a line for each tool call as it ends, like those in the answer's list of tool calls, until the answer takes their place.
 
 ### The logo
 
