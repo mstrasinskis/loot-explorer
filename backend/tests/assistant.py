@@ -22,6 +22,7 @@ from app.accounts.service import find_account
 from app.assistant.schemas import Location
 from app.assistant.tools import ToolContext, Trace
 from app.assistant.weather import WeatherClient
+from app.catalog.handles import handle
 from app.catalog.photos import DirectoryPhotoStore
 from app.config import Settings
 from app.knowledge import ingest
@@ -32,6 +33,13 @@ from app.schemas import Usage
 from tests.conftest import joined_session
 from tests.helpers import CHAT_MODEL, EMBEDDING_MODEL, USAGE
 from tests.knowledge import LIBRARY, SETTING, embed_with_fake_vectors
+
+# Each seed item's number and handle by its ID, in an account that `load_seed()` filled: the
+# items are numbered in the seed's order, and the models name them by their handles.
+SEED_NUMBERS = {
+    str(item_id): number for number, (item_id, _) in enumerate(seed.read_seed_items(), 1)
+}
+SEED_HANDLES = {item_id: handle(number) for item_id, number in SEED_NUMBERS.items()}
 
 # What each scripted model call bills
 CHAT_USAGE = Usage(

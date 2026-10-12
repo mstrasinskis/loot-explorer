@@ -28,6 +28,7 @@ from app.assistant.weather import (
     summarize,
 )
 from app.catalog.fields import CATEGORIES, COLORS, USAGE_FREQUENCIES
+from app.catalog.handles import handle, parse_handle
 from app.db import SessionFactory
 from app.dependencies import RecordUsage
 from app.errors import ApiError, ErrorCode
@@ -77,6 +78,9 @@ class Trace:
     calls: list[ToolCall] = field(default_factory=list)
     # The name of each item that a tool returned, by ID
     items: dict[uuid.UUID, str] = field(default_factory=dict)
+    # The ID of each item that a tool returned, by its number: what the handles the model
+    # cites resolve through (app/catalog/handles.py)
+    numbers: dict[int, uuid.UUID] = field(default_factory=dict)
     # Each chunk that the knowledge-base search returned, by ID
     chunks: dict[uuid.UUID, KnowledgeResult] = field(default_factory=dict)
     billed: list[Billed] = field(default_factory=list)
@@ -84,6 +88,13 @@ class Trace:
     # True once the weather tool failed for want of a location: the question named no place,
     # and the request held none. The response tells the app, which offers to share it.
     needs_location: bool = False
+
+    def add_item(self, item_id: uuid.UUID, number: int, name: str) -> str:
+        """Record an item that a tool returned, and give its handle, which the result names it
+        by."""
+        self.items[item_id] = name
+        self.numbers[number] = item_id
+        return handle(number)
 
 
 async def run_tool(
@@ -176,9 +187,10 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         """Find the user's items by meaning: the 10 items nearest to the query, which can be a
         name, a description or a kind of thing. Use it for a specific item, for a descriptive
         question, for things similar to something, and to find a container before listing its
-        contents. Each result has the item's ID, name, category, colors with the dominant
-        first, its notes, its purchase price and annual upkeep in dollars, how often it is
-        used, and the container that holds it, with its ID, or null."""
+        contents. Each result has the item's ID, a short code such as 23K, name, category,
+        colors with the dominant first, its notes, its purchase price and annual upkeep in
+        dollars, how often it is used, and the container that holds it, with its ID, or
+        null."""
         return await context.run("search_catalog", {"query": query}, _search(context, query))
 
     @tool
@@ -195,7 +207,7 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         values from: red, orange, yellow, green, blue, purple, pink, brown, navy, olive, maroon,
         black, white, gray, beige, silver, gold, rose gold, transparent, multicolor; an item of
         several colors matches each of them. `container` is the ID of the item whose contents to
-        list; find it with search_catalog first. The values of one filter combine with OR, and
+        list, as search_catalog returns it; find it there first. The values of one filter combine with OR, and
         the filters with AND. Without filters, it lists the whole catalog. The result has the
         matching items, ordered by name, at most 50, each with its ID, name, category, colors
         with the dominant first, purchase price and annual upkeep in dollars, and how often it is
@@ -252,9 +264,10 @@ def _count(number: int, noun: str) -> str:
     return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
 
 
-def _brief(item: Item) -> dict[str, Any]:
+def _brief(trace: Trace, item: Item) -> dict[str, Any]:
+    """An item as a result lists it, recorded in the trace."""
     return {
-        "id": str(item.id),
+        "id": trace.add_item(item.id, item.number, item.name),
         "name": item.name,
         "category": item.category,
         "colors": item.colors,
@@ -285,23 +298,29 @@ async def _search(context: ToolContext, query: str) -> tuple[dict[str, Any], str
             str(holder.id): holder
             for holder in await _load_items(session, context.account_id, holder_ids)
         }
+    trace = context.trace
     results = []
     for item in items:
         holder = holders.get(item.stored_in)
-        stored_in = None if holder is None else {"id": str(holder.id), "name": holder.name}
-        results.append(
-            _brief(item) | {"notes": [note.text for note in item.notes], "storedIn": stored_in}
+        stored_in = (
+            None
+            if holder is None
+            else {"id": trace.add_item(holder.id, holder.number, holder.name), "name": holder.name}
         )
-    context.trace.items.update({item.id: item.name for item in [*items, *holders.values()]})
+        results.append(
+            _brief(trace, item)
+            | {"notes": [note.text for note in item.notes], "storedIn": stored_in}
+        )
     return {"items": results}, _count(len(items), "item")
 
 
 async def _find_container(session: AsyncSession, account_id: uuid.UUID, container: str) -> Item:
-    try:
-        container_id = uuid.UUID(container)
-    except ValueError:
-        raise ToolError("container must be an item ID, as search_catalog returns it.") from None
-    holder = await session.get(Item, (account_id, container_id))
+    number = parse_handle(container)
+    if number is None:
+        raise ToolError("container must be an item ID, as search_catalog returns it.")
+    holder = await session.scalar(
+        select(Item).where(Item.account_id == account_id, Item.number == number)
+    )
     if holder is None:
         raise ToolError("No item has this ID. Find the container with search_catalog first.")
     return holder
@@ -331,13 +350,12 @@ async def _list(
     async with context.sessionmaker() as session:
         if container:
             holder = await _find_container(session, context.account_id, container)
-            context.trace.items[holder.id] = holder.name
+            context.trace.add_item(holder.id, holder.number, holder.name)
             query = query.where(Item.stored_in == str(holder.id))
         total = await session.scalar(select(func.count()).select_from(query.subquery()))
         items = list(await session.scalars(query.order_by(Item.name, Item.id).limit(MAX_LISTED)))
-    context.trace.items.update({item.id: item.name for item in items})
     result = {
-        "items": [_brief(item) for item in items],
+        "items": [_brief(context.trace, item) for item in items],
         "totalCount": total,
         "hasMore": total > len(items),
     }
@@ -374,14 +392,14 @@ async def _summarize(context: ToolContext) -> tuple[dict[str, Any], str]:
             .order_by(func.count().desc(), Item.category)
         )
         by_container = await session.execute(
-            select(Item.id, Item.name, func.count(contents.id))
+            select(Item.id, Item.number, Item.name, func.count(contents.id))
             .outerjoin(
                 contents,
                 (contents.account_id == Item.account_id)
                 & (contents.stored_in == cast(Item.id, Text)),
             )
             .where(Item.account_id == account_id, Item.is_container)
-            .group_by(Item.id, Item.name)
+            .group_by(Item.id, Item.number, Item.name)
             .order_by(Item.name, Item.id)
         )
         totals = await session.execute(
@@ -391,25 +409,27 @@ async def _summarize(context: ToolContext) -> tuple[dict[str, Any], str]:
             ).where(Item.account_id == account_id)
         )
         never_used = await session.execute(
-            select(Item.id, Item.name)
+            select(Item.id, Item.number, Item.name)
             .where(Item.account_id == account_id, Item.days_between_uses == 0)
             .order_by(Item.name, Item.id)
         )
     containers = by_container.all()
     unused = never_used.all()
     price, upkeep = totals.one()
-    context.trace.items.update({container_id: name for container_id, name, _ in containers})
-    context.trace.items.update({item_id: name for item_id, name in unused})
+    trace = context.trace
     result = {
         "itemCount": item_count,
         "byCategory": [{"category": category, "count": count} for category, count in by_category],
         "byContainer": [
-            {"id": str(container_id), "name": name, "itemCount": count}
-            for container_id, name, count in containers
+            {"id": trace.add_item(container_id, number, name), "name": name, "itemCount": count}
+            for container_id, number, name, count in containers
         ],
         "totalPurchasePrice": price,
         "totalAnnualUpkeep": upkeep,
-        "neverUsed": [{"id": str(item_id), "name": name} for item_id, name in unused],
+        "neverUsed": [
+            {"id": trace.add_item(item_id, number, name), "name": name}
+            for item_id, number, name in unused
+        ],
     }
     return result, _count(item_count, "item")
 

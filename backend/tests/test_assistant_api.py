@@ -26,6 +26,7 @@ from app.assistant.agent import MODEL_CALL_LIMIT
 from app.assistant.prompt import SYSTEM_PROMPT
 from app.assistant.schemas import MAX_MESSAGE_LENGTH, MAX_MESSAGES
 from app.assistant.weather import FORECAST_URL
+from app.catalog.handles import handle
 from app.config import Settings
 from app.knowledge.search import search_by_vector
 from app.knowledge.store import get_knowledge_store
@@ -74,6 +75,8 @@ def messages_body(*messages: dict[str, Any]) -> dict[str, Any]:
 
 
 async def add_item(api: httpx.AsyncClient, token: str, name: str, **fields: Any) -> str:
+    """Save an item and return its ID. The model cites it by its handle, from its number in
+    the order of the account's creations: handle(1) for the first item, and so on."""
     item_id = new_id()
     response = await put_item(api, token, item_id, ITEM | {"name": name} | fields)
     assert response.status_code == 201
@@ -132,7 +135,7 @@ async def test_the_reply_carries_the_cited_items_sources_tool_calls_and_usage(
             tool_calls(("search_knowledge_base", {"question": question})),
             reply(
                 "Your Brown Chelsea boots want a leather conditioner.",
-                item_ids=[boots],
+                item_ids=[handle(1)],
                 chunk_ids=[str(chunk.chunk_id)],
             ),
         )
@@ -562,7 +565,7 @@ async def test_a_request_to_declutter_a_part_of_the_catalog_offers_decluttering(
         tool_calls(("list_catalog", {"categories": ["footwear"]})),
         reply(
             "You have the boots and the sneakers. The app can now look for excess among them.",
-            item_ids=[sneakers, boots],
+            item_ids=[handle(2), handle(1)],
             offers_decluttering=True,
         ),
     )
