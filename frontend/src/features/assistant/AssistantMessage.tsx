@@ -2,6 +2,7 @@ import type React from 'react';
 import { Link } from 'react-router-dom';
 import type { Item } from '../../item/itemTypes';
 import { itemLocationState, routes } from '../../routes';
+import { formatAiCost } from '../../utils/aiUtils';
 import ItemAvatar from '../inventory/ItemAvatar';
 import type { AssistantResponse, ToolCall } from './assistantApi';
 
@@ -30,7 +31,10 @@ const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) 
     );
   }
 
-  const { reply, question, items, sources } = turn.answer;
+  const { reply, question, items, sources, usage } = turn.answer;
+  // The whole answer's price, its model calls and its searches' embeddings. The API sends no
+  // usage when the provider billed nothing.
+  const price = formatAiCost(usage?.costCents ?? 0);
   // Each card's link carries the answer's items, so that the item dialog pages through them.
   const itemIds = items.map((item) => item.id);
   // Open-Meteo's forecast is free for non-commercial use with a credit (ADR-0018).
@@ -91,10 +95,12 @@ const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) 
           </a>
         </p>
       )}
-      {turn.toolCalls.length > 0 && (
+      {turn.toolCalls.length > 0 ? (
         <details data-test-id="assistant-tool-calls" className="text-xs">
           <summary className="theme-subtle-text cursor-pointer">
             {turn.toolCalls.length === 1 ? '1 tool call' : `${turn.toolCalls.length} tool calls`}
+            {' · '}
+            <span data-test-id="assistant-price">{price}</span>
           </summary>
           <ul className="mt-2 flex flex-col gap-1">
             {turn.toolCalls.map((call) => (
@@ -105,6 +111,10 @@ const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) 
             ))}
           </ul>
         </details>
+      ) : (
+        <p data-test-id="assistant-price" className="theme-subtle-text text-xs">
+          {price}
+        </p>
       )}
     </div>
   );

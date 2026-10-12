@@ -378,7 +378,7 @@ flowchart TD
     capture --> recognize["Recognition: the model lists<br/>the items in the photo"]
     recognize --> review["Review: one card per item with its crop,<br/>duplicate warnings, edit, ignore or accept"]
     review -- save --> home
-    home -- "ask a question" --> answer["Answer: reply, item cards,<br/>sources, tool calls"]
+    home -- "ask a question" --> answer["Answer: reply, item cards,<br/>sources, tool calls, price"]
     answer -- "an item card" --> item["Item dialog over the chat:<br/>photo, fields, age, cost per use,<br/>arrows through the answer's items"]
     item -- "Edit / Delete" --> item
     item -- close --> home
@@ -501,7 +501,7 @@ sequenceDiagram
 3. It builds the agent for the request: the model, the five tools bound to the account and the request's location, the system prompt with the date of today, the call limits, the usage middleware and the structured reply ([Assistant](#assistant)).
 4. The agent runs. Each model call returns tool calls or the reply. Each tool over the catalog or the knowledge base opens a session of its own and commits before it returns, so that no transaction is open while the model thinks, the weather tool calls Open-Meteo, and each records its call and what it returned in the request's trace.
 5. After the run, the grounding check keeps only the cited IDs that the trace holds, one usage record is written per call that the provider billed, and the log line gets the counts. The response carries the reply, the optional clarifying question, the cited items with their names, the cited sources with their document and section, the tool calls, `needsLocation`, true when the weather tool had neither a place nor a location, `offersDecluttering`, true when the person asked to declutter a part of the catalog and the reply cites its items, and the summed usage.
-6. The chat shows the answer with cards for its items, its sources, and a collapsible list of its tool calls. A card opens the item in a dialog over the chat, on a child route, so the conversation stays, and the dialog's arrows page through the answer's items.
+6. The chat shows the answer with cards for its items, its sources, and a collapsible list of its tool calls, whose summary gives the answer's price, the summed usage; an answer without tool calls shows the price alone. A card opens the item in a dialog over the chat, on a child route, so the conversation stays, and the dialog's arrows page through the answer's items.
 7. When the answer needs the location, the chat offers **Share my location** under it. The browser asks the person; with the permission, the chat rounds the coordinates to two decimals, sends the turn "Use my location" with them, and carries them in every later request of the conversation. When the browser refuses, or the page is not a secure context, a notice names the two ways out, allowing location access or naming a place, and nothing is sent. An answer that used the weather carries the credit to Open-Meteo under it.
 8. When the answer offers decluttering, the chat shows **Find excess among these N items** under it. The button sends `POST /api/decluttering/analysis` with the answer's items, waits for the run, and opens the decluttering page with its result ([Decluttering](#decluttering-discovery-session-trials)).
 
