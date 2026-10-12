@@ -380,7 +380,7 @@ flowchart TD
     gate -- yes --> home["Home: the trials, then the assistant chat"]
     home -- "the camera" --> capture["Capture: the camera or a file"]
     capture --> recognize["Recognition: the model lists<br/>the items in the photo"]
-    recognize --> review["Review: one card per item with its crop,<br/>duplicate warnings, edit, ignore or accept"]
+    recognize --> review["Review: a marker and a row per item,<br/>Needs a look for the duplicates,<br/>edit, keep or skip"]
     review -- save --> home
     home -- "ask a question" --> answer["Answer: reply, item cards,<br/>sources, tool calls, price"]
     answer -- "an item card" --> item["The item, over the chat or beside it:<br/>photo, cost per use, figures, notes,<br/>arrows through the answer's items"]
@@ -941,7 +941,7 @@ flowchart TB
 | Some of the items in the output are invalid | They are dropped, and the log line counts them | The other items |
 | OpenRouter fails or does not answer in time, or no key is configured | 502 `provider_error`, 504 `provider_timeout`, 503 `not_configured` | "Photo analysis is unavailable right now. Try again later." |
 
-The capture screen shows these messages under "Photo analysis unavailable", with a "Retry analysis" and a "Use another photo" button. The frontend's own deadline, 75 seconds, is longer than the backend's, so the backend's 504 arrives first.
+The capture review shows these messages in place of its summary, in the destructive colour, with a "Try again" and a "Use another photo" button. The frontend's own deadline, 75 seconds, is longer than the backend's, so the backend's 504 arrives first.
 
 ### Duplicate check and embeddings
 

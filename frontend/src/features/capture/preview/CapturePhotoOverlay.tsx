@@ -1,32 +1,37 @@
 import type React from 'react';
-import { Check, TriangleAlert, X } from 'lucide-react';
+import { cn } from '../../../lib/utils';
 import { formatAiCost } from '../../../utils/aiUtils';
-import { getDetectionBoxStyle } from './capturePreviewUtils';
+import { getDetectionCenterStyle } from './capturePreviewUtils';
 import type { PendingItem } from './types';
 
 type CapturePhotoOverlayProps = {
   photoPreview: string;
   pendingItems: PendingItem[];
+  /** The items that may be stored already, whose markers stand out. */
   similarItemIds: ReadonlySet<string>;
-  totalTokens: number;
-  totalCostCents: number;
+  /** The recognition's price, or none while it runs or after it failed. */
+  totalCostCents: number | null;
   onScrollToItem: (id: string) => void;
 };
 
+/**
+ * The photo with a marker on each recognized item, which scrolls to its row: a dot on a kept item,
+ * a ring on a skipped one, and a larger dot on one that may be stored already. The recognition's
+ * price is under it.
+ */
 const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
   photoPreview,
   pendingItems,
   similarItemIds,
-  totalTokens,
   totalCostCents,
   onScrollToItem,
-}) => {
-  return (
-    <div className="relative rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-slate-900 w-fit max-w-full mx-auto">
+}) => (
+  <div className="flex w-fit max-w-full flex-col gap-2">
+    <div className="relative overflow-hidden rounded-3xl">
       <img
         src={photoPreview}
-        alt="Original"
-        className="block max-h-screen max-w-full w-auto h-auto"
+        alt="The things to review"
+        className="block h-auto max-h-128 w-auto max-w-full"
       />
       <div className="absolute inset-0" data-test-id="capture-photo-overlay">
         {pendingItems.map((item, index) => (
@@ -34,30 +39,32 @@ const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
             key={item.id}
             type="button"
             data-test-id={`capture-photo-overlay-item-${index + 1}`}
-            aria-label={`Scroll to item ${index + 1}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              onScrollToItem(item.id);
-            }}
-            className="pointer-events-auto absolute flex items-center justify-center rounded-sm border-2 border-dashed border-white/40 bg-black/5 transition-opacity active:opacity-70"
-            style={getDetectionBoxStyle(item.box_2d)}
+            aria-label={`Show ${item.name} in the list`}
+            onClick={() => onScrollToItem(item.id)}
+            className="group absolute flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
+            style={getDetectionCenterStyle(item.box_2d)}
           >
-            {item.ignored ? (
-              <X className="size-6 text-red-500 drop-shadow" />
-            ) : similarItemIds.has(item.id) ? (
-              <TriangleAlert className="size-6 text-amber-400 drop-shadow" />
-            ) : (
-              <Check className="size-6 text-green-400 drop-shadow" />
-            )}
+            <span
+              aria-hidden="true"
+              className={cn(
+                'rounded-full motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:scale-125',
+                similarItemIds.has(item.id)
+                  ? 'size-6 border-4 border-marker bg-marker-foreground'
+                  : item.ignored
+                    ? 'size-3 border-2 border-marker ring-1 ring-marker-foreground'
+                    : 'size-3 border border-marker-foreground bg-marker',
+              )}
+            />
           </button>
         ))}
       </div>
-      <div className="absolute bottom-4 left-4 bg-black/40 backdrop-blur-md px-4 py-2 rounded-full text-white text-[8px] uppercase tracking-widest">
-        <div>Tokens used: {totalTokens}</div>
-        <div data-test-id="capture-total-cost">Price: {formatAiCost(totalCostCents)}</div>
-      </div>
     </div>
-  );
-};
+    {totalCostCents !== null && (
+      <p data-test-id="capture-total-cost" className="text-right text-sm text-muted-foreground">
+        Recognized for {formatAiCost(totalCostCents)}
+      </p>
+    )}
+  </div>
+);
 
 export default CapturePhotoOverlay;

@@ -100,7 +100,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ## Restyle to Heath
 
-The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code, and so are tasks 5 to 7, the home, the end of a trial and the item. Task 4 draws what the canvas lacks, and no screen waits for it. The screens left, tasks 8 to 11, may go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
+The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code, and so are tasks 5 to 8, the home, the end of a trial, the item and the capture review. Task 4 draws what the canvas lacks, and no screen waits for it. The screens left, tasks 9 to 11, may go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
 
 What holds for every task:
 
@@ -114,20 +114,14 @@ What holds for every task:
 - **What:** the canvas draws the main screens, and these screens and states of the app are not drawn yet, in either theme:
   - the start screen, with the sign-up password and the new catalog's token shown once
   - the item's editor and the photo's editor
-  - the capture while it analyses, after a failure and when it found nothing
+  - the capture before its photo, while it analyses, after a failure and when it found nothing
   - the decluttering page before the first analysis, while a run is pending and after a failure, the list of sessions, a group while its session starts, and a closed session
   - the chat before the first question, the steps while an answer is prepared, a clarifying question, the sources, the offer to share the location with its notice, and the offer *Find excess among these N items*
   - an active trial with its actions, *Needed it* and *Finish*, and the end of a trial on the desktop and with its *Extend…*
   - the confirmations of a deletion
-- **With the screens' tasks:** a screen's task builds the states that no board draws from the guide's components alone, as the home, the end of a trial and the item's editors did, and the boards then draw what the app shows.
+- **With the screens' tasks:** a screen's task builds the states that no board draws from the guide's components alone, as the home, the end of a trial, the item's editors and the capture's states did, and the boards then draw what the app shows.
 - **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
 - **Done when:** the canvas has a board for each of these screens and states.
-
-### Heath 8: the capture review
-
-- **What:** `CapturePreview` and `frontend/src/features/capture/preview/` as the capture renders: the photo with its markers; *Needs a look* for a thing that may be stored already, whose *Same one, skip it* and *Keep both* set its keep; a row per thing with its keep switch and its editor; and *Keep N things* as the heather action, with *Cancel*. On the desktop, the photo and the list side by side. The analysing, failed and empty states from the guide's components.
-- **Where to start:** `tests/capture-recognition.spec.ts`.
-- **Not here:** the price and the use on the rows, and a missed thing from a point on the photo, which are features.
 
 ### Heath 9: decluttering
 
@@ -289,7 +283,8 @@ Before buying something, the person photographs it, and the app shows what they 
 
 ### Price and use on the capture rows
 
-- **Why:** the capture renders put each thing's price and use on its row, as two sliders, so that the review needs no editor for them, and a row points at its marker on the photo while hovered, as a marker already scrolls to its row ([style-guide.md](style-guide.md#capture)).
+- **Why:** the capture renders put each thing's price and use on its row, as two sliders, so that the review needs no editor for them, and a row points at its marker on the photo while hovered, as a marker already scrolls to its row ([style-guide.md](style-guide.md#capture)). Until then a row prints the two under its name.
+- **The desktop's table:** the desktop render lays the rows out as a table with the columns *Item*, *Price*, *Use* and *Keep*. The app's desktop shows the rows as the phone does, because at Tailwind's `lg` the list's half of the screen, about 450 px, leaves the name too little room beside three columns. The table comes with the sliders, which need a width of their own, so this feature decides where it starts, such as at `xl`.
 - **Where to start:** `OptionSlider` in `frontend/src/components/fields/`, with steps of price for the one and `DAYS_BETWEEN_USES_OPTIONS` of `frontend/src/item/daysBetweenUses.ts` for the other.
 
 ### A missed thing from a point on the photo

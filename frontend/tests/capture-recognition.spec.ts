@@ -72,10 +72,10 @@ test.beforeEach(async ({ page }) => {
 
 const analyzeDemoPhoto = async (page: Page): Promise<void> => {
   await page.goto('/capture');
-  await uploadPhoto(page, page.getByRole('button', { name: 'Open Camera' }), DEMO_PHOTO);
+  await uploadPhoto(page, page.getByRole('button', { name: 'Open camera' }), DEMO_PHOTO);
 };
 
-test('shows the recognized items as cards', async ({ page }) => {
+test('shows the recognized items as rows', async ({ page }) => {
   const response: RecognizeResponse = {
     items: [
       detectedItem('Desk lamp', [100, 100, 500, 400]),
@@ -188,9 +188,15 @@ test('warns about items that the catalog may already hold', async ({ page }) => 
   await analyzeDemoPhoto(page);
 
   await expect(page.getByTestId('capture-item-similar-list-1')).toBeVisible();
-  await page.getByTestId('capture-item-similar-row-1-1').hover();
-  await expect(page.getByRole('tooltip')).toHaveText('Old desk lamp');
+  await expect(page.getByTestId('capture-item-similar-row-1-1')).toBeVisible();
+  await expect(page.getByTestId('capture-item-similar-name-1-1')).toHaveText('Old desk lamp');
   await expect(page.getByTestId('capture-item-similar-list-2')).toBeHidden();
+  // Both stay kept until the person answers, and the answer sets the item's switch.
+  await expect(page.getByRole('button', { name: 'Keep 2 things' })).toBeEnabled();
+  await page.getByTestId('capture-item-skip-1').click();
+  await expect(page.getByTestId('capture-item-skip-1')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('capture-item-ignore-toggle-1')).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Keep 1 thing' })).toBeEnabled();
   expect(checks).toHaveLength(1);
   expect(checks[0].items).toEqual(
     ['Desk lamp', 'Stapler'].map((name) => ({
@@ -225,7 +231,7 @@ test('offers a retry when the duplicate check fails, and still adds the items', 
     "Couldn't check whether you already have these items. You can still add them.",
     { timeout: 15_000 },
   );
-  await expect(page.getByRole('button', { name: 'Add 1 Items' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Keep 1 thing' })).toBeEnabled();
   isFailing = false;
   await page.getByTestId('capture-similar-check-retry').click();
 
@@ -283,7 +289,7 @@ test('adds the kept items as edited, each with its photo, and returns to the cha
   await expect(page.getByRole('heading', { name: 'Reading lamp' })).toBeVisible();
   await expect(page.getByTestId('capture-item-notes-1')).toHaveText('A lamp on the desk.');
   await page.getByTestId('capture-item-ignore-toggle-2').click();
-  await page.getByRole('button', { name: 'Add 1 Items' }).click();
+  await page.getByRole('button', { name: 'Keep 1 thing' }).click();
 
   await expect(page).toHaveURL('/');
   await expect(page.getByTestId('assistant-input')).toBeVisible();
@@ -318,11 +324,11 @@ test('keeps the review when saving fails', async ({ page }) => {
   await mockItemWrites(page, true);
   await reviewLampAndStapler(page);
 
-  await page.getByRole('button', { name: 'Add 2 Items' }).click();
+  await page.getByRole('button', { name: 'Keep 2 things' }).click();
 
   await expect(page.getByTestId('app-dialog-title')).toHaveText('Save failed');
   await page.getByTestId('app-dialog-confirm-button').click();
   await expect(page).toHaveURL('/capture');
   await expect(page.getByRole('heading', { name: 'Desk lamp' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add 2 Items' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Keep 2 things' })).toBeEnabled();
 });

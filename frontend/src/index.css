@@ -34,6 +34,9 @@
   --logo-mark: #967f96;
   --logo-name: #5a505c;
   --overlay: rgb(30 35 37 / 24%);
+  /* The markers on a photo, the same in both themes, since the photo under them stays the same. */
+  --marker: #fcfcfd;
+  --marker-foreground: #46474d;
   color-scheme: light;
 }
 
@@ -94,6 +97,8 @@
   --color-logo-mark: var(--logo-mark);
   --color-logo-name: var(--logo-name);
   --color-overlay: var(--overlay);
+  --color-marker: var(--marker);
+  --color-marker-foreground: var(--marker-foreground);
   --font-heading: "Onest", ui-sans-serif, system-ui, sans-serif;
 }
 

@@ -17,7 +17,7 @@ The renders in [style-guide/](style-guide/) are the boards of the author's desig
 
 ### Tokens
 
-Every colour is a CSS variable with a value for each theme, and a Tailwind class through `@theme inline`. The neutral tokens are shadcn's, so the primitives use them as they are; Heath adds the heather gradients, the logo's colours and the overlay. The two themes have the same steps: `card`, `secondary` and `popover` equal `muted`, and `accent` is one step past `muted`, faint in the light theme, so that what nests in one theme nests in the other.
+Every colour is a CSS variable with a value for each theme, and a Tailwind class through `@theme inline`. The neutral tokens are shadcn's, so the primitives use them as they are; Heath adds the heather gradients, the logo's colours, the overlay and the photo's markers. The two themes have the same steps: `card`, `secondary` and `popover` equal `muted`, and `accent` is one step past `muted`, faint in the light theme, so that what nests in one theme nests in the other.
 
 | Token | Class | Light | Dark | Use |
 |-------|-------|-------|------|-----|
@@ -43,6 +43,8 @@ Every colour is a CSS variable with a value for each theme, and a Tailwind class
 | `logo-mark` | `text-logo-mark`, `bg-logo-mark` | `#967F96` | `#AC93AD` | The logo's ring and dot |
 | `logo-name` | `text-logo-name` | `#5A505C` | `#E1DBE2` | The app's name beside the mark |
 | `overlay` | `bg-overlay` | `rgb(30 35 37 / 24%)` | `rgb(0 0 0 / 60%)` | The scrim under a sheet or a dialog |
+| `marker` | `bg-marker`, `border-marker` | `#FCFCFD` | `#FCFCFD` | The markers on a photo, the same in both themes, since the photo under them stays the same |
+| `marker-foreground` | `bg-marker-foreground`, `border-marker-foreground` | `#46474D` | `#46474D` | A marker's edge, and the dot of a thing that may be stored already |
 
 `card-foreground`, `popover-foreground`, `secondary-foreground` and `accent-foreground` equal `foreground`. The gradients run at 120 degrees, from the first stop to the second.
 
@@ -78,6 +80,9 @@ This is the block that the [tokens task](backlog.md#heath-1-tokens-fonts-and-ico
   --logo-mark: #967f96;
   --logo-name: #5a505c;
   --overlay: rgb(30 35 37 / 24%);
+  /* The markers on a photo, the same in both themes, since the photo under them stays the same. */
+  --marker: #fcfcfd;
+  --marker-foreground: #46474d;
   color-scheme: light;
 }
 
@@ -120,6 +125,8 @@ This is the block that the [tokens task](backlog.md#heath-1-tokens-fonts-and-ico
   --color-logo-mark: var(--logo-mark);
   --color-logo-name: var(--logo-name);
   --color-overlay: var(--overlay);
+  --color-marker: var(--marker);
+  --color-marker-foreground: var(--marker-foreground);
   --font-heading: "Onest", ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -164,9 +171,11 @@ The bar is WCAG 2.1 AA, the level that EN 301 549 sets for web content: 4.5:1 fo
 | `primary` on `background`, a control | 4.74 | 6.45 | 3 |
 | `primary` on `muted`, a control | 4.30 | 5.65 | 3 |
 | `logo-mark` on `background`, a graphic | 3.55 | 6.42 | 3 |
+| `marker-foreground` on `marker`, a graphic | 9.02 | 9.02 | 3 |
 
 - **The heather button is told by its label.** Its fill stands at 2.11:1 against the light page, below 3:1, which WCAG accepts for a button that its text identifies, and above 6:1 against the dark page; its label stands above 6:1 on the fill.
 - **A text field is a faint fill,** about 1.1:1 against the page, so it is never without its visible label, and its focus draws the outline.
+- **A marker carries its own contrast,** white with a grey edge, so that one of the two stands out on any photo, light or dark.
 - **The slider's track is a hairline,** `border` at 1.19:1 against the light page and 1.36:1 against the dark one. The thumb and the filled part, in `primary`, identify the control above 4:1, and the value is printed above it.
 - **A new pair is measured before it is used,** and joins this table.
 
@@ -281,7 +290,7 @@ Buttons are pills: `rounded-full text-base font-medium`, with a `size-5` icon be
 
 ### The foot bar
 
-On the phone, a screen with a main action and a way out, such as the capture review, ends in a bar: `sticky bottom-0 border-t border-border bg-background px-6 py-3`, clear of the home indicator as the composer is, with *Cancel* as a ghost button at its left and the main action, `h-12` and heather, filling the rest. The list above it ends with `pb-4`, so that its last row clears the bar. On the desktop the actions close the content, and nothing sticks.
+On the phone, a screen with a main action and a way out, such as the capture review, ends in a bar: `sticky bottom-0 border-t border-border bg-background px-6 pt-3 pb-4`, clear of the home indicator as the composer is, with *Cancel* as a ghost button at its left and the main action, `h-12` and heather, filling the rest. The list above it ends with `pb-4`, so that its last row clears the bar. On the desktop the actions close the content, and nothing sticks.
 
 ### The header
 
@@ -416,7 +425,7 @@ Declutter, Theme and Settings. The dark renders show the segmented control's tra
 | <a href="style-guide/capture-phone-light.png"><img src="style-guide/capture-phone-light.png" width="240" alt="The capture review on the phone, light"></a> | <a href="style-guide/capture-phone-dark.png"><img src="style-guide/capture-phone-dark.png" width="240" alt="The capture review on the phone, dark"></a> |
 | <a href="style-guide/capture-desktop-light.png"><img src="style-guide/capture-desktop-light.png" width="400" alt="The capture review on the desktop, light"></a> | <a href="style-guide/capture-desktop-dark.png"><img src="style-guide/capture-desktop-dark.png" width="400" alt="The capture review on the desktop, dark"></a> |
 
-The review of a photo: the markers on the photo, *Needs a look* for a possible duplicate, a row per thing with its keep switch, and the main action. Not in the app yet: the price and the use as sliders on the rows, a row pointing at its marker ([backlog](backlog.md#price-and-use-on-the-capture-rows)), and a missed thing added by a click on the photo ([backlog](backlog.md#a-missed-thing-from-a-point-on-the-photo)).
+The review of a photo: the markers on the photo, *Needs a look* for a possible duplicate, a row per thing with its keep switch, and the main action. The app keeps a row for every thing, the one that needs a look among them, whose switch shows the panel's answer, so that the rows stay in place when the check answers; the list therefore has no heading of its own and shows every row. Until the sliders come, a row prints its price and use under its name, and the desktop lays the rows out as the phone does. Not in the app yet: the price and the use as sliders on the rows, a row pointing at its marker ([backlog](backlog.md#price-and-use-on-the-capture-rows)), and a missed thing added by a click on the photo ([backlog](backlog.md#a-missed-thing-from-a-point-on-the-photo)).
 
 ### The end of a trial
 

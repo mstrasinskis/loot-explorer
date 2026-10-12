@@ -214,9 +214,9 @@ What the implementation decided where the proposal was silent or where it deviat
 - **The eval's report still shows a run from before the notes,** its description as the one note, with its tags, material, weight and dimensions, and the *few notes* flag leaves such an item alone, so that `--against` compares the new prompt with the one before it. The recognition eval's run on the new prompt is the author's.
 - **The app's note is the API's input shape,** its text, its source and its related item, and nothing in the app reads a note's time. The save names the three fields, because the API refuses an input with the time.
 - **The editor lists the notes** under a heading of their own, between *Basic* and *Cost & Usage*: a text field and a remove button each, and *Add note*, disabled at 30. A note whose text stayed is sent as it was, a changed or added text as the user's, a changed one with its link kept, and the save leaves out blank notes and repeats, which the API refuses. The length of a note is not checked, as the name's is not: the API's 400 shows as *Update failed*.
-- **The item page and the capture card show the notes as a bulleted list** under the name, where the description was, without their sources. The *Physical* section stays, with the colors alone.
-- **The capture preview** sends the texts of the notes to the duplicate check and saves the recognition's notes with the source `recognition`; a note edited on the card becomes the user's.
-- **The Playwright specs** cover keeping and adding a note in the item dialog, editing and removing one on the capture card, and that a save sends no note times.
+- **The item page and the capture review's rows show the notes** under the name, where the description was, without their sources. The editor's *Physical* section stays, with the colors alone.
+- **The capture preview** sends the texts of the notes to the duplicate check and saves the recognition's notes with the source `recognition`; a note edited in a row's editor becomes the user's.
+- **The Playwright specs** cover keeping and adding a note in the item dialog, editing and removing one in the capture review, and that a save sends no note times.
 
 ### Step 2, profile notes
 
