@@ -48,14 +48,14 @@ const TokenSignInForm: React.FC<TokenSignInFormProps> = ({ initialToken, onBack 
   return (
     <form
       data-test-id="account-token-form"
-      className="space-y-6"
+      className="flex flex-col gap-6"
       onSubmit={(event) => void handleSubmit(event)}
     >
       {/* Password managers fill the token as the password of this username. */}
       <input type="text" name="username" autoComplete="username" hidden />
-      <div className="space-y-2">
-        <h2 className="theme-heading text-lg font-bold">Open your catalog</h2>
-        <p className="theme-muted-text text-sm">
+      <div>
+        <h2 className="font-heading text-2xl font-medium">Open your catalog</h2>
+        <p className="mt-2 text-muted-foreground">
           Enter the token that you saved when you created it.
         </p>
       </div>
@@ -69,10 +69,10 @@ const TokenSignInForm: React.FC<TokenSignInFormProps> = ({ initialToken, onBack 
         disabled={isChecking}
         testIdPrefix="account-token"
       />
-      <div className="flex gap-2">
+      <div className="flex gap-3">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           onClick={onBack}
           disabled={isChecking}
           data-test-id="account-token-back-button"
@@ -81,11 +81,12 @@ const TokenSignInForm: React.FC<TokenSignInFormProps> = ({ initialToken, onBack 
         </Button>
         <Button
           type="submit"
+          variant="heather"
           className="flex-1"
           disabled={isChecking}
           data-test-id="account-token-submit-button"
         >
-          {isChecking ? 'Checking...' : 'Open catalog'}
+          {isChecking ? 'Checking…' : 'Open catalog'}
         </Button>
       </div>
     </form>

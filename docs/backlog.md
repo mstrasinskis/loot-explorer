@@ -100,7 +100,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ## Restyle to Heath
 
-The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code, and so are tasks 5 to 10, the home, the end of a trial, the item, the capture review, decluttering and Settings. Task 4 draws what the canvas lacks, and no screen waits for it. The screen left is task 11, the start screen. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
+The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code, and so are tasks 5 to 11, the home, the end of a trial, the item, the capture review, decluttering, Settings and the start screen. Task 4 draws what the canvas lacks, and no screen waits for it. Task 12 brings back the light theme, now that every screen is done, and task 13 clears what is left.
 
 What holds for every task:
 
@@ -120,14 +120,9 @@ What holds for every task:
   - an active trial with its actions, *Needed it* and *Finish*, and the end of a trial on the desktop and with its *Extend…*
   - Settings while it loads, after a failure, with no notes and with no AI requests
   - the confirmations of a deletion
-- **With the screens' tasks:** a screen's task builds the states that no board draws from the guide's components alone, as the home, the end of a trial, the item's editors, the capture's states, decluttering's and Settings' did, and the boards then draw what the app shows.
+- **With the screens' tasks:** a screen's task builds the states that no board draws from the guide's components alone, as the home, the end of a trial, the item's editors, the capture's states, decluttering's, Settings' and the start screen's did, and the boards then draw what the app shows.
 - **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
 - **Done when:** the canvas has a board for each of these screens and states.
-
-### Heath 11: the start screen
-
-- **What:** the start screen of `frontend/src/features/account/`, from the guide's components: creating a catalog, opening one with its token, the sign-up password when the server asks for it, and the new token, shown once.
-- **Where to start:** `tests/account-start.spec.ts`.
 
 ### Heath 12: the light theme and the choice
 
