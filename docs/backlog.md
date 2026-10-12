@@ -100,24 +100,32 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ## Restyle to Heath
 
-The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 4 come first, one after another. Task 5 draws what a screen's task needs, before that task starts. The screens, tasks 6 to 12, may then go in any order. Task 13 brings back the light theme once every screen is done, and task 14 clears what is left. The app's name is a decision of its own, which blocks none of them.
+The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. The [rename to Minifull](#rename-to-minifull) comes first, in commits of its own. Tasks 1 to 3 follow, one after another. Task 4 draws what a screen's task needs, before that task starts. The screens, tasks 5 to 11, may then go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
 
 What holds for every task:
 
-- **A restyle changes the look, never the behaviour.** Every control, state and `data-test-id` of the app stays, also where the canvas leaves it out, and a control that moves keeps its ID. What the renders show beyond the app's data is a feature in [Features](#features), never part of a task.
-- **The dark theme stays fixed until task 13.** A task checks its screens against the dark renders, and against the light ones with the `dark` class removed in the browser's tools.
+- **A restyle changes the look, never the behaviour,** but for the one change that the author decided, in [Heath 9](#heath-9-decluttering). Every control, state and `data-test-id` of the app stays, also where the canvas leaves it out, and a control that moves keeps its ID. What the renders show beyond the app's data is a feature in [Features](#features), never part of a task.
+- **The dark theme stays fixed until task 12.** A task checks its screens against the dark renders, and against the light ones with the `dark` class removed in the browser's tools.
 - **Done when:** the screens match their renders as far as the guide's rules allow; the guide's [checks](style-guide.md#checks) print nothing for the files the task touched; `npm run lint`, `npx tsc -b` and `npm run build` pass in `frontend/`; and the specs that cover the screens pass. A spec that a moved control breaks is updated in the same task, with its coverage kept.
-- **Then** `frontend/AGENTS.md` loses any statement that the task made wrong, such as where a control sits, and the task's entry goes.
+- **Then** the documents lose any statement that the task made wrong, such as where a control sits: `frontend/AGENTS.md`, the main scenario of the [README](../README.md) and [demo.md](demo.md). The task's entry goes.
 
-### Heath 1: how the shadcn primitives change
+### Rename to Minifull
 
-- **Decide:** the primitives in `frontend/src/components/ui/`, generated in shadcn's radix-luma style, carry the old look: `rounded-4xl` buttons, cards and dialogs, `text-sm`, shadcn's focus ring. `frontend/AGENTS.md` says never to edit them and to wrap them instead.
-- **Options:**
-  - **Restyle them in place,** as shadcn intends when it copies the components into the repository: their classes change to the guide's, and the rule becomes that a primitive is restyled when it is added, and never added again over a restyled file. Recommended: the classes live in one place, and a primitive's inner parts, such as a select's items or a dialog's overlay, are within reach.
-  - **Wrap them:** `ui/` stays as generated, and wrappers in `frontend/src/components/app/` pass the guide's classes through `className`, which tailwind-merge lets win. The inner parts that a primitive does not expose keep the old look, and the guide's checks skip `ui/`.
-- **Where to start:** the author's choice, written into the UI rules of `frontend/AGENTS.md` before task 3.
+- **What:** the app's name is Minifull, with the tagline *Rethink your stuff.*, and the name changes wherever a person reads it:
+  - the interface: the header, the start screen, the messages that name the server, the capture's hint, the label that a password manager saves with a new token, the `<title>` of `index.html`, and the manifest's `name` and `short_name`
+  - the API's title in `openapi.json`, and `APP_TITLE` in `backend/app/llm/openrouter.py`, the app's name on OpenRouter
+  - the assistant's system prompt, which names the app
+  - the documents, the `AGENTS.md` files and the READMEs
+  - the names that hold no data: the packages `loot-explorer-app` and `loot-explorer-backend`, which become `minifull-app` and `minifull-backend`, and the image's tag and user
+- **What stays,** by the author's choice: the names that tokens, data or a deployment depend on.
+  - The tokens' prefix `loot_`, and with it the token's checks in the backend and the frontend and the secret scan.
+  - The cloud: the Render services `loot-explorer` and `loot-explorer-api` with their addresses, so `render.yaml` and the policy's `connect-src` too, and the bucket `loot`.
+  - The local database's role, database and Compose project, so that no database is created again; the client header `X-Requested-With: loot-explorer`, which the site and the API would have to change at once; the LangSmith project; and the repository's name.
+  - Changing one of them is a task of its own, with its migration or its deployment.
+- **Where to start:** `git grep -n -i loot`, and of its lines, those that name the app for a reader. The wordmark is *minifull*, in lower case, and the name in a sentence is *Minifull*. The tagline belongs to the logo, never to a sentence.
+- **Done when:** `git grep -i 'loot explorer'` prints nothing, and `git grep -i loot` finds only the names that stay; the backend's tests and Ruff pass, and so do `npm run lint`, `npx tsc -b`, `npm run build` and the specs. The assistant's prompt changes only in the name, and whether its paid checks run again is the author's call.
 
-### Heath 2: tokens, fonts and icons
+### Heath 1: tokens, fonts and icons
 
 - **What:**
   - The guide's tokens in `frontend/src/index.css`: the `:root` and `.dark` blocks, the new mappings in `@theme inline`, the utilities `bg-heather` and `bg-heather-soft`, and the base focus rule. shadcn's `--radius` with its steps, the sidebar and chart tokens, which nothing uses, the slate values of `:root.dark` and the body's own colours go.
@@ -128,78 +136,82 @@ What holds for every task:
 - **Where to start:** the guide's [token block](style-guide.md#tokens), which is the code, and its [icons](style-guide.md#icons).
 - **Done when**, beyond the common rules: the app looks as before but for the greys, the headings' font and the icons, still in the dark theme.
 
-### Heath 3: primitives and fields
+### Heath 2: primitives and fields
 
-- **What:** the primitives, in place or wrapped as task 1 decided, and the fields of `frontend/src/components/fields/` follow the guide's [components](style-guide.md#components): the button's sizes and roles, the heather one among them, the input, the textarea, the select, the checkbox, the slider, the badge as the chips, the card, the dialog, the alert as a failure in text, and the tooltip; `SegmentedControl`, `OptionSlider`, `TextField`, `TextListField`, `SelectField`, `CheckboxField` and `FieldShell`. `npx shadcn add switch dropdown-menu sheet` brings the three primitives that the design needs, which import from the `radix-ui` package that the app already has. `radio-group`, which nothing renders, is deleted, as `frontend/AGENTS.md` asks of an unused primitive.
+- **What:** the primitives of `frontend/src/components/ui/`, restyled in place, and the fields of `frontend/src/components/fields/` follow the guide's [components](style-guide.md#components): the button's sizes and roles, the heather one among them, the input, the textarea, the select, the checkbox, the slider, the badge as the chips, the card, the dialog, the alert as a failure in text, and the tooltip; `SegmentedControl`, `OptionSlider`, `TextField`, `TextListField`, `SelectField`, `CheckboxField` and `FieldShell`. A primitive's classes and variants change to the guide's, and its structure and behaviour stay as shadcn generated them. `npx shadcn add switch dropdown-menu sheet` brings the three primitives that the design needs, which import from the `radix-ui` package that the app already has, and this task restyles them too. `radio-group`, which nothing renders, is deleted, as `frontend/AGENTS.md` asks of an unused primitive.
 - **Where to start:** the Settings and capture renders, which show most of them.
 - **Done when**, beyond the common rules: every screen still works, and all four specs pass.
 
-### Heath 4: the shell
+### Heath 3: the shell
 
 - **What:**
-  - `AppHeader`: the logo's mark and the app's name on the left, followed on the desktop by the page's name after a slash, and the ⋮ menu on the right, a `dropdown-menu` with *Declutter* and *Settings* and the current page's item marked. The IDs `decluttering-link` and `settings-link` move to the menu's items. On the phone, an inner page shows a back button and its title instead.
+  - `AppHeader`: the logo's mark and the wordmark *minifull* on the left, followed on the desktop by the page's name after a slash, and the ⋮ menu on the right, a `dropdown-menu` with *Declutter* and *Settings* and the current page's item marked. The IDs `decluttering-link` and `settings-link` move to the menu's items. On the phone, an inner page shows a back button and its title instead.
   - The logo's mark as a component, in CSS as the canvas draws it, and `public/favicon.svg`, Vite's bolt, replaced by an SVG of the mark, which the manifest uses too.
   - `PageBlock` and `ContentSection`: the page's gutters and columns, and a section's heading in Small, without its small caps.
   - `AppDialog`, `LoadError` and `BackLinkButton` as the guide's dialog, failure and icon button.
 - **Where to start:** the menu renders and [logo.png](style-guide/logo.png); the canvas's board R1 holds the mark's CSS.
 
-### Heath 5: draw what the canvas lacks
+### Heath 4: draw what the canvas lacks
 
 - **What:** the canvas draws the main screens, and these screens and states of the app are not drawn yet, in either theme:
   - the start screen, with the sign-up password and the new catalog's token shown once
   - the item's editor and the photo's editor
   - the capture while it analyses, after a failure and when it found nothing
-  - the decluttering page before the first analysis, while a run is pending and after a failure, the list of sessions, and a closed session
+  - the decluttering page before the first analysis, while a run is pending and after a failure, the list of sessions, a group while its session starts, and a closed session
   - the chat before the first question, a clarifying question, the sources, the offer to share the location with its notice, and the offer *Find excess among these N items*
   - an active trial with its actions, *Needed it*, *Extend* and *Finish*
   - the confirmations of a deletion
 - **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
 - **Done when:** each screen's task has its boards before it starts.
 
-### Heath 6: home
+### Heath 5: home
 
 - **What:** `/` as the home renders:
   - the chat, `AssistantChat` and `AssistantMessage`: the person's bubble, the answer as text, the cited items as photos, the footer line with the credit, the tool calls and the price, and the thinking line
   - the composer at the foot, with the camera: the floating **+** of `CaptureButton` moves into it and keeps `home-add-item-button`; on the desktop, the camera is the pill *Add from a photo*
-  - the trials above the chat, `TrialCards` and `TrialCard`, as rows: an active trial with its actions as task 5 draws them, and a trial whose last day has come as *N days without it, done*, with *How did it go*, which opens its end (task 7). That row is the mark that [Notifications when a trial ends](#notifications-when-a-trial-ends) says costs nothing.
+  - the trials above the chat, `TrialCards` and `TrialCard`, as rows: an active trial with its actions as task 4 draws them, and a trial whose last day has come as *N days without it, done*, with *How did it go*, which opens its end (task 6). That row is the mark that [Notifications when a trial ends](#notifications-when-a-trial-ends) says costs nothing.
 - **Where to start:** the home renders; `frontend/src/features/assistant/`, `TrialCards.tsx` and `TrialCard.tsx` in `frontend/src/features/decluttering/`, and `frontend/src/features/capture/CaptureButton.tsx`; `tests/assistant-chat.spec.ts`.
 - **Not here:** the figure of what was let go, the weather line and the dropped photos, which are features.
 
-### Heath 7: the end of a trial
+### Heath 6: the end of a trial
 
 - **What:** a trial whose last day has come opens a screen of its own, as the trial's renders show: the item, the days without it, and the decision, *Let it go* for `part` and *Bring it back* for `keep`, through `POST /api/decluttering/trials/{trial_id}/end`, and *Extend* as today. The line under the title says only what the app knows; the render's *You didn't miss it* needs the [check-ins](#check-ins-during-a-trial).
 - **Where to start:** the *Finish* mode of `frontend/src/features/decluttering/TrialCard.tsx`, which does the same inline today; a route of its own or a sheet over the home page.
 
-### Heath 8: the item
+### Heath 7: the item
 
-- **What:** `ItemDialog` and `ItemDetail` as the item renders: a bottom sheet on the phone and a panel beside the chat on the desktop, with the paging, the photo, the name and its line of category, colours and the container it is stored in, the cost per use as the Figure, the item's other figures in a grid, the notes, and *Edit* and *Delete* at the foot. The frequency reads *Worn* for clothing and footwear and *Used* for the rest. `ItemEditDialog` and `PhotoEditDialog` as task 5 draws them.
+- **What:** `ItemDialog` and `ItemDetail` as the item renders: a bottom sheet on the phone and a panel beside the chat on the desktop, with the paging, the photo, the name and its line of category, colours and the container it is stored in, the cost per use as the Figure, the item's other figures in a grid, the notes, and *Edit* and *Delete* at the foot. The frequency reads *Worn* for clothing and footwear and *Used* for the rest. `ItemEditDialog` and `PhotoEditDialog` as task 4 draws them.
 - **Where to start:** `frontend/src/features/inventory/`; `tests/item-dialog.spec.ts`.
 - **Not here:** the chart of the cost per use with *Spent so far* and *Uses so far*, and *Ask about it*, which are features. Until *Ask about it* exists, the foot holds no heather button.
 
-### Heath 9: the capture review
+### Heath 8: the capture review
 
-- **What:** `CapturePreview` and `frontend/src/features/capture/preview/` as the capture renders: the photo with its markers; *Needs a look* for a thing that may be stored already, whose *Same one, skip it* and *Keep both* set its keep; a row per thing with its keep switch and its editor; and *Keep N things* as the heather action, with *Cancel*. On the desktop, the photo and the list side by side. The analysing, failed and empty states as task 5 draws them.
+- **What:** `CapturePreview` and `frontend/src/features/capture/preview/` as the capture renders: the photo with its markers; *Needs a look* for a thing that may be stored already, whose *Same one, skip it* and *Keep both* set its keep; a row per thing with its keep switch and its editor; and *Keep N things* as the heather action, with *Cancel*. On the desktop, the photo and the list side by side. The analysing, failed and empty states as task 4 draws them.
 - **Where to start:** `tests/capture-recognition.spec.ts`.
 - **Not here:** the price and the use on the rows, and a missed thing from a point on the photo, which are features.
 
-### Heath 10: decluttering
+### Heath 9: decluttering
 
-- **What:** `/decluttering` and `/decluttering/sessions/:id` as the decluttering renders: on the desktop, the groups and the trials in a column on the left, the group in the middle and its session on the right; on the phone, a group's page with its session below it. A group shows its title, its why, its purposes as chips, and its items with their use and cost per use. The session shows its turns, a candidate as a card with what is lost and what is gained, the trial's length as a segmented control with *Live without it* as the heather action, which sends the message that *Try 14, 30 or 90 days* sends today, and the composer. The analysis's line, its run button and the list of sessions as task 5 draws them.
-- **Decide** with the author: whether opening a group starts its session, as the render implies, or the *Discuss* button stays. A session's start is a billed model call.
-- **Where to start:** `frontend/src/features/decluttering/`; no spec covers it.
+- **What:** `/decluttering` and `/decluttering/sessions/:id` as the decluttering renders: on the desktop, the groups and the trials in a column on the left, the group in the middle and its session on the right; on the phone, a group's page with its session below it. A group shows its title, its why, its purposes as chips, and its items with their use and cost per use. The session shows its turns, a candidate as a card with what is lost and what is gained, the trial's length as a segmented control with *Live without it* as the heather action, which sends the message that *Try 14, 30 or 90 days* sends today, and the composer. The analysis's line, its run button and the list of sessions as task 4 draws them.
+- **The one change of behaviour,** which the author decided: opening a group starts its session, as the renders show, and the *Discuss* button goes.
+  - A start is a billed model call of up to two minutes, so only the person's opening of a group makes one: the page never starts a session as it loads, and the desktop selects no group of its own accord.
+  - A group with an open session opens that session instead of starting another. A session keeps a copy of its group, so the match is by the group's title and items. A group whose sessions are all closed starts a new one, and the closed ones stay in the list of sessions.
+  - The control that opens a group keeps `decluttering-group-discuss-button`, and its starting and failed states keep `decluttering-group-starting` and `decluttering-group-error`.
+  - The documents that name the *Discuss* button say what starts a session instead: the README's main scenario, [architecture.md](architecture.md) with its diagram, [demo.md](demo.md) and the code map of `frontend/AGENTS.md`.
+- **Where to start:** `DeclutteringAnalysis.tsx` and `DeclutteringGroupCard.tsx` in `frontend/src/features/decluttering/`, with `useStartSession()` and `useSessions()` of `sessionsApi.ts`; no spec covers it.
 - **Not here:** the matrix and the quick answers, which are features.
 
-### Heath 11: Settings
+### Heath 10: Settings
 
-- **What:** `/settings` as the Settings renders: the title; the account with the token, which keeps its show, hide and copy, *Sign out* and *Delete catalog*; the notes about the person as a list with *Add a note*, which keeps its save button, though the render leaves it out; the currency; and the AI use as a statistics grid. The deletion's confirmation as task 5 draws it.
+- **What:** `/settings` as the Settings renders: the title; the account with the token, which keeps its show, hide and copy, *Sign out* and *Delete catalog*; the notes about the person as a list with *Add a note*, which keeps its save button, though the render leaves it out; the currency; and the AI use as a statistics grid. The deletion's confirmation as task 4 draws it.
 - **Where to start:** `frontend/src/features/settings/`; `tests/account-start.spec.ts`, and the usage test of `tests/capture-recognition.spec.ts`.
 
-### Heath 12: the start screen
+### Heath 11: the start screen
 
-- **What:** the start screen of `frontend/src/features/account/` as task 5 draws it: creating a catalog, opening one with its token, the sign-up password when the server asks for it, and the new token, shown once.
+- **What:** the start screen of `frontend/src/features/account/` as task 4 draws it: creating a catalog, opening one with its token, the sign-up password when the server asks for it, and the new token, shown once.
 - **Where to start:** `tests/account-start.spec.ts`.
 
-### Heath 13: the light theme and the choice
+### Heath 12: the light theme and the choice
 
 - **What:**
   - `theme: 'auto' | 'light' | 'dark'` in `useUserStore`, version 12, whose migration sets `auto`.
@@ -209,16 +221,10 @@ What holds for every task:
 - **Where to start:** `frontend/src/store.ts` and `frontend/index.html`, then a pass over every screen in light against its renders.
 - **Done when**, beyond the common rules: a reload in either theme shows no flash of the other, and a production build under the site's policy runs the script, which `frontend/AGENTS.md` says the dev server cannot show.
 
-### Heath 14: the cleanup
+### Heath 13: the cleanup
 
 - **What:** the `theme-*` classes leave `index.css`, the guide's checks print nothing over the whole of `frontend/src/`, the UI rules of `frontend/AGENTS.md` point at the guide in place of the old visual language, and this section goes.
 - **Where to start:** the guide's [checks](style-guide.md#checks).
-
-### The app's name
-
-- **Blocks:** nothing. The header shows the mark with *Loot Explorer*.
-- **Why it is open:** the canvas names the app Minifull, with the tagline *Rethink your stuff.*, and the renders show it. A rename reaches far beyond the header: the code, the token prefix `loot_`, the database's name, the cloud's services and the documents.
-- **To resolve:** the author decides. A rename goes in commits of its own, apart from the restyle, and the tagline comes with the name.
 
 ## Features
 

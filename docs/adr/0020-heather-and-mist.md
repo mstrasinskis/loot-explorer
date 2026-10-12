@@ -15,6 +15,7 @@
   - **Keep the current look** and tidy it: the dark theme alone, the palette classes beside the tokens, the sizes and radii as they are.
   - **Tailwind's own palettes:** Tailwind 4.2 has a grey named `mist`, bluer than the canvas's greys, which were measured for contrast in both themes; the heather gradient has no counterpart there.
   - **A design token pipeline,** such as Style Dictionary or Figma variables: more machinery than one app with one author needs.
+  - **Wrapping the shadcn primitives** in components of the app, with `src/components/ui/` kept as shadcn generates it: the parts that a primitive does not expose, such as a select's items or a dialog's overlay, would keep the old look.
 
 ## Decision
 
@@ -27,15 +28,16 @@
 - **Onest for the headings and the figures, self-hosted** from `@fontsource/onest`, under the SIL Open Font License 1.1, and the system's UI font for the rest. The font files are part of the build, so no font service joins the third parties, and the policy stays as it is.
 - **Lucide is the only icon set.**
 - **WCAG 2.1 AA is the bar,** the level of EN 301 549. The guide lists the measured contrasts of the tokens, and a new pair is measured before it is used.
+- **The shadcn primitives are restyled in place,** as shadcn intends when it copies them into `src/components/ui/`: their classes and variants change to the guide's, their structure and behaviour stay as generated, and `npx shadcn add` never runs again over a restyled file, because it would overwrite it.
 - **No brand book.** The guide holds what the app needs of the logo: the mark, its colours, its smallest size and the favicon.
 - **The restyle goes screen by screen,** in the order of the tasks in [backlog.md](../backlog.md#restyle-to-heath): the tokens, the primitives and the shell first, then each screen, in the dark theme, and the light theme with its choice once every screen is done.
 
 ## Consequences
 
 - **One npm dependency in, `@fontsource/onest`, and one out, `@heroicons/react`.** No new external service.
-- **Every component changes,** the shadcn primitives in `src/components/ui/` among them, which `frontend/AGENTS.md` says never to edit. The restyle's first task decides whether they are restyled in place or wrapped ([backlog.md](../backlog.md#heath-1-how-the-shadcn-primitives-change)).
-- **During the restyle, the screens not yet restyled keep their look,** on Heath's dark greys, which the `theme-*` classes take from the tokens from the second task on. The palette classes, the `theme-*` classes and the `dark:` variants go by the last task, and the guide's checks find what is left.
+- **Every component changes,** the shadcn primitives in `src/components/ui/` among them, which `frontend/AGENTS.md` no longer forbids editing: it allows the guide's classes there, and the guide's checks cover `ui/` too.
+- **During the restyle, the screens not yet restyled keep their look,** on Heath's dark greys, which the `theme-*` classes take from the tokens once the tokens task is done. The palette classes, the `theme-*` classes and the `dark:` variants go by the last task, and the guide's checks find what is left.
 - **The light theme comes back** once every screen is restyled, and each screen is checked in both themes.
 - **The renders are a snapshot.** A screen or a state that the canvas lacks, such as the start screen or the item's editor, is drawn on the canvas and rendered into `docs/style-guide/` before its task.
 - **The renders carry things the app does not have,** such as the figure of what was let go this year or the matrix of the decluttering. Each is a feature in the backlog, never part of a restyle.
-- **The name stays Loot Explorer** until the author decides on Minifull, the name on the canvas ([backlog.md](../backlog.md#the-apps-name)). The mark does not depend on the name.
+- **The app's name is Minifull,** the name on the canvas, with the tagline *Rethink your stuff.* The code and the documents take it in a rename of their own, before the restyle's tasks; the tokens' prefix, the cloud's services and the local database keep their names ([backlog.md](../backlog.md#rename-to-minifull)).

@@ -2,7 +2,7 @@
 
 Heather and Mist, Heath for short, is the app's style: quiet mist greys for every surface and text, so that the photos of the belongings carry the colour, and one heather gradient for the action that matters on a screen. It has a light and a dark theme from the same tokens, and every rule maps onto Tailwind's default scales, so the code uses Tailwind's own classes and a few semantic colours, and nothing arbitrary. [ADR-0020](adr/0020-heather-and-mist.md) records the decision, and the [restyle tasks](backlog.md#restyle-to-heath) move the app to it, screen by screen. Until a screen's task is done, it keeps its old look in the fixed dark theme.
 
-The renders in [style-guide/](style-guide/) are the boards of the author's design canvas, a private claude.ai artifact (<https://claude.ai/artifact/LLzgMbYSdbevLkzbyUTb3R>), in both themes; [Screens](#screens) shows them. Where a render differs from a rule here, in a font size, a radius or a grey between two steps, the rule wins. The renders show the name Minifull, which is not decided ([backlog](backlog.md#the-apps-name)), and a few things the app does not have yet, each with its entry in the backlog.
+The renders in [style-guide/](style-guide/) are the boards of the author's design canvas, a private claude.ai artifact (<https://claude.ai/artifact/LLzgMbYSdbevLkzbyUTb3R>), in both themes; [Screens](#screens) shows them. Where a render differs from a rule here, in a font size, a radius or a grey between two steps, the rule wins. The renders show the app's name, Minifull, which the code takes with its [rename](backlog.md#rename-to-minifull), and a few things the app does not have yet, each with its entry in the backlog.
 
 ## Principles
 
@@ -46,7 +46,7 @@ Every colour is a CSS variable with a value for each theme, and a Tailwind class
 
 `card-foreground`, `popover-foreground`, `secondary-foreground` and `accent-foreground` equal `foreground`. The gradients run at 120 degrees, from the first stop to the second.
 
-This is the block that the [tokens task](backlog.md#heath-2-tokens-fonts-and-icons) puts in `frontend/src/index.css`, beside shadcn's mappings, which stay:
+This is the block that the [tokens task](backlog.md#heath-1-tokens-fonts-and-icons) puts in `frontend/src/index.css`, beside shadcn's mappings, which stay:
 
 ```css
 :root {
@@ -174,7 +174,7 @@ The bar is WCAG 2.1 AA, the level that EN 301 549 sets for web content: 4.5:1 fo
 - **The choice belongs to the device,** not to the account: it is a setting in `useUserStore`, beside the currency rate.
 - **The `dark` class on `<html>` switches the tokens,** and `color-scheme` follows, so that the native controls and scrollbars match.
 - **A script file in the head applies the choice before the first paint,** so the page never flashes the other theme. It is a file of its own, because the Content Security Policy admits no inline script. The `theme-color` meta follows the background.
-- **Until the restyle's [light theme task](backlog.md#heath-13-the-light-theme-and-the-choice),** the app stays in the dark theme, and the menu has no Theme row.
+- **Until the restyle's [light theme task](backlog.md#heath-12-the-light-theme-and-the-choice),** the app stays in the dark theme, and the menu has no Theme row.
 
 ## Type
 
@@ -319,7 +319,7 @@ The ⋮ button in the header, `size-11`, `bg-accent` while the menu is open. The
 
 ### The logo
 
-The mark is a thin ring open at its top right, with round ends, and a dot inside, in `logo-mark`; the canvas draws it in CSS, with no image. The name beside it is in `logo-name`, Heading, `font-heading`. Up to 40 px the ring keeps a stroke of at least 1.5 px, so that the favicon still reads as a ring. [logo.png](style-guide/logo.png) shows it at its sizes. The favicon and the manifest's icon are an SVG of the mark.
+The mark is a thin ring open at its top right, with round ends, and a dot inside, in `logo-mark`; the canvas draws it in CSS, with no image. The name beside it is the wordmark *minifull*, in lower case, in `logo-name`, Heading, `font-heading`; in a sentence the name is *Minifull*. The tagline, *Rethink your stuff.*, belongs to the logo and never stands in a sentence. Up to 40 px the ring keeps a stroke of at least 1.5 px, so that the favicon still reads as a ring. [logo.png](style-guide/logo.png) shows it at its sizes. The favicon and the manifest's icon are an SVG of the mark.
 
 ### Figures and charts
 
@@ -353,7 +353,7 @@ The mark is a thin ring open at its top right, with round ends, and a dot inside
 
 ## Checks
 
-These searches, run in `frontend/`, list the classes that break a rule: the palette colours and `dark:`; the font sizes, weights and letter spacing; the radii; and the arbitrary values and Heroicons. Each must print nothing once the restyle is done; until then, each restyle task runs them on the files it touched. If the [first task](backlog.md#heath-1-how-the-shadcn-primitives-change) keeps `src/components/ui/` as shadcn generates it, add `':!src/components/ui'` after `'src/*.tsx'`. They use `git grep -P` for its word boundaries, which Apple's git and the usual Linux builds support.
+These searches, run in `frontend/`, list the classes that break a rule: the palette colours and `dark:`; the font sizes, weights and letter spacing; the radii; and the arbitrary values and Heroicons. Each must print nothing once the restyle is done; until then, each restyle task runs them on the files it touched. They cover `src/components/ui/` too, whose primitives are restyled in place. They use `git grep -P` for its word boundaries, which Apple's git and the usual Linux builds support.
 
 ```bash
 git grep -nP '\b(bg|text|border|ring|outline|fill|stroke|from|via|to|divide|placeholder|decoration|shadow|accent|caret)-(slate|gray|zinc|neutral|stone|mist|mauve|olive|taupe|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|black|white)\b|\bdark:|\[#[0-9a-fA-F]{3,8}\]|\[(rgb|rgba|hsl|oklch)\(' -- 'src/*.tsx'
@@ -441,4 +441,4 @@ The account with the token, the notes about the person, the currency and the AI 
 
 <img src="style-guide/logo.png" width="620" alt="The logo: the mark, the name and the tagline, at their sizes and in their colours">
 
-The board of the mark as the canvas drew it, with the name Minifull and its tagline, which wait for the [decision on the name](backlog.md#the-apps-name). It lists 500 to 600 for the interface's accents; the guide keeps 500.
+The board of the mark as the canvas drew it, with the wordmark *minifull* and its tagline, *Rethink your stuff.* It lists 500 to 600 for the interface's accents; the guide keeps 500.
