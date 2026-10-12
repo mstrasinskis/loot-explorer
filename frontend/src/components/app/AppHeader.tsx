@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useId } from 'react';
 import { Link, useMatch } from 'react-router-dom';
 import {
   BrushCleaning,
@@ -9,10 +10,12 @@ import {
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { routes } from '../../routes';
+import { type Theme, useUserStore } from '../../store';
 import { Button } from '../ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -54,6 +57,49 @@ const MenuLink: React.FC<MenuLinkProps> = ({ to, icon: Icon, testId, children })
         {current && <Check aria-hidden="true" className="ml-auto" />}
       </Link>
     </DropdownMenuItem>
+  );
+};
+
+const THEMES: readonly { value: Theme; label: string }[] = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
+/**
+ * The device's theme as a segmented control. Its segments are menu items with the radio role, which
+ * is what Radix's radio items are, less their check mark, so the arrow keys reach them like the
+ * menu's other items. A choice keeps the menu open, so that the person sees the theme change.
+ */
+const ThemeRow: React.FC = () => {
+  const theme = useUserStore((state) => state.theme);
+  const setTheme = useUserStore((state) => state.setTheme);
+  const labelId = useId();
+
+  return (
+    <div className="flex h-11 items-center justify-between gap-3 pl-3">
+      <span id={labelId}>Theme</span>
+      <DropdownMenuGroup aria-labelledby={labelId} className="flex rounded-full bg-background p-1">
+        {THEMES.map((option) => (
+          <DropdownMenuItem
+            key={option.value}
+            role="menuitemradio"
+            aria-checked={option.value === theme}
+            onSelect={(event) => {
+              event.preventDefault();
+              setTheme(option.value);
+            }}
+            data-test-id={`theme-mode-${option.value}`}
+            // The menu's items show their focus as a fill, which the checked segment has already,
+            // so the focus outline that they hide comes back for the keyboard. Radix also focuses
+            // the item under the pointer, which Chrome counts as visible, hence `not-hover`.
+            className="h-9 rounded-full px-3 text-sm font-medium transition-colors duration-150 focus-visible:not-hover:outline-solid aria-checked:bg-primary aria-checked:text-primary-foreground"
+          >
+            {option.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuGroup>
+    </div>
   );
 };
 
@@ -112,6 +158,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, back, phoneTitle }) => {
             Declutter
           </MenuLink>
           <DropdownMenuSeparator />
+          <ThemeRow />
           <MenuLink to={routes.settings} icon={SlidersVertical} testId="settings-link">
             Settings
           </MenuLink>

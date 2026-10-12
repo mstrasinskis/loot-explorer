@@ -100,12 +100,11 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ## Restyle to Heath
 
-The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code, and so are tasks 5 to 11, the home, the end of a trial, the item, the capture review, decluttering, Settings and the start screen. Task 4 draws what the canvas lacks, and no screen waits for it. Task 12 brings back the light theme, now that every screen is done, and task 13 clears what is left.
+The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code, and so are tasks 5 to 12, the home, the end of a trial, the item, the capture review, decluttering, Settings, the start screen, and the light theme with its choice. Task 4 draws what the canvas lacks, and no screen waits for it. Task 13 clears what is left.
 
 What holds for every task:
 
 - **A restyle changes the look, never the behaviour.** Every control, state and `data-test-id` of the app stays, also where the canvas leaves it out, and a control that moves keeps its ID. What the renders show beyond the app's data is a feature in [Features](#features), never part of a task.
-- **The dark theme stays fixed until task 12.** A task checks its screens against the dark renders, and against the light ones with the `dark` class removed in the browser's tools.
 - **Done when:** the screens match their renders as far as the guide's rules allow; the guide's [checks](style-guide.md#checks) print nothing for the files the task touched; `npm run lint`, `npx tsc -b` and `npm run build` pass in `frontend/`; and the specs that cover the screens pass. A spec that a moved control breaks is updated in the same task, with its coverage kept.
 - **Then** the documents lose any statement that the task made wrong, such as where a control sits: `frontend/AGENTS.md`, the main scenario of the [README](../README.md) and [demo.md](demo.md). The task's entry goes.
 
@@ -123,16 +122,6 @@ What holds for every task:
 - **With the screens' tasks:** a screen's task builds the states that no board draws from the guide's components alone, as the home, the end of a trial, the item's editors, the capture's states, decluttering's, Settings' and the start screen's did, and the boards then draw what the app shows.
 - **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
 - **Done when:** the canvas has a board for each of these screens and states.
-
-### Heath 12: the light theme and the choice
-
-- **What:**
-  - `theme: 'auto' | 'light' | 'dark'` in `useUserStore`, version 12, whose migration sets `auto`.
-  - `public/theme.js`, loaded by a plain `<script src="/theme.js">` in the head of `index.html`: it reads the choice from `user-storage` in `localStorage` and sets the `dark` class and `color-scheme` on `<html>` before the first paint, following `prefers-color-scheme` for Auto. A test guards that the key and the field match between `store.ts` and the script. The app updates both when the choice or the system's scheme changes, and `index.html` loses its fixed `class="dark"`.
-  - The `theme-color` meta, one per scheme with `media="(prefers-color-scheme: …)"`; the manifest's colours take the light background.
-  - The Theme row of the ⋮ menu: Auto, Light and Dark.
-- **Where to start:** `frontend/src/store.ts` and `frontend/index.html`, then a pass over every screen in light against its renders.
-- **Done when**, beyond the common rules: a reload in either theme shows no flash of the other, and a production build under the site's policy runs the script, which `frontend/AGENTS.md` says the dev server cannot show.
 
 ### Heath 13: the cleanup
 

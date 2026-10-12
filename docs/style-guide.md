@@ -1,6 +1,6 @@
 # Heather and Mist
 
-Heather and Mist, Heath for short, is the app's style: quiet mist greys for every surface and text, so that the photos of the belongings carry the colour, and one heather gradient for the action that matters on a screen. It has a light and a dark theme from the same tokens, and every rule maps onto Tailwind's default scales, so the code uses Tailwind's own classes and a few semantic colours, and nothing arbitrary. [ADR-0020](adr/0020-heather-and-mist.md) records the decision, and the [restyle tasks](backlog.md#restyle-to-heath) move the app to it, screen by screen. Until a screen's task is done, it keeps its old look in the fixed dark theme.
+Heather and Mist, Heath for short, is the app's style: quiet mist greys for every surface and text, so that the photos of the belongings carry the colour, and one heather gradient for the action that matters on a screen. It has a light and a dark theme from the same tokens, and every rule maps onto Tailwind's default scales, so the code uses Tailwind's own classes and a few semantic colours, and nothing arbitrary. [ADR-0020](adr/0020-heather-and-mist.md) records the decision, and the [restyle tasks](backlog.md#restyle-to-heath) move the app to it, screen by screen.
 
 The renders in [style-guide/](style-guide/) are the boards of the author's design canvas, a private claude.ai artifact (<https://claude.ai/artifact/LLzgMbYSdbevLkzbyUTb3R>), in both themes; [Screens](#screens) shows them. Where a render differs from a rule here, in a font size, a radius or a grey between two steps, the rule wins. The renders show a few things the app does not have yet, each with its entry in the backlog.
 
@@ -184,8 +184,8 @@ The bar is WCAG 2.1 AA, the level that EN 301 549 sets for web content: 4.5:1 fo
 - **Light, dark and Auto, which is the default.** Auto follows the system's `prefers-color-scheme`. The ⋮ menu offers the three as a segmented control.
 - **The choice belongs to the device,** not to the account: it is a setting in `useUserStore`, beside the currency rate.
 - **The `dark` class on `<html>` switches the tokens,** and `color-scheme` follows, so that the native controls and scrollbars match.
-- **A script file in the head applies the choice before the first paint,** so the page never flashes the other theme. It is a file of its own, because the Content Security Policy admits no inline script. It reads the choice from the store's persisted JSON in `localStorage`, under the key `user-storage`, and a test guards that the key and the field match between `store.ts` and the script. The `theme-color` meta follows the background.
-- **Until the restyle's [light theme task](backlog.md#heath-12-the-light-theme-and-the-choice),** the app stays in the dark theme, and the menu has no Theme row.
+- **A script file in the head applies the choice before the first paint,** so the page never flashes the other theme. It is a file of its own, because the Content Security Policy admits no inline script. It reads the choice from the store's persisted JSON in `localStorage`, under the key `user-storage`, and a test guards that the key and the field match between `store.ts` and the script.
+- **The `theme-color` meta follows the background:** there is one per scheme, and the script leaves only the theme's own in force, so that the browser's frame matches a choice that differs from the system's.
 
 ## Type
 
@@ -322,7 +322,7 @@ On the phone, a screen with a main action and a way out, such as the capture rev
 
 ### The menu
 
-The ⋮ button in the header, `size-11`, `bg-accent` while the menu is open. The menu is `w-72 rounded-2xl border border-border bg-popover p-2 shadow-xl`. Its items are `h-11 rounded-lg px-3` in Body, with a `size-5` icon; a hovered or focused item is `bg-accent`, and the current page's item is `bg-accent` with a `Check`. The Theme row holds the segmented control, with its track in `bg-background`.
+The ⋮ button in the header, `size-11`, `bg-accent` while the menu is open. The menu is `w-72 rounded-2xl border border-border bg-popover p-2 shadow-xl`. Its items are `h-11 rounded-lg px-3` in Body, with a `size-5` icon; a hovered or focused item is `bg-accent`, and the current page's item is `bg-accent` with a `Check`. The Theme row holds the segmented control, with its track in `bg-background`: its segments are the menu's radio items, in Small, which the arrow keys reach like the other items, and a choice keeps the menu open, so that the theme changes in sight.
 
 ### Sheets, panels and dialogs
 
