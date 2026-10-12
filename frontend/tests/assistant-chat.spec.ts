@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { makeToken, storeAccountToken } from './utils/account-utils';
 import { makeApiItem } from './utils/item-utils';
+import { mockNoTrials } from './utils/trial-utils';
 
 type AssistantRequest = components['schemas']['AssistantRequest'];
 type AssistantResponse = components['schemas']['AssistantResponse'];
@@ -78,6 +79,7 @@ test.beforeEach(async ({ page }) => {
   // The chat reads the catalog for the thumbnails of the cited items.
   const catalog: ItemListResponse = { items: [BOOTS] };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
+  await mockNoTrials(page);
 });
 
 test('shows the answer with its items, sources and tool calls, and sends the whole conversation', async ({

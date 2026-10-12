@@ -4,6 +4,7 @@ import type { components } from '../src/api/schema.gen';
 import { makeToken, storeAccountToken } from './utils/account-utils';
 import { makeApiItem } from './utils/item-utils';
 import { uploadPhoto } from './utils/photo-utils';
+import { mockNoTrials } from './utils/trial-utils';
 
 type AccountResponse = components['schemas']['AccountResponse'];
 type DetectedItem = components['schemas']['DetectedItem'];
@@ -12,6 +13,7 @@ type DuplicatesResponse = components['schemas']['DuplicatesResponse'];
 type ErrorCode = components['schemas']['ErrorDetail']['code'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
+type Profile = components['schemas']['Profile'];
 type RecognizeResponse = components['schemas']['RecognizeResponse'];
 type UsageResponse = components['schemas']['UsageResponse'];
 
@@ -64,6 +66,8 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
   // The glob above does not match this path. No stored item looks like a recognized one.
   await mockDuplicateCheck(page, () => []);
+  // Saving or cancelling the review returns to the home page.
+  await mockNoTrials(page);
 });
 
 const analyzeDemoPhoto = async (page: Page): Promise<void> => {
@@ -149,8 +153,10 @@ test('shows the usage that the server recorded', async ({ page }) => {
     firstRequestAt: new Date(2026, 8, 1, 12).getTime(),
     lastRequestAt: new Date(2026, 8, 24, 12).getTime(),
   };
+  const profile: Profile = { notes: [] };
   await page.route('**/api/accounts/me', (route) => route.fulfill({ json: account }));
   await page.route('**/api/usage', (route) => route.fulfill({ json: usage }));
+  await page.route('**/api/profile', (route) => route.fulfill({ json: profile }));
   const sentRequest = page.waitForRequest('**/api/usage');
 
   await page.goto('/settings');
