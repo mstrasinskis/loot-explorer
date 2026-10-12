@@ -63,20 +63,19 @@ export const TextListField = <TRow extends TextRow>({
             onClick={() => onChange(value.filter((current) => current.key !== row.key))}
             data-test-id={`${testIdPrefix}-remove-button-${index + 1}`}
           >
-            <X className="size-4" aria-hidden="true" />
+            <X className="size-5" aria-hidden="true" />
           </Button>
         </div>
       ))}
       <Button
         type="button"
-        variant="outline"
-        size="sm"
+        variant="ghost"
         className="self-start"
         disabled={disabled || value.length >= max}
         onClick={() => onChange([...value, newRow()])}
         data-test-id={`${testIdPrefix}-add-button`}
       >
-        <Plus className="size-3.5" aria-hidden="true" />
+        <Plus className="size-5" aria-hidden="true" />
         Add {rowName}
       </Button>
     </div>

@@ -57,7 +57,7 @@ const DeclutteringGroupCard: React.FC<DeclutteringGroupCardProps> = ({
             {group.purposes.map((purpose) => (
               <li key={purpose.text}>
                 <Badge
-                  variant={purpose.inferred ? 'outline' : 'secondary'}
+                  variant={purpose.inferred ? 'outline' : 'default'}
                   data-test-id="decluttering-purpose"
                   // An inferred purpose is the model's guess, which the person may deny.
                   title={purpose.inferred ? 'Inferred by the analysis' : 'From the notes'}

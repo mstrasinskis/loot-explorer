@@ -23,12 +23,12 @@ export const FieldShell: React.FC<FieldShellProps> = ({
       {label && <Label htmlFor={fieldId}>{label}</Label>}
       {children({ id: fieldId, descriptionId, errorId })}
       {description && (
-        <p id={descriptionId} className="text-xs text-slate-500 dark:text-slate-400">
+        <p id={descriptionId} className="text-sm text-muted-foreground">
           {description}
         </p>
       )}
       {invalid && errorMessage && (
-        <p id={errorId} className="text-xs font-semibold text-red-600 dark:text-red-300">
+        <p id={errorId} className="text-sm text-destructive">
           {errorMessage}
         </p>
       )}

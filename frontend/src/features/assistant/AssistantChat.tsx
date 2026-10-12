@@ -232,6 +232,7 @@ const AssistantChat: React.FC = () => {
       <form onSubmit={handleSubmit} className="flex items-end gap-2">
         <Textarea
           data-test-id="assistant-input"
+          className="field-sizing-content"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={handleKeyDown}

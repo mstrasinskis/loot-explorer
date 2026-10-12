@@ -56,7 +56,7 @@ type ItemCategoryChipProps = {
 const ItemCategoryChip: React.FC<ItemCategoryChipProps> = ({ category, size, testId }) => {
   const Icon = CATEGORY_ICONS[category];
   return (
-    <ItemChip variant="secondary" size={size} icon={<Icon />} testId={testId}>
+    <ItemChip variant="default" size={size} icon={<Icon />} testId={testId}>
       {ITEM_CATEGORY_LABELS[category]}
     </ItemChip>
   );

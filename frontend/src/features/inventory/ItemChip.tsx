@@ -4,12 +4,12 @@ import { Badge } from '../../components/ui/badge';
 /** The chip's size: the capture card's, the item dialog's, and its title's. */
 export type ChipSize = 'default' | 'lg' | 'xl';
 
-type ChipVariant = 'secondary' | 'outline';
+type ChipVariant = 'default' | 'outline';
 
-// The secondary chip, the category, is lighter than the outline chips of the colors, so each
+// The default chip, the category, is lighter than the outline chips of the colors, so each
 // variant has its own sizes.
 const CHIP_CLASS: Record<ChipVariant, Record<ChipSize, string>> = {
-  secondary: {
+  default: {
     default: 'gap-1',
     lg: 'h-auto gap-1.5 px-3 py-1 text-xs',
     xl: 'h-auto gap-1.5 px-3.5 py-1.5 text-sm',

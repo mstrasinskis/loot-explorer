@@ -147,6 +147,7 @@ const DeclutteringSession: React.FC<DeclutteringSessionProps> = ({ sessionId }) 
           <form onSubmit={handleSubmit} className="flex items-end gap-2">
             <Textarea
               data-test-id="decluttering-session-input"
+              className="field-sizing-content"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={handleKeyDown}

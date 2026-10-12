@@ -100,7 +100,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ## Restyle to Heath
 
-The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 2 and 3 come first, one after another, after the tokens, fonts and icons of task 1, which are in the code. Task 4 draws what a screen's task needs, before that task starts. The screens, tasks 5 to 11, may then go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
+The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Task 3 comes first, after the tokens, fonts and icons of task 1 and the primitives and fields of task 2, which are in the code. Task 4 draws what a screen's task needs, before that task starts. The screens, tasks 5 to 11, may then go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
 
 What holds for every task:
 
@@ -108,12 +108,6 @@ What holds for every task:
 - **The dark theme stays fixed until task 12.** A task checks its screens against the dark renders, and against the light ones with the `dark` class removed in the browser's tools.
 - **Done when:** the screens match their renders as far as the guide's rules allow; the guide's [checks](style-guide.md#checks) print nothing for the files the task touched; `npm run lint`, `npx tsc -b` and `npm run build` pass in `frontend/`; and the specs that cover the screens pass. A spec that a moved control breaks is updated in the same task, with its coverage kept.
 - **Then** the documents lose any statement that the task made wrong, such as where a control sits: `frontend/AGENTS.md`, the main scenario of the [README](../README.md) and [demo.md](demo.md). The task's entry goes.
-
-### Heath 2: primitives and fields
-
-- **What:** the primitives of `frontend/src/components/ui/`, restyled in place, and the fields of `frontend/src/components/fields/` follow the guide's [components](style-guide.md#components): the button's sizes and roles, the heather one among them, the input, the textarea, the select, the checkbox, the slider, the badge as the chips, the card, the dialog, the alert as a failure in text, and the tooltip; `SegmentedControl`, `OptionSlider`, `TextField`, `TextListField`, `SelectField`, `CheckboxField` and `FieldShell`. A primitive's classes and variants change to the guide's, and its structure and behaviour stay as shadcn generated them. `npx shadcn add switch dropdown-menu sheet` brings the three primitives that the design needs, which import from the `radix-ui` package that the app already has, and this task restyles them too. `radio-group`, which nothing renders, is deleted, as `frontend/AGENTS.md` asks of an unused primitive.
-- **Where to start:** the Settings and capture renders, which show most of them.
-- **Done when**, beyond the common rules: every screen still works, and all four specs pass.
 
 ### Heath 3: the shell
 

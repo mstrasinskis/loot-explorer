@@ -42,7 +42,7 @@ const DeclutteringSessions: React.FC = () => {
                     {dateFormat.format(session.updatedAt)}
                   </span>
                 </span>
-                <Badge variant={session.status === 'open' ? 'secondary' : 'outline'}>
+                <Badge variant={session.status === 'open' ? 'default' : 'outline'}>
                   {session.status}
                 </Badge>
               </Link>

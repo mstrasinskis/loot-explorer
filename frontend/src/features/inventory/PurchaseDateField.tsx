@@ -18,8 +18,8 @@ import { TextField } from '../../components/fields/TextField';
 
 const MODES: SegmentedOption<PurchaseDateMode>[] = [
   { value: 'unknown', label: 'Unknown' },
-  { value: 'owned-for', label: 'Approximate' },
-  { value: 'date', label: 'Purchase Date' },
+  { value: 'owned-for', label: 'Roughly' },
+  { value: 'date', label: 'Date' },
 ];
 
 const OWNED_FOR_LABELS = OWNED_FOR_PRESET_DEFINITIONS.map((preset) => preset.buttonLabel);

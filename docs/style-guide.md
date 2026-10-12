@@ -254,7 +254,7 @@ Four radii, Tailwind's own. shadcn's `--radius` and the steps computed from it g
 
 - **One focus style for everything:** a base rule draws `outline-2 outline-offset-2 outline-ring` on `:focus-visible`. Components draw no focus rings of their own, so shadcn's `focus-visible:ring-3` goes.
 - **Transitions are short:** 150 to 200 ms, `duration-150` or `duration-200`, on colour, opacity and transforms. Sheets and dialogs slide or fade in with `tw-animate-css`.
-- **`motion-reduce:` removes movement,** and keeps the fades.
+- **Movement waits for `motion-safe:`,** such as a sheet's slide or a menu's zoom, so that reduced motion keeps only the fades.
 
 ## Components
 
@@ -272,6 +272,7 @@ Buttons are pills: `rounded-full text-base font-medium`, with a `size-5` icon be
   - **Icon:** `size-11`, ghost or `bg-secondary`, which is `bg-background` on a muted surface.
   - **Destructive:** the action that leads to a deletion is outlined with `text-destructive`, such as *Delete catalog*; the confirmation's own button is filled, `bg-destructive text-destructive-foreground`.
   - **Link:** inline text with `underline underline-offset-4`, such as the credit to Open-Meteo.
+- **In code** the roles are the variants of `Button`: `heather`, `default` for primary, `outline`, `on-muted`, `ghost`, `secondary` for the filled icon button, `destructive`, `destructive-filled` for the confirmation, and `link`. Its sizes are `default`, `lg`, `sm`, which is compact from `lg:` only, so that a phone keeps its 44 px targets, and `icon`.
 - **States:** filled buttons take `hover:brightness-95`, the others `hover:bg-accent`; a disabled button is `opacity-50` and takes no pointer events; a pending one keeps its size and says what it does, such as *Saving…*.
 
 ### The composer
@@ -298,7 +299,7 @@ On the phone, a screen with a main action and a way out, such as the capture rev
 
 ### Chips
 
-`h-7 rounded-full px-3 text-sm font-medium`, in three kinds: neutral, `bg-muted text-foreground`, `bg-background` on a muted surface; highlighted, `bg-heather-soft text-heather-soft-foreground`, for what the app points out; and outlined, `border border-input`, for a guess, such as an inferred purpose, with a question mark after its word.
+`h-7 rounded-full px-3 text-sm font-medium`, in three kinds: neutral, `bg-muted text-foreground`, `bg-background` on a muted surface; highlighted, `bg-heather-soft text-heather-soft-foreground`, for what the app points out; and outlined, `border border-input`, for a guess, such as an inferred purpose, with a question mark after its word. In code they are the variants of `Badge`: `default`, `on-muted`, `highlighted` and `outline`.
 
 ### Cards and panels
 

@@ -17,7 +17,7 @@ export const SegmentedControl = <TValue extends string>({
   options,
   testIdPrefix,
 }: SegmentedControlProps<TValue>) => (
-  <div className="flex overflow-hidden rounded-lg border border-input">
+  <div className="inline-flex w-fit rounded-full bg-muted p-1">
     {options.map((option) => (
       <button
         key={option.value}
@@ -26,10 +26,8 @@ export const SegmentedControl = <TValue extends string>({
         data-test-id={`${testIdPrefix}-mode-${option.value}`}
         onClick={() => onChange(option.value)}
         className={cn(
-          'flex flex-1 items-center justify-center py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors',
-          option.value === value
-            ? 'bg-primary text-primary-foreground'
-            : 'bg-background text-muted-foreground hover:bg-muted',
+          'h-9 rounded-full px-3 text-base font-medium transition-colors duration-150',
+          option.value === value ? 'bg-primary text-primary-foreground' : 'hover:bg-accent',
         )}
       >
         {option.label}
