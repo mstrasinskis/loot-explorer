@@ -6,10 +6,11 @@ import { Badge } from '../../components/ui/badge';
 import { getDaysBetweenUsesLabel } from '../../item/daysBetweenUses';
 import { itemLocationState, routes } from '../../routes';
 import { useUserStore } from '../../store';
+import { things } from '../../utils/formatUtils';
 import { calculateCostPerUse } from '../../utils/itemCostUtils';
 import ItemThumbnail from '../inventory/ItemThumbnail';
 import type { DeclutteringGroup } from './declutteringApi';
-import { things, useCatalog } from './groups';
+import { useCatalog } from './groups';
 
 type DeclutteringGroupDetailProps = {
   group: DeclutteringGroup;

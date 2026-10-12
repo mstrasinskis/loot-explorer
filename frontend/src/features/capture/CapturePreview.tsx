@@ -16,11 +16,10 @@ import { buildPendingItems, toUnsavedItem } from './preview/capturePreviewUtils'
 import type { CaptureLocationState, PendingItem, SimilarExistingItem } from './preview/types';
 import { Button } from '../../components/ui/button';
 import { routes } from '../../routes';
+import { things } from '../../utils/formatUtils';
 
 const DUPLICATE_CHECK_FAILED_MESSAGE =
   "Couldn't check whether you already have these items. You can still add them.";
-
-const things = (count: number): string => `${count} ${count === 1 ? 'thing' : 'things'}`;
 
 const scrollBehavior = (): ScrollBehavior =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';

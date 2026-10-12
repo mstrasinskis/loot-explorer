@@ -3,9 +3,6 @@ import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
 import type { DeclutteringGroup } from './declutteringApi';
 
-/** A number of things, such as "1 thing" or "5 things". */
-export const things = (count: number): string => `${count} ${count === 1 ? 'thing' : 'things'}`;
-
 /**
  * The catalog by item ID, for the names and photos of the groups' items; `itemsOf`, a group's
  * items still in the catalog in the group's order, or null while the catalog loads; and whether

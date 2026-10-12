@@ -7,11 +7,12 @@ import { useIsDesktop } from '../../hooks/useIsDesktop';
 import type { Item } from '../../item/itemTypes';
 import { cn } from '../../lib/utils';
 import { routes } from '../../routes';
+import { things } from '../../utils/formatUtils';
 import { type DeclutteringGroup, useAnalysis, useRunAnalysis } from './declutteringApi';
 import DeclutteringGroupDetail from './DeclutteringGroupDetail';
 import DeclutteringSessions from './DeclutteringSessions';
 import DeclutteringTrials from './DeclutteringTrials';
-import { isSameGroup, things, useCatalog } from './groups';
+import { isSameGroup, useCatalog } from './groups';
 import { useSession, useSessions, useStartSession } from './sessionsApi';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });

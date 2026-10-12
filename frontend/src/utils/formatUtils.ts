@@ -24,3 +24,6 @@ export const formatTokenCount = (tokens: number): string => {
   const value = absTokens / 1_000_000_000_000;
   return `${sign}${formatScaledValue(value)}T tokens`;
 };
+
+/** A number of things, as the person reads it: "1 thing", "5 things". */
+export const things = (count: number): string => `${count} ${count === 1 ? 'thing' : 'things'}`;
