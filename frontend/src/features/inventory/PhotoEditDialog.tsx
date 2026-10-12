@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUturnLeftIcon, ArrowUturnRightIcon, PhotoIcon } from '@heroicons/react/24/outline';
+import { ImageIcon, RotateCcw, RotateCw } from 'lucide-react';
 import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT } from '../../utils/capturePhoto';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { resizeImage, rotateImage } from '../../utils/imageUtils';
@@ -113,7 +113,7 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center gap-4 text-center text-slate-300">
-                  <PhotoIcon className="h-20 w-20" aria-hidden="true" />
+                  <ImageIcon className="size-20" aria-hidden="true" />
                   <div className="space-y-2">
                     <p className="text-lg font-black uppercase tracking-[0.24em]">No photo yet</p>
                     <p className="text-sm font-medium text-slate-400">Capture one below.</p>
@@ -147,7 +147,7 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
                   }}
                   disabled={!hasDraftPhoto || isProcessingPhoto || isSaving}
                 >
-                  <ArrowUturnLeftIcon className="h-5 w-5" aria-hidden="true" />
+                  <RotateCcw className="size-5" aria-hidden="true" />
                 </Button>
                 <Button
                   type="button"
@@ -158,7 +158,7 @@ const PhotoEditDialog: React.FC<PhotoEditDialogProps> = ({
                   }}
                   disabled={!hasDraftPhoto || isProcessingPhoto || isSaving}
                 >
-                  <ArrowUturnRightIcon className="h-5 w-5" aria-hidden="true" />
+                  <RotateCw className="size-5" aria-hidden="true" />
                 </Button>
               </div>
               <Button

@@ -36,7 +36,7 @@ The Blueprint `../render.yaml` builds the app for Render the same way, `npm ci -
   - TanStack Query 5 for API reads and writes. The catalog goes through the hooks in `src/item/itemQueries.ts`.
   - No browser database and no service worker: the catalog lives on the backend, TanStack Query caches it in memory only, and the app needs the server.
 - **Forms:** controlled fields on `useState`. There is no form library and no schema library.
-- **UI:** shadcn/ui on Radix, Tailwind CSS 4, Lucide and Heroicons
+- **UI:** shadcn/ui on Radix, Tailwind CSS 4, Lucide, and Onest from `@fontsource/onest` for the headings and figures
 - **API types:** openapi-typescript. It declares a peer dependency on TypeScript 5, so `overrides` in `package.json` gives it the project's TypeScript 6. Remove the override once a release accepts TypeScript 6.
 - **Tests:** Playwright
 

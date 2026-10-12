@@ -1,7 +1,5 @@
 import React from 'react';
-import { CheckIcon, PencilIcon, XMarkIcon } from '@heroicons/react/24/outline';
-import { PhotoIcon } from '@heroicons/react/24/outline';
-import { TriangleAlertIcon } from 'lucide-react';
+import { Check, ImageIcon, Pencil, TriangleAlert, X } from 'lucide-react';
 import { getDaysBetweenUsesLabel } from '../../../item/daysBetweenUses';
 import { noteKey } from '../../../item/note';
 import { useUserStore } from '../../../store';
@@ -68,7 +66,7 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                 data-test-id={`capture-item-edit-button-${index + 1}`}
                 onClick={() => setIsEditorOpen(true)}
               >
-                <PencilIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                <Pencil className="size-3.5" aria-hidden="true" />
                 Edit
               </Button>
             )}
@@ -81,12 +79,12 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
             >
               {item.ignored ? (
                 <>
-                  <CheckIcon className="h-3.5 w-3.5" />
+                  <Check className="size-3.5" />
                   Keep
                 </>
               ) : (
                 <>
-                  <XMarkIcon className="h-3.5 w-3.5" />
+                  <X className="size-3.5" />
                   Ignore
                 </>
               )}
@@ -98,7 +96,7 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
               data-test-id={`capture-item-similar-list-${index + 1}`}
               className="mb-6 border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-50"
             >
-              <TriangleAlertIcon className="h-4 w-4 !text-amber-600 dark:!text-amber-400" />
+              <TriangleAlert className="size-4 !text-amber-600 dark:!text-amber-400" />
               <AlertTitle>Similar Items Detected</AlertTitle>
               <AlertDescription>
                 <TooltipProvider>
@@ -150,7 +148,7 @@ const NewItemCard: React.FC<NewItemCardProps> = ({
                   />
                 ) : (
                   <div className="flex flex-col items-center justify-center gap-1 text-muted-foreground">
-                    <PhotoIcon className="h-7 w-7" aria-hidden="true" />
+                    <ImageIcon className="size-7" aria-hidden="true" />
                     <span className="text-[10px] font-medium">Add photo</span>
                   </div>
                 )}

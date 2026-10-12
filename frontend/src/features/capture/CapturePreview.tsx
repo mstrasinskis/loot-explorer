@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowUpIcon } from '@heroicons/react/24/outline';
+import { ArrowUp } from 'lucide-react';
 import type { Item } from '../../item/itemTypes';
 import { useAllItems, useDuplicateCheck, useSaveItemWithPhoto } from '../../item/itemQueries';
 import { userMessage } from '../../api/errors';
@@ -333,7 +333,7 @@ const CapturePreview: React.FC = () => {
             variant="outline"
             size="icon"
           >
-            <ArrowUpIcon className="h-4 w-4" aria-hidden="true" />
+            <ArrowUp className="size-4" aria-hidden="true" />
           </Button>
         </div>
         {dialogNode}

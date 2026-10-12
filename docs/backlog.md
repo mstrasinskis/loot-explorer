@@ -100,7 +100,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ## Restyle to Heath
 
-The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3 come first, one after another. Task 4 draws what a screen's task needs, before that task starts. The screens, tasks 5 to 11, may then go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
+The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 2 and 3 come first, one after another, after the tokens, fonts and icons of task 1, which are in the code. Task 4 draws what a screen's task needs, before that task starts. The screens, tasks 5 to 11, may then go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
 
 What holds for every task:
 
@@ -108,17 +108,6 @@ What holds for every task:
 - **The dark theme stays fixed until task 12.** A task checks its screens against the dark renders, and against the light ones with the `dark` class removed in the browser's tools.
 - **Done when:** the screens match their renders as far as the guide's rules allow; the guide's [checks](style-guide.md#checks) print nothing for the files the task touched; `npm run lint`, `npx tsc -b` and `npm run build` pass in `frontend/`; and the specs that cover the screens pass. A spec that a moved control breaks is updated in the same task, with its coverage kept.
 - **Then** the documents lose any statement that the task made wrong, such as where a control sits: `frontend/AGENTS.md`, the main scenario of the [README](../README.md) and [demo.md](demo.md). The task's entry goes.
-
-### Heath 1: tokens, fonts and icons
-
-- **What:**
-  - The guide's tokens in `frontend/src/index.css`: the `:root` and `.dark` blocks, the new mappings in `@theme inline`, the utilities `bg-heather` and `bg-heather-soft`, and the base focus rule. shadcn's `--radius` with its steps, the sidebar and chart tokens, which nothing uses, the slate values of `:root.dark` and the body's own colours go.
-  - The `theme-*` classes point at the tokens, so that every screen takes Heath's dark greys at once: `theme-page` at `bg-background text-foreground`, `theme-surface` at `bg-card`, `theme-heading` at `text-foreground`, and `theme-muted-text` and `theme-subtle-text` at `text-muted-foreground`.
-  - Onest: `npm install @fontsource/onest`, its weights 400 and 500 imported in `src/main.tsx`, and `--font-heading` as the guide sets it.
-  - Lucide in place of Heroicons, by the guide's names, in the nine files that import `@heroicons/react`, which then leaves `package.json`.
-  - The `theme-color` of `index.html` and the colours of `public/manifest.webmanifest` take the dark background, `#17171A`.
-- **Where to start:** the guide's [token block](style-guide.md#tokens), which is the code, and its [icons](style-guide.md#icons).
-- **Done when**, beyond the common rules: the app looks as before but for the greys, the headings' font and the icons, still in the dark theme.
 
 ### Heath 2: primitives and fields
 

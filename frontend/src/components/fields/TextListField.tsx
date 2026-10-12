@@ -1,4 +1,4 @@
-import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { Plus, X } from 'lucide-react';
 import { Button } from '../ui/button';
 import { TextField } from './TextField';
 
@@ -63,7 +63,7 @@ export const TextListField = <TRow extends TextRow>({
             onClick={() => onChange(value.filter((current) => current.key !== row.key))}
             data-test-id={`${testIdPrefix}-remove-button-${index + 1}`}
           >
-            <XMarkIcon className="h-4 w-4" aria-hidden="true" />
+            <X className="size-4" aria-hidden="true" />
           </Button>
         </div>
       ))}
@@ -76,7 +76,7 @@ export const TextListField = <TRow extends TextRow>({
         onClick={() => onChange([...value, newRow()])}
         data-test-id={`${testIdPrefix}-add-button`}
       >
-        <PlusIcon className="h-3.5 w-3.5" aria-hidden="true" />
+        <Plus className="size-3.5" aria-hidden="true" />
         Add {rowName}
       </Button>
     </div>

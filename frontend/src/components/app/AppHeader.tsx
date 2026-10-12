@@ -1,6 +1,6 @@
 import type React from 'react';
 import { Link } from 'react-router-dom';
-import { Cog6ToothIcon, ScaleIcon } from '@heroicons/react/24/outline';
+import { BrushCleaning, SlidersVertical } from 'lucide-react';
 import { routes } from '../../routes';
 import { Button } from '../ui/button';
 
@@ -25,7 +25,7 @@ const AppHeader: React.FC = () => {
               title="Decluttering"
               aria-label="Decluttering"
             >
-              <ScaleIcon className="h-5 w-5" aria-hidden="true" />
+              <BrushCleaning className="size-5" aria-hidden="true" />
             </Link>
           </Button>
           <Button asChild variant="outline" size="icon">
@@ -35,7 +35,7 @@ const AppHeader: React.FC = () => {
               title="Settings"
               aria-label="Settings"
             >
-              <Cog6ToothIcon className="h-5 w-5" aria-hidden="true" />
+              <SlidersVertical className="size-5" aria-hidden="true" />
             </Link>
           </Button>
         </div>

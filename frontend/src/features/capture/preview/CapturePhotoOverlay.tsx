@@ -1,6 +1,5 @@
 import type React from 'react';
-import { CheckIcon, XMarkIcon } from '@heroicons/react/24/solid';
-import { TriangleAlertIcon } from 'lucide-react';
+import { Check, TriangleAlert, X } from 'lucide-react';
 import { formatAiCost } from '../../../utils/aiUtils';
 import { getDetectionBoxStyle } from './capturePreviewUtils';
 import type { PendingItem } from './types';
@@ -44,11 +43,11 @@ const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
             style={getDetectionBoxStyle(item.box_2d)}
           >
             {item.ignored ? (
-              <XMarkIcon className="h-6 w-6 text-red-500 drop-shadow" />
+              <X className="size-6 text-red-500 drop-shadow" />
             ) : similarItemIds.has(item.id) ? (
-              <TriangleAlertIcon className="h-6 w-6 text-amber-400 drop-shadow" />
+              <TriangleAlert className="size-6 text-amber-400 drop-shadow" />
             ) : (
-              <CheckIcon className="h-6 w-6 text-green-400 drop-shadow" />
+              <Check className="size-6 text-green-400 drop-shadow" />
             )}
           </button>
         ))}

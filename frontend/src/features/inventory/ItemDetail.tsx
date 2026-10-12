@@ -1,5 +1,5 @@
 import React from 'react';
-import { PencilIcon, PhotoIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { ImageIcon, Pencil, Trash2 } from 'lucide-react';
 import { getDaysBetweenUsesLabel } from '../../item/daysBetweenUses';
 import { toColorTestIdPart } from '../../item/itemColor';
 import { noteKey } from '../../item/note';
@@ -154,7 +154,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
                 />
               ) : (
                 <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-muted text-muted-foreground transition-colors group-hover:bg-muted/70">
-                  <PhotoIcon className="h-12 w-12" aria-hidden="true" />
+                  <ImageIcon className="size-12" aria-hidden="true" />
                   <span className="text-xs font-black uppercase tracking-[0.24em]">Add photo</span>
                 </div>
               )}
@@ -268,7 +268,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
             data-test-id="item-detail-edit-button"
             onClick={() => setIsEditorOpen(true)}
           >
-            <PencilIcon className="h-4 w-4" aria-hidden="true" />
+            <Pencil className="size-4" aria-hidden="true" />
             <span>Edit</span>
           </Button>
           <Button
@@ -277,7 +277,7 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
             data-test-id="delete-item-button"
             variant="destructive"
           >
-            <TrashIcon className="h-4 w-4" aria-hidden="true" />
+            <Trash2 className="size-4" aria-hidden="true" />
             <span>Delete</span>
           </Button>
         </div>

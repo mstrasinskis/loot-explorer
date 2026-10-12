@@ -1,10 +1,5 @@
 import type React from 'react';
-import {
-  CheckCircleIcon,
-  ExclamationTriangleIcon,
-  InformationCircleIcon,
-  XCircleIcon,
-} from '@heroicons/react/24/outline';
+import { CircleCheck, CircleX, Info, type LucideIcon, TriangleAlert } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '../ui/dialog';
 
@@ -26,27 +21,27 @@ export type AppDialogState = AppDialogOptions & {
 const variantStyles: Record<
   AppDialogVariant,
   {
-    icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
+    icon: LucideIcon;
     iconClassName: string;
   }
 > = {
   info: {
-    icon: InformationCircleIcon,
+    icon: Info,
     iconClassName:
       'bg-blue-50 text-blue-600 ring-blue-100 dark:bg-blue-950/70 dark:text-blue-300 dark:ring-blue-900/60',
   },
   success: {
-    icon: CheckCircleIcon,
+    icon: CircleCheck,
     iconClassName:
       'bg-emerald-50 text-emerald-600 ring-emerald-100 dark:bg-emerald-950/70 dark:text-emerald-300 dark:ring-emerald-900/60',
   },
   warning: {
-    icon: ExclamationTriangleIcon,
+    icon: TriangleAlert,
     iconClassName:
       'bg-amber-50 text-amber-600 ring-amber-100 dark:bg-amber-950/70 dark:text-amber-300 dark:ring-amber-900/60',
   },
   danger: {
-    icon: XCircleIcon,
+    icon: CircleX,
     iconClassName:
       'bg-red-50 text-red-600 ring-red-100 dark:bg-red-950/70 dark:text-red-300 dark:ring-red-900/60',
   },
