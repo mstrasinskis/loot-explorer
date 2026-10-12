@@ -7,7 +7,7 @@ import ItemAvatar from '../inventory/ItemAvatar';
 import type { AssistantResponse, ToolCall } from './assistantApi';
 
 /** A tool call with a key of its own, because the API gives the calls none. */
-type ToolCallRow = ToolCall & { id: number };
+export type ToolCallRow = ToolCall & { id: number };
 
 export type Turn =
   | { id: number; role: 'user'; content: string }
@@ -18,6 +18,14 @@ type AssistantMessageProps = {
   /** The catalog, for the thumbnails of the cited items. */
   itemsById: Map<string, Item>;
 };
+
+/** One tool call: its name with its arguments, its status, its summary and its duration. */
+export const ToolCallLine: React.FC<{ call: ToolCall }> = ({ call }) => (
+  <li className="rounded-lg bg-muted/50 px-2 py-1 font-mono">
+    {call.name}({JSON.stringify(call.arguments)}) → {call.status}, {call.summary}, {call.durationMs}{' '}
+    ms
+  </li>
+);
 
 const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) => {
   if (turn.role === 'user') {
@@ -104,10 +112,7 @@ const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) 
           </summary>
           <ul className="mt-2 flex flex-col gap-1">
             {turn.toolCalls.map((call) => (
-              <li key={call.id} className="rounded-lg bg-muted/50 px-2 py-1 font-mono">
-                {call.name}({JSON.stringify(call.arguments)}) → {call.status}, {call.summary},{' '}
-                {call.durationMs} ms
-              </li>
+              <ToolCallLine key={call.id} call={call} />
             ))}
           </ul>
         </details>

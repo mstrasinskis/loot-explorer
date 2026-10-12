@@ -64,12 +64,19 @@ export interface paths {
         put?: never;
         /**
          * Send Messages
-         * @description Ask the assistant, with the conversation so far.
+         * @description Ask the assistant, with the conversation so far, and follow its run as server-sent events.
          *
-         *     It answers from the account's catalog and the knowledge base, through its tools, and cites
-         *     the items and the chunks it draws on. A tool's failure is not an error of the request: the
-         *     reply reports it. Each model call and each embedding that the provider billed counts in
-         *     `GET /api/usage`, in a failed request too.
+         *     Each event's data is a JSON object with its `type`: a `step` for each tool call once it has
+         *     ended, then one last event, the `answer`, or an `error` with the API's error body and the
+         *     code `call_limit_exceeded`, `invalid_model_output`, `provider_error` or `provider_timeout`.
+         *     The response is 200 once the run starts: only a request that fails before it gets an error
+         *     status. A comment line keeps the connection alive every 15 seconds.
+         *
+         *     The assistant answers from the account's catalog and the knowledge base, through its tools,
+         *     and cites the items and the chunks it draws on. A tool's failure is not an error of the
+         *     request: the reply reports it. Each model call and each embedding that the provider billed
+         *     counts in `GET /api/usage`, in a failed run too, and so does each one that ended before the
+         *     client left, which cancels the run.
          *
          *     For what to wear, the weather tool reads the forecast at `location`, the person's own, when
          *     the question names no place, and `today` lets the assistant resolve "tomorrow". Nothing
@@ -511,6 +518,32 @@ export interface components {
             /** Itemcount */
             itemCount: number;
         };
+        /**
+         * AssistantAnswerEvent
+         * @description The last event of a run that answered.
+         */
+        AssistantAnswerEvent: {
+            answer: components["schemas"]["AssistantResponse"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "answer";
+        };
+        /**
+         * AssistantErrorEvent
+         * @description The last event of a run that failed, with the API's error body.
+         */
+        AssistantErrorEvent: {
+            error: components["schemas"]["ErrorDetail"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "error";
+            /** @description Null unless the provider billed the run */
+            usage: components["schemas"]["Usage"] | null;
+        };
         /** AssistantRequest */
         AssistantRequest: {
             /** @description The person's approximate location, for the weather of what to wear when the question names no place: rounded to two decimals, sent once the person has shared it, and never stored or logged. */
@@ -565,6 +598,18 @@ export interface components {
             toolCalls: components["schemas"]["ToolCall"][];
             /** @description The sum over the run's model calls and its tools' embeddings, under the chat model's name. Null when the provider billed nothing. */
             usage: components["schemas"]["Usage"] | null;
+        };
+        /**
+         * AssistantStepEvent
+         * @description A tool call that has ended, sent while the run goes on.
+         */
+        AssistantStepEvent: {
+            toolCall: components["schemas"]["ToolCall"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "step";
         };
         /** Body_recognize */
         Body_recognize: {
@@ -1692,7 +1737,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AssistantResponse"];
+                    "text/event-stream": unknown;
                 };
             };
             /** @description invalid_request */
@@ -1722,26 +1767,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description call_limit_exceeded, invalid_model_output, provider_error */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
             /** @description not_configured */
             503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description provider_timeout */
-            504: {
                 headers: {
                     [name: string]: unknown;
                 };

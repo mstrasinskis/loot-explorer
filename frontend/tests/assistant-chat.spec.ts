@@ -6,6 +6,10 @@ import { mockNoTrials } from './utils/trial-utils';
 
 type AssistantRequest = components['schemas']['AssistantRequest'];
 type AssistantResponse = components['schemas']['AssistantResponse'];
+type AssistantEvent =
+  | components['schemas']['AssistantStepEvent']
+  | components['schemas']['AssistantAnswerEvent']
+  | components['schemas']['AssistantErrorEvent'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
 
@@ -42,7 +46,7 @@ const answer = (reply: string, fields: Partial<AssistantResponse> = {}): Assista
   ...fields,
 });
 
-const errorResponse: ErrorResponse = {
+const failedRun: ErrorResponse = {
   error: { code: 'provider_error', message: 'Developer text that the UI never shows.' },
   usage: null,
 };
@@ -52,18 +56,36 @@ const notFoundResponse: ErrorResponse = {
   usage: null,
 };
 
-/** Answer each request with the next of `answers`, and keep the requests as they arrive. */
+/**
+ * The response to a request, the run's server-sent events: a step for each of the answer's tool
+ * calls, then the answer, or the error of a run that failed. The mock sends them all at once.
+ */
+const runEvents = (result: AssistantResponse | ErrorResponse) => {
+  const events: AssistantEvent[] =
+    'reply' in result
+      ? [
+          ...result.toolCalls.map((toolCall) => ({ type: 'step' as const, toolCall })),
+          { type: 'answer', answer: result },
+        ]
+      : [{ type: 'error', ...result }];
+  return {
+    contentType: 'text/event-stream',
+    body: events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''),
+  };
+};
+
+/** Answer each request with the run of the next of `results`, and keep the requests as they arrive. */
 const mockAssistant = async (
   page: Page,
-  answers: { status?: number; json: AssistantResponse | ErrorResponse }[],
+  results: (AssistantResponse | ErrorResponse)[],
 ): Promise<AssistantRequest[]> => {
   const requests: AssistantRequest[] = [];
-  const pending = [...answers];
+  const pending = [...results];
   await page.route('**/api/assistant/messages', (route) => {
     requests.push(route.request().postDataJSON() as AssistantRequest);
     const next = pending.shift();
     if (next === undefined) throw new Error('The test mocked fewer answers than it sent');
-    return route.fulfill({ status: next.status ?? 200, json: next.json });
+    return route.fulfill(runEvents(next));
   });
   return requests;
 };
@@ -86,29 +108,27 @@ test('shows the answer with its items, sources and tool calls, and sends the who
   page,
 }) => {
   const requests = await mockAssistant(page, [
-    {
-      json: answer('Your Brown Chelsea boots want a leather conditioner.', {
-        items: [{ id: BOOTS.id, name: BOOTS.name }],
-        sources: [
-          {
-            chunkId: '11111111-1111-4111-8111-111111111111',
-            documentPath: 'care/leather.md',
-            title: 'Leather care',
-            sectionPath: 'Boots',
-          },
-        ],
-        toolCalls: [
-          {
-            name: 'list_catalog',
-            arguments: { categories: ['footwear'] },
-            status: 'ok',
-            durationMs: 12,
-            summary: '1 item',
-          },
-        ],
-      }),
-    },
-    { json: answer('Which boots do you mean?', { question: 'The Chelsea boots, or others?' }) },
+    answer('Your Brown Chelsea boots want a leather conditioner.', {
+      items: [{ id: BOOTS.id, name: BOOTS.name }],
+      sources: [
+        {
+          chunkId: '11111111-1111-4111-8111-111111111111',
+          documentPath: 'care/leather.md',
+          title: 'Leather care',
+          sectionPath: 'Boots',
+        },
+      ],
+      toolCalls: [
+        {
+          name: 'list_catalog',
+          arguments: { categories: ['footwear'] },
+          status: 'ok',
+          durationMs: 12,
+          summary: '1 item',
+        },
+      ],
+    }),
+    answer('Which boots do you mean?', { question: 'The Chelsea boots, or others?' }),
   ]);
   const sentRequest = page.waitForRequest('**/api/assistant/messages');
   await page.goto('/');
@@ -160,7 +180,7 @@ test('shows a progress line and disables the input while a request runs', async 
   });
   await page.route('**/api/assistant/messages', async (route) => {
     await released;
-    await route.fulfill({ json: answer('Two items.') });
+    await route.fulfill(runEvents(answer('Two items.')));
   });
   await page.goto('/');
 
@@ -180,10 +200,7 @@ test('shows a progress line and disables the input while a request runs', async 
 test('shows a failed request with a retry button that sends the conversation again', async ({
   page,
 }) => {
-  const requests = await mockAssistant(page, [
-    { status: 502, json: errorResponse },
-    { json: answer('Two items.') },
-  ]);
+  const requests = await mockAssistant(page, [failedRun, answer('Two items.')]);
   await page.goto('/');
 
   await ask(page, 'What do I own?');
@@ -215,11 +232,9 @@ test('opens a cited item over the chat, pages through the answer, and keeps the 
     );
   }
   await mockAssistant(page, [
-    {
-      json: answer('You have Brown Chelsea boots and White sneakers.', {
-        items: [BOOTS, sneakers].map(({ id, name }) => ({ id, name })),
-      }),
-    },
+    answer('You have Brown Chelsea boots and White sneakers.', {
+      items: [BOOTS, sneakers].map(({ id, name }) => ({ id, name })),
+    }),
   ]);
   await page.goto('/');
   await ask(page, 'Show all my footwear');
@@ -261,13 +276,11 @@ test('offers to share the location when the answer needs it, and sends it with t
   await page.context().grantPermissions(['geolocation']);
   await page.context().setGeolocation(RIGA);
   const requests = await mockAssistant(page, [
-    { json: answer('I need your location or a place.', { needsLocation: true }) },
-    { json: answer('Take the trench coat and an umbrella.', { toolCalls: [WEATHER_CALL] }) },
-    {
-      json: answer('Saturday looks dry: the denim jacket.', {
-        toolCalls: [{ ...WEATHER_CALL, arguments: { days: ['2026-10-17'] } }],
-      }),
-    },
+    answer('I need your location or a place.', { needsLocation: true }),
+    answer('Take the trench coat and an umbrella.', { toolCalls: [WEATHER_CALL] }),
+    answer('Saturday looks dry: the denim jacket.', {
+      toolCalls: [{ ...WEATHER_CALL, arguments: { days: ['2026-10-17'] } }],
+    }),
   ]);
   await page.goto('/');
 
@@ -321,7 +334,7 @@ test('offers to share the location when the answer needs it, and sends it with t
 
 test('names the two ways out when the browser does not share the location', async ({ page }) => {
   const requests = await mockAssistant(page, [
-    { json: answer('I need your location or a place.', { needsLocation: true }) },
+    answer('I need your location or a place.', { needsLocation: true }),
   ]);
   await page.goto('/');
   await ask(page, 'What should I wear tomorrow?');

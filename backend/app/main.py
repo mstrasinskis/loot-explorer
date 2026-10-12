@@ -154,6 +154,17 @@ def _remove_default_validation_errors(schema: dict[str, Any]) -> None:
         schema.get("components", {}).get("schemas", {}).pop(name, None)
 
 
+def _document_errors_as_json(schema: dict[str, Any]) -> None:
+    """FastAPI documents a route's error responses in the media type of its successful one, but
+    an error is JSON, a streaming route's too."""
+    for operations in schema["paths"].values():
+        for operation in operations.values():
+            for status, response in operation["responses"].items():
+                content = response.get("content", {})
+                if status.startswith(("4", "5")) and "text/event-stream" in content:
+                    content["application/json"] = content.pop("text/event-stream")
+
+
 def _configure_logging() -> None:
     app_logger = logging.getLogger("app")
     if not app_logger.handlers:
@@ -227,6 +238,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def openapi() -> dict[str, Any]:
         schema = generate_openapi()
         _remove_default_validation_errors(schema)
+        _document_errors_as_json(schema)
         return schema
 
     app.openapi = openapi

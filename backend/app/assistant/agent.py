@@ -3,9 +3,10 @@ call limits, and the grounding check of its structured reply."""
 
 import asyncio
 import uuid
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
+from typing import Any
 
 import httpx
 from langchain.agents import create_agent
@@ -25,7 +26,7 @@ from openrouter.errors import OpenRouterError
 from pydantic import BaseModel, Field
 
 from app.assistant.prompt import system_prompt
-from app.assistant.tools import Billed, ToolContext, Trace, build_tools
+from app.assistant.tools import Billed, ToolCall, ToolContext, Trace, build_tools
 from app.catalog.handles import parse_handle
 from app.config import Settings
 from app.decluttering.schemas import MIN_ITEMS as DECLUTTERING_MIN_ITEMS
@@ -128,6 +129,29 @@ async def run_assistant(
     when the model answered without the reply tool, `provider_timeout` on the run's deadline or
     a model call's, and `provider_error` when a model call failed.
     """
+    answer = None
+    async for event in stream_assistant(
+        model, settings, context, messages, tracer=tracer, run_id=run_id, today=today
+    ):
+        if isinstance(event, Answer):
+            answer = event
+    assert answer is not None, "The run ended without its answer"
+    return answer
+
+
+async def stream_assistant(
+    model: BaseChatModel,
+    settings: Settings,
+    context: ToolContext,
+    messages: list[BaseMessage],
+    *,
+    tracer: BaseCallbackHandler | None = None,
+    run_id: uuid.UUID | None = None,
+    today: date | None = None,
+) -> AsyncIterator[ToolCall | Answer]:
+    """Run the agent as `run_assistant()` does, and yield each tool call once it has ended, in
+    the order of `context.trace.calls`, then the grounded answer, last. Raises what
+    `run_assistant()` raises."""
     agent = create_agent(
         model,
         tools=build_tools(context),
@@ -145,9 +169,41 @@ async def run_assistant(
     config: RunnableConfig = {"run_name": RUN_NAME, "callbacks": [tracer] if tracer else []}
     if run_id is not None:
         config["run_id"] = run_id
+    # "updates" streams each task of the graph as it ends, a tool call among them, and "values"
+    # the state after each step, of which the last is the run's result.
+    chunks = agent.astream({"messages": messages}, config, stream_mode=["updates", "values"])
+    # One deadline for the whole run, applied to each wait for the next chunk. A timeout around
+    # the loop would span the yields, and its cancellation could land in the caller's code.
+    deadline = asyncio.get_running_loop().time() + RUN_TIMEOUT_SECONDS
+    state: dict[str, Any] = {}
+    yielded = 0
     try:
-        async with asyncio.timeout(RUN_TIMEOUT_SECONDS):
-            state = await agent.ainvoke({"messages": messages}, config)
+        while (chunk := await _next_chunk(chunks, deadline, settings)) is not None:
+            mode, data = chunk
+            if mode == "values":
+                state = data
+            # Each tool records its call as it ends, before its task's update arrives.
+            for call in context.trace.calls[yielded:]:
+                yielded += 1
+                yield call
+    finally:
+        await chunks.aclose()
+    reply = state.get("structured_response")
+    if reply is None:
+        raise _no_reply_error(state["messages"], context.trace.model_calls)
+    yield ground(reply, context.trace)
+
+
+async def _next_chunk(
+    chunks: AsyncIterator[tuple[str, Any]], deadline: float, settings: Settings
+) -> tuple[str, Any] | None:
+    """The run's next chunk, or None once the run has ended. Raises a model call's failure, or
+    the run's deadline, as an ApiError."""
+    try:
+        async with asyncio.timeout_at(deadline):
+            return await anext(chunks)
+    except StopAsyncIteration:
+        return None
     except TimeoutError:
         raise ApiError(
             "provider_timeout",
@@ -163,10 +219,6 @@ async def run_assistant(
         raise ApiError(
             "provider_error", f"OpenRouter request failed: {type(error).__name__}"
         ) from error
-    reply = state.get("structured_response")
-    if reply is None:
-        raise _no_reply_error(state["messages"], context.trace.model_calls)
-    return ground(reply, context.trace)
 
 
 def _no_reply_error(messages: list[BaseMessage], model_calls: int) -> ApiError:
