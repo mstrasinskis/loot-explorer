@@ -7,6 +7,7 @@ from pydantic import Field, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
 
 from app.catalog.fields import Storable
+from app.errors import ErrorDetail
 from app.schemas import ApiModel, IsoDate, StrictApiModel, Usage
 
 MAX_MESSAGES = 20
@@ -112,3 +113,30 @@ class AssistantResponse(ApiModel):
         "holds it, two or more: the app then offers to look for excess among them, a run of "
         "`POST /api/decluttering/analysis` on their IDs."
     )
+
+
+class AssistantStepEvent(ApiModel):
+    """A tool call that has ended, sent while the run goes on."""
+
+    type: Literal["step"]
+    tool_call: ToolCall
+
+
+class AssistantAnswerEvent(ApiModel):
+    """The last event of a run that answered."""
+
+    type: Literal["answer"]
+    answer: AssistantResponse
+
+
+class AssistantErrorEvent(ApiModel):
+    """The last event of a run that failed, with the API's error body."""
+
+    type: Literal["error"]
+    error: ErrorDetail
+    usage: Usage | None = Field(description="Null unless the provider billed the run")
+
+
+AssistantEvent = Annotated[
+    AssistantStepEvent | AssistantAnswerEvent | AssistantErrorEvent, Field(discriminator="type")
+]

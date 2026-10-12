@@ -3,7 +3,7 @@ import json
 import logging
 import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 
@@ -14,7 +14,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import async_sessionmaker
+from starlette.datastructures import MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.accounts.router import router as accounts_router
 from app.accounts.tokens import REDACT_TOKENS
@@ -98,30 +100,47 @@ async def handle_http_exception(request: Request, exc: Exception) -> Response:
     return await http_exception_handler(request, exc)
 
 
-async def log_request(
-    request: Request, call_next: Callable[[Request], Awaitable[Response]]
-) -> Response:
-    """Give each request an ID and log one line for it, with what the route added."""
-    request_id = uuid.uuid4().hex
-    request.state.request_id = request_id
-    request.state.log_fields = {}
-    started = time.perf_counter()
-    status = 500
-    try:
-        response = await call_next(request)
-        status = response.status_code
-        response.headers[REQUEST_ID_HEADER] = request_id
-        return response
-    finally:
-        fields = {
-            "request_id": request_id,
-            "method": request.method,
-            "path": request.url.path,
-            "status": status,
-            "latency_ms": round((time.perf_counter() - started) * 1000),
-            **request.state.log_fields,
-        }
-        logger.info("request %s", json.dumps(fields))
+class RequestLog:
+    """Gives each request an ID, in `request.state.request_id` and the X-Request-ID header, and
+    logs one line for it, with what the route added to `request.state.log_fields`, once the
+    response has ended. A plain ASGI middleware, because Starlette's `BaseHTTPMiddleware` returns
+    when a response starts, before a stream has ended."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        request_id = uuid.uuid4().hex
+        log_fields: dict[str, object] = {}
+        # What request.state reads
+        state = scope.setdefault("state", {})
+        state["request_id"] = request_id
+        state["log_fields"] = log_fields
+        started = time.perf_counter()
+        status = 500
+
+        async def send_with_id(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+                MutableHeaders(scope=message)[REQUEST_ID_HEADER] = request_id
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_with_id)
+        finally:
+            fields = {
+                "request_id": request_id,
+                "method": scope["method"],
+                "path": scope["path"],
+                "status": status,
+                "latency_ms": round((time.perf_counter() - started) * 1000),
+                **log_fields,
+            }
+            logger.info("request %s", json.dumps(fields))
 
 
 def _remove_default_validation_errors(schema: dict[str, Any]) -> None:
@@ -133,6 +152,17 @@ def _remove_default_validation_errors(schema: dict[str, Any]) -> None:
                 del operation["responses"]["422"]
     for name in ("HTTPValidationError", "ValidationError"):
         schema.get("components", {}).get("schemas", {}).pop(name, None)
+
+
+def _document_errors_as_json(schema: dict[str, Any]) -> None:
+    """FastAPI documents a route's error responses in the media type of its successful one, but
+    an error is JSON, a streaming route's too."""
+    for operations in schema["paths"].values():
+        for operation in operations.values():
+            for status, response in operation["responses"].items():
+                content = response.get("content", {})
+                if status.startswith(("4", "5")) and "text/event-stream" in content:
+                    content["application/json"] = content.pop("text/event-stream")
 
 
 def _configure_logging() -> None:
@@ -208,13 +238,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def openapi() -> dict[str, Any]:
         schema = generate_openapi()
         _remove_default_validation_errors(schema)
+        _document_errors_as_json(schema)
         return schema
 
     app.openapi = openapi
     app.add_exception_handler(ApiError, handle_api_error)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(StarletteHTTPException, handle_http_exception)
-    app.middleware("http")(log_request)
+    app.add_middleware(RequestLog)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_allowed_origins,

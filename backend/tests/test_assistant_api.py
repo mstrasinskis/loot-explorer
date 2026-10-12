@@ -1,8 +1,8 @@
-"""POST /api/assistant/messages on the test database, with a scripted model: the response, the
-conversation that reaches the model, the bodies it rejects, the error codes with the usage
-records, a failed tool, the log line, and the trace under the request's ID. One test runs the
-real client against a mocked
-OpenRouter, and checks that no transaction is open while the route waits for the model."""
+"""POST /api/assistant/messages on the test database, with a scripted model: the stream of steps
+and the answer, the conversation that reaches the model, the bodies it rejects, the errors of a
+run with the usage records, a failed tool, the log line, the trace under the request's ID, and a
+client that leaves mid-run. One test runs the real client against a mocked OpenRouter, and checks
+that no transaction is open while the route waits for the model."""
 
 import itertools
 import json
@@ -12,13 +12,15 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import anyio
 import httpx
 import pytest
 import respx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolMessage
+from langchain_core.outputs import ChatResult
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -101,6 +103,26 @@ async def billed_calls(db_connection: AsyncConnection) -> list[tuple[Any, ...]]:
     return [tuple(row) for row in result]
 
 
+def stream_events(response: httpx.Response) -> list[dict[str, Any]]:
+    """The data of each event of the run's stream, in order. The server writes each event as one
+    `data:` line of JSON."""
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    return [
+        json.loads(line.removeprefix("data: "))
+        for line in response.text.splitlines()
+        if line.startswith("data: ")
+    ]
+
+
+def answer_of(response: httpx.Response) -> dict[str, Any]:
+    """The answer, the stream's last event, after a step for each of the run's tool calls."""
+    *steps, last = stream_events(response)
+    assert last["type"] == "answer"
+    assert steps == [{"type": "step", "toolCall": call} for call in last["answer"]["toolCalls"]]
+    return last["answer"]
+
+
 def log_fields(caplog: pytest.LogCaptureFixture) -> dict[str, Any]:
     """The fields of the request log line of the test's one assistant request."""
     lines = [
@@ -143,8 +165,7 @@ async def test_the_reply_carries_the_cited_items_sources_tool_calls_and_usage(
 
         response = await post_messages(api, token, "How do I care for my boots?")
 
-    assert response.status_code == 200
-    body = response.json()
+    body = answer_of(response)
     calls = body.pop("toolCalls")
     assert body == {
         "reply": "Your Brown Chelsea boots want a leather conditioner.",
@@ -195,7 +216,7 @@ async def test_the_whole_conversation_reaches_the_model(
         api, token, "Where are my boots?", "In the hallway shoe rack.", "And now?"
     )
 
-    assert response.status_code == 200
+    assert answer_of(response)["reply"] == "Still in the hallway."
     [messages] = model.calls
     assert isinstance(messages[0], SystemMessage)
     assert messages[0].content == SYSTEM_PROMPT
@@ -287,42 +308,49 @@ def endless_tool_calls() -> ScriptedChatModel:
     )
 
 
-# A model that fails the run, with the status and code of the failure, and how many model
-# calls the run billed before it
-FAILED_RUNS: dict[str, tuple[Callable[[], BaseChatModel], int, str, int]] = {
-    "model-limit": (endless_tool_calls, 502, "call_limit_exceeded", MODEL_CALL_LIMIT),
+# A model that fails the run, with the code of the failure, the tool calls that ended before it,
+# and the model calls that the run billed
+FAILED_RUNS: dict[str, tuple[Callable[[], BaseChatModel], str, int, int]] = {
+    "model-limit": (
+        endless_tool_calls,
+        "call_limit_exceeded",
+        MODEL_CALL_LIMIT,
+        MODEL_CALL_LIMIT,
+    ),
     "free-text": (
         lambda: scripted(tool_calls(("summarize_catalog", {})), AIMessage(content="Just text.")),
-        502,
         "invalid_model_output",
+        1,
         1,
     ),
     "connection": (
         lambda: scripted(tool_calls(("summarize_catalog", {})), httpx.ConnectError("refused")),
-        502,
         "provider_error",
         1,
+        1,
     ),
-    "timeout": (lambda: scripted(httpx.ReadTimeout("slow")), 504, "provider_timeout", 0),
+    "timeout": (lambda: scripted(httpx.ReadTimeout("slow")), "provider_timeout", 0, 0),
 }
 
 
 @pytest.mark.parametrize("case", FAILED_RUNS)
-async def test_a_failed_run_fails_with_its_code_and_records_what_it_billed(
+async def test_a_failed_run_ends_its_stream_with_its_error_and_records_what_it_billed(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
     use_model: Callable[[BaseChatModel], None],
+    caplog: pytest.LogCaptureFixture,
     case: str,
 ) -> None:
-    build_model, status, code, billed_count = FAILED_RUNS[case]
+    build_model, code, step_count, billed_count = FAILED_RUNS[case]
     token = await create_account(api)
     use_model(build_model())
 
-    response = await post_messages(api, token, "Anything")
+    with caplog.at_level(logging.INFO):
+        response = await post_messages(api, token, "Anything")
 
-    assert response.status_code == status
-    body = response.json()
-    assert body["error"]["code"] == code
+    *steps, body = stream_events(response)
+    assert [step["toolCall"]["name"] for step in steps] == ["summarize_catalog"] * step_count
+    assert (body["type"], body["error"]["code"], body["error"]["details"]) == ("error", code, None)
     if billed_count:
         assert body["usage"] == {
             "model": CHAT_MODEL,
@@ -370,8 +398,7 @@ async def test_a_failed_tool_reaches_the_model_as_an_error_result(
 
     response = await post_messages(api, token, "Where are my boots?")
 
-    assert response.status_code == 200
-    [call] = response.json()["toolCalls"]
+    [call] = answer_of(response)["toolCalls"]
     assert (call["name"], call["status"], call["summary"]) == ("search_catalog", "error", "failed")
     tool_result = model.calls[1][-1]
     assert json.loads(str(tool_result.content)) == {
@@ -401,7 +428,7 @@ async def test_the_log_line_has_counts_but_no_message_text(
     with caplog.at_level(logging.INFO):
         response = await post_messages(api, token, "Where are my brown boots?")
 
-    assert response.status_code == 200
+    assert answer_of(response)["reply"] == "Your boots are in the catalog."
     fields = log_fields(caplog)
     assert {
         key: value for key, value in fields.items() if key not in ("request_id", "latency_ms")
@@ -451,9 +478,8 @@ async def test_no_transaction_is_open_while_the_assistant_waits_for_the_model(
         respx.post(OPENROUTER_URL).mock(side_effect=answer)
         response = await post_messages(api, token, "What do I own?")
 
-    assert response.status_code == 200
     assert open_during_call == [False, False]
-    body = response.json()
+    body = answer_of(response)
     assert (body["reply"], [call["summary"] for call in body["toolCalls"]]) == (
         "One item.",
         ["1 item"],
@@ -473,7 +499,7 @@ async def test_the_run_is_traced_under_the_request_id(
 
     response = await post_messages(api, token, "What do I own?")
 
-    assert response.status_code == 200
+    assert answer_of(response)["reply"] == "Nothing yet."
     (root,) = client.roots()
     assert root["id"] == uuid.UUID(response.headers["X-Request-ID"])
     assert (root["name"], root["session_name"]) == ("assistant", "loot-explorer")
@@ -507,8 +533,7 @@ async def test_the_location_and_the_date_reach_the_weather_tool_and_the_prompt(
         headers=bearer(token),
     )
 
-    assert response.status_code == 200
-    body = response.json()
+    body = answer_of(response)
     assert (body["reply"], body["needsLocation"]) == ("Take the trench coat.", False)
     [call] = body["toolCalls"]
     assert (call["name"], call["arguments"], call["status"], call["summary"]) == (
@@ -542,8 +567,7 @@ async def test_without_a_location_or_a_place_the_response_asks_for_the_location(
 
     response = await post_messages(api, token, "What should I wear tomorrow?")
 
-    assert response.status_code == 200
-    body = response.json()
+    body = answer_of(response)
     assert (body["reply"], body["needsLocation"]) == ("I need your location or a place.", True)
     [call] = body["toolCalls"]
     assert (call["status"], call["summary"]) == ("error", "failed")
@@ -574,8 +598,165 @@ async def test_a_request_to_declutter_a_part_of_the_catalog_offers_decluttering(
     with caplog.at_level(logging.INFO):
         response = await post_messages(api, token, "Help me declutter my shoes")
 
-    assert response.status_code == 200
-    body = response.json()
+    body = answer_of(response)
     assert body["offersDecluttering"] is True
     assert [item["id"] for item in body["items"]] == [sneakers, boots]
     assert log_fields(caplog)["offers_decluttering"] is True
+
+
+async def test_a_lone_surrogate_in_the_reply_reaches_the_client_escaped(
+    api: httpx.AsyncClient, use_model: Callable[[BaseChatModel], None]
+) -> None:
+    token = await create_account(api)
+    # JSON.parse() accepts an unpaired surrogate escape, and UTF-8 cannot encode one.
+    text = f"Tote {chr(0xD800)} bag"
+    use_model(scripted(reply(text)))
+
+    response = await post_messages(api, token, "What do I own?")
+
+    assert response.content.isascii()
+    assert json.dumps(text).encode() in response.content
+    assert answer_of(response)["reply"] == text
+
+
+class PacedChatModel(ScriptedChatModel):
+    """A scripted model whose calls run on the event loop, and answer only once `ready` holds for
+    their messages, within five seconds, so that a test can hold the run between its steps. It
+    counts the calls that were cancelled while they waited."""
+
+    ready: Callable[[list[BaseMessage]], bool]
+    cancelled_calls: int = 0
+
+    async def _agenerate(
+        self, messages: list[BaseMessage], stop: list[str] | None = None, *args: Any, **kwargs: Any
+    ) -> ChatResult:
+        try:
+            with anyio.fail_after(5):
+                while not self.ready(messages):
+                    await anyio.sleep(0.01)
+        except anyio.get_cancelled_exc_class():
+            self.cancelled_calls += 1
+            raise
+        return self._generate(messages, stop)
+
+
+def tool_results(messages: list[BaseMessage]) -> int:
+    return sum(isinstance(message, ToolMessage) for message in messages)
+
+
+async def stream_over_asgi(
+    app: FastAPI, token: str, events: list[dict[str, Any]], leave: anyio.Event | None = None
+) -> None:
+    """Ask the assistant over ASGI itself, appending each event's data to `events` as the app
+    sends it, and leave once `leave` is set. httpx's ASGITransport hands the test the body only
+    once the app has sent all of it, and tells the app of a disconnect only then, so it can show
+    neither a step before the answer nor a client that leaves."""
+    body = json.dumps(messages_body(USER)).encode()
+    scope = {
+        "type": "http",
+        # As uvicorn's: a server below spec 2.4 tells the app of a disconnect only on a receive.
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": PATH,
+        "raw_path": PATH.encode(),
+        "query_string": b"",
+        "root_path": "",
+        "headers": [
+            (b"host", b"test"),
+            (b"content-type", b"application/json"),
+            (b"content-length", str(len(body)).encode()),
+            *((name.lower().encode(), value.encode()) for name, value in CLIENT_HEADERS.items()),
+            *((name.lower().encode(), value.encode()) for name, value in bearer(token).items()),
+        ],
+        "client": ("127.0.0.1", 50000),
+        "server": ("test", 80),
+    }
+    body_sent = False
+
+    async def receive() -> dict[str, Any]:
+        nonlocal body_sent
+        if not body_sent:
+            body_sent = True
+            return {"type": "http.request", "body": body, "more_body": False}
+        await (leave or anyio.Event()).wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: dict[str, Any]) -> None:
+        if message["type"] == "http.response.start":
+            assert message["status"] == 200
+            return
+        for line in message.get("body", b"").decode().splitlines():
+            if line.startswith("data: "):
+                events.append(json.loads(line.removeprefix("data: ")))
+
+    await app(scope, receive, send)
+
+
+async def test_each_step_reaches_the_client_before_the_run_goes_on(
+    app: FastAPI, api: httpx.AsyncClient, use_model: Callable[[BaseChatModel], None]
+) -> None:
+    token = await create_account(api)
+    events: list[dict[str, Any]] = []
+    # Each call waits for a step of each tool result that it holds.
+    model = PacedChatModel(
+        messages=iter(
+            [
+                tool_calls(("summarize_catalog", {})),
+                tool_calls(("list_catalog", {"categories": ["footwear"]})),
+                reply("Nothing yet."),
+            ]
+        ),
+        ready=lambda messages: len(events) >= tool_results(messages),
+    )
+    use_model(model)
+
+    await stream_over_asgi(app, token, events)
+
+    assert [event["type"] for event in events] == ["step", "step", "answer"]
+    assert [event["toolCall"]["name"] for event in events[:2]] == [
+        "summarize_catalog",
+        "list_catalog",
+    ]
+    assert len(model.calls) == 3
+
+
+async def test_a_client_that_leaves_cancels_the_run_whose_billed_calls_are_recorded(
+    app: FastAPI,
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    use_model: Callable[[BaseChatModel], None],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = await create_account(api)
+    leave = anyio.Event()
+
+    def ready(messages: list[BaseMessage]) -> bool:
+        # The second call waits until the run is cancelled, and the client leaves meanwhile.
+        if tool_results(messages) == 0:
+            return True
+        leave.set()
+        return False
+
+    model = PacedChatModel(
+        messages=iter([tool_calls(("summarize_catalog", {})), reply("Never sent.")]), ready=ready
+    )
+    use_model(model)
+
+    with caplog.at_level(logging.INFO):
+        await stream_over_asgi(app, token, [], leave)
+
+    assert model.cancelled_calls == 1
+    assert await billed_calls(db_connection) == [("chat", CHAT_MODEL, 120, None)]
+    fields = log_fields(caplog)
+    assert {
+        key: fields[key]
+        for key in ("status", "cancelled", "message_count", "model_call_count", "tool_call_count")
+    } == {
+        "status": 200,
+        "cancelled": True,
+        "message_count": 1,
+        "model_call_count": 1,
+        "tool_call_count": 1,
+    }

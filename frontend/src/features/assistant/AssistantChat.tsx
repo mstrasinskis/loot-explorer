@@ -9,8 +9,14 @@ import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
 import { routes } from '../../routes';
 import { useRunAnalysis } from '../decluttering/declutteringApi';
-import { type ChatMessage, type Location, MAX_MESSAGE_LENGTH, sendMessages } from './assistantApi';
-import AssistantMessage, { type Turn } from './AssistantMessage';
+import {
+  type ChatMessage,
+  type Conversation,
+  type Location,
+  MAX_MESSAGE_LENGTH,
+  sendMessages,
+} from './assistantApi';
+import AssistantMessage, { ToolCallLine, type ToolCallRow, type Turn } from './AssistantMessage';
 import { LOCATION_FAILED_MESSAGE, readLocation } from './geolocation';
 
 // The turn that carries the person's location, after they agreed to share it.
@@ -31,6 +37,8 @@ const AssistantChat: React.FC = () => {
   const [location, setLocation] = useState<Location | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationNotice, setLocationNotice] = useState<string | null>(null);
+  // The tool calls of the run in progress, each shown once it has ended
+  const [steps, setSteps] = useState<ToolCallRow[]>([]);
   const nextId = useRef(0);
   const endRef = useRef<HTMLDivElement>(null);
   const { data: items } = useAllItems();
@@ -40,7 +48,11 @@ const AssistantChat: React.FC = () => {
   );
 
   const { mutate, isPending, error } = useMutation({
-    mutationFn: sendMessages,
+    mutationFn: (conversation: Conversation) =>
+      sendMessages(conversation, (call) =>
+        setSteps((previous) => [...previous, { ...call, id: nextId.current++ }]),
+      ),
+    onMutate: () => setSteps([]),
     // A failed request shows its retry button at once, and the user decides.
     retry: false,
     onSuccess: (answer) => {
@@ -57,10 +69,10 @@ const AssistantChat: React.FC = () => {
   const navigate = useNavigate();
   const busy = isPending || findExcess.isPending;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn arrives, a request or a run starts, or a notice shows
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn or a step arrives, a request or a run starts, or a notice shows
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
-  }, [turns, isPending, findExcess.isPending, locationNotice]);
+  }, [turns, steps, isPending, findExcess.isPending, locationNotice]);
 
   const sendTurn = (content: string, shared: Location | null) => {
     const nextTurns: Turn[] = [...turns, { id: nextId.current++, role: 'user', content }];
@@ -190,13 +202,22 @@ const AssistantChat: React.FC = () => {
           </div>
         )}
         {isPending && (
-          <p
-            data-test-id="assistant-progress"
-            role="status"
-            className="theme-subtle-text animate-pulse text-sm"
-          >
-            Thinking… this can take up to a minute and a half.
-          </p>
+          <div className="mr-auto flex max-w-[85%] flex-col gap-2">
+            {steps.length > 0 && (
+              <ul data-test-id="assistant-steps" className="flex flex-col gap-1 text-xs">
+                {steps.map((call) => (
+                  <ToolCallLine key={call.id} call={call} />
+                ))}
+              </ul>
+            )}
+            <p
+              data-test-id="assistant-progress"
+              role="status"
+              className="theme-subtle-text animate-pulse text-sm"
+            >
+              Thinking… this can take up to a minute and a half.
+            </p>
+          </div>
         )}
         {error !== null && !isPending && (
           <LoadError
