@@ -215,7 +215,7 @@ What holds for every task:
 
 - **What:**
   - `theme: 'auto' | 'light' | 'dark'` in `useUserStore`, version 12, whose migration sets `auto`.
-  - `public/theme.js`, loaded by a plain `<script src="/theme.js">` in the head of `index.html`: it reads the choice from `user-storage` in `localStorage` and sets the `dark` class and `color-scheme` on `<html>` before the first paint, following `prefers-color-scheme` for Auto. The app updates both when the choice or the system's scheme changes, and `index.html` loses its fixed `class="dark"`.
+  - `public/theme.js`, loaded by a plain `<script src="/theme.js">` in the head of `index.html`: it reads the choice from `user-storage` in `localStorage` and sets the `dark` class and `color-scheme` on `<html>` before the first paint, following `prefers-color-scheme` for Auto. A test guards that the key and the field match between `store.ts` and the script. The app updates both when the choice or the system's scheme changes, and `index.html` loses its fixed `class="dark"`.
   - The `theme-color` meta, one per scheme with `media="(prefers-color-scheme: …)"`; the manifest's colours take the light background.
   - The Theme row of the ⋮ menu: Auto, Light and Dark.
 - **Where to start:** `frontend/src/store.ts` and `frontend/index.html`, then a pass over every screen in light against its renders.

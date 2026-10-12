@@ -11,29 +11,29 @@ The renders in [style-guide/](style-guide/) are the boards of the author's desig
 - **Chat first.** The assistant is the home page, and the composer is always at hand, at the foot of the screen.
 - **Colour is never the only cue.** A selected segment is filled and announced, an error says what failed in words, an item's colour has its name.
 - **Two themes, one set of tokens.** Every colour is a token with a light and a dark value, and no component writes a colour for one theme.
-- **Tailwind's defaults.** Font sizes are multiples of 4 px, there are four radii, spacing follows the 4 px scale, and no class holds an arbitrary value.
+- **Tailwind's defaults.** Font sizes are even and their line heights multiples of 4 px, there are four radii, spacing follows the 4 px scale, and no class holds an arbitrary value.
 
 ## Colour
 
 ### Tokens
 
-Every colour is a CSS variable with a value for each theme, and a Tailwind class through `@theme inline`. The neutral tokens are shadcn's, so the primitives use them as they are; Heath adds the heather gradients, the logo's colours and the overlay.
+Every colour is a CSS variable with a value for each theme, and a Tailwind class through `@theme inline`. The neutral tokens are shadcn's, so the primitives use them as they are; Heath adds the heather gradients, the logo's colours and the overlay. The two themes have the same steps: `card`, `secondary` and `popover` equal `muted`, and `accent` is one step past `muted`, faint in the light theme, so that what nests in one theme nests in the other.
 
 | Token | Class | Light | Dark | Use |
 |-------|-------|-------|------|-----|
-| `background` | `bg-background` | `#FCFCFD` | `#17171A` | The page, sheets, dialogs, buttons on a muted panel |
+| `background` | `bg-background` | `#FCFCFD` | `#17171A` | The page, sheets, dialogs, and the fills that sit on a muted surface |
 | `foreground` | `text-foreground` | `#212225` | `#E8E8EA` | Text, icons |
 | `muted` | `bg-muted` | `#F0F1F5` | `#232327` | Panels, text fields, the composer, the segmented control's track, the person's chat bubble |
 | `muted-foreground` | `text-muted-foreground` | `#686970` | `#97989E` | Secondary text: labels, meta, captions, placeholders |
 | `card` | `bg-card` | `#F0F1F5` | `#232327` | Cards, the same grey as `muted` |
-| `popover` | `bg-popover` | `#FCFCFD` | `#232327` | Menus, popovers, tooltips |
-| `secondary` | `bg-secondary` | `#F0F1F5` | `#232327` | Round icon buttons |
-| `accent` | `bg-accent` | `#F0F1F5` | `#2B2C30` | A hovered menu item, the current page's menu item, the open menu button |
+| `popover` | `bg-popover` | `#F0F1F5` | `#232327` | Menus, popovers, tooltips |
+| `secondary` | `bg-secondary` | `#F0F1F5` | `#232327` | Round icon buttons on the page |
+| `accent` | `bg-accent` | `#E9EAEF` | `#2B2C30` | Every hover: a menu item, a ghost button, a row that opens; the current page's menu item, the open menu button, the current row of a list on a muted surface |
 | `primary` | `bg-primary` | `#707178` | `#9A9BA1` | Controls in a chosen state: the selected segment, a pressed answer, an on switch, the slider, the checkbox |
 | `primary-foreground` | `text-primary-foreground` | `#FCFCFD` | `#17171A` | Text and icons on `primary` |
 | `destructive` | `text-destructive` | `#A74149` | `#E59699` | Errors and the actions that delete |
 | `destructive-foreground` | `text-destructive-foreground` | `#FCFCFD` | `#17171A` | Text on a filled `destructive` button |
-| `border` | `border-border` | `#E7E8ED` | `#303034` | Hairlines between rows and sections, the slider's track |
+| `border` | `border-border` | `#E7E8ED` | `#303034` | Hairlines between rows and sections, the foot bar's top, the slider's track |
 | `input` | `border-input` | `#DEDFE7` | `#3B3B3F` | Outlined buttons, the sheet's grabber |
 | `ring` | `outline-ring` | `#212225` | `#E8E8EA` | The focus outline |
 | `heather-from` → `heather-to` | `bg-heather` | `#D6A0C4` → `#ADA0D8` | `#C491B3` → `#9D91C5` | The one main action of a screen |
@@ -54,7 +54,7 @@ This is the block that the [tokens task](backlog.md#heath-1-tokens-fonts-and-ico
   --foreground: #212225;
   --card: #f0f1f5;
   --card-foreground: #212225;
-  --popover: #fcfcfd;
+  --popover: #f0f1f5;
   --popover-foreground: #212225;
   --primary: #707178;
   --primary-foreground: #fcfcfd;
@@ -62,7 +62,7 @@ This is the block that the [tokens task](backlog.md#heath-1-tokens-fonts-and-ico
   --secondary-foreground: #212225;
   --muted: #f0f1f5;
   --muted-foreground: #686970;
-  --accent: #f0f1f5;
+  --accent: #e9eaef;
   --accent-foreground: #212225;
   --destructive: #a74149;
   --destructive-foreground: #fcfcfd;
@@ -139,6 +139,7 @@ This is the block that the [tokens task](backlog.md#heath-1-tokens-fonts-and-ico
 - **No opacity on text.** `text-foreground/70` and the like break the measured contrasts; secondary text is `text-muted-foreground`. Opacity is for the disabled state, `opacity-50`, and for the overlay, which holds its own.
 - **The items' colours are data, not style.** The swatches of `src/item/itemColor.ts` keep their values in both themes, with their own border, so that a white or a black item stays visible on either background.
 - **Heather is not a status.** A trial, a duplicate or a failure never turns heather. `bg-heather-soft` marks what the app points out, and a chip in it carries words.
+- **A fill on a muted surface is `background`.** A text field, a secondary or an icon button, a neutral chip or a segmented control's track that sits on a card, a panel or a menu takes `bg-background` in place of `bg-muted` or `bg-secondary`, so that it stays a shape; the current row of a list there is `bg-accent`. Hover is `bg-accent` everywhere, on the page and on a muted surface alike.
 
 ## Contrast
 
@@ -148,10 +149,10 @@ The bar is WCAG 2.1 AA, the level that EN 301 549 sets for web content: 4.5:1 fo
 |------|-------|------|-------|
 | `foreground` on `background` | 15.51 | 14.62 | 4.5 |
 | `foreground` on `muted` | 14.09 | 12.80 | 4.5 |
-| `foreground` on `accent` | 14.09 | 11.40 | 4.5 |
+| `foreground` on `accent` | 13.24 | 11.40 | 4.5 |
 | `muted-foreground` on `background` | 5.33 | 6.22 | 4.5 |
 | `muted-foreground` on `muted` | 4.84 | 5.44 | 4.5 |
-| `muted-foreground` on `accent` | 4.84 | 4.85 | 4.5 |
+| `muted-foreground` on `accent` | 4.55 | 4.85 | 4.5 |
 | `primary-foreground` on `primary` | 4.74 | 6.45 | 4.5 |
 | `destructive` on `background` | 5.86 | 7.80 | 4.5 |
 | `destructive` on `muted` | 5.32 | 6.83 | 4.5 |
@@ -164,8 +165,9 @@ The bar is WCAG 2.1 AA, the level that EN 301 549 sets for web content: 4.5:1 fo
 | `primary` on `muted`, a control | 4.30 | 5.65 | 3 |
 | `logo-mark` on `background`, a graphic | 3.55 | 6.42 | 3 |
 
-- **The heather button is told by its label.** Its fill stands at 2.11:1 against the light page and 2.33:1 against the dark one, below 3:1, which WCAG accepts for a button that its text identifies; its label stands above 6:1 on the fill.
+- **The heather button is told by its label.** Its fill stands at 2.11:1 against the light page, below 3:1, which WCAG accepts for a button that its text identifies, and above 6:1 against the dark page; its label stands above 6:1 on the fill.
 - **A text field is a faint fill,** about 1.1:1 against the page, so it is never without its visible label, and its focus draws the outline.
+- **The slider's track is a hairline,** `border` at 1.19:1 against the light page and 1.36:1 against the dark one. The thumb and the filled part, in `primary`, identify the control above 4:1, and the value is printed above it.
 - **A new pair is measured before it is used,** and joins this table.
 
 ## Themes
@@ -173,24 +175,26 @@ The bar is WCAG 2.1 AA, the level that EN 301 549 sets for web content: 4.5:1 fo
 - **Light, dark and Auto, which is the default.** Auto follows the system's `prefers-color-scheme`. The ⋮ menu offers the three as a segmented control.
 - **The choice belongs to the device,** not to the account: it is a setting in `useUserStore`, beside the currency rate.
 - **The `dark` class on `<html>` switches the tokens,** and `color-scheme` follows, so that the native controls and scrollbars match.
-- **A script file in the head applies the choice before the first paint,** so the page never flashes the other theme. It is a file of its own, because the Content Security Policy admits no inline script. The `theme-color` meta follows the background.
+- **A script file in the head applies the choice before the first paint,** so the page never flashes the other theme. It is a file of its own, because the Content Security Policy admits no inline script. It reads the choice from the store's persisted JSON in `localStorage`, under the key `user-storage`, and a test guards that the key and the field match between `store.ts` and the script. The `theme-color` meta follows the background.
 - **Until the restyle's [light theme task](backlog.md#heath-12-the-light-theme-and-the-choice),** the app stays in the dark theme, and the menu has no Theme row.
 
 ## Type
 
-Two families: Onest, self-hosted, for the headings and the figures, and the system's UI font for everything else. Every size is a multiple of 4 px, and so is every line height: they are Tailwind's own classes.
+Two families: Onest, self-hosted, for the headings and the figures, and the system's UI font for everything else. Every size is an even number of pixels and every line height a multiple of 4 px: they are Tailwind's own classes.
 
 | Role | Class | Size / line | Family and weight | For |
 |------|-------|-------------|-------------------|-----|
 | Display | `text-6xl` | 60 / 60 | Onest 400 | The one big number of a screen, such as *14* things let go |
 | Figure | `text-4xl` | 36 / 40 | Onest 500 | A key amount, such as *$2.27* per use |
 | Title | `text-2xl` | 24 / 32 | Onest 500 | Page and view titles, the item's name, the trial's end |
-| Heading | `text-xl` | 20 / 28 | Onest 500 | Section and dialog titles, the figures of a statistics grid, the app's name |
+| Heading | `text-xl` | 20 / 28 | Onest 500 | Dialog titles, the figures of a statistics grid, the app's name |
 | Card heading | `text-base` | 16 / 24 | Onest 500 | The heading inside a card or a panel |
 | Body | `text-base` | 16 / 24 | System 400, 500 for a label that acts | Everything read or pressed: the chat, the buttons, the rows, the fields |
-| Small | `text-xs` | 12 / 16 | System 400 or 500 | Labels above fields and figures, meta lines, captions, table headers, chart labels, the credits, chips |
+| Small | `text-sm` | 14 / 20 | System 400 or 500 | Section labels, labels above fields and figures, meta lines, captions, table headers, the credits, chips |
+| Caption | `text-xs` | 12 / 16 | System 400 | The labels at the ends of a chart; the smallest size, and where Small fits, Small |
 
-- **Only these six classes.** `text-sm` (14), `text-lg` (18) and `text-3xl` (30) break the rule of 4; `text-5xl` and above have no role. No arbitrary sizes, such as `text-[13px]`.
+- **Only these seven classes.** `text-lg` (18) and `text-3xl` (30) have no role, nor do `text-5xl` and above. No arbitrary sizes, such as `text-[13px]`.
+- **A section's label,** such as *Account* in Settings or *Groups* in Decluttering, is Small in `text-muted-foreground`, `font-normal`, with `mt-8` above it, and stays a heading element, `<h2>`. A page's title and a group's name are Titles.
 - **Two weights,** `font-normal` and `font-medium`. No light, semibold, bold or black.
 - **Sentence case everywhere,** in titles and buttons too. No `uppercase`, no small caps, no letter spacing.
 - **Figures** that line up, in a table or a grid, are `tabular-nums`. A figure's unit follows it in Small or Body in `text-muted-foreground`: *14* things, *$2.27* per use.
@@ -204,7 +208,7 @@ Four radii, Tailwind's own. shadcn's `--radius` and the steps computed from it g
 | Class | Radius | For |
 |-------|--------|-----|
 | `rounded-lg` | 8 px | Small things: thumbnails up to 48 px, menu items, tooltips, the checkbox |
-| `rounded-2xl` | 16 px | Cards and panels, menus and popovers, text fields, the photos in the chat |
+| `rounded-2xl` | 16 px | Cards and panels, menus and popovers, text fields, the photos in the chat, thumbnails of 64 px |
 | `rounded-3xl` | 24 px | Sheets (`rounded-t-3xl`), dialogs, large photos, the person's chat bubble |
 | `rounded-full` | — | Buttons, chips, the composer, segmented controls, switches, the slider's thumb, avatars, dots |
 
@@ -263,16 +267,24 @@ Buttons are pills: `rounded-full text-base font-medium`, with a `size-5` icon be
   - **Heather:** `bg-heather text-heather-foreground`, the one main action of a screen: *Keep 23 things*, *Let it go*, *Live without it*.
   - **Primary:** `bg-primary text-primary-foreground`, a chosen state, such as the pressed answer of *Same one, skip it* or *Keep both*, and the main action where heather is taken on the screen, such as the composer's send button.
   - **Outline:** `border border-input bg-background`, a secondary action on the page: *Sign out*.
-  - **On a muted panel:** `bg-background` with no border, the secondary action inside a panel and the composer's camera button.
-  - **Ghost:** no fill, `hover:bg-muted`, the quiet action: *Cancel*, *Bring it back*.
-  - **Icon:** `size-11`, ghost or `bg-secondary`.
+  - **On a muted surface:** `bg-background` with no border, the secondary action inside a card, a panel or a menu, and the composer's camera button.
+  - **Ghost:** no fill, `hover:bg-accent`, the quiet action: *Cancel*, *Bring it back*.
+  - **Icon:** `size-11`, ghost or `bg-secondary`, which is `bg-background` on a muted surface.
   - **Destructive:** the action that leads to a deletion is outlined with `text-destructive`, such as *Delete catalog*; the confirmation's own button is filled, `bg-destructive text-destructive-foreground`.
   - **Link:** inline text with `underline underline-offset-4`, such as the credit to Open-Meteo.
-- **States:** filled buttons take `hover:brightness-95`, the others `hover:bg-muted`; a disabled button is `opacity-50` and takes no pointer events; a pending one keeps its size and says what it does, such as *Saving…*.
+- **States:** filled buttons take `hover:brightness-95`, the others `hover:bg-accent`; a disabled button is `opacity-50` and takes no pointer events; a pending one keeps its size and says what it does, such as *Saving…*.
 
 ### The composer
 
-`rounded-full bg-muted p-1.5`, at the foot of the chat: the camera button, `size-11 rounded-full bg-background`, the text in Body with its placeholder in `text-muted-foreground`, and the send button, `size-11 rounded-full bg-heather`. On the desktop the camera button is a pill with its label, *Add from a photo*. Where a screen has a heather button of its own, such as an open item, the send button is `bg-primary`.
+`rounded-full bg-muted p-1.5`, at the foot of the chat: the camera button, `size-11 rounded-full bg-background`, the text in Body with its placeholder in `text-muted-foreground`, and the send button, `size-11 rounded-full bg-heather`. On the desktop the camera button is a pill with its label, *Add from a photo*. Where a screen has a heather button of its own, such as an open item, the send button is `bg-primary`. The text is a textarea that grows with its content, `field-sizing-content`, to `max-h-40`, then scrolls; with one line the composer is `rounded-full`, from the second `rounded-3xl`, and its buttons stay at its foot, `items-end`.
+
+### The foot bar
+
+On the phone, a screen with a main action and a way out, such as the capture review or the end of a trial, ends in a bar: `sticky bottom-0 border-t border-border bg-background px-6 py-3`, clear of the home indicator as the composer is, with *Cancel* as a ghost button at its left and the main action, `h-12` and heather, filling the rest. The list above it ends with `pb-4`, so that its last row clears the bar. On the desktop the actions close the content, and nothing sticks.
+
+### The header
+
+`h-16`, the logo at its left and the ⋮ button at its right. On the desktop the page's name follows the logo after a slash, in Body, `text-muted-foreground`. On the phone an inner page, such as Settings, shows a back button and its title in the logo's place; a flow with a *Cancel* of its own, the capture review, keeps the logo, loses the menu and shows its name at the right in the menu's place, in Body, `text-muted-foreground`.
 
 ### Fields
 
@@ -281,12 +293,12 @@ Buttons are pills: `rounded-full text-base font-medium`, with a `size-5` icon be
 - **A select:** a text field with a `ChevronDown`; its list is a menu.
 - **A switch:** a track of `h-5 w-9`, `rounded-full`. On: the track `bg-primary`, the knob `bg-primary-foreground`. Off: the track outlined in `primary`, the knob `bg-primary`.
 - **A slider:** a track of `h-1 rounded-full bg-border`, filled with `bg-primary` up to the thumb, a thumb of `size-3.5 rounded-full bg-primary`; the label and the value above it in Small, the label in `text-muted-foreground`, the value in `text-foreground font-medium`.
-- **A segmented control:** `inline-flex rounded-full bg-muted p-1`; segments of `h-9 rounded-full px-3 font-medium`, in Body, or in Small inside a menu; the selected one `bg-primary text-primary-foreground`, with `aria-pressed` or the radio role. In the dark menu, whose `popover` equals `muted`, the track blends into the menu and only the selected segment shows.
+- **A segmented control:** `inline-flex rounded-full bg-muted p-1`; segments of `h-9 rounded-full px-3 font-medium`, in Body, or in Small inside a menu; the selected one `bg-primary text-primary-foreground`, with `aria-pressed` or the radio role. On a muted surface, the menu among them, the track is `bg-background`.
 - **A checkbox:** `size-6 rounded-lg border-2 border-primary`; checked, `bg-primary` with a `Check` in `text-primary-foreground`. Its label makes the 44 px target.
 
 ### Chips
 
-`h-7 rounded-full px-3 text-xs font-medium`, in three kinds: neutral, `bg-muted text-foreground`; highlighted, `bg-heather-soft text-heather-soft-foreground`, for what the app points out; and outlined, `border border-input`, for a guess, such as an inferred purpose, with a question mark after its word.
+`h-7 rounded-full px-3 text-sm font-medium`, in three kinds: neutral, `bg-muted text-foreground`, `bg-background` on a muted surface; highlighted, `bg-heather-soft text-heather-soft-foreground`, for what the app points out; and outlined, `border border-input`, for a guess, such as an inferred purpose, with a question mark after its word.
 
 ### Cards and panels
 
@@ -295,11 +307,12 @@ Buttons are pills: `rounded-full text-base font-medium`, with a `size-5` icon be
 ### Lists and tables
 
 - **A list's rows** are separated by hairlines, `divide-y divide-border`, and are at least `h-11`. A row that opens something ends with a `ChevronRight` in `text-muted-foreground`.
+- **The current row,** where a list drives a panel beside it, such as the groups of Decluttering or the things of the capture review: `bg-muted`, a bar of `w-1 rounded-full bg-primary` at its left edge, and `aria-current="true"`; on a muted surface, `bg-accent`. A row that opens something takes `hover:bg-accent`.
 - **A table's header** is Small in `text-muted-foreground`, `font-normal`; its figures are `tabular-nums`, aligned right.
 
 ### The menu
 
-The ⋮ button in the header, `size-11`, `bg-accent` while the menu is open. The menu is `w-72 rounded-2xl border border-border bg-popover p-2 shadow-xl`. Its items are `h-11 rounded-lg px-3` in Body, with a `size-5` icon; a hovered or focused item is `bg-accent`, and the current page's item is `bg-accent` with a `Check`. The Theme row holds the segmented control.
+The ⋮ button in the header, `size-11`, `bg-accent` while the menu is open. The menu is `w-72 rounded-2xl border border-border bg-popover p-2 shadow-xl`. Its items are `h-11 rounded-lg px-3` in Body, with a `size-5` icon; a hovered or focused item is `bg-accent`, and the current page's item is `bg-accent` with a `Check`. The Theme row holds the segmented control, with its track in `bg-background`.
 
 ### Sheets, panels and dialogs
 
@@ -309,7 +322,7 @@ The ⋮ button in the header, `size-11`, `bg-accent` while the menu is open. The
 
 ### Photos
 
-`object-cover`, never stretched. Large photos, the item's and the capture's, are `rounded-3xl`; the photos in the chat are `rounded-2xl`, with the name under them in Small; thumbnails up to 48 px are `rounded-lg`.
+`object-cover`, never stretched. Large photos, the item's and the capture's, are `rounded-3xl`; the photos in the chat are `rounded-2xl`, with the name under them in Small; thumbnails are `size-12 rounded-lg` in a row of one line and `size-16 rounded-2xl` in a row of two, such as the capture's rows with their sliders.
 
 ### The chat
 
@@ -325,7 +338,7 @@ The mark is a thin ring open at its top right, with round ends, and a dot inside
 
 - **The figure** of a screen is a Display or a Figure with its unit after it, and its label above in Small.
 - **A statistics grid,** such as the item's figures or the AI use in Settings: two or three columns, each value a Heading in `font-heading`, each label under or above it in Small.
-- **A chart** is a line in `primary`, about 1.5 px, with a dot at the latest point and a dashed line for what is projected; the labels at its ends only, in Small; no grid, no legend.
+- **A chart** is a line in `primary`, about 1.5 px, with a dot at the latest point and a dashed line for what is projected; the labels at its ends only, in Caption; no grid, no legend. Under the line, where the chart is what the app points out, such as the catalog's size on the home, a fill in `heather-soft` fading to transparent towards the bottom; a chart inside a card has no fill.
 
 ### Loading, empty and failed
 
@@ -346,29 +359,29 @@ The mark is a thin ring open at its top right, with round ends, and a dot inside
 
 - **WCAG 2.1 AA:** the contrasts above, every control reachable by keyboard in the reading order and showing the focus outline, and the targets of 44 px.
 - **Every field has its visible label,** and every icon-only button its `aria-label`.
-- **States are announced:** `aria-pressed`, `aria-checked`, `aria-current` on the current page's menu item, `aria-invalid`.
+- **States are announced:** `aria-pressed`, `aria-checked`, `aria-current` on the current page's menu item and on the current row of a list, `aria-invalid`.
 - **Photos have an `alt`,** the item's name; decorative icons are `aria-hidden`.
 - **Text scales:** the sizes are in rem, and the page works at 200% zoom.
 - **Motion respects `prefers-reduced-motion`.**
 
 ## Checks
 
-These searches, run in `frontend/`, list the classes that break a rule: the palette colours and `dark:`; the font sizes, weights and letter spacing; the radii; and the arbitrary values and Heroicons. Each must print nothing once the restyle is done; until then, each restyle task runs them on the files it touched. They cover `src/components/ui/` too, whose primitives are restyled in place. They use `git grep -P` for its word boundaries, which Apple's git and the usual Linux builds support.
+These searches, run in `frontend/` over the whole of `src/`, the `.ts` files with class strings and `index.css` among them, list the classes that break a rule: the palette colours and `dark:`; the font sizes, weights and letter spacing; the radii; and the arbitrary values and Heroicons. Each must print nothing once the restyle is done; until then, each restyle task runs them on the files it touched. They cover `src/components/ui/` too, whose primitives are restyled in place. They use `git grep -P` for its word boundaries, which Apple's git and the usual Linux builds support.
 
 ```bash
-git grep -nP '\b(bg|text|border|ring|outline|fill|stroke|from|via|to|divide|placeholder|decoration|shadow|accent|caret)-(slate|gray|zinc|neutral|stone|mist|mauve|olive|taupe|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|black|white)\b|\bdark:|\[#[0-9a-fA-F]{3,8}\]|\[(rgb|rgba|hsl|oklch)\(' -- 'src/*.tsx'
+git grep -nP '\b(bg|text|border|ring|outline|fill|stroke|from|via|to|divide|placeholder|decoration|shadow|accent|caret)-(slate|gray|zinc|neutral|stone|mist|mauve|olive|taupe|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|black|white)\b|\bdark:|\[#[0-9a-fA-F]{3,8}\]|\[(rgb|rgba|hsl|oklch)\(' -- src
 ```
 
 ```bash
-git grep -nP '\btext-(sm|lg|3xl|5xl|7xl|8xl|9xl)\b|\btext-\[|\bfont-(thin|extralight|light|semibold|bold|extrabold|black)\b|\b(uppercase|small-caps)\b|\btracking-' -- 'src/*.tsx'
+git grep -nP '\btext-(lg|3xl|5xl|7xl|8xl|9xl)\b|\btext-\[|\bfont-(thin|extralight|light|semibold|bold|extrabold|black)\b|\b(uppercase|small-caps)\b|\btracking-' -- src
 ```
 
 ```bash
-git grep -nP '\brounded(-(t|r|b|l|s|e|tl|tr|br|bl|ss|se|es|ee))?(-(xs|sm|md|xl|4xl|\[[^\]]*\]))?(?![\w-])' -- 'src/*.tsx'
+git grep -nP '\brounded(-(t|r|b|l|s|e|tl|tr|br|bl|ss|se|es|ee))?(-(xs|sm|md|xl|4xl|\[[^\]]*\]))?(?![\w-])' -- src
 ```
 
 ```bash
-git grep -nP -e '-\[[0-9.]+(px|rem|em|%)\]|@heroicons' -- 'src/*.tsx'
+git grep -nP -e '-\[[0-9.]+(px|rem|em|%|vh|vw|dvh|svh|lvh|ch)\]|\[calc\(|@heroicons' -- src
 ```
 
 ## Screens
@@ -379,8 +392,8 @@ The renders, light on the left and dark on the right. The phone boards are 390 p
 
 | Light | Dark |
 |-------|------|
-| <img src="style-guide/home-phone-light.png" width="240" alt="Home on the phone, light"> | <img src="style-guide/home-phone-dark.png" width="240" alt="Home on the phone, dark"> |
-| <img src="style-guide/home-desktop-light.png" width="400" alt="Home on the desktop, light"> | <img src="style-guide/home-desktop-dark.png" width="400" alt="Home on the desktop, dark"> |
+| <a href="style-guide/home-phone-light.png"><img src="style-guide/home-phone-light.png" width="240" alt="Home on the phone, light"></a> | <a href="style-guide/home-phone-dark.png"><img src="style-guide/home-phone-dark.png" width="240" alt="Home on the phone, dark"></a> |
+| <a href="style-guide/home-desktop-light.png"><img src="style-guide/home-desktop-light.png" width="400" alt="Home on the desktop, light"></a> | <a href="style-guide/home-desktop-dark.png"><img src="style-guide/home-desktop-dark.png" width="400" alt="Home on the desktop, dark"></a> |
 
 The chat with an answer and its items, the composer with the camera, and above the chat a trial whose last day has come. Not in the app yet: the figure and the chart of what was let go this year ([backlog](backlog.md#what-you-let-go-this-year)), the weather line above the answer ([backlog](backlog.md#the-weather-line-of-an-answer)) and photos dropped on the composer ([backlog](backlog.md#photos-dropped-on-the-composer)).
 
@@ -388,17 +401,17 @@ The chat with an answer and its items, the composer with the camera, and above t
 
 | Light | Dark |
 |-------|------|
-| <img src="style-guide/menu-phone-light.png" width="240" alt="The menu on the phone, light"> | <img src="style-guide/menu-phone-dark.png" width="240" alt="The menu on the phone, dark"> |
-| <img src="style-guide/menu-desktop-light.png" width="400" alt="The menu on the desktop, light"> | <img src="style-guide/menu-desktop-dark.png" width="400" alt="The menu on the desktop, dark"> |
+| <a href="style-guide/menu-phone-light.png"><img src="style-guide/menu-phone-light.png" width="240" alt="The menu on the phone, light"></a> | <a href="style-guide/menu-phone-dark.png"><img src="style-guide/menu-phone-dark.png" width="240" alt="The menu on the phone, dark"></a> |
+| <a href="style-guide/menu-desktop-light.png"><img src="style-guide/menu-desktop-light.png" width="400" alt="The menu on the desktop, light"></a> | <a href="style-guide/menu-desktop-dark.png"><img src="style-guide/menu-desktop-dark.png" width="400" alt="The menu on the desktop, dark"></a> |
 
-Declutter, Theme and Settings. The dark renders show the segmented control's track, which the tokens blend into the menu.
+Declutter, Theme and Settings. The dark renders show the segmented control's track blending into the menu; the guide gives it `bg-background` there, in both themes.
 
 ### Capture
 
 | Light | Dark |
 |-------|------|
-| <img src="style-guide/capture-phone-light.png" width="240" alt="The capture review on the phone, light"> | <img src="style-guide/capture-phone-dark.png" width="240" alt="The capture review on the phone, dark"> |
-| <img src="style-guide/capture-desktop-light.png" width="400" alt="The capture review on the desktop, light"> | <img src="style-guide/capture-desktop-dark.png" width="400" alt="The capture review on the desktop, dark"> |
+| <a href="style-guide/capture-phone-light.png"><img src="style-guide/capture-phone-light.png" width="240" alt="The capture review on the phone, light"></a> | <a href="style-guide/capture-phone-dark.png"><img src="style-guide/capture-phone-dark.png" width="240" alt="The capture review on the phone, dark"></a> |
+| <a href="style-guide/capture-desktop-light.png"><img src="style-guide/capture-desktop-light.png" width="400" alt="The capture review on the desktop, light"></a> | <a href="style-guide/capture-desktop-dark.png"><img src="style-guide/capture-desktop-dark.png" width="400" alt="The capture review on the desktop, dark"></a> |
 
 The review of a photo: the markers on the photo, *Needs a look* for a possible duplicate, a row per thing with its keep switch, and the main action. Not in the app yet: the price and the use as sliders on the rows, a row pointing at its marker ([backlog](backlog.md#price-and-use-on-the-capture-rows)), and a missed thing added by a click on the photo ([backlog](backlog.md#a-missed-thing-from-a-point-on-the-photo)).
 
@@ -406,7 +419,7 @@ The review of a photo: the markers on the photo, *Needs a look* for a possible d
 
 | Light | Dark |
 |-------|------|
-| <img src="style-guide/trial-done-phone-light.png" width="240" alt="The end of a trial on the phone, light"> | <img src="style-guide/trial-done-phone-dark.png" width="240" alt="The end of a trial on the phone, dark"> |
+| <a href="style-guide/trial-done-phone-light.png"><img src="style-guide/trial-done-phone-light.png" width="240" alt="The end of a trial on the phone, light"></a> | <a href="style-guide/trial-done-phone-dark.png"><img src="style-guide/trial-done-phone-dark.png" width="240" alt="The end of a trial on the phone, dark"></a> |
 
 *Let it go* ends the trial with `part`, *Bring it back* with `keep`. Not in the app yet: the check-ins that the line under the title quotes ([backlog](backlog.md#check-ins-during-a-trial)).
 
@@ -414,8 +427,8 @@ The review of a photo: the markers on the photo, *Needs a look* for a possible d
 
 | Light | Dark |
 |-------|------|
-| <img src="style-guide/item-phone-light.png" width="240" alt="The item on the phone, light"> | <img src="style-guide/item-phone-dark.png" width="240" alt="The item on the phone, dark"> |
-| <img src="style-guide/item-desktop-light.png" width="400" alt="The item on the desktop, light"> | <img src="style-guide/item-desktop-dark.png" width="400" alt="The item on the desktop, dark"> |
+| <a href="style-guide/item-phone-light.png"><img src="style-guide/item-phone-light.png" width="240" alt="The item on the phone, light"></a> | <a href="style-guide/item-phone-dark.png"><img src="style-guide/item-phone-dark.png" width="240" alt="The item on the phone, dark"></a> |
+| <a href="style-guide/item-desktop-light.png"><img src="style-guide/item-desktop-light.png" width="400" alt="The item on the desktop, light"></a> | <a href="style-guide/item-desktop-dark.png"><img src="style-guide/item-desktop-dark.png" width="400" alt="The item on the desktop, dark"></a> |
 
 A sheet on the phone, a panel beside the chat on the desktop: the photo, the name, the cost per use and the figures, the notes, and the actions. Not in the app yet: the chart of the cost per use over the years, with *Spent so far* and *Uses so far* ([backlog](backlog.md#cost-per-use-over-the-years)), and *Ask about it* ([backlog](backlog.md#ask-about-an-item)).
 
@@ -423,8 +436,8 @@ A sheet on the phone, a panel beside the chat on the desktop: the photo, the nam
 
 | Light | Dark |
 |-------|------|
-| <img src="style-guide/decluttering-phone-light.png" width="240" alt="Decluttering on the phone, light"> | <img src="style-guide/decluttering-phone-dark.png" width="240" alt="Decluttering on the phone, dark"> |
-| <img src="style-guide/decluttering-desktop-light.png" width="400" alt="Decluttering on the desktop, light"> | <img src="style-guide/decluttering-desktop-dark.png" width="400" alt="Decluttering on the desktop, dark"> |
+| <a href="style-guide/decluttering-phone-light.png"><img src="style-guide/decluttering-phone-light.png" width="240" alt="Decluttering on the phone, light"></a> | <a href="style-guide/decluttering-phone-dark.png"><img src="style-guide/decluttering-phone-dark.png" width="240" alt="Decluttering on the phone, dark"></a> |
+| <a href="style-guide/decluttering-desktop-light.png"><img src="style-guide/decluttering-desktop-light.png" width="400" alt="Decluttering on the desktop, light"></a> | <a href="style-guide/decluttering-desktop-dark.png"><img src="style-guide/decluttering-desktop-dark.png" width="400" alt="Decluttering on the desktop, dark"></a> |
 
 A group with its session: on the desktop the groups and the trials on the left, the group in the middle and the session on the right; on the phone the group and the session in one column. Not in the app yet: the matrix of the items against their purposes ([backlog](backlog.md#the-decluttering-matrix)) and the quick answers to the session's question ([backlog](backlog.md#quick-answers-to-a-sessions-question)).
 
@@ -432,13 +445,13 @@ A group with its session: on the desktop the groups and the trials on the left, 
 
 | Light | Dark |
 |-------|------|
-| <img src="style-guide/settings-phone-light.png" width="240" alt="Settings on the phone, light"> | <img src="style-guide/settings-phone-dark.png" width="240" alt="Settings on the phone, dark"> |
-| <img src="style-guide/settings-desktop-light.png" width="400" alt="Settings on the desktop, light"> | <img src="style-guide/settings-desktop-dark.png" width="400" alt="Settings on the desktop, dark"> |
+| <a href="style-guide/settings-phone-light.png"><img src="style-guide/settings-phone-light.png" width="240" alt="Settings on the phone, light"></a> | <a href="style-guide/settings-phone-dark.png"><img src="style-guide/settings-phone-dark.png" width="240" alt="Settings on the phone, dark"></a> |
+| <a href="style-guide/settings-desktop-light.png"><img src="style-guide/settings-desktop-light.png" width="400" alt="Settings on the desktop, light"></a> | <a href="style-guide/settings-desktop-dark.png"><img src="style-guide/settings-desktop-dark.png" width="400" alt="Settings on the desktop, dark"></a> |
 
 The account with the token, the notes about the person, the currency and the AI use.
 
 ### The logo
 
-<img src="style-guide/logo.png" width="620" alt="The logo: the mark, the name and the tagline, at their sizes and in their colours">
+<a href="style-guide/logo.png"><img src="style-guide/logo.png" width="620" alt="The logo: the mark, the name and the tagline, at their sizes and in their colours"></a>
 
 The board of the mark as the canvas drew it, with the wordmark *minifull* and its tagline, *Rethink your stuff.* It lists 500 to 600 for the interface's accents; the guide keeps 500.

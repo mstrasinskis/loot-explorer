@@ -10,7 +10,7 @@
   - The radii run from 2 to 36 px, most of them computed from shadcn's `--radius` of 14 px, so that `rounded-2xl` is 25.2 px.
   - Heroicons and Lucide are both in use.
 - The author designed a new look on a canvas of boards, every main screen on the phone and on the desktop, in a light and a dark theme: cool greys, one heather gradient, Onest for the headings, a ⋮ menu with the theme's choice, the contrasts fixed to WCAG AA. The renders of the boards are in [docs/style-guide/](../style-guide/).
-- The author's constraints for the style: it must fit Tailwind's standard approach, because Tailwind stays the way the app is styled, so the font sizes are multiples of 4 px and the radii are few; and no brand book for now.
+- The author's constraints for the style: it must fit Tailwind's standard approach, because Tailwind stays the way the app is styled, so the font sizes are even, their line heights multiples of 4 px, and the radii are few; and no brand book for now.
 - The alternatives:
   - **Keep the current look** and tidy it: the dark theme alone, the palette classes beside the tokens, the sizes and radii as they are.
   - **Tailwind's own palettes:** Tailwind 4.2 has a grey named `mist`, bluer than the canvas's greys, which were measured for contrast in both themes; the heather gradient has no counterpart there.
@@ -20,9 +20,9 @@
 ## Decision
 
 - **The style is Heather and Mist, Heath for short:** mist greys for every surface and text, a heather gradient for the one main action of a screen, a soft heather for what the app points out. [style-guide.md](../style-guide.md) is the reference; the renders show the screens, and where they differ from it, the guide wins.
-- **Colour comes only from semantic tokens:** shadcn's variables, with a light value in `:root` and a dark one in `.dark`, and Heath's own, `heather`, `heather-soft`, `logo-mark`, `logo-name` and `overlay`. Components use the tokens' classes: no palette classes, no hex values and no `dark:` variants for colour.
+- **Colour comes only from semantic tokens:** shadcn's variables, with a light value in `:root` and a dark one in `.dark`, and Heath's own, `heather`, `heather-soft`, `logo-mark`, `logo-name` and `overlay`. The two themes have the same steps, `popover` equal to `muted` and `accent` one step past it in both, so that nesting works the same in either. Components use the tokens' classes: no palette classes, no hex values and no `dark:` variants for colour.
 - **Two themes, Auto by default.** The ⋮ menu offers Auto, Light and Dark, and Auto follows the system. The choice is the device's, a setting in `useUserStore`. A script file in the head applies it before the first paint, because the Content Security Policy admits no inline script, and `script-src 'self'` admits the file.
-- **Type in multiples of 4 px:** Tailwind's `text-xs`, `text-base`, `text-xl`, `text-2xl`, `text-4xl` and `text-6xl`, whose line heights are multiples of 4 too, in two weights, 400 and 500, and in sentence case.
+- **Type in even sizes, with line heights in multiples of 4 px:** Tailwind's `text-xs`, `text-sm`, `text-base`, `text-xl`, `text-2xl`, `text-4xl` and `text-6xl`, in two weights, 400 and 500, and in sentence case.
 - **Four radii,** Tailwind's `rounded-lg`, `rounded-2xl`, `rounded-3xl` and `rounded-full`. shadcn's `--radius` and its computed steps go, so the classes mean Tailwind's defaults.
 - **Tailwind's default spacing, shadows and breakpoints,** and no arbitrary values.
 - **Onest for the headings and the figures, self-hosted** from `@fontsource/onest`, under the SIL Open Font License 1.1, and the system's UI font for the rest. The font files are part of the build, so no font service joins the third parties, and the policy stays as it is.
