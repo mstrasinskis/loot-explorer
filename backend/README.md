@@ -1,6 +1,6 @@
-# Loot Explorer backend
+# Minifull backend
 
-The FastAPI app for Loot Explorer. Every call to an AI provider goes through it. Stage 1 moved photo recognition here from the browser ([ADR-0002](../docs/adr/0002-recognition-on-backend.md)). It serves a health check, token accounts, the item catalog with its photos, `POST /api/recognize`, the duplicate check, the assistant chat, the decluttering analysis, sessions and trials, and the usage statistics.
+The FastAPI app for Minifull. Every call to an AI provider goes through it. Stage 1 moved photo recognition here from the browser ([ADR-0002](../docs/adr/0002-recognition-on-backend.md)). It serves a health check, token accounts, the item catalog with its photos, `POST /api/recognize`, the duplicate check, the assistant chat, the decluttering analysis, sessions and trials, and the usage statistics.
 
 ## Setup
 
@@ -71,17 +71,17 @@ Bind the server only to `127.0.0.1`. Anyone who can reach it can create an accou
 To check the file, build the image and run it against a throwaway database on a network of its own, apart from Compose and its volume. The password is random, and the store settings are dummies: the check creates an account and uploads nothing.
 
 ```bash
-docker build -t loot-explorer-backend .
-docker network create loot-explorer-check
+docker build -t minifull-backend .
+docker network create minifull-check
 CHECK_PASSWORD=$(openssl rand -hex 16)
-docker run -d --name loot-explorer-check-db --network loot-explorer-check -e POSTGRES_USER=loot_explorer -e POSTGRES_DB=loot_explorer -e POSTGRES_PASSWORD="$CHECK_PASSWORD" pgvector/pgvector:0.8.6-pg18
-until docker exec loot-explorer-check-db pg_isready -q --host=127.0.0.1 --username=loot_explorer --dbname=loot_explorer; do sleep 1; done
-docker run --rm --network loot-explorer-check -e DATABASE_URL=postgresql+asyncpg://loot_explorer@loot-explorer-check-db:5432/loot_explorer -e POSTGRES_PASSWORD="$CHECK_PASSWORD" loot-explorer-backend alembic upgrade head
-docker run -d --name loot-explorer-check-api --network loot-explorer-check -p 127.0.0.1:18000:10000 -e DATABASE_URL=postgresql+asyncpg://loot_explorer@loot-explorer-check-db:5432/loot_explorer -e POSTGRES_PASSWORD="$CHECK_PASSWORD" -e PHOTO_STORE=supabase -e SUPABASE_URL=https://example.supabase.co -e SUPABASE_SECRET_KEY=check-only loot-explorer-backend
+docker run -d --name minifull-check-db --network minifull-check -e POSTGRES_USER=loot_explorer -e POSTGRES_DB=loot_explorer -e POSTGRES_PASSWORD="$CHECK_PASSWORD" pgvector/pgvector:0.8.6-pg18
+until docker exec minifull-check-db pg_isready -q --host=127.0.0.1 --username=loot_explorer --dbname=loot_explorer; do sleep 1; done
+docker run --rm --network minifull-check -e DATABASE_URL=postgresql+asyncpg://loot_explorer@minifull-check-db:5432/loot_explorer -e POSTGRES_PASSWORD="$CHECK_PASSWORD" minifull-backend alembic upgrade head
+docker run -d --name minifull-check-api --network minifull-check -p 127.0.0.1:18000:10000 -e DATABASE_URL=postgresql+asyncpg://loot_explorer@minifull-check-db:5432/loot_explorer -e POSTGRES_PASSWORD="$CHECK_PASSWORD" -e PHOTO_STORE=supabase -e SUPABASE_URL=https://example.supabase.co -e SUPABASE_SECRET_KEY=check-only minifull-backend
 curl http://127.0.0.1:18000/api/health
 curl -X POST -H 'X-Requested-With: loot-explorer' http://127.0.0.1:18000/api/accounts
-docker stats --no-stream loot-explorer-check-api
-docker rm -f loot-explorer-check-api loot-explorer-check-db && docker network rm loot-explorer-check
+docker stats --no-stream minifull-check-api
+docker rm -f minifull-check-api minifull-check-db && docker network rm minifull-check
 ```
 
 ## API
@@ -121,8 +121,8 @@ docker rm -f loot-explorer-check-api loot-explorer-check-db && docker network rm
 To try recognition by hand, which calls the model and spends credits, create an account and send a photo with its token. The variable keeps the token out of the terminal and the shell history.
 
 ```bash
-LOOT_TOKEN=$(curl -s -X POST -H 'X-Requested-With: loot-explorer' http://127.0.0.1:8000/api/accounts | uv run python -c 'import json, sys; print(json.load(sys.stdin)["token"])')
-curl -H 'X-Requested-With: loot-explorer' -H "Authorization: Bearer $LOOT_TOKEN" -F image=@../frontend/tests/assets/demo-small-stuff-01.jpg http://127.0.0.1:8000/api/recognize
+MINIFULL_TOKEN=$(curl -s -X POST -H 'X-Requested-With: loot-explorer' http://127.0.0.1:8000/api/accounts | uv run python -c 'import json, sys; print(json.load(sys.stdin)["token"])')
+curl -H 'X-Requested-With: loot-explorer' -H "Authorization: Bearer $MINIFULL_TOKEN" -F image=@../frontend/tests/assets/demo-small-stuff-01.jpg http://127.0.0.1:8000/api/recognize
 ```
 
 After changing the API, rewrite the contract and commit it. A test fails while the committed file is stale.
@@ -146,8 +146,8 @@ Every table has row-level security enabled, with no policy, so a migration that 
 The seed catalog in [seed/](seed/) holds 66 synthetic items, 8 of them with photos, and the notes about their owner. This command loads it into a new account, embeds its items for search, for about $0.0002, and prints the account's token to stdout and nothing else there. Without an OpenRouter key, or when the request fails, the items stay without embeddings, and stderr says so. Each run creates another account. The variable keeps the token out of the terminal and the shell history.
 
 ```bash
-LOOT_TOKEN=$(uv run python -m app.seed)
-curl -H 'X-Requested-With: loot-explorer' -H "Authorization: Bearer $LOOT_TOKEN" http://127.0.0.1:8000/api/accounts/me
+MINIFULL_TOKEN=$(uv run python -m app.seed)
+curl -H 'X-Requested-With: loot-explorer' -H "Authorization: Bearer $MINIFULL_TOKEN" http://127.0.0.1:8000/api/accounts/me
 ```
 
 After a failed embedding an item has no embedding, and after a change of `EMBEDDING_MODEL` or of the template in `app/search/template.py` a stale one. The backfill embeds these items, account by account. It spends credits, and prints counts, tokens and cost. The first failed request stops it with exit status 1. `--all` re-embeds every item.

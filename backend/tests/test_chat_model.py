@@ -92,7 +92,7 @@ async def test_request_carries_the_key_the_app_title_and_its_own_timeout(
     _, request = await ask(http_client, make_settings(), response)
 
     assert request.headers["authorization"] == f"Bearer {TEST_API_KEY}"
-    assert request.headers["x-openrouter-title"] == "Loot Explorer"
+    assert request.headers["x-openrouter-title"] == "Minifull"
     assert "http-referer" not in request.headers
     assert request.extensions["timeout"] == dict.fromkeys(("connect", "read", "write", "pool"), 10)
 

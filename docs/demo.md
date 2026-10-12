@@ -1,6 +1,6 @@
 # Demo script
 
-How a reviewer runs Loot Explorer from a fresh clone and walks through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that the Stage 6 review walked through on 2026-09-27, with decluttering, Stage 8, added on 2026-10-11, whose figures are estimates until the author's run. Paths are relative to the repository root.
+How a reviewer runs Minifull from a fresh clone and walks through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that the Stage 6 review walked through on 2026-09-27, with decluttering, Stage 8, added on 2026-10-11, whose figures are estimates until the author's run. Paths are relative to the repository root.
 
 **You need:** macOS or Linux with [Node.js](https://nodejs.org/) 20.19 or newer, [uv](https://docs.astral.sh/uv/), Docker, and an [OpenRouter](https://openrouter.ai/) key with a little credit. The whole demonstration spends about six cents; the table at the end says what each step costs.
 
@@ -46,10 +46,10 @@ About ten minutes, most of it downloads. [backend/README.md](../backend/README.m
 5. **The seed catalog.** In a second terminal, in `backend/`, this creates an account with 66 synthetic items, 8 of them with photos and the last 10 planted for decluttering, and the notes about their owner, embeds the items for search, and keeps the account's token in a shell variable:
 
    ```bash
-   LOOT_TOKEN=$(uv run python -m app.seed)
+   MINIFULL_TOKEN=$(uv run python -m app.seed)
    ```
 
-   The app asks for the token in step 1 of the demonstration. On macOS, `printf '%s' "$LOOT_TOKEN" | pbcopy` puts it on the clipboard; on Linux, `xclip -selection clipboard` does the same. Printing it is fine on your own machine, but it then sits in the terminal's scrollback.
+   The app asks for the token in step 1 of the demonstration. On macOS, `printf '%s' "$MINIFULL_TOKEN" | pbcopy` puts it on the clipboard; on Linux, `xclip -selection clipboard` does the same. Printing it is fine on your own machine, but it then sits in the terminal's scrollback.
 
 6. **The app.** In `frontend/`:
 
@@ -92,7 +92,7 @@ About ten minutes. Each step names what to expect.
 7. **Failures, if you like.** Each one keeps the app usable:
    - On the start screen, a made-up token: "The server doesn't know this token."
    - A file that is not an image as the photo: "Photo capture failed", and the chat stays.
-   - Stop the backend, send a message: "Can't reach the Loot Explorer server", with **Retry**. Start the backend again and retry: the answer arrives.
+   - Stop the backend, send a message: "Can't reach the Minifull server", with **Retry**. Start the backend again and retry: the answer arrives.
 
 8. **Afterwards.** In `backend/`, `docker compose down` stops the database and keeps the data in the Docker volume; `docker compose down --volumes` deletes it. The photos are files under `backend/data/photos/`, which is gitignored. To remove the demo catalog alone, delete it from Settings, or keep it for the next demonstration.
 

@@ -2,7 +2,7 @@
 
 Heather and Mist, Heath for short, is the app's style: quiet mist greys for every surface and text, so that the photos of the belongings carry the colour, and one heather gradient for the action that matters on a screen. It has a light and a dark theme from the same tokens, and every rule maps onto Tailwind's default scales, so the code uses Tailwind's own classes and a few semantic colours, and nothing arbitrary. [ADR-0020](adr/0020-heather-and-mist.md) records the decision, and the [restyle tasks](backlog.md#restyle-to-heath) move the app to it, screen by screen. Until a screen's task is done, it keeps its old look in the fixed dark theme.
 
-The renders in [style-guide/](style-guide/) are the boards of the author's design canvas, a private claude.ai artifact (<https://claude.ai/artifact/LLzgMbYSdbevLkzbyUTb3R>), in both themes; [Screens](#screens) shows them. Where a render differs from a rule here, in a font size, a radius or a grey between two steps, the rule wins. The renders show the app's name, Minifull, which the code takes with its [rename](backlog.md#rename-to-minifull), and a few things the app does not have yet, each with its entry in the backlog.
+The renders in [style-guide/](style-guide/) are the boards of the author's design canvas, a private claude.ai artifact (<https://claude.ai/artifact/LLzgMbYSdbevLkzbyUTb3R>), in both themes; [Screens](#screens) shows them. Where a render differs from a rule here, in a font size, a radius or a grey between two steps, the rule wins. The renders show a few things the app does not have yet, each with its entry in the backlog.
 
 ## Principles
 

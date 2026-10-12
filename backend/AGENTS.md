@@ -20,7 +20,7 @@ uv run python -m app.seed             # a new account with the seed catalog, emb
 uv run python -m app.search.backfill  # embed the items without a current entry; spends credits
 uv run python -m app.knowledge.ingest # make the knowledge base match knowledge/; spends credits
 uv run alembic revision --autogenerate -m "Add the items table"   # after a model change
-docker build -t loot-explorer-backend .      # the image for Render; development runs on the host
+docker build -t minifull-backend .      # the image for Render; development runs on the host
 ```
 
 ## Stack

@@ -7,9 +7,7 @@ const StartLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   >
     <div className="w-full max-w-md space-y-8">
       <header className="space-y-2 text-center">
-        <h1 className="theme-heading text-3xl font-black tracking-tight md:text-4xl">
-          Loot Explorer
-        </h1>
+        <h1 className="theme-heading text-3xl font-black tracking-tight md:text-4xl">Minifull</h1>
         <p className="theme-muted-text text-sm">A personal inventory of your belongings.</p>
       </header>
       {children}

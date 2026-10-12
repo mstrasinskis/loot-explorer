@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how Loot Explorer works, with the diagrams: its components and their modules, the API, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the cloud deployment, the error scenarios, the evaluation and the known limits. The root [README.md](../README.md) is the short account, for a reviewer. [demo.md](demo.md) shows the system from the outside, step by step, and [deployment.md](deployment.md) runs it in the cloud.
+This document describes how Minifull works, with the diagrams: its components and their modules, the API, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the cloud deployment, the error scenarios, the evaluation and the known limits. The root [README.md](../README.md) is the short account, for a reviewer. [demo.md](demo.md) shows the system from the outside, step by step, and [deployment.md](deployment.md) runs it in the cloud.
 
 The [ADRs](adr/) record why the system is built this way. [frontend/AGENTS.md](../frontend/AGENTS.md) and [backend/AGENTS.md](../backend/AGENTS.md) map the code file by file.
 
@@ -918,7 +918,7 @@ flowchart TB
 
 | Scenario | Backend | The user sees |
 |----------|---------|---------------|
-| The server is down or unreachable | — | "Can't reach the Loot Explorer server. Check your connection and try again." |
+| The server is down or unreachable | — | "Can't reach the Minifull server. Check your connection and try again." |
 | The stored token is unknown, such as after a database reset, or after the account was deleted on another device | 401 `unauthorized` | The start screen, with "Your token was not accepted" and the token in its field |
 | A typed token is unknown | 401 `unauthorized` | "The server doesn't know this token. Check that you entered all of it." |
 | A request lacks the client header, such as a cross-site form | 403 `forbidden` | Nothing: the app always sends it |

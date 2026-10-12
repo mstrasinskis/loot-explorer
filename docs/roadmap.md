@@ -1,8 +1,8 @@
 # Roadmap
 
-Loot Explorer is a personal inventory. It recognizes belongings in photos, lets the user review and save them, answers questions about them, and helps declutter them: it finds things that cover the same purpose, which the user may try living without. The app started as a browser-only SPA. This roadmap moves AI calls, and later the catalog, to a Python FastAPI backend in the same repository.
+Minifull is a personal inventory. It recognizes belongings in photos, lets the user review and save them, answers questions about them, and helps declutter them: it finds things that cover the same purpose, which the user may try living without. The app started as a browser-only SPA. This roadmap moves AI calls, and later the catalog, to a Python FastAPI backend in the same repository.
 
-Loot Explorer is also the author's course project.
+Minifull is also the author's course project.
 
 This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split into this roadmap, one plan per stage, the [ADRs](adr/) and the [backlog](backlog.md) on 2026-09-23. Stage numbers changed in the split. Recognition evaluation is now Stage 2, so the draft's Stages 2–5 are now Stages 3–6. The draft's LangGraph workflow became a LangChain agent ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)). The plans left the repository on 2026-10-03, when every stage was done: `git show 80d35e9:docs/plans/` lists them, each with its stage's design, commit sequence and outcome. The PRD, the original product requirements that the ADRs superseded point by point, left with them: `git show 80d35e9:docs/prd.md`.
 

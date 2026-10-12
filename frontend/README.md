@@ -1,6 +1,6 @@
-# Loot Explorer frontend
+# Minifull frontend
 
-The React app for Loot Explorer: photo capture, review of recognized items, the item catalog, the assistant chat and settings. It is a Vite single-page app built with React, TypeScript, Tailwind CSS and shadcn/ui.
+The React app for Minifull: photo capture, review of recognized items, the item catalog, the assistant chat and settings. It is a Vite single-page app built with React, TypeScript, Tailwind CSS and shadcn/ui.
 
 ## Setup
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-The dev server runs on http://localhost:5173 and proxies `/api` to the Loot Explorer backend at http://127.0.0.1:8000.
+The dev server runs on http://localhost:5173 and proxies `/api` to the Minifull backend at http://127.0.0.1:8000.
 
 To call a backend on another origin, copy `.env.example` to `.env` and set `VITE_API_BASE_URL`. The backend must list the app's origin in `CORS_ALLOWED_ORIGINS`. Every `VITE_` value ends up in the public bundle, so never put a secret there.
 
@@ -35,7 +35,7 @@ On Render, the Blueprint `render.yaml` at the repository root builds the app wit
 - The app starts with an account. Its start screen creates one on the backend, or opens one by its token, which is the account's only credential.
 - The item catalog, photos included, lives on the backend, which the app reaches through `/api`. The token and the settings live in `localStorage`.
 - Settings can delete the catalog. The backend removes the account with its items, photos and statistics, and the token stops working at once.
-- Recognition goes through the Loot Explorer backend. The app posts the photo to `/api/recognize` and never contacts OpenRouter itself.
+- Recognition goes through the Minifull backend. The app posts the photo to `/api/recognize` and never contacts OpenRouter itself.
 - The backend records every billed recognition request, including a failed one. Settings shows the totals.
 
 ### Storage locations

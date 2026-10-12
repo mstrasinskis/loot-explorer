@@ -100,7 +100,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ## Restyle to Heath
 
-The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. The [rename to Minifull](#rename-to-minifull) comes first, in commits of its own. Tasks 1 to 3 follow, one after another. Task 4 draws what a screen's task needs, before that task starts. The screens, tasks 5 to 11, may then go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
+The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3 come first, one after another. Task 4 draws what a screen's task needs, before that task starts. The screens, tasks 5 to 11, may then go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
 
 What holds for every task:
 
@@ -108,22 +108,6 @@ What holds for every task:
 - **The dark theme stays fixed until task 12.** A task checks its screens against the dark renders, and against the light ones with the `dark` class removed in the browser's tools.
 - **Done when:** the screens match their renders as far as the guide's rules allow; the guide's [checks](style-guide.md#checks) print nothing for the files the task touched; `npm run lint`, `npx tsc -b` and `npm run build` pass in `frontend/`; and the specs that cover the screens pass. A spec that a moved control breaks is updated in the same task, with its coverage kept.
 - **Then** the documents lose any statement that the task made wrong, such as where a control sits: `frontend/AGENTS.md`, the main scenario of the [README](../README.md) and [demo.md](demo.md). The task's entry goes.
-
-### Rename to Minifull
-
-- **What:** the app's name is Minifull, with the tagline *Rethink your stuff.*, and the name changes wherever a person reads it:
-  - the interface: the header, the start screen, the messages that name the server, the capture's hint, the label that a password manager saves with a new token, the `<title>` of `index.html`, and the manifest's `name` and `short_name`
-  - the API's title in `openapi.json`, and `APP_TITLE` in `backend/app/llm/openrouter.py`, the app's name on OpenRouter
-  - the assistant's system prompt, which names the app
-  - the documents, the `AGENTS.md` files and the READMEs
-  - the names that hold no data: the packages `loot-explorer-app` and `loot-explorer-backend`, which become `minifull-app` and `minifull-backend`, and the image's tag and user
-- **What stays,** by the author's choice: the names that tokens, data or a deployment depend on.
-  - The tokens' prefix `loot_`, and with it the token's checks in the backend and the frontend and the secret scan.
-  - The cloud: the Render services `loot-explorer` and `loot-explorer-api` with their addresses, so `render.yaml` and the policy's `connect-src` too, and the bucket `loot`.
-  - The local database's role, database and Compose project, so that no database is created again; the client header `X-Requested-With: loot-explorer`, which the site and the API would have to change at once; the LangSmith project; and the repository's name.
-  - Changing one of them is a task of its own, with its migration or its deployment.
-- **Where to start:** `git grep -n -i loot`, and of its lines, those that name the app for a reader. The wordmark is *minifull*, in lower case, and the name in a sentence is *Minifull*. The tagline belongs to the logo, never to a sentence.
-- **Done when:** `git grep -i 'loot explorer'` prints nothing, and `git grep -i loot` finds only the names that stay; the backend's tests and Ruff pass, and so do `npm run lint`, `npx tsc -b`, `npm run build` and the specs. The assistant's prompt changes only in the name, and whether its paid checks run again is the author's call.
 
 ### Heath 1: tokens, fonts and icons
 

@@ -14,7 +14,7 @@ from app.errors import ApiError
 from app.schemas import Usage
 
 # The title under which OpenRouter lists the app's calls
-APP_TITLE = "Loot Explorer"
+APP_TITLE = "Minifull"
 
 _MAX_UPSTREAM_MESSAGE_LENGTH = 300
 _FENCES = re.compile(r"```json|```")

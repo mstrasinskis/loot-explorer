@@ -1,6 +1,6 @@
-# Loot Explorer
+# Minifull
 
-Loot Explorer is a personal inventory. You photograph your belongings, AI recognizes them, and you review and save them. The app then tracks what each item costs you over time and how often you use it, an assistant answers questions about your things and gives care advice from a built-in knowledge base, and decluttering finds the things that cover the same purpose, ranks them with you in a chat and lets you try living without one.
+Minifull is a personal inventory. You photograph your belongings, AI recognizes them, and you review and save them. The app then tracks what each item costs you over time and how often you use it, an assistant answers questions about your things and gives care advice from a built-in knowledge base, and decluttering finds the things that cover the same purpose, ranks them with you in a chat and lets you try living without one.
 
 The engineering focus is the RAG pipeline behind the assistant, the decluttering agent with its two write tools, the cloud deployment, and an architecture that can grow with its users without a rewrite ([Engineering focus](#engineering-focus)).
 
@@ -130,7 +130,7 @@ uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --relo
 **A catalog to try.** Optional: this loads the 66 synthetic items of `backend/seed/`, 8 of them with photos and the last 10 planted for decluttering, and the notes about their owner into a new account, embeds them for about $0.0002, and keeps the token in a shell variable, out of the terminal and the history:
 
 ```bash
-LOOT_TOKEN=$(uv run python -m app.seed)
+MINIFULL_TOKEN=$(uv run python -m app.seed)
 ```
 
 **The frontend.** In `frontend/`:

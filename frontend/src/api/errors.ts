@@ -4,7 +4,7 @@ export type ErrorCode = components['schemas']['ErrorDetail']['code'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 
 const SERVER_UNREACHABLE_MESSAGE =
-  "Can't reach the Loot Explorer server. Check your connection and try again.";
+  "Can't reach the Minifull server. Check your connection and try again.";
 
 // Keyed by the generated union, so a new backend code fails `tsc` until it is listed here, and
 // the features decide whether it needs a text of its own.
@@ -58,7 +58,7 @@ export class ApiRequestError extends Error {
 /** No response arrived: the server is down or unreachable, or the browser refused the request. */
 export class ServerUnreachableError extends Error {
   constructor(options: ErrorOptions) {
-    super('No response from the Loot Explorer server', options);
+    super('No response from the Minifull server', options);
     this.name = 'ServerUnreachableError';
   }
 }

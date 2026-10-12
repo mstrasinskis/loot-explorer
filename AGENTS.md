@@ -1,10 +1,10 @@
-# AGENTS.md — Loot Explorer
+# AGENTS.md — Minifull
 
 Instructions for coding agents working in this repository. Agent instructions live in `AGENTS.md` files, as many as the code needs ([ADR-0004](docs/adr/0004-agents-md.md)). This root file holds the rules for the whole repository. Each `AGENTS.md` has a `CLAUDE.md` shim that only imports it, and a local `.gemini/settings.json`, which git ignores, points Gemini CLI to these files. Edit the `AGENTS.md` files, never the shims.
 
 ## Project
 
-Loot Explorer is a personal inventory. The user photographs their belongings, AI recognizes them, the user reviews and saves them, and the app tracks ownership cost and usage. It is a non-commercial project, built primarily for its author.
+Minifull is a personal inventory. The user photographs their belongings, AI recognizes them, the user reviews and saves them, and the app tracks ownership cost and usage. It is a non-commercial project, built primarily for its author.
 
 - The app is a React SPA in `frontend/` over a FastAPI app in `backend/`: token accounts, an item API with photos, `POST /api/recognize`, the duplicate check `POST /api/items/duplicates`, the assistant chat `POST /api/assistant/messages`, the decluttering analysis `POST /api/decluttering/analysis`, its sessions under `/api/decluttering/sessions` and its trials under `/api/decluttering/trials`, the usage statistics and a health check. The catalog lives on the server, in Postgres and a photo store, and the browser keeps only the token and the settings.
 - The assistant, the app's home page, is a LangChain agent with five read-only tools: four over the catalog and the knowledge base, a library of advice in `backend/knowledge/`, and `get_weather` over Open-Meteo, for what to wear. A request to declutter a part of the catalog gets its items from those tools and the offer of a decluttering run on them, which the chat starts; the decluttering page runs it over the whole catalog. Neither the catalog search nor the knowledge base has an endpoint of its own, and no page lists the whole catalog. A decluttering session is a second LangChain agent, on one group of the decluttering analysis, with two tools that write: a note, and a trial of living without an item.

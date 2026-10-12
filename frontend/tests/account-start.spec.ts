@@ -134,7 +134,7 @@ test('keeps the start screen for a malformed or unknown token', async ({ page })
   await page.getByTestId('account-have-token-button').click();
   await enterToken(page, 'loot_123');
 
-  await expect(form).toContainText("This isn't a Loot Explorer token.");
+  await expect(form).toContainText("This isn't a Minifull token.");
   expect(checkedTokens).toEqual([]);
 
   const unknownToken = makeToken();
