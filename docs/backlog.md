@@ -100,7 +100,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ## Restyle to Heath
 
-The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code, and so are tasks 5 and 6, the home and the end of a trial. Task 4 draws what a screen's task needs, before that task starts. The screens, tasks 7 to 11, may then go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
+The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code, and so are tasks 5 and 6, the home and the end of a trial. Task 4 draws what the canvas lacks, and no screen waits for it. The screens, tasks 7 to 11, may go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
 
 What holds for every task:
 
@@ -117,26 +117,27 @@ What holds for every task:
   - the capture while it analyses, after a failure and when it found nothing
   - the decluttering page before the first analysis, while a run is pending and after a failure, the list of sessions, a group while its session starts, and a closed session
   - the chat before the first question, the steps while an answer is prepared, a clarifying question, the sources, the offer to share the location with its notice, and the offer *Find excess among these N items*
-  - an active trial with its actions, *Needed it*, *Extend* and *Finish*
+  - an active trial with its actions, *Needed it* and *Finish*, and the end of a trial on the desktop and with its *Extend…*
   - the confirmations of a deletion
+- **With the screens' tasks:** a screen's task builds the states that no board draws from the guide's components alone, as the home and the end of a trial did, and the boards then draw what the app shows.
 - **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
-- **Done when:** each screen's task has its boards before it starts.
+- **Done when:** the canvas has a board for each of these screens and states.
 
 ### Heath 7: the item
 
-- **What:** `ItemDialog` and `ItemDetail` as the item renders: a bottom sheet on the phone and a panel beside the chat on the desktop, with the paging, the photo, the name and its line of category, colours and the container it is stored in, the cost per use as the Figure, the item's other figures in a grid, the notes, and *Edit* and *Delete* at the foot. The frequency reads *Worn* for clothing and footwear and *Used* for the rest. `ItemEditDialog` and `PhotoEditDialog` as task 4 draws them.
+- **What:** `ItemDialog` and `ItemDetail` as the item renders: a bottom sheet on the phone and a panel beside the chat on the desktop, with the paging, the photo, the name and its line of category, colours and the container it is stored in, the cost per use as the Figure, the item's other figures in a grid, the notes, and *Edit* and *Delete* at the foot. The frequency reads *Worn* for clothing and footwear and *Used* for the rest. `ItemEditDialog` and `PhotoEditDialog` as dialogs of the guide.
 - **Where to start:** `frontend/src/features/inventory/`; `tests/item-dialog.spec.ts`.
 - **Not here:** the chart of the cost per use with *Spent so far* and *Uses so far*, and *Ask about it*, which are features. Until *Ask about it* exists, the foot holds no heather button.
 
 ### Heath 8: the capture review
 
-- **What:** `CapturePreview` and `frontend/src/features/capture/preview/` as the capture renders: the photo with its markers; *Needs a look* for a thing that may be stored already, whose *Same one, skip it* and *Keep both* set its keep; a row per thing with its keep switch and its editor; and *Keep N things* as the heather action, with *Cancel*. On the desktop, the photo and the list side by side. The analysing, failed and empty states as task 4 draws them.
+- **What:** `CapturePreview` and `frontend/src/features/capture/preview/` as the capture renders: the photo with its markers; *Needs a look* for a thing that may be stored already, whose *Same one, skip it* and *Keep both* set its keep; a row per thing with its keep switch and its editor; and *Keep N things* as the heather action, with *Cancel*. On the desktop, the photo and the list side by side. The analysing, failed and empty states from the guide's components.
 - **Where to start:** `tests/capture-recognition.spec.ts`.
 - **Not here:** the price and the use on the rows, and a missed thing from a point on the photo, which are features.
 
 ### Heath 9: decluttering
 
-- **What:** `/decluttering` and `/decluttering/sessions/:id` as the decluttering renders: on the desktop, the groups and the trials in a column on the left, the group in the middle and its session on the right; on the phone, a group's page with its session below it. A group shows its title, its why, its purposes as chips, and its items with their use and cost per use. The session shows its turns, a candidate as a card with what is lost and what is gained, the trial's length as a segmented control with *Live without it* as the heather action, which sends the message that *Try 14, 30 or 90 days* sends today, and the composer. The analysis's line, its run button and the list of sessions as task 4 draws them.
+- **What:** `/decluttering` and `/decluttering/sessions/:id` as the decluttering renders: on the desktop, the groups and the trials in a column on the left, the group in the middle and its session on the right; on the phone, a group's page with its session below it. A group shows its title, its why, its purposes as chips, and its items with their use and cost per use. The session shows its turns, a candidate as a card with what is lost and what is gained, the trial's length as a segmented control with *Live without it* as the heather action, which sends the message that *Try 14, 30 or 90 days* sends today, and the composer. The analysis's line, its run button and the list of sessions from the guide's components.
 - **The one change of behaviour,** which the author decided: opening a group starts its session, as the renders show, and the *Discuss* button goes.
   - A start is a billed model call of up to two minutes, so only the person's opening of a group makes one: the page never starts a session as it loads, and the desktop selects no group of its own accord.
   - A group with an open session opens that session instead of starting another. A session keeps a copy of its group, so the match is by the group's title and items. A group whose sessions are all closed starts a new one, and the closed ones stay in the list of sessions.
@@ -147,12 +148,12 @@ What holds for every task:
 
 ### Heath 10: Settings
 
-- **What:** `/settings` as the Settings renders: the title; the account with the token, which keeps its show, hide and copy, *Sign out* and *Delete catalog*; the notes about the person as a list with *Add a note*, which keeps its save button, though the render leaves it out; the currency; and the AI use as a statistics grid. The deletion's confirmation as task 4 draws it.
+- **What:** `/settings` as the Settings renders: the title; the account with the token, which keeps its show, hide and copy, *Sign out* and *Delete catalog*; the notes about the person as a list with *Add a note*, which keeps its save button, though the render leaves it out; the currency; and the AI use as a statistics grid. The deletion's confirmation is `AppDialog`'s, which the shell's task restyled.
 - **Where to start:** `frontend/src/features/settings/`; `tests/account-start.spec.ts`, and the usage test of `tests/capture-recognition.spec.ts`.
 
 ### Heath 11: the start screen
 
-- **What:** the start screen of `frontend/src/features/account/` as task 4 draws it: creating a catalog, opening one with its token, the sign-up password when the server asks for it, and the new token, shown once.
+- **What:** the start screen of `frontend/src/features/account/`, from the guide's components: creating a catalog, opening one with its token, the sign-up password when the server asks for it, and the new token, shown once.
 - **Where to start:** `tests/account-start.spec.ts`.
 
 ### Heath 12: the light theme and the choice
