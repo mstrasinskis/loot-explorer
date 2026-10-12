@@ -1,6 +1,6 @@
 # ADR-0020: Heather and Mist is the app's style
 
-**Status:** Accepted · 2026-10-12
+**Status:** Accepted · 2026-10-12 · Updated 2026-10-13
 
 ## Context
 
@@ -30,14 +30,14 @@
 - **WCAG 2.1 AA is the bar,** the level of EN 301 549. The guide lists the measured contrasts of the tokens, and a new pair is measured before it is used.
 - **The shadcn primitives are restyled in place,** as shadcn intends when it copies them into `src/components/ui/`: their classes and variants change to the guide's, their structure and behaviour stay as generated, and `npx shadcn add` never runs again over a restyled file, because it would overwrite it.
 - **No brand book.** The guide holds what the app needs of the logo: the mark, its colours, its smallest size and the favicon.
-- **The restyle goes screen by screen,** in the order of the tasks in [backlog.md](../backlog.md#restyle-to-heath): the tokens, the primitives and the shell first, then each screen, in the dark theme, and the light theme with its choice once every screen is done.
+- **The guide's [checks](../style-guide.md#checks) keep the code to it:** searches over `frontend/src/` for the palette classes and `dark:`, the sizes and weights off the scale, the radii off the four, the arbitrary values and Heroicons, each of which prints nothing.
 
 ## Consequences
 
 - **One npm dependency in, `@fontsource/onest`, and one out, `@heroicons/react`.** No new external service.
 - **Every component changes,** the shadcn primitives in `src/components/ui/` among them, which `frontend/AGENTS.md` no longer forbids editing: it allows the guide's classes there, and the guide's checks cover `ui/` too.
-- **During the restyle, the screens not yet restyled keep their look,** on Heath's dark greys, which the `theme-*` classes take from the tokens once the tokens task is done. The palette classes, the `theme-*` classes and the `dark:` variants go by the last task, and the guide's checks find what is left.
-- **The light theme comes back** once every screen is restyled, and each screen is checked in both themes.
-- **The renders are a snapshot.** A screen or a state that the canvas lacks, such as the start screen or the item's editor, is drawn on the canvas and rendered into `docs/style-guide/` before its task.
+- **The old look is gone:** no palette class, `dark:` variant or `theme-*` class is left, and the guide's checks keep them out.
+- **Every screen is checked in both themes,** and so is every change to one.
+- **The renders are a snapshot.** A screen or a state that the canvas lacks, such as the item's editor, is built from the guide's components alone, and the canvas then draws it ([backlog.md](../backlog.md#the-boards-that-the-canvas-lacks)).
 - **The renders carry things the app does not have,** such as the figure of what was let go this year or the matrix of the decluttering. Each is a feature in the backlog, never part of a restyle.
 - **The app's name is Minifull,** the name on the canvas, with the tagline *Rethink your stuff.* The names that tokens, data or a deployment depend on keep `loot`: the tokens' prefix `loot_`, the Render services `loot-explorer` and `loot-explorer-api` with the Content Security Policy that names them, the bucket `loot`, the local database's role, database and Compose project, the client header `X-Requested-With: loot-explorer`, the LangSmith project and the repository. Changing one of them is a task of its own, with its migration or its deployment.

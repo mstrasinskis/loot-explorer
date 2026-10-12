@@ -1,6 +1,6 @@
 # Heather and Mist
 
-Heather and Mist, Heath for short, is the app's style: quiet mist greys for every surface and text, so that the photos of the belongings carry the colour, and one heather gradient for the action that matters on a screen. It has a light and a dark theme from the same tokens, and every rule maps onto Tailwind's default scales, so the code uses Tailwind's own classes and a few semantic colours, and nothing arbitrary. [ADR-0020](adr/0020-heather-and-mist.md) records the decision, and the [restyle tasks](backlog.md#restyle-to-heath) move the app to it, screen by screen.
+Heather and Mist, Heath for short, is the app's style: quiet mist greys for every surface and text, so that the photos of the belongings carry the colour, and one heather gradient for the action that matters on a screen. It has a light and a dark theme from the same tokens, and every rule maps onto Tailwind's default scales, so the code uses Tailwind's own classes and a few semantic colours, and nothing arbitrary. [ADR-0020](adr/0020-heather-and-mist.md) records the decision, and the [checks](#checks) keep the code to it.
 
 The renders in [style-guide/](style-guide/) are the boards of the author's design canvas, a private claude.ai artifact (<https://claude.ai/artifact/LLzgMbYSdbevLkzbyUTb3R>), in both themes; [Screens](#screens) shows them. Where a render differs from a rule here, in a font size, a radius or a grey between two steps, the rule wins. The renders show a few things the app does not have yet, each with its entry in the backlog.
 
@@ -12,6 +12,7 @@ The renders in [style-guide/](style-guide/) are the boards of the author's desig
 - **Colour is never the only cue.** A selected segment is filled and announced, an error says what failed in words, an item's colour has its name.
 - **Two themes, one set of tokens.** Every colour is a token with a light and a dark value, and no component writes a colour for one theme.
 - **Tailwind's defaults.** Font sizes are even and their line heights multiples of 4 px, there are four radii, spacing follows the 4 px scale, and no class holds an arbitrary value.
+- **Classes in the components.** A component styles itself with Tailwind's classes and the tokens'. `frontend/src/index.css` holds only the tokens, the two gradients, the base rules of the border, the focus and the page, and `.color-swatch`, the border that an item's colour swatch takes in each theme.
 
 ## Colour
 
@@ -48,7 +49,7 @@ Every colour is a CSS variable with a value for each theme, and a Tailwind class
 
 `card-foreground`, `popover-foreground`, `secondary-foreground` and `accent-foreground` equal `foreground`. The gradients run at 120 degrees, from the first stop to the second.
 
-This is the block that the [tokens task](backlog.md#heath-1-tokens-fonts-and-icons) puts in `frontend/src/index.css`, beside shadcn's mappings, which stay:
+This is the block in `frontend/src/index.css`, beside shadcn's mappings:
 
 ```css
 :root {
@@ -241,7 +242,7 @@ Four radii, Tailwind's own. shadcn's `--radius` and the steps computed from it g
 
 ## Icons
 
-- **Lucide only,** from `lucide-react`. Heroicons leave with the restyle.
+- **Lucide only,** from `lucide-react`.
 - **Sizes:** `size-4` beside Small text, `size-5` in buttons, rows and menus, `size-6` alone in the header. The stroke is Lucide's default.
 - **An icon-only button has an `aria-label`,** and its icon is `aria-hidden`.
 - **The common ones:**
@@ -378,7 +379,7 @@ The mark is a thin ring open at its top right, with round ends, and a dot inside
 
 ## Checks
 
-These searches, run in `frontend/` over the whole of `src/`, the `.ts` files with class strings and `index.css` among them, list the classes that break a rule: the palette colours and `dark:`; the font sizes, weights and letter spacing; the radii; and the arbitrary values and Heroicons. Each must print nothing once the restyle is done; until then, each restyle task runs them on the files it touched. They cover `src/components/ui/` too, whose primitives are restyled in place. They use `git grep -P` for its word boundaries, which Apple's git and the usual Linux builds support.
+These searches, run in `frontend/` over the whole of `src/`, the `.ts` files with class strings and `index.css` among them, list the classes that break a rule: the palette colours and `dark:`; the font sizes, weights and letter spacing; the radii; and the arbitrary values and Heroicons. Each must print nothing. They cover `src/components/ui/` too, whose primitives are restyled in place. The radius search skips the lines of comments, where *rounded* is a plain word. They use `git grep -P` for its word boundaries, which Apple's git and the usual Linux builds support; it searches the files that git tracks, and `--untracked` adds the new ones.
 
 ```bash
 git grep -nP '\b(bg|text|border|ring|outline|fill|stroke|from|via|to|divide|placeholder|decoration|shadow|accent|caret)-(slate|gray|zinc|neutral|stone|mist|mauve|olive|taupe|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|black|white)\b|\bdark:|\[#[0-9a-fA-F]{3,8}\]|\[(rgb|rgba|hsl|oklch)\(' -- src
@@ -389,7 +390,7 @@ git grep -nP '\btext-(lg|3xl|5xl|7xl|8xl|9xl)\b|\btext-\[|\bfont-(thin|extraligh
 ```
 
 ```bash
-git grep -nP '\brounded(-(t|r|b|l|s|e|tl|tr|br|bl|ss|se|es|ee))?(-(xs|sm|md|xl|4xl|\[[^\]]*\]))?(?![\w-])' -- src
+git grep -nP '^(?!\s*(//|/?\*|\{/\*)).*\brounded(-(t|r|b|l|s|e|tl|tr|br|bl|ss|se|es|ee))?(-(xs|sm|md|xl|4xl|\[[^\]]*\]))?(?![\w-])' -- src
 ```
 
 ```bash

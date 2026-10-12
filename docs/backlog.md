@@ -1,6 +1,6 @@
 # Backlog
 
-This file holds the open work: the gates of going live, the provisional decisions, the restyle to Heath with its tasks in order, Wannabuy, which follows the restyle, and the features and operations that nothing schedules. Add an entry when work is deferred, when a decision is taken provisionally, or when a known gap is accepted for now. When the work is done, record the outcome where it belongs, usually in an ADR or in [architecture.md](architecture.md), and delete the entry. Paths are relative to the repository root.
+This file holds the open work: the gates of going live, the provisional decisions, the boards that the design canvas lacks, Wannabuy, the next feature, and the features and operations that nothing schedules. Add an entry when work is deferred, when a decision is taken provisionally, or when a known gap is accepted for now. When the work is done, record the outcome where it belongs, usually in an ADR or in [architecture.md](architecture.md), and delete the entry. Paths are relative to the repository root.
 
 ## Gates
 
@@ -98,19 +98,14 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 - **To resolve:** in `backend/`, `uv run python -m evals.decluttering.discover --today 2026-07-15`, then `uv run python -m evals.decluttering.chat <group>` for up to five proposed groups, answering as the owner from `backend/seed/profile.json` and the answer key in `backend/seed/README.md`. Judge the stopping rule with the run's `summary.md` and the transcripts, fill in the capture points of each session, commit the results folder and record the outcome in [architecture.md](architecture.md#decluttering-checks). If the rule says revise, the prompts change, each in a commit of its own, and the checks run again; if it says stop, ADR-0017 records why and the journey is rethought. Then this entry goes.
 - **Not covered:** a run over a part of the catalog, as the chat starts one. `evals.decluttering.discover` reads the whole seed, and the API tests check the chosen items and the line that tells the model about them. A scoped check against the answer key's bags would be a flag of that command, if the gate's runs call for it.
 
-## Restyle to Heath
+## Design
 
-The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code, and so are tasks 5 to 12, the home, the end of a trial, the item, the capture review, decluttering, Settings, the start screen, and the light theme with its choice. Task 4 draws what the canvas lacks, and no screen waits for it. Task 13 clears what is left.
+The design canvas, the author's private claude.ai artifact, draws the main screens of the app in both themes, and the guide's [Screens](style-guide.md#screens) show its renders ([ADR-0020](adr/0020-heather-and-mist.md)).
 
-What holds for every task:
+### The boards that the canvas lacks
 
-- **A restyle changes the look, never the behaviour.** Every control, state and `data-test-id` of the app stays, also where the canvas leaves it out, and a control that moves keeps its ID. What the renders show beyond the app's data is a feature in [Features](#features), never part of a task.
-- **Done when:** the screens match their renders as far as the guide's rules allow; the guide's [checks](style-guide.md#checks) print nothing for the files the task touched; `npm run lint`, `npx tsc -b` and `npm run build` pass in `frontend/`; and the specs that cover the screens pass. A spec that a moved control breaks is updated in the same task, with its coverage kept.
-- **Then** the documents lose any statement that the task made wrong, such as where a control sits: `frontend/AGENTS.md`, the main scenario of the [README](../README.md) and [demo.md](demo.md). The task's entry goes.
-
-### Heath 4: draw what the canvas lacks
-
-- **What:** the canvas draws the main screens, and these screens and states of the app are not drawn yet, in either theme:
+- **Blocks:** nothing. A screen or a state that no board draws is built from the guide's components alone, and its board then draws what the app shows.
+- **What:** these screens and states of the app are not drawn yet, in either theme:
   - the start screen, with the sign-up password and the new catalog's token shown once
   - the item's editor and the photo's editor
   - the capture before its photo, while it analyses, after a failure and when it found nothing
@@ -119,18 +114,12 @@ What holds for every task:
   - an active trial with its actions, *Needed it* and *Finish*, and the end of a trial on the desktop and with its *Extend…*
   - Settings while it loads, after a failure, with no notes and with no AI requests
   - the confirmations of a deletion
-- **With the screens' tasks:** a screen's task builds the states that no board draws from the guide's components alone, as the home, the end of a trial, the item's editors, the capture's states, decluttering's, Settings' and the start screen's did, and the boards then draw what the app shows.
 - **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
 - **Done when:** the canvas has a board for each of these screens and states.
 
-### Heath 13: the cleanup
-
-- **What:** the `theme-*` classes leave `index.css`, the guide's checks print nothing over the whole of `frontend/src/`, the UI rules of `frontend/AGENTS.md` point at the guide in place of the old visual language, and this section goes.
-- **Where to start:** the guide's [checks](style-guide.md#checks).
-
 ## Wannabuy
 
-Before buying something, the person photographs it, and the app shows what they already own like it and talks the purchase over with them. The author asked for it on 2026-10-12, to be built after the restyle. Its aim is to talk the person out of the purchase, but a good reason wins, because the decision is theirs. It is the other side of decluttering: a thing never bought never needs letting go.
+Before buying something, the person photographs it, and the app shows what they already own like it and talks the purchase over with them. The author asked for it on 2026-10-12, as the feature that follows the restyle. Its aim is to talk the person out of the purchase, but a good reason wins, because the decision is theirs. It is the other side of decluttering: a thing never bought never needs letting go.
 
 - **The flow:**
   1. **The start.** *Wannabuy* in the ⋮ menu, under *Declutter*, with Lucide's `ShoppingCart`. Its click opens the camera at once, as the composer's camera button does, and a cancelled camera leaves the person where they were. `/wannabuy` opened without a photo says in a sentence what it is for, with *Take a photo*.

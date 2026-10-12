@@ -206,7 +206,7 @@ The documents:
 - [docs/architecture.md](docs/architecture.md), how the system works, with the diagrams: the components and their modules, the API, the request flows, the search and RAG pipeline, the assistant and its tools, the cloud deployment, the error scenarios, the evaluation results and the known limits.
 - [docs/roadmap.md](docs/roadmap.md), the stages and every decision; [docs/adr/](docs/adr/), the accepted decisions, which override older notes.
 - [docs/backlog.md](docs/backlog.md), the open work: what gates going live, the provisional decisions and the deferred work.
-- [docs/style-guide.md](docs/style-guide.md), Heather and Mist, the style that the app moves to, with the renders of its screens in both themes.
+- [docs/style-guide.md](docs/style-guide.md), Heather and Mist, the app's style, with the renders of its screens in both themes.
 - [docs/deployment.md](docs/deployment.md), the runbook of the cloud deployment; [docs/README.md](docs/README.md), how the documents fit together.
 - [AGENTS.md](AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md) and [frontend/AGENTS.md](frontend/AGENTS.md), the rules and the file-by-file code maps, written for coding agents and useful to a reader.
 

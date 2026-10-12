@@ -118,28 +118,6 @@
   border-color: var(--swatch-border-color-dark);
 }
 
-@layer components {
-  .theme-page {
-    @apply bg-background text-foreground;
-  }
-
-  .theme-surface {
-    @apply bg-card;
-  }
-
-  .theme-muted-text {
-    @apply text-muted-foreground;
-  }
-
-  .theme-subtle-text {
-    @apply text-muted-foreground;
-  }
-
-  .theme-heading {
-    @apply text-foreground;
-  }
-}
-
 @layer base {
   * {
     @apply border-border;

@@ -93,7 +93,7 @@ For anything not listed here, read the code rather than old notes.
   - It sends the item with `PUT /api/items/{id}`, and a photo with `PUT /api/items/{id}/photo`. The server validates the item and makes the 256 px thumbnail.
   - An empty photo leaves the stored photo alone, and the save hook sends none when the photo equals the cached one.
   - A new item is written before its photo. A stored item gets its photo first, so that a failed upload leaves the item as it was.
-- **Photos:** a full photo comes from `GET /api/items/{id}/photo` and is kept as a data URL. The chat's item photos and the capture review's similar items use `item.thumbnail`, through `ItemThumbnail` in `features/inventory/` on a restyled screen, and only the item dialog loads the full photo. When you change photo behavior, check both paths.
+- **Photos:** a full photo comes from `GET /api/items/{id}/photo` and is kept as a data URL. The chat's item photos and the capture review's similar items use `item.thumbnail`, through `ItemThumbnail` in `features/inventory/`, and only the item dialog loads the full photo. When you change photo behavior, check both paths.
 - **Failures:** a failed load shows `LoadError` with a retry button, and so does the chat's failed send. A failed save or delete shows an alert and stays on the screen, so the user's input is not lost.
 - **Canvas work:** use `imageUtils.ts`. Never duplicate canvas logic in components.
 - **No normalization on read:** the API validates every item it stores, so the app takes its fields as they are. The editor's `itemDraft.ts` parses its inputs with the domain helpers, such as `normalizeAnnualUpkeep` and `normalizeDaysBetweenUses`, and sends only values that the API accepts: the API's rules are in `../backend/app/catalog/fields.py`.
@@ -112,7 +112,7 @@ For anything not listed here, read the code rather than old notes.
 
 ## UI rules
 
-- **The app is moving to Heather and Mist,** Heath for short ([style guide](../docs/style-guide.md), [ADR-0020](../docs/adr/0020-heather-and-mist.md)), screen by screen, in the order of the restyle's tasks in [the backlog](../docs/backlog.md#restyle-to-heath). A screen whose task is done follows the guide, and so does every change to it.
+- **The app's style is Heather and Mist,** Heath for short ([style guide](../docs/style-guide.md), [ADR-0020](../docs/adr/0020-heather-and-mist.md)). Every UI change follows the guide: Tailwind's classes and the tokens' in the components, no stylesheet rules of its own, a look checked in the light and the dark theme, and the guide's [checks](../docs/style-guide.md#checks) printing nothing over `src/`.
 - shadcn/ui is the base for UI primitives, and the app restyles them in place ([ADR-0020](../docs/adr/0020-heather-and-mist.md)). A file of `src/components/ui/` changes only in its classes and variants, to the guide's, and keeps shadcn's structure and behaviour. A primitive comes in with `npx shadcn add` and is restyled in the same change; the command never runs again over a file that exists, because it would overwrite the restyle.
 - **Reusable field components** are controlled and value-based: `value` plus `onChange(value)`.
   - Their public props never expose DOM event or element types. Refs and events stay internal.
