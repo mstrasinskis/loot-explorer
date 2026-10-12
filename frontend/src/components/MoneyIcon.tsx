@@ -17,8 +17,7 @@ export type MoneyAmountProps = {
 };
 
 export const MoneyAmount: React.FC<MoneyAmountProps> = ({ usd, rate, suffix, className }) => (
-  <span className={cn('inline-flex items-center gap-0.5', className)}>
-    <MoneyIcon />
+  <span className={className}>
     {formatUsdAsMoney(usd, rate)}
     {suffix}
   </span>

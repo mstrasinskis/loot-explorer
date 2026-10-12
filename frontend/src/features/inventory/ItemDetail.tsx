@@ -1,13 +1,13 @@
 import React from 'react';
 import { ImageIcon, Pencil, Trash2 } from 'lucide-react';
 import { getDaysBetweenUsesLabel } from '../../item/daysBetweenUses';
-import { toColorTestIdPart } from '../../item/itemColor';
+import { ITEM_CATEGORY_LABELS } from '../../item/itemCategory';
+import { getItemColorSwatchStyle, toColorTestIdPart } from '../../item/itemColor';
 import { noteKey } from '../../item/note';
 import { calculateCostPerUse } from '../../utils/itemCostUtils';
 import { formatItemAge } from '../../utils/itemAgeUtils';
-import ItemCategoryChip from './ItemCategoryChip';
-import ItemColorChip from './ItemColorChip';
 import {
+  useAllItems,
   useDeleteItem,
   useItemById,
   useItemPhoto,
@@ -17,30 +17,25 @@ import { useAppDialog } from '../../hooks/useAppDialog';
 import { MoneyAmount } from '../../components/MoneyIcon';
 import { useUserStore } from '../../store';
 import { Button } from '../../components/ui/button';
-import ContentSection from '../../components/app/ContentSection';
 import LoadError from '../../components/app/LoadError';
-import PageBlock from '../../components/app/PageBlock';
 import ItemEditDialog from './ItemEditDialog';
 import PhotoEditDialog from './PhotoEditDialog';
 
-const Field: React.FC<{
-  label: React.ReactNode;
-  value: React.ReactNode;
-  testId: string;
-  capitalize?: boolean;
-}> = ({ label, value, testId, capitalize = true }) => (
-  <div className="space-y-1">
-    <span className="theme-subtle-text text-[10px] font-black uppercase tracking-widest">
-      {label}
-    </span>
-    <p
-      data-test-id={testId}
-      className={`theme-heading font-bold md:text-2xl ${capitalize ? 'capitalize' : ''}`}
-    >
-      {value ?? 'N/A'}
-    </p>
+/** A figure of the grid: its value as a Heading, and its label under it. */
+const GridFigure: React.FC<{ label: string; testId: string; children: React.ReactNode }> = ({
+  label,
+  testId,
+  children,
+}) => (
+  <div className="flex flex-col-reverse">
+    <dt className="text-sm text-muted-foreground">{label}</dt>
+    <dd data-test-id={testId} className="font-heading text-xl font-medium tabular-nums">
+      {children}
+    </dd>
   </div>
 );
+
+const sentenceCase = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 type ItemDetailProps = {
   itemId: string;
@@ -48,10 +43,15 @@ type ItemDetailProps = {
   onDeleted: () => void;
 };
 
-/** An item's photo, fields and actions. */
+/**
+ * An item's photo, its name with the line of its category, colours and container, its cost per
+ * use and its other figures, its notes, and at the foot its actions, which stay in view.
+ */
 const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   const itemQuery = useItemById(itemId);
   const photoQuery = useItemPhoto(itemId);
+  // The catalog, for the name of the container, which the chat under the item has loaded.
+  const { data: catalog } = useAllItems();
   const item = itemQuery.data;
   const itemPhoto = photoQuery.data;
   const { mutateAsync: saveItem } = useSaveItemWithPhoto();
@@ -97,14 +97,14 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   };
 
   if (item === null) {
-    return <div className="p-8 text-center text-red-500 font-bold">Item not found</div>;
+    return <p className="px-6 text-muted-foreground">Item not found</p>;
   }
   if (item === undefined || itemPhoto === undefined) {
     const loadQueries = [itemQuery, photoQuery];
     const failedQuery = loadQueries.find((query) => query.isError && !query.isFetching);
     if (failedQuery) {
       return (
-        <div className="mx-auto max-w-6xl px-4 pt-6 md:px-8">
+        <div className="px-6">
           <LoadError
             error={failedQuery.error}
             message="Couldn't load the item."
@@ -119,7 +119,11 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
       );
     }
     return (
-      <div className="theme-muted-text p-8 text-center font-bold animate-pulse">Loading...</div>
+      <div role="status" className="flex flex-col gap-6 px-6">
+        <span className="sr-only">Loading…</span>
+        <div className="aspect-2/1 w-full animate-pulse rounded-3xl bg-muted" />
+        <div className="h-8 w-2/3 animate-pulse rounded-full bg-muted" />
+      </div>
     );
   }
 
@@ -130,164 +134,131 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
     annualUpkeep,
     item.daysBetweenUses,
   );
+  const container =
+    item.storedIn === '' ? undefined : catalog?.find(({ id }) => id === item.storedIn);
 
   return (
-    <div data-test-id="item-detail-page">
-      {/* Basic + Physical */}
-      <PageBlock className="pb-8 md:pb-12">
-        <div className="col-span-12 mt-8 md:col-span-3">
-          <div className="relative mx-auto aspect-square w-full max-w-[220px] md:max-w-full">
-            <Button
-              type="button"
-              data-test-id="item-detail-photo-button"
-              aria-label={itemPhoto ? `Open photo for ${item.name}` : `Add photo for ${item.name}`}
-              onClick={() => setIsPhotoModalOpen(true)}
-              variant="ghost"
-              className="group relative h-full w-full overflow-hidden rounded-full p-0 shadow-2xl"
-            >
-              {itemPhoto ? (
-                <img
-                  data-test-id="item-detail-photo"
-                  src={itemPhoto}
-                  alt={item.name}
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                />
-              ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-muted text-muted-foreground transition-colors group-hover:bg-muted/70">
-                  <ImageIcon className="size-12" aria-hidden="true" />
-                  <span className="text-xs font-black uppercase tracking-[0.24em]">Add photo</span>
-                </div>
-              )}
-            </Button>
-          </div>
-        </div>
-
-        <div className="col-span-12 flex flex-col gap-8 md:col-span-9">
-          <ContentSection title="Basic" testId="item-detail-section-basic">
-            <div className="flex flex-col gap-4">
-              <h1
-                data-test-id="item-detail-name"
-                title={item.name}
-                className="theme-heading min-w-0 line-clamp-2 text-3xl font-black leading-tight tracking-tight md:text-4xl"
-              >
-                {item.name}
-              </h1>
-              {item.notes.length > 0 && (
-                <ul
-                  data-test-id="item-detail-notes"
-                  className="list-disc space-y-1 pl-5 font-medium leading-relaxed text-slate-600 dark:text-slate-300"
-                >
-                  {item.notes.map((note, index) => (
-                    <li key={noteKey(note)} data-test-id={`item-detail-note-${index + 1}`}>
-                      {note.text}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <ItemCategoryChip
-                  category={item.category}
-                  size="xl"
-                  testId="item-detail-category"
-                />
-              </div>
-            </div>
-          </ContentSection>
-
-          <ContentSection title="Cost & Usage" testId="item-detail-section-cost">
-            <div className="flex flex-wrap gap-x-8 gap-y-5">
-              <Field
-                label="Estimated Price"
-                value={<MoneyAmount usd={item.purchasePrice || 0} rate={rate} />}
-                testId="item-detail-price"
-                capitalize={false}
-              />
-              {annualUpkeep > 0 && (
-                <Field
-                  label="Annual Upkeep"
-                  value={<MoneyAmount usd={annualUpkeep} rate={rate} suffix="/yr" />}
-                  testId="item-detail-annual-upkeep"
-                  capitalize={false}
-                />
-              )}
-              <Field
-                label="Age"
-                value={formatItemAge(item.purchaseDate)}
-                testId="item-detail-purchase-date"
-              />
-              <Field
-                label="Usage Frequency"
-                value={getDaysBetweenUsesLabel(item.daysBetweenUses)}
-                testId="item-detail-days-between-uses"
-              />
-            </div>
-          </ContentSection>
-
-          <ContentSection title="Physical" testId="item-detail-section-physical">
-            <div className="flex flex-wrap gap-3">
-              {item.colors.map((color) => (
-                <ItemColorChip
-                  key={color}
-                  color={color}
-                  size="lg"
-                  testId={`item-detail-color-${toColorTestIdPart(color)}`}
-                />
-              ))}
-            </div>
-          </ContentSection>
-        </div>
-      </PageBlock>
-
-      {/* Insights */}
-      <PageBlock testId="item-detail-section-insights" className="pb-8 md:pb-12">
-        <div className="hidden md:block md:col-span-3" />
-        <ContentSection title="Insights" className="col-span-12 md:col-span-9">
-          <div className="flex flex-wrap gap-x-8 gap-y-5">
-            <Field
-              label="Cost Per Use"
-              value={
-                costPerUse === null ? (
-                  '—'
-                ) : (
-                  <MoneyAmount usd={costPerUse} rate={rate} suffix="/use" />
-                )
-              }
-              testId="item-detail-cost-per-use"
-              capitalize={false}
+    <div data-test-id="item-detail-page" className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pb-6">
+        <button
+          type="button"
+          data-test-id="item-detail-photo-button"
+          aria-label={itemPhoto ? `Open photo for ${item.name}` : `Add photo for ${item.name}`}
+          onClick={() => setIsPhotoModalOpen(true)}
+          className="group shrink-0 overflow-hidden rounded-3xl"
+        >
+          {itemPhoto ? (
+            <img
+              data-test-id="item-detail-photo"
+              src={itemPhoto}
+              alt={item.name}
+              className="aspect-2/1 w-full object-cover transition duration-150 group-hover:brightness-95"
             />
-          </div>
-        </ContentSection>
-      </PageBlock>
+          ) : (
+            <span className="flex aspect-2/1 w-full flex-col items-center justify-center gap-2 bg-muted text-muted-foreground transition duration-150 group-hover:bg-accent">
+              <ImageIcon className="size-6" aria-hidden="true" />
+              <span className="text-sm">Add photo</span>
+            </span>
+          )}
+        </button>
 
-      {/* Actions */}
-      <PageBlock testId="item-detail-section-actions" className="pb-8 md:pb-12">
-        <div className="col-span-12 flex flex-wrap items-center justify-center gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            data-test-id="item-detail-edit-button"
-            onClick={() => setIsEditorOpen(true)}
+        <div className="flex flex-col gap-1">
+          <h2
+            data-test-id="item-detail-name"
+            className="font-heading text-2xl font-medium text-balance wrap-anywhere"
           >
-            <Pencil className="size-4" aria-hidden="true" />
-            <span>Edit</span>
-          </Button>
-          <Button
-            type="button"
-            onClick={handleDelete}
-            data-test-id="delete-item-button"
-            variant="destructive"
-          >
-            <Trash2 className="size-4" aria-hidden="true" />
-            <span>Delete</span>
-          </Button>
+            {item.name}
+          </h2>
+          <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            <span data-test-id="item-detail-category">{ITEM_CATEGORY_LABELS[item.category]}</span>
+            <span aria-hidden="true">·</span>
+            {item.colors.map((color) => (
+              <span
+                key={color}
+                data-test-id={`item-detail-color-${toColorTestIdPart(color)}`}
+                className="flex items-center gap-1.5"
+              >
+                <span
+                  aria-hidden="true"
+                  className="color-swatch size-2.5 rounded-full border"
+                  style={getItemColorSwatchStyle(color)}
+                />
+                {sentenceCase(color)}
+              </span>
+            ))}
+            {container && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span data-test-id="item-detail-container">in the {container.name}</span>
+              </>
+            )}
+          </p>
         </div>
-        <div className="col-span-12 mt-4 text-center text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
-          Added{' '}
-          <span data-test-id="item-detail-created" className="ml-1 normal-case tracking-normal">
-            {new Date(item.creationTime).toLocaleDateString()}
-          </span>
+
+        <div className="flex flex-col divide-y divide-border">
+          <p className="flex flex-wrap items-baseline gap-x-2 pb-6">
+            <span
+              data-test-id="item-detail-cost-per-use"
+              className="font-heading text-4xl font-medium tabular-nums"
+            >
+              {costPerUse === null ? '—' : <MoneyAmount usd={costPerUse} rate={rate} />}
+            </span>
+            <span className="text-muted-foreground">per use</span>
+          </p>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 py-6">
+            <GridFigure label="Paid" testId="item-detail-price">
+              <MoneyAmount usd={item.purchasePrice || 0} rate={rate} />
+            </GridFigure>
+            {annualUpkeep > 0 && (
+              <GridFigure label="Upkeep" testId="item-detail-annual-upkeep">
+                <MoneyAmount usd={annualUpkeep} rate={rate} suffix="/yr" />
+              </GridFigure>
+            )}
+            <GridFigure label="Owned" testId="item-detail-purchase-date">
+              {formatItemAge(item.purchaseDate)}
+            </GridFigure>
+            <GridFigure
+              label={item.category === 'clothing' || item.category === 'footwear' ? 'Worn' : 'Used'}
+              testId="item-detail-days-between-uses"
+            >
+              {getDaysBetweenUsesLabel(item.daysBetweenUses)}
+            </GridFigure>
+          </dl>
+          {item.notes.length > 0 && (
+            <ul data-test-id="item-detail-notes" className="flex flex-col gap-2 pt-6">
+              {item.notes.map((note, index) => (
+                <li key={noteKey(note)} data-test-id={`item-detail-note-${index + 1}`}>
+                  {note.text}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-      </PageBlock>
+      </div>
+
+      <div className="flex shrink-0 justify-end gap-2 px-6 pt-2 pb-6">
+        {/* A round icon button on the phone, a pill with its label on the desktop. */}
+        <Button
+          type="button"
+          variant="secondary"
+          data-test-id="item-detail-edit-button"
+          onClick={() => setIsEditorOpen(true)}
+          className="max-lg:w-11 max-lg:px-0"
+        >
+          <Pencil aria-hidden="true" />
+          <span className="max-lg:sr-only">Edit</span>
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon"
+          aria-label="Delete"
+          data-test-id="delete-item-button"
+          onClick={handleDelete}
+        >
+          <Trash2 aria-hidden="true" />
+        </Button>
+      </div>
 
       <ItemEditDialog
         open={isEditorOpen}

@@ -1,7 +1,6 @@
 import React from 'react';
 import { SegmentedControl, type SegmentedOption } from '../../components/fields/SegmentedControl';
 import { TextField } from '../../components/fields/TextField';
-import MoneyIcon from '../../components/MoneyIcon';
 
 type PriceMode = 'price' | 'upkeep';
 
@@ -39,8 +38,8 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
   };
 
   return (
-    <div className="space-y-2">
-      <span className="block text-sm font-medium text-slate-700 dark:text-slate-300">Price</span>
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-medium">Price</span>
       <SegmentedControl
         value={mode}
         onChange={handleModeChange}
@@ -49,7 +48,7 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
       />
 
       <TextField
-        label={<MoneyIcon />}
+        ariaLabel="Price"
         type="number"
         min={0}
         step="0.01"
@@ -60,11 +59,7 @@ const PriceModeControl: React.FC<PriceModeControlProps> = ({
 
       {mode === 'upkeep' && (
         <TextField
-          label={
-            <span className="inline-flex items-center gap-1">
-              Annual Upkeep <MoneyIcon />
-            </span>
-          }
+          label="Upkeep per year"
           type="number"
           min={0}
           step="1"

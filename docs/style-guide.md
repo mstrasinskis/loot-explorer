@@ -329,6 +329,7 @@ The ⋮ button in the header, `size-11`, `bg-accent` while the menu is open. The
 
 - **The person's message:** a bubble on the right, `rounded-3xl bg-muted px-4 py-2`, in Body.
 - **The assistant's answer:** plain Body text on the page, with no bubble; the cited items as a row of photos with their names; a footer line in Small, `text-muted-foreground`: the credit to Open-Meteo, the tool calls and the answer's price.
+- **The open item:** while its panel is open beside the chat, its photo in the chat has an outline, `outline-2 outline-offset-2 outline-primary`, and its link `aria-current="true"`.
 - **Thinking:** a line in `text-muted-foreground` with a pulse, in the answer's place. Above it, the steps: a line for each tool call as it ends, like those in the answer's list of tool calls, until the answer takes their place.
 
 ### The logo
@@ -354,13 +355,14 @@ The mark is a thin ring open at its top right, with round ends, and a dot inside
 - **The belongings are things** in what the person reads: *14 things*, *I found 24 things*. *Item* stays the code's word.
 - **The assistant speaks as I,** and the app calls the person you.
 - **Numbers as figures,** with the unit after: *3 y 2 m*, *every 2 weeks*, *$15/yr*.
+- **Money** in US dollars has its sign, and cents only when it has them: *$24*, *$0.92*. At a rate of the person's own, the amounts are in their currency, whose sign the app does not know, so they stand without one.
 - **No exclamation marks and no emoji.** An error says what failed and what to do, and never blames the person.
 
 ## Accessibility
 
 - **WCAG 2.1 AA:** the contrasts above, every control reachable by keyboard in the reading order and showing the focus outline, and the targets of 44 px.
 - **Every field has its visible label,** and every icon-only button its `aria-label`.
-- **States are announced:** `aria-pressed`, `aria-checked`, `aria-current` on the current page's menu item and on the current row of a list, `aria-invalid`.
+- **States are announced:** `aria-pressed`, `aria-checked`, `aria-current` on the current page's menu item, on the current row of a list and on the open item's photo in the chat, `aria-invalid`.
 - **Photos have an `alt`,** the item's name; decorative icons are `aria-hidden`.
 - **Text scales:** the sizes are in rem, and the page works at 200% zoom.
 - **Motion respects `prefers-reduced-motion`.**
@@ -431,7 +433,7 @@ Full screen on the phone and a dialog on the desktop. *Let it go* ends the trial
 | <a href="style-guide/item-phone-light.png"><img src="style-guide/item-phone-light.png" width="240" alt="The item on the phone, light"></a> | <a href="style-guide/item-phone-dark.png"><img src="style-guide/item-phone-dark.png" width="240" alt="The item on the phone, dark"></a> |
 | <a href="style-guide/item-desktop-light.png"><img src="style-guide/item-desktop-light.png" width="400" alt="The item on the desktop, light"></a> | <a href="style-guide/item-desktop-dark.png"><img src="style-guide/item-desktop-dark.png" width="400" alt="The item on the desktop, dark"></a> |
 
-A sheet on the phone, a panel beside the chat on the desktop: the photo, the name, the cost per use and the figures, the notes, and the actions. Not in the app yet: the chart of the cost per use over the years, with *Spent so far* and *Uses so far* ([backlog](backlog.md#cost-per-use-over-the-years)), and *Ask about it* ([backlog](backlog.md#ask-about-an-item)).
+A sheet on the phone, a panel beside the chat on the desktop: the photo, the name, the cost per use and the figures, the notes, and the actions. The chat stays at hand beside the panel, and a photo in it opens its item in the panel. The line under the name says *in the* before the container, which fits a box or a bag, because the app does not know whether a container is a shelf. Until the chart's figures exist, the grid holds two columns: *Paid*, *Upkeep* when the item has one, *Owned*, and *Worn* or *Used*. *Edit* is an icon on the phone and a pill with its label on the desktop, and *Delete* an icon beside it. Not in the app yet: the chart of the cost per use over the years, with *Spent so far* and *Uses so far* ([backlog](backlog.md#cost-per-use-over-the-years)), and *Ask about it* ([backlog](backlog.md#ask-about-an-item)).
 
 ### Decluttering
 

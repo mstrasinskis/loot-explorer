@@ -76,7 +76,7 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({ value, onChange, 
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Owned since</span>
+      <span className="text-sm font-medium">Owned since</span>
       <SegmentedControl
         value={mode}
         onChange={handleModeChange}
@@ -96,7 +96,7 @@ const PurchaseDateField: React.FC<PurchaseDateFieldProps> = ({ value, onChange, 
       ) : (
         <TextField
           type="date"
-          ariaLabel="Purchase Date"
+          ariaLabel="Purchase date"
           value={value}
           max={todayDateInputValue}
           onChange={onChange}

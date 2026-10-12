@@ -1,6 +1,6 @@
 import type React from 'react';
 import { ChevronDown } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useMatch } from 'react-router-dom';
 import type { Item } from '../../item/itemTypes';
 import { itemLocationState, routes } from '../../routes';
 import { formatAiCost } from '../../utils/aiUtils';
@@ -29,6 +29,8 @@ export const ToolCallLine: React.FC<{ call: ToolCall }> = ({ call }) => (
 );
 
 const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) => {
+  // The open item, which on the desktop stands in a panel beside the chat
+  const openItemId = useMatch(routes.item(':id'))?.params.id;
   if (turn.role === 'user') {
     return (
       <div
@@ -62,17 +64,20 @@ const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) 
         <ul className="grid grid-cols-3 gap-3 lg:grid-cols-4">
           {items.map(({ id, name }) => (
             <li key={id}>
+              {/* With an item open, a card replaces it, so that closing the item goes back to the chat. */}
               <Link
                 data-test-id="assistant-item-card"
                 to={routes.item(id)}
                 state={itemLocationState(itemIds)}
+                replace={openItemId !== undefined}
+                aria-current={id === openItemId ? 'true' : undefined}
                 className="group flex flex-col gap-2 rounded-2xl"
               >
                 <ItemThumbnail
                   name={name}
                   photo={itemsById.get(id)?.thumbnail}
                   alt=""
-                  className="aspect-square w-full rounded-2xl transition duration-150 group-hover:brightness-95"
+                  className="aspect-square w-full rounded-2xl transition duration-150 group-hover:brightness-95 group-aria-[current=true]:outline-2 group-aria-[current=true]:outline-offset-2 group-aria-[current=true]:outline-primary"
                 />
                 <span className="text-sm font-medium">{name}</span>
               </Link>

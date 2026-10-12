@@ -24,5 +24,5 @@ export const formatItemAge = (purchaseDate: number, now: number = Date.now()): s
 
   const years = Math.floor(days / 365.25);
   const remainingMonths = Math.floor((days % 365.25) / 30.4375);
-  return remainingMonths === 0 ? `${years}y` : `${years}y ${remainingMonths}m`;
+  return remainingMonths === 0 ? `${years} y` : `${years} y ${remainingMonths} m`;
 };
