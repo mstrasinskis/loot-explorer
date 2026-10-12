@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Plus } from 'lucide-react';
+import { Camera } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../../components/ui/button';
 import { useAppDialog } from '../../hooks/useAppDialog';
@@ -9,8 +9,8 @@ import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
 import type { CaptureLocationState } from './preview/types';
 
 /**
- * The "+" that starts a capture: it opens the camera, then the review with the photo. It floats
- * at the bottom right of the page, under an open dialog's overlay.
+ * The composer's camera, which starts a capture: it opens the camera, then the review with the
+ * photo. On the phone it is an icon, and on the desktop a pill with its label.
  */
 const CaptureButton: React.FC = () => {
   const navigate = useNavigate();
@@ -36,14 +36,13 @@ const CaptureButton: React.FC = () => {
     <>
       <Button
         type="button"
+        variant="on-muted"
         onClick={handleStartCapture}
         data-test-id="home-add-item-button"
-        title="Add Item"
-        aria-label="Add Item"
-        size="icon"
-        className="fixed right-5 bottom-5 z-40 size-16 rounded-full shadow-lg shadow-black/40 md:right-8 md:bottom-8"
+        className="w-11 px-0 lg:w-auto lg:px-4"
       >
-        <Plus className="size-8" aria-hidden="true" />
+        <Camera aria-hidden="true" />
+        <span className="max-lg:sr-only">Add from a photo</span>
       </Button>
       {dialogNode}
     </>

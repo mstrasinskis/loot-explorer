@@ -3,7 +3,7 @@ import LoadError from '../../components/app/LoadError';
 import TrialCard from './TrialCard';
 import { useTrials } from './trialsApi';
 
-/** The active trials at the top of the home page, or nothing while there is none. */
+/** The active trials at the top of the home page, as rows, or nothing while there is none. */
 const TrialCards: React.FC = () => {
   const trials = useTrials();
   if (trials.isPending || (trials.isSuccess && trials.data.length === 0)) return null;
@@ -11,9 +11,9 @@ const TrialCards: React.FC = () => {
     <section
       data-test-id="trial-cards"
       aria-labelledby="trial-cards-heading"
-      className="mx-auto flex w-full max-w-3xl flex-col gap-3 px-4 pt-6 md:px-8"
+      className="mx-auto w-full max-w-3xl px-6 pt-2 lg:px-8"
     >
-      <h2 id="trial-cards-heading" className="theme-heading text-lg font-bold">
+      <h2 id="trial-cards-heading" className="sr-only">
         Trials
       </h2>
       {trials.isError ? (
@@ -24,7 +24,7 @@ const TrialCards: React.FC = () => {
           testId="trial-cards-error"
         />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="divide-y divide-border border-y border-border">
           {trials.data.map((trial) => (
             <TrialCard key={trial.id} trial={trial} />
           ))}

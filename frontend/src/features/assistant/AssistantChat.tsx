@@ -2,12 +2,13 @@ import { useMutation } from '@tanstack/react-query';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import Composer from '../../components/app/Composer';
 import LoadError from '../../components/app/LoadError';
 import { Button } from '../../components/ui/button';
-import { Textarea } from '../../components/ui/textarea';
 import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
 import { routes } from '../../routes';
+import CaptureButton from '../capture/CaptureButton';
 import { useRunAnalysis } from '../decluttering/declutteringApi';
 import {
   type ChatMessage,
@@ -29,7 +30,10 @@ const toMessages = (turns: Turn[]): ChatMessage[] =>
       : { role: 'assistant', content: turn.answer.reply },
   );
 
-/** The chat, the home page. The conversation lives here, and a reload starts a new one. */
+/**
+ * The chat, the home page: the turns from the foot of the screen up, and the composer under them,
+ * with the camera. The conversation lives here, and a reload starts a new one.
+ */
 const AssistantChat: React.FC = () => {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
@@ -103,18 +107,6 @@ const AssistantChat: React.FC = () => {
     }
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    send();
-  };
-
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      send();
-    }
-  };
-
   const lastTurn = turns.at(-1);
   const offersLocation =
     lastTurn?.role === 'assistant' &&
@@ -127,28 +119,27 @@ const AssistantChat: React.FC = () => {
       ? lastTurn.answer.items.map((item) => item.id)
       : null;
 
-  // The bottom padding keeps the message row clear of the floating capture button.
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 pt-6 pb-28 md:px-8 md:pb-32">
-      <div>
-        <h1 className="theme-heading text-2xl font-bold">Assistant</h1>
-        <p className="theme-subtle-text mt-1 text-sm">
-          Ask where something is, what you own in a color, how to care for an item, what to wear
-          tomorrow, or what your catalog is worth. Or ask to declutter a part of it, such as your
-          bags.
-        </p>
-      </div>
-      <div className="flex flex-col gap-3">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-6 lg:px-8">
+      <h1 className="sr-only">Assistant</h1>
+      <div className="flex flex-1 flex-col justify-end gap-6 py-6">
+        {turns.length === 0 && !isPending && (
+          <p className="max-w-prose text-muted-foreground">
+            Ask where something is, what you own in a color, how to care for an item, what to wear
+            tomorrow, or what your catalog is worth. Or ask to declutter a part of it, such as your
+            bags.
+          </p>
+        )}
         {turns.map((turn) => (
           <AssistantMessage key={turn.id} turn={turn} itemsById={itemsById} />
         ))}
         {offersLocation && (
-          <div className="mr-auto flex max-w-[85%] flex-col items-start gap-2">
+          <div className="flex flex-col items-start gap-2">
             {locationNotice !== null && (
               <p
                 data-test-id="assistant-location-notice"
                 role="status"
-                className="theme-subtle-text text-sm"
+                className="text-sm text-muted-foreground"
               >
                 {locationNotice}
               </p>
@@ -165,7 +156,7 @@ const AssistantChat: React.FC = () => {
           </div>
         )}
         {excessCandidates !== null && (
-          <div className="mr-auto flex max-w-[85%] flex-col items-start gap-2">
+          <div className="flex flex-col items-start gap-2">
             <Button
               type="button"
               variant="outline"
@@ -185,7 +176,7 @@ const AssistantChat: React.FC = () => {
               <p
                 data-test-id="assistant-find-excess-pending"
                 role="status"
-                className="theme-subtle-text animate-pulse text-sm"
+                className="animate-pulse text-sm text-muted-foreground"
               >
                 Reading the items and grouping them. This takes up to two minutes.
               </p>
@@ -202,9 +193,12 @@ const AssistantChat: React.FC = () => {
           </div>
         )}
         {isPending && (
-          <div className="mr-auto flex max-w-[85%] flex-col gap-2">
+          <div className="flex flex-col gap-2">
             {steps.length > 0 && (
-              <ul data-test-id="assistant-steps" className="flex flex-col gap-1 text-xs">
+              <ul
+                data-test-id="assistant-steps"
+                className="flex flex-col gap-1 text-sm text-muted-foreground"
+              >
                 {steps.map((call) => (
                   <ToolCallLine key={call.id} call={call} />
                 ))}
@@ -213,7 +207,7 @@ const AssistantChat: React.FC = () => {
             <p
               data-test-id="assistant-progress"
               role="status"
-              className="theme-subtle-text animate-pulse text-sm"
+              className="animate-pulse text-muted-foreground"
             >
               Thinking… this can take up to a minute and a half.
             </p>
@@ -227,25 +221,22 @@ const AssistantChat: React.FC = () => {
             testId="assistant-error"
           />
         )}
-        <div ref={endRef} />
       </div>
-      <form onSubmit={handleSubmit} className="flex items-end gap-2">
-        <Textarea
-          data-test-id="assistant-input"
-          className="field-sizing-content"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={handleKeyDown}
-          maxLength={MAX_MESSAGE_LENGTH}
-          disabled={busy}
-          placeholder="Where are my hiking boots?"
-          aria-label="Your message"
-          rows={2}
-        />
-        <Button type="submit" data-test-id="assistant-send" disabled={busy || draft.trim() === ''}>
-          Send
-        </Button>
-      </form>
+      <Composer
+        value={draft}
+        onChange={setDraft}
+        onSend={send}
+        disabled={busy}
+        label="Your message"
+        placeholder="Ask about your things…"
+        maxLength={MAX_MESSAGE_LENGTH}
+        leading={<CaptureButton />}
+        inputTestId="assistant-input"
+        sendTestId="assistant-send"
+        className="sticky bottom-0 bg-background pb-4"
+      />
+      {/* The foot of the page, which a new turn scrolls to, so that the composer stays under it. */}
+      <div ref={endRef} />
     </main>
   );
 };

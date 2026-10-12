@@ -100,7 +100,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ## Restyle to Heath
 
-The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code. Task 4 draws what a screen's task needs, before that task starts. The screens, tasks 5 to 11, may then go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
+The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code, and so is task 5, the home. Task 4 draws what a screen's task needs, before that task starts. The screens, tasks 6 to 11, may then go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
 
 What holds for every task:
 
@@ -121,15 +121,6 @@ What holds for every task:
   - the confirmations of a deletion
 - **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
 - **Done when:** each screen's task has its boards before it starts.
-
-### Heath 5: home
-
-- **What:** `/` as the home renders:
-  - the chat, `AssistantChat` and `AssistantMessage`: the person's bubble, the answer as text, the cited items as photos, the footer line with the credit, the tool calls and the price, and the thinking line with the steps above it
-  - the composer at the foot, with the camera: the floating **+** of `CaptureButton` moves into it and keeps `home-add-item-button`; on the desktop, the camera is the pill *Add from a photo*
-  - the trials above the chat, `TrialCards` and `TrialCard`, as rows: an active trial with its actions as task 4 draws them, and a trial whose last day has come as *N days without it, done*, with *How did it go*, which opens its end (task 6). That row is the mark that [Notifications when a trial ends](#notifications-when-a-trial-ends) says costs nothing.
-- **Where to start:** the home renders; `frontend/src/features/assistant/`, `TrialCards.tsx` and `TrialCard.tsx` in `frontend/src/features/decluttering/`, and `frontend/src/features/capture/CaptureButton.tsx`; `tests/assistant-chat.spec.ts`.
-- **Not here:** the figure of what was let go, the weather line and the dropped photos, which are features.
 
 ### Heath 6: the end of a trial
 

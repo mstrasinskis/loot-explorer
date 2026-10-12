@@ -1,13 +1,14 @@
 import type React from 'react';
 import { useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { type ErrorCode, userMessage } from '../../api/errors';
-import { Avatar, AvatarFallback, AvatarImage } from '../../components/ui/avatar';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { MAX_ITEM_NOTES } from '../../item/note';
 import { routes } from '../../routes';
-import { formatDay } from './dates';
+import ItemThumbnail from '../inventory/ItemThumbnail';
+import { daysBetween, formatDay, isoDay } from './dates';
 import {
   MAX_NEED_LENGTH,
   type Trial,
@@ -20,12 +21,6 @@ import {
 const MAX_TRIAL_DAYS = 365;
 
 type Mode = 'idle' | 'needed' | 'finish' | 'extend';
-
-/** A local date as `YYYY-MM-DD`, the form the API and the date input take. */
-const isoDay = (date: Date): string =>
-  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-    .map((part) => String(part).padStart(2, '0'))
-    .join('-');
 
 const daysFromToday = (days: number): string => {
   const date = new Date();
@@ -54,9 +49,10 @@ type TrialCardProps = {
 };
 
 /**
- * One active trial: the item, until when the person lives without it and with what instead, and
- * the actions. "Needed it" takes what for and writes it as a note on the item, and "Finish" asks
- * for the decision, keep or part, or moves the last day instead.
+ * One active trial as a row: the item, until when the person lives without it and with what
+ * instead, and the actions. "Needed it" takes what for and writes it as a note on the item, and
+ * "Finish" asks for the decision, keep or part, or moves the last day instead. Once the last day
+ * has come, the row says how long the trial ran, and "How did it go" asks for the decision.
  */
 const TrialCard: React.FC<TrialCardProps> = ({ trial }) => {
   const [mode, setMode] = useState<Mode>('idle');
@@ -68,6 +64,8 @@ const TrialCard: React.FC<TrialCardProps> = ({ trial }) => {
   const pending = recordNeed.isPending || extendTrial.isPending || endTrial.isPending;
   const minDay = daysFromToday(1);
   const maxDay = daysFromToday(MAX_TRIAL_DAYS);
+  const done = trial.endsOn <= isoDay(new Date());
+  const days = daysBetween(trial.startedAt, trial.endsOn);
 
   const switchTo = (next: Mode) => {
     recordNeed.reset();
@@ -109,28 +107,44 @@ const TrialCard: React.FC<TrialCardProps> = ({ trial }) => {
           userMessage(endTrial.error, 'The trial could not be ended. Try again.', END_MESSAGES);
 
   return (
-    <li
-      data-test-id="trial-card"
-      className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4"
-    >
-      <Link
-        to={routes.item(trial.itemId)}
-        data-test-id="trial-item-link"
-        className="flex min-w-0 items-center gap-3"
-      >
-        <Avatar size="lg">
-          <AvatarImage src={trial.itemThumbnail ?? undefined} alt="" />
-          <AvatarFallback>{trial.itemName.charAt(0)}</AvatarFallback>
-        </Avatar>
-        <span className="min-w-0">
-          <span className="block truncate font-medium">{trial.itemName}</span>
-          <span className="theme-subtle-text block text-sm" data-test-id="trial-terms">
-            Living without it until {formatDay(trial.endsOn)}
-            {trial.substitutes !== '' && `, with ${trial.substitutes} instead`}
+    <li data-test-id="trial-card" className="flex flex-col gap-3 py-3">
+      <div className="flex items-center gap-3">
+        <Link
+          to={routes.item(trial.itemId)}
+          data-test-id="trial-item-link"
+          className="flex min-w-0 flex-1 items-center gap-3"
+        >
+          <ItemThumbnail
+            name={trial.itemName}
+            photo={trial.itemThumbnail}
+            alt=""
+            className="size-12 rounded-lg"
+          />
+          <span className="min-w-0">
+            <span data-test-id="trial-terms" className="block text-sm text-muted-foreground">
+              {done
+                ? `${days} ${days === 1 ? 'day' : 'days'} without it, done`
+                : `Living without it until ${formatDay(trial.endsOn)}${
+                    trial.substitutes !== '' ? `, with ${trial.substitutes} instead` : ''
+                  }`}
+            </span>
+            <span className="block truncate font-medium">{trial.itemName}</span>
           </span>
-        </span>
-      </Link>
-      {mode === 'idle' && (
+        </Link>
+        {done && mode === 'idle' && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => switchTo('finish')}
+            data-test-id="trial-finish-button"
+            className="-mr-3 gap-1 px-3"
+          >
+            How did it go
+            <ChevronRight aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+      {!done && mode === 'idle' && (
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
@@ -143,7 +157,7 @@ const TrialCard: React.FC<TrialCardProps> = ({ trial }) => {
           </Button>
           <Button
             type="button"
-            variant="secondary"
+            variant="outline"
             size="sm"
             onClick={() => switchTo('finish')}
             data-test-id="trial-finish-button"
@@ -181,6 +195,7 @@ const TrialCard: React.FC<TrialCardProps> = ({ trial }) => {
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
+            variant="outline"
             size="sm"
             disabled={pending}
             onClick={() => endTrial.mutate({ trialId: trial.id, outcome: 'keep' })}
@@ -190,7 +205,7 @@ const TrialCard: React.FC<TrialCardProps> = ({ trial }) => {
           </Button>
           <Button
             type="button"
-            variant="destructive"
+            variant="outline"
             size="sm"
             disabled={pending}
             onClick={() => endTrial.mutate({ trialId: trial.id, outcome: 'part' })}

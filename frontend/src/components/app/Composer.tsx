@@ -1,0 +1,105 @@
+import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUp } from 'lucide-react';
+import { cn } from '../../lib/utils';
+import { Button } from '../ui/button';
+
+type ComposerProps = {
+  value: string;
+  onChange: (value: string) => void;
+  /** Sends the text. Enter sends it too, and Shift+Enter breaks the line. */
+  onSend: () => void;
+  /** Disables the text and the send button, while a message is on its way. */
+  disabled: boolean;
+  /** The text's accessible name. */
+  label: string;
+  placeholder: string;
+  maxLength: number;
+  /** A button before the text, such as the camera. */
+  leading?: React.ReactNode;
+  /** The send button is heather on a screen with no heather action of its own. */
+  sendVariant?: 'heather' | 'default';
+  inputTestId: string;
+  sendTestId: string;
+  className?: string;
+};
+
+/** The pill at the foot of a chat: the text, which grows with its lines, and the send button. */
+const Composer: React.FC<ComposerProps> = ({
+  value,
+  onChange,
+  onSend,
+  disabled,
+  label,
+  placeholder,
+  maxLength,
+  leading,
+  sendVariant = 'heather',
+  inputTestId,
+  sendTestId,
+  className,
+}) => {
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const [multiline, setMultiline] = useState(false);
+
+  useEffect(() => {
+    const input = inputRef.current;
+    if (input === null) return;
+    // The empty text is one line high, and a taller one rounds the composer less.
+    const oneLine = input.offsetHeight;
+    const observer = new ResizeObserver(() => setMultiline(input.offsetHeight > oneLine));
+    observer.observe(input);
+    return () => observer.disconnect();
+  }, []);
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    onSend();
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      onSend();
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className={className}>
+      {/* The text has no outline of its own: the composer draws it around the whole pill. */}
+      <div
+        className={cn(
+          'flex items-end gap-2 bg-muted p-1.5 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-ring',
+          multiline ? 'rounded-3xl' : 'rounded-full',
+        )}
+      >
+        {leading}
+        <textarea
+          ref={inputRef}
+          data-test-id={inputTestId}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={handleKeyDown}
+          maxLength={maxLength}
+          disabled={disabled}
+          placeholder={placeholder}
+          aria-label={label}
+          rows={1}
+          className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base outline-none placeholder:text-muted-foreground disabled:opacity-50"
+        />
+        <Button
+          type="submit"
+          variant={sendVariant}
+          size="icon"
+          aria-label="Send"
+          data-test-id={sendTestId}
+          disabled={disabled || value.trim() === ''}
+        >
+          <ArrowUp aria-hidden="true" />
+        </Button>
+      </div>
+    </form>
+  );
+};
+
+export default Composer;

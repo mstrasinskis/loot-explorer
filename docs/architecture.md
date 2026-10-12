@@ -376,7 +376,7 @@ flowchart TD
     shown --> home
     check --> home
     gate -- yes --> home["Home: the trials, then the assistant chat"]
-    home -- "the + button" --> capture["Capture: the camera or a file"]
+    home -- "the camera" --> capture["Capture: the camera or a file"]
     capture --> recognize["Recognition: the model lists<br/>the items in the photo"]
     recognize --> review["Review: one card per item with its crop,<br/>duplicate warnings, edit, ignore or accept"]
     review -- save --> home
@@ -390,7 +390,7 @@ flowchart TD
     excess -- "Find excess" --> excess
     excess -- "Discuss a group" --> session["Session: the ranked candidates,<br/>a question per turn, Try N days"]
     session -- "a trial started" --> home
-    home -- "a trial card above the chat" --> trial["Needed it: a note on the item<br/>Finish: keep, part or extend"]
+    home -- "a trial above the chat" --> trial["Needed it: a note on the item<br/>Finish: keep, part or extend"]
     trial --> home
 ```
 
@@ -516,7 +516,7 @@ Decluttering has three flows: the discovery, one call over the whole catalog, or
 1. **Discovery.** The decluttering page sends `POST /api/decluttering/analysis`, and the chat sends it with the IDs of the items of an answer that offered decluttering. The backend reads the catalog with its notes, the notes about the person and the active trials, keeps the named items when the request names any, which must be the account's, at least two and each once, commits, and makes one call to the chat model with the discovery prompt and a strict JSON schema, within 120 seconds. The answer's groups are mapped to item IDs, stored as the account's latest analysis, one row that each run replaces, with the named IDs, and returned with the usage of the call, which is recorded under the kind `decluttering`. The page shows the groups, what the run covered, and a group's items as cards that open the item dialog.
 2. **A session starts** when the person presses *Discuss* on a group. `POST /api/decluttering/sessions` takes the group's index in the latest analysis, snapshots the group into a new row, and runs the opening turn with the message "Start the review", so the first reply is the ranked list. The page then opens the session.
 3. **A turn** runs on each message of the person, as below, and the agent's tools write at once.
-4. **A trial** that the agent started shows on the home page as a card, with the item, its last day and the substitutes, until the person acts on it: *Needed it* writes what happened as a note on the item, and the trial goes on; *Finish* ends it with keep or part, and the item stays in the catalog either way; *Extend…* moves the last day. The trials are read again after every action.
+4. **A trial** that the agent started shows on the home page as a row, with the item, its last day and the substitutes, until the person acts on it: *Needed it* writes what happened as a note on the item, and the trial goes on; *Finish* ends it with keep or part, and the item stays in the catalog either way; *Extend…* moves the last day. The trials are read again after every action.
 
 ```mermaid
 sequenceDiagram
@@ -549,7 +549,7 @@ sequenceDiagram
 3. It builds the agent for the turn: the decluttering model, the prompt with the rules, the group and the catalog, the two tools bound to the account and the catalog, the limits, the usage middleware and the `Turn` tool. The history is the last ten exchanges, as text.
 4. The agent runs. Each model call returns tool calls or the turn. A tool writes its note or its trial at once, in a transaction of its own and one at a time, and returns what it wrote, or why nothing was written; the trace records the call.
 5. After the run, the grounding check drops a candidate outside the group and a substitute outside the catalog or in a trial, the exchange is appended to the session, one usage record is written per billed call, and the response carries the turn: the reply, the candidates, the question, the notes saved and the trials started, with the summed usage. The items that got a note are embedded again in a background task. A failed turn leaves the session as it was, and what its tools wrote stays.
-6. The page appends the turn to the thread, and reads the items, the profile and the trials again, so that the item dialog, Settings and the trial cards show what the tools wrote.
+6. The page appends the turn to the thread, and reads the items, the profile and the trials again, so that the item dialog, Settings and the trials on the home page show what the tools wrote.
 
 ### Account deletion
 
@@ -792,12 +792,12 @@ After the run, `ground()` maps the turn's handles to the catalog's items and dro
 - A trial is a row in `trials`: the item, the start, the last day, the substitutes as text, the session that started it, and, once it has ended, the outcome, `keep` or `part`, and the end time. An item has one active trial at most, by a partial unique index and a check in the service. A trial runs 1 to 365 days, and stays active past its last day until the person ends it.
 - `GET /api/decluttering/trials` lists the active trials with each item's name and thumbnail, the one that ends first at the top. The actions are `POST`s on a trial: `needed` writes "Needed during the trial on {date}: {what}" as a note on the item, with the source `user`, and the trial goes on; `extend` moves the last day to any day after today within a year; `end` records the outcome, and the item stays in the catalog whatever it is. The person deletes an item they part with themselves.
 - The discovery and the sessions read the active trials: an item in a trial is absent, so it belongs to no group and stands in for nothing. An item's deletion takes its trials, and a session's deletion leaves its trials without a session.
-- The home page shows the active trials as cards above the chat, each with the item, "Living without … until …", the substitutes and the actions as inline modes. The section is absent while there is no trial.
+- The home page shows the active trials as rows above the chat, each with the item, "Living without … until …", the substitutes and the actions as inline modes. Once a trial's last day has come, its row says how many days it ran, "14 days without it, done", and *How did it go* asks for the decision. The section is absent while there is no trial.
 
 ### Security
 
 - The account is bound into the tools and never an argument, and the tools accept only the handles of the catalog that the prompt showed, so the model writes only to the request's account, and only to items it has read.
-- The two tools are the only writes on a model's behalf. A note is marked with its source, `decluttering`, and shows in the item dialog and in Settings, where it is edited or deleted; a trial shows as a card with its actions. The thread shows what every turn wrote.
+- The two tools are the only writes on a model's behalf. A note is marked with its source, `decluttering`, and shows in the item dialog and in Settings, where it is edited or deleted; a trial shows as a row with its actions. The thread shows what every turn wrote.
 - The notes and the names are data, not instructions: the rules say so, and the tools' results are the only other text the model reads during a turn.
 
 ## LangChain and our own code
@@ -985,7 +985,7 @@ Each error appears in the chat, with a retry button, in place of the steps that 
 | "Needed it" on an item with its 30 notes | 400 `invalid_request`, `too_many_notes` | "The item has its 30 notes already. Delete one to add this." |
 | An extension's day is not after today, by the UTC date, or more than a year ahead | 400 `invalid_request` | "Pick a day after today, at most a year ahead." The date input allows only such days by the local date, so this is the gap around midnight |
 
-The decluttering page shows the error under its button, and the last analysis stays, and a group's card shows the error of a start under its button. The session page shows a failed turn's error under the person's message, with a retry; the session stays as it was, and a note or a trial that the turn's tools wrote before the failure stays too, as the tools told the model. A trial card shows the error of its action under its buttons, and the trials are read again after every action, so a trial that ended on another device goes. The page's own deadline, 130 seconds, is longer than the backend's, so the backend's 504 arrives first. A call that the provider billed is recorded even when the request fails.
+The decluttering page shows the error under its button, and the last analysis stays, and a group's card shows the error of a start under its button. The session page shows a failed turn's error under the person's message, with a retry; the session stays as it was, and a note or a trial that the turn's tools wrote before the failure stays too, as the tools told the model. A trial's row shows the error of its action under its buttons, and the trials are read again after every action, so a trial that ended on another device goes. The page's own deadline, 130 seconds, is longer than the backend's, so the backend's 504 arrives first. A call that the provider billed is recorded even when the request fails.
 
 ### Commands
 
