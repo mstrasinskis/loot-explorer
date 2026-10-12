@@ -301,6 +301,7 @@ flowchart TB
     subgraph routes["Routes, React Router 7"]
         home["/ — the trials, then the assistant chat"]
         item["/item/:id — the item dialog,<br/>a child route over the chat"]
+        trial["/trial/:id — the end of a trial,<br/>a child route over the chat"]
         capture["/capture — photo, recognition, review"]
         settings["/settings"]
         decluttering["/decluttering — the sessions and the groups<br/>of decluttering"]
@@ -312,7 +313,7 @@ flowchart TB
         captureF["capture/<br/>CaptureButton, CapturePreview"]
         inventory["inventory/<br/>ItemDialog, ItemDetail, ItemEditDialog"]
         settingsF["settings/<br/>account, the notes about you,<br/>AI statistics"]
-        declutteringF["decluttering/<br/>DeclutteringAnalysis, DeclutteringGroupCard, DeclutteringSessions,<br/>DeclutteringSession, DeclutteringTurnCard, TrialCards, TrialCard"]
+        declutteringF["decluttering/<br/>DeclutteringAnalysis, DeclutteringGroupCard, DeclutteringSessions,<br/>DeclutteringSession, DeclutteringTurnCard, TrialCards, TrialCard, TrialEnd"]
     end
     subgraph data["Data layer"]
         queries["item/itemQueries.ts<br/>TanStack Query hooks, in-memory cache"]
@@ -325,6 +326,7 @@ flowchart TB
     gate --> account
     home --> assistantF & declutteringF
     item --> inventory
+    trial --> declutteringF
     capture --> captureF
     settings --> settingsF
     decluttering & session --> declutteringF
@@ -390,8 +392,9 @@ flowchart TD
     excess -- "Find excess" --> excess
     excess -- "Discuss a group" --> session["Session: the ranked candidates,<br/>a question per turn, Try N days"]
     session -- "a trial started" --> home
-    home -- "a trial above the chat" --> trial["Needed it: a note on the item<br/>Finish: keep, part or extend"]
-    trial --> home
+    home -- "a trial above the chat" --> trial["Needed it: a note on the item"]
+    trial -- "Finish, or How did it go" --> trialEnd["The end of the trial: let it go,<br/>bring it back or extend"]
+    trialEnd --> home
 ```
 
 ### Every request
@@ -516,7 +519,7 @@ Decluttering has three flows: the discovery, one call over the whole catalog, or
 1. **Discovery.** The decluttering page sends `POST /api/decluttering/analysis`, and the chat sends it with the IDs of the items of an answer that offered decluttering. The backend reads the catalog with its notes, the notes about the person and the active trials, keeps the named items when the request names any, which must be the account's, at least two and each once, commits, and makes one call to the chat model with the discovery prompt and a strict JSON schema, within 120 seconds. The answer's groups are mapped to item IDs, stored as the account's latest analysis, one row that each run replaces, with the named IDs, and returned with the usage of the call, which is recorded under the kind `decluttering`. The page shows the groups, what the run covered, and a group's items as cards that open the item dialog.
 2. **A session starts** when the person presses *Discuss* on a group. `POST /api/decluttering/sessions` takes the group's index in the latest analysis, snapshots the group into a new row, and runs the opening turn with the message "Start the review", so the first reply is the ranked list. The page then opens the session.
 3. **A turn** runs on each message of the person, as below, and the agent's tools write at once.
-4. **A trial** that the agent started shows on the home page as a row, with the item, its last day and the substitutes, until the person acts on it: *Needed it* writes what happened as a note on the item, and the trial goes on; *Finish* ends it with keep or part, and the item stays in the catalog either way; *Extend…* moves the last day. The trials are read again after every action.
+4. **A trial** that the agent started shows on the home page as a row, with the item, its last day and the substitutes, until the person acts on it: *Needed it* writes what happened as a note on the item, and the trial goes on; *Finish* opens the end of the trial over the chat, where *Let it go* ends it with part and *Bring it back* with keep, and the item stays in the catalog either way, and where *Extend…* moves the last day. The trials are read again after every action.
 
 ```mermaid
 sequenceDiagram
@@ -792,7 +795,7 @@ After the run, `ground()` maps the turn's handles to the catalog's items and dro
 - A trial is a row in `trials`: the item, the start, the last day, the substitutes as text, the session that started it, and, once it has ended, the outcome, `keep` or `part`, and the end time. An item has one active trial at most, by a partial unique index and a check in the service. A trial runs 1 to 365 days, and stays active past its last day until the person ends it.
 - `GET /api/decluttering/trials` lists the active trials with each item's name and thumbnail, the one that ends first at the top. The actions are `POST`s on a trial: `needed` writes "Needed during the trial on {date}: {what}" as a note on the item, with the source `user`, and the trial goes on; `extend` moves the last day to any day after today within a year; `end` records the outcome, and the item stays in the catalog whatever it is. The person deletes an item they part with themselves.
 - The discovery and the sessions read the active trials: an item in a trial is absent, so it belongs to no group and stands in for nothing. An item's deletion takes its trials, and a session's deletion leaves its trials without a session.
-- The home page shows the active trials as rows above the chat, each with the item, "Living without … until …", the substitutes and the actions as inline modes. Once a trial's last day has come, its row says how many days it ran, "14 days without it, done", and *How did it go* asks for the decision. The section is absent while there is no trial.
+- The home page shows the active trials as rows above the chat, each with the item, "Living without … until …", the substitutes, *Needed it* as an inline mode, and *Finish*, which opens the end of the trial at `/trial/:id`, full screen on the phone and a dialog on the desktop: the item, the days without it and what stands in for it, and the decision. Once a trial's last day has come, its row says how many days it ran, "14 days without it, done", and *How did it go* opens that screen. The section is absent while there is no trial.
 
 ### Security
 

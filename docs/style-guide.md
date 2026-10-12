@@ -281,7 +281,7 @@ Buttons are pills: `rounded-full text-base font-medium`, with a `size-5` icon be
 
 ### The foot bar
 
-On the phone, a screen with a main action and a way out, such as the capture review or the end of a trial, ends in a bar: `sticky bottom-0 border-t border-border bg-background px-6 py-3`, clear of the home indicator as the composer is, with *Cancel* as a ghost button at its left and the main action, `h-12` and heather, filling the rest. The list above it ends with `pb-4`, so that its last row clears the bar. On the desktop the actions close the content, and nothing sticks.
+On the phone, a screen with a main action and a way out, such as the capture review, ends in a bar: `sticky bottom-0 border-t border-border bg-background px-6 py-3`, clear of the home indicator as the composer is, with *Cancel* as a ghost button at its left and the main action, `h-12` and heather, filling the rest. The list above it ends with `pb-4`, so that its last row clears the bar. On the desktop the actions close the content, and nothing sticks.
 
 ### The header
 
@@ -422,7 +422,7 @@ The review of a photo: the markers on the photo, *Needs a look* for a possible d
 |-------|------|
 | <a href="style-guide/trial-done-phone-light.png"><img src="style-guide/trial-done-phone-light.png" width="240" alt="The end of a trial on the phone, light"></a> | <a href="style-guide/trial-done-phone-dark.png"><img src="style-guide/trial-done-phone-dark.png" width="240" alt="The end of a trial on the phone, dark"></a> |
 
-*Let it go* ends the trial with `part`, *Bring it back* with `keep`. Not in the app yet: the check-ins that the line under the title quotes ([backlog](backlog.md#check-ins-during-a-trial)).
+Full screen on the phone and a dialog on the desktop. *Let it go* ends the trial with `part`, *Bring it back* with `keep`. The actions stack at the foot with no bar, because the close button is the way out: *Let it go* across the width, then *Bring it back* and the app's *Extend…* as ghost buttons side by side. Not in the app yet: the check-ins that the line under the title quotes ([backlog](backlog.md#check-ins-during-a-trial)); until then the app shows the item's name as the title and what stands in for it below.
 
 ### The item
 

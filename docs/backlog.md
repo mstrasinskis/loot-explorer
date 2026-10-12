@@ -100,7 +100,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ## Restyle to Heath
 
-The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code, and so is task 5, the home. Task 4 draws what a screen's task needs, before that task starts. The screens, tasks 6 to 11, may then go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
+The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code, and so are tasks 5 and 6, the home and the end of a trial. Task 4 draws what a screen's task needs, before that task starts. The screens, tasks 7 to 11, may then go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
 
 What holds for every task:
 
@@ -121,11 +121,6 @@ What holds for every task:
   - the confirmations of a deletion
 - **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
 - **Done when:** each screen's task has its boards before it starts.
-
-### Heath 6: the end of a trial
-
-- **What:** a trial whose last day has come opens a screen of its own, as the trial's renders show: the item, the days without it, and the decision, *Let it go* for `part` and *Bring it back* for `keep`, through `POST /api/decluttering/trials/{trial_id}/end`, and *Extend* as today. The line under the title says only what the app knows; the render's *You didn't miss it* needs the [check-ins](#check-ins-during-a-trial).
-- **Where to start:** the *Finish* mode of `frontend/src/features/decluttering/TrialCard.tsx`, which does the same inline today; a route of its own or a sheet over the home page.
 
 ### Heath 7: the item
 

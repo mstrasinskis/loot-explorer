@@ -10,6 +10,9 @@ type TrialExtension = components['schemas']['TrialExtension'];
 type TrialEnd = components['schemas']['TrialEnd'];
 export type TrialOutcome = TrialEnd['outcome'];
 
+/** The text of `not_found` for an action on a trial: it ended, on another device or before. */
+export const TRIAL_ENDED_MESSAGE = 'This trial has ended already.';
+
 /** The most characters of what the item was needed for, the API's limit: a note's 500 less the
  * date prefix of the note that the action writes. */
 export const MAX_NEED_LENGTH = 461;

@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { routes } from './routes';
 import HomePage from './pages/HomePage';
 import ItemPage from './pages/ItemPage';
+import TrialPage from './pages/TrialPage';
 import SettingsPage from './pages/SettingsPage';
 import DeclutteringPage from './pages/DeclutteringPage';
 import DeclutteringSessionPage from './pages/DeclutteringSessionPage';
@@ -18,8 +19,9 @@ function App() {
         <AccountGate>
           <Routes>
             <Route path={routes.home} element={<HomePage />}>
-              {/* A child of the home route, so the chat stays mounted under the open item. */}
+              {/* Children of the home route, so the chat stays mounted under the item or the trial. */}
               <Route path={routes.item(':id')} element={<ItemPage />} />
+              <Route path={routes.trial(':id')} element={<TrialPage />} />
             </Route>
             <Route path={routes.capture} element={<CapturePreview />} />
             <Route path={routes.settings} element={<SettingsPage />} />
