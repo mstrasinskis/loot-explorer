@@ -1,6 +1,6 @@
 # Backlog
 
-This file holds the open work: the gates of going live, the provisional decisions, the restyle to Heath with its tasks in order, and the features and operations that nothing schedules. Add an entry when work is deferred, when a decision is taken provisionally, or when a known gap is accepted for now. When the work is done, record the outcome where it belongs, usually in an ADR or in [architecture.md](architecture.md), and delete the entry. Paths are relative to the repository root.
+This file holds the open work: the gates of going live, the provisional decisions, the restyle to Heath with its tasks in order, Wannabuy, which follows the restyle, and the features and operations that nothing schedules. Add an entry when work is deferred, when a decision is taken provisionally, or when a known gap is accepted for now. When the work is done, record the outcome where it belongs, usually in an ADR or in [architecture.md](architecture.md), and delete the entry. Paths are relative to the repository root.
 
 ## Gates
 
@@ -164,6 +164,30 @@ What holds for every task:
 
 - **What:** the `theme-*` classes leave `index.css`, the guide's checks print nothing over the whole of `frontend/src/`, the UI rules of `frontend/AGENTS.md` point at the guide in place of the old visual language, and this section goes.
 - **Where to start:** the guide's [checks](style-guide.md#checks).
+
+## Wannabuy
+
+Before buying something, the person photographs it, and the app shows what they already own like it and talks the purchase over with them. The author asked for it on 2026-10-12, to be built after the restyle. Its aim is to talk the person out of the purchase, but a good reason wins, because the decision is theirs. It is the other side of decluttering: a thing never bought never needs letting go.
+
+- **The flow:**
+  1. **The start.** *Wannabuy* in the ⋮ menu, under *Declutter*, with Lucide's `ShoppingCart`. Its click opens the camera at once, as the composer's camera button does, and a cancelled camera leaves the person where they were. `/wannabuy` opened without a photo says in a sentence what it is for, with *Take a photo*.
+  2. **The recognition** of the things in the photo that one could buy: products on a shelf, in a shop window or on a screen. It runs on the recognition model with a prompt of its own and gives the capture's fields: box, name, notes, category, colours and price, the price read from a tag or the screen when one shows. While it runs, a line says what the page is for.
+  3. **The pick.** With two things or more, the photo with its markers and a row per thing: the person chooses one, and *Think it over* starts the discussion. One thing starts it at once; none says so, with *Use another photo*.
+  4. **The discussion,** a session of its own agent on that thing.
+     - Before the first turn the backend looks for what the person owns like it: the thing's embedding against the catalog, as the duplicate check does, but with more results and no duplicate threshold. Those items, with their use, age and cost per use, go into the agent's prompt, with the notes about the person.
+     - The agent opens with what the person already has, and asks what the new thing would do that those don't. It brings up the thing's likely cost per use, waiting a few days, one in one out, and borrowing, renting or buying used, from the knowledge base.
+     - When the person gives a good reason, it says so and stops arguing: a worn-out or lost one, a need that nothing they own covers, or a thing it replaces that they will let go.
+     - Its replies cite the items they name, as the chat's do, and the person answers in a composer.
+  5. **The end.** *I don't need it*, the screen's heather action, and *Still wanna buy*, a quiet one, close the session with the outcome `skip` or `buy`, and a line acknowledges it. The person can also just leave: the session stays open at its URL.
+  6. **From the chat.** When the person tells the assistant they are thinking of buying something, the answer can offer *Think it over*, as it offers decluttering, with the thing described from the conversation and no photo. The button starts the same session.
+- **The design:**
+  - **A third agent, in packages of its own:** `backend/app/wannabuy/` and `frontend/src/features/wannabuy/`. It is built as the decluttering session is ([ADR-0017](adr/0017-decluttering-with-write-tools.md)): `create_agent` with a structured turn, the limit middlewares and a deadline, its own model instance, and the session's turns stored with it and replayed. Unlike that session, its tools only read: the assistant's `search_catalog`, `list_catalog` and `search_knowledge_base`.
+  - **A table `wannabuy_sessions`:** the account, the thing as JSON with the crop's thumbnail when it came from a photo, the turns, the status and the outcome, with row-level security, as every table has.
+  - **Handles:** the model names items by their handles ([ADR-0019](adr/0019-item-handles.md)), and a grounding check drops the ones it was not shown.
+  - **Usage and tracing:** the turns are recorded under a usage kind `wannabuy`; the recognition stays `recognition`, and the search `embedding`. The turns are traced as the decluttering turns are, and [ADR-0015](adr/0015-langsmith-tracing.md) then names them.
+  - **An ADR** records the agent, the second recognition prompt and the session.
+- **Not here:** a list of past sessions, saving the thing as an item once bought, and figures of what the person did not buy, which can read the outcomes later.
+- **Where to start:** `backend/app/decluttering/` for the session, `backend/app/recognition/` for a prompt beside the capture's, `backend/app/search/duplicates.py` for the search, and `offers_decluttering` in `backend/app/assistant/` for the chat's offer. The real calls, a check of the new prompt and an assistant eval case for the offer are the author's runs.
 
 ## Features
 
