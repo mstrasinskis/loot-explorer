@@ -8,6 +8,8 @@ type SegmentedControlProps<TValue extends string> = {
   options: readonly SegmentedOption<TValue>[];
   /** Each button gets `${testIdPrefix}-mode-${value}`. */
   testIdPrefix: string;
+  /** `bg-background` for the track on a muted surface, such as a card. */
+  className?: string;
 };
 
 /** A row of buttons of which one is pressed: the modes of a field. */
@@ -16,8 +18,9 @@ export const SegmentedControl = <TValue extends string>({
   onChange,
   options,
   testIdPrefix,
+  className,
 }: SegmentedControlProps<TValue>) => (
-  <div className="inline-flex w-fit rounded-full bg-muted p-1">
+  <div className={cn('inline-flex w-fit rounded-full bg-muted p-1', className)}>
     {options.map((option) => (
       <button
         key={option.value}

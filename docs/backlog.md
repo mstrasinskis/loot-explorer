@@ -100,11 +100,11 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ## Restyle to Heath
 
-The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code, and so are tasks 5 to 8, the home, the end of a trial, the item and the capture review. Task 4 draws what the canvas lacks, and no screen waits for it. The screens left, tasks 9 to 11, may go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
+The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code, and so are tasks 5 to 9, the home, the end of a trial, the item, the capture review and decluttering. Task 4 draws what the canvas lacks, and no screen waits for it. The screens left, tasks 10 and 11, may go in either order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
 
 What holds for every task:
 
-- **A restyle changes the look, never the behaviour,** but for the one change that the author decided, in [Heath 9](#heath-9-decluttering). Every control, state and `data-test-id` of the app stays, also where the canvas leaves it out, and a control that moves keeps its ID. What the renders show beyond the app's data is a feature in [Features](#features), never part of a task.
+- **A restyle changes the look, never the behaviour.** Every control, state and `data-test-id` of the app stays, also where the canvas leaves it out, and a control that moves keeps its ID. What the renders show beyond the app's data is a feature in [Features](#features), never part of a task.
 - **The dark theme stays fixed until task 12.** A task checks its screens against the dark renders, and against the light ones with the `dark` class removed in the browser's tools.
 - **Done when:** the screens match their renders as far as the guide's rules allow; the guide's [checks](style-guide.md#checks) print nothing for the files the task touched; `npm run lint`, `npx tsc -b` and `npm run build` pass in `frontend/`; and the specs that cover the screens pass. A spec that a moved control breaks is updated in the same task, with its coverage kept.
 - **Then** the documents lose any statement that the task made wrong, such as where a control sits: `frontend/AGENTS.md`, the main scenario of the [README](../README.md) and [demo.md](demo.md). The task's entry goes.
@@ -119,20 +119,9 @@ What holds for every task:
   - the chat before the first question, the steps while an answer is prepared, a clarifying question, the sources, the offer to share the location with its notice, and the offer *Find excess among these N items*
   - an active trial with its actions, *Needed it* and *Finish*, and the end of a trial on the desktop and with its *Extend…*
   - the confirmations of a deletion
-- **With the screens' tasks:** a screen's task builds the states that no board draws from the guide's components alone, as the home, the end of a trial, the item's editors and the capture's states did, and the boards then draw what the app shows.
+- **With the screens' tasks:** a screen's task builds the states that no board draws from the guide's components alone, as the home, the end of a trial, the item's editors, the capture's states and decluttering's did, and the boards then draw what the app shows.
 - **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
 - **Done when:** the canvas has a board for each of these screens and states.
-
-### Heath 9: decluttering
-
-- **What:** `/decluttering` and `/decluttering/sessions/:id` as the decluttering renders: on the desktop, the groups and the trials in a column on the left, the group in the middle and its session on the right; on the phone, a group's page with its session below it. A group shows its title, its why, its purposes as chips, and its items with their use and cost per use. The session shows its turns, a candidate as a card with what is lost and what is gained, the trial's length as a segmented control with *Live without it* as the heather action, which sends the message that *Try 14, 30 or 90 days* sends today, and the composer. The analysis's line, its run button and the list of sessions from the guide's components.
-- **The one change of behaviour,** which the author decided: opening a group starts its session, as the renders show, and the *Discuss* button goes.
-  - A start is a billed model call of up to two minutes, so only the person's opening of a group makes one: the page never starts a session as it loads, and the desktop selects no group of its own accord.
-  - A group with an open session opens that session instead of starting another. A session keeps a copy of its group, so the match is by the group's title and items. A group whose sessions are all closed starts a new one, and the closed ones stay in the list of sessions.
-  - The control that opens a group keeps `decluttering-group-discuss-button`, and its starting and failed states keep `decluttering-group-starting` and `decluttering-group-error`.
-  - The documents that name the *Discuss* button say what starts a session instead: the README's main scenario, [architecture.md](architecture.md) with its diagram, [demo.md](demo.md) and the code map of `frontend/AGENTS.md`.
-- **Where to start:** `Decluttering.tsx` and `DeclutteringGroupDetail.tsx` in `frontend/src/features/decluttering/`, with `useStartSession()` and `useSessions()` of `sessionsApi.ts`; no spec covers it.
-- **Not here:** the matrix and the quick answers, which are features.
 
 ### Heath 10: Settings
 
@@ -301,6 +290,16 @@ Before buying something, the person photographs it, and the app shows what they 
 
 - **Why:** the decluttering renders offer the likely answers to the session's question as buttons, *Yes, often*, *Rarely* and *Never* ([style-guide.md](style-guide.md#decluttering)). `DeclutteringTurn.question` is one string.
 - **Where to start:** a list of answers beside the question in the turn's schema, from the session agent. A button sends its text as the person's message, so nothing else changes.
+
+### A group's spare things and outcome
+
+- **Why:** the decluttering renders say on each group's row how many of its things may be spare, *1 may be spare* or *all in use*, and for a group whose session is done, how it ended, *Done · kept all 4* ([style-guide.md](style-guide.md#decluttering)). The discovery gives a group its why, not a count, and a session closes with no outcome, so the rows say how many things a group has and whether its session is open or closed.
+- **Where to start:** the count in the discovery's output, in `backend/app/decluttering/`, and a closed session's outcome from how its trials ended, with each session of `GET /api/decluttering/sessions`.
+
+### The price of an analysis
+
+- **Why:** the decluttering renders end the analysis's line with its price, *Analysis of Oct 11 · 2.1 ¢* ([style-guide.md](style-guide.md#decluttering)). `POST /api/decluttering/analysis` answers with the run's usage, but the stored analysis keeps none, so `GET` has no price to give, and the page shows none, not even right after a run.
+- **Where to start:** the usage on the stored analysis, in `backend/app/decluttering/analyses.py`, and in the answer of `GET /api/decluttering/analysis`.
 
 ### Check-ins during a trial
 

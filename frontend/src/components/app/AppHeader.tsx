@@ -29,6 +29,11 @@ type AppHeaderProps = {
    * with a Cancel of its own, the capture review: on the phone, its title takes the menu's place.
    */
   back?: { to: string; testId: string };
+  /**
+   * On the phone, a title of two lines in place of `title` beside the back button: what is open,
+   * such as a decluttering group, over where it belongs.
+   */
+  phoneTitle?: { title: string; detail: string };
 };
 
 type MenuLinkProps = {
@@ -53,7 +58,7 @@ const MenuLink: React.FC<MenuLinkProps> = ({ to, icon: Icon, testId, children })
 };
 
 /** The header of every page but the start screen: the logo or the way back, and the menu. */
-const AppHeader: React.FC<AppHeaderProps> = ({ title, back }) => {
+const AppHeader: React.FC<AppHeaderProps> = ({ title, back, phoneTitle }) => {
   const isFlow = title !== undefined && back === undefined;
 
   return (
@@ -65,7 +70,14 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, back }) => {
         {back && (
           <>
             <BackLinkButton to={back.to} testId={back.testId} className="-ml-3 lg:hidden" />
-            <p className="truncate font-heading text-2xl font-medium lg:hidden">{title}</p>
+            {phoneTitle ? (
+              <div className="min-w-0 lg:hidden">
+                <p className="truncate font-heading text-xl font-medium">{phoneTitle.title}</p>
+                <p className="truncate text-sm text-muted-foreground">{phoneTitle.detail}</p>
+              </div>
+            ) : (
+              <p className="truncate font-heading text-2xl font-medium lg:hidden">{title}</p>
+            )}
           </>
         )}
         <Link

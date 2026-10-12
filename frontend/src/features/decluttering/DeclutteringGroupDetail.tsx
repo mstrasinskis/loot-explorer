@@ -1,59 +1,48 @@
 import type React from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import ContentSection from '../../components/app/ContentSection';
+import { MoneyAmount } from '../../components/MoneyIcon';
 import { Badge } from '../../components/ui/badge';
-import { Button } from '../../components/ui/button';
-import type { Item } from '../../item/itemTypes';
+import { getDaysBetweenUsesLabel } from '../../item/daysBetweenUses';
 import { itemLocationState, routes } from '../../routes';
-import ItemAvatar from '../inventory/ItemAvatar';
+import { useUserStore } from '../../store';
+import { calculateCostPerUse } from '../../utils/itemCostUtils';
+import ItemThumbnail from '../inventory/ItemThumbnail';
 import type { DeclutteringGroup } from './declutteringApi';
+import { things, useCatalog } from './groups';
 
 type DeclutteringGroupDetailProps = {
   group: DeclutteringGroup;
-  /** The group's number on the page, from 1. */
-  number: number;
-  /** The catalog, for the names and thumbnails of the group's items. */
-  itemsById: Map<string, Item>;
-  /** Starts a decluttering session on the group. */
-  onDiscuss: () => void;
-  /** Whether this group's session is starting. */
-  starting: boolean;
-  /** Whether a session is starting anywhere on the page: one starts at a time. */
-  disabled: boolean;
-  /** Why this group's session did not start, for the user, or null. */
-  error: string | null;
+  /** The session's pane: the session, or its start. */
+  children: React.ReactNode;
 };
 
 /**
- * One proposed group: its title, the purposes its items share, why it may hold excess, its items
- * as cards that open the item dialog, and the button that starts a decluttering session on it. An item
- * deleted since the analysis is left out.
+ * An open group: its title, why it may hold excess, the purposes its things share, and its things
+ * with their use and cost per use, which open the item dialog; then its session, beside it on the
+ * desktop and below it on the phone, where the header holds the title. A thing deleted since the
+ * analysis is left out.
  */
-const DeclutteringGroupDetail: React.FC<DeclutteringGroupDetailProps> = ({
-  group,
-  number,
-  itemsById,
-  onDiscuss,
-  starting,
-  disabled,
-  error,
-}) => {
-  const items = group.itemIds.flatMap((id) => itemsById.get(id) ?? []);
-  const itemIds = items.map((item) => item.id);
+const DeclutteringGroupDetail: React.FC<DeclutteringGroupDetailProps> = ({ group, children }) => {
+  const { itemsOf } = useCatalog();
+  const rate = useUserStore((s) => s.moneyConversionRate);
+  const items = itemsOf(group);
+  const itemIds = items?.map((item) => item.id) ?? [];
+
   return (
-    <li
-      data-test-id="decluttering-group"
-      className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 md:p-6"
-    >
-      <div>
-        <h2 className="theme-heading text-lg font-bold">
-          {number}. {group.title}
-        </h2>
-        <p className="mt-1">{group.why}</p>
-      </div>
-      {group.purposes.length > 0 && (
-        <ContentSection title="Purposes" as="h3" compact>
-          <ul className="flex flex-wrap gap-1.5">
+    <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
+      <div className="flex min-w-0 flex-1 flex-col gap-6 px-6 pt-2 pb-6 lg:overflow-y-auto lg:px-8">
+        <div>
+          <h1 className="font-heading text-2xl font-medium text-balance max-lg:sr-only">
+            {group.title}
+          </h1>
+          <p className="text-sm text-muted-foreground max-lg:hidden">
+            {things(items?.length ?? group.itemIds.length)}
+          </p>
+          <p className="max-w-prose lg:mt-4">{group.why}</p>
+        </div>
+        {group.purposes.length > 0 && (
+          <ul aria-label="Purposes" className="flex flex-wrap gap-2">
             {group.purposes.map((purpose) => (
               <li key={purpose.text}>
                 <Badge
@@ -68,57 +57,77 @@ const DeclutteringGroupDetail: React.FC<DeclutteringGroupDetailProps> = ({
               </li>
             ))}
           </ul>
-        </ContentSection>
-      )}
-      <ContentSection title="Items" as="h3" compact>
-        {items.length === 0 ? (
-          <p className="theme-subtle-text text-sm">These items are no longer in the catalog.</p>
-        ) : (
-          <ul className="flex flex-wrap gap-2">
-            {items.map((item) => (
-              <li key={item.id}>
-                <Link
-                  data-test-id="decluttering-item-card"
-                  to={routes.item(item.id)}
-                  state={itemLocationState(itemIds)}
-                  className="flex items-center gap-2 rounded-xl border border-border px-3 py-2 transition-colors hover:bg-accent"
-                >
-                  <ItemAvatar item={item} photo={item.thumbnail} size="default" />
-                  <span className="text-sm font-medium">{item.name}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
         )}
-      </ContentSection>
-      {items.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            type="button"
-            size="sm"
-            onClick={onDiscuss}
-            disabled={disabled}
-            data-test-id="decluttering-group-discuss-button"
-          >
-            {starting ? 'Starting…' : 'Discuss'}
-          </Button>
-          {starting && (
-            <p data-test-id="decluttering-group-starting" className="theme-subtle-text text-sm">
-              Reading the group and ranking its items. This takes up to two minutes.
-            </p>
+        <section aria-labelledby="decluttering-things-heading" className="flex flex-col gap-2">
+          <h2 id="decluttering-things-heading" className="text-sm text-muted-foreground">
+            Things
+          </h2>
+          {items === null ? (
+            <div role="status" className="flex flex-col gap-2">
+              <span className="sr-only">Loading…</span>
+              {group.itemIds.map((id) => (
+                <div key={id} className="h-16 animate-pulse rounded-2xl bg-muted" />
+              ))}
+            </div>
+          ) : items.length === 0 ? (
+            <p className="text-muted-foreground">These things are no longer in the catalog.</p>
+          ) : (
+            <ul data-test-id="decluttering-session-items" className="-mx-3 divide-y divide-border">
+              {items.map((item) => {
+                const costPerUse = calculateCostPerUse(
+                  item.purchasePrice || 0,
+                  item.purchaseDate,
+                  item.annualUpkeep,
+                  item.daysBetweenUses,
+                );
+                return (
+                  <li key={item.id}>
+                    <Link
+                      data-test-id="decluttering-item-card"
+                      to={routes.item(item.id)}
+                      state={itemLocationState(itemIds)}
+                      className="flex items-center gap-3 rounded-2xl px-3 py-2 transition-colors duration-150 hover:bg-accent"
+                    >
+                      <ItemThumbnail
+                        name={item.name}
+                        photo={item.thumbnail}
+                        alt=""
+                        className="size-12 rounded-lg"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{item.name}</span>
+                        <span className="block truncate text-sm text-muted-foreground">
+                          {getDaysBetweenUsesLabel(item.daysBetweenUses)}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="block font-medium tabular-nums">
+                          {costPerUse === null ? '—' : <MoneyAmount usd={costPerUse} rate={rate} />}
+                        </span>
+                        <span className="block text-sm text-muted-foreground">per use</span>
+                      </span>
+                      <ChevronRight
+                        aria-hidden="true"
+                        className="size-5 shrink-0 text-muted-foreground"
+                      />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-          {error !== null && (
-            <p
-              role="alert"
-              data-test-id="decluttering-group-error"
-              className="text-sm text-destructive"
-            >
-              {error}
-            </p>
-          )}
-        </div>
-      )}
-    </li>
+        </section>
+      </div>
+      <section
+        aria-labelledby="decluttering-session-heading"
+        className="flex flex-col lg:w-96 lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-border xl:w-120"
+      >
+        <h2 id="decluttering-session-heading" className="sr-only">
+          Session
+        </h2>
+        {children}
+      </section>
+    </div>
   );
 };
 

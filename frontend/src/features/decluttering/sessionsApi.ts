@@ -1,6 +1,6 @@
 import {
   type QueryClient,
-  useIsMutating,
+  skipToken,
   useMutation,
   useQuery,
   useQueryClient,
@@ -29,7 +29,6 @@ export { MAX_MESSAGE_LENGTH };
 const SESSIONS_QUERY_KEY = ['decluttering', 'sessions'] as const;
 // Not under the list's key, so that a refetch of the list leaves the open session alone.
 const sessionQueryKey = (sessionId: string) => ['decluttering', 'session', sessionId] as const;
-const START_MUTATION_KEY = ['decluttering', 'sessions', 'start'] as const;
 
 // Longer than the backend's 120 s deadline for a turn, so the backend's 504 arrives first.
 const TURN_TIMEOUT_MS = 130_000;
@@ -63,11 +62,14 @@ export const useSessions = () => useQuery({ queryKey: SESSIONS_QUERY_KEY, queryF
 
 const sessionPath = (sessionId: string) => `/api/decluttering/sessions/${sessionId}`;
 
-/** One session with its turns. */
-export const useSession = (sessionId: string) =>
+/** One session with its turns, or none while `sessionId` is undefined. */
+export const useSession = (sessionId: string | undefined) =>
   useQuery({
-    queryKey: sessionQueryKey(sessionId),
-    queryFn: () => apiRequest<DeclutteringSession>(sessionPath(sessionId)),
+    queryKey: sessionQueryKey(sessionId ?? ''),
+    queryFn:
+      sessionId === undefined
+        ? skipToken
+        : () => apiRequest<DeclutteringSession>(sessionPath(sessionId)),
   });
 
 /**
@@ -100,7 +102,6 @@ const startSession = async (groupIndex: number): Promise<DeclutteringSession> =>
 export const useStartSession = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationKey: START_MUTATION_KEY,
     mutationFn: startSession,
     // A failed start shows its message at once, and the user decides.
     retry: false,
@@ -111,9 +112,6 @@ export const useStartSession = () => {
     },
   });
 };
-
-/** Whether a session is starting anywhere on the page, so that one starts at a time. */
-export const useIsStartingSession = () => useIsMutating({ mutationKey: START_MUTATION_KEY }) > 0;
 
 const sendMessage = async (sessionId: string, text: string): Promise<DeclutteringTurn> => {
   try {

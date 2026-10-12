@@ -25,8 +25,13 @@ function App() {
             </Route>
             <Route path={routes.capture} element={<CapturePreview />} />
             <Route path={routes.settings} element={<SettingsPage />} />
-            <Route path={routes.decluttering} element={<DeclutteringPage />} />
-            <Route path={routes.declutteringSession(':id')} element={<DeclutteringSessionPage />} />
+            <Route path={routes.decluttering} element={<DeclutteringPage />}>
+              {/* A child of the page, so the column of groups stays mounted beside the session. */}
+              <Route
+                path={routes.declutteringSession(':id')}
+                element={<DeclutteringSessionPage />}
+              />
+            </Route>
           </Routes>
         </AccountGate>
       </Router>
