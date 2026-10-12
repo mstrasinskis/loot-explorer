@@ -1,5 +1,5 @@
 import AppHeader from '../components/app/AppHeader';
-import DeclutteringAnalysis from '../features/decluttering/DeclutteringAnalysis';
+import Decluttering from '../features/decluttering/Decluttering';
 import { routes } from '../routes';
 
 export default function DeclutteringPage() {
@@ -9,7 +9,7 @@ export default function DeclutteringPage() {
         title="Decluttering"
         back={{ to: routes.home, testId: 'decluttering-back-home-link' }}
       />
-      <DeclutteringAnalysis />
+      <Decluttering />
     </div>
   );
 }

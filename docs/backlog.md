@@ -131,7 +131,7 @@ What holds for every task:
   - A group with an open session opens that session instead of starting another. A session keeps a copy of its group, so the match is by the group's title and items. A group whose sessions are all closed starts a new one, and the closed ones stay in the list of sessions.
   - The control that opens a group keeps `decluttering-group-discuss-button`, and its starting and failed states keep `decluttering-group-starting` and `decluttering-group-error`.
   - The documents that name the *Discuss* button say what starts a session instead: the README's main scenario, [architecture.md](architecture.md) with its diagram, [demo.md](demo.md) and the code map of `frontend/AGENTS.md`.
-- **Where to start:** `DeclutteringAnalysis.tsx` and `DeclutteringGroupCard.tsx` in `frontend/src/features/decluttering/`, with `useStartSession()` and `useSessions()` of `sessionsApi.ts`; no spec covers it.
+- **Where to start:** `Decluttering.tsx` and `DeclutteringGroupDetail.tsx` in `frontend/src/features/decluttering/`, with `useStartSession()` and `useSessions()` of `sessionsApi.ts`; no spec covers it.
 - **Not here:** the matrix and the quick answers, which are features.
 
 ### Heath 10: Settings

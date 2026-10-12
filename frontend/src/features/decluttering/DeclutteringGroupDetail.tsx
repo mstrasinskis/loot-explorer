@@ -8,7 +8,7 @@ import { itemLocationState, routes } from '../../routes';
 import ItemAvatar from '../inventory/ItemAvatar';
 import type { DeclutteringGroup } from './declutteringApi';
 
-type DeclutteringGroupCardProps = {
+type DeclutteringGroupDetailProps = {
   group: DeclutteringGroup;
   /** The group's number on the page, from 1. */
   number: number;
@@ -29,7 +29,7 @@ type DeclutteringGroupCardProps = {
  * as cards that open the item dialog, and the button that starts a decluttering session on it. An item
  * deleted since the analysis is left out.
  */
-const DeclutteringGroupCard: React.FC<DeclutteringGroupCardProps> = ({
+const DeclutteringGroupDetail: React.FC<DeclutteringGroupDetailProps> = ({
   group,
   number,
   itemsById,
@@ -122,4 +122,4 @@ const DeclutteringGroupCard: React.FC<DeclutteringGroupCardProps> = ({
   );
 };
 
-export default DeclutteringGroupCard;
+export default DeclutteringGroupDetail;

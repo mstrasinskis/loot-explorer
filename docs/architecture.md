@@ -313,7 +313,7 @@ flowchart TB
         captureF["capture/<br/>CaptureButton, CapturePreview"]
         inventory["inventory/<br/>ItemDialog, ItemDetail, ItemEditDialog"]
         settingsF["settings/<br/>account, the notes about you,<br/>AI statistics"]
-        declutteringF["decluttering/<br/>DeclutteringAnalysis, DeclutteringGroupCard, DeclutteringSessions,<br/>DeclutteringSession, DeclutteringTurnCard, TrialCards, TrialCard, TrialEnd"]
+        declutteringF["decluttering/<br/>Decluttering, DeclutteringGroupDetail, DeclutteringSessions,<br/>DeclutteringSession, DeclutteringTurnCard, TrialCards, TrialCard, TrialEnd"]
     end
     subgraph data["Data layer"]
         queries["item/itemQueries.ts<br/>TanStack Query hooks, in-memory cache"]

@@ -7,7 +7,7 @@ import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
 import { routes } from '../../routes';
 import { useAnalysis, useRunAnalysis } from './declutteringApi';
-import DeclutteringGroupCard from './DeclutteringGroupCard';
+import DeclutteringGroupDetail from './DeclutteringGroupDetail';
 import DeclutteringSessions from './DeclutteringSessions';
 import { useIsStartingSession, useStartSession } from './sessionsApi';
 
@@ -18,7 +18,7 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', tim
  * each with the button that starts a session on it, and the button that runs a new analysis over
  * the whole catalog.
  */
-const DeclutteringAnalysis: React.FC = () => {
+const Decluttering: React.FC = () => {
   const analysis = useAnalysis();
   const run = useRunAnalysis();
   const start = useStartSession();
@@ -97,7 +97,7 @@ const DeclutteringAnalysis: React.FC = () => {
           ) : (
             <ul data-test-id="decluttering-groups" className="flex flex-col gap-4">
               {analysis.data.groups.map((group, index) => (
-                <DeclutteringGroupCard
+                <DeclutteringGroupDetail
                   key={group.title}
                   group={group}
                   number={index + 1}
@@ -120,4 +120,4 @@ const DeclutteringAnalysis: React.FC = () => {
   );
 };
 
-export default DeclutteringAnalysis;
+export default Decluttering;
