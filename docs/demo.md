@@ -72,7 +72,7 @@ About ten minutes. Each step names what to expect.
    - **Edit** opens the item's editor: rename it, change its category, or edit its notes. **Ignore** leaves an item out, and the button at the bottom counts the rest: **Add 36 Items** saves them, with a crop of the photo each, and returns to the assistant.
 
 3. **The assistant.** The home page says what it answers. Ask, one after the other:
-   - **"Where is my Kindle?"** The reply names the nightstand's drawer and cites the Kindle Paperwhite as a card that opens the item over the chat. Under the reply, **1 tool call** unfolds the call: `search_catalog` with its query, its status and its duration.
+   - **"Where is my Kindle?"** The reply names the nightstand's drawer and cites the Kindle Paperwhite as a card that opens the item over the chat. Under the reply, **1 tool call**, with the answer's price beside it, about a tenth of a cent, unfolds the call: `search_catalog` with its query, its status and its duration.
    - **"Show all my blue things."** A list of the blue items, each cited. This is `list_catalog`, an exact selection, not a search.
    - **"What do I never use, and what is my catalog worth?"** The catalog's total purchase price and its never-used items, from `summarize_catalog`.
    - **"How do I wash my wool sweater?"** Care advice from the knowledge base, with a **Source** line per cited chunk: the document and its section, such as "Washing, drying and storing wool knitwear · Hand-washing wool knitwear". Then the follow-up **"Can I iron it?"** shows that the conversation carries over.
