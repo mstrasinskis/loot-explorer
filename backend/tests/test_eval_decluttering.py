@@ -17,6 +17,7 @@ import respx
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
 from app import seed
+from app.catalog.handles import handle
 from app.config import Settings
 from app.decluttering.agent import MODEL_CALL_TIMEOUT_SECONDS, OPENING
 from app.decluttering.schemas import DeclutteringGroup, Purpose
@@ -44,6 +45,8 @@ SUITCASE, DUFFEL, BACKPACK = seed_id(7), seed_id(57), seed_id(58)
 ELECTRIC_KETTLE, STOVETOP_KETTLE = seed_id(43), seed_id(60)
 SWIM_TOWEL, POOL_TOWEL = seed_id(62), seed_id(63)
 PARKA = seed_id(66)
+# The handles of the bags, from their positions in the seed, which their IDs count
+SUITCASE_HANDLE, DUFFEL_HANDLE, BACKPACK_HANDLE = handle(7), handle(57), handle(58)
 
 OUTPUT = {
     "groups": [
@@ -72,16 +75,16 @@ FIRST_TURN = {
     "reply": "The duffel is the first candidate.",
     "candidates": [
         {
-            "item_id": str(DUFFEL),
+            "item_id": DUFFEL_HANDLE,
             "why": "The backpack covers it.",
-            "substitute_ids": [str(BACKPACK), str(SUITCASE), "bogus", str(DUFFEL)],
+            "substitute_ids": [BACKPACK_HANDLE, SUITCASE_HANDLE, "bogus", DUFFEL_HANDLE],
             "purchase": None,
             "losses": "A flat bag.",
             "benefit": "Shelf space.",
             "missing_information": None,
         },
         {
-            "item_id": f"{SEED}99",
+            "item_id": handle(99),
             "why": "Not in the group.",
             "substitute_ids": [],
             "losses": "-",
@@ -93,7 +96,7 @@ FIRST_TURN = {
 # The second turn writes with the tools first, then gives the turn.
 WRITES = (
     ("save_note", {"text": "I never take two bags."}),
-    ("start_trial", {"item_id": str(DUFFEL), "days": 30, "substitute_ids": [str(BACKPACK)]}),
+    ("start_trial", {"item_id": DUFFEL_HANDLE, "days": 30, "substitute_ids": [BACKPACK_HANDLE]}),
 )
 SECOND_TURN = {"reply": "Then a trial of thirty days.", "candidates": [], "question": None}
 THIRD_TURN = {"reply": "Good luck.", "candidates": [], "question": None}
@@ -530,7 +533,7 @@ def test_a_session_records_its_turns_and_rewrites_the_summary(
     assert isinstance(first[0], SystemMessage)
     assert "# The group\n\n**Bags for short trips**\n\n- Purpose: weekend trips\n" in first[0].text
     assert (
-        f"- ID {DUFFEL}: Gray weekender duffel (bags; gray, brown; in the Bedroom wardrobe; used a few times a year; bought for $65, upkeep $0 a year)\n"
+        f"- ID {DUFFEL_HANDLE}: Gray weekender duffel (bags; gray, brown; in the Bedroom wardrobe; used a few times a year; bought for $65, upkeep $0 a year)\n"
         in first[0].text
     )
     assert "# Active trials\n\nNone.\n\nToday is 2026-07-15.\n" in first[0].text
@@ -545,7 +548,7 @@ def test_a_session_records_its_turns_and_rewrites_the_summary(
     assert second[1].text == OPENING
     replayed = json.loads(second[2].text)
     assert replayed["reply"] == FIRST_TURN["reply"]
-    assert [candidate["item_id"] for candidate in replayed["candidates"]] == [str(DUFFEL)]
+    assert [candidate["item_id"] for candidate in replayed["candidates"]] == [DUFFEL_HANDLE]
     assert second[3].text == ANSWER
     # The tools answer the model, then the next turn's prompt shows what they wrote.
     assert [type(message) for message in third[4:]] == [AIMessage, ToolMessage, ToolMessage]
@@ -560,7 +563,7 @@ def test_a_session_records_its_turns_and_rewrites_the_summary(
         }
     }
     assert (
-        f"\n- I never take two bags.\n\n# Active trials\n\n- ID {DUFFEL}, Gray weekender duffel, "
+        f"\n- I never take two bags.\n\n# Active trials\n\n- ID {DUFFEL_HANDLE}, Gray weekender duffel, "
         "until 2026-08-14; substitutes: Olive roll-top backpack\n\nToday is 2026-07-15.\n"
         in fourth[0].text
     )
@@ -583,11 +586,15 @@ def test_a_session_records_its_turns_and_rewrites_the_summary(
     assert [turn["person"] for turn in document["turns"]] == [OPENING, ANSWER, "Thanks"]
     turn = document["turns"][0]["turn"]
     assert turn["candidates"] == [
-        {**FIRST_TURN["candidates"][0], "substitute_ids": [str(BACKPACK), str(SUITCASE)]}
+        {
+            **FIRST_TURN["candidates"][0],
+            "item_id": str(DUFFEL),
+            "substitute_ids": [str(BACKPACK), str(SUITCASE)],
+        }
     ]
     assert (turn["saved_notes"], turn["trials"]) == ([], [])
     # The candidate itself is no substitute, and the check records it like the unknown IDs.
-    assert document["turns"][0]["dropped_ids"] == ["bogus", str(DUFFEL), f"{SEED}99"]
+    assert document["turns"][0]["dropped_ids"] == ["bogus", DUFFEL_HANDLE, handle(99)]
     second_turn = document["turns"][1]
     assert second_turn["turn"]["saved_notes"] == [
         {"text": "I never take two bags.", "item_id": None, "related_item_id": None}

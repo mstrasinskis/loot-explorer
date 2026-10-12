@@ -19,9 +19,11 @@ class CatalogNote:
 
 @dataclass(frozen=True)
 class CatalogItem:
-    """An item as decluttering reads it: the fields that the prompts render."""
+    """An item as decluttering reads it: the fields that the prompts render. The session
+    prompt names the item by the handle of its number (docs/adr/0019-item-handles.md)."""
 
     id: uuid.UUID
+    number: int
     name: str
     category: str
     colors: tuple[str, ...]

@@ -25,10 +25,12 @@ class Collection:
         return {item.id: item.name for item in self.items}
 
 
-def catalog_item(item_id: uuid.UUID, item: ItemInput) -> CatalogItem:
-    """An item of the seed as decluttering reads it."""
+def catalog_item(number: int, item_id: uuid.UUID, item: ItemInput) -> CatalogItem:
+    """An item of the seed as decluttering reads it, with the number that `app.seed` gives it,
+    its position in the seed."""
     return CatalogItem(
         id=item_id,
+        number=number,
         name=item.name,
         category=item.category,
         colors=tuple(item.colors),
@@ -46,7 +48,10 @@ def load_collection() -> Collection:
 
     Raises OSError or pydantic's ValidationError.
     """
-    items = [catalog_item(item_id, item) for item_id, item in seed.read_seed_items()]
+    items = [
+        catalog_item(number, item_id, item)
+        for number, (item_id, item) in enumerate(seed.read_seed_items(), 1)
+    ]
     profile = seed.read_seed_profile()
     return Collection(
         items, [CatalogNote(note.text, note.related_item_id) for note in profile.notes]

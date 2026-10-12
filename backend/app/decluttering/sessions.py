@@ -3,6 +3,7 @@ and a turn's run: the agent on the session's group, with the catalog as it is no
 writing the catalog, and the turn to store after. Every query filters by the account."""
 
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -75,13 +76,16 @@ async def find_session(
     return stored if stored is not None and stored.account_id == account_id else None
 
 
-def history(stored: models.DeclutteringSession) -> list[BaseMessage]:
-    """The session's last turns as the agent's history: the person's text, then the turn."""
+def history(
+    stored: models.DeclutteringSession, handles: Mapping[uuid.UUID, str]
+) -> list[BaseMessage]:
+    """The session's last turns as the agent's history: the person's text, then the turn, with
+    the items by their handles, `handles`."""
     messages: list[BaseMessage] = []
     for stored_message in stored.messages[-MAX_REPLAYED_TURNS:]:
         message = DeclutteringMessage.model_validate(stored_message)
         messages.append(HumanMessage(message.text))
-        messages.append(turn_message(message.turn))
+        messages.append(turn_message(message.turn, handles))
     return messages
 
 
@@ -156,13 +160,14 @@ async def run_session_turn(
     trials = await active_trials(session, stored.account_id)
     await session.commit()
     writer = CatalogWriter(open_session, stored.account_id, stored.id, embedding_model, now)
+    catalog = Catalog(items, profile_notes, trials)
     result = await run_turn(
         model,
         settings,
         group,
-        Catalog(items, profile_notes, trials),
+        catalog,
         now.date(),
-        [*history(stored), HumanMessage(text)],
+        [*history(stored, catalog.handles), HumanMessage(text)],
         writer,
         trace,
         tracer=tracer,

@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.assistant.schemas import MAX_MESSAGE_LENGTH
 from app.catalog.fields import MAX_NOTES_PER_ITEM
+from app.catalog.handles import handle
 from app.config import Settings
 from app.decluttering.agent import (
     MODEL_CALL_LIMIT,
@@ -75,8 +76,14 @@ def today() -> date:
     return datetime.now(UTC).date()
 
 
+# The handles of the three bags, which fill_catalog() numbers in the order of NAMES: the model
+# cites them, and the API returns their IDs
+HANDLES = [handle(number) for number in (1, 2, 3)]
+DUFFEL, BACKPACK, SUITCASE = HANDLES
+
+
 def candidate(item_id: str, *substitute_ids: str, **fields: Any) -> dict[str, Any]:
-    """A candidate as the model gives it, and as the API returns it when nothing is dropped."""
+    """A candidate as the model gives it, with the items by their handles."""
     return {
         "item_id": item_id,
         "why": "The others cover it.",
@@ -100,12 +107,14 @@ def turn(
     )
 
 
-def camel(candidate: dict[str, Any]) -> dict[str, Any]:
-    """A candidate as the API returns it."""
+def returned(candidate: dict[str, Any], ids: list[str]) -> dict[str, Any]:
+    """The candidate as the API returns it when nothing is dropped: the items by their IDs,
+    `ids` as fill_catalog() gave them."""
+    by_handle = dict(zip(HANDLES, ids, strict=True))
     return {
-        "itemId": candidate["item_id"],
+        "itemId": by_handle[candidate["item_id"]],
         "why": candidate["why"],
-        "substituteIds": candidate["substitute_ids"],
+        "substituteIds": [by_handle[cited] for cited in candidate["substitute_ids"]],
         "purchase": candidate["purchase"],
         "losses": candidate["losses"],
         "benefit": candidate["benefit"],
@@ -202,8 +211,8 @@ async def test_a_start_runs_the_opening_turn_on_the_group_and_keeps_the_session(
     duffel, backpack, suitcase = await fill_catalog(api, token)
     await analyze(api, token, group(1, 2), group(2, 3, title="Luggage"))
     ranking = [
-        candidate(duffel, backpack, suitcase),
-        candidate(backpack, duffel, why="The duffel covers it."),
+        candidate(DUFFEL, BACKPACK, SUITCASE),
+        candidate(BACKPACK, DUFFEL, why="The duffel covers it."),
     ]
     model = scripted(turn(candidates=ranking, question="Do you ever take two bags?"))
     use_model(model)
@@ -227,7 +236,9 @@ async def test_a_start_runs_the_opening_turn_on_the_group_and_keeps_the_session(
                 "text": OPENING,
                 "turn": {
                     "reply": "The duffel is the first candidate.",
-                    "candidates": [camel(ranking[0]), camel(ranking[1])],
+                    "candidates": [
+                        returned(cited, [duffel, backpack, suitcase]) for cited in ranking
+                    ],
                     "question": "Do you ever take two bags?",
                     "savedNotes": [],
                     "trials": [],
@@ -244,11 +255,11 @@ async def test_a_start_runs_the_opening_turn_on_the_group_and_keeps_the_session(
     assert prompt.startswith(SESSION_RULES)
     assert "# The group\n\n**Two bags for the same trips**\n\n- Purpose: weekend trips\n" in prompt
     assert (
-        f"## Its items\n\n- ID {duffel}: Gray weekender duffel (bags; beige; used weekly; "
+        f"## Its items\n\n- ID {DUFFEL}: Gray weekender duffel (bags; beige; used weekly; "
         f"bought for $12, upkeep $0 a year)\n  - Packs for a weekend: Gray weekender duffel.\n"
-        f"- ID {backpack}: Olive roll-top backpack (" in prompt
+        f"- ID {BACKPACK}: Olive roll-top backpack (" in prompt
     )
-    assert f"# The rest of the catalog\n\n- ID {suitcase}: Navy hard-shell suitcase (" in prompt
+    assert f"# The rest of the catalog\n\n- ID {SUITCASE}: Navy hard-shell suitcase (" in prompt
     assert prompt.endswith(f"# Active trials\n\nNone.\n\nToday is {today().isoformat()}.\n")
     assert [(type(message), message.text) for message in messages[1:]] == [(HumanMessage, OPENING)]
     assert model.tool_names == ["save_note", "start_trial", "Turn"]
@@ -303,7 +314,7 @@ async def test_the_tools_write_the_notes_and_the_trial_and_the_turn_reports_them
     use_model: Callable[[BaseChatModel], None],
 ) -> None:
     token = await create_account(api)
-    duffel, backpack, _suitcase = await fill_catalog(api, token)
+    duffel, backpack, suitcase = await fill_catalog(api, token)
     await analyze(api, token, group(1, 2))
     use_model(scripted(turn(question="Do you ever take two bags?")))
     response = await start_session(api, token)
@@ -316,16 +327,16 @@ async def test_the_tools_write_the_notes_and_the_trial_and_the_turn_reports_them
                 "save_note",
                 {
                     "text": "The backpack stands in for it on weekends.",
-                    "item_id": duffel,
-                    "related_item_id": backpack,
+                    "item_id": DUFFEL,
+                    "related_item_id": BACKPACK,
                 },
             ),
-            ("start_trial", {"item_id": duffel, "days": 30, "substitute_ids": [backpack]}),
+            ("start_trial", {"item_id": DUFFEL, "days": 30, "substitute_ids": [BACKPACK]}),
         ),
         turn(
             "Saved, and the trial runs thirty days.",
             # The duffel is in a trial now, so it stands in for nothing.
-            [candidate(backpack, duffel)],
+            [candidate(BACKPACK, DUFFEL)],
         ),
     )
     use_model(model)
@@ -339,7 +350,7 @@ async def test_the_tools_write_the_notes_and_the_trial_and_the_turn_reports_them
     trial_id = trial.pop("id")
     assert body == {
         "reply": "Saved, and the trial runs thirty days.",
-        "candidates": [camel(candidate(backpack))],
+        "candidates": [returned(candidate(BACKPACK), [duffel, backpack, suitcase])],
         "question": None,
         "savedNotes": [
             {"text": "I never take two bags.", "itemId": None, "relatedItemId": None},
@@ -405,17 +416,23 @@ async def test_the_tools_write_the_notes_and_the_trial_and_the_turn_reports_them
 REFUSED_CALLS: dict[str, tuple[str, dict[str, Any], str]] = {
     "unknown-item": (
         "save_note",
-        {"text": "A fact.", "item_id": "00000000-0000-4000-8000-000000000000"},
-        "item_id: no item of the catalog has the ID 00000000-0000-4000-8000-000000000000.",
+        {"text": "A fact.", "item_id": handle(999)},
+        f"item_id: no item of the catalog has the ID {handle(999)}.",
     ),
     "not-an-id": (
         "save_note",
         {"text": "A fact.", "item_id": "the duffel"},
         "item_id must be an item ID, as the catalog lists them.",
     ),
+    "miscopied-id": (
+        "save_note",
+        # The duffel's digits with the backpack's letter
+        {"text": "A fact.", "item_id": DUFFEL[:-1] + BACKPACK[-1]},
+        "item_id must be an item ID, as the catalog lists them.",
+    ),
     "self-link": (
         "save_note",
-        {"text": "A fact.", "item_id": "DUFFEL", "related_item_id": "DUFFEL"},
+        {"text": "A fact.", "item_id": DUFFEL, "related_item_id": DUFFEL},
         "related_item_id must be another item than item_id.",
     ),
     "blank-note": (
@@ -425,32 +442,32 @@ REFUSED_CALLS: dict[str, tuple[str, dict[str, Any], str]] = {
     ),
     "long-note": (
         "save_note",
-        {"text": "x" * 501, "item_id": "DUFFEL"},
+        {"text": "x" * 501, "item_id": DUFFEL},
         "The note was not saved: String should have at most 500 characters.",
     ),
     "too-many-days": (
         "start_trial",
-        {"item_id": "DUFFEL", "days": 366, "substitute_ids": []},
+        {"item_id": DUFFEL, "days": 366, "substitute_ids": []},
         "A trial runs 1 to 365 days.",
     ),
     "in-a-trial": (
         "start_trial",
-        {"item_id": "SUITCASE", "days": 7, "substitute_ids": []},
+        {"item_id": SUITCASE, "days": 7, "substitute_ids": []},
         "Navy hard-shell suitcase is in a trial already.",
     ),
     "self-substitute": (
         "start_trial",
-        {"item_id": "DUFFEL", "days": 7, "substitute_ids": ["DUFFEL"]},
+        {"item_id": DUFFEL, "days": 7, "substitute_ids": [DUFFEL]},
         "The item cannot stand in for itself.",
     ),
     "substitute-in-a-trial": (
         "start_trial",
-        {"item_id": "DUFFEL", "days": 7, "substitute_ids": ["SUITCASE"]},
+        {"item_id": DUFFEL, "days": 7, "substitute_ids": [SUITCASE]},
         "Navy hard-shell suitcase is in a trial, so it stands in for nothing.",
     ),
     "unknown-substitute": (
         "start_trial",
-        {"item_id": "DUFFEL", "days": 7, "substitute_ids": ["bogus"]},
+        {"item_id": DUFFEL, "days": 7, "substitute_ids": ["bogus"]},
         "substitute_ids must be an item ID, as the catalog lists them.",
     ),
 }
@@ -465,19 +482,10 @@ async def test_a_refused_tool_call_writes_nothing_and_tells_the_model_why(
 ) -> None:
     name, arguments, error = REFUSED_CALLS[case]
     token = await create_account(api)
-    duffel, _backpack, suitcase = await fill_catalog(api, token)
+    _duffel, _backpack, suitcase = await fill_catalog(api, token)
     account_id = await account_id_of(db_connection, token)
     await start(db_connection, account_id, suitcase)
     await analyze(api, token, group(1, 2, 3))
-    placeholders = {"DUFFEL": duffel, "SUITCASE": suitcase}
-    arguments = {
-        key: placeholders.get(value, value)
-        if isinstance(value, str)
-        else [placeholders.get(item, item) for item in value]
-        if isinstance(value, list)
-        else value
-        for key, value in arguments.items()
-    }
     model = scripted(tool_calls((name, arguments)), turn("Nothing was written."))
     use_model(model)
 
@@ -503,7 +511,7 @@ async def test_a_full_list_of_notes_refuses_the_note(
     assert (await put_item(api, token, duffel, item)).status_code == 200
     await analyze(api, token, group(1, 2))
     model = scripted(
-        tool_calls(("save_note", {"text": "One more.", "item_id": duffel})),
+        tool_calls(("save_note", {"text": "One more.", "item_id": DUFFEL})),
         turn("The item has no room for a note."),
     )
     use_model(model)
@@ -526,7 +534,7 @@ async def test_a_later_turn_replays_the_last_turns_and_reads_the_catalog_again(
     duffel, backpack, suitcase = await fill_catalog(api, token)
     account_id = await account_id_of(db_connection, token)
     await analyze(api, token, group(1, 2))
-    use_model(scripted(turn(candidates=[candidate(duffel, backpack)], question="Two bags?")))
+    use_model(scripted(turn(candidates=[candidate(DUFFEL, BACKPACK)], question="Two bags?")))
     response = await start_session(api, token)
     assert response.status_code == 201, response.text
     session_id = response.json()["id"]
@@ -534,20 +542,22 @@ async def test_a_later_turn_replays_the_last_turns_and_reads_the_catalog_again(
     item = {**ITEM, "name": NAMES[0], "notes": [note("Lives in the hall.", "user")]}
     assert (await put_item(api, token, duffel, item)).status_code == 200
     await start(db_connection, account_id, suitcase, days=5, substitutes="the duffel")
-    model = scripted(turn("Then the backpack.", [candidate(backpack, duffel, suitcase)]))
+    model = scripted(turn("Then the backpack.", [candidate(BACKPACK, DUFFEL, SUITCASE)]))
     use_model(model)
 
     response = await send(api, token, session_id, "I take one bag.")
 
     assert response.status_code == 200, response.text
     # The suitcase is in a trial, so it is no substitute
-    assert response.json()["candidates"] == [camel(candidate(backpack, duffel))]
+    assert response.json()["candidates"] == [
+        returned(candidate(BACKPACK, DUFFEL), [duffel, backpack, suitcase])
+    ]
     [messages] = model.calls
     prompt = messages[0].text
-    assert f"- ID {duffel}: Gray weekender duffel (" in prompt
+    assert f"- ID {DUFFEL}: Gray weekender duffel (" in prompt
     assert "\n  - Lives in the hall.\n" in prompt
     assert (
-        f"# Active trials\n\n- ID {suitcase}, Navy hard-shell suitcase, until "
+        f"# Active trials\n\n- ID {SUITCASE}, Navy hard-shell suitcase, until "
         f"{(today() + timedelta(days=5)).isoformat()}; substitutes: the duffel\n" in prompt
     )
     assert [type(message) for message in messages[1:]] == [HumanMessage, AIMessage, HumanMessage]
@@ -555,7 +565,7 @@ async def test_a_later_turn_replays_the_last_turns_and_reads_the_catalog_again(
     replayed = json.loads(messages[2].text)
     assert replayed == {
         "reply": "The duffel is the first candidate.",
-        "candidates": [candidate(duffel, backpack)],
+        "candidates": [candidate(DUFFEL, BACKPACK)],
         "question": "Two bags?",
         "saved_notes": [],
         "trials": [],
@@ -836,7 +846,7 @@ async def test_the_log_line_has_counts_but_no_text(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     token = await create_account(api)
-    duffel, backpack, _suitcase = await fill_catalog(api, token)
+    await fill_catalog(api, token)
     await analyze(api, token, group(1, 2))
     use_model(scripted(turn()))
     response = await start_session(api, token)
@@ -847,7 +857,7 @@ async def test_the_log_line_has_counts_but_no_text(
             tool_calls(("save_note", {"text": "I never take two bags.", "item_id": None})),
             turn(
                 "Saved.",
-                [candidate(duffel, backpack, "not-an-id")],
+                [candidate(DUFFEL, BACKPACK, "not-an-id")],
                 question="Which trips?",
             ),
         )
@@ -930,35 +940,39 @@ async def test_a_deleted_session_leaves_its_trial_without_a_session(
 
 def test_grounding_keeps_the_group_and_the_catalog_only() -> None:
     suitcase, duffel, backpack, parka = (uuid.uuid4() for _ in range(4))
+    numbers = {1: suitcase, 2: duffel, 3: backpack, 4: parka}
+    # The duffel's digits with the backpack's letter
+    miscopied = handle(2)[:-1] + handle(3)[-1]
     model_turn = Turn(
         reply="Ranked.",
         candidates=[
             Candidate(
-                item_id=str(duffel),
+                item_id=handle(2),
                 why="w",
-                substitute_ids=[str(duffel), str(parka), "x" * 40, str(backpack), str(backpack)],
+                substitute_ids=[handle(2), handle(4), "x" * 40, handle(3), handle(3), miscopied],
                 losses="l",
                 benefit="b",
             ),
-            Candidate(item_id=str(parka), why="w", losses="l", benefit="b"),
+            Candidate(item_id=handle(4), why="w", losses="l", benefit="b"),
             Candidate(item_id="bogus", why="w", losses="l", benefit="b"),
+            Candidate(item_id=str(duffel), why="w", losses="l", benefit="b"),
         ],
         question="Q?",
     )
 
-    grounded = ground(
-        model_turn, [suitcase, duffel], [suitcase, duffel, backpack, parka], [backpack]
-    )
+    grounded = ground(model_turn, [suitcase, duffel], numbers, [backpack])
 
     assert (grounded.reply, grounded.question) == ("Ranked.", "Q?")
     [candidate] = grounded.candidates
     assert (candidate.item_id, candidate.substitute_ids) == (duffel, [parka])
-    # The duplicate is dropped twice, as the model gave it
+    # The duplicate is dropped twice, as the model gave it, and a UUID is no handle
     assert grounded.dropped_ids == [
-        str(duffel),
+        handle(2),
         "x" * 36,
-        str(backpack),
-        str(backpack),
-        str(parka),
+        handle(3),
+        handle(3),
+        miscopied,
+        handle(4),
         "bogus",
+        str(duffel),
     ]
