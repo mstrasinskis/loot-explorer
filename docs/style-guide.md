@@ -460,7 +460,7 @@ A group with its session: on the desktop the groups and the trials on the left, 
 | <a href="style-guide/settings-phone-light.png"><img src="style-guide/settings-phone-light.png" width="240" alt="Settings on the phone, light"></a> | <a href="style-guide/settings-phone-dark.png"><img src="style-guide/settings-phone-dark.png" width="240" alt="Settings on the phone, dark"></a> |
 | <a href="style-guide/settings-desktop-light.png"><img src="style-guide/settings-desktop-light.png" width="400" alt="Settings on the desktop, light"></a> | <a href="style-guide/settings-desktop-dark.png"><img src="style-guide/settings-desktop-dark.png" width="400" alt="Settings on the desktop, dark"></a> |
 
-The account with the token, the notes about the person, the currency and the AI use.
+The account with the token, the notes about the person, the currency and the AI use. The notes keep a *Save* button, which the renders leave out, because the list is saved as a whole; it waits until the list changes.
 
 ### The logo
 

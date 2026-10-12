@@ -59,6 +59,9 @@ const mockDuplicateCheck = async (
   return requests;
 };
 
+// The usage test reads its dates as the en-US locale writes them.
+test.use({ locale: 'en-US' });
+
 test.beforeEach(async ({ page }) => {
   await storeAccountToken(page, TOKEN);
   // The capture screen reads the catalog for names already taken and for the similar items.
@@ -161,10 +164,12 @@ test('shows the usage that the server recorded', async ({ page }) => {
 
   await page.goto('/settings');
 
-  await expect(page.getByTestId('settings-ai-date-range')).toHaveText('2026-09-01 - 2026-09-24');
-  await expect(page.getByTestId('settings-ai-total-tokens')).toHaveText('4,540 tokens');
+  await expect(page.getByTestId('settings-ai-date-range')).toHaveText(
+    'Sep 1 – 24, 2026 · 2 requests',
+  );
+  await expect(page.getByTestId('settings-ai-total-tokens')).toHaveText('4.54K');
   await expect(page.getByTestId('settings-ai-total-cost')).toHaveText('0.0642 ¢');
-  await expect(page.getByTestId('settings-ai-average-tokens')).toHaveText('2,270 tokens');
+  await expect(page.getByTestId('settings-ai-average-tokens')).toHaveText('2.27K');
   await expect(page.getByTestId('settings-ai-average-cost')).toHaveText('0.0321 ¢');
   expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${TOKEN}`);
 });

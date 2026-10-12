@@ -100,7 +100,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ## Restyle to Heath
 
-The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code, and so are tasks 5 to 9, the home, the end of a trial, the item, the capture review and decluttering. Task 4 draws what the canvas lacks, and no screen waits for it. The screens left, tasks 10 and 11, may go in either order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
+The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. Tasks 1 to 3, the tokens, fonts and icons, the primitives and fields, and the shell, are in the code, and so are tasks 5 to 10, the home, the end of a trial, the item, the capture review, decluttering and Settings. Task 4 draws what the canvas lacks, and no screen waits for it. The screen left is task 11, the start screen. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
 
 What holds for every task:
 
@@ -118,15 +118,11 @@ What holds for every task:
   - the decluttering page before the first analysis, while a run is pending and after a failure, the list of sessions, a group while its session starts, and a closed session
   - the chat before the first question, the steps while an answer is prepared, a clarifying question, the sources, the offer to share the location with its notice, and the offer *Find excess among these N items*
   - an active trial with its actions, *Needed it* and *Finish*, and the end of a trial on the desktop and with its *Extend…*
+  - Settings while it loads, after a failure, with no notes and with no AI requests
   - the confirmations of a deletion
-- **With the screens' tasks:** a screen's task builds the states that no board draws from the guide's components alone, as the home, the end of a trial, the item's editors, the capture's states and decluttering's did, and the boards then draw what the app shows.
+- **With the screens' tasks:** a screen's task builds the states that no board draws from the guide's components alone, as the home, the end of a trial, the item's editors, the capture's states, decluttering's and Settings' did, and the boards then draw what the app shows.
 - **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
 - **Done when:** the canvas has a board for each of these screens and states.
-
-### Heath 10: Settings
-
-- **What:** `/settings` as the Settings renders: the title; the account with the token, which keeps its show, hide and copy, *Sign out* and *Delete catalog*; the notes about the person as a list with *Add a note*, which keeps its save button, though the render leaves it out; the currency; and the AI use as a statistics grid. The deletion's confirmation is `AppDialog`'s, which the shell's task restyled.
-- **Where to start:** `frontend/src/features/settings/`; `tests/account-start.spec.ts`, and the usage test of `tests/capture-recognition.spec.ts`.
 
 ### Heath 11: the start screen
 

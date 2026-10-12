@@ -1,13 +1,6 @@
 import React from 'react';
 import { useUserStore } from '../../store';
 import { TextField } from '../../components/fields/TextField';
-import MoneyIcon from '../../components/MoneyIcon';
-
-const RATE_LABEL = (
-  <span className="inline-flex items-center gap-1">
-    Conversion Rate USD → <MoneyIcon />
-  </span>
-);
 
 const SettingsConfigSection: React.FC = () => {
   const { moneyConversionRate, setMoneyConversionRate } = useUserStore();
@@ -18,7 +11,8 @@ const SettingsConfigSection: React.FC = () => {
   return (
     <div data-test-id="settings-form">
       <TextField
-        label={RATE_LABEL}
+        label="Exchange rate from US dollars"
+        description="Prices come in US dollars. Change the rate to see them in your currency."
         type="number"
         min={0}
         step="0.01"
@@ -29,6 +23,7 @@ const SettingsConfigSection: React.FC = () => {
           if (rate > 0) setMoneyConversionRate(rate);
         }}
         testId="settings-money-conversion-rate"
+        className="w-36"
       />
     </div>
   );

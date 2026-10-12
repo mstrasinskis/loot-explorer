@@ -117,7 +117,7 @@ test('opens the catalog of a token that the server knows', async ({ page }) => {
   expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${token}`);
 
   await page.goto('/settings');
-  await expect(page.getByTestId('settings-account-item-count')).toHaveText('3 items');
+  await expect(page.getByTestId('settings-account-item-count')).toHaveText('3 things');
 });
 
 test('keeps the start screen for a malformed or unknown token', async ({ page }) => {
@@ -160,7 +160,7 @@ test('deletes the catalog and comes back to the start screen', async ({ page }) 
 
   await page.goto('/settings');
   await page.getByTestId('settings-delete-account-button').click();
-  await expect(page.getByTestId('app-dialog-message')).toContainText('3 items');
+  await expect(page.getByTestId('app-dialog-message')).toContainText('3 things');
   await page.getByTestId('app-dialog-confirm-button').click();
 
   await expect(page.getByTestId('account-create-button')).toBeVisible();

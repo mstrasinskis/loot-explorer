@@ -4,7 +4,7 @@ import { routes } from '../routes';
 
 export default function SettingsPage() {
   return (
-    <div className="min-h-screen">
+    <div className="min-h-dvh">
       <AppHeader title="Settings" back={{ to: routes.home, testId: 'settings-back-home-link' }} />
       <Settings />
     </div>

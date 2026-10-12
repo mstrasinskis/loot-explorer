@@ -4,8 +4,17 @@ import { TextListField } from '../../components/fields/TextListField';
 import { Button } from '../../components/ui/button';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { MAX_PROFILE_NOTES, type Note } from '../../item/note';
-import { applyNoteDrafts, buildNoteDrafts, newNoteDraft } from '../../item/noteDraft';
+import {
+  applyNoteDrafts,
+  buildNoteDrafts,
+  type NoteDraft,
+  newNoteDraft,
+} from '../../item/noteDraft';
 import { useProfile, useSaveProfile } from './profileApi';
+
+/** Where a note came from, while its text is the one that the decluttering agent saved. */
+const noteOrigin = ({ text, original }: NoteDraft): string | null =>
+  original?.source === 'decluttering' && text.trim() === original.text ? 'From decluttering' : null;
 
 type ProfileNotesFormProps = {
   notes: Note[];
@@ -38,22 +47,27 @@ const ProfileNotesForm: React.FC<ProfileNotesFormProps> = ({ notes }) => {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
       <TextListField
+        variant="rows"
         value={draft}
         onChange={setDraft}
         newRow={newNoteDraft}
         max={MAX_PROFILE_NOTES}
         rowLabel="Note"
+        placeholder="A note about you"
+        detail={noteOrigin}
         testIdPrefix="settings-profile-note"
         disabled={isSaving}
       />
       <Button
         type="submit"
+        size="sm"
         disabled={isSaving || !hasChanges}
         data-test-id="settings-profile-save-button"
+        className="self-start"
       >
-        Save
+        {isSaving ? 'Saving…' : 'Save'}
       </Button>
       {dialogNode}
     </form>
@@ -64,10 +78,10 @@ const SettingsProfileSection: React.FC = () => {
   const { data: profile, error, isError, isFetching, refetch } = useProfile();
 
   return (
-    <div data-test-id="settings-profile-section" className="space-y-4">
-      <p className="theme-muted-text text-sm">
-        Notes about you: what you do, your habits, your reasons to keep things. Decluttering reads
-        them.
+    <div data-test-id="settings-profile-section" className="flex flex-col gap-4">
+      <p className="max-w-prose">
+        What you do, your habits, your reasons to keep things. Decluttering reads these notes and
+        saves what you tell it.
       </p>
 
       {profile ? (
@@ -80,7 +94,11 @@ const SettingsProfileSection: React.FC = () => {
           testId="settings-profile-error"
         />
       ) : (
-        <p className="text-sm text-slate-500 dark:text-slate-400">Loading...</p>
+        <div role="status" className="flex flex-col gap-3">
+          <span className="sr-only">Loading…</span>
+          <div className="h-6 w-3/4 animate-pulse rounded-full bg-muted" />
+          <div className="h-6 w-2/3 animate-pulse rounded-full bg-muted" />
+        </div>
       )}
     </div>
   );

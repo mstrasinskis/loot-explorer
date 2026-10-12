@@ -7,8 +7,11 @@ import { Button } from '../../components/ui/button';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { routes } from '../../routes';
 import { useUserStore } from '../../store';
+import { things } from '../../utils/formatUtils';
 import { deleteAccount, useAccount } from '../account/accountApi';
 import TokenField from '../account/TokenField';
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 const SettingsAccountSection: React.FC = () => {
   // Never null here, because the start screen shows while no token is stored.
@@ -32,10 +35,9 @@ const SettingsAccountSection: React.FC = () => {
   };
 
   const handleDelete = async () => {
-    const count = account?.itemCount ?? 0;
     const confirmed = await showConfirm({
       title: 'Delete this catalog?',
-      message: `This permanently deletes the catalog with its ${count} ${count === 1 ? 'item' : 'items'}, their photos and the AI statistics. The token stops working at once.`,
+      message: `This permanently deletes the catalog with its ${things(account?.itemCount ?? 0)}, their photos and the AI statistics. The token stops working at once.`,
       variant: 'danger',
       confirmLabel: 'Delete catalog',
     });
@@ -58,7 +60,7 @@ const SettingsAccountSection: React.FC = () => {
   };
 
   return (
-    <div data-test-id="settings-account-section" className="space-y-4">
+    <div data-test-id="settings-account-section" className="flex flex-col gap-3">
       <TokenField
         label="Token"
         value={accountToken}
@@ -68,15 +70,13 @@ const SettingsAccountSection: React.FC = () => {
       />
 
       {account ? (
-        <p className="theme-muted-text text-sm">
+        <p className="text-sm text-muted-foreground">
           Created{' '}
           <span data-test-id="settings-account-created">
-            {new Date(account.createdAt).toLocaleDateString()}
+            {dateFormat.format(account.createdAt)}
           </span>
           {' · '}
-          <span data-test-id="settings-account-item-count">
-            {account.itemCount} {account.itemCount === 1 ? 'item' : 'items'}
-          </span>
+          <span data-test-id="settings-account-item-count">{things(account.itemCount)}</span>
         </p>
       ) : isError && !isFetching ? (
         <LoadError
@@ -86,13 +86,16 @@ const SettingsAccountSection: React.FC = () => {
           testId="settings-account-error"
         />
       ) : (
-        <p className="text-sm text-slate-500 dark:text-slate-400">Loading...</p>
+        <div role="status" className="h-5 w-56 animate-pulse rounded-full bg-muted">
+          <span className="sr-only">Loading…</span>
+        </div>
       )}
 
       <div className="flex flex-wrap gap-3">
         <Button
           type="button"
-          variant="destructive"
+          variant="outline"
+          size="sm"
           onClick={() => void handleSignOut()}
           data-test-id="settings-sign-out-button"
         >
@@ -101,6 +104,7 @@ const SettingsAccountSection: React.FC = () => {
         <Button
           type="button"
           variant="destructive"
+          size="sm"
           disabled={!account || isDeleting}
           onClick={() => void handleDelete()}
           data-test-id="settings-delete-account-button"

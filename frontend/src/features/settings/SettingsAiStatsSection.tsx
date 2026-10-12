@@ -1,78 +1,57 @@
 import type React from 'react';
 import LoadError from '../../components/app/LoadError';
-import { formatTokenCount } from '../../utils/formatUtils';
 import { formatAiCost } from '../../utils/aiUtils';
+import { formatTokenCount } from '../../utils/formatUtils';
 import { type UsageResponse, useUsage } from './usageApi';
 
-const pad2 = (value: number): string => value.toString().padStart(2, '0');
-
-const formatDate = (timestamp: number): string => {
-  const date = new Date(timestamp);
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
-};
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 type UsageStatsProps = {
   usage: UsageResponse;
 };
 
+/** The days of the account's billed requests and their count, then their totals and averages. */
 const UsageStats: React.FC<UsageStatsProps> = ({ usage }) => {
   if (usage.requestCount === 0) {
     return (
-      <p
-        data-test-id="settings-ai-date-range"
-        className="text-[11px] font-light text-slate-500 dark:text-slate-400"
-      >
+      <p data-test-id="settings-ai-date-range" className="text-sm text-muted-foreground">
         No AI requests yet.
       </p>
     );
   }
 
-  const dateRangeText = `${formatDate(usage.firstRequestAt ?? 0)} - ${formatDate(usage.lastRequestAt ?? 0)}`;
-  const totalTokensText = formatTokenCount(usage.totalTokens);
-  const totalCostText = formatAiCost(usage.totalCents);
-  const averageTokensText = formatTokenCount(usage.totalTokens / usage.requestCount);
-  const averageCostText = formatAiCost(usage.totalCents / usage.requestCount);
+  const { requestCount, totalCents, totalTokens } = usage;
+  const stats = [
+    { label: 'Spent', value: formatAiCost(totalCents), testId: 'settings-ai-total-cost' },
+    { label: 'Tokens', value: formatTokenCount(totalTokens), testId: 'settings-ai-total-tokens' },
+    {
+      label: 'Per request',
+      value: formatAiCost(totalCents / requestCount),
+      testId: 'settings-ai-average-cost',
+    },
+    {
+      label: 'Tokens per request',
+      value: formatTokenCount(totalTokens / requestCount),
+      testId: 'settings-ai-average-tokens',
+    },
+  ];
 
   return (
     <>
-      <p
-        data-test-id="settings-ai-date-range"
-        className="text-[11px] font-light text-slate-500 dark:text-slate-400"
-      >
-        {dateRangeText}
+      <p data-test-id="settings-ai-date-range" className="text-sm text-muted-foreground">
+        {dateFormat.formatRange(usage.firstRequestAt ?? 0, usage.lastRequestAt ?? 0)} ·{' '}
+        {requestCount} {requestCount === 1 ? 'request' : 'requests'}
       </p>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="py-2">
-          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Total</p>
-          <p
-            data-test-id="settings-ai-total-tokens"
-            className="text-sm text-slate-800 dark:text-slate-100"
-          >
-            {totalTokensText}
-          </p>
-          <p
-            data-test-id="settings-ai-total-cost"
-            className="text-sm text-slate-800 dark:text-slate-100"
-          >
-            {totalCostText}
-          </p>
-        </div>
-        <div className="py-2">
-          <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Average</p>
-          <p
-            data-test-id="settings-ai-average-tokens"
-            className="text-sm text-slate-800 dark:text-slate-100"
-          >
-            {averageTokensText}
-          </p>
-          <p
-            data-test-id="settings-ai-average-cost"
-            className="text-sm text-slate-800 dark:text-slate-100"
-          >
-            {averageCostText}
-          </p>
-        </div>
-      </div>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
+        {stats.map(({ label, value, testId }) => (
+          <div key={label}>
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd data-test-id={testId} className="font-heading text-xl font-medium tabular-nums">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </>
   );
 };
@@ -81,25 +60,23 @@ const SettingsAiStatsSection: React.FC = () => {
   const { data: usage, error, isError, isFetching, refetch } = useUsage();
 
   return (
-    <div data-test-id="settings-ai-section" className="space-y-4">
-      <p className="theme-subtle-text pt-2 text-xs font-black uppercase tracking-widest">
-        Statistics
-      </p>
-
-      <div className="space-y-3">
-        {usage ? (
-          <UsageStats usage={usage} />
-        ) : isError && !isFetching ? (
-          <LoadError
-            error={error}
-            message="Couldn't load the AI statistics."
-            onRetry={() => void refetch()}
-            testId="settings-ai-stats-error"
-          />
-        ) : (
-          <p className="text-sm text-slate-500 dark:text-slate-400">Loading...</p>
-        )}
-      </div>
+    <div data-test-id="settings-ai-section" className="flex flex-col gap-3">
+      {usage ? (
+        <UsageStats usage={usage} />
+      ) : isError && !isFetching ? (
+        <LoadError
+          error={error}
+          message="Couldn't load the AI statistics."
+          onRetry={() => void refetch()}
+          testId="settings-ai-stats-error"
+        />
+      ) : (
+        <div role="status" className="flex flex-col gap-3">
+          <span className="sr-only">Loading…</span>
+          <div className="h-5 w-48 animate-pulse rounded-full bg-muted" />
+          <div className="h-24 animate-pulse rounded-2xl bg-muted" />
+        </div>
+      )}
     </div>
   );
 };

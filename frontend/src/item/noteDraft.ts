@@ -9,7 +9,7 @@ export type NoteDraft = {
   original: Note | null;
 };
 
-/** An empty note, for an editor's "Add note". */
+/** An empty note, for an editor's "Add a note". */
 export const newNoteDraft = (): NoteDraft => ({ key: uuidv4(), text: '', original: null });
 
 /** The notes as an editor starts from them. */

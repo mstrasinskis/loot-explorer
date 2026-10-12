@@ -1,56 +1,41 @@
 import type React from 'react';
-import PageBlock from '../../components/app/PageBlock';
+import ContentSection from '../../components/app/ContentSection';
 import SettingsAccountSection from './SettingsAccountSection';
+import SettingsAiStatsSection from './SettingsAiStatsSection';
 import SettingsConfigSection from './SettingsConfigSection';
 import SettingsProfileSection from './SettingsProfileSection';
-import SettingsAiStatsSection from './SettingsAiStatsSection';
 
-const Settings: React.FC = () => {
-  return (
-    <div data-test-id="settings-form-container">
-      <PageBlock className="py-8 md:py-12">
-        <div className="col-span-12 md:col-span-3">
-          <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">
-            Account
-          </h2>
-        </div>
-        <div className="col-span-12 md:col-span-9">
-          <SettingsAccountSection />
-        </div>
-      </PageBlock>
-
-      <PageBlock className="py-8 md:py-12">
-        <div className="col-span-12 md:col-span-3">
-          <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">
-            About you
-          </h2>
-        </div>
-        <div className="col-span-12 md:col-span-9">
-          <SettingsProfileSection />
-        </div>
-      </PageBlock>
-
-      <PageBlock className="py-8 md:py-12">
-        <div className="col-span-12 md:col-span-3">
-          <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">
-            Currency
-          </h2>
-        </div>
-        <div className="col-span-12 md:col-span-9">
-          <SettingsConfigSection />
-        </div>
-      </PageBlock>
-
-      <PageBlock className="py-8 md:py-12">
-        <div className="col-span-12 md:col-span-3">
-          <h2 className="theme-subtle-text text-xs font-black uppercase tracking-widest">AI</h2>
-        </div>
-        <div className="col-span-12 md:col-span-9">
-          <SettingsAiStatsSection />
-        </div>
-      </PageBlock>
+/**
+ * The settings: the account, the notes about the person, the currency and the AI use, in one
+ * column on the phone, and on the desktop with the notes in a column of their own on the right.
+ */
+const Settings: React.FC = () => (
+  <main
+    data-test-id="settings-form-container"
+    className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-6 pt-2 pb-12 lg:px-8"
+  >
+    <h1 className="font-heading text-2xl font-medium max-lg:sr-only">Settings</h1>
+    {/* Five of twelve columns for the sections on the left, and seven for the notes, whose padding
+        is the gap between them. The notes span a fourth, empty row, which takes their extra height,
+        so that the sections on the left keep their gaps. */}
+    <div className="flex flex-col gap-8 lg:grid lg:grid-cols-12 lg:items-start lg:gap-x-0">
+      <ContentSection title="Account" className="lg:col-span-5">
+        <SettingsAccountSection />
+      </ContentSection>
+      <ContentSection
+        title="About you"
+        className="lg:col-span-7 lg:col-start-6 lg:row-span-4 lg:row-start-1 lg:pl-18"
+      >
+        <SettingsProfileSection />
+      </ContentSection>
+      <ContentSection title="Currency" className="lg:col-span-5">
+        <SettingsConfigSection />
+      </ContentSection>
+      <ContentSection title="AI use" className="lg:col-span-5">
+        <SettingsAiStatsSection />
+      </ContentSection>
     </div>
-  );
-};
+  </main>
+);
 
 export default Settings;
