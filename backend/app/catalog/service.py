@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.catalog.notes import replace_notes
 from app.catalog.photos import PhotoStore, make_thumbnail
 from app.catalog.schemas import ItemInput
-from app.models import Item
+from app.models import Account, Item
 from app.schemas import unix_ms
 from app.search.index import delete_stale_entry
 
@@ -46,8 +46,9 @@ async def save_item(
     """Create or replace an item with its notes. Return it, whether it was created, and the text
     to embed, or None when its embedding entry is current.
 
-    The server sets the times. A replace keeps the creation time, keeps the notes that the
-    request repeats, and deletes a stale entry, so a search never meets a vector of old text.
+    The server sets the times and, on creation, the item's number. A replace keeps the creation
+    time and the number, keeps the notes that the request repeats, and deletes a stale entry, so
+    a search never meets a vector of old text.
     """
     now = datetime.now(UTC)
     fields = item.model_dump(mode="json", exclude={"notes"})
@@ -60,12 +61,24 @@ async def save_item(
 
     # Two requests that race to create one ID can both get 201. The upsert stores the right
     # row either way.
-    existing_id = await session.scalar(
-        select(Item.id).where(Item.account_id == account_id, Item.id == item_id)
+    existing_number = await session.scalar(
+        select(Item.number).where(Item.account_id == account_id, Item.id == item_id)
     )
+    number = existing_number
+    if number is None:
+        # The account's next number, which no item had before. The update locks the account's
+        # row until the commit, so two creations never share a number; the loser of a race on
+        # one ID leaves a gap, as a deleted item does.
+        number = await session.scalar(
+            update(Account)
+            .where(Account.id == account_id)
+            .values(last_item_number=Account.last_item_number + 1)
+            .returning(Account.last_item_number)
+        )
     insert_item = insert(Item).values(
         account_id=account_id,
         id=item_id,
+        number=number,
         creation_time=unix_ms(now),
         last_edited_time=unix_ms(now),
         **columns,
@@ -82,7 +95,7 @@ async def save_item(
     await session.refresh(saved, ["notes"])
     text = await delete_stale_entry(session, saved, embedding_model)
     await session.commit()
-    return saved, existing_id is None, text
+    return saved, existing_number is None, text
 
 
 async def delete_item(

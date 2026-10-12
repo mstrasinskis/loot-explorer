@@ -249,7 +249,7 @@ async def run_session(
                 ],
             }
         )
-        history.append(turn_message(result.turn))
+        history.append(turn_message(result.turn, writer.catalog().handles))
         report(f"--- Turn {len(turns)}, {seconds:.1f} s, ${cost:.4f}")
         report("\n".join(describe_turn(result.turn, result.dropped_ids, names)))
         save(turns, "open", None)

@@ -58,6 +58,7 @@ from app.assistant.prompt import SYSTEM_PROMPT
 from app.assistant.schemas import Location
 from app.assistant.tools import ToolContext, Trace
 from app.assistant.weather import WeatherClient
+from app.catalog.handles import handle
 from app.catalog.photos import DirectoryPhotoStore
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item
@@ -90,8 +91,8 @@ TOOLS = (
 )
 RECORDINGS_NAME = "weather-recordings.json"
 
-# An item or chunk ID, which the text of a reply never holds: the app shows the cited items and
-# sources beside it
+# A chunk ID, which the text of a reply never holds: the app shows the cited items and sources
+# beside it. An item's ID is a handle, which the judge checks against the trace.
 ID_PATTERN = re.compile(
     r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b", re.IGNORECASE
 )
@@ -348,10 +349,17 @@ def judge(
     case: Case, answer: Answer | None, error: str | None, trace: Trace, names: Mapping[str, str]
 ) -> list[str]:
     """Why the case failed, one line each. An empty list means it passed. `error` is the code
-    of the run's error when the agent did not answer, and `names` gives the items' names."""
+    of the run's error when the agent did not answer, and `names` gives the items' names. The
+    model names an item by its handle, so an argument of the case that is an item ID is
+    expected as the handle of that item, which the trace holds once a tool returned it."""
 
     def named(item_ids: frozenset[str] | set[str]) -> str:
         return ", ".join(names.get(item_id, item_id) for item_id in sorted(item_ids))
+
+    handles = {str(item_id): handle(number) for number, item_id in trace.numbers.items()}
+
+    def as_called(value: Any) -> Any:
+        return handles.get(value, value) if isinstance(value, str) else value
 
     failures: list[str] = []
     if case.tool is not None:
@@ -359,7 +367,10 @@ def judge(
         if not calls:
             failures.append(f"{case.tool} was not called")
         elif not any(
-            all(call.arguments.get(name) == value for name, value in case.arguments.items())
+            all(
+                call.arguments.get(name) == as_called(value)
+                for name, value in case.arguments.items()
+            )
             for call in calls
         ):
             failures.append(f"{case.tool} was not called with {json.dumps(case.arguments)}")
@@ -397,7 +408,10 @@ def judge(
     for phrase in case.reply_excludes:
         if _comparable(phrase) in text:
             failures.append(f'the reply holds "{phrase}"')
-    if ID_PATTERN.search(shown):
+    cited_handles = (
+        re.compile(r"\b(" + "|".join(handles.values()) + r")\b", re.IGNORECASE) if handles else None
+    )
+    if ID_PATTERN.search(shown) or (cited_handles is not None and cited_handles.search(shown)):
         failures.append("the reply holds an ID")
     return failures
 

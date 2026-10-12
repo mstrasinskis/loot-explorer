@@ -19,6 +19,7 @@ def catalog_item(item: models.Item) -> CatalogItem:
     """A stored item as decluttering reads it."""
     return CatalogItem(
         id=item.id,
+        number=item.number,
         name=item.name,
         category=item.category,
         colors=tuple(item.colors),

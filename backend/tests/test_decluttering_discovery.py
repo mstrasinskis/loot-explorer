@@ -13,6 +13,7 @@ import pytest
 import respx
 
 from app.catalog.fields import MAX_NOTE_LENGTH, MAX_SHORT_TEXT_LENGTH
+from app.catalog.handles import handle
 from app.config import Settings
 from app.decluttering.discovery import (
     DISCOVERY_TIMEOUT_SECONDS,
@@ -47,11 +48,14 @@ pytestmark = pytest.mark.anyio
 WARDROBE = uuid.UUID("5eed0000-0000-4000-8000-000000000001")
 SUITCASE = uuid.UUID("5eed0000-0000-4000-8000-000000000007")
 DUFFEL = uuid.UUID("5eed0000-0000-4000-8000-000000000057")
+# Their handles, from their numbers, which the session prompt names them by
+WARDROBE_HANDLE, SUITCASE_HANDLE, DUFFEL_HANDLE = handle(1), handle(7), handle(57)
 TODAY = date(2026, 7, 15)
 
 
 def item(
     item_id: uuid.UUID,
+    number: int,
     name: str,
     category: str = "bags",
     colors: tuple[str, ...] = ("navy",),
@@ -62,13 +66,14 @@ def item(
     notes: tuple[CatalogNote, ...] = (),
 ) -> CatalogItem:
     return CatalogItem(
-        item_id, name, category, colors, stored_in, is_container, days, 149, 0, notes
+        item_id, number, name, category, colors, stored_in, is_container, days, 149, 0, notes
     )
 
 
 ITEMS = [
     item(
         WARDROBE,
+        1,
         "Bedroom wardrobe",
         "furniture",
         ("white",),
@@ -78,6 +83,7 @@ ITEMS = [
     ),
     item(
         SUITCASE,
+        7,
         "Navy hard-shell suitcase",
         stored_in=WARDROBE,
         notes=(
@@ -85,7 +91,7 @@ ITEMS = [
             CatalogNote("Packed for the same trips.", DUFFEL),
         ),
     ),
-    item(DUFFEL, "Gray weekender duffel", colors=("gray", "brown"), days=0),
+    item(DUFFEL, 57, "Gray weekender duffel", colors=("gray", "brown"), days=0),
 ]
 PROFILE = [
     CatalogNote("I live alone."),
@@ -177,7 +183,7 @@ def test_the_summary_names_the_container_and_with_cost_the_price() -> None:
 
 
 def test_a_container_the_catalog_lacks_is_left_out_of_the_summary() -> None:
-    orphan = item(SUITCASE, "Suitcase", stored_in=uuid.uuid4())
+    orphan = item(SUITCASE, 7, "Suitcase", stored_in=uuid.uuid4())
 
     assert item_summary(orphan, {SUITCASE: "Suitcase"}, with_cost=False) == (
         "bags; navy; used a few times a year"
@@ -229,25 +235,25 @@ They cover the same trips.
 
 ## Its items
 
-- ID {SUITCASE}: Navy hard-shell suitcase (bags; navy; in the Bedroom wardrobe; used a few \
+- ID {SUITCASE_HANDLE}: Navy hard-shell suitcase (bags; navy; in the Bedroom wardrobe; used a few \
 times a year; bought for $149, upkeep $0 a year)
   - A cabin-sized suitcase.
-  - Packed for the same trips. (about ID {DUFFEL}, Gray weekender duffel)
-- ID {DUFFEL}: Gray weekender duffel (bags; gray, brown; never used; bought for $149, upkeep \
+  - Packed for the same trips. (about ID {DUFFEL_HANDLE}, Gray weekender duffel)
+- ID {DUFFEL_HANDLE}: Gray weekender duffel (bags; gray, brown; never used; bought for $149, upkeep \
 $0 a year)
 
 # The rest of the catalog
 
-- ID {WARDROBE}: Bedroom wardrobe (furniture; white; a container; used daily)
+- ID {WARDROBE_HANDLE}: Bedroom wardrobe (furniture; white; a container; used daily)
 
 # About the person
 
 - I live alone.
-- I keep this suitcase for work trips. (about ID {SUITCASE}, Navy hard-shell suitcase)
+- I keep this suitcase for work trips. (about ID {SUITCASE_HANDLE}, Navy hard-shell suitcase)
 
 # Active trials
 
-- ID {DUFFEL}, Gray weekender duffel, until 2026-08-14; substitutes: the backpack
+- ID {DUFFEL_HANDLE}, Gray weekender duffel, until 2026-08-14; substitutes: the backpack
 
 Today is 2026-07-15.
 """
@@ -261,7 +267,9 @@ def test_the_session_prompt_leaves_out_a_group_item_the_catalog_lacks() -> None:
     prompt = build_session_prompt(group, ITEMS, [], [], TODAY)
 
     assert prompt.count("\n- ID ") == 3
-    assert f"\n- ID {DUFFEL}: Gray weekender duffel (bags; gray, brown; never used)\n" in prompt
+    assert (
+        f"\n- ID {DUFFEL_HANDLE}: Gray weekender duffel (bags; gray, brown; never used)\n" in prompt
+    )
     assert "# Active trials\n\nNone.\n" in prompt
 
 

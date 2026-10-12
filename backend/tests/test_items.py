@@ -7,7 +7,10 @@ from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncConnection
 
+from app.models import Item
 from app.schemas import unix_ms
 from tests.conftest import bearer, create_account
 from tests.items import ITEM, get_item, list_items, new_id, note, put_item
@@ -196,6 +199,32 @@ async def test_list_is_ordered_by_id(api: httpx.AsyncClient) -> None:
         await put_item(api, token, item_id, ITEM)
 
     assert [item["id"] for item in await list_items(api, token)] == sorted(ids)
+
+
+async def test_the_items_are_numbered_in_the_order_of_their_creation(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    """The number, which the models name an item by, counts up per account, a replace keeps
+    it, and a deleted item's number is never given again."""
+    token = await create_account(api)
+    first, second, third, fourth = (new_id() for _ in range(4))
+    for item_id in (first, second, third):
+        assert (await put_item(api, token, item_id, ITEM)).status_code == 201
+    assert (await put_item(api, token, first, ITEM | {"name": "Renamed"})).status_code == 200
+    assert (await api.delete(f"/api/items/{third}", headers=bearer(token))).status_code == 204
+    assert (await put_item(api, token, fourth, ITEM)).status_code == 201
+    other = await create_account(api)
+    others = new_id()
+    assert (await put_item(api, other, others, ITEM)).status_code == 201
+
+    rows = await db_connection.execute(select(Item.id, Item.number).order_by(Item.creation_time))
+
+    assert [(str(item_id), number) for item_id, number in rows] == [
+        (first, 1),
+        (second, 2),
+        (fourth, 4),
+        (others, 1),
+    ]
 
 
 async def test_delete_removes_the_item_and_empties_the_stored_in_of_its_contents(

@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 
 from app.assistant.prompt import system_prompt
 from app.assistant.tools import Billed, ToolContext, Trace, build_tools
+from app.catalog.handles import parse_handle
 from app.config import Settings
 from app.decluttering.schemas import MIN_ITEMS as DECLUTTERING_MIN_ITEMS
 from app.errors import ApiError
@@ -47,7 +48,8 @@ class AssistantReply(BaseModel):
     reply: str = Field(description="The answer, in plain text, with no IDs in it")
     item_ids: list[str] = Field(
         default_factory=list,
-        description="The IDs of the items that the reply names, from the tool results of this turn",
+        description="The IDs of the items that the reply names, such as 23K, copied exactly from "
+        "the tool results of this turn",
     )
     chunk_ids: list[str] = Field(
         default_factory=list,
@@ -182,11 +184,12 @@ def _no_reply_error(messages: list[BaseMessage], model_calls: int) -> ApiError:
 
 
 def ground(reply: AssistantReply, trace: Trace) -> Answer:
-    """Keep only the item IDs that a tool returned in this request, and the chunk IDs that the
-    knowledge-base search returned. An ID that does not parse is dropped too. An offer of
-    decluttering stands only when the kept items are enough for a run of it."""
-    item_ids, dropped_items = _known(reply.item_ids, trace.items)
-    chunk_ids, dropped_chunks = _known(reply.chunk_ids, trace.chunks)
+    """Keep only the items whose handles a tool returned in this request, and the chunk IDs
+    that the knowledge-base search returned. A handle whose letter does not fit its digits,
+    and an ID that does not parse, are dropped too. An offer of decluttering stands only when
+    the kept items are enough for a run of it."""
+    item_ids, dropped_items = _known_items(reply.item_ids, trace.numbers)
+    chunk_ids, dropped_chunks = _known_chunks(reply.chunk_ids, trace.chunks)
     return Answer(
         reply=reply.reply,
         question=reply.question,
@@ -198,7 +201,25 @@ def ground(reply: AssistantReply, trace: Trace) -> Answer:
     )
 
 
-def _known(
+def _known_items(
+    cited: list[str], numbers: Mapping[int, uuid.UUID]
+) -> tuple[list[uuid.UUID], list[str]]:
+    """The items whose handles `cited` holds, once each and in order, and the rest: a text
+    that is no handle or that fails its check letter, and a handle that no tool returned."""
+    kept: list[uuid.UUID] = []
+    dropped: list[str] = []
+    for text in cited:
+        number = parse_handle(text)
+        item_id = None if number is None else numbers.get(number)
+        if item_id is None:
+            # Clipped to a UUID's length, because it is model output.
+            dropped.append(text[:36])
+        elif item_id not in kept:
+            kept.append(item_id)
+    return kept, dropped
+
+
+def _known_chunks(
     cited: list[str], known: Mapping[uuid.UUID, object]
 ) -> tuple[list[uuid.UUID], list[str]]:
     """The IDs in `cited` that `known` holds, once each and in order, and the rest."""

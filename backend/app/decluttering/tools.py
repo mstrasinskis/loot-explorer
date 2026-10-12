@@ -16,6 +16,7 @@ from pydantic import ValidationError
 
 from app.assistant.tools import ToolError, Trace, run_tool
 from app.catalog.fields import MAX_NOTES_PER_ITEM, MAX_NOTES_PER_PERSON
+from app.catalog.handles import handle, parse_handle
 from app.catalog.notes import NotesFull, append_note
 from app.catalog.schemas import NoteInput
 from app.catalog.service import find_item
@@ -59,10 +60,11 @@ class DeclutteringWriter(Protocol):
 
 @dataclass
 class DeclutteringToolContext:
-    """What a turn's tools are bound to: the catalog as the turn's prompt read it, the items in
-    a trial, which a trial started this turn joins, the writer, and the trace. The tools append
-    what they wrote, one at a time: the agent runs the calls of one model turn at once, and the
-    lock puts them in their order, so that two notes on an item get their own positions."""
+    """What a turn's tools are bound to: the catalog as the turn's prompt read it, with the
+    item of each number, the items in a trial, which a trial started this turn joins, the
+    writer, and the trace. The tools append what they wrote, one at a time: the agent runs the
+    calls of one model turn at once, and the lock puts them in their order, so that two notes
+    on an item get their own positions."""
 
     items: Mapping[uuid.UUID, CatalogItem]
     in_trial: set[uuid.UUID]
@@ -71,6 +73,10 @@ class DeclutteringToolContext:
     saved_notes: list[SavedNote] = field(default_factory=list)
     trials: list[StartedTrial] = field(default_factory=list)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    numbers: dict[int, uuid.UUID] = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.numbers = {item.number: item.id for item in self.items.values()}
 
 
 def build_tools(context: DeclutteringToolContext) -> list[BaseTool]:
@@ -82,9 +88,9 @@ def build_tools(context: DeclutteringToolContext) -> list[BaseTool]:
     ) -> str:
         """Save a fact that the person stated, in their words, as a note: on the item `item_id`,
         or about the person when `item_id` is null. `related_item_id` is the ID of another item
-        that the fact is about, such as the item that stands in for this one, or null. A note
-        that is there already is not saved twice. The result says what was saved, or why nothing
-        was."""
+        that the fact is about, such as the item that stands in for this one, or null. The IDs
+        are the catalog's, such as 23K. A note that is there already is not saved twice. The
+        result says what was saved, or why nothing was."""
         arguments = {"text": text, "item_id": item_id, "related_item_id": related_item_id}
         given = {name: value for name, value in arguments.items() if value is not None}
         return await run_tool(
@@ -94,9 +100,9 @@ def build_tools(context: DeclutteringToolContext) -> list[BaseTool]:
     @tool
     async def start_trial(item_id: str, days: int, substitute_ids: list[str]) -> str:
         """Start a trial: the person lives without the item `item_id` for `days` days, from
-        today, with the items `substitute_ids` standing in for it, which can be empty. Only when
-        the person agreed to this trial. The result says the trial's last day, or why it did not
-        start."""
+        today, with the items `substitute_ids` standing in for it, which can be empty. The IDs
+        are the catalog's, such as 23K. Only when the person agreed to this trial. The result
+        says the trial's last day, or why it did not start."""
         arguments = {"item_id": item_id, "days": days, "substitute_ids": substitute_ids}
         return await run_tool(
             context.trace,
@@ -108,19 +114,16 @@ def build_tools(context: DeclutteringToolContext) -> list[BaseTool]:
     return [save_note, start_trial]
 
 
-def _parse_id(text: str, name: str) -> uuid.UUID:
-    try:
-        return uuid.UUID(text)
-    except ValueError:
-        raise ToolError(f"{name} must be an item ID, as the catalog lists them.") from None
-
-
 def _item_of(context: DeclutteringToolContext, text: str, name: str) -> CatalogItem:
-    item = context.items.get(_parse_id(text, name))
-    if item is None:
-        # Clipped to an ID's length, because it is model output.
-        raise ToolError(f"{name}: no item of the catalog has the ID {text[:36]}.")
-    return item
+    """The item that the handle `text` names, or a ToolError: a text that is no handle, or whose
+    check letter does not fit its digits, as a miscopied one, and a handle of no item."""
+    number = parse_handle(text)
+    if number is None:
+        raise ToolError(f"{name} must be an item ID, as the catalog lists them.")
+    item_id = context.numbers.get(number)
+    if item_id is None:
+        raise ToolError(f"{name}: no item of the catalog has the ID {handle(number)}.")
+    return context.items[item_id]
 
 
 async def _save_note(

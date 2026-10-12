@@ -18,6 +18,7 @@ from app.assistant.schemas import Location
 from app.assistant.tools import MAX_LISTED, Billed, ToolCall, ToolContext, build_tools
 from app.assistant.weather import FORECAST_URL, GEOCODING_URL, WeatherClient
 from app.catalog.fields import CATEGORIES, COLORS
+from app.catalog.handles import handle
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item
 from app.config import Settings
@@ -28,6 +29,8 @@ from app.search.index import store_entries
 from evals.search.ground_truth import CASES_DIR, load_catalog_cases
 from tests.assistant import (
     EMBEDDING_USAGE_RECORD,
+    SEED_HANDLES,
+    SEED_NUMBERS,
     ingest_fixture_library,
     load_seed_account,
     make_context,
@@ -44,13 +47,15 @@ SEED_ITEMS: list[dict[str, Any]] = json.loads(
     (seed.SEED_DIR / "items.json").read_text(encoding="utf-8")
 )
 BY_NAME = {item["name"]: item["id"] for item in SEED_ITEMS}
+# Each seed item's ID by the handle that the tools name it by
+BY_HANDLE = {item_handle: item_id for item_id, item_handle in SEED_HANDLES.items()}
 
 # The listing cases of the search eval that list_catalog's filters express. The other two,
 # "trousers" and "jackets", name kinds of clothing, which only the search knows.
 FILTERS: dict[str, dict[str, Any]] = {
     "blue-clothing": {"categories": ["clothing"], "colors": ["blue"]},
-    "toolbox-contents": {"container": BY_NAME["Toolbox"]},
-    "storage-box-contents": {"container": BY_NAME["Blue storage box"]},
+    "toolbox-contents": {"container": SEED_HANDLES[BY_NAME["Toolbox"]]},
+    "storage-box-contents": {"container": SEED_HANDLES[BY_NAME["Blue storage box"]]},
     "shoes": {"categories": ["footwear"]},
     "cables": {"categories": ["cable"]},
     "black-electronics": {"categories": ["electronics"], "colors": ["black"]},
@@ -97,8 +102,14 @@ async def call(context: ToolContext, name: str, **arguments: Any) -> dict[str, A
     return json.loads(await tools_of(context)[name].ainvoke(arguments))
 
 
-def ids_of(result: dict[str, Any]) -> list[str]:
+def handles_of(result: dict[str, Any]) -> list[str]:
+    """The handles of the listed items, as the tool names them."""
     return [item["id"] for item in result["items"]]
+
+
+def seed_ids_of(result: dict[str, Any]) -> list[str]:
+    """The IDs of the listed seed items."""
+    return [BY_HANDLE[item_handle] for item_handle in handles_of(result)]
 
 
 async def add(
@@ -144,7 +155,7 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
     assert result == {
         "items": [
             {
-                "id": str(kindle),
+                "id": handle(2),
                 "name": "Kindle",
                 "category": "bags",
                 "colors": ["black", "gray"],
@@ -152,10 +163,10 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
                 "annualUpkeep": 0,
                 "usageFrequency": "Weekly",
                 "notes": [ITEM["notes"][0]["text"]],
-                "storedIn": {"id": str(nightstand), "name": "Nightstand"},
+                "storedIn": {"id": handle(1), "name": "Nightstand"},
             },
             {
-                "id": str(nightstand),
+                "id": handle(1),
                 "name": "Nightstand",
                 "category": "bags",
                 "colors": ["beige"],
@@ -173,6 +184,7 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
         "input_type": "query",
     }
     assert context.trace.items == {kindle: "Kindle", nightstand: "Nightstand"}
+    assert context.trace.numbers == {1: nightstand, 2: kindle}
     assert context.trace.billed == [Billed("embedding", EMBEDDING_USAGE_RECORD, None)]
     (recorded,) = context.trace.calls
     assert recorded == ToolCall(
@@ -215,7 +227,7 @@ async def test_list_catalog_selects_the_evals_listing_cases(
 
     result = await call(context, "list_catalog", **FILTERS[case_id])
 
-    listed = set(ids_of(result))
+    listed = set(seed_ids_of(result))
     assert case.expected <= listed <= case.expected | case.acceptable
     assert (result["totalCount"], result["hasMore"]) == (len(listed), False)
     names = [item["name"] for item in result["items"]]
@@ -233,7 +245,7 @@ async def test_list_catalog_combines_values_with_or_and_filters_with_and(
     for categories, colors in [([], ["red", "green"]), (["clothing", "sports"], ["red", "green"])]:
         result = await call(context, "list_catalog", categories=categories, colors=colors)
 
-        assert set(ids_of(result)) == {
+        assert set(seed_ids_of(result)) == {
             item["id"] for item in SEED_ITEMS if matches(item, categories, colors)
         }
         assert len(result["items"]) > 0
@@ -250,7 +262,8 @@ async def test_list_catalog_matches_any_of_an_items_colors(
     for colors in (["navy"], ["white"], ["red", "white"]):
         result = await call(context, "list_catalog", colors=colors)
 
-        assert ids_of(result) == [str(scarf)]
+        assert handles_of(result) == [handle(1)]
+        assert context.trace.numbers == {1: scarf}
         assert result["items"][0]["colors"] == ["navy", "white"]
 
 
@@ -309,18 +322,23 @@ async def test_list_catalog_rejects_an_unknown_category(context: ToolContext) ->
     ("container", "error"),
     [
         ("the toolbox", "container must be an item ID, as search_catalog returns it."),
+        (BY_NAME["Toolbox"], "container must be an item ID, as search_catalog returns it."),
+        # The toolbox's handle with a digit changed, which its letter no longer fits
         (
-            str(uuid.UUID(int=7)),
-            "No item has this ID. Find the container with search_catalog first.",
+            handle(SEED_NUMBERS[BY_NAME["Toolbox"]] + 1)[:-1]
+            + SEED_HANDLES[BY_NAME["Toolbox"]][-1],
+            "container must be an item ID, as search_catalog returns it.",
         ),
+        (handle(999), "No item has this ID. Find the container with search_catalog first."),
     ],
 )
-async def test_list_catalog_needs_a_container_id_of_the_account(
+async def test_list_catalog_needs_a_container_handle_of_the_account(
     context: ToolContext, container: str, error: str
 ) -> None:
     result = await call(context, "list_catalog", container=container)
 
     assert result == {"error": error}
+    assert context.trace.numbers == {}
 
 
 async def test_summarize_catalog_sums_the_seed_up(context: ToolContext) -> None:
@@ -333,7 +351,7 @@ async def test_summarize_catalog_sums_the_seed_up(context: ToolContext) -> None:
     ]
     assert sum(entry["count"] for entry in result["byCategory"]) == len(SEED_ITEMS)
     assert result["byContainer"] == [
-        {"id": BY_NAME[name], "name": name, "itemCount": count}
+        {"id": SEED_HANDLES[BY_NAME[name]], "name": name, "itemCount": count}
         for name, count in [
             ("Bedroom wardrobe", 15),
             ("Blue storage box", 4),
@@ -346,10 +364,13 @@ async def test_summarize_catalog_sums_the_seed_up(context: ToolContext) -> None:
     ]
     assert (result["totalPurchasePrice"], result["totalAnnualUpkeep"]) == (7920, 170)
     assert result["neverUsed"] == [
-        {"id": BY_NAME[name], "name": name}
+        {"id": SEED_HANDLES[BY_NAME[name]], "name": name}
         for name in ["Eau de parfum", "Fondue set", "HDMI cable", "Yoga mat"]
     ]
-    assert {str(item_id) for item_id in context.trace.items} == {
+    assert {handle(number) for number in context.trace.numbers} == {
+        entry["id"] for entry in result["byContainer"] + result["neverUsed"]
+    }
+    assert {SEED_HANDLES[str(item_id)] for item_id in context.trace.items} == {
         entry["id"] for entry in result["byContainer"] + result["neverUsed"]
     }
     assert context.trace.calls[0].summary == "66 items"
@@ -416,7 +437,7 @@ async def test_the_tools_see_only_the_accounts_items(
 
     listed = await call(context, "list_catalog")
     summary = await call(context, "summarize_catalog")
-    contents = await call(context, "list_catalog", container=BY_NAME["Toolbox"])
+    contents = await call(context, "list_catalog", container=SEED_HANDLES[BY_NAME["Toolbox"]])
     found = await call(context, "search_catalog", query="toolbox")
 
     assert listed == {"items": [], "totalCount": 0, "hasMore": False}

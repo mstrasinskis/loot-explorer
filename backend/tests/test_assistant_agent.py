@@ -27,6 +27,7 @@ from app.assistant.agent import (
 )
 from app.assistant.prompt import SYSTEM_PROMPT
 from app.assistant.tools import Billed, ToolContext
+from app.catalog.handles import handle
 from app.config import Settings
 from app.errors import ApiError
 from app.knowledge.chunking import chunk_library
@@ -37,6 +38,7 @@ from app.llm.tracing import Tracing
 from tests.assistant import (
     CHAT_USAGE,
     EMBEDDING_USAGE_RECORD,
+    SEED_HANDLES,
     ScriptedChatModel,
     completion_with_tool_call,
     ingest_fixture_library,
@@ -56,6 +58,9 @@ pytestmark = pytest.mark.anyio
 SEED = "5eed0000-0000-4000-8000-0000000000"
 # The seed's footwear, in the order of their names, which list_catalog uses
 SHOES = [f"{SEED}20", f"{SEED}21", f"{SEED}19"]
+# Their handles, which the tools list them by and the model cites, and the wardrobe's
+SHOE_HANDLES = [SEED_HANDLES[item_id] for item_id in SHOES]
+WARDROBE_HANDLE = SEED_HANDLES[f"{SEED}01"]
 TOOL_NAMES = [
     "search_catalog",
     "list_catalog",
@@ -110,7 +115,7 @@ async def test_the_agent_answers_from_the_tools(
 ) -> None:
     model = scripted(
         tool_calls(("list_catalog", {"categories": ["footwear"]})),
-        reply("You have three pairs of shoes.", item_ids=SHOES),
+        reply("You have three pairs of shoes.", item_ids=SHOE_HANDLES),
     )
 
     answer = await ask(model, make_settings(), context, "Show me all my shoes")
@@ -133,7 +138,7 @@ async def test_the_agent_answers_from_the_tools(
     ]
     result = last_tool_message(second)
     assert result.name == "list_catalog"
-    assert [item["id"] for item in json.loads(str(result.content))["items"]] == SHOES
+    assert [item["id"] for item in json.loads(str(result.content))["items"]] == SHOE_HANDLES
     assert [(call.name, call.status) for call in context.trace.calls] == [("list_catalog", "ok")]
     assert context.trace.model_calls == 2
     assert context.trace.billed == [Billed("chat", CHAT_USAGE, None)] * 2
@@ -153,15 +158,28 @@ async def test_the_conversation_reaches_the_model(
     ]
 
 
-async def test_invented_ids_are_dropped(
+async def test_invented_and_miscopied_ids_are_dropped(
     make_settings: Callable[..., Settings], context: ToolContext
 ) -> None:
+    """A UUID, plain text, a handle with a digit changed, whose letter no longer fits, and the
+    handle of an item that no tool returned this turn, the wardrobe's, are dropped. A handle
+    in lower case, and a repeated one, cite their item once."""
     invented = str(uuid.uuid4())
+    digits, letter = SHOE_HANDLES[0][:-1], SHOE_HANDLES[0][-1]
+    miscopied = f"{int(digits) + 1}{letter}"
     model = scripted(
         tool_calls(("list_catalog", {"categories": ["footwear"]})),
         reply(
             "Here they are.",
-            item_ids=[SHOES[0], invented, "not-an-id", SHOES[0], SHOES[2]],
+            item_ids=[
+                SHOE_HANDLES[0],
+                invented,
+                "not-an-id",
+                miscopied,
+                WARDROBE_HANDLE,
+                SHOE_HANDLES[0].lower(),
+                SHOE_HANDLES[2],
+            ],
             chunk_ids=[invented],
         ),
     )
@@ -170,7 +188,7 @@ async def test_invented_ids_are_dropped(
 
     assert answer.item_ids == [uuid.UUID(SHOES[0]), uuid.UUID(SHOES[2])]
     assert answer.chunk_ids == []
-    assert answer.dropped_item_ids == [invented, "not-an-id"]
+    assert answer.dropped_item_ids == [invented, "not-an-id", miscopied, WARDROBE_HANDLE]
     assert answer.dropped_chunk_ids == [invented]
 
 
@@ -181,10 +199,11 @@ async def test_an_offer_of_decluttering_needs_two_cited_items(
     list_footwear = ("list_catalog", {"categories": ["footwear"]})
     with_one = scripted(
         tool_calls(list_footwear),
-        reply("One pair.", item_ids=[SHOES[0], str(uuid.uuid4())], offers_decluttering=True),
+        reply("One pair.", item_ids=[SHOE_HANDLES[0], handle(999)], offers_decluttering=True),
     )
     with_two = scripted(
-        tool_calls(list_footwear), reply("Two pairs.", item_ids=SHOES[:2], offers_decluttering=True)
+        tool_calls(list_footwear),
+        reply("Two pairs.", item_ids=SHOE_HANDLES[:2], offers_decluttering=True),
     )
 
     one = await ask(with_one, make_settings(), context, question)
@@ -365,7 +384,7 @@ async def test_the_real_client_answers_through_the_reply_tool(
                     httpx.Response(
                         200,
                         json=completion_with_tool_call(
-                            "AssistantReply", {"reply": "Three pairs.", "item_ids": SHOES}
+                            "AssistantReply", {"reply": "Three pairs.", "item_ids": SHOE_HANDLES}
                         ),
                     ),
                 ]
@@ -387,7 +406,9 @@ async def test_the_real_client_answers_through_the_reply_tool(
     assert first["reasoning"] == {"effort": "none"}
     assert first["provider"] == {"require_parameters": True}
     assert second["messages"][-1]["role"] == "tool"
-    assert [item["id"] for item in json.loads(second["messages"][-1]["content"])["items"]] == SHOES
+    assert [
+        item["id"] for item in json.loads(second["messages"][-1]["content"])["items"]
+    ] == SHOE_HANDLES
     assert context.trace.model_calls == 2
     assert context.trace.billed[0].kind == "chat"
     assert context.trace.billed[0].usage.total_tokens == 2270
@@ -418,7 +439,7 @@ async def test_a_tracer_gets_the_run_as_a_tree_under_the_given_id(
 ) -> None:
     model = scripted(
         tool_calls(("list_catalog", {"categories": ["footwear"]})),
-        reply("You have three pairs of shoes.", item_ids=SHOES),
+        reply("You have three pairs of shoes.", item_ids=SHOE_HANDLES),
     )
     client = RecordingClient()
     run_id = uuid.uuid4()
@@ -448,7 +469,7 @@ async def test_a_tracer_gets_the_run_as_a_tree_under_the_given_id(
     ended = {run["run_id"]: run for run in client.updated}
     result = ended[tool_run["id"]]["outputs"]["output"]
     assert isinstance(result, ToolMessage)
-    assert [item["id"] for item in json.loads(str(result.content))["items"]] == SHOES
+    assert [item["id"] for item in json.loads(str(result.content))["items"]] == SHOE_HANDLES
     assert ended[run_id]["outputs"]["structured_response"].reply == "You have three pairs of shoes."
     assert client.flushed == []
 
@@ -472,7 +493,7 @@ async def test_a_trace_of_the_real_client_holds_no_key_and_no_account(
                     httpx.Response(
                         200,
                         json=completion_with_tool_call(
-                            "AssistantReply", {"reply": "Three pairs.", "item_ids": SHOES}
+                            "AssistantReply", {"reply": "Three pairs.", "item_ids": SHOE_HANDLES}
                         ),
                     ),
                 ]
@@ -487,7 +508,7 @@ async def test_a_trace_of_the_real_client_holds_no_key_and_no_account(
 
     sent = json.dumps([*client.created, *client.updated], default=str)
     assert "Show me all my shoes" in sent
-    assert SHOES[0] in sent
+    assert SHOE_HANDLES[0] in sent
     assert TEST_API_KEY not in sent
     assert str(context.account_id) not in sent
 

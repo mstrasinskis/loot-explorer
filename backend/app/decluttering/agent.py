@@ -6,7 +6,7 @@ read it from the database, and evals/decluttering/chat.py keeps the synthetic co
 import asyncio
 import json
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Annotated
@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 
 from app.assistant.agent import UsageMiddleware
 from app.assistant.tools import Trace
+from app.catalog.handles import handle, parse_handle
 from app.config import Settings
 from app.decluttering import schemas
 from app.decluttering.prompts import DECLUTTERING_REASONING_EFFORT, build_session_prompt
@@ -53,11 +54,12 @@ class Candidate(BaseModel):
     """One item of the group as a candidate for parting. The field descriptions are part of
     what the model reads."""
 
-    item_id: str = Field(description="The ID of the item")
+    item_id: str = Field(description="The ID of the item, such as 23K, as the catalog gives it")
     why: str = Field(description="Why it may be excess, for the person")
     substitute_ids: list[str] = Field(
         default_factory=list,
-        description="The IDs of the items the person owns that cover its role, none in a trial",
+        description="The IDs of the items the person owns that cover its role, as the catalog "
+        "gives them, none in a trial",
     )
     purchase: str | None = Field(
         default=None, description="What a substitute would need bought, or null"
@@ -97,27 +99,25 @@ class GroundedTurn:
 def ground(
     turn: Turn,
     group_ids: Iterable[uuid.UUID],
-    catalog_ids: Iterable[uuid.UUID],
+    numbers: Mapping[int, uuid.UUID],
     in_trial: Iterable[uuid.UUID],
 ) -> GroundedTurn:
-    """Drop a candidate whose item is not in the group, and a substitute that the catalog lacks,
-    that is the candidate itself, or that is in a trial, one started this turn included. An ID
-    that does not parse is dropped too."""
+    """Drop a candidate whose item is not in the group, and a substitute that the catalog,
+    `numbers`, the item of each number, lacks, that is the candidate itself, or that is in a
+    trial, one started this turn included. A text that is no handle, or whose check letter does
+    not fit its digits, as a miscopied one, is dropped too."""
     group = set(group_ids)
-    catalog = set(catalog_ids)
+    catalog = set(numbers.values())
     absent = set(in_trial)
     dropped: list[str] = []
 
     def known(text: str, among: set[uuid.UUID]) -> uuid.UUID | None:
-        try:
-            item_id = uuid.UUID(text)
-        except ValueError:
-            # Clipped to an ID's length, because it is model output.
-            dropped.append(text[:36])
-            return None
-        if item_id in among:
+        number = parse_handle(text)
+        item_id = None if number is None else numbers.get(number)
+        if item_id is not None and item_id in among:
             return item_id
-        dropped.append(text)
+        # Clipped, because it is model output.
+        dropped.append(text[:36])
         return None
 
     candidates: list[schemas.Candidate] = []
@@ -144,10 +144,25 @@ def ground(
     return GroundedTurn(turn.reply, turn.question, candidates, dropped)
 
 
-def turn_message(turn: schemas.DeclutteringTurn) -> AIMessage:
+def turn_message(turn: schemas.DeclutteringTurn, handles: Mapping[uuid.UUID, str]) -> AIMessage:
     """A turn as the agent's message in the history of a later turn: its JSON with the field
-    names of the turn tool, and what the tools wrote."""
-    return AIMessage(json.dumps(turn.model_dump(mode="json", by_alias=False)))
+    names of the turn tool, and what the tools wrote, with the items by their handles, as the
+    prompt of the later turn names them. An item that the catalog no longer holds keeps its ID,
+    which no line of the prompt matches."""
+
+    def cite(item_id: uuid.UUID | None) -> str | None:
+        return None if item_id is None else handles.get(item_id, str(item_id))
+
+    data = turn.model_dump(mode="json", by_alias=False)
+    for rendered, candidate in zip(data["candidates"], turn.candidates, strict=True):
+        rendered["item_id"] = cite(candidate.item_id)
+        rendered["substitute_ids"] = [cite(item_id) for item_id in candidate.substitute_ids]
+    for rendered, note in zip(data["saved_notes"], turn.saved_notes, strict=True):
+        rendered["item_id"] = cite(note.item_id)
+        rendered["related_item_id"] = cite(note.related_item_id)
+    for rendered, trial in zip(data["trials"], turn.trials, strict=True):
+        rendered["item_id"] = cite(trial.item_id)
+    return AIMessage(json.dumps(data))
 
 
 @dataclass(frozen=True)
@@ -158,6 +173,11 @@ class Catalog:
     items: Sequence[CatalogItem]
     profile_notes: Sequence[CatalogNote]
     trials: Sequence[ActiveTrial]
+
+    @property
+    def handles(self) -> dict[uuid.UUID, str]:
+        """The handle of each item, as the prompt names it."""
+        return {item.id: handle(item.number) for item in self.items}
 
 
 @dataclass
@@ -207,7 +227,7 @@ async def run_turn(
     turn = await _run_agent(
         model, settings, prompt, history, build_tools(context), trace, tracer=tracer, run_id=run_id
     )
-    grounded = ground(turn, group.item_ids, context.items, context.in_trial)
+    grounded = ground(turn, group.item_ids, context.numbers, context.in_trial)
     result = schemas.DeclutteringTurn(
         reply=grounded.reply,
         candidates=grounded.candidates,

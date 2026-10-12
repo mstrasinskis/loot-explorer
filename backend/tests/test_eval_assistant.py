@@ -25,6 +25,7 @@ from app.accounts.tokens import REDACTED_TOKEN, redact_tokens
 from app.assistant.agent import Answer
 from app.assistant.schemas import Location
 from app.assistant.tools import ToolCall, Trace
+from app.catalog.handles import handle
 from app.catalog.schemas import ItemInput
 from app.config import Settings
 from app.knowledge.chunking import CHUNK_SETTING, LIBRARY_DIR, chunk_library
@@ -36,7 +37,15 @@ from evals.assistant import run as checks
 from evals.assistant.run import Case, Inputs, Meter, Results, judge, load_cases, load_inputs
 from evals.assistant.weather import write_recordings
 from evals.search import database
-from tests.assistant import CHAT_USAGE, completion_with_tool_call, reply, scripted, tool_calls
+from tests.assistant import (
+    CHAT_USAGE,
+    SEED_HANDLES,
+    SEED_NUMBERS,
+    completion_with_tool_call,
+    reply,
+    scripted,
+    tool_calls,
+)
 from tests.conftest import TEST_API_KEY, joined_session
 from tests.helpers import (
     EMBEDDING_MODEL,
@@ -63,6 +72,16 @@ BAGS = [f"{SEED}07", f"{SEED}27", f"{SEED}57", f"{SEED}58"]
 HEADBAND = "ca5e0000-0000-4000-8000-000000000001"
 HEADBAND_ITEM = {"id": HEADBAND, **ITEM, "storedIn": BOX}
 BOX_CONTENTS = [f"{SEED}24", f"{SEED}25", f"{SEED}26", f"{SEED}42", HEADBAND]
+# The item of the checks is saved after the seed, so its number follows the seed's
+HEADBAND_HANDLE = handle(len(SEED_NUMBERS) + 1)
+HANDLES = {**SEED_HANDLES, HEADBAND: HEADBAND_HANDLE}
+
+
+def handles_of(item_ids: list[str]) -> list[str]:
+    """The handles that the model cites the items by."""
+    return [HANDLES[item_id] for item_id in item_ids]
+
+
 NAMES = {
     KINDLE: "Kindle Paperwhite",
     NIGHTSTAND: "Nightstand",
@@ -307,6 +326,7 @@ def trace_of(*calls: tuple[str, dict[str, Any]], chunks: dict[str, str] | None =
     trace = Trace()
     trace.calls = [ToolCall(name, arguments, "ok", 5, "1 item") for name, arguments in calls]
     trace.items = {uuid.UUID(item_id): name for item_id, name in NAMES.items()}
+    trace.numbers = {SEED_NUMBERS[item_id]: uuid.UUID(item_id) for item_id in NAMES}
     for chunk, document in (chunks or {}).items():
         trace.chunks[uuid.UUID(chunk)] = KnowledgeResult(
             uuid.UUID(chunk), document, "Title", "Section", "Title > Section\n\nText"
@@ -343,6 +363,20 @@ def test_a_case_passes_when_its_tool_was_called_and_its_citations_and_reply_matc
     assert judge(case_of(KINDLE_CASE), KINDLE_ANSWER, None, trace_of(KINDLE_SEARCH), NAMES) == []
 
 
+def test_a_cases_container_argument_is_expected_as_the_handle_the_trace_maps_it_to() -> None:
+    """The case names the box by its ID, and the model called the tool with the box's handle."""
+    trace = trace_of(("list_catalog", {"container": SEED_HANDLES[BOX]}))
+    trace.numbers[SEED_NUMBERS[BOX]] = uuid.UUID(BOX)
+    answer = answer_of("Five things.", BOX_CONTENTS)
+
+    assert judge(case_of(BOX_CASE), answer, None, trace, NAMES) == []
+    # A handle of another number means that another container was listed
+    other = trace_of(("list_catalog", {"container": SEED_HANDLES[BOX]}))
+    assert judge(case_of(BOX_CASE), answer, None, other, NAMES) == [
+        f'list_catalog was not called with {{"container": "{BOX}"}}'
+    ]
+
+
 @pytest.mark.parametrize("calls", [[], [KINDLE_SEARCH]])
 def test_a_case_without_a_tool_is_judged_by_its_answer_alone(
     calls: list[tuple[str, dict[str, Any]]],
@@ -367,7 +401,7 @@ def test_a_case_without_a_tool_is_judged_by_its_answer_alone(
             BOX_CASE,
             answer_of("Five things.", BOX_CONTENTS),
             None,
-            trace_of(("list_catalog", {"container": NIGHTSTAND})),
+            trace_of(("list_catalog", {"container": SEED_HANDLES[NIGHTSTAND]})),
             [f'list_catalog was not called with {{"container": "{BOX}"}}'],
         ),
         (
@@ -439,7 +473,7 @@ def test_a_case_without_a_tool_is_judged_by_its_answer_alone(
             answer_of(
                 "It is in the nightstand.",
                 [KINDLE, NIGHTSTAND],
-                question=f"Is it {KINDLE.upper()}?",
+                question=f"Is it {SEED_HANDLES[KINDLE].lower()}?",
             ),
             None,
             trace_of(KINDLE_SEARCH),
@@ -580,11 +614,11 @@ async def test_each_case_runs_through_the_agent_on_the_catalog_and_the_library(
 ) -> None:
     model = scripted(
         tool_calls(("list_catalog", {"colors": ["blue"]})),
-        reply("Four blue things.", item_ids=BLUE),
+        reply("Four blue things.", item_ids=handles_of(BLUE)),
         tool_calls(("search_knowledge_base", {"question": "washing wool"})),
         reply("Wash it by hand.", chunk_ids=WOOL_CHUNKS),
-        tool_calls(("list_catalog", {"container": BOX})),
-        reply("Five things.", item_ids=BOX_CONTENTS),
+        tool_calls(("list_catalog", {"container": SEED_HANDLES[BOX]})),
+        reply("Five things.", item_ids=handles_of(BOX_CONTENTS)),
     )
     meter = Meter(1)
     with respx.mock:
@@ -650,7 +684,7 @@ async def test_a_weather_case_runs_on_the_recorded_answers_with_the_cases_locati
             ("get_weather", {"days": ["2026-10-12"]}),
             ("list_catalog", {"categories": ["clothing"]}),
         ),
-        reply("Take the trench coat.", item_ids=[TRENCH_COAT]),
+        reply("Take the trench coat.", item_ids=handles_of([TRENCH_COAT])),
         tool_calls(("get_weather", {"days": ["2026-10-12"]})),
         reply("I need your location or a place."),
     )
@@ -702,7 +736,7 @@ async def test_a_decluttering_case_records_the_offer(
         tool_calls(("list_catalog", {"categories": ["bags"]})),
         reply(
             "Four bags. The app can look for excess among them.",
-            item_ids=BAGS,
+            item_ids=handles_of(BAGS),
             offers_decluttering=True,
         ),
     )
@@ -737,9 +771,9 @@ async def test_each_case_is_traced_with_its_id(
 ) -> None:
     model = scripted(
         tool_calls(("list_catalog", {"colors": ["blue"]})),
-        reply("Four blue things.", item_ids=BLUE),
+        reply("Four blue things.", item_ids=handles_of(BLUE)),
         tool_calls(("summarize_catalog", {})),
-        reply("Worth $7,082.", item_ids=NEVER_USED[:3]),
+        reply("Worth $7,082.", item_ids=handles_of(NEVER_USED[:3])),
     )
     client = RecordingClient()
     with respx.mock:
@@ -793,10 +827,10 @@ async def test_a_failed_case_is_recorded_and_the_run_goes_on(
 ) -> None:
     model = scripted(
         tool_calls(("summarize_catalog", {})),
-        reply("Three things, worth $7,082.", item_ids=NEVER_USED[:3]),
+        reply("Three things, worth $7,082.", item_ids=handles_of(NEVER_USED[:3])),
         httpx.ConnectError("refused"),
         tool_calls(("list_catalog", {"colors": ["blue"]})),
-        reply("Four blue things.", item_ids=BLUE),
+        reply("Four blue things.", item_ids=handles_of(BLUE)),
     )
     with respx.mock:
         respx.post(EMBEDDINGS_URL).mock(side_effect=embed_with_fake_vectors)
@@ -841,7 +875,7 @@ async def test_the_cost_cap_stops_the_run_before_a_case(
 ) -> None:
     model = scripted(
         tool_calls(("list_catalog", {"colors": ["blue"]})),
-        reply("Four blue things.", item_ids=BLUE),
+        reply("Four blue things.", item_ids=handles_of(BLUE)),
     )
     # The setup's embeddings leave the spend below the cap, and the first case takes it past.
     meter = Meter(CHAT_USAGE.cost_cents / 100)
@@ -953,11 +987,11 @@ def test_a_run_goes_through_every_case_and_writes_the_results(
     completions = [
         completion_with_tool_call("list_catalog", {"colors": ["blue"]}),
         completion_with_tool_call(
-            "AssistantReply", {"reply": "Four blue things.", "item_ids": BLUE}
+            "AssistantReply", {"reply": "Four blue things.", "item_ids": handles_of(BLUE)}
         ),
         completion_with_tool_call("summarize_catalog", {}),
         completion_with_tool_call(
-            "AssistantReply", {"reply": "Worth $7,082.", "item_ids": NEVER_USED[:3]}
+            "AssistantReply", {"reply": "Worth $7,082.", "item_ids": handles_of(NEVER_USED[:3])}
         ),
     ]
     with respx.mock:
