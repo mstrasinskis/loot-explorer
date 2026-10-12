@@ -4,6 +4,7 @@ import type { components } from '../src/api/schema.gen';
 import { makeToken, storeAccountToken } from './utils/account-utils';
 import { makeApiItem } from './utils/item-utils';
 import { uploadPhoto } from './utils/photo-utils';
+import { mockNoTrials } from './utils/trial-utils';
 
 type ApiItem = components['schemas']['Item'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
@@ -62,6 +63,7 @@ test.beforeEach(async ({ page }) => {
   // The chat under the dialog reads the catalog for the thumbnails of the cited items.
   const catalog: ItemListResponse = { items: [] };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
+  await mockNoTrials(page);
 });
 
 test('opens an item by its URL without arrows, and closes to the chat', async ({ page }) => {

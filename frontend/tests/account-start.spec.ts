@@ -1,6 +1,7 @@
 import { expect, type Page, type Route, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { makeToken, storeAccountToken } from './utils/account-utils';
+import { mockNoTrials } from './utils/trial-utils';
 
 type AccountResponse = components['schemas']['AccountResponse'];
 type CreateAccountResponse = components['schemas']['CreateAccountResponse'];
@@ -56,6 +57,7 @@ test.beforeEach(async ({ page }) => {
   // The chat on the home page reads the catalog for the thumbnails of the cited items.
   const catalog: ItemListResponse = { items: [] };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
+  await mockNoTrials(page);
 });
 
 test('creates a catalog, and opens it once the user saved the token', async ({ page }) => {
