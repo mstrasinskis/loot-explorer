@@ -293,7 +293,7 @@ flowchart TB
 | `llm/` | what every OpenRouter call shares, the chat model, our own embeddings client and the LangSmith tracing |
 | `evals/` | the recognition eval, the search eval, the assistant checks and the decluttering checks, with their committed results |
 
-`frontend/src/` is a set of features over one data layer. Every request goes through `api/client.ts`, `apiRequest()` for JSON and `apiRequestBlob()` for a photo, and the catalog only through the query hooks in `item/itemQueries.ts`. The API types are generated from `backend/openapi.json`, the API contract. [frontend/AGENTS.md](../frontend/AGENTS.md) has the details.
+`frontend/src/` is a set of features over one data layer. Every request goes through `api/client.ts`, `apiRequest()` for JSON, `apiRequestBlob()` for a photo and `apiRequestEvents()` for the assistant's stream of server-sent events, and the catalog only through the query hooks in `item/itemQueries.ts`. The API types are generated from `backend/openapi.json`, the API contract. [frontend/AGENTS.md](../frontend/AGENTS.md) has the details.
 
 ```mermaid
 flowchart TB
@@ -317,7 +317,7 @@ flowchart TB
     subgraph data["Data layer"]
         queries["item/itemQueries.ts<br/>TanStack Query hooks, in-memory cache"]
         store["item/itemApi.ts<br/>every catalog read and write"]
-        client["api/client.ts<br/>apiRequest(), apiRequestBlob():<br/>adds the token and X-Requested-With"]
+        client["api/client.ts<br/>apiRequest(), apiRequestBlob(), apiRequestEvents():<br/>adds the token and X-Requested-With"]
         zustand["store.ts, Zustand<br/>the token, persisted in localStorage"]
         types["api/schema.gen.ts<br/>generated from backend/openapi.json"]
     end
@@ -350,7 +350,7 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `GET`, `PUT` | `/api/items/{id}/photo` | the item's photo: read it, or replace it and its thumbnail |
 | `POST` | `/api/recognize` | the items in a photo, from the recognition model |
 | `POST` | `/api/items/duplicates` | which stored items the pending ones may be, by embedding similarity |
-| `POST` | `/api/assistant/messages` | one turn of the assistant over the conversation so far, with the date of today where the person is and, once shared, the person's location; the answer says when it needs the location |
+| `POST` | `/api/assistant/messages` | one turn of the assistant over the conversation so far, with the date of today where the person is and, once shared, the person's location, as server-sent events: each tool call once it has ended, then the answer, which says when it needs the location |
 | `POST`, `GET` | `/api/decluttering/analysis` | the decluttering groups: run the discovery over the catalog, or over the items the body names, and keep its result, or read the latest one |
 | `POST`, `GET` | `/api/decluttering/sessions` | the decluttering sessions: start one on a group of the latest analysis, with its opening turn, or list them |
 | `GET` | `/api/decluttering/sessions/{id}` | one session with its messages |
@@ -467,7 +467,7 @@ In the eval run of 2026-09-25, a search took 0.26 seconds at the median and 0.33
 
 ### Assistant chat
 
-The server keeps nothing between requests: the browser sends the conversation, text only, each time, with the date of today where the person is, and the person's location once they have shared it. The agent is built per request, runs until the model calls the reply tool, and the grounding check keeps only what the tools returned.
+The server keeps nothing between requests: the browser sends the conversation, text only, each time, with the date of today where the person is, and the person's location once they have shared it. The agent is built per request, runs until the model calls the reply tool, and the grounding check keeps only what the tools returned. The response follows the run as server-sent events: each tool call reaches the chat once it has ended, and the answer comes last.
 
 ```mermaid
 sequenceDiagram
@@ -480,6 +480,7 @@ sequenceDiagram
     participant W as Open-Meteo
 
     B->>A: POST /api/assistant/messages, the last 20 messages as text,<br/>the date of today, the location once shared
+    A-->>B: 200, a stream of server-sent events
     A->>A: build the agent for the request: the chat model, the five tools bound to the account,<br/>the system prompt, the limits, the usage middleware, the structured reply
     loop until the model calls the reply tool, at most 6 model calls and 10 tool calls
         A->>O: chat model call with the conversation and the tool results so far
@@ -491,19 +492,20 @@ sequenceDiagram
             A->>W: the geocoding of a place, then the forecast
         end
         A->>D: the tool's query, in a session of its own, committed before it returns
+        A-->>B: a step event for each tool call that has ended
     end
     A->>A: grounding check: keep only the handles that a tool returned in this request
-    A->>D: one usage record per billed call, kinds chat and embedding
-    A-->>B: reply, clarifying question, cited items, sources, tool calls, needsLocation, offersDecluttering, usage
+    A-->>B: the answer event, the stream's last: reply, clarifying question, cited items, sources,<br/>tool calls, needsLocation, offersDecluttering, usage
+    A->>D: once the response has ended, one usage record per billed call, kinds chat and embedding
     A-)L: the run's trace, only with LANGSMITH_API_KEY, never in the cloud
 ```
 
 1. The chat sends the conversation, the user's and the assistant's turns as text, to `POST /api/assistant/messages`: the whole conversation, or its last 20 messages when it is longer. With it go the date of today where the person is, from which the prompt resolves "tomorrow", and the person's location, rounded to two decimals, once they have shared it in the conversation.
-2. The backend checks the header and the token, and needs the chat model, which the app built at startup. Without a key, it answers 503 `not_configured`.
+2. The backend checks the header, the token and the body, and needs the chat model, which the app built at startup. Without a key, it answers 503 `not_configured`. These are the only failures with an error status: past them, the response starts as 200, a stream of server-sent events, and the run follows.
 3. It builds the agent for the request: the model, the five tools bound to the account and the request's location, the system prompt with the date of today, the call limits, the usage middleware and the structured reply ([Assistant](#assistant)).
-4. The agent runs. Each model call returns tool calls or the reply. Each tool over the catalog or the knowledge base opens a session of its own and commits before it returns, so that no transaction is open while the model thinks, the weather tool calls Open-Meteo, and each records its call and what it returned in the request's trace.
-5. After the run, the grounding check keeps only the cited IDs that the trace holds, one usage record is written per call that the provider billed, and the log line gets the counts. The response carries the reply, the optional clarifying question, the cited items with their names, the cited sources with their document and section, the tool calls, `needsLocation`, true when the weather tool had neither a place nor a location, `offersDecluttering`, true when the person asked to declutter a part of the catalog and the reply cites its items, and the summed usage.
-6. The chat shows the answer with cards for its items, its sources, and a collapsible list of its tool calls, whose summary gives the answer's price, the summed usage; an answer without tool calls shows the price alone. A card opens the item in a dialog over the chat, on a child route, so the conversation stays, and the dialog's arrows page through the answer's items.
+4. The agent runs. Each model call returns tool calls or the reply. Each tool over the catalog or the knowledge base opens a session of its own and commits before it returns, so that no transaction is open while the model thinks, the weather tool calls Open-Meteo, and each records its call and what it returned in the request's trace. Each tool call, once it has ended, goes to the browser as a `step` event, with its name, its arguments, its status, its summary and its duration.
+5. After the run, the grounding check keeps only the cited IDs that the trace holds. The stream's last event, `answer`, carries the reply, the optional clarifying question, the cited items with their names, the cited sources with their document and section, the tool calls, `needsLocation`, true when the weather tool had neither a place nor a location, `offersDecluttering`, true when the person asked to declutter a part of the catalog and the reply cites its items, and the summed usage. A run that fails ends the stream with an `error` event instead, which carries the error body of any other request, with its code and the summed usage ([Error scenarios](#error-scenarios)). Once the response has ended, however it ended, one usage record is written per call that the provider billed, and the log line gets the counts. A client that leaves, by a reload or a closed tab, cancels the run.
+6. While the run goes on, the chat lists each step under the conversation as it arrives, above its progress line, as the answer's list of tool calls will show it. Then it shows the answer with cards for its items, its sources, and a collapsible list of its tool calls, whose summary gives the answer's price, the summed usage; an answer without tool calls shows the price alone. A card opens the item in a dialog over the chat, on a child route, so the conversation stays, and the dialog's arrows page through the answer's items.
 7. When the answer needs the location, the chat offers **Share my location** under it. The browser asks the person; with the permission, the chat rounds the coordinates to two decimals, sends the turn "Use my location" with them, and carries them in every later request of the conversation. When the browser refuses, or the page is not a secure context, a notice names the two ways out, allowing location access or naming a place, and nothing is sent. An answer that used the weather carries the credit to Open-Meteo under it.
 8. When the answer offers decluttering, the chat shows **Find excess among these N items** under it. The button sends `POST /api/decluttering/analysis` with the answer's items, waits for the run, and opens the decluttering page with its result ([Decluttering](#decluttering-discovery-session-trials)).
 
@@ -668,14 +670,15 @@ The assistant is a LangChain tool-calling agent, `create_agent()`, built for eac
 
   | Limit | Value | When it is reached |
   |-------|-------|--------------------|
-  | Model calls per request | 6 | `ModelCallLimitMiddleware` ends the run, and the request fails with 502 `call_limit_exceeded` |
-  | Tool calls per request | 10 | `ToolCallLimitMiddleware` ends the run, and the request fails the same way |
-  | One model call | 30 seconds | 504 `provider_timeout` |
-  | The whole run | 90 seconds | 504 `provider_timeout`, from `asyncio.timeout()` around the run |
-  | Messages in a request | 20, of at most 4,000 characters each | 400 `invalid_request` |
+  | Model calls per request | 6 | `ModelCallLimitMiddleware` ends the run, and the stream ends with the error `call_limit_exceeded` |
+  | Tool calls per request | 10 | `ToolCallLimitMiddleware` ends the run, and the stream ends the same way |
+  | One model call | 30 seconds | the error `provider_timeout` |
+  | The whole run | 90 seconds | the error `provider_timeout`, from one deadline that `asyncio.timeout_at()` applies to each wait for the run's next update |
+  | Messages in a request | 20, of at most 4,000 characters each | 400 `invalid_request`, before the stream starts |
 
   Both limit middlewares end the run instead of raising, so that the run's messages, and what it billed, stay readable.
-- **Usage:** a middleware notes what each model call billed as the call returns, and the tools note their embedding requests, so that a run that fails partway still records its earlier calls. After the run, the route writes one usage record per noted call, the model calls as the kind `chat`, and the response sums them under the chat model's name. A failed request's error body carries the sum too.
+- **Streaming:** the route answers with server-sent events, through FastAPI's `EventSourceResponse`. `stream_assistant()` runs the agent with `astream()`, in LangGraph's stream modes `updates` and `values`, and yields each tool call from the trace once its step of the graph has ended, then the grounded answer, from the last state. The route sends them as `step` events and one last `answer` event, or ends with an `error` event, the error body of any other request. The status is 200 from the start of the run, so only the checks before it answer with an error status, and a comment line every 15 seconds keeps the connection open while the model thinks. The reply itself does not stream: it is the arguments of the reply tool, which the grounding check reads whole. `run_assistant()` returns the answer of the same run, for the assistant checks and the tests.
+- **Usage:** a middleware notes what each model call billed as the call returns, and the tools note their embedding requests, so that a run that fails partway still records its earlier calls. Once the response has ended, however it ended, a dependency of the route writes one usage record per noted call, the model calls as the kind `chat`, and the answer event sums them under the chat model's name. An error event carries the sum too. A client that leaves cancels the run: the calls billed before are recorded, and the model call in flight is abandoned ([Known limits](#known-limits-and-possible-improvements)).
 - **Conversation:** the request's messages become `HumanMessage` and `AIMessage` objects, text only. The tool calls and results of earlier turns are not replayed, and the server keeps no threads and no checkpointer.
 - **Tracing:** with `LANGSMITH_API_KEY` set, the route passes the agent a `LangChainTracer` for the run, from the LangSmith client that the lifespan built, and the request's ID as the run's ID, so the ID in `X-Request-ID` and the request log line finds the trace. The trace is the run's tree: the root `assistant`, each model call with its messages, tool calls and token counts, and each tool call with its arguments and result. The client sends from a thread of its own, and a trace never fails or slows a request. Without the key, nothing is built. The decluttering sessions' turns are traced the same way, as runs named `decluttering`, and nothing else in the app is ([ADR-0015](adr/0015-langsmith-tracing.md)).
 
@@ -799,7 +802,7 @@ After the run, `ground()` maps the turn's handles to the catalog's items and dro
 
 ## LangChain and our own code
 
-- **LangChain:** `create_agent`, the tool-calling agent that the assistant and the decluttering sessions run on, with its limit middlewares and `ToolStrategy`; `ChatOpenRouter`, their chat model; the `Embeddings` interface; `PGVectorStore` with its hybrid search for the knowledge base; and the text splitters ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)). With a LangSmith key, `LangChainTracer` sends both agents' runs to LangSmith ([ADR-0015](adr/0015-langsmith-tracing.md)).
+- **LangChain:** `create_agent`, the tool-calling agent that the assistant and the decluttering sessions run on, with its limit middlewares, `ToolStrategy` and `astream()`, which the assistant's route follows to send each tool call as it ends; `ChatOpenRouter`, their chat model; the `Embeddings` interface; `PGVectorStore` with its hybrid search for the knowledge base; and the text splitters ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)). With a LangSmith key, `LangChainTracer` sends both agents' runs to LangSmith ([ADR-0015](adr/0015-langsmith-tracing.md)).
 - **Our own code:**
   - the catalog search, because `PGVectorStore` searches a table of its own shape, and the items and their embeddings live in the catalog's tables. From Stage 5, `list_catalog` filters on the items' columns too ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)).
   - the embeddings client, because `OpenAIEmbeddings` drops the usage and cost that OpenRouter reports, and the usage records need both (ADR-0012)
@@ -905,7 +908,7 @@ flowchart TB
 
 ## Error scenarios
 
-- An error has the body `{"error": {"code", "message", "details"}, "usage"}`, and its code sets the HTTP status. `message` is for developers. The frontend picks the text that the user sees by the code, and never shows `message`.
+- An error has the body `{"error": {"code", "message", "details"}, "usage"}`, and its code sets the HTTP status. The assistant's run is the exception: its response starts as 200, a stream of events, and the run's error comes as the stream's last event, `error`, with the same body. `message` is for developers. The frontend picks the text that the user sees by the code, and never shows `message`.
 - Two kinds of error have other bodies. A routing error, such as a 404 for an unknown path, keeps FastAPI's `{"detail": …}`, and an unhandled error, such as a database failure, is a plain-text 500.
 - A call that the provider billed writes its usage record even when it fails, and a failed request's error body carries the usage.
 - Pydantic checks every JSON request body on the backend, strictly, so an unknown field fails too, and a failed check answers 400 `invalid_request`. Its `details` list every problem with the field and the code of the rule it broke: Pydantic's error type, such as `missing` or `string_too_long`, or the app's own for a rule of its own, such as `nul_character`. The frontend's item editor has no schema of its own: it parses its inputs into values that the API accepts.
@@ -950,17 +953,17 @@ The capture screen shows these messages under "Photo analysis unavailable", with
 | Scenario | Backend | The user sees |
 |----------|---------|---------------|
 | The conversation has more than 20 messages, a message is blank or longer than 4,000 characters, or the last message is not the user's | 400 `invalid_request` | "The assistant could not take this conversation. Reload to start a new one." The page itself sends at most the last 20 messages. |
-| The model reaches 6 model calls or 10 tool calls without a reply | 502 `call_limit_exceeded` | "The assistant could not work out an answer. Try asking differently." |
-| The model ends the run without the reply tool | 502 `invalid_model_output` | The same |
-| A model call takes more than 30 seconds, or the run more than 90 | 504 `provider_timeout` | "The assistant took too long to answer. Try again." |
-| OpenRouter fails, or no key is configured | 502 `provider_error`, 503 `not_configured` | "The assistant is unavailable right now. Try again later." |
+| The model reaches 6 model calls or 10 tool calls without a reply | the `error` event, `call_limit_exceeded` | "The assistant could not work out an answer. Try asking differently." |
+| The model ends the run without the reply tool | the `error` event, `invalid_model_output` | The same |
+| A model call takes more than 30 seconds, or the run more than 90 | the `error` event, `provider_timeout` | "The assistant took too long to answer. Try again." |
+| OpenRouter fails, or no key is configured | the `error` event, `provider_error`, or 503 `not_configured` before the stream | "The assistant is unavailable right now. Try again later." |
 | A tool fails: its embedding request, an unknown category, or a container that is not the account's | 200. The tool result is `{"error": …}`, the tool call has the status `error`, and the reply reports the failure | The reply says that the lookup failed, and the tool-call list shows the failed call |
 | The question needs the weather, names no place, and the request has no location | 200. `get_weather` fails with an error that says so, and the response has `needsLocation` true | The reply says that it needs the location or a place, and the button **Share my location** under it asks the browser. With the permission, the chat sends "Use my location" with the rounded coordinates, and the next answer has the weather. When the browser denies the location, has no Geolocation API because the page is not a secure context, or cannot find the position, a notice names the two ways out: allowing location access, or naming a place. |
 | Open-Meteo cannot be reached, does not answer in time or answers an error, the place is unknown, or a day is beyond the 16-day forecast | 200. The tool result is `{"error": …}` with the reason and nothing from upstream, or an error for that day beside the others | The reply says that the weather lookup failed, asks for the city, or says that the day is beyond the forecast |
 | The reply cites an ID that no tool returned | 200. The ID is dropped, and the log line names it | The answer without that item or source |
 | LangSmith cannot be reached, or refuses the key | 200. The trace is lost, and the client's thread logs a warning | Nothing |
 
-Each error appears in the chat, with a retry button. The page's own deadline, 100 seconds, is longer than the backend's, so the backend's 504 arrives first. A call that the provider billed is recorded even when the request fails.
+Each error appears in the chat, with a retry button, in place of the steps that had arrived. The page's own deadline, 100 seconds, is longer than the backend's, so the backend's `provider_timeout` arrives first. A call that the provider billed is recorded even when the request fails.
 
 ### Decluttering
 
@@ -1162,6 +1165,8 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - **The offer covers one page:** the part of the catalog that the chat offers to declutter is what its tools returned, at most the 50 items of `list_catalog` or the 10 nearest of `search_catalog`, so a category of more items gets a run on the items shown.
 - **The model copies the handles:** the reply cites items by handles copied from the tool results, and the grounding check drops any that no tool returned, or that fails its check letter, as a miscopied handle does with one changed digit or two swapped. A miscopy that passes the letter names another item of the account, which the check keeps when a tool returned it in the request ([ADR-0019](adr/0019-item-handles.md)). The runs of 2026-10-11 cited UUIDs, and both lost the planted item of the injection case, which the reply named, to a miscopied one: one wrong digit in the first run, two in the second. The run of 2026-10-12, on handles, lost none.
 - **Cost per request:** a request is two to four model calls, each with the whole conversation and the tool results so far, so it costs more than a search did. The limits cap a request at 6 model calls and 10 tool calls.
+- **A run that the client left:** a reload or a closed tab cancels the run, and the calls billed before it are recorded. The model call in flight is abandoned, but OpenRouter does not cancel a call that does not stream, and bills it in full, so the statistics in Settings miss it, as they miss a timed-out call.
+- **The reply arrives whole:** the chat shows each tool call as it ends, and the reply only once the run is done, because the reply is the arguments of the reply tool, which the grounding check reads whole. Streaming its text would need the arguments parsed as they arrive, and the cited items held back until the check.
 - **No age per item:** the catalog tools return an item's price, upkeep and how often it is used, but not its purchase date, so the assistant cannot tell an item's age or the cost per use that the item dialog shows, although the prompt holds the date of today. A question over the whole catalog, such as "what is my most expensive item?", reads at most the 50 items of `list_catalog`, by name.
 - **What to wear needs a secure context for the location:** the browser gives it only over HTTPS or on localhost, so a phone on the author's LAN over plain HTTP names a place instead. The app asks for the location only after an answer needed it, so a question without a place takes two turns, and the location lives in the conversation: a reload forgets it.
 - **The weather is a fixed window:** the parts of the day are the same local hours for everyone, the forecast reaches 16 days, and a question over a longer period gets one summary per day. Open-Meteo's free API allows non-commercial use only, which fits the project and would not fit a product ([ADR-0018](adr/0018-open-meteo-weather.md)).
