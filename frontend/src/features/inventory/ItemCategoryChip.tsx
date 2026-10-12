@@ -1,51 +1,6 @@
-import type { LucideIcon } from 'lucide-react';
-import {
-  Amphora,
-  Archive,
-  Armchair,
-  Bike,
-  BookOpen,
-  Briefcase,
-  Cable,
-  CircleHelp,
-  Dumbbell,
-  FishingRod,
-  Hammer,
-  PawPrint,
-  ScanHeart,
-  Shirt,
-  SprayCan,
-  SportShoe,
-  TabletSmartphone,
-  TowelRack,
-  Utensils,
-  Watch,
-} from 'lucide-react';
 import { ITEM_CATEGORY_LABELS, type ItemCategory } from '../../item/itemCategory';
+import { CATEGORY_ICONS } from './categoryIcons';
 import ItemChip, { type ChipSize } from './ItemChip';
-
-export const CATEGORY_ICONS: Record<ItemCategory, LucideIcon> = {
-  accessories: Watch,
-  bags: Briefcase,
-  paper: BookOpen,
-  cable: Cable,
-  clothing: Shirt,
-  storage: Archive,
-  electronics: TabletSmartphone,
-  footwear: SportShoe,
-  furniture: Armchair,
-  care: ScanHeart,
-  hobbies: FishingRod,
-  home: Amphora,
-  kitchen: Utensils,
-  textiles: TowelRack,
-  mobility: Bike,
-  pets: PawPrint,
-  sports: Dumbbell,
-  tools: Hammer,
-  cleaning: SprayCan,
-  other: CircleHelp,
-};
 
 type ItemCategoryChipProps = {
   category: ItemCategory;

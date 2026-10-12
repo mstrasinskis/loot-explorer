@@ -18,7 +18,7 @@ import { MAX_ITEM_NOTES } from '../../item/note';
 import { newNoteDraft } from '../../item/noteDraft';
 import ColorDotSelector from './ColorDotSelector';
 import DaysBetweenUsesField from './DaysBetweenUsesField';
-import { CATEGORY_ICONS } from './ItemCategoryChip';
+import { CATEGORY_ICONS } from './categoryIcons';
 import PriceModeControl from './PriceModeControl';
 import PurchaseDateField from './PurchaseDateField';
 import {
