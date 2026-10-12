@@ -1,7 +1,7 @@
 import type React from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { MoneyAmount } from '../../components/MoneyIcon';
+import { MoneyAmount } from '../../components/MoneyAmount';
 import { Badge } from '../../components/ui/badge';
 import { getDaysBetweenUsesLabel } from '../../item/daysBetweenUses';
 import { itemLocationState, routes } from '../../routes';

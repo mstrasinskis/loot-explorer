@@ -14,7 +14,7 @@ import {
   useSaveItemWithPhoto,
 } from '../../item/itemQueries';
 import { useAppDialog } from '../../hooks/useAppDialog';
-import { MoneyAmount } from '../../components/MoneyIcon';
+import { MoneyAmount } from '../../components/MoneyAmount';
 import { useUserStore } from '../../store';
 import { Button } from '../../components/ui/button';
 import LoadError from '../../components/app/LoadError';

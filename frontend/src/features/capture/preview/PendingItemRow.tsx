@@ -4,7 +4,7 @@ import { getDaysBetweenUsesLabel } from '../../../item/daysBetweenUses';
 import { noteKey } from '../../../item/note';
 import { cn } from '../../../lib/utils';
 import { useUserStore } from '../../../store';
-import { MoneyAmount } from '../../../components/MoneyIcon';
+import { MoneyAmount } from '../../../components/MoneyAmount';
 import ItemEditDialog from '../../inventory/ItemEditDialog';
 import PhotoEditDialog from '../../inventory/PhotoEditDialog';
 import type { PendingItem } from './types';
