@@ -15,7 +15,7 @@ import { useAppDialog } from '../../hooks/useAppDialog';
 import { buildPendingItems, toUnsavedItem } from './preview/capturePreviewUtils';
 import type { CaptureLocationState, PendingItem, SimilarExistingItem } from './preview/types';
 import { Button } from '../../components/ui/button';
-import { routes } from '../../routes';
+import { homeLocationState, routes } from '../../routes';
 import { useUserStore } from '../../store';
 import { things } from '../../utils/formatUtils';
 
@@ -163,7 +163,10 @@ const CapturePreview: React.FC = () => {
       for (const item of itemsToSave) {
         await saveItem({ item, photo: item.croppedPhoto });
       }
-      navigate(routes.home);
+      // The chat shows the saved items when it opens.
+      navigate(routes.home, {
+        state: homeLocationState(itemsToSave.map(({ id, name }) => ({ id, name }))),
+      });
     } catch (error) {
       setIsSaving(false);
       console.error('Save error:', error);

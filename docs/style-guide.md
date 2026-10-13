@@ -339,6 +339,7 @@ The ⋮ button in the header, `size-11`, `bg-accent` while the menu is open. The
 
 - **The person's message:** a bubble on the right, `rounded-3xl bg-muted px-4 py-2`, in Body.
 - **The assistant's answer:** plain Body text on the page, with no bubble; the cited items as a row of photos with their names; a footer line in Small, `text-muted-foreground`: the credit to Open-Meteo, the tool calls and the answer's price.
+- **The saved things:** after the capture review, the chat opens with a line in Body, *Added 3 things to your catalog.*, and the saved things as a row of photos with their names, as an answer's items.
 - **What a request cost:** the answer's price, and as it, under a session's turn and under a recognized photo, a line at the right in Small, `text-muted-foreground`, and at the end of the analysis's line after a dot. A checkbox in Settings hides them all; it is on by default.
 - **The open item:** while its panel is open beside the chat, its photo in the chat has an outline, `outline-2 outline-offset-2 outline-primary`, and its link `aria-current="true"`.
 - **Thinking:** a line in `text-muted-foreground` with a pulse, in the answer's place. Above it, the steps: a line for each tool call as it ends, like those in the answer's list of tool calls, until the answer takes their place.

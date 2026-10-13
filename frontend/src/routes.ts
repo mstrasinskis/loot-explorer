@@ -20,3 +20,20 @@ export const readItemIds = (state: unknown): string[] => {
   const itemIds = (state as Partial<ItemLocationState> | null | undefined)?.itemIds;
   return Array.isArray(itemIds) && itemIds.every((id) => typeof id === 'string') ? itemIds : [];
 };
+
+/** An item that the capture review saved, named as it was saved. */
+export type AddedItem = { id: string; name: string };
+
+/** What the way home from the capture review carries in `location.state`: the items it saved. */
+export type HomeLocationState = { addedItems: AddedItem[] };
+
+export const homeLocationState = (addedItems: AddedItem[]): HomeLocationState => ({ addedItems });
+
+/** The items that the capture review saved, or none when home was opened otherwise. */
+export const readAddedItems = (state: unknown): AddedItem[] => {
+  const addedItems = (state as Partial<HomeLocationState> | null | undefined)?.addedItems;
+  return Array.isArray(addedItems) &&
+    addedItems.every((item) => typeof item?.id === 'string' && typeof item?.name === 'string')
+    ? addedItems
+    : [];
+};

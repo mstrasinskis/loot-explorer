@@ -2,7 +2,7 @@ import type React from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Link, useMatch } from 'react-router-dom';
 import type { Item } from '../../item/itemTypes';
-import { itemLocationState, routes } from '../../routes';
+import { type AddedItem, itemLocationState, routes } from '../../routes';
 import { useUserStore } from '../../store';
 import { formatAiCost } from '../../utils/aiUtils';
 import ItemThumbnail from '../inventory/ItemThumbnail';
@@ -13,7 +13,9 @@ export type ToolCallRow = ToolCall & { id: number };
 
 export type Turn =
   | { id: number; role: 'user'; content: string }
-  | { id: number; role: 'assistant'; answer: AssistantResponse; toolCalls: ToolCallRow[] };
+  | { id: number; role: 'assistant'; answer: AssistantResponse; toolCalls: ToolCallRow[] }
+  // The items that the capture review saved, which the chat shows and the assistant never reads
+  | { id: number; role: 'added'; items: AddedItem[] };
 
 type AssistantMessageProps = {
   turn: Turn;
@@ -29,9 +31,45 @@ export const ToolCallLine: React.FC<{ call: ToolCall }> = ({ call }) => (
   </li>
 );
 
-const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) => {
+type ItemCardsProps = {
+  items: { id: string; name: string }[];
+  itemsById: Map<string, Item>;
+};
+
+/** The items' photos with their names, each a link to the item. */
+const ItemCards: React.FC<ItemCardsProps> = ({ items, itemsById }) => {
   // The open item, which on the desktop stands in a panel beside the chat
   const openItemId = useMatch(routes.item(':id'))?.params.id;
+  // Each card's link carries the cards' items, so that the item dialog pages through them.
+  const itemIds = items.map((item) => item.id);
+  return (
+    <ul className="grid grid-cols-3 gap-3 lg:grid-cols-4">
+      {items.map(({ id, name }) => (
+        <li key={id}>
+          {/* With an item open, a card replaces it, so that closing the item goes back to the chat. */}
+          <Link
+            data-test-id="assistant-item-card"
+            to={routes.item(id)}
+            state={itemLocationState(itemIds)}
+            replace={openItemId !== undefined}
+            aria-current={id === openItemId ? 'true' : undefined}
+            className="group flex flex-col gap-2 rounded-2xl"
+          >
+            <ItemThumbnail
+              name={name}
+              photo={itemsById.get(id)?.thumbnail}
+              alt=""
+              className="aspect-square w-full rounded-2xl transition duration-150 group-hover:brightness-95 group-aria-[current=true]:outline-2 group-aria-[current=true]:outline-offset-2 group-aria-[current=true]:outline-primary"
+            />
+            <span className="text-sm font-medium">{name}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) => {
   const showAiCosts = useUserStore((state) => state.showAiCosts);
   if (turn.role === 'user') {
     return (
@@ -43,13 +81,22 @@ const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) 
       </div>
     );
   }
+  if (turn.role === 'added') {
+    const count = turn.items.length;
+    return (
+      <div data-test-id="assistant-added" className="flex flex-col gap-4">
+        <p className="max-w-prose">
+          Added {count} {count === 1 ? 'thing' : 'things'} to your catalog.
+        </p>
+        <ItemCards items={turn.items} itemsById={itemsById} />
+      </div>
+    );
+  }
 
   const { reply, question, items, sources, usage } = turn.answer;
   // The whole answer's price, its model calls and its searches' embeddings. The API sends no
   // usage when the provider billed nothing.
   const price = formatAiCost(usage?.costCents ?? 0);
-  // Each card's link carries the answer's items, so that the item dialog pages through them.
-  const itemIds = items.map((item) => item.id);
   // Open-Meteo's forecast is free for non-commercial use with a credit (ADR-0018).
   const creditsWeather = turn.toolCalls.some(
     (call) => call.name === 'get_weather' && call.status === 'ok',
@@ -62,31 +109,7 @@ const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) 
           {question}
         </p>
       )}
-      {items.length > 0 && (
-        <ul className="grid grid-cols-3 gap-3 lg:grid-cols-4">
-          {items.map(({ id, name }) => (
-            <li key={id}>
-              {/* With an item open, a card replaces it, so that closing the item goes back to the chat. */}
-              <Link
-                data-test-id="assistant-item-card"
-                to={routes.item(id)}
-                state={itemLocationState(itemIds)}
-                replace={openItemId !== undefined}
-                aria-current={id === openItemId ? 'true' : undefined}
-                className="group flex flex-col gap-2 rounded-2xl"
-              >
-                <ItemThumbnail
-                  name={name}
-                  photo={itemsById.get(id)?.thumbnail}
-                  alt=""
-                  className="aspect-square w-full rounded-2xl transition duration-150 group-hover:brightness-95 group-aria-[current=true]:outline-2 group-aria-[current=true]:outline-offset-2 group-aria-[current=true]:outline-primary"
-                />
-                <span className="text-sm font-medium">{name}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      {items.length > 0 && <ItemCards items={items} itemsById={itemsById} />}
       {sources.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
           {sources.map((source) => (

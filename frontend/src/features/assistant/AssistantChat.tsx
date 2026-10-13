@@ -1,13 +1,13 @@
 import { useMutation } from '@tanstack/react-query';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Composer from '../../components/app/Composer';
 import LoadError from '../../components/app/LoadError';
 import { Button } from '../../components/ui/button';
 import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
-import { routes } from '../../routes';
+import { readAddedItems, routes } from '../../routes';
 import { useStartSession } from '../beforeYouBuy/beforeYouBuyApi';
 import CaptureButton from '../capture/CaptureButton';
 import { useRunAnalysis } from '../decluttering/declutteringApi';
@@ -25,18 +25,25 @@ import { LOCATION_FAILED_MESSAGE, readLocation } from './geolocation';
 const USE_MY_LOCATION = 'Use my location';
 
 const toMessages = (turns: Turn[]): ChatMessage[] =>
-  turns.map((turn) =>
-    turn.role === 'user'
-      ? { role: 'user', content: turn.content }
-      : { role: 'assistant', content: turn.answer.reply },
-  );
+  turns.flatMap((turn): ChatMessage[] => {
+    if (turn.role === 'user') return [{ role: 'user', content: turn.content }];
+    if (turn.role === 'assistant') return [{ role: 'assistant', content: turn.answer.reply }];
+    return [];
+  });
 
 /**
  * The chat, the home page: the turns from the foot of the screen up, and the composer under them,
- * with the camera. The conversation lives here, and a reload starts a new one.
+ * with the camera. The conversation lives here, and a reload starts a new one. Opened by the
+ * capture review, it starts with the items that the review saved.
  */
 const AssistantChat: React.FC = () => {
-  const [turns, setTurns] = useState<Turn[]>([]);
+  const routerLocation = useLocation();
+  const navigate = useNavigate();
+  const [turns, setTurns] = useState<Turn[]>(() => {
+    const addedItems = readAddedItems(routerLocation.state);
+    // Its key is below those of the counter, which starts at 0.
+    return addedItems.length > 0 ? [{ id: -1, role: 'added', items: addedItems }] : [];
+  });
   const [draft, setDraft] = useState('');
   // The person's location, once they shared it in this conversation. Every later request carries it.
   const [location, setLocation] = useState<Location | null>(null);
@@ -74,8 +81,15 @@ const AssistantChat: React.FC = () => {
   // The Before you buy session on the thing of the last answer, when it offered one. The chat
   // waits for its start, because it opens the session once its opening turn is ready.
   const thinkItOver = useStartSession();
-  const navigate = useNavigate();
   const busy = isPending || findExcess.isPending || thinkItOver.isPending;
+
+  // The saved items are shown once: a reload of the page starts an empty chat.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once, on the state the chat opened with
+  useEffect(() => {
+    if (readAddedItems(routerLocation.state).length > 0) {
+      navigate(routerLocation.pathname, { replace: true, state: null });
+    }
+  }, []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn or a step arrives, a request, a run or a start begins, or a notice shows
   useEffect(() => {

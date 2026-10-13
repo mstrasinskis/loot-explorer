@@ -413,7 +413,7 @@ flowchart TD
     home -- "the camera" --> capture["Capture: the camera or a file"]
     capture --> recognize["Recognition: the model lists<br/>the items in the photo"]
     recognize --> review["Review: a marker and a row per item,<br/>Needs a look for the duplicates,<br/>edit, keep or skip"]
-    review -- save --> home
+    review -- "save: the chat opens<br/>with the saved items" --> home
     home -- "ask a question" --> answer["Answer: reply, item cards,<br/>sources, tool calls, price"]
     answer -- "an item card" --> item["The item, over the chat or beside it:<br/>photo, cost per use, figures, notes,<br/>arrows through the answer's items"]
     item -- "Edit / Delete" --> item
@@ -455,7 +455,7 @@ flowchart LR
 
 ### Capture and save
 
-The browser prepares the photo, the backend recognizes it, the review checks for duplicates ([Duplicate check](#duplicate-check)), and each accepted item is saved with its crop. The embedding of a saved item is made after its commit, in a background task, so a search never meets a vector of old text ([Item embeddings](#item-embeddings)).
+The browser prepares the photo, the backend recognizes it, the review checks for duplicates ([Duplicate check](#duplicate-check)), and each accepted item is saved with its crop. The chat then opens with the saved items, their photos opening the items, and the assistant does not read them. The embedding of a saved item is made after its commit, in a background task, so a search never meets a vector of old text ([Item embeddings](#item-embeddings)).
 
 ```mermaid
 sequenceDiagram
@@ -491,6 +491,7 @@ sequenceDiagram
         A-)O: background task: embed the item's text
         A->>D: lock the row, check the text hash, upsert item_embeddings
     end
+    Note over B: the chat opens with the saved items' photos
 ```
 
 ### Search
@@ -1330,7 +1331,7 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - **No age per item:** the catalog tools return an item's price, upkeep and how often it is used, but not its purchase date, so the assistant cannot tell an item's age or the cost per use that the item dialog shows, although the prompt holds the date of today. A question over the whole catalog, such as "what is my most expensive item?", reads at most the 50 items of `list_catalog`, by name.
 - **What to wear needs a secure context for the location:** the browser gives it only over HTTPS or on localhost, so a phone on the author's LAN over plain HTTP names a place instead. The app asks for the location only after an answer needed it, so a question without a place takes two turns, and the location lives in the conversation: a reload forgets it.
 - **The weather is a fixed window:** the parts of the day are the same local hours for everyone, the forecast reaches 16 days, and a question over a longer period gets one summary per day. Open-Meteo's free API allows non-commercial use only, which fits the project and would not fit a product ([ADR-0018](adr/0018-open-meteo-weather.md)).
-- **The conversation lives in the page:** the chat keeps it in its state and sends it whole with each message. An item opens over the chat or beside it and keeps it, but a reload, the capture screen and Settings start an empty chat.
+- **The conversation lives in the page:** the chat keeps it in its state and sends it whole with each message. An item opens over the chat or beside it and keeps it, but a reload, the capture screen and Settings start an empty chat, which after a capture shows only the saved items.
 - **No catalog list:** since 2026-09-28 no page lists the whole catalog. The user reaches an item through an answer's cards or by its URL, and browses by asking the assistant, whose `list_catalog` makes an exact selection.
 
 ### Decluttering
