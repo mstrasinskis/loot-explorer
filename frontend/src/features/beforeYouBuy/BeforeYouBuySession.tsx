@@ -91,9 +91,9 @@ type BeforeYouBuySessionProps = {
 
 /**
  * A Before you buy session, the page at its URL: the thing, the thread of the person's messages
- * and the agent's turns, and until the session is closed, the two decisions and the composer. The
- * opening message is the app's, so the thread starts with the agent's first turn. Leaving keeps
- * the session open, and its URL opens it again.
+ * and the agent's turns, and until the session is closed, the two decisions and the composer;
+ * after the decision, *Back to chat*. The opening message is the app's, so the thread starts with
+ * the agent's first turn. Leaving keeps the session open, and its URL opens it again.
  */
 const BeforeYouBuySession: React.FC<BeforeYouBuySessionProps> = ({ sessionId }) => {
   const session = useSession(sessionId);
@@ -244,9 +244,17 @@ const BeforeYouBuySession: React.FC<BeforeYouBuySessionProps> = ({ sessionId }) 
               )}
             </div>
           ) : (
-            <p data-test-id="before-you-buy-session-closed" className="text-muted-foreground">
-              {outcome === null ? 'This session is closed.' : OUTCOME_LINES[outcome]}
-            </p>
+            // The session is over, so the way back is the screen's one action.
+            <div className="flex flex-col items-start gap-3">
+              <p data-test-id="before-you-buy-session-closed" className="text-muted-foreground">
+                {outcome === null ? 'This session is closed.' : OUTCOME_LINES[outcome]}
+              </p>
+              <Button asChild variant="heather">
+                <Link to={routes.home} data-test-id="before-you-buy-session-back-to-chat-link">
+                  Back to chat
+                </Link>
+              </Button>
+            </div>
           )}
         </div>
         {open && (

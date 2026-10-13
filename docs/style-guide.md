@@ -295,7 +295,7 @@ On the phone, a screen with a main action and a way out, such as the capture rev
 
 ### The header
 
-`h-16`, the logo at its left, with its tagline on the home page, which has no name of its own, and the ⋮ button at its right. The start screen keeps only the logo with its tagline, and its content stands in a column of `max-w-md` in the middle. On the desktop the page's name follows the logo after a slash, in Body, `text-muted-foreground`. On the phone an inner page, such as Settings, shows a back button and its title in the logo's place; a flow with a *Cancel* of its own, the capture review, keeps the logo, loses the menu and shows its name at the right in the menu's place, in Body, `text-muted-foreground`.
+`h-16`, the logo at its left, with its tagline on the home page, which has no name of its own, and the ⋮ button at its right. The start screen keeps only the logo with its tagline, and its content stands in a column of `max-w-md` in the middle. On the desktop the page's name follows the logo after a slash, in Body, `text-muted-foreground`. An inner page, such as Settings, shows a back button at the header's left, before the logo on the desktop, and on the phone with its title in the logo's place; a flow with a *Cancel* of its own, the capture review, keeps the logo, loses the menu and shows its name at the right in the menu's place, in Body, `text-muted-foreground`.
 
 ### Fields
 

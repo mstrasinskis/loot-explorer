@@ -29,9 +29,10 @@ type AppHeaderProps = {
   /** The page's name, after the logo on the desktop. The home page has none. */
   title?: string;
   /**
-   * Where an inner page goes back to, and the back button's test ID: on the phone, the back
-   * button and the title take the logo's place. A page with a title and no way back is a flow
-   * with a Cancel of its own, the capture review: on the phone, its title takes the menu's place.
+   * Where an inner page goes back to, and the back button's test ID: the back button stands at
+   * the header's left, before the logo on the desktop, and on the phone the title takes the
+   * logo's place beside it. A page with a title and no way back is a flow with a Cancel of its
+   * own, the capture review: on the phone, its title takes the menu's place.
    */
   back?: { to: string; testId: string };
   /**
@@ -139,7 +140,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, back, phoneTitle }) => {
       <div className="flex min-w-0 items-center gap-2">
         {back && (
           <>
-            <BackLinkButton to={back.to} testId={back.testId} className="-ml-3 lg:hidden" />
+            <BackLinkButton to={back.to} testId={back.testId} className="-ml-3" />
             {phoneTitle ? (
               <div className="min-w-0 lg:hidden">
                 <p className="truncate font-heading text-xl font-medium">{phoneTitle.title}</p>
