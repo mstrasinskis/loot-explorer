@@ -12,6 +12,7 @@ import { useStartSession } from '../beforeYouBuy/beforeYouBuyApi';
 import CaptureButton from '../capture/CaptureButton';
 import { useRunAnalysis } from '../decluttering/declutteringApi';
 import {
+  type AssistantResponse,
   type ChatMessage,
   type Conversation,
   type Location,
@@ -24,10 +25,15 @@ import { LOCATION_FAILED_MESSAGE, readLocation } from './geolocation';
 // The turn that carries the person's location, after they agreed to share it.
 const USE_MY_LOCATION = 'Use my location';
 
+// An answer goes back as the chat shows it, its clarifying question under the reply, so that the
+// assistant knows what the person's next message answers.
+const answerText = ({ reply, question }: AssistantResponse): string =>
+  question === null ? reply : `${reply}\n\n${question}`;
+
 const toMessages = (turns: Turn[]): ChatMessage[] =>
   turns.flatMap((turn): ChatMessage[] => {
     if (turn.role === 'user') return [{ role: 'user', content: turn.content }];
-    if (turn.role === 'assistant') return [{ role: 'assistant', content: turn.answer.reply }];
+    if (turn.role === 'assistant') return [{ role: 'assistant', content: answerText(turn.answer) }];
     return [];
   });
 
