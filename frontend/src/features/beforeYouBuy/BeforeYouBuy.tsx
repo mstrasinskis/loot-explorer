@@ -7,7 +7,6 @@ import { MoneyAmount } from '../../components/MoneyAmount';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/utils';
 import { routes } from '../../routes';
-import { useUserStore } from '../../store';
 import { things as countThings } from '../../utils/formatUtils';
 import { cropImage, resizeImage } from '../../utils/imageUtils';
 import CaptureFootBar from '../capture/preview/CaptureFootBar';
@@ -29,19 +28,16 @@ const findThings = async (photoPreview: string, sourcePhoto: string): Promise<Th
 };
 
 /** A thing as a row: its crop, its name, its notes and its price. */
-const ThingRowContent: React.FC<{ thing: Thing }> = ({ thing }) => {
-  const rate = useUserStore((state) => state.moneyConversionRate);
-  return (
-    <>
-      <img src={thing.photo} alt="" className="size-16 shrink-0 rounded-2xl object-cover" />
-      <span className="min-w-0 flex-1">
-        <span className="block font-medium wrap-anywhere">{thing.name}</span>
-        <span className="line-clamp-2 text-sm text-muted-foreground">{thing.notes.join(' ')}</span>
-      </span>
-      <MoneyAmount usd={thing.purchasePrice} rate={rate} className="font-medium tabular-nums" />
-    </>
-  );
-};
+const ThingRowContent: React.FC<{ thing: Thing }> = ({ thing }) => (
+  <>
+    <img src={thing.photo} alt="" className="size-16 shrink-0 rounded-2xl object-cover" />
+    <span className="min-w-0 flex-1">
+      <span className="block font-medium wrap-anywhere">{thing.name}</span>
+      <span className="line-clamp-2 text-sm text-muted-foreground">{thing.notes.join(' ')}</span>
+    </span>
+    <MoneyAmount usd={thing.purchasePrice} className="font-medium tabular-nums" />
+  </>
+);
 
 /**
  * The photo of Before you buy: the things on it that one could buy, from the recognition, and

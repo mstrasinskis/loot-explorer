@@ -1,4 +1,4 @@
-import { DEFAULT_MONEY_CONVERSION_RATE, formatUsdAsMoney } from './moneyUtils';
+import { formatUsd } from './moneyUtils';
 
 /**
  * An AI cost given in cents: from a dollar up in US dollars with their sign, such as "$1.84", and
@@ -6,6 +6,4 @@ import { DEFAULT_MONEY_CONVERSION_RATE, formatUsdAsMoney } from './moneyUtils';
  * "0.0642 ¢", because a call costs a fraction of a cent.
  */
 export const formatAiCost = (cents: number): string =>
-  Math.abs(cents) >= 100
-    ? formatUsdAsMoney(cents / 100, DEFAULT_MONEY_CONVERSION_RATE)
-    : `${Number(cents.toFixed(4))} ¢`;
+  Math.abs(cents) >= 100 ? formatUsd(cents / 100) : `${Number(cents.toFixed(4))} ¢`;

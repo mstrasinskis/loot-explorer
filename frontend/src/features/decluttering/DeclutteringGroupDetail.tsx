@@ -5,7 +5,6 @@ import { MoneyAmount } from '../../components/MoneyAmount';
 import { Badge } from '../../components/ui/badge';
 import { getDaysBetweenUsesLabel } from '../../item/daysBetweenUses';
 import { itemLocationState, routes } from '../../routes';
-import { useUserStore } from '../../store';
 import { things } from '../../utils/formatUtils';
 import { calculateCostPerUse } from '../../utils/itemCostUtils';
 import ItemThumbnail from '../inventory/ItemThumbnail';
@@ -26,7 +25,6 @@ type DeclutteringGroupDetailProps = {
  */
 const DeclutteringGroupDetail: React.FC<DeclutteringGroupDetailProps> = ({ group, children }) => {
   const { itemsOf } = useCatalog();
-  const rate = useUserStore((s) => s.moneyConversionRate);
   const items = itemsOf(group);
   const itemIds = items?.map((item) => item.id) ?? [];
 
@@ -103,7 +101,7 @@ const DeclutteringGroupDetail: React.FC<DeclutteringGroupDetailProps> = ({ group
                       </span>
                       <span className="shrink-0 text-right">
                         <span className="block font-medium tabular-nums">
-                          {costPerUse === null ? '—' : <MoneyAmount usd={costPerUse} rate={rate} />}
+                          {costPerUse === null ? '—' : <MoneyAmount usd={costPerUse} />}
                         </span>
                         <span className="block text-sm text-muted-foreground">per use</span>
                       </span>

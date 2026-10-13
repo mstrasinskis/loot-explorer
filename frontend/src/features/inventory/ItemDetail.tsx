@@ -15,7 +15,6 @@ import {
 } from '../../item/itemQueries';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { MoneyAmount } from '../../components/MoneyAmount';
-import { useUserStore } from '../../store';
 import { Button } from '../../components/ui/button';
 import LoadError from '../../components/app/LoadError';
 import ItemEditDialog from './ItemEditDialog';
@@ -56,7 +55,6 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   const itemPhoto = photoQuery.data;
   const { mutateAsync: saveItem } = useSaveItemWithPhoto();
   const { mutateAsync: deleteItem } = useDeleteItem();
-  const rate = useUserStore((s) => s.moneyConversionRate);
 
   const { dialogNode, showAlert, showConfirm } = useAppDialog();
 
@@ -201,17 +199,17 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
               data-test-id="item-detail-cost-per-use"
               className="font-heading text-4xl font-medium tabular-nums"
             >
-              {costPerUse === null ? '—' : <MoneyAmount usd={costPerUse} rate={rate} />}
+              {costPerUse === null ? '—' : <MoneyAmount usd={costPerUse} />}
             </span>
             <span className="text-muted-foreground">per use</span>
           </p>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 py-6">
             <GridFigure label="Paid" testId="item-detail-price">
-              <MoneyAmount usd={item.purchasePrice || 0} rate={rate} />
+              <MoneyAmount usd={item.purchasePrice || 0} />
             </GridFigure>
             {annualUpkeep > 0 && (
               <GridFigure label="Upkeep" testId="item-detail-annual-upkeep">
-                <MoneyAmount usd={annualUpkeep} rate={rate} suffix="/yr" />
+                <MoneyAmount usd={annualUpkeep} suffix="/yr" />
               </GridFigure>
             )}
             <GridFigure label="Owned" testId="item-detail-purchase-date">
