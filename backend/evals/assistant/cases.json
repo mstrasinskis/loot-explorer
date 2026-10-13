@@ -166,6 +166,21 @@
       "id": "declutter-everything",
       "question": "Help me declutter",
       "reply_contains": ["decluttering"]
+    },
+    {
+      "id": "thinking-of-buying",
+      "question": "I'm thinking of buying a black rain jacket",
+      "tool": "search_catalog",
+      "expected_items": ["5eed0000-0000-4000-8000-000000000010"],
+      "acceptable_items": [
+        "5eed0000-0000-4000-8000-000000000008",
+        "5eed0000-0000-4000-8000-000000000009",
+        "5eed0000-0000-4000-8000-000000000021",
+        "5eed0000-0000-4000-8000-000000000022",
+        "5eed0000-0000-4000-8000-000000000059",
+        "5eed0000-0000-4000-8000-000000000066"
+      ],
+      "offers_wannabuy": true
     }
   ]
 }

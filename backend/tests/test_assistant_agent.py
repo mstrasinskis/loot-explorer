@@ -1,10 +1,11 @@
 """The assistant's agent with a scripted model on the test database: the tool calls and their
-results, the grounding check, the offer of decluttering, the clarifying question, the limits, an answer without the reply
-tool, the model's errors, what a run bills, and the trace that a tracer gets. Two tests run the
-real client against a mocked OpenRouter."""
+results, the grounding check, the offer of decluttering, the thing of a purchase, the clarifying
+question, the limits, an answer without the reply tool, the model's errors, what a run bills,
+and the trace that a tracer gets. Two tests run the real client against a mocked OpenRouter."""
 
 import itertools
 import json
+import math
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable
@@ -27,6 +28,7 @@ from app.assistant.agent import (
 )
 from app.assistant.prompt import SYSTEM_PROMPT
 from app.assistant.tools import Billed, ToolContext
+from app.catalog.fields import MAX_NOTE_LENGTH
 from app.catalog.handles import handle
 from app.config import Settings
 from app.errors import ApiError
@@ -35,6 +37,7 @@ from app.knowledge.ingest import chunk_id
 from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import Tracing
+from app.wannabuy.thing import WannabuyThing
 from tests.assistant import (
     CHAT_USAGE,
     EMBEDDING_USAGE_RECORD,
@@ -126,6 +129,7 @@ async def test_the_agent_answers_from_the_tools(
         item_ids=[uuid.UUID(item_id) for item_id in SHOES],
         chunk_ids=[],
         offers_decluttering=False,
+        purchase=None,
         dropped_item_ids=[],
         dropped_chunk_ids=[],
     )
@@ -214,6 +218,63 @@ async def test_an_offer_of_decluttering_needs_two_cited_items(
         True,
         [uuid.UUID(item_id) for item_id in SHOES[:2]],
     )
+
+
+async def test_the_thing_of_a_purchase_comes_repaired(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    """Its text on one line, trimmed and clipped, without a NUL character or an unpaired
+    surrogate, blank and repeated notes left out, the category and the colors in lower case,
+    and unknown and repeated colors left out, three at most."""
+    purchase = {
+        "name": "  Black\x00 rain\n jacket\ud800 ",
+        "category": " Clothing",
+        "colors": ["Black", "charcoal", "black", "navy", "olive", "gray"],
+        "notes": ["A light   shell.", "  ", "A light shell.", "x" * 600],
+        "price": 89.5,
+    }
+    model = scripted(reply("The app can think it over with you.", purchase=purchase))
+
+    answer = await ask(model, make_settings(), context, "I want a black rain jacket")
+
+    assert answer.purchase == WannabuyThing(
+        name="Black rain jacket?",
+        notes=["A light shell.", "x" * MAX_NOTE_LENGTH],
+        category="clothing",
+        colors=["black", "navy", "olive"],
+        purchase_price=89.5,
+    )
+
+
+KETTLE = WannabuyThing(name="Kettle", notes=[], category="kitchen", colors=[], purchase_price=None)
+
+
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        ({}, KETTLE),
+        # Without a name, nothing is offered.
+        ({"name": " \n "}, None),
+        ({"category": "gadgets"}, KETTLE.model_copy(update={"category": "other"})),
+        # A price that is not a finite number of zero or more is unknown.
+        ({"price": -5}, KETTLE),
+        ({"price": math.inf}, KETTLE),
+        ({"price": math.nan}, KETTLE),
+        ({"price": 0}, KETTLE.model_copy(update={"purchase_price": 0})),
+    ],
+)
+async def test_a_purchase_without_a_name_is_not_offered_and_a_bad_price_is_unknown(
+    make_settings: Callable[..., Settings],
+    context: ToolContext,
+    fields: dict[str, Any],
+    expected: WannabuyThing | None,
+) -> None:
+    purchase = {"name": "Kettle", "category": "kitchen"} | fields
+    model = scripted(reply("The app can think it over with you.", purchase=purchase))
+
+    answer = await ask(model, make_settings(), context, "Should I buy a kettle?")
+
+    assert answer.purchase == expected
 
 
 async def test_a_cited_chunk_comes_through(

@@ -33,6 +33,7 @@ from app.knowledge.ingest import chunk_id
 from app.knowledge.search import KnowledgeResult
 from app.llm import tracing as tracing_module
 from app.llm.tracing import Tracing
+from app.wannabuy.thing import WannabuyThing
 from evals.assistant import run as checks
 from evals.assistant.run import Case, Inputs, Meter, Results, judge, load_cases, load_inputs
 from evals.assistant.weather import write_recordings
@@ -162,6 +163,15 @@ KETTLES_CASE = {
     "question": "I have too many kettles, what could go?",
     "offers_decluttering": True,
 }
+# The offer is its only rule
+RAIN_JACKET_CASE = {
+    "id": "rain-jacket",
+    "question": "I'm thinking of buying a black rain jacket",
+    "offers_wannabuy": True,
+}
+RAIN_JACKET = WannabuyThing(
+    name="Black rain jacket", notes=[], category="clothing", colors=["black"], purchase_price=None
+)
 
 UPSTREAM_DOWN = httpx.Response(502, json={"error": {"code": 502, "message": "Upstream is down"}})
 
@@ -191,6 +201,7 @@ def case_of(document: dict[str, Any]) -> Case:
         None if "location" not in document else Location.model_validate(document["location"]),
         document.get("needs_location", False),
         document.get("offers_decluttering", False),
+        document.get("offers_wannabuy", False),
     )
 
 
@@ -224,6 +235,7 @@ def test_cases_are_read_with_their_rules(tmp_path: Path) -> None:
         NO_LOCATION_CASE,
         DECLUTTER_CASE,
         KETTLES_CASE,
+        RAIN_JACKET_CASE,
         items=[HEADBAND_ITEM],
     )
 
@@ -238,6 +250,7 @@ def test_cases_are_read_with_their_rules(tmp_path: Path) -> None:
         case_of(NO_LOCATION_CASE),
         case_of(DECLUTTER_CASE),
         case_of(KETTLES_CASE),
+        case_of(RAIN_JACKET_CASE),
     ]
     assert cases[3].location == Location(latitude=56.95, longitude=24.11)
     assert (cases[3].needs_location, cases[4].needs_location, cases[4].location) == (
@@ -245,7 +258,8 @@ def test_cases_are_read_with_their_rules(tmp_path: Path) -> None:
         True,
         None,
     )
-    assert [case.offers_decluttering for case in cases] == [False] * 5 + [True, True]
+    assert [case.offers_decluttering for case in cases] == [False] * 5 + [True, True, False]
+    assert [case.offers_wannabuy for case in cases] == [False] * 7 + [True]
 
 
 @pytest.mark.parametrize(
@@ -340,6 +354,7 @@ def answer_of(
     chunk_ids: list[str] | None = None,
     question: str | None = None,
     offers_decluttering: bool = False,
+    purchase: WannabuyThing | None = None,
 ) -> Answer:
     return Answer(
         reply=text,
@@ -347,6 +362,7 @@ def answer_of(
         item_ids=[uuid.UUID(item_id) for item_id in item_ids or []],
         chunk_ids=[uuid.UUID(chunk_id) for chunk_id in chunk_ids or []],
         offers_decluttering=offers_decluttering,
+        purchase=purchase,
         dropped_item_ids=[],
         dropped_chunk_ids=[],
     )
@@ -424,6 +440,13 @@ def test_a_case_without_a_tool_is_judged_by_its_answer_alone(
             None,
             trace_of(KINDLE_SEARCH),
             ["the reply offers decluttering"],
+        ),
+        (
+            KINDLE_CASE,
+            answer_of("It is in the nightstand drawer.", [KINDLE], purchase=RAIN_JACKET),
+            None,
+            trace_of(KINDLE_SEARCH),
+            ["the reply offers to think a purchase over"],
         ),
         (
             KINDLE_CASE,
@@ -538,6 +561,19 @@ def test_a_case_that_expects_the_offer_of_decluttering_fails_without_it() -> Non
         "the reply does not offer decluttering"
     ]
     assert judge(case_of(DECLUTTER_CASE), offered, None, trace, NAMES) == []
+
+
+def test_a_case_that_expects_the_offer_of_wannabuy_fails_without_it() -> None:
+    trace = trace_of(("search_catalog", {"query": "rain jacket"}))
+    silent = answer_of("You have a yellow rain jacket.")
+    offered = answer_of(
+        "You have a yellow rain jacket. The app can think it over with you.", purchase=RAIN_JACKET
+    )
+
+    assert judge(case_of(RAIN_JACKET_CASE), silent, None, trace, NAMES) == [
+        "the reply does not offer to think the purchase over"
+    ]
+    assert judge(case_of(RAIN_JACKET_CASE), offered, None, trace, NAMES) == []
 
 
 @pytest.mark.parametrize("text", ["$7,082 in all", "7082 dollars", "about 7 082"])
@@ -761,6 +797,47 @@ async def test_a_decluttering_case_records_the_offer(
     )
     assert without_seconds(lines[2:]) == [
         "declutter: passed. 2 model calls, 1 tool call, n s, $0.0002"
+    ]
+
+
+async def test_a_purchase_case_records_the_thing(
+    db_connection: AsyncConnection,
+    knowledge_engine: AsyncEngine,
+    make_settings: Callable[..., Settings],
+) -> None:
+    model = scripted(
+        reply(
+            "The app can think the purchase over with you.",
+            purchase={"name": "Black rain jacket", "category": "clothing", "colors": ["black"]},
+        )
+    )
+    with respx.mock:
+        respx.post(EMBEDDINGS_URL).mock(side_effect=embed_with_fake_vectors)
+        results, lines = await run_the_cases(
+            db_connection,
+            knowledge_engine,
+            model,
+            make_settings(),
+            inputs_of(RAIN_JACKET_CASE),
+            Meter(1),
+        )
+
+    assert results is not None
+    [run] = results.cases
+    assert (run.passed, run.failures, run.offers_decluttering, run.purchase) == (
+        True,
+        [],
+        False,
+        {
+            "name": "Black rain jacket",
+            "notes": [],
+            "category": "clothing",
+            "colors": ["black"],
+            "purchasePrice": None,
+        },
+    )
+    assert without_seconds(lines[2:]) == [
+        "rain-jacket: passed. 1 model call, 0 tool calls, n s, $0.0001"
     ]
 
 

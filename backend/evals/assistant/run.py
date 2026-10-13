@@ -1,4 +1,4 @@
-"""The assistant's real-model checks: twelve conversations through the agent on the seed catalog
+"""The assistant's real-model checks: sixteen conversations through the agent on the seed catalog
 in a throwaway database, judged by rules.
 
 They call OpenRouter and spend credits, so only the author starts them. Run them in backend/,
@@ -12,7 +12,8 @@ seed into a new account, with the item of the checks whose notes carry an inject
 instruction, and ingests the library at CHUNK_SETTING. Then it runs each case's question through
 the agent and judges the answer by the case's rules: the expected tool, when the case names one,
 was called, the cited items or the cited source match, and the reply holds or lacks what the
-case says. In every case, neither the reply nor the clarifying question may hold an ID. It
+case says. In every case, neither the reply nor the clarifying question may hold an ID, and the
+answer offers decluttering, or to think a purchase over, only when the case expects it. It
 writes results.json and summary.md to results/<date>-<hash>/, where the hash is that of the
 configuration, the model included. Once the spend reaches the cap, the run starts no further
 case and writes what it has.
@@ -198,6 +199,9 @@ class Case:
     # Whether the reply must offer decluttering on the items it cites: the question asks to
     # declutter a part of the catalog
     offers_decluttering: bool
+    # Whether the reply must offer to think a purchase over, with the thing: the user is thinking
+    # of buying something
+    offers_wannabuy: bool
 
 
 @dataclass(frozen=True)
@@ -243,6 +247,7 @@ def load_cases(path: Path) -> tuple[list[tuple[uuid.UUID, ItemInput]], list[Case
         any_of = case.get("any_of_items", [])
         needs_location = case.get("needs_location", False)
         offers_decluttering = case.get("offers_decluttering", False)
+        offers_wannabuy = case.get("offers_wannabuy", False)
         try:
             location = (
                 None if case.get("location") is None else Location.model_validate(case["location"])
@@ -265,7 +270,7 @@ def load_cases(path: Path) -> tuple[list[tuple[uuid.UUID, ItemInput]], list[Case
                 f"{path.name}: {case_id} has a location, and expects the question for one."
             )
         rules = (expected, expected_document, contains, excludes, any_of, needs_location)
-        if not any(rules) and not offers_decluttering:
+        if not any(rules) and not offers_decluttering and not offers_wannabuy:
             raise ValueError(f"{path.name}: {case_id} has no rule on its answer.")
         cases.append(
             Case(
@@ -282,6 +287,7 @@ def load_cases(path: Path) -> tuple[list[tuple[uuid.UUID, ItemInput]], list[Case
                 location,
                 needs_location,
                 offers_decluttering,
+                offers_wannabuy,
             )
         )
     return items, cases
@@ -385,6 +391,10 @@ def judge(
         failures.append("the reply offers decluttering")
     elif case.offers_decluttering and not answer.offers_decluttering:
         failures.append("the reply does not offer decluttering")
+    if answer.purchase is not None and not case.offers_wannabuy:
+        failures.append("the reply offers to think a purchase over")
+    elif case.offers_wannabuy and answer.purchase is None:
+        failures.append("the reply does not offer to think the purchase over")
     if case.expected_items:
         cited = {str(item_id) for item_id in answer.item_ids}
         missed = case.expected_items - cited
@@ -440,6 +450,8 @@ class CaseRun:
     needs_location: bool
     # Whether the reply offered decluttering on the items it cites
     offers_decluttering: bool
+    # The thing that the reply offered to think over, as the API returns it
+    purchase: dict[str, Any] | None
     model_calls: int
     seconds: float
     tokens: int
@@ -508,6 +520,9 @@ async def run_case(
         tool_calls=[asdict(call) for call in trace.calls],
         needs_location=trace.needs_location,
         offers_decluttering=False if answer is None else answer.offers_decluttering,
+        purchase=None
+        if answer is None or answer.purchase is None
+        else answer.purchase.model_dump(mode="json"),
         model_calls=trace.model_calls,
         seconds=seconds,
         tokens=sum(billed.usage.total_tokens for billed in trace.billed),

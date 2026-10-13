@@ -701,6 +701,8 @@ export interface components {
              * @description True when the person asked to declutter a part of their catalog and `items` holds it, two or more: the app then offers to look for excess among them, a run of `POST /api/decluttering/analysis` on their IDs.
              */
             offersDecluttering: boolean;
+            /** @description The thing, when the person is thinking of buying something, as the conversation describes it: the app then offers to think the purchase over with them, a Wannabuy session on it, `POST /api/wannabuy/sessions` with the thing and no photo. Null otherwise. */
+            purchase: components["schemas"]["WannabuyThing"] | null;
             /**
              * Question
              * @description A clarifying question, when the request was ambiguous. Null otherwise.
