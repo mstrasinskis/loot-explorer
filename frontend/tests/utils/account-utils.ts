@@ -14,7 +14,7 @@ export const storeAccountToken = async (page: Page, token: string): Promise<void
     const stored = JSON.parse(localStorage.getItem('user-storage') ?? 'null');
     localStorage.setItem(
       'user-storage',
-      JSON.stringify({ state: { ...stored?.state, accountToken: value }, version: 13 }),
+      JSON.stringify({ state: { ...stored?.state, accountToken: value }, version: 14 }),
     );
   }, token);
 };

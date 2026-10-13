@@ -4,7 +4,6 @@ import { ApiRequestError, type ErrorCode, userMessage } from '../../api/errors';
 import type { components } from '../../api/schema.gen';
 
 export type DeclutteringAnalysis = components['schemas']['DeclutteringAnalysis'];
-type DeclutteringAnalysisResult = components['schemas']['DeclutteringAnalysisResult'];
 export type DeclutteringGroup = components['schemas']['DeclutteringGroup'];
 
 const ANALYSIS_QUERY_KEY = ['decluttering', 'analysis'] as const;
@@ -37,9 +36,9 @@ export const useAnalysis = () => useQuery({ queryKey: ANALYSIS_QUERY_KEY, queryF
  * Run the discovery over `itemIds`, the items the assistant named, or over the whole catalog with
  * null. A failure throws an Error whose message is for the user.
  */
-const runAnalysis = async (itemIds: string[] | null): Promise<DeclutteringAnalysisResult> => {
+const runAnalysis = async (itemIds: string[] | null): Promise<DeclutteringAnalysis> => {
   try {
-    return await apiRequest<DeclutteringAnalysisResult>('/api/decluttering/analysis', {
+    return await apiRequest<DeclutteringAnalysis>('/api/decluttering/analysis', {
       method: 'POST',
       json: itemIds === null ? undefined : { itemIds },
       signal: AbortSignal.timeout(ANALYSIS_TIMEOUT_MS),
@@ -55,7 +54,7 @@ export const useRunAnalysis = () => {
     mutationFn: runAnalysis,
     // A failed run shows its message at once, and the user decides.
     retry: false,
-    onSuccess: ({ usage: _usage, ...analysis }) => {
+    onSuccess: (analysis) => {
       queryClient.setQueryData<DeclutteringAnalysis | null>(ANALYSIS_QUERY_KEY, analysis);
     },
   });

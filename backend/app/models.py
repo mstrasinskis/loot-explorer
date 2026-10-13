@@ -163,7 +163,8 @@ class KnowledgeChunk(Base):
 
 class DeclutteringAnalysis(Base):
     """An account's latest decluttering analysis: the groups that the discovery
-    proposed, as the API returns them. One row per account, which each run replaces."""
+    proposed, as the API returns them, and what the run billed. One row per account, which each
+    run replaces."""
 
     __tablename__ = "decluttering_analyses"
 
@@ -177,12 +178,15 @@ class DeclutteringAnalysis(Base):
     # The IDs of the items the run looked at, as strings, when the request chose them; NULL for
     # the whole catalog
     item_ids: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
+    # What the run billed, as app/schemas.py's Usage renders it to JSON; NULL when the provider
+    # reported none, or when the catalog was too small for a call
+    usage: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
 
 
 class DeclutteringSession(Base):
     """A decluttering session: the snapshot of the group it discusses, and its
-    turns, the person's text and the agent's turn, as the API returns them. One row per session.
-    The notes and the trials that the agent writes go to their own tables."""
+    turns, the person's text, the agent's turn and what the turn billed, as the API returns them.
+    One row per session. The notes and the trials that the agent writes go to their own tables."""
 
     __tablename__ = "decluttering_sessions"
 
@@ -243,8 +247,8 @@ class Trial(Base):
 
 class BeforeYouBuySession(Base):
     """A Before you buy session: the thing that the person is thinking of buying, with the
-    thumbnail of its crop, the account's items nearest to it, and the turns, the person's text and
-    the agent's turn, as the API returns them. One row per session."""
+    thumbnail of its crop, the account's items nearest to it, and the turns, the person's text,
+    the agent's turn and what its request billed, as the API returns them. One row per session."""
 
     __tablename__ = "before_you_buy_sessions"
 

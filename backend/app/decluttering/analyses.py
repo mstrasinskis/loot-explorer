@@ -12,7 +12,7 @@ from app.catalog.notes import read_notes
 from app.catalog.service import list_items
 from app.decluttering.rendering import CatalogItem, CatalogNote
 from app.decluttering.schemas import DeclutteringAnalysis, DeclutteringGroup
-from app.schemas import unix_ms
+from app.schemas import Usage, unix_ms
 
 
 def catalog_item(item: models.Item) -> CatalogItem:
@@ -57,12 +57,14 @@ async def save_analysis(
     model: str,
     groups: Sequence[DeclutteringGroup],
     now: datetime,
-    item_ids: Sequence[uuid.UUID] | None = None,
+    item_ids: Sequence[uuid.UUID] | None,
+    usage: Usage | None,
 ) -> None:
     """Make the account's analysis the given one, in place of the last, with the items the run
-    looked at, or None for the whole catalog. The caller commits."""
+    looked at, or None for the whole catalog, and what the run billed. The caller commits."""
     rendered = [group.model_dump(mode="json") for group in groups]
     chosen = None if item_ids is None else [str(item_id) for item_id in item_ids]
+    billed = None if usage is None else usage.model_dump(mode="json")
     stored = await session.get(models.DeclutteringAnalysis, account_id)
     if stored is None:
         session.add(
@@ -72,6 +74,7 @@ async def save_analysis(
                 model=model,
                 groups=rendered,
                 item_ids=chosen,
+                usage=billed,
             )
         )
     else:
@@ -79,6 +82,7 @@ async def save_analysis(
         stored.model = model
         stored.groups = rendered
         stored.item_ids = chosen
+        stored.usage = billed
     await session.flush()
 
 
@@ -90,4 +94,5 @@ def analysis_response(stored: models.DeclutteringAnalysis) -> DeclutteringAnalys
         if stored.item_ids is None
         else [uuid.UUID(item_id) for item_id in stored.item_ids],
         groups=[DeclutteringGroup.model_validate(group) for group in stored.groups],
+        usage=None if stored.usage is None else Usage.model_validate(stored.usage),
     )

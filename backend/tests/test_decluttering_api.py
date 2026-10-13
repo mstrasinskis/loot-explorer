@@ -110,10 +110,10 @@ async def test_a_run_sends_the_catalog_stores_the_groups_and_records_the_usage(
         assert f"   - Packs for a weekend: {name}.\n" in catalog
     assert "# About the person\n\n- I travel by train most weekends.\n" in catalog
     assert "# In a trial\n\nNone.\n" in catalog
-    # The stored analysis is the run's, without the usage.
+    # The stored analysis is the run's, with what the run billed.
     stored = await api.get(PATH, headers=bearer(token))
     assert stored.status_code == 200
-    assert stored.json() == {key: value for key, value in body.items() if key != "usage"}
+    assert stored.json() == body
     assert await usage_rows(db_connection) == [("decluttering", CHAT_MODEL, 2270, None)]
 
 
@@ -194,7 +194,7 @@ async def test_a_run_replaces_the_last_analysis(api: httpx.AsyncClient) -> None:
     assert second["groups"] == []
     assert second["createdAt"] >= first["createdAt"]
     stored = (await api.get(PATH, headers=bearer(token))).json()
-    assert stored == {key: value for key, value in second.items() if key != "usage"}
+    assert stored == second
 
 
 async def test_an_account_without_an_analysis_gets_not_found(api: httpx.AsyncClient) -> None:
@@ -236,7 +236,8 @@ async def test_a_catalog_too_small_for_a_group_gets_an_empty_analysis_without_a_
     assert response.status_code == 200
     assert (response.json()["groups"], response.json()["usage"]) == ([], None)
     assert route.call_count == 0
-    assert (await api.get(PATH, headers=bearer(token))).json()["groups"] == []
+    stored = (await api.get(PATH, headers=bearer(token))).json()
+    assert (stored["groups"], stored["usage"]) == ([], None)
     assert await usage_rows(db_connection) == []
 
 

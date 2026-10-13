@@ -84,6 +84,7 @@ const DeclutteringSession: React.FC<DeclutteringSessionProps> = ({ sessionId }) 
               )}
               <DeclutteringTurnCard
                 turn={message.turn}
+                costCents={message.usage?.costCents ?? null}
                 itemsById={itemsById}
                 onSend={open && index === messages.length - 1 ? sendText : undefined}
                 disabled={send.isPending}

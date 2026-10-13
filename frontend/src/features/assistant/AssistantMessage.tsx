@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { Link, useMatch } from 'react-router-dom';
 import type { Item } from '../../item/itemTypes';
 import { itemLocationState, routes } from '../../routes';
+import { useUserStore } from '../../store';
 import { formatAiCost } from '../../utils/aiUtils';
 import ItemThumbnail from '../inventory/ItemThumbnail';
 import type { AssistantResponse, ToolCall } from './assistantApi';
@@ -31,6 +32,7 @@ export const ToolCallLine: React.FC<{ call: ToolCall }> = ({ call }) => (
 const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) => {
   // The open item, which on the desktop stands in a panel beside the chat
   const openItemId = useMatch(routes.item(':id'))?.params.id;
+  const showAiCosts = useUserStore((state) => state.showAiCosts);
   if (turn.role === 'user') {
     return (
       <div
@@ -94,45 +96,53 @@ const AssistantMessage: React.FC<AssistantMessageProps> = ({ turn, itemsById }) 
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
-        {creditsWeather && (
-          <p data-test-id="assistant-weather-credit">
-            Weather:{' '}
-            <a
-              href="https://open-meteo.com/"
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-4 hover:text-foreground"
-            >
-              Open-Meteo
-            </a>
-          </p>
-        )}
-        {/* Open, the list of the calls takes a line of its own under the credit. */}
-        {turn.toolCalls.length > 0 ? (
-          <details data-test-id="assistant-tool-calls" className="group ml-auto open:basis-full">
-            <summary className="flex cursor-pointer list-none items-center justify-end gap-1 hover:text-foreground [&::-webkit-details-marker]:hidden">
-              <span>
-                {turn.toolCalls.length === 1
-                  ? '1 tool call'
-                  : `${turn.toolCalls.length} tool calls`}
-                {' · '}
-                <span data-test-id="assistant-price">{price}</span>
-              </span>
-              <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
-            </summary>
-            <ul className="mt-2 flex flex-col gap-1">
-              {turn.toolCalls.map((call) => (
-                <ToolCallLine key={call.id} call={call} />
-              ))}
-            </ul>
-          </details>
-        ) : (
-          <p data-test-id="assistant-price" className="ml-auto">
-            {price}
-          </p>
-        )}
-      </div>
+      {(creditsWeather || turn.toolCalls.length > 0 || showAiCosts) && (
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
+          {creditsWeather && (
+            <p data-test-id="assistant-weather-credit">
+              Weather:{' '}
+              <a
+                href="https://open-meteo.com/"
+                target="_blank"
+                rel="noreferrer"
+                className="underline underline-offset-4 hover:text-foreground"
+              >
+                Open-Meteo
+              </a>
+            </p>
+          )}
+          {/* Open, the list of the calls takes a line of its own under the credit. */}
+          {turn.toolCalls.length > 0 ? (
+            <details data-test-id="assistant-tool-calls" className="group ml-auto open:basis-full">
+              <summary className="flex cursor-pointer list-none items-center justify-end gap-1 hover:text-foreground [&::-webkit-details-marker]:hidden">
+                <span>
+                  {turn.toolCalls.length === 1
+                    ? '1 tool call'
+                    : `${turn.toolCalls.length} tool calls`}
+                  {showAiCosts && (
+                    <>
+                      {' · '}
+                      <span data-test-id="assistant-price">{price}</span>
+                    </>
+                  )}
+                </span>
+                <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
+              </summary>
+              <ul className="mt-2 flex flex-col gap-1">
+                {turn.toolCalls.map((call) => (
+                  <ToolCallLine key={call.id} call={call} />
+                ))}
+              </ul>
+            </details>
+          ) : (
+            showAiCosts && (
+              <p data-test-id="assistant-price" className="ml-auto">
+                {price}
+              </p>
+            )
+          )}
+        </div>
+      )}
     </div>
   );
 };

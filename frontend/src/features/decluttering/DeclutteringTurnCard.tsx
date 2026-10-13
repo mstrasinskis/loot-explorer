@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { SegmentedControl } from '../../components/fields/SegmentedControl';
 import { Button } from '../../components/ui/button';
 import type { Item } from '../../item/itemTypes';
+import { useUserStore } from '../../store';
+import { formatAiCost } from '../../utils/aiUtils';
 import ItemThumbnail from '../inventory/ItemThumbnail';
 import { formatDay } from './dates';
 import type { Candidate, DeclutteringTurn } from './sessionsApi';
@@ -20,6 +22,8 @@ const UNKNOWN_ITEM = 'A thing no longer in the catalog';
 
 type DeclutteringTurnCardProps = {
   turn: DeclutteringTurn;
+  /** What the turn cost, in cents, or null when the session stored none for it. */
+  costCents: number | null;
   /** The catalog, for the names and thumbnails of the candidates and the substitutes. */
   itemsById: Map<string, Item>;
   /**
@@ -121,15 +125,18 @@ const CandidateCard: React.FC<CandidateCardProps> = ({
 };
 
 /**
- * One turn of the agent: its reply, the candidates in its order as cards, its question, and what
- * its tools wrote, the notes it saved and the trials it started.
+ * One turn of the agent: its reply, the candidates in its order as cards, its question, what its
+ * tools wrote, the notes it saved and the trials it started, and what it cost, unless the person
+ * hides the costs.
  */
 const DeclutteringTurnCard: React.FC<DeclutteringTurnCardProps> = ({
   turn,
+  costCents,
   itemsById,
   onSend,
   disabled = false,
 }) => {
+  const showAiCosts = useUserStore((state) => state.showAiCosts);
   const nameOf = (itemId: string) => itemsById.get(itemId)?.name ?? UNKNOWN_ITEM;
   return (
     <div data-test-id="decluttering-session-turn" className="flex flex-col gap-4">
@@ -165,6 +172,14 @@ const DeclutteringTurnCard: React.FC<DeclutteringTurnCardProps> = ({
             </li>
           ))}
         </ul>
+      )}
+      {showAiCosts && costCents !== null && (
+        <p
+          data-test-id="decluttering-session-turn-cost"
+          className="text-right text-sm text-muted-foreground"
+        >
+          {formatAiCost(costCents)}
+        </p>
       )}
     </div>
   );

@@ -16,6 +16,7 @@ import { buildPendingItems, toUnsavedItem } from './preview/capturePreviewUtils'
 import type { CaptureLocationState, PendingItem, SimilarExistingItem } from './preview/types';
 import { Button } from '../../components/ui/button';
 import { routes } from '../../routes';
+import { useUserStore } from '../../store';
 import { things } from '../../utils/formatUtils';
 
 const DUPLICATE_CHECK_FAILED_MESSAGE =
@@ -48,6 +49,7 @@ const CapturePreview: React.FC = () => {
   );
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
   const [totalCostCents, setTotalCostCents] = useState<number | null>(null);
+  const showAiCosts = useUserStore((state) => state.showAiCosts);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [isScrollTopVisible, setIsScrollTopVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -265,7 +267,7 @@ const CapturePreview: React.FC = () => {
             photoPreview={photoPreview}
             pendingItems={pendingItems}
             similarItemIds={new Set(flaggedItems.map(({ item }) => item.id))}
-            totalCostCents={totalCostCents}
+            totalCostCents={showAiCosts ? totalCostCents : null}
             onScrollToItem={(id) => {
               document
                 .getElementById(`capture-card-${id}`)

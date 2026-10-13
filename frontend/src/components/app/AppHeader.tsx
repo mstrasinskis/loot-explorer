@@ -10,6 +10,7 @@ import {
   SlidersVertical,
 } from 'lucide-react';
 import { useBeforeYouBuyCamera } from '../../features/beforeYouBuy/useBeforeYouBuyCamera';
+import { useHideOnScroll } from '../../hooks/useHideOnScroll';
 import { cn } from '../../lib/utils';
 import { routes } from '../../routes';
 import { type Theme, useUserStore } from '../../store';
@@ -25,13 +26,17 @@ import {
 import BackLinkButton from './BackLinkButton';
 import Logo from './Logo';
 
+// The header's height, `h-16`, which the page scrolls past before the header hides.
+const HEADER_HEIGHT = 64;
+
 type AppHeaderProps = {
   /** The page's name, after the logo on the desktop. The home page has none. */
   title?: string;
   /**
-   * Where an inner page goes back to, and the back button's test ID: on the phone, the back
-   * button and the title take the logo's place. A page with a title and no way back is a flow
-   * with a Cancel of its own, the capture review: on the phone, its title takes the menu's place.
+   * Where an inner page goes back to, and the back button's test ID: the back button stands at
+   * the header's left, before the logo on the desktop, and on the phone the title takes the
+   * logo's place beside it. A page with a title and no way back is a flow with a Cancel of its
+   * own, the capture review: on the phone, its title takes the menu's place.
    */
   back?: { to: string; testId: string };
   /**
@@ -125,21 +130,29 @@ const ThemeRow: React.FC = () => {
   );
 };
 
-/** The header of every page but the start screen: the logo or the way back, and the menu. */
+/**
+ * The header of every page but the start screen: the logo or the way back, and the menu. It sticks
+ * to the top of the window, slides away while the person scrolls the page down, and comes back as
+ * soon as they scroll up, or when the keyboard's focus reaches it. With reduced motion it fades.
+ */
 const AppHeader: React.FC<AppHeaderProps> = ({ title, back, phoneTitle }) => {
   const isFlow = title !== undefined && back === undefined;
   // Outside the menu, whose items go when it closes, so that its alert outlives the menu.
   const beforeYouBuyCamera = useBeforeYouBuyCamera();
+  const hidden = useHideOnScroll(HEADER_HEIGHT);
 
   return (
     <header
       data-test-id="app-header"
-      className="flex h-16 shrink-0 items-center justify-between gap-4 px-6 lg:px-8"
+      className={cn(
+        'sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between gap-4 bg-background px-6 transition-opacity duration-200 has-focus-visible:translate-y-0 has-focus-visible:opacity-100 motion-safe:transition lg:px-8',
+        hidden && '-translate-y-full opacity-0',
+      )}
     >
       <div className="flex min-w-0 items-center gap-2">
         {back && (
           <>
-            <BackLinkButton to={back.to} testId={back.testId} className="-ml-3 lg:hidden" />
+            <BackLinkButton to={back.to} testId={back.testId} className="-ml-3" />
             {phoneTitle ? (
               <div className="min-w-0 lg:hidden">
                 <p className="truncate font-heading text-xl font-medium">{phoneTitle.title}</p>

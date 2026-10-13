@@ -7,6 +7,8 @@ import { useIsDesktop } from '../../hooks/useIsDesktop';
 import type { Item } from '../../item/itemTypes';
 import { cn } from '../../lib/utils';
 import { routes } from '../../routes';
+import { useUserStore } from '../../store';
+import { formatAiCost } from '../../utils/aiUtils';
 import { things } from '../../utils/formatUtils';
 import { type DeclutteringGroup, useAnalysis, useRunAnalysis } from './declutteringApi';
 import DeclutteringGroupDetail from './DeclutteringGroupDetail';
@@ -116,6 +118,7 @@ const Decluttering: React.FC = () => {
   const sessionId = useMatch(routes.declutteringSession(':id'))?.params.id;
   const analysis = useAnalysis();
   const run = useRunAnalysis();
+  const showAiCosts = useUserStore((state) => state.showAiCosts);
   const sessions = useSessions();
   const session = useSession(sessionId);
   const start = useStartSession();
@@ -245,6 +248,14 @@ const Decluttering: React.FC = () => {
                 {analysis.data.itemIds
                   ? `of the ${things(analysis.data.itemIds.length)} you chose in the chat`
                   : 'of the whole catalog'}
+                {showAiCosts && analysis.data.usage !== null && (
+                  <>
+                    {' · '}
+                    <span data-test-id="decluttering-analysis-cost">
+                      {formatAiCost(analysis.data.usage.costCents)}
+                    </span>
+                  </>
+                )}
               </p>
             )}
             <Button

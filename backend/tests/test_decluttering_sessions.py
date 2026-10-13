@@ -1,8 +1,8 @@
 """The decluttering sessions on the test database, with a scripted model: the opening turn with the
 snapshot of the group and the usage records, the list and the session, the turns' tools that
-write notes and start trials, the tool results the model sees, the replay of the turns, the
-bodies and the sessions the routes reject, the failed turns, the log line, the trace, and the
-account scope."""
+write notes and start trials, the tool results the model sees, the replay of the turns, an
+exchange stored without its usage, the bodies and the sessions the routes reject, the failed
+turns, the log line, the trace, and the account scope."""
 
 import itertools
 import json
@@ -19,7 +19,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.assistant.schemas import MAX_MESSAGE_LENGTH
@@ -243,6 +243,7 @@ async def test_a_start_runs_the_opening_turn_on_the_group_and_keeps_the_session(
                     "savedNotes": [],
                     "trials": [],
                 },
+                "usage": BILLED,
             }
         ],
         "usage": BILLED,
@@ -576,7 +577,31 @@ async def test_a_later_turn_replays_the_last_turns_and_reads_the_catalog_again(
         OPENING,
         "I take one bag.",
     ]
+    # Each exchange keeps what its turn billed.
+    assert [message["usage"] for message in response.json()["messages"]] == [BILLED, BILLED]
     assert response.json()["updatedAt"] >= response.json()["createdAt"]
+
+
+async def test_an_exchange_stored_without_its_usage_reads_with_none(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    use_model: Callable[[BaseChatModel], None],
+) -> None:
+    token = await create_account(api)
+    await fill_catalog(api, token)
+    await analyze(api, token, group(1, 2))
+    use_model(scripted(turn()))
+    response = await start_session(api, token)
+    assert response.status_code == 201, response.text
+    session_id = response.json()["id"]
+    [message] = (await db_connection.execute(select(DeclutteringSession.messages))).scalar_one()
+    del message["usage"]
+    await db_connection.execute(update(DeclutteringSession).values(messages=[message]))
+
+    response = await api.get(f"{PATH}/{session_id}", headers=bearer(token))
+
+    assert response.status_code == 200
+    assert response.json()["messages"][0]["usage"] is None
 
 
 async def test_the_history_holds_the_last_ten_turns(
