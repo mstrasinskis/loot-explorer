@@ -240,8 +240,8 @@ def ground(reply: AssistantReply, trace: Trace) -> Answer:
     that the knowledge-base search returned. A handle whose letter does not fit its digits,
     and an ID that does not parse, are dropped too. An offer of decluttering stands only when
     the kept items are enough for a run of it."""
-    item_ids, dropped_items = _known_items(reply.item_ids, trace.numbers)
-    chunk_ids, dropped_chunks = _known_chunks(reply.chunk_ids, trace.chunks)
+    item_ids, dropped_items = known_items(reply.item_ids, trace.numbers)
+    chunk_ids, dropped_chunks = known_chunks(reply.chunk_ids, trace.chunks)
     return Answer(
         reply=reply.reply,
         question=reply.question,
@@ -253,7 +253,7 @@ def ground(reply: AssistantReply, trace: Trace) -> Answer:
     )
 
 
-def _known_items(
+def known_items(
     cited: list[str], numbers: Mapping[int, uuid.UUID]
 ) -> tuple[list[uuid.UUID], list[str]]:
     """The items whose handles `cited` holds, once each and in order, and the rest: a text
@@ -271,7 +271,7 @@ def _known_items(
     return kept, dropped
 
 
-def _known_chunks(
+def known_chunks(
     cited: list[str], known: Mapping[uuid.UUID, object]
 ) -> tuple[list[uuid.UUID], list[str]]:
     """The IDs in `cited` that `known` holds, once each and in order, and the rest."""
