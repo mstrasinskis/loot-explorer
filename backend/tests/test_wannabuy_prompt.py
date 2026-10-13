@@ -15,7 +15,7 @@ from app.wannabuy.prompt import (
     build_session_prompt,
     cost_per_use,
 )
-from app.wannabuy.schemas import WannabuyThing
+from app.wannabuy.thing import WannabuyThing
 
 NOW = datetime(2026, 10, 13, 12, tzinfo=UTC)
 THING = WannabuyThing(

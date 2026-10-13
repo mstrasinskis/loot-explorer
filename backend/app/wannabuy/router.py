@@ -40,7 +40,6 @@ from app.wannabuy.schemas import (
     WannabuySession,
     WannabuySessionResult,
     WannabuySessionStart,
-    WannabuyThing,
     WannabuyTurn,
     WannabuyTurnResult,
     decode_photo,
@@ -54,6 +53,7 @@ from app.wannabuy.sessions import (
     run_session_turn,
     session_response,
 )
+from app.wannabuy.thing import WannabuyThing
 
 router = APIRouter()
 

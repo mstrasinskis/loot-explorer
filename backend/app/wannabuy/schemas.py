@@ -1,5 +1,5 @@
-"""The API models of Wannabuy: the thing the person is thinking of buying, the session in which
-the agent talks it over with them, with its turns, and the bodies of its routes."""
+"""The API models of Wannabuy's sessions: the session in which the agent talks a thing over with
+the person, with its turns, and the bodies of its routes. The thing is in thing.py."""
 
 import base64
 import binascii
@@ -11,34 +11,14 @@ from pydantic import AfterValidator, Field, StringConstraints
 from pydantic_core import PydanticCustomError
 
 from app.assistant.schemas import MAX_MESSAGE_LENGTH, Source
-from app.catalog.fields import (
-    MAX_COLORS,
-    MAX_NAME_LENGTH,
-    MAX_NOTES_PER_ITEM,
-    Category,
-    Color,
-    NoteText,
-    Storable,
-)
 from app.decluttering.schemas import MessageText
 from app.schemas import ApiModel, StrictApiModel, Usage
+from app.wannabuy.thing import WannabuyThing, WannabuyThingInput
 
 Outcome = Literal["skip", "buy"]
 # The photo's crop as the frontend sends it, already small: the server makes the thumbnail.
 MAX_PHOTO_LENGTH = 2_000_000
 _DATA_URL = re.compile(r"data:image/[a-z]+;base64,(?P<data>[A-Za-z0-9+/]*={0,2})")
-
-
-def _check_name(value: str) -> str:
-    if not value.strip():
-        raise PydanticCustomError("blank", "A name must not be blank")
-    return value
-
-
-def _check_unique_colors(value: list[Color]) -> list[Color]:
-    if len(set(value)) < len(value):
-        raise PydanticCustomError("duplicate_color", "Each color may appear only once")
-    return value
 
 
 def decode_photo(value: str) -> bytes:
@@ -62,50 +42,9 @@ def _check_photo(value: str) -> str:
     return value
 
 
-ThingName = Annotated[
-    str, StringConstraints(max_length=MAX_NAME_LENGTH), Storable, AfterValidator(_check_name)
-]
 PhotoDataUrl = Annotated[
     str, StringConstraints(max_length=MAX_PHOTO_LENGTH), AfterValidator(_check_photo)
 ]
-
-
-class WannabuyThing(ApiModel):
-    """The thing that the person is thinking of buying, as the recognition or the chat described
-    it, with the fields of an item."""
-
-    name: str
-    notes: list[str] = Field(
-        description="One sentence each: what it is, its details and its purposes"
-    )
-    category: Category
-    colors: list[Color] = Field(description="The dominant color first, or none when unknown")
-    purchase_price: float | None = Field(
-        description="US dollars, from its tag or the screen, or estimated, or null when unknown"
-    )
-
-
-class WannabuyThingInput(StrictApiModel):
-    """The thing as a client sends it: as the recognition found it, or as the chat's answer
-    described it."""
-
-    name: ThingName
-    notes: list[NoteText] = Field(
-        default_factory=list, max_length=MAX_NOTES_PER_ITEM, description="One sentence each"
-    )
-    category: Category
-    colors: Annotated[
-        list[Color],
-        Field(
-            default_factory=list,
-            max_length=MAX_COLORS,
-            description="The dominant color first, each once, or none when unknown",
-        ),
-        AfterValidator(_check_unique_colors),
-    ]
-    purchase_price: float | None = Field(
-        default=None, ge=0, description="US dollars, or null when unknown"
-    )
 
 
 class WannabuyTurn(ApiModel):

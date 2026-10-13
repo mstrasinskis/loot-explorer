@@ -259,7 +259,7 @@ class WannabuySession(Base):
     status: Mapped[str]
     # `skip` or `buy` once the session is closed
     outcome: Mapped[str | None]
-    # The thing as app/wannabuy/schemas.py's WannabuyThing renders it to JSON
+    # The thing as app/wannabuy/thing.py's WannabuyThing renders it to JSON
     thing: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # The JPEG thumbnail of the thing's crop, or none for a thing from the chat
     thumbnail: Mapped[bytes | None]

@@ -26,13 +26,8 @@ from app.search.template import render
 from app.usage.service import with_usage
 from app.wannabuy.agent import TurnResult, run_turn, turn_message
 from app.wannabuy.prompt import OwnedItem, build_session_prompt
-from app.wannabuy.schemas import (
-    Outcome,
-    WannabuyMessage,
-    WannabuySession,
-    WannabuyThing,
-    WannabuyTurn,
-)
+from app.wannabuy.schemas import Outcome, WannabuyMessage, WannabuySession, WannabuyTurn
+from app.wannabuy.thing import WannabuyThing
 
 # A turn's history holds this many of the session's last turns, as a decluttering session's does.
 MAX_REPLAYED_TURNS = 10

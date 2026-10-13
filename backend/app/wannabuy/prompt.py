@@ -9,7 +9,7 @@ from datetime import datetime
 from app.catalog.handles import handle
 from app.decluttering.rendering import CatalogNote, frequency_phrase, render_person
 from app.schemas import unix_ms
-from app.wannabuy.schemas import WannabuyThing
+from app.wannabuy.thing import WannabuyThing
 
 WANNABUY_REASONING_EFFORT = "low"
 UNKNOWN_PURCHASE_DATE = -1
