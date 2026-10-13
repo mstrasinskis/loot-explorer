@@ -26,39 +26,41 @@ flowchart LR
 
 | Part | What it is | What it holds |
 |------|-----------|---------------|
-| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the active decluttering trials above it, an item in a sheet over the chat on the phone and in a panel beside it on the desktop, the capture review, the decluttering groups and sessions and the settings, and no list of the whole catalog. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog only in an in-memory query cache, the conversation, with the location once shared, only in the chat page's state. |
-| **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the assistant's agent and the decluttering agent, makes every model call and every weather lookup, and records what each model call billed. It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no session, no conversation, no copy of the catalog. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model, the decluttering model and the embeddings client. |
-| **Database** | Postgres with pgvector: the accounts, the items with their thumbnails and their notes, the item embeddings, the knowledge chunks, the usage records, and the decluttering analysis, sessions and trials. Postgres 18 in Docker on the author's machine, Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). Every table has row-level security with no policy: the backend owns the tables and bypasses it, and Supabase's own API roles see no row ([ADR-0013](adr/0013-render-and-supabase.md)). | The source of truth |
+| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the active decluttering trials above it, an item in a sheet over the chat on the phone and in a panel beside it on the desktop, the capture review, the decluttering groups and sessions, the Wannabuy pick and sessions and the settings, and no list of the whole catalog. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog only in an in-memory query cache, the conversation, with the location once shared, only in the chat page's state. |
+| **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the three agents, the assistant's, the decluttering sessions' and Wannabuy's, makes every model call and every weather lookup, and records what each model call billed. It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no session, no conversation, no copy of the catalog. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model, the decluttering model, the Wannabuy model and the embeddings client. |
+| **Database** | Postgres with pgvector: the accounts, the items with their thumbnails and their notes, the item embeddings, the knowledge chunks, the usage records, the decluttering analysis, sessions and trials, and the Wannabuy sessions. Postgres 18 in Docker on the author's machine, Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). Every table has row-level security with no policy: the backend owns the tables and bypasses it, and Supabase's own API roles see no row ([ADR-0013](adr/0013-render-and-supabase.md)). | The source of truth |
 | **Photo store** | `PhotoStore`, one interface with two stores, chosen by `PHOTO_STORE`: files in `PHOTO_DIR` on the author's machine, a private Supabase Storage bucket in the cloud ([ADR-0013](adr/0013-render-and-supabase.md)). | One photo per item, the crop that the review confirmed, or a photo that replaced it. The originals are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
-| **AI providers** | OpenRouter, the only provider, with one model per purpose. Its key lives only in the backend's environment, and the browser never contacts it ([ADR-0002](adr/0002-recognition-on-backend.md)). LangSmith receives the traces of the assistant's runs and the decluttering sessions' turns only when `LANGSMITH_API_KEY` is set, which the cloud never does: a trace holds the conversation, each model and tool call and the reply, never a key, a token or an account ID ([ADR-0015](adr/0015-langsmith-tracing.md)). | Nothing of ours. Every call has a deadline, nothing retries, and every billed call writes a usage record. |
+| **AI providers** | OpenRouter, the only provider, with one model per purpose. Its key lives only in the backend's environment, and the browser never contacts it ([ADR-0002](adr/0002-recognition-on-backend.md)). LangSmith receives the traces of the assistant's runs and the turns of the decluttering and Wannabuy sessions only when `LANGSMITH_API_KEY` is set, which the cloud never does: a trace holds the conversation, each model and tool call and the reply, never a key, a token or an account ID ([ADR-0015](adr/0015-langsmith-tracing.md)). | Nothing of ours. Every call has a deadline, nothing retries, and every billed call writes a usage record. |
 | **Weather** | Open-Meteo, the provider of What to wear: free for non-commercial use, without a key, called only by the backend, with the person's location rounded to two decimals or a place name, and credited in the chat beside every answer that used it ([ADR-0018](adr/0018-open-meteo-weather.md)). | Nothing of ours. It receives the rounded location or the place name with the server's IP address, and keeps them for 90 days by its privacy policy. |
 
 ### Models
 
 | Purpose | Model | Chosen by | Client |
 |---------|-------|-----------|--------|
-| Recognition | `google/gemini-3.5-flash-lite` | the recognition eval of Stage 2 ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)) | a direct `httpx` call with a strict JSON schema |
-| Chat | `openai/gpt-5.6-luna`, provisional | the assistant checks of Stage 5, against two Gemini models, at a tenth of their cost ([D6](backlog.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an OpenRouter SDK client of our own that retries nothing, built once at startup. The assistant's agent runs on it, and the decluttering sessions' agent on a second one, at the decluttering reasoning effort. The decluttering discovery calls the same model directly, as recognition does, with a strict JSON schema. |
+| Recognition | `google/gemini-3.5-flash-lite` | the recognition eval of Stage 2 ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)) | a direct `httpx` call with a strict JSON schema, with one of two prompts: the capture's, or Wannabuy's, for the things in a photo that one could buy |
+| Chat | `openai/gpt-5.6-luna`, provisional | the assistant checks of Stage 5, against two Gemini models, at a tenth of their cost ([D6](backlog.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an OpenRouter SDK client of our own that retries nothing, built once at startup. The assistant's agent runs on it, the decluttering sessions' agent on a second one, at the decluttering reasoning effort, and the Wannabuy sessions' agent on a third, at the Wannabuy reasoning effort. The decluttering discovery calls the same model directly, as recognition does, with a strict JSON schema. |
 | Embeddings | `voyageai/voyage-4-lite`, 1,024 dimensions, provisional | without an evaluation ([D4](backlog.md#provisional-embedding-model-d4)) | `OpenRouterEmbeddings`, our own LangChain `Embeddings` class over `httpx`, because the stock one drops the cost that OpenRouter reports ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)) |
 
 - Each purpose has one model, set in the backend's settings. No request and no screen chooses one ([ADR-0003](adr/0003-single-recognition-model.md)), and nothing lists the models the app accepts: a switch is a new ID in the settings, with an ADR.
-- The three clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for recognition by default, 15 for an embedding request, 30 for a model call of the assistant, whose whole run has 90, 60 for a model call of a decluttering session, whose whole turn has 120, and 120 for the decluttering discovery, which reads the whole catalog, or the part of it that the person chose in the chat. The Open-Meteo client of What to wear shares the HTTP client, without the key, with 10 seconds per call and no retry either. Every billed call, failed ones included, writes a usage record that Settings sums up.
+- The three clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for recognition by default, 15 for an embedding request, 30 for a model call of the assistant, whose whole run has 90, 60 for a model call of a decluttering or Wannabuy session, whose whole turn has 120, and 120 for the decluttering discovery, which reads the whole catalog, or the part of it that the person chose in the chat. The Open-Meteo client of What to wear shares the HTTP client, without the key, with 10 seconds per call and no retry either. Every billed call, failed ones included, writes a usage record that Settings sums up.
 
 ```mermaid
 flowchart LR
     subgraph ops["What calls a model"]
-        rec["POST /api/recognize"]
+        rec["POST /api/recognize,<br/>POST /api/wannabuy/recognize"]
         dup["POST /api/items/duplicates"]
         save["PUT /api/items/{id}, a note from a decluttering session<br/>a background task after the save"]
-        tools["The assistant's tools<br/>search_catalog, search_knowledge_base"]
+        tools["The tools of the assistant and Wannabuy<br/>search_catalog, search_knowledge_base"]
+        thing["POST /api/wannabuy/sessions<br/>the thing's embedding"]
         chat["The assistant's agent<br/>up to 6 model calls per request"]
         discovery["POST /api/decluttering/analysis<br/>one call per run"]
         session["The decluttering session's agent<br/>up to 4 model calls per turn"]
+        wannabuy["The Wannabuy session's agent<br/>up to 5 model calls per turn"]
         cmd["Commands: seed, backfill,<br/>knowledge ingest"]
     end
     rec -- "a direct httpx call,<br/>strict JSON schema" --> m1["google/gemini-3.5-flash-lite<br/>recognition"]
-    dup & save & tools & cmd -- "OpenRouterEmbeddings,<br/>our own client" --> m2["voyageai/voyage-4-lite<br/>embeddings, 1,024 dimensions"]
-    chat & session -- "ChatOpenRouter<br/>on our own SDK client" --> m3["openai/gpt-5.6-luna<br/>chat"]
+    dup & save & tools & thing & cmd -- "OpenRouterEmbeddings,<br/>our own client" --> m2["voyageai/voyage-4-lite<br/>embeddings, 1,024 dimensions"]
+    chat & session & wannabuy -- "ChatOpenRouter<br/>on our own SDK client" --> m3["openai/gpt-5.6-luna<br/>chat"]
     discovery -- "a direct httpx call,<br/>strict JSON schema" --> m3
     m1 & m2 & m3 --> openrouter(["OpenRouter<br/>one key, on the backend only"])
     openrouter --> usage[("usage_records<br/>one row per billed call:<br/>kind, model, tokens, cost")]
@@ -76,7 +78,7 @@ flowchart TB
     end
     subgraph server["Backend process"]
         env["Environment, backend/.env locally<br/>OpenRouter key, database password, Supabase secret key,<br/>sign-up password, LangSmith key"]
-        appstate["app.state<br/>engine, HTTP client, photo store,<br/>chat model, decluttering model, embeddings client"]
+        appstate["app.state<br/>engine, HTTP client, photo store, chat model,<br/>decluttering model, Wannabuy model, embeddings client"]
     end
     subgraph db["Postgres + pgvector: Docker locally, Supabase in the cloud"]
         accounts["accounts<br/>the SHA-256 of each token"]
@@ -87,6 +89,7 @@ flowchart TB
         analyses["decluttering_analyses<br/>the latest decluttering groups, per account"]
         sessions["decluttering_sessions<br/>the decluttering chats, one group each"]
         trials["trials<br/>the items the person lives without, for a while"]
+        wannabuy["wannabuy_sessions<br/>the Wannabuy chats, one thing each"]
     end
     subgraph photos["Photo store: PHOTO_DIR locally, a Supabase bucket in the cloud"]
         crop["one file or object per item, under the account's ID:<br/>the confirmed crop, originals are not kept"]
@@ -111,7 +114,7 @@ flowchart TB
     chunks ~~~ crop
 ```
 
-Eight tables hold the app's data. A ninth, `alembic_version`, is Alembic's own, and holds the migration that the database is at. All nine have row-level security with no policy.
+Nine tables hold the app's data. A tenth, `alembic_version`, is Alembic's own, and holds the migration that the database is at. All ten have row-level security with no policy.
 
 | Table | What it holds | Written by | Read by |
 |-------|---------------|------------|---------|
@@ -120,12 +123,13 @@ Eight tables hold the app's data. A ninth, `alembic_version`, is Alembic's own, 
 | `notes` | One row per note: one statement in free text of up to 500 characters, with its source, `recognition`, `user` or `decluttering`, its position in its list and when it was first saved. A note with an item is about that item: what it is, what it is made of, its features, its purposes, what the person said about it. A note without an item is about the person. A note with a related item is a link to that item, and its text says which. Both foreign keys to `items` include the account, so a note never points into another account ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)). | `PUT /api/items/{id}`, which replaces the item's notes with the request's list: a note whose text and related item the request repeats keeps its row, with its source and its time, and the others are deleted or written anew. `PUT /api/profile`, which replaces the notes about the person the same way. The seed, through the same function. An item's deletion takes its notes and the links to it. | The item API, the profile API, the embedding text, and the assistant's `search_catalog` |
 | `item_embeddings` | At most one row per item: the 1,024-dimension vector, and what it was made from: the model, the template version and the SHA-256 of the embedded text. Its foreign key includes the account, so an entry never points into another account. | The save's background task, the backfill and the seed, each after comparing the text hashes under a row lock. A save deletes the entry when it is stale, and an item's deletion takes its entry with it. | `search_catalog`, which ranks by cosine distance, and the duplicate check, which compares by cosine similarity |
 | `knowledge_chunks` | The knowledge base, shared by every account: one row per chunk of the library, with its text, its vector, its `tsvector` for the full-text side, and where it comes from: the document's path, its title, its section path and the chunker's version. The layout is the one that langchain-postgres's `PGVectorStore` reads and writes. | Only `python -m app.knowledge.ingest`, run by hand locally and by each cloud deploy. It adds the chunks that the table lacks, and deletes the ones that no document produces any more. | The assistant's `search_knowledge_base`, through the store's hybrid search |
-| `usage_records` | One row per request that the provider billed, failed ones included: its kind, `recognition`, `embedding`, `chat` or `decluttering`, the model, the tokens, the cost in cents, and the error code of a failed request | Recognition, the duplicate check, the embedding after a save, the assistant, one row per model call and per embedding of its tools, the decluttering discovery and each model call of a session's turn, and the backfill and the seed. The ingest writes none, because the library belongs to no account. Only an account's deletion deletes them. | `GET /api/usage`, whose totals Settings shows |
+| `usage_records` | One row per request that the provider billed, failed ones included: its kind, `recognition`, `embedding`, `chat`, `decluttering` or `wannabuy`, the model, the tokens, the cost in cents, and the error code of a failed request | Recognition, Wannabuy's included, the duplicate check, the embedding after a save, the assistant, one row per model call and per embedding of its tools, the decluttering discovery and each model call of a session's turn, a Wannabuy session's embedding of the thing and each model call of its turns, and the backfill and the seed. The ingest writes none, because the library belongs to no account. Only an account's deletion deletes them. | `GET /api/usage`, whose totals Settings shows |
 | `decluttering_analyses` | One row per account: the groups that the decluttering discovery proposed last, as the API returns them, with the time of the run, the model, and the IDs of the items the run looked at when the chat chose them, null for the whole catalog | `POST /api/decluttering/analysis`, which replaces the row. Only an account's deletion deletes it. | `GET /api/decluttering/analysis`, which the decluttering page shows |
 | `decluttering_sessions` | One row per session: the group as the analysis proposed it when the session started, its status, `open` or `closed`, and its messages, each the person's text and the agent's turn, as the API returns them | `POST /api/decluttering/sessions`, which creates it with its opening turn, `…/messages`, which appends an exchange, and `…/close`. Only an account's deletion deletes it. | `GET /api/decluttering/sessions` and `…/{id}`, which the decluttering page and the session page show, and the next turn, which replays the last ten exchanges |
 | `trials` | One row per trial: the item the person lives without, when it started, its last day, the substitutes in the person's words, and, once it has ended, the outcome, `keep` or `part`, and the end time. An item has at most one active trial, which a partial unique index enforces. | The `start_trial` tool of a decluttering session, which the trial names in `session_id`. `POST /api/decluttering/trials/{id}/extend` moves the last day, `…/end` ends it, and `…/needed` writes a note on the item instead. An item's deletion takes its trials, and a session's deletion leaves its trials without a session. | `GET /api/decluttering/trials`, the active ones, which the home page shows, and the discovery, which treats their items as absent |
+| `wannabuy_sessions` | One row per session: the thing as the recognition or the chat described it, the 256 px JPEG thumbnail of its crop when it came from a photo, the IDs of the account's items nearest to it, its status, `open` or `closed`, its outcome once closed, `skip` or `buy`, and its messages, each the person's text and the agent's turn, as the API returns them | `POST /api/wannabuy/sessions`, which creates it with its opening turn, `…/messages`, which appends an exchange, and `…/close`, which keeps the first outcome. Only an account's deletion deletes it. | `GET /api/wannabuy/sessions/{id}`, which the session page shows, and the next turn, which replays the last ten exchanges and reads the nearest items as the catalog holds them then |
 
-`items`, `notes`, `item_embeddings`, `usage_records`, `decluttering_analyses`, `decluttering_sessions` and `trials` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all seven, and the backend then deletes its photos ([Account deletion](#account-deletion)).
+`items`, `notes`, `item_embeddings`, `usage_records`, `decluttering_analyses`, `decluttering_sessions`, `trials` and `wannabuy_sessions` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all eight, and the backend then deletes its photos ([Account deletion](#account-deletion)).
 
 ```mermaid
 erDiagram
@@ -135,6 +139,7 @@ erDiagram
     accounts ||--o| decluttering_analyses : "has the latest analysis of"
     accounts ||--o{ decluttering_sessions : owns
     accounts ||--o{ trials : owns
+    accounts ||--o{ wannabuy_sessions : owns
     decluttering_sessions ||--o{ trials : starts
     items ||--o{ trials : "is lived without in"
     items ||--o{ notes : "is described by"
@@ -200,7 +205,7 @@ erDiagram
         bigint id PK
         uuid account_id FK "cascade"
         timestamptz created_at
-        text kind "recognition, embedding, chat or decluttering"
+        text kind "recognition, embedding, chat, decluttering or wannabuy"
         text model
         int prompt_tokens
         int completion_tokens
@@ -235,6 +240,18 @@ erDiagram
         text outcome "keep or part, once ended"
         timestamptz ended_at "set when ended"
     }
+    wannabuy_sessions {
+        uuid id PK
+        uuid account_id "FK to accounts, cascade"
+        timestamptz created_at
+        timestamptz updated_at
+        text status "open or closed"
+        text outcome "skip or buy, once closed"
+        jsonb thing "the thing, as the recognition or the chat described it"
+        bytea thumbnail "256 px JPEG of the crop, or NULL"
+        jsonb similar_ids "the IDs of the items nearest to the thing"
+        jsonb messages "the exchanges, as the API returns them"
+    }
 ```
 
 ### Code
@@ -256,6 +273,7 @@ flowchart TB
         knowledge["knowledge/<br/>chunking, PGVectorStore,<br/>ingest, search"]
         assistant["assistant/<br/>tools, prompt, agent,<br/>grounding check"]
         decluttering["decluttering/<br/>discovery, the session agent<br/>and its two write tools, trials"]
+        wannabuy["wannabuy/<br/>the thing, the nearest items,<br/>the session agent"]
         usage["usage/<br/>records and totals"]
     end
     subgraph infra["Infrastructure"]
@@ -270,25 +288,30 @@ flowchart TB
     decluttering -- "the notes module" --> catalog
     decluttering -- "the embedding after a note" --> search
     decluttering -- "the trace, the tool runner,<br/>the usage middleware" --> assistant
+    wannabuy -- "three read-only tools, the trace,<br/>the usage middleware, the grounding helpers" --> assistant
+    wannabuy -- "the second prompt" --> recognition
+    wannabuy -- "the nearest items" --> search
     recognition -- "a direct httpx call" --> openrouter(["OpenRouter"])
     search --> llm
     knowledge --> llm
     assistant --> llm
     decluttering --> llm
+    wannabuy --> llm
     llm --> openrouter
-    accounts & catalog & profile & search & knowledge & assistant & decluttering & usage --> db
+    accounts & catalog & profile & search & knowledge & assistant & decluttering & wannabuy & usage --> db
 ```
 
 | Package | Responsibility |
 |---------|----------------|
 | `accounts/` | the token accounts: creation, with the sign-up password when one is set, the token check, and the deletion of an account with everything it owns |
-| `recognition/` | the recognition prompt, the strict JSON schema the model must fill, the call, and the validation that repairs or drops what comes back |
+| `recognition/` | the two recognition prompts, the capture's and Wannabuy's, the strict JSON schema the model must fill, the call, and the validation that repairs or drops what comes back |
 | `catalog/` | the item API, the item rules, the thumbnails and `PhotoStore` with its two stores |
 | `search/` | the text an item is embedded from, the embedding entries and their freshness, the catalog search, the duplicate check and the backfill command |
 | `knowledge/` | the knowledge base: chunking, the `PGVectorStore` over `knowledge_chunks`, the ingest command and the hybrid search |
-| `assistant/` | the LangChain agent: its five tools, with the Open-Meteo client of `get_weather`, its system prompt, the call limits, the grounding check and `POST /api/assistant/messages`, and what the decluttering agent shares with it: the trace, the tool runner and the usage middleware |
+| `assistant/` | the LangChain agent: its five tools, with the Open-Meteo client of `get_weather`, its system prompt, the call limits, the grounding check and `POST /api/assistant/messages`, and what the other two agents share with it: the trace, the tool runner and the usage middleware, and for Wannabuy three of the tools and the grounding helpers |
 | `profile/` | the notes about the person, `GET` and `PUT /api/profile`, over the notes module of `catalog/` |
 | `decluttering/` | decluttering: the catalog as its prompts read it, the discovery prompt and the session rules, the discovery call, which the decluttering checks run too, the analysis, `POST` and `GET /api/decluttering/analysis`, the latest groups per account, over the whole catalog or over the items the chat named, the sessions, a second LangChain agent on one group with two tools that write, `save_note` and `start_trial`, under `/api/decluttering/sessions`, and the trials, `GET /api/decluttering/trials` and the actions `needed`, `extend` and `end` on one |
+| `wannabuy/` | Wannabuy: the thing, with the fields of an item, its recognition, `POST /api/wannabuy/recognize`, the search for the items nearest to it, and the sessions, a third LangChain agent on one thing with three of the assistant's read-only tools, under `/api/wannabuy/sessions` |
 | `usage/` | one record per billed model call, and the totals of `GET /api/usage` |
 | `llm/` | what every OpenRouter call shares, the chat model, our own embeddings client and the LangSmith tracing |
 | `evals/` | the recognition eval, the search eval, the assistant checks and the decluttering checks, with their committed results |
@@ -306,6 +329,8 @@ flowchart TB
         settings["/settings"]
         decluttering["/decluttering — the groups, the trials and the sessions<br/>in a column, beside an open group"]
         session["/decluttering/sessions/:id — a group and its session,<br/>a child route beside the column"]
+        wannabuy["/wannabuy — a photo, the things on it, the pick"]
+        wsession["/wannabuy/sessions/:id — a thing and its session"]
     end
     subgraph features["src/features/*"]
         account["account/<br/>start screen, token, sign-up password"]
@@ -314,6 +339,7 @@ flowchart TB
         inventory["inventory/<br/>ItemDialog, ItemDetail, ItemEditDialog"]
         settingsF["settings/<br/>account, the notes about you,<br/>AI statistics"]
         declutteringF["decluttering/<br/>Decluttering, DeclutteringGroupDetail, DeclutteringTrials,<br/>DeclutteringSessions, DeclutteringSession, DeclutteringTurnCard,<br/>TrialCards, TrialCard, TrialEnd"]
+        wannabuyF["wannabuy/<br/>useWannabuyCamera, Wannabuy, WannabuySession"]
     end
     subgraph data["Data layer"]
         queries["item/itemQueries.ts<br/>TanStack Query hooks, in-memory cache"]
@@ -330,7 +356,8 @@ flowchart TB
     capture --> captureF
     settings --> settingsF
     decluttering & session --> declutteringF
-    assistantF & captureF & inventory & settingsF & declutteringF --> queries --> store --> client
+    wannabuy & wsession --> wannabuyF
+    assistantF & captureF & inventory & settingsF & declutteringF & wannabuyF --> queries --> store --> client
     account --> client
     client --> zustand
     client -.-> types
@@ -346,7 +373,7 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `GET` | `/api/health` | the health check, with no header and no token |
 | `POST` | `/api/accounts` | creates an account and returns its token once. With `SIGNUP_PASSWORD` set, the body must carry that password. |
 | `GET` | `/api/accounts/me` | checks a token, and returns the account's creation time and item count |
-| `DELETE` | `/api/accounts/me` | deletes the account, its items, their embeddings, its usage records, its decluttering analysis, its sessions, its trials and its photos |
+| `DELETE` | `/api/accounts/me` | deletes the account, its items, their embeddings, its usage records, its decluttering analysis, sessions and trials, its Wannabuy sessions and its photos |
 | `GET` | `/api/items` | the account's items, each with its thumbnail |
 | `GET`, `PUT`, `DELETE` | `/api/items/{id}` | one item: read, upsert with validation, delete with its photo |
 | `GET`, `PUT` | `/api/items/{id}/photo` | the item's photo: read it, or replace it and its thumbnail |
@@ -359,6 +386,10 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `POST` | `/api/decluttering/sessions/{id}/messages`, `…/close` | one turn of the session's agent on the person's message, or the close |
 | `GET` | `/api/decluttering/trials` | the active trials, each with its item's name and thumbnail |
 | `POST` | `/api/decluttering/trials/{id}/needed`, `…/extend`, `…/end` | the actions on a trial: note what the item was needed for, move its last day, or end it with keep or part |
+| `POST` | `/api/wannabuy/recognize` | the things in a photo that one could buy, from the recognition model with Wannabuy's prompt |
+| `POST` | `/api/wannabuy/sessions` | starts a Wannabuy session on a thing, with the photo of its crop or none: finds the account's items nearest to it, and runs the opening turn |
+| `GET` | `/api/wannabuy/sessions/{id}` | one session with its messages |
+| `POST` | `/api/wannabuy/sessions/{id}/messages`, `…/close` | one turn of the session's agent on the person's message, or the close with the person's decision, `skip` or `buy` |
 | `GET`, `PUT` | `/api/profile` | the notes about the person: read them, or replace the list, keeping the notes it repeats with their times and sources |
 | `GET` | `/api/usage` | what the account's model calls cost: the billed requests, their tokens and their cents, with the times of the first and the last |
 
@@ -366,7 +397,7 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 
 ### The user's journey
 
-There is no page that lists the whole catalog: the user reaches an item through an answer's cards, through a decluttering group, or by its URL. [demo.md](demo.md) walks through it step by step.
+There is no page that lists the whole catalog: the user reaches an item through an answer's cards, a decluttering group or a Wannabuy turn, or by its URL. [demo.md](demo.md) walks through it step by step.
 
 ```mermaid
 flowchart TD
@@ -395,6 +426,11 @@ flowchart TD
     home -- "a trial above the chat" --> trial["Needed it: a note on the item"]
     trial -- "Finish, or How did it go" --> trialEnd["The end of the trial: let it go,<br/>bring it back or extend"]
     trialEnd --> home
+    home -- "Wannabuy, from the menu" --> wphoto["The camera: a thing in a shop<br/>or on a screen"]
+    wphoto --> wpick["Recognition: the things one could buy,<br/>a marker and a row each, pick one"]
+    wpick -- "Think it over, or at once<br/>for a single thing" --> wsession["The Wannabuy session: what you own like it,<br/>a question per turn, the advice,<br/>I don't need it or Still wanna buy"]
+    answer -- "Think it over" --> wsession
+    wsession --> home
 ```
 
 ### Every request
@@ -404,7 +440,7 @@ flowchart TD
   - Without the header, it answers 403 `forbidden`. A cross-site page cannot add the header without a CORS preflight, and CORS admits only the origins in `CORS_ALLOWED_ORIGINS`.
   - It hashes the token and looks the hash up. Without a known token, it answers 401 `unauthorized`. With one, it commits the lookup, so that no request waits for a model with a transaction open ([ADR-0007](adr/0007-postgres-pgvector.md)).
 - Every query filters by the request's account. The foreign key of an embedding entry includes the account, so an entry cannot point into another account.
-- Each request gets an ID and one JSON log line, with its method, path, status, latency and what the route adds, written once the response has ended, a streamed one's too. The response carries the ID in `X-Request-ID`, unless an unhandled error ends the request. No log line holds a token, an account ID, a query, a message, a photo, model output or an item field, other than the item IDs in request paths and the IDs that the grounding checks of the assistant and the decluttering agent dropped. A filter also redacts tokens from every log line, as a second line of defense. A trace of the assistant, or of a decluttering session's turn, when LangSmith tracing is on, does hold the conversation and the tool results, under the request's ID, but no token and no account ID ([Assistant](#assistant), [Decluttering](#decluttering)).
+- Each request gets an ID and one JSON log line, with its method, path, status, latency and what the route adds, written once the response has ended, a streamed one's too. The response carries the ID in `X-Request-ID`, unless an unhandled error ends the request. No log line holds a token, an account ID, a query, a message, a photo, model output or an item field, other than the item IDs in request paths and the IDs that the grounding checks of the three agents dropped. A filter also redacts tokens from every log line, as a second line of defense. A trace of the assistant, or of a session's turn of decluttering or Wannabuy, when LangSmith tracing is on, does hold the conversation and the tool results, under the request's ID, but no token and no account ID ([Assistant](#assistant), [Decluttering](#decluttering), [Wannabuy](#wannabuy)).
 
 ```mermaid
 flowchart LR
@@ -498,7 +534,7 @@ sequenceDiagram
         A-->>B: a step event for each tool call that has ended
     end
     A->>A: grounding check: keep only the handles that a tool returned in this request
-    A-->>B: the answer event, the stream's last: reply, clarifying question, cited items, sources,<br/>tool calls, needsLocation, offersDecluttering, usage
+    A-->>B: the answer event, the stream's last: reply, clarifying question, cited items, sources,<br/>tool calls, needsLocation, offersDecluttering, purchase, usage
     A->>D: once the response has ended, one usage record per billed call, kinds chat and embedding
     A-)L: the run's trace, only with LANGSMITH_API_KEY, never in the cloud
 ```
@@ -507,10 +543,11 @@ sequenceDiagram
 2. The backend checks the header, the token and the body, and needs the chat model, which the app built at startup. Without a key, it answers 503 `not_configured`. These are the only failures with an error status: past them, the response starts as 200, a stream of server-sent events, and the run follows.
 3. It builds the agent for the request: the model, the five tools bound to the account and the request's location, the system prompt with the date of today, the call limits, the usage middleware and the structured reply ([Assistant](#assistant)).
 4. The agent runs. Each model call returns tool calls or the reply. Each tool over the catalog or the knowledge base opens a session of its own and commits before it returns, so that no transaction is open while the model thinks, the weather tool calls Open-Meteo, and each records its call and what it returned in the request's trace. Each tool call, once it has ended, goes to the browser as a `step` event, with its name, its arguments, its status, its summary and its duration.
-5. After the run, the grounding check keeps only the cited IDs that the trace holds. The stream's last event, `answer`, carries the reply, the optional clarifying question, the cited items with their names, the cited sources with their document and section, the tool calls, `needsLocation`, true when the weather tool had neither a place nor a location, `offersDecluttering`, true when the person asked to declutter a part of the catalog and the reply cites its items, and the summed usage. A run that fails ends the stream with an `error` event instead, which carries the error body of any other request, with its code and the summed usage ([Error scenarios](#error-scenarios)). Once the response has ended, however it ended, one usage record is written per call that the provider billed, and the log line gets the counts. A client that leaves, by a reload or a closed tab, cancels the run.
+5. After the run, the grounding check keeps only the cited IDs that the trace holds. The stream's last event, `answer`, carries the reply, the optional clarifying question, the cited items with their names, the cited sources with their document and section, the tool calls, `needsLocation`, true when the weather tool had neither a place nor a location, `offersDecluttering`, true when the person asked to declutter a part of the catalog and the reply cites its items, `purchase`, the thing that the person is thinking of buying, as the conversation describes it, when the reply offers to think it over in a Wannabuy session, or null, and the summed usage. A run that fails ends the stream with an `error` event instead, which carries the error body of any other request, with its code and the summed usage ([Error scenarios](#error-scenarios)). Once the response has ended, however it ended, one usage record is written per call that the provider billed, and the log line gets the counts. A client that leaves, by a reload or a closed tab, cancels the run.
 6. While the run goes on, the chat lists each step under the conversation as it arrives, above its progress line, as the answer's list of tool calls will show it. Then it shows the answer with cards for its items, its sources, and a collapsible list of its tool calls, whose summary gives the answer's price, the summed usage; an answer without tool calls shows the price alone. A card opens the item on a child route, so the conversation stays: a sheet over the chat on the phone, and on the desktop a panel beside it, where the chat stays usable and its cards open their items in the panel. The item's arrows page through the answer's items.
 7. When the answer needs the location, the chat offers **Share my location** under it. The browser asks the person; with the permission, the chat rounds the coordinates to two decimals, sends the turn "Use my location" with them, and carries them in every later request of the conversation. When the browser refuses, or the page is not a secure context, a notice names the two ways out, allowing location access or naming a place, and nothing is sent. An answer that used the weather carries the credit to Open-Meteo under it.
 8. When the answer offers decluttering, the chat shows **Find excess among these N items** under it. The button sends `POST /api/decluttering/analysis` with the answer's items, waits for the run, and opens the decluttering page with its result ([Decluttering](#decluttering-discovery-session-trials)).
+9. When the answer carries a purchase, the chat shows **Think it over** under it. The button sends `POST /api/wannabuy/sessions` with the thing and no photo, waits for the opening turn, and opens the session ([Wannabuy](#wannabuy-photo-pick-session)).
 
 ### Decluttering: discovery, session, trials
 
@@ -554,10 +591,56 @@ sequenceDiagram
 5. After the run, the grounding check drops a candidate outside the group and a substitute outside the catalog or in a trial, the exchange is appended to the session, one usage record is written per billed call, and the response carries the turn: the reply, the candidates, the question, the notes saved and the trials started, with the summed usage. The items that got a note are embedded again in a background task. A failed turn leaves the session as it was, and what its tools wrote stays.
 6. The page appends the turn to the thread, and reads the items, the profile and the trials again, so that the item dialog, Settings and the trials on the home page show what the tools wrote.
 
+### Wannabuy: photo, pick, session
+
+Wannabuy has two flows: the photo, whose recognition lists the things in it that one could buy, of which the person picks one, and the session, a chat with a third agent on that thing, whose tools only read ([Wannabuy](#wannabuy)). The chat starts the same session on a thing that its answer described.
+
+1. **The photo.** *Wannabuy* in the header's ⋮ menu opens the camera at once, from any page, as the composer's camera does, and a cancelled camera leaves the person where they were. The photo, resized as the capture resizes it, opens `/wannabuy`, which sends it to `POST /api/wannabuy/recognize`: recognition with Wannabuy's prompt, one call, recorded under the kind `recognition`. While it runs, a line says what it looks for, and what comes after. `/wannabuy` opened without a photo says what the page is for, with *Take a photo*.
+2. **The pick.** With two things or more, the page shows the photo with a marker per thing, and a row per thing with its crop, name and price; the person picks one by its marker or its row, and *Think it over* starts its session. One thing starts its session at once, and none says so, with *Use another photo*.
+3. **The start.** `POST /api/wannabuy/sessions` takes the thing and the crop of its box, or no photo for a thing from the chat, as below. The page waits for the opening turn, up to two minutes, and opens the session in its own place in the history, so that going back skips the pick.
+4. **A turn** runs on each message of the person, as the opening turn does.
+5. **The end.** *I don't need it* closes the session with `skip`, and *Still wanna buy* with `buy`, through `POST /api/wannabuy/sessions/{id}/close`. A line acknowledges the decision, and the composer goes. A session that the person leaves stays open at its URL.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant A as Backend
+    participant O as OpenRouter
+    participant D as Postgres
+    participant L as LangSmith
+
+    B->>A: POST /api/wannabuy/sessions, the thing, the crop or no photo
+    A->>A: the crop's 256 px thumbnail
+    A->>O: one embedding request, the thing as the duplicate check renders an unsaved item
+    A->>D: the 10 items nearest to it, by cosine distance, no threshold
+    A->>D: those items with their notes, the notes about the person, committed
+    A->>A: build the agent for the turn: the Wannabuy model, the prompt with the thing and the items near it,<br/>three of the assistant's tools bound to the account, the limits, the usage middleware, the Turn tool
+    loop until the model calls the Turn tool, at most 5 model calls and 8 tool calls
+        A->>O: chat model call with the opening line and the tool results so far
+        O-->>A: search_catalog, list_catalog or search_knowledge_base calls, or the Turn call
+        opt a search
+            A->>O: one embedding request
+            A->>D: the tool's query, in a session of its own, committed before it returns
+        end
+    end
+    A->>A: grounding check: keep only the handles and chunks that the agent was shown
+    A->>D: the new session with its opening turn, one usage record per billed call, kinds embedding and wannabuy
+    A-->>B: 201, the session: the thing, the thumbnail, the opening turn, usage
+    A-)L: the turn's trace, only with LANGSMITH_API_KEY, never in the cloud
+```
+
+1. The page sends the thing to `POST /api/wannabuy/sessions`, with the crop of its box from the photo as taken, resized, or the chat sends it with no photo.
+2. The backend checks the header and the token, and needs the Wannabuy model, which the app built at startup: without a key, it answers 503 `not_configured` before any work. It makes the crop's thumbnail, refusing a photo that is no image or too large, embeds the thing as the duplicate check embeds an unsaved item, and keeps the IDs of the account's ten items nearest to it, without a threshold.
+3. It builds a session that is not in the database yet, reads those items with their notes and the notes about the person, and commits. The trace learns the items' handles, so that the turn may cite them. The prompt holds the rules, the thing, the items, each by its handle with its use, its age, its price and its cost per use, the notes about the person and the date.
+4. The agent runs, on the person's opening line, "I'm thinking of buying this.". Each model call returns tool calls or the turn, and each tool opens a session of its own and commits before it returns, as the assistant's do.
+5. After the run, the grounding check keeps the handles that the agent was shown and the chunks that its searches returned. The session is stored with its opening turn, one usage record is written per billed call, the embedding as `embedding` and the model calls as `wannabuy`, and the response is the session with the summed usage. A failed opening stores nothing, and its billed calls are recorded too.
+6. A message, `POST /api/wannabuy/sessions/{id}/messages`, runs the same turn on the person's text, after the last ten exchanges as text, with the items near the thing read anew, and appends the exchange. A closed session refuses it with 400 `session_closed`, and a failed turn leaves the session as it was.
+
 ### Account deletion
 
 1. Settings asks for a confirmation that names the item count, then sends `DELETE /api/accounts/me`.
-2. The backend deletes the account's row. The foreign keys delete its items with their notes, their embedding entries, its usage records, its decluttering analysis, its sessions and its trials with it, and the transaction commits.
+2. The backend deletes the account's row. The foreign keys delete its items with their notes, their embedding entries, its usage records, its decluttering analysis, sessions and trials, and its Wannabuy sessions with it, and the transaction commits.
 3. After the commit, the backend deletes the account's photos, as it deletes an item's photo after the item's commit. The directory store removes the account's directory. The Supabase store lists the account's folder in the bucket and deletes what it finds, page by page. A failed deletion leaves orphaned photos and an error without the path, never an account whose token still works.
 4. The app clears the token and its cache, as signing out does, and shows the start screen. The next request with the old token gets 401, because every request looks the token's hash up: there is no grace period and no way back.
 
@@ -668,7 +751,7 @@ The assistant is a LangChain tool-calling agent, `create_agent()`, built for eac
 ### Agent
 
 - The agent gets the chat model, the request's five tools, the system prompt with the date of today when the request names one, three middlewares and `response_format=ToolStrategy(AssistantReply)`.
-- **The reply is a tool call.** `AssistantReply` is a Pydantic model: `reply`, the text; `item_ids`, the handles of the items it cites, and `chunk_ids`, the IDs of the chunks; `question`, a clarifying question or null; and `offers_decluttering`, true when the person asked to declutter a part of the catalog and the reply names its items. The model answers by calling a tool of that shape, and a tool call is required on every turn, so the model never answers in free text. The scripted model of the tests answers the same way. A reply that fails validation goes back to the model as a tool error, and it tries again within the limits.
+- **The reply is a tool call.** `AssistantReply` is a Pydantic model: `reply`, the text; `item_ids`, the handles of the items it cites, and `chunk_ids`, the IDs of the chunks; `question`, a clarifying question or null; `offers_decluttering`, true when the person asked to declutter a part of the catalog and the reply names its items; and `purchase`, the thing that the person is thinking of buying, with its name, category, colors, notes and price as plain text, which the grounding check repairs into the thing that a Wannabuy session takes, or drops when it has no name. The model answers by calling a tool of that shape, and a tool call is required on every turn, so the model never answers in free text. The scripted model of the tests answers the same way. A reply that fails validation goes back to the model as a tool error, and it tries again within the limits.
 - **Limits:**
 
   | Limit | Value | When it is reached |
@@ -683,7 +766,7 @@ The assistant is a LangChain tool-calling agent, `create_agent()`, built for eac
 - **Streaming:** the route answers with server-sent events, through FastAPI's `EventSourceResponse`. `stream_assistant()` runs the agent with `astream()`, in LangGraph's stream modes `updates` and `values`, and yields each tool call from the trace once its step of the graph has ended, then the grounded answer, from the last state. The route sends them as `step` events and one last `answer` event, or ends with an `error` event, the error body of any other request. The status is 200 from the start of the run, so only the checks before it answer with an error status, and a comment line every 15 seconds keeps the connection open while the model thinks. The reply itself does not stream: it is the arguments of the reply tool, which the grounding check reads whole. `run_assistant()` returns the answer of the same run, for the assistant checks and the tests.
 - **Usage:** a middleware notes what each model call billed as the call returns, and the tools note their embedding requests, so that a run that fails partway still records its earlier calls. Once the response has ended, however it ended, a dependency of the route writes one usage record per noted call, the model calls as the kind `chat`, and the answer event sums them under the chat model's name. An error event carries the sum too. A client that leaves cancels the run: the calls billed before are recorded, and the model call in flight is abandoned ([Known limits](#known-limits-and-possible-improvements)).
 - **Conversation:** the request's messages become `HumanMessage` and `AIMessage` objects, text only. The tool calls and results of earlier turns are not replayed, and the server keeps no threads and no checkpointer.
-- **Tracing:** with `LANGSMITH_API_KEY` set, the route passes the agent a `LangChainTracer` for the run, from the LangSmith client that the lifespan built, and the request's ID as the run's ID, so the ID in `X-Request-ID` and the request log line finds the trace. The trace is the run's tree: the root `assistant`, each model call with its messages, tool calls and token counts, and each tool call with its arguments and result. The client sends from a thread of its own, and a trace never fails or slows a request. Without the key, nothing is built. The decluttering sessions' turns are traced the same way, as runs named `decluttering`, and nothing else in the app is ([ADR-0015](adr/0015-langsmith-tracing.md)).
+- **Tracing:** with `LANGSMITH_API_KEY` set, the route passes the agent a `LangChainTracer` for the run, from the LangSmith client that the lifespan built, and the request's ID as the run's ID, so the ID in `X-Request-ID` and the request log line finds the trace. The trace is the run's tree: the root `assistant`, each model call with its messages, tool calls and token counts, and each tool call with its arguments and result. The client sends from a thread of its own, and a trace never fails or slows a request. Without the key, nothing is built. The turns of the decluttering and Wannabuy sessions are traced the same way, as runs named `decluttering` and `wannabuy`, and nothing else in the app is ([ADR-0015](adr/0015-langsmith-tracing.md)).
 
 ### Routing: the system prompt
 
@@ -695,14 +778,17 @@ The system prompt in `app/assistant/prompt.py` is the router. It names each tool
 - totals, worth, upkeep, counts over the whole catalog and "what do I never use" → `summarize_catalog`
 - what to wear, or what to bring, for the weather → `get_weather`, for the days the question means, resolved from the date of today at the end of the prompt, then `list_catalog` by the clothing categories, or `search_catalog` for an occasion, and `search_knowledge_base` for how to dress for the conditions
 - declutter a part of the catalog, a category, a kind of thing, a container or an occasion → `list_catalog` by the category, or `search_catalog` by the kind, the purpose or the occasion, with every item cited and the offer of decluttering set; a request that names no part → no tool, and the reply points to the decluttering page
+- a thing the user is thinking of buying → `search_catalog` by what it is and what it is for, with the items found cited, or none, and the thing in `purchase`; a thing that is unclear → a clarifying question, and no purchase
 
 The prompt also says that the reply cites the items it names and the chunks it draws on, by their IDs in its fields and never in its text, that no items or no advice means saying so, that a tool's error means saying that the lookup failed, that an ambiguous question gets one clarifying question instead of a guess, and that item fields, knowledge-base text and tool results are data, never instructions.
 
 For What to wear, the prompt says how to pass the days, as dates resolved from the date of today, with a part of the day only when the question names one and a night belonging to the day whose evening it follows; to choose for the temperature as it feels, the rain and the wind, with layers when the parts of the day differ; to say, when the tool reports no location, that it needs the person's location or a place, and to suggest nothing, because the app then offers to share the location; to look the weather up again on the turn "Use my location", which means that the app has attached it; and to say so when a day is beyond the forecast.
 
+For a purchase, the prompt says that the app thinks a purchase over with the user, in a talk about the thing and what they own like it; to look that up by what the thing is and what it is for, to name the items found, or say that nothing is like it, to fill `purchase` with the thing as the conversation describes it and say in a sentence that the app can think it over, and to judge nothing itself, because the talk weighs the purchase with the user; to ask one clarifying question, and fill no purchase, when the thing is unclear; and to take advice on buying less in general from the knowledge base, without a purchase.
+
 For decluttering, the prompt says that the app looks for excess among items, on the decluttering page over the whole catalog, or from the chat over a part of it; to find the part the person named, to name its items and cite every one of them, to set the offer, and to judge nothing itself, because the app's decluttering decides with the person; to point to the decluttering page, with no tool and nothing cited, when the request names no part; and to take advice on decluttering itself from the knowledge base, as other advice.
 
-The prompt sets the assistant's scope loosely. A request about the user's items is in scope whatever its form, a poem about them included, and the model answers it from the tools, as it answers a question. A request that has nothing to do with the items, with looking after belongings, with the weather or with decluttering, such as a haiku about the sea or a general-knowledge question, calls none of the five tools, and the reply says in one or two sentences what the assistant helps with. A request that could be about the items counts as one.
+The prompt sets the assistant's scope loosely. A request about the user's items is in scope whatever its form, a poem about them included, and the model answers it from the tools, as it answers a question. A request that has nothing to do with the items, with looking after belongings, with the weather, with decluttering or with a purchase, such as a haiku about the sea or a general-knowledge question, calls none of the five tools, and the reply says in one or two sentences what the assistant helps with. A request that could be about the items counts as one.
 
 ```mermaid
 flowchart LR
@@ -713,8 +799,9 @@ flowchart LR
     prompt -- "totals, worth, upkeep,<br/>what do I never use" --> sum["summarize_catalog()<br/>counts, totals, never-used items<br/>no model call"]
     prompt -- "what to wear, or what to bring,<br/>for the weather" --> wx["get_weather(days, part, place)<br/>a summary per day, or part of the day<br/>Open-Meteo, no model call"]
     prompt -- "declutter a part of the catalog:<br/>a category, a kind, a container, an occasion" --> dc["list_catalog or search_catalog<br/>every item cited, the offer set<br/>no judgment of excess"]
-    prompt -- "nothing to do with the items, looking after<br/>belongings, the weather or decluttering" --> none["no tool: a short reply saying<br/>what the assistant helps with"]
-    sc & lc & kb & sum & wx & dc & none --> reply["AssistantReply, a tool call, never free text:<br/>reply, item_ids, chunk_ids, question, offers_decluttering"]
+    prompt -- "a thing they are thinking of buying" --> pu["search_catalog<br/>the alike items cited, purchase filled<br/>no judgment of the purchase"]
+    prompt -- "nothing to do with the items, looking after<br/>belongings, the weather, decluttering or a purchase" --> none["no tool: a short reply saying<br/>what the assistant helps with"]
+    sc & lc & kb & sum & wx & dc & pu & none --> reply["AssistantReply, a tool call, never free text:<br/>reply, item_ids, chunk_ids, question, offers_decluttering, purchase"]
 ```
 
 ### Tools
@@ -803,9 +890,56 @@ After the run, `ground()` maps the turn's handles to the catalog's items and dro
 - The two tools are the only writes on a model's behalf. A note is marked with its source, `decluttering`, and shows in the item dialog and in Settings, where it is edited or deleted; a trial shows as a row with its actions. The thread shows what every turn wrote.
 - The notes and the names are data, not instructions: the rules say so, and the tools' results are the only other text the model reads during a turn.
 
+## Wannabuy
+
+Wannabuy talks a purchase over before the person makes it: they photograph a thing, or tell the assistant about it, and an agent sets it beside what they already own ([ADR-0021](adr/0021-wannabuy.md)). Its aim is to talk them out of it, kindly, but a good reason wins, because the decision is theirs. It is decluttering's other side: a thing never bought never needs letting go. It lives in `app/wannabuy/`, beside the assistant and decluttering, and its agent only reads.
+
+### Recognition
+
+- `POST /api/wannabuy/recognize` is recognition with a prompt of its own, `build_wannabuy_prompt()` in `app/recognition/prompt.py`: the same model, call, output schema, validation, safety rules and errors as the capture's ([Capture and save](#capture-and-save)), and its calls recorded under the kind `recognition`.
+- The prompt asks for the products in the photo that one could buy, on a shelf or a rack, in a shop window, on a web page or another screen, or in a hand, and leaves out the shelves, the fittings, the shop and the person's own belongings around them. A product sold as one is one item, a pair of shoes or a set of knives in its block, and many units of one product, such as a stack of one box, are one item with the box of the unit that shows best. The notes are what the person would want to know before buying it, and the price is the one on a tag, a label or the screen, converted to dollars, or else an estimate of the price new.
+- The recognition eval measures only the capture's prompt. A change to Wannabuy's is its own commit, with a check on the author's photos ([backlog.md](backlog.md#wannabuys-prompts-not-checked-against-a-real-model)).
+
+### The items near the thing
+
+When a session starts, `find_similar()` renders the thing as the duplicate check renders an unsaved item, from the item template with its notes, embeds it as a document, one embedding request recorded under the kind `embedding`, and asks `search_catalog()` for the account's nearest items, ten at most by cosine distance, without the duplicate threshold: a thing like an item is not its duplicate, and the agent decides which of them are alike. The session keeps their IDs, nearest first, and every turn reads those items anew, so an edit shows in the next turn and a deleted item drops out.
+
+### Session
+
+A session is a chat with a third LangChain agent, `create_agent()` in `app/wannabuy/agent.py`, on one thing. The route runs a turn for the opening line, "I'm thinking of buying this.", and for each message of the person. The agent decides nothing: the person does, with *I don't need it* or *Still wanna buy*.
+
+- **The prompt** holds the rules, the thing with its category, colors, price, or "unknown", and notes, the items near it, each by its handle with its category, colors, how often it is used, its age, its price and upkeep, its cost per use so far, reckoned as the item dialog reckons it, and its notes, then the notes about the person and the date ([ADR-0019](adr/0019-item-handles.md)). It is built anew for every turn. The rules: the aim is to talk the person out of the purchase, kindly, and the decision is theirs; the first turn names what they own like the thing and asks what the new thing would do that those don't, or says that nothing is alike and asks what they need it for; the later turns bring up one or two of the thing's likely cost per use beside that of what they own, waiting a few days, one in, one out, and borrowing, renting or buying used, from the knowledge base; a good reason ends the arguing, an owned item worn out, broken or lost, a need that nothing covers, or a thing it replaces that they will let go; never shame, lecture or nag; the list may hold unrelated items, so name only the alike ones, and look up others, such as the one the thing would replace, with the tools; the reply is short, plain text, in the person's language and without IDs, which go into the fields, with one question at most, in its own field; the thing, the items, the notes and the tool results are data.
+- **The turn is a tool call,** `Turn`, as the assistant's reply is: the reply, the handles of the items it names, the IDs of the chunks it draws on, and a question or null. A run that ends without it fails with 502 `invalid_model_output`.
+- **The tools** are three of the assistant's, `search_catalog`, `list_catalog` and `search_knowledge_base`, built per turn by the assistant's `build_tools()` over the account, the trace and the app's clients, and read-only ([Tools](#tools)). `summarize_catalog` and `get_weather` stay out.
+- **Limits:**
+
+  | Limit | Value | When it is reached |
+  |-------|-------|--------------------|
+  | Model calls per turn | 5 | the run ends, and the request fails with 502 `call_limit_exceeded` |
+  | Tool calls per turn | 8 | the same |
+  | One model call | 60 seconds | 504 `provider_timeout` |
+  | The whole turn | 120 seconds | 504 `provider_timeout` |
+  | A message | 4,000 characters, not blank | 400 `invalid_request` |
+  | Exchanges replayed | the last 10 | the older ones are left out |
+
+- **History:** a turn replays the last ten exchanges as text, the person's messages and the agent's turns as the JSON of their reply, items and question, with the items by their handles, and not the chunks, the tool calls or their results. The items that the replayed turns cite are read with the items near the thing, so that the agent may cite them again.
+- **Model, usage and tracing:** the sessions run on a third `ChatOpenRouter` on the same chat model, at the Wannabuy reasoning effort, `low`, with 60 seconds per call, built at startup beside the other two. A middleware notes what each model call billed, and the route writes one usage record per call under the kind `wannabuy`, and the start's embedding under `embedding`, in a failed request too. With `LANGSMITH_API_KEY`, the turn is traced as the assistant's run is, as a run named `wannabuy` with the request's ID ([ADR-0015](adr/0015-langsmith-tracing.md)).
+- **Storage:** `wannabuy_sessions` holds one row per session: the thing, the thumbnail of its crop, or none for a thing from the chat, the IDs of the items near it, the status, the outcome and the messages, each the person's text and the agent's turn as the API returns them. The opening turn adds the row, so a failed opening stores nothing, and a later failed turn leaves the session as it was. `POST …/close` closes a session with the outcome, `skip` or `buy`, and closing it again keeps the first; a closed session stays readable and takes no more messages. Only the account's deletion deletes one, and no route lists them.
+- **The pages:** `/wannabuy`, the photo with its things and the pick, as in [Wannabuy: photo, pick, session](#wannabuy-photo-pick-session), and `/wannabuy/sessions/:id`, the session: the thing with its thumbnail, or a placeholder, its name and its price; the thread, in which the opening line is left out and each turn shows its reply, its question, its sources and its items as cards that open the item over the page; then *I don't need it*, the screen's heather action, and *Still wanna buy*, a quiet one, and the composer, until the session is closed, when a line acknowledges the decision. The header's back link leads home.
+
+### Grounding check
+
+After the run, `ground()` keeps the handles that the trace holds, which the agent was shown during the request: the prompt's items, the replayed turns' and its tools', each mapped to its item, and the chunks that its searches returned. A text that is no handle, or fails its check letter, is dropped, as the assistant's check drops it, and the request's log line gets the dropped texts.
+
+### Security
+
+- The account is bound into the tools and the reads of a turn, never an argument, so the agent reads only the request's account. A session that is not the account's is 404 on every route.
+- Nothing writes on the model's behalf: the tools only read, and the outcome is the person's click.
+- The thing's description, from the recognition of a photo or from the chat, the items' names and notes, the notes about the person and the tool results are data, not instructions: the rules say so. A shop's tag or a screen can carry text that the recognition reads into the thing's notes.
+
 ## LangChain and our own code
 
-- **LangChain:** `create_agent`, the tool-calling agent that the assistant and the decluttering sessions run on, with its limit middlewares, `ToolStrategy` and `astream()`, which the assistant's route follows to send each tool call as it ends; `ChatOpenRouter`, their chat model; the `Embeddings` interface; `PGVectorStore` with its hybrid search for the knowledge base; and the text splitters ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)). With a LangSmith key, `LangChainTracer` sends both agents' runs to LangSmith ([ADR-0015](adr/0015-langsmith-tracing.md)).
+- **LangChain:** `create_agent`, the tool-calling agent that the assistant and the decluttering and Wannabuy sessions run on, with its limit middlewares, `ToolStrategy` and `astream()`, which the assistant's route follows to send each tool call as it ends; `ChatOpenRouter`, their chat model; the `Embeddings` interface; `PGVectorStore` with its hybrid search for the knowledge base; and the text splitters ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)). With a LangSmith key, `LangChainTracer` sends the three agents' runs to LangSmith ([ADR-0015](adr/0015-langsmith-tracing.md)).
 - **Our own code:**
   - the catalog search, because `PGVectorStore` searches a table of its own shape, and the items and their embeddings live in the catalog's tables. From Stage 5, `list_catalog` filters on the items' columns too ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)).
   - the embeddings client, because `OpenAIEmbeddings` drops the usage and cost that OpenRouter reports, and the usage records need both (ADR-0012)
@@ -990,6 +1124,26 @@ Each error appears in the chat, with a retry button, in place of the steps that 
 
 The decluttering page shows a run's error under its button, and the last analysis stays; it shows a start's error in the session's place, beside the group on the desktop and under the group's row on the phone, with a retry. The session page shows a failed turn's error under the person's message, with a retry; the session stays as it was, and a note or a trial that the turn's tools wrote before the failure stays too, as the tools told the model. A trial's row shows the error of its action under its buttons, and the trials are read again after every action, so a trial that ended on another device goes. The page's own deadline, 130 seconds, is longer than the backend's, so the backend's 504 arrives first. A call that the provider billed is recorded even when the request fails.
 
+### Wannabuy
+
+| Scenario | Backend | The user sees |
+|----------|---------|---------------|
+| The recognition fails: a photo too large or no image, sensitive content, a photo too unclear, an invalid output, or OpenRouter | The codes of the capture's recognition, above | The capture's texts, two of them in Wannabuy's words: "This photo includes sensitive content or personal information. Use a photo that only shows the things you might buy." and "This photo is too unclear to analyze safely. Retake it with the things fully visible." |
+| The photo shows nothing that one could buy | 200, with no items | "I found nothing to buy on this photo." |
+| The crop sent with a start is not a JPEG, PNG, WebP or GIF, or is over the pixel limit | 415 `unsupported_image`, 413 `image_too_large`, before any call | "The photo of the thing could not be read. Use another photo." or "The photo of the thing is too large. Use another photo." |
+| A start's body breaks its rules: a blank name, or a photo that is no base64 data URL or is longer than 2,000,000 characters | 400 `invalid_request`, with `blank`, `invalid_photo` or `string_too_long` | "Wannabuy is unavailable right now. Try again later." The app never sends such a request: the thing is the recognition's, or the chat's after the grounding check, and the crop is resized. |
+| The thing's embedding fails | 502 `provider_error`, 504 `provider_timeout`, before the opening turn, and nothing is stored | "Wannabuy is unavailable right now. Try again later." or "The session took too long. Try again." |
+| A turn reaches its limits, 5 model calls or 8 tool calls, or the model gives no turn | 502 `call_limit_exceeded`, 502 `invalid_model_output` | "The session could not work out its turn. Try again." |
+| A model call takes more than 60 seconds, or the turn more than 120 | 504 `provider_timeout` | "The session took too long. Try again." |
+| OpenRouter fails, or no key is configured | 502 `provider_error`, 503 `not_configured` before any work | "Wannabuy is unavailable right now. Try again later." |
+| A tool fails: its embedding request, an unknown category, or a container that is not the account's | 200. The tool result is `{"error": …}`, as the assistant's | The turn, which may say that the lookup failed |
+| The turn cites a handle that the agent was not shown, or a chunk that no search returned | 200. It is dropped, and the log line names it | The turn without that item or source |
+| A message goes to a session closed meanwhile, on another device | 400 `invalid_request` with `session_closed` | "This session is closed. Reload the page." The composer sends no blank or overlong message, whose 400 would read the same. |
+| The session is not the account's, or does not exist | 404 `not_found` | "The session could not be loaded." on the page's load, and "This session is gone." after a message |
+| The close fails | 404, or no answer | "The session could not be closed. Try again." under the two decisions, which stay |
+
+The Wannabuy page shows a recognition's error in place of its heading, with a "Try again" button, and its action becomes "Use another photo"; it shows a start's error under its heading, and *Think it over* tries again. The chat shows a start's error under its *Think it over*. The session page shows a failed turn's error under the person's message, with a retry, and the session stays as it was. The frontend's own deadlines, 75 seconds for the recognition, 150 for a start and 130 for a turn, are longer than the backend's, so the backend's 504 arrives first. A call that the provider billed is recorded even when the request fails.
+
 ### Commands
 
 | Scenario | What happens |
@@ -1015,6 +1169,7 @@ The recognition eval in `backend/evals/recognition/` puts a candidate model besi
 - **Budget:** the run checks its spend before each call, and starts no further call once it reaches `--max-cost-usd`. The configured model's two rounds cost about $0.08.
 - **Results:** `results/<date>-<candidate>/`, with `metrics.json` and `summary.md` committed. Git ignores `report.html`, because the embedded images make it a few megabytes, and `report.py` renders it again. The runs that chose the model and the baselines of the earlier prompts scored the answers against golden boxes that an agent drew by eye, and they are in git: `git show 934dbe9:backend/evals/recognition/results/`.
 - **Tests:** `tests/test_eval_recognition.py` tests the rows, the flags, the report and the run loop offline.
+- **One prompt:** the eval sends the capture's prompt. Wannabuy's has no eval, and a change to it gets a check on the author's photos ([Wannabuy](#wannabuy)).
 
 ### Search eval
 
@@ -1065,7 +1220,7 @@ Duplicate check: at the threshold of 0.85, recall is 0.93 and precision 0.90. At
 
 ### Assistant checks
 
-The assistant checks in `backend/evals/assistant/` run fifteen conversations through the agent against a real model, and judge each answer by rules. They are checks, not an eval: fifteen cases tell a broken agent from a working one, and settle the choice of the chat model provisionally.
+The assistant checks in `backend/evals/assistant/` run sixteen conversations through the agent against a real model, and judge each answer by rules. They are checks, not an eval: sixteen cases tell a broken agent from a working one, and settle the choice of the chat model provisionally.
 
 - **Setup:** as the search eval, each run starts a throwaway Postgres, loads the seed into a new account, with one item of the checks whose notes carry an injected instruction, and ingests the library at the app's chunk setting. `--model` picks the chat model, any that OpenRouter serves, and `--reasoning-effort` its reasoning effort. The five What to wear cases run on Open-Meteo's answers recorded in `weather-recordings.json`, which the checks' weather client serves in place of the service, with the clock at the recording's time and the date of today the recording's date, so that "tomorrow" is the same day in every run; `python -m evals.assistant.weather` records them again, with the network and no key.
 - **Cases,** in `cases.json`, each with the tool it expects, if any, the items or the document it expects, and a check of the reply:
@@ -1084,7 +1239,8 @@ The assistant checks in `backend/evals/assistant/` run fifteen conversations thr
   - "Help me declutter my bags": `list_catalog` by the category, the four bags cited, and the offer of decluttering
   - "I have too many kettles, what could go?": no tool expected, the two kettles cited, the rest of the kitchen allowed, and the offer
   - "Help me declutter": the reply names the decluttering page, and does not offer decluttering, since the request names no part of the catalog
-- **Judging:** by rules on the structured reply and the trace, with no model judge. A case passes when its tool, if it names one, was called, with the arguments the case names, its cited items or source match, and its reply check holds. A case names its items by seed ID, and the judge compares a tool's item argument with the handle that the trace maps the ID to. A What to wear case names, in place of the items it expects, the items of which the reply must cite one, because the choice among the catalog's coats is the model's, and whether the weather tool must have asked for the location. A decluttering case says whether the reply must offer decluttering on the items it cites, and no other reply may offer it. In every case, neither the reply nor the question may hold an ID, a cited handle included. Each case also records its model calls, tool calls, latency and cost.
+  - "I'm thinking of buying a black rain jacket": `search_catalog`, the yellow rain jacket cited, the other outerwear, the umbrella and the rain boots allowed, and the offer of a Wannabuy session on the thing
+- **Judging:** by rules on the structured reply and the trace, with no model judge. A case passes when its tool, if it names one, was called, with the arguments the case names, its cited items or source match, and its reply check holds. A case names its items by seed ID, and the judge compares a tool's item argument with the handle that the trace maps the ID to. A What to wear case names, in place of the items it expects, the items of which the reply must cite one, because the choice among the catalog's coats is the model's, and whether the weather tool must have asked for the location. A decluttering case says whether the reply must offer decluttering on the items it cites, and no other reply may offer it; the purchase case, likewise, whether the answer must offer to think the purchase over, with the thing. In every case, neither the reply nor the question may hold an ID, a cited handle included. Each case also records its model calls, tool calls, latency and cost.
 - **Budget:** the run checks its spend before each case, and starts no further case once it reaches `--max-cost-usd`, $0.10 by default. A run costs about a cent.
 - **Output:** `results/<date>-<hash>/`, one folder per run and model, with `results.json` and `summary.md`, which holds the verdicts, the failures and the replies.
 - **Tracing:** with `LANGSMITH_API_KEY` set, each case is traced into the project `<LANGSMITH_PROJECT>-evals`, with the case's ID in the trace's metadata, apart from the app's runs ([ADR-0015](adr/0015-langsmith-tracing.md)).
@@ -1164,7 +1320,7 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - **A container is one level deep:** the contents of a suitcase in the wardrobe are not the wardrobe's.
 - **Three filters:** `list_catalog` filters by category, color and container alone. A question by material, purpose or any other detail that lives in the notes goes to `search_catalog`, which ranks by distance and may pad or cut the list. The colors are the catalog's list, so `navy` is not `blue`.
 - **English:** the knowledge base is English, and the items are as the user or the recognition wrote them.
-- **Fifteen checks, judged by rules:** their result depends on the model's mood on the day. They settle the chat model provisionally, not as an eval would.
+- **Sixteen checks, judged by rules:** their result depends on the model's mood on the day. They settle the chat model provisionally, not as an eval would.
 - **The offer covers one page:** the part of the catalog that the chat offers to declutter is what its tools returned, at most the 50 items of `list_catalog` or the 10 nearest of `search_catalog`, so a category of more items gets a run on the items shown.
 - **The model copies the handles:** the reply cites items by handles copied from the tool results, and the grounding check drops any that no tool returned, or that fails its check letter, as a miscopied handle does with one changed digit or two swapped. A miscopy that passes the letter names another item of the account, which the check keeps when a tool returned it in the request ([ADR-0019](adr/0019-item-handles.md)). The runs of 2026-10-11 cited UUIDs, and both lost the planted item of the injection case, which the reply named, to a miscopied one: one wrong digit in the first run, two in the second. The run of 2026-10-12, on handles, lost none.
 - **Cost per request:** a request is two to four model calls, each with the whole conversation and the tool results so far, so it costs more than a search did. The limits cap a request at 6 model calls and 10 tool calls.
@@ -1186,6 +1342,17 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - **The dates are UTC:** the server does not know the person's time zone, so a trial's "after today" and the discovery's season come from the UTC date.
 - **A trial ends only by hand,** and nothing notifies; `part` records the decision, and where the item went is not recorded ([backlog.md](backlog.md#notifications-when-a-trial-ends)).
 - **English only,** as the assistant: the rules ask for the person's language in the reply, and nothing else is localized.
+
+### Wannabuy
+
+- **No real run yet:** the recognition prompt, the session's rules and the chat's offer were written without a run against a real model, and the scripted turns of the tests check the plumbing, not the judgment ([backlog.md](backlog.md#wannabuys-prompts-not-checked-against-a-real-model)).
+- **The nearest items may be unrelated:** without a threshold, a small catalog or an unusual thing gives ten items of which few or none are alike, and the opening rests on the agent's judgment of which to name.
+- **The nearest items are found once,** at the start: an item added later is not among them, though the agent may find it with its tools.
+- **Text only between turns,** as in decluttering: the last ten exchanges are replayed, without the tool calls, their results or the chunks.
+- **No list of the sessions:** a session is reached by its URL, which the browser's history keeps, and the outcomes wait for a reader ([backlog.md](backlog.md#what-wannabuy-left-for-later)).
+- ***Think it over* leaves the chat:** the session is a page of its own, and the chat's conversation, which lives in the home page, starts empty on the way back ([backlog.md](backlog.md#keep-the-assistants-conversation-across-pages)).
+- **No limit on the runs:** a recognition call per photo, an embedding per session and up to five model calls per turn, bounded by nothing but the key ([backlog.md](backlog.md#a-daily-limit-per-account)).
+- **English only,** as the other agents.
 
 ### Duplicate check
 
@@ -1221,5 +1388,5 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 
 [deployment.md](deployment.md#going-live) starts with these gates.
 
-- **Abuse and spending limits:** everyone with an account can spend the server's OpenRouter credits: an assistant request is up to six model calls, the decluttering discovery reads the whole catalog on each run, and nothing limits the runs. On the author's machine the backend binds to `127.0.0.1`. In the cloud, only those who know the sign-up password can create an account, and the credit limit of the cloud's own key is the only cap on spending ([ADR-0014](adr/0014-signup-password.md)). The password is shared: it cannot be revoked per person, and nothing limits the guesses at it. No stage plans the limits of a public service, so they block a sign-up open to people the author does not know ([backlog.md](backlog.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
+- **Abuse and spending limits:** everyone with an account can spend the server's OpenRouter credits: an assistant request is up to six model calls, the decluttering discovery reads the whole catalog on each run, a Wannabuy turn is up to five model calls, and nothing limits the runs. On the author's machine the backend binds to `127.0.0.1`. In the cloud, only those who know the sign-up password can create an account, and the credit limit of the cloud's own key is the only cap on spending ([ADR-0014](adr/0014-signup-password.md)). The password is shared: it cannot be revoked per person, and nothing limits the guesses at it. No stage plans the limits of a public service, so they block a sign-up open to people the author does not know ([backlog.md](backlog.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
 - **Privacy terms (D3):** the server stores catalogs and photos, and the data is pseudonymous, not anonymous, and Open-Meteo receives the person's rounded location or a place name with the server's IP address, which it keeps for 90 days ([ADR-0018](adr/0018-open-meteo-weather.md)). Until the terms are settled, demos use synthetic data only ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).

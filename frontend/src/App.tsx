@@ -7,6 +7,8 @@ import TrialPage from './pages/TrialPage';
 import SettingsPage from './pages/SettingsPage';
 import DeclutteringPage from './pages/DeclutteringPage';
 import DeclutteringSessionPage from './pages/DeclutteringSessionPage';
+import WannabuyPage from './pages/WannabuyPage';
+import WannabuySessionPage from './pages/WannabuySessionPage';
 import CapturePreview from './features/capture/CapturePreview';
 import AccountGate from './features/account/AccountGate';
 import { queryClient } from './api/queryClient';
@@ -32,6 +34,8 @@ function App() {
                 element={<DeclutteringSessionPage />}
               />
             </Route>
+            <Route path={routes.wannabuy} element={<WannabuyPage />} />
+            <Route path={routes.wannabuySession(':id')} element={<WannabuySessionPage />} />
           </Routes>
         </AccountGate>
       </Router>

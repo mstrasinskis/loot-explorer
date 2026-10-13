@@ -168,6 +168,7 @@ async def send_messages(
     log["dropped_chunk_ids"] = answer.dropped_chunk_ids
     log["needs_location"] = trace.needs_location
     log["offers_decluttering"] = answer.offers_decluttering
+    log["offers_wannabuy"] = answer.purchase is not None
     response = AssistantResponse(
         reply=answer.reply,
         question=answer.question,
@@ -180,6 +181,7 @@ async def send_messages(
         usage=sum_usage(trace, settings.chat_model),
         needs_location=trace.needs_location,
         offers_decluttering=answer.offers_decluttering,
+        purchase=answer.purchase,
     )
     yield ascii_event(AssistantAnswerEvent(type="answer", answer=response))
 

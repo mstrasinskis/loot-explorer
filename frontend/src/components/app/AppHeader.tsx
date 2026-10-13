@@ -6,8 +6,10 @@ import {
   Check,
   EllipsisVertical,
   type LucideIcon,
+  ShoppingCart,
   SlidersVertical,
 } from 'lucide-react';
+import { useWannabuyCamera } from '../../features/wannabuy/useWannabuyCamera';
 import { cn } from '../../lib/utils';
 import { routes } from '../../routes';
 import { type Theme, useUserStore } from '../../store';
@@ -60,6 +62,26 @@ const MenuLink: React.FC<MenuLinkProps> = ({ to, icon: Icon, testId, children })
   );
 };
 
+/**
+ * Wannabuy in the menu, which opens the camera at once, and with a photo, the Wannabuy page on it.
+ * It is checked on the Wannabuy pages, a session's included.
+ */
+const WannabuyItem: React.FC<{ onSelect: () => void }> = ({ onSelect }) => {
+  const current = useMatch({ path: routes.wannabuy, end: false }) !== null;
+  return (
+    <DropdownMenuItem
+      onSelect={onSelect}
+      data-test-id="wannabuy-menu-item"
+      aria-current={current ? 'page' : undefined}
+      className={cn(current && 'bg-accent')}
+    >
+      <ShoppingCart aria-hidden="true" />
+      Wannabuy
+      {current && <Check aria-hidden="true" className="ml-auto" />}
+    </DropdownMenuItem>
+  );
+};
+
 const THEMES: readonly { value: Theme; label: string }[] = [
   { value: 'auto', label: 'Auto' },
   { value: 'light', label: 'Light' },
@@ -106,6 +128,8 @@ const ThemeRow: React.FC = () => {
 /** The header of every page but the start screen: the logo or the way back, and the menu. */
 const AppHeader: React.FC<AppHeaderProps> = ({ title, back, phoneTitle }) => {
   const isFlow = title !== undefined && back === undefined;
+  // Outside the menu, whose items go when it closes, so that its alert outlives the menu.
+  const wannabuyCamera = useWannabuyCamera();
 
   return (
     <header
@@ -157,6 +181,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, back, phoneTitle }) => {
           <MenuLink to={routes.decluttering} icon={BrushCleaning} testId="decluttering-link">
             Declutter
           </MenuLink>
+          {/* The camera opens in the click itself, so that the mobile browser allows it. */}
+          <WannabuyItem onSelect={() => void wannabuyCamera.takePhoto()} />
           <DropdownMenuSeparator />
           <ThemeRow />
           <MenuLink to={routes.settings} icon={SlidersVertical} testId="settings-link">
@@ -164,6 +190,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, back, phoneTitle }) => {
           </MenuLink>
         </DropdownMenuContent>
       </DropdownMenu>
+      {wannabuyCamera.dialogNode}
     </header>
   );
 };

@@ -1,6 +1,6 @@
 # Backlog
 
-This file holds the open work: the gates of going live, the provisional decisions, the boards that the design canvas lacks, Wannabuy, the next feature, and the features and operations that nothing schedules. Add an entry when work is deferred, when a decision is taken provisionally, or when a known gap is accepted for now. When the work is done, record the outcome where it belongs, usually in an ADR or in [architecture.md](architecture.md), and delete the entry. Paths are relative to the repository root.
+This file holds the open work: the gates of going live, the provisional decisions, the boards that the design canvas lacks, and the features and operations that nothing schedules. Add an entry when work is deferred, when a decision is taken provisionally, or when a known gap is accepted for now. When the work is done, record the outcome where it belongs, usually in an ADR or in [architecture.md](architecture.md), and delete the entry. Paths are relative to the repository root.
 
 ## Gates
 
@@ -26,6 +26,7 @@ Each entry says what it blocks. Going live on Render and Supabase, which Stage 7
 - **Why:**
   - Everyone with an account can send photos to recognition, and the server's OpenRouter key pays for each one. They can also store items and photos.
   - The decluttering discovery reads the whole catalog, or the part the chat named, on each run, and nothing limits the runs; a session's turn is up to four model calls, each with the catalog ([ADR-0017](adr/0017-decluttering-with-write-tools.md)).
+  - Wannabuy adds a recognition call per photo, an embedding per session and up to five model calls per turn ([ADR-0021](adr/0021-wannabuy.md)).
   - The app bounds neither the number of requests nor the spending. The checks on the model output run only after a call is billed.
   - The sign-up password is shared. It cannot be revoked per person, and nothing limits the guesses at it.
 - **To resolve:** nothing plans these limits. Stage 7 prepared a deployment without them on 2026-09-28. The daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in [A daily limit per account](#a-daily-limit-per-account) below, and the key's small prepaid balance is the hard cap on spending. A sign-up for anyone needs at least:
@@ -68,7 +69,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
   - OpenRouter serves it from OpenAI, Azure and Amazon Bedrock. Bedrock serves it without structured output.
   - In the checks, it passed all five conversations, for $0.0026 a run and 5.3 seconds per answer at the median. `google/gemini-3.7-flash` passed them too, at ten times the cost and the same latency, and `google/gemini-3.8-flash` lost cases to `HTTP 504` from OpenRouter in two runs out of three.
 - **Why it is still debt:**
-  - The checks are fifteen conversations, judged by rules. They tell a broken agent from a working one and rank the candidates on cost and reliability, but not on the quality of the answers.
+  - The checks are sixteen conversations, judged by rules. They tell a broken agent from a working one and rank the candidates on cost and reliability, but not on the quality of the answers.
   - On OpenRouter's τ²-bench airline, which tests tool calling on the endpoints that serve OpenRouter's traffic, it scored 70.7% at $0.009 per task on 2026-09-25, against 80.6% at $0.077 per task for `google/gemini-3.7-flash`. The checks did not show that difference; a harder question might.
 - **To resolve:** an eval with more conversations, follow-ups included, and a judge of the answers, as the Stage 4 eval measures the search. Nothing plans it.
 - **Cost of a switch:**
@@ -98,6 +99,12 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 - **To resolve:** in `backend/`, `uv run python -m evals.decluttering.discover --today 2026-07-15`, then `uv run python -m evals.decluttering.chat <group>` for up to five proposed groups, answering as the owner from `backend/seed/profile.json` and the answer key in `backend/seed/README.md`. Judge the stopping rule with the run's `summary.md` and the transcripts, fill in the capture points of each session, commit the results folder and record the outcome in [architecture.md](architecture.md#decluttering-checks). If the rule says revise, the prompts change, each in a commit of its own, and the checks run again; if it says stop, ADR-0017 records why and the journey is rethought. Then this entry goes.
 - **Not covered:** a run over a part of the catalog, as the chat starts one. `evals.decluttering.discover` reads the whole seed, and the API tests check the chosen items and the line that tells the model about them. A scoped check against the answer key's bags would be a flag of that command, if the gate's runs call for it.
 
+### Wannabuy's prompts not checked against a real model
+
+- **Blocks:** nothing in the code. Wannabuy is built ([ADR-0021](adr/0021-wannabuy.md)), and its tests run scripted turns.
+- **Why it is open:** Wannabuy's recognition prompt, `build_wannabuy_prompt()` in `backend/app/recognition/prompt.py`, the session rules in `backend/app/wannabuy/prompt.py` and the assistant's offer of a session were written without a run against a real model, because the runs spend credits and are the author's. Nothing has measured whether the prompt leaves a shop's fittings out and reads the prices from the tags, whether the opening names only the alike items among the ten nearest, or whether the agent stops at a good reason.
+- **To resolve:** the author's runs. Wannabuy's recognition in the app on a few photos of products, on a shelf, on a screen and in a hand, some with a price tag; in `backend/`, `uv run python -m evals.assistant.run --max-cost-usd 0.10`, whose purchase case checks the offer; and a few sessions in the app on the seed catalog: a thing that duplicates an item, one that nothing is like, and one argued with a good reason. A prompt that needs a change gets a commit of its own, and the outcome goes into [architecture.md](architecture.md#wannabuy). Then this entry goes.
+
 ## Design
 
 The design canvas, the author's private claude.ai artifact, draws the main screens of the app in both themes, and the guide's [Screens](style-guide.md#screens) show its renders ([ADR-0020](adr/0020-heather-and-mist.md)).
@@ -113,33 +120,10 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
   - the chat before the first question, the steps while an answer is prepared, a clarifying question, the sources, the offer to share the location with its notice, and the offer *Find excess among these N items*
   - an active trial with its actions, *Needed it* and *Finish*, and the end of a trial on the desktop and with its *Extend…*
   - Settings while it loads, after a failure, with no notes and with no AI requests
+  - Wannabuy: the menu's item, the page without a photo, the recognition, the pick of a thing, the start, nothing found and a failure, the session with its decisions and once closed, and the chat's offer *Think it over*
   - the confirmations of a deletion
 - **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
 - **Done when:** the canvas has a board for each of these screens and states.
-
-## Wannabuy
-
-Before buying something, the person photographs it, and the app shows what they already own like it and talks the purchase over with them. The author asked for it on 2026-10-12, as the feature that follows the restyle. Its aim is to talk the person out of the purchase, but a good reason wins, because the decision is theirs. It is the other side of decluttering: a thing never bought never needs letting go.
-
-- **The flow:**
-  1. **The start.** *Wannabuy* in the ⋮ menu, under *Declutter*, with Lucide's `ShoppingCart`. Its click opens the camera at once, as the composer's camera button does, and a cancelled camera leaves the person where they were. `/wannabuy` opened without a photo says in a sentence what it is for, with *Take a photo*.
-  2. **The recognition** of the things in the photo that one could buy: products on a shelf, in a shop window or on a screen. It runs on the recognition model with a prompt of its own and gives the capture's fields: box, name, notes, category, colours and price, the price read from a tag or the screen when one shows. While it runs, a line says what the page is for.
-  3. **The pick.** With two things or more, the photo with its markers and a row per thing: the person chooses one, and *Think it over* starts the discussion. One thing starts it at once; none says so, with *Use another photo*.
-  4. **The discussion,** a session of its own agent on that thing.
-     - Before the first turn the backend looks for what the person owns like it: the thing's embedding against the catalog, as the duplicate check does, but with more results and no duplicate threshold. Those items, with their use, age and cost per use, go into the agent's prompt, with the notes about the person.
-     - The agent opens with what the person already has, and asks what the new thing would do that those don't. It brings up the thing's likely cost per use, waiting a few days, one in one out, and borrowing, renting or buying used, from the knowledge base.
-     - When the person gives a good reason, it says so and stops arguing: a worn-out or lost one, a need that nothing they own covers, or a thing it replaces that they will let go.
-     - Its replies cite the items they name, as the chat's do, and the person answers in a composer.
-  5. **The end.** *I don't need it*, the screen's heather action, and *Still wanna buy*, a quiet one, close the session with the outcome `skip` or `buy`, and a line acknowledges it. The person can also just leave: the session stays open at its URL.
-  6. **From the chat.** When the person tells the assistant they are thinking of buying something, the answer can offer *Think it over*, as it offers decluttering, with the thing described from the conversation and no photo. The button starts the same session.
-- **The design:**
-  - **A third agent, in packages of its own:** `backend/app/wannabuy/` and `frontend/src/features/wannabuy/`. It is built as the decluttering session is ([ADR-0017](adr/0017-decluttering-with-write-tools.md)): `create_agent` with a structured turn, the limit middlewares and a deadline, its own model instance, and the session's turns stored with it and replayed. Unlike that session, its tools only read: the assistant's `search_catalog`, `list_catalog` and `search_knowledge_base`.
-  - **A table `wannabuy_sessions`:** the account, the thing as JSON with the crop's thumbnail when it came from a photo, the turns, the status and the outcome, with row-level security, as every table has.
-  - **Handles:** the model names items by their handles ([ADR-0019](adr/0019-item-handles.md)), and a grounding check drops the ones it was not shown.
-  - **Usage and tracing:** the turns are recorded under a usage kind `wannabuy`; the recognition stays `recognition`, and the search `embedding`. The turns are traced as the decluttering turns are, and [ADR-0015](adr/0015-langsmith-tracing.md) then names them.
-  - **An ADR** records the agent, the second recognition prompt and the session.
-- **Not here:** a list of past sessions, saving the thing as an item once bought, and figures of what the person did not buy, which can read the outcomes later.
-- **Where to start:** `backend/app/decluttering/` for the session, `backend/app/recognition/` for a prompt beside the capture's, `backend/app/search/duplicates.py` for the search, and `offers_decluttering` in `backend/app/assistant/` for the chat's offer. The real calls, a check of the new prompt and an assistant eval case for the offer are the author's runs.
 
 ## Features
 
@@ -181,7 +165,8 @@ Before buying something, the person photographs it, and the app shows what they 
 
 - **Why:** Stage 3b proposed a bound on the requests that call a model, per account and day, as the course's optional rate-limiting task. On 2026-09-28 the author decided to run without a limit for now, and the limit left the stage. The key's small prepaid balance stays the hard cap on spending ([Abuse and spending limits](#abuse-and-spending-limits)).
 - **Decluttering added two kinds of runs** that the design below must cover: the discovery, `POST /api/decluttering/analysis`, whose one call reads the whole catalog, so its cost grows with the catalog, and the session turns, `POST /api/decluttering/sessions` and `…/{id}/messages`, each up to four model calls. The proposal put no limit on them until the validation says what the journey is worth ([excess-review-proposal.md](excess-review-proposal.md#cost)).
-- **The design, as decided while detailing 3b:** count the account's `usage_records` of the UTC day, which are the billed calls that Settings already shows, so an assistant question counts each of its model calls, a decluttering turn each of its own, and every saved item its embedding. The number is a setting. A dependency after `require_client_header` counts and commits, and refuses `POST /api/recognize`, `POST /api/items/duplicates`, `POST /api/assistant/messages`, `POST /api/decluttering/analysis`, `POST /api/decluttering/sessions` and `POST /api/decluttering/sessions/{id}/messages` with 429 and a code of its own before any model call. A save at the limit keeps the item and skips its embedding in `embed_item`, with a log line, for the backfill. The seed and the backfill stay unlimited. The frontend adds the code to its maps in `src/api/errors.ts`, `src/features/capture/recognitionApi.ts`, `src/features/assistant/assistantApi.ts`, `src/features/decluttering/declutteringApi.ts` and `src/features/decluttering/sessionsApi.ts`, and an explicit branch for the duplicate check, whose error has no map.
+- **Wannabuy added two more** ([ADR-0021](adr/0021-wannabuy.md)): its recognition, `POST /api/wannabuy/recognize`, and its session turns, `POST /api/wannabuy/sessions`, which embeds the thing before the opening turn, and `…/{id}/messages`, each up to five model calls.
+- **The design, as decided while detailing 3b:** count the account's `usage_records` of the UTC day, which are the billed calls that Settings already shows, so an assistant question counts each of its model calls, a decluttering turn each of its own, and every saved item its embedding. The number is a setting. A dependency after `require_client_header` counts and commits, and refuses `POST /api/recognize`, `POST /api/items/duplicates`, `POST /api/assistant/messages`, `POST /api/decluttering/analysis`, `POST /api/decluttering/sessions`, `POST /api/decluttering/sessions/{id}/messages`, `POST /api/wannabuy/recognize`, `POST /api/wannabuy/sessions` and `POST /api/wannabuy/sessions/{id}/messages` with 429 and a code of its own before any model call. A save at the limit keeps the item and skips its embedding in `embed_item`, with a log line, for the backfill. The seed and the backfill stay unlimited. The frontend adds the code to its maps in `src/api/errors.ts`, `src/features/capture/recognitionApi.ts`, `src/features/assistant/assistantApi.ts`, `src/features/decluttering/declutteringApi.ts`, `src/features/decluttering/sessionsApi.ts` and `src/features/wannabuy/wannabuyApi.ts`, and an explicit branch for the duplicate check, whose error has no map.
 - **Where to start:** `backend/app/dependencies.py` for the dependency, `backend/app/usage/service.py` for the count, `backend/app/search/index.py` for the save. The DB-less tests override the dependency in `without_accounts()` of `backend/tests/conftest.py`.
 
 ### Names for the form fields
@@ -274,6 +259,11 @@ Before buying something, the person photographs it, and the app shows what they 
 
 - **Why:** the render of a trial's end says *You said you didn't need it at both check-ins.* ([style-guide.md](style-guide.md#the-end-of-a-trial)): the app would ask during a trial whether the item was needed, and the end would say whether it was missed. Today the person records a need with *Needed it*, which writes a note on the item, and a trial carries no count of the needs.
 - **Where to start:** a count of the needs on `Trial`, which the end of a trial can use at once. The check-ins themselves need a prompt during the trial, in the app or through a channel, the question of [Notifications when a trial ends](#notifications-when-a-trial-ends).
+
+### What Wannabuy left for later
+
+- **Why:** Wannabuy was built without three parts that its design named ([ADR-0021](adr/0021-wannabuy.md)): a list of the past sessions, which only their URLs reach now; the thing saved as an item once bought; and figures of what the person did not buy, such as the sessions closed with `skip` and the money they kept, beside [What you let go this year](#what-you-let-go-this-year).
+- **Where to start:** `wannabuy_sessions` holds the thing, its thumbnail, the outcome and the times, so the list, a `GET /api/wannabuy/sessions` as the decluttering sessions have, and the figures need no change to the table. Saving the thing would open the item editor on the session's thing; its photo would be the thumbnail, because the session keeps no crop.
 
 ## Operations
 

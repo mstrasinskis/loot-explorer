@@ -134,6 +134,17 @@
             "title": "Offersdecluttering",
             "type": "boolean"
           },
+          "purchase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WannabuyThing"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The thing, when the person is thinking of buying something, as the conversation describes it: the app then offers to think the purchase over with them, a Wannabuy session on it, `POST /api/wannabuy/sessions` with the thing and no photo. Null otherwise."
+          },
           "question": {
             "anyOf": [
               {
@@ -187,7 +198,8 @@
           "toolCalls",
           "usage",
           "needsLocation",
-          "offersDecluttering"
+          "offersDecluttering",
+          "purchase"
         ],
         "title": "AssistantResponse",
         "type": "object"
@@ -224,6 +236,21 @@
           "image"
         ],
         "title": "Body_recognize",
+        "type": "object"
+      },
+      "Body_recognize_wannabuy": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "description": "The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "Body_recognize_wannabuy",
         "type": "object"
       },
       "Body_save_photo": {
@@ -2138,6 +2165,551 @@
           "lastRequestAt"
         ],
         "title": "UsageResponse",
+        "type": "object"
+      },
+      "WannabuyClose": {
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "description": "`skip` when the person doesn't need the thing, `buy` when they still want it",
+            "enum": [
+              "skip",
+              "buy"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "WannabuyClose",
+        "type": "object"
+      },
+      "WannabuyMessage": {
+        "description": "One exchange of a session: what the person said, and the agent's turn on it.",
+        "properties": {
+          "text": {
+            "description": "The person's message. The first one is the app's opening line.",
+            "title": "Text",
+            "type": "string"
+          },
+          "turn": {
+            "$ref": "#/components/schemas/WannabuyTurn"
+          }
+        },
+        "required": [
+          "text",
+          "turn"
+        ],
+        "title": "WannabuyMessage",
+        "type": "object"
+      },
+      "WannabuyMessageInput": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "description": "What the person says, at most 4000 characters",
+            "maxLength": 4000,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "WannabuyMessageInput",
+        "type": "object"
+      },
+      "WannabuySession": {
+        "description": "A session on a thing, with its turns, the opening turn first.",
+        "properties": {
+          "createdAt": {
+            "description": "Unix milliseconds",
+            "title": "Createdat",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/WannabuyMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "skip",
+                  "buy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the person closed the session: `skip`, they don't need the thing, or `buy`, they still want it. Null while it is open.",
+            "title": "Outcome"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "thing": {
+            "$ref": "#/components/schemas/WannabuyThing"
+          },
+          "thumbnail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The thing's crop of the photo, a `data:image/jpeg;base64,\u2026` URL, or null for a thing without a photo",
+            "title": "Thumbnail"
+          },
+          "updatedAt": {
+            "description": "Unix milliseconds, of the last turn or the close",
+            "title": "Updatedat",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "outcome",
+          "createdAt",
+          "updatedAt",
+          "thing",
+          "thumbnail",
+          "messages"
+        ],
+        "title": "WannabuySession",
+        "type": "object"
+      },
+      "WannabuySessionResult": {
+        "description": "The session that a start returns, with what the start billed.",
+        "properties": {
+          "createdAt": {
+            "description": "Unix milliseconds",
+            "title": "Createdat",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/WannabuyMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "skip",
+                  "buy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the person closed the session: `skip`, they don't need the thing, or `buy`, they still want it. Null while it is open.",
+            "title": "Outcome"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "thing": {
+            "$ref": "#/components/schemas/WannabuyThing"
+          },
+          "thumbnail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The thing's crop of the photo, a `data:image/jpeg;base64,\u2026` URL, or null for a thing without a photo",
+            "title": "Thumbnail"
+          },
+          "updatedAt": {
+            "description": "Unix milliseconds, of the last turn or the close",
+            "title": "Updatedat",
+            "type": "integer"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sum over the thing's embedding and the opening turn's model calls and embeddings, under the chat model's name. Null when the provider billed nothing."
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "outcome",
+          "createdAt",
+          "updatedAt",
+          "thing",
+          "thumbnail",
+          "messages",
+          "usage"
+        ],
+        "title": "WannabuySessionResult",
+        "type": "object"
+      },
+      "WannabuySessionStart": {
+        "additionalProperties": false,
+        "properties": {
+          "photo": {
+            "anyOf": [
+              {
+                "maxLength": 2000000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The thing's crop of the photo, a base64 data URL of a JPEG, PNG, WebP or GIF of at most 2000000 characters, of which the session keeps a thumbnail, or null for a thing from the chat",
+            "title": "Photo"
+          },
+          "thing": {
+            "$ref": "#/components/schemas/WannabuyThingInput"
+          }
+        },
+        "required": [
+          "thing"
+        ],
+        "title": "WannabuySessionStart",
+        "type": "object"
+      },
+      "WannabuyThing": {
+        "description": "The thing that the person is thinking of buying, as the recognition or the chat described\nit, with the fields of an item.",
+        "properties": {
+          "category": {
+            "enum": [
+              "accessories",
+              "bags",
+              "cable",
+              "care",
+              "cleaning",
+              "clothing",
+              "electronics",
+              "footwear",
+              "furniture",
+              "hobbies",
+              "home",
+              "kitchen",
+              "mobility",
+              "paper",
+              "pets",
+              "sports",
+              "storage",
+              "textiles",
+              "tools",
+              "other"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "colors": {
+            "description": "The dominant color first, or none when unknown",
+            "items": {
+              "enum": [
+                "red",
+                "orange",
+                "yellow",
+                "green",
+                "blue",
+                "purple",
+                "pink",
+                "brown",
+                "navy",
+                "olive",
+                "maroon",
+                "black",
+                "white",
+                "gray",
+                "beige",
+                "silver",
+                "gold",
+                "rose gold",
+                "transparent",
+                "multicolor"
+              ],
+              "type": "string"
+            },
+            "title": "Colors",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "description": "One sentence each: what it is, its details and its purposes",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "purchasePrice": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "US dollars, from its tag or the screen, or estimated, or null when unknown",
+            "title": "Purchaseprice"
+          }
+        },
+        "required": [
+          "name",
+          "notes",
+          "category",
+          "colors",
+          "purchasePrice"
+        ],
+        "title": "WannabuyThing",
+        "type": "object"
+      },
+      "WannabuyThingInput": {
+        "additionalProperties": false,
+        "description": "The thing as a client sends it: as the recognition found it, or as the chat's answer\ndescribed it.",
+        "properties": {
+          "category": {
+            "enum": [
+              "accessories",
+              "bags",
+              "cable",
+              "care",
+              "cleaning",
+              "clothing",
+              "electronics",
+              "footwear",
+              "furniture",
+              "hobbies",
+              "home",
+              "kitchen",
+              "mobility",
+              "paper",
+              "pets",
+              "sports",
+              "storage",
+              "textiles",
+              "tools",
+              "other"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "colors": {
+            "description": "The dominant color first, each once, or none when unknown",
+            "items": {
+              "enum": [
+                "red",
+                "orange",
+                "yellow",
+                "green",
+                "blue",
+                "purple",
+                "pink",
+                "brown",
+                "navy",
+                "olive",
+                "maroon",
+                "black",
+                "white",
+                "gray",
+                "beige",
+                "silver",
+                "gold",
+                "rose gold",
+                "transparent",
+                "multicolor"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Colors",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "description": "One sentence each",
+            "items": {
+              "maxLength": 500,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Notes",
+            "type": "array"
+          },
+          "purchasePrice": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "US dollars, or null when unknown",
+            "title": "Purchaseprice"
+          }
+        },
+        "required": [
+          "name",
+          "category"
+        ],
+        "title": "WannabuyThingInput",
+        "type": "object"
+      },
+      "WannabuyTurn": {
+        "description": "A turn of the agent: its reply, the person's items that it names, the advice it draws\non, and its question.",
+        "properties": {
+          "itemIds": {
+            "description": "The person's items that the reply names, which the agent was shown",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Itemids",
+            "type": "array"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One question for the person, or null",
+            "title": "Question"
+          },
+          "reply": {
+            "description": "Plain text",
+            "title": "Reply",
+            "type": "string"
+          },
+          "sources": {
+            "description": "The knowledge-base chunks that the reply draws on",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reply",
+          "itemIds",
+          "sources",
+          "question"
+        ],
+        "title": "WannabuyTurn",
+        "type": "object"
+      },
+      "WannabuyTurnResult": {
+        "description": "A turn with what its request billed.",
+        "properties": {
+          "itemIds": {
+            "description": "The person's items that the reply names, which the agent was shown",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Itemids",
+            "type": "array"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One question for the person, or null",
+            "title": "Question"
+          },
+          "reply": {
+            "description": "Plain text",
+            "title": "Reply",
+            "type": "string"
+          },
+          "sources": {
+            "description": "The knowledge-base chunks that the reply draws on",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sum over the turn's model calls and its tools' embeddings, under the chat model's name. Null when the provider billed nothing."
+          }
+        },
+        "required": [
+          "reply",
+          "itemIds",
+          "sources",
+          "question",
+          "usage"
+        ],
+        "title": "WannabuyTurnResult",
         "type": "object"
       }
     },
@@ -4596,6 +5168,605 @@
           }
         ],
         "summary": "Read Usage"
+      }
+    },
+    "/api/wannabuy/recognize": {
+      "post": {
+        "description": "Recognize the things in a photo that one could buy: on a shelf, in a shop window or on a\nscreen. The answer has the shape of `POST /api/recognize`'s, from the same model with a\nprompt of its own, and each price is the one on a tag or the screen when the photo shows it.\n\nEach request that the provider billed, failed ones included, counts in `GET /api/usage`.",
+        "operationId": "recognize_wannabuy",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_recognize_wannabuy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecognizeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "image_too_large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unsupported_image"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "sensitive_content, low_confidence, unsupported_content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_model_output, provider_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_configured"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "provider_timeout"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Recognize Wannabuy"
+      }
+    },
+    "/api/wannabuy/sessions": {
+      "post": {
+        "description": "Start a session on a thing that the person is thinking of buying, as the recognition\nfound it or as the assistant described it, and run the opening turn: the agent names what\nthey own like it and asks what the new thing would do that those don't. With a photo, the\nsession keeps a thumbnail of it.\n\nFirst the thing is embedded, as the duplicate check embeds an unsaved item, and the session\nkeeps the account's items nearest to it, up to ten, with no threshold, which every turn's\nprompt lists with their use, age, price and cost per use, beside the notes about the person.\nThe agent may look up other items and the knowledge base, through tools that only read. The\nembedding and each model call that the provider billed count in `GET /api/usage`, in a\nfailed request too. A failed opening turn leaves no session. A photo that is not a JPEG, PNG,\nWebP or GIF gets 415 `unsupported_image`, and one over the pixel limit 413\n`image_too_large`. Without an OpenRouter key, 503 `not_configured` before any work.",
+        "operationId": "start_wannabuy_session",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WannabuySessionStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WannabuySessionResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "image_too_large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unsupported_image"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "call_limit_exceeded, invalid_model_output, provider_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_configured"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "provider_timeout"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Start Wannabuy Session"
+      }
+    },
+    "/api/wannabuy/sessions/{session_id}": {
+      "get": {
+        "description": "The session with its turns, the opening turn first. A session that is not the account's\ngets 404.",
+        "operationId": "read_wannabuy_session",
+        "parameters": [
+          {
+            "description": "The session's ID",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "The session's ID",
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WannabuySession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Read Wannabuy Session"
+      }
+    },
+    "/api/wannabuy/sessions/{session_id}/close": {
+      "post": {
+        "description": "Close the session with the person's decision: `skip`, they don't need the thing, or\n`buy`, they still want it. It takes no more messages, and stays readable. Closing it again\nchanges nothing, the first decision included. A session that is not the account's gets 404.",
+        "operationId": "close_wannabuy_session",
+        "parameters": [
+          {
+            "description": "The session's ID",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "The session's ID",
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WannabuyClose"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Close Wannabuy Session"
+      }
+    },
+    "/api/wannabuy/sessions/{session_id}/messages": {
+      "post": {
+        "description": "Say something in the session and get the agent's turn on it: its reply, the items it\nnames, the advice it draws on and its question. The agent reads the session's last ten\nturns, the thing, the items nearest to it as the catalog holds them now, and the notes about\nthe person.\n\nA failed turn leaves the session as it was. A closed session gets 400 `invalid_request`,\nand a session that is not the account's 404.",
+        "operationId": "send_wannabuy_message",
+        "parameters": [
+          {
+            "description": "The session's ID",
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "description": "The session's ID",
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WannabuyMessageInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WannabuyTurnResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_found"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "call_limit_exceeded, invalid_model_output, provider_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_configured"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "provider_timeout"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Send Wannabuy Message"
       }
     }
   }

@@ -14,8 +14,11 @@ import pytest
 import respx
 from fastapi.testclient import TestClient
 
+from app.catalog.fields import COLORS
 from app.config import Settings
 from app.main import create_app
+from app.recognition.constants import CATEGORY_HINTS
+from app.recognition.prompt import build_recognition_prompt, build_wannabuy_prompt
 from app.recognition.schemas import RecognizeResponse
 from app.recognition.service import recognize_image
 from tests.conftest import TEST_API_KEY, without_accounts
@@ -427,6 +430,34 @@ def test_the_caller_can_decide_about_the_temperature(
     assert body["model"] == "acme/vision-1"
     assert ("temperature" in body) is use_temperature
     assert body.get("temperature", 0) == 0
+
+
+def test_the_capture_sends_its_prompt_and_wannabuy_its_own(client: TestClient) -> None:
+    with respx.mock:
+        route = answer_with_item()
+        captured = post_image(client)
+        capture = sent_body(route)
+        response = post_image(client, path="/api/wannabuy/recognize")
+        wannabuy = sent_body(route)
+
+    assert capture["messages"][0]["content"][0]["text"] == build_recognition_prompt()
+    assert wannabuy["messages"][0]["content"][0]["text"] == build_wannabuy_prompt()
+    # Both prompts ask for the same output, so one parser reads both answers.
+    assert {**wannabuy, "messages": None} == {**capture, "messages": None}
+    assert response.status_code == 200
+    assert response.json() == captured.json()
+
+
+def test_the_wannabuy_prompt_asks_for_the_products_and_the_tag_price() -> None:
+    prompt = build_wannabuy_prompt()
+
+    assert prompt != build_recognition_prompt()
+    assert "products in the photo that the person could buy" in prompt
+    assert "When a price tag, a label or the screen shows its price, use that price" in prompt
+    # The capture's vocabulary, so a thing's fields are an item's
+    for key in CATEGORY_HINTS:
+        assert f'"{key}"' in prompt
+    assert json.dumps(COLORS, separators=(",", ":")) in prompt
 
 
 def test_lone_surrogate_in_the_model_output_reaches_the_client_escaped(

@@ -14,7 +14,7 @@ from app.models import UsageRecord
 from app.schemas import Usage, unix_ms
 from app.usage.schemas import UsageResponse
 
-UsageKind = Literal["recognition", "embedding", "chat", "decluttering"]
+UsageKind = Literal["recognition", "embedding", "chat", "decluttering", "wannabuy"]
 
 
 async def record_usage(

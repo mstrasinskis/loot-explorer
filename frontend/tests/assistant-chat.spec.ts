@@ -43,6 +43,7 @@ const answer = (reply: string, fields: Partial<AssistantResponse> = {}): Assista
   usage: USAGE,
   needsLocation: false,
   offersDecluttering: false,
+  purchase: null,
   ...fields,
 });
 

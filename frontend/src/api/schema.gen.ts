@@ -504,6 +504,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/wannabuy/recognize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recognize Wannabuy
+         * @description Recognize the things in a photo that one could buy: on a shelf, in a shop window or on a
+         *     screen. The answer has the shape of `POST /api/recognize`'s, from the same model with a
+         *     prompt of its own, and each price is the one on a tag or the screen when the photo shows it.
+         *
+         *     Each request that the provider billed, failed ones included, counts in `GET /api/usage`.
+         */
+        post: operations["recognize_wannabuy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wannabuy/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Wannabuy Session
+         * @description Start a session on a thing that the person is thinking of buying, as the recognition
+         *     found it or as the assistant described it, and run the opening turn: the agent names what
+         *     they own like it and asks what the new thing would do that those don't. With a photo, the
+         *     session keeps a thumbnail of it.
+         *
+         *     First the thing is embedded, as the duplicate check embeds an unsaved item, and the session
+         *     keeps the account's items nearest to it, up to ten, with no threshold, which every turn's
+         *     prompt lists with their use, age, price and cost per use, beside the notes about the person.
+         *     The agent may look up other items and the knowledge base, through tools that only read. The
+         *     embedding and each model call that the provider billed count in `GET /api/usage`, in a
+         *     failed request too. A failed opening turn leaves no session. A photo that is not a JPEG, PNG,
+         *     WebP or GIF gets 415 `unsupported_image`, and one over the pixel limit 413
+         *     `image_too_large`. Without an OpenRouter key, 503 `not_configured` before any work.
+         */
+        post: operations["start_wannabuy_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wannabuy/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Wannabuy Session
+         * @description The session with its turns, the opening turn first. A session that is not the account's
+         *     gets 404.
+         */
+        get: operations["read_wannabuy_session"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wannabuy/sessions/{session_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Wannabuy Session
+         * @description Close the session with the person's decision: `skip`, they don't need the thing, or
+         *     `buy`, they still want it. It takes no more messages, and stays readable. Closing it again
+         *     changes nothing, the first decision included. A session that is not the account's gets 404.
+         */
+        post: operations["close_wannabuy_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wannabuy/sessions/{session_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Wannabuy Message
+         * @description Say something in the session and get the agent's turn on it: its reply, the items it
+         *     names, the advice it draws on and its question. The agent reads the session's last ten
+         *     turns, the thing, the items nearest to it as the catalog holds them now, and the notes about
+         *     the person.
+         *
+         *     A failed turn leaves the session as it was. A closed session gets 400 `invalid_request`,
+         *     and a session that is not the account's 404.
+         */
+        post: operations["send_wannabuy_message"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -576,6 +701,8 @@ export interface components {
              * @description True when the person asked to declutter a part of their catalog and `items` holds it, two or more: the app then offers to look for excess among them, a run of `POST /api/decluttering/analysis` on their IDs.
              */
             offersDecluttering: boolean;
+            /** @description The thing, when the person is thinking of buying something, as the conversation describes it: the app then offers to think the purchase over with them, a Wannabuy session on it, `POST /api/wannabuy/sessions` with the thing and no photo. Null otherwise. */
+            purchase: components["schemas"]["WannabuyThing"] | null;
             /**
              * Question
              * @description A clarifying question, when the request was ambiguous. Null otherwise.
@@ -613,6 +740,14 @@ export interface components {
         };
         /** Body_recognize */
         Body_recognize: {
+            /**
+             * Image
+             * @description The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.
+             */
+            image: string;
+        };
+        /** Body_recognize_wannabuy */
+        Body_recognize_wannabuy: {
             /**
              * Image
              * @description The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.
@@ -1580,6 +1715,237 @@ export interface components {
             totalCents: number;
             /** Totaltokens */
             totalTokens: number;
+        };
+        /** WannabuyClose */
+        WannabuyClose: {
+            /**
+             * Outcome
+             * @description `skip` when the person doesn't need the thing, `buy` when they still want it
+             * @enum {string}
+             */
+            outcome: "skip" | "buy";
+        };
+        /**
+         * WannabuyMessage
+         * @description One exchange of a session: what the person said, and the agent's turn on it.
+         */
+        WannabuyMessage: {
+            /**
+             * Text
+             * @description The person's message. The first one is the app's opening line.
+             */
+            text: string;
+            turn: components["schemas"]["WannabuyTurn"];
+        };
+        /** WannabuyMessageInput */
+        WannabuyMessageInput: {
+            /**
+             * Text
+             * @description What the person says, at most 4000 characters
+             */
+            text: string;
+        };
+        /**
+         * WannabuySession
+         * @description A session on a thing, with its turns, the opening turn first.
+         */
+        WannabuySession: {
+            /**
+             * Createdat
+             * @description Unix milliseconds
+             */
+            createdAt: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Messages */
+            messages: components["schemas"]["WannabuyMessage"][];
+            /**
+             * Outcome
+             * @description How the person closed the session: `skip`, they don't need the thing, or `buy`, they still want it. Null while it is open.
+             */
+            outcome: ("skip" | "buy") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            thing: components["schemas"]["WannabuyThing"];
+            /**
+             * Thumbnail
+             * @description The thing's crop of the photo, a `data:image/jpeg;base64,…` URL, or null for a thing without a photo
+             */
+            thumbnail: string | null;
+            /**
+             * Updatedat
+             * @description Unix milliseconds, of the last turn or the close
+             */
+            updatedAt: number;
+        };
+        /**
+         * WannabuySessionResult
+         * @description The session that a start returns, with what the start billed.
+         */
+        WannabuySessionResult: {
+            /**
+             * Createdat
+             * @description Unix milliseconds
+             */
+            createdAt: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Messages */
+            messages: components["schemas"]["WannabuyMessage"][];
+            /**
+             * Outcome
+             * @description How the person closed the session: `skip`, they don't need the thing, or `buy`, they still want it. Null while it is open.
+             */
+            outcome: ("skip" | "buy") | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            thing: components["schemas"]["WannabuyThing"];
+            /**
+             * Thumbnail
+             * @description The thing's crop of the photo, a `data:image/jpeg;base64,…` URL, or null for a thing without a photo
+             */
+            thumbnail: string | null;
+            /**
+             * Updatedat
+             * @description Unix milliseconds, of the last turn or the close
+             */
+            updatedAt: number;
+            /** @description The sum over the thing's embedding and the opening turn's model calls and embeddings, under the chat model's name. Null when the provider billed nothing. */
+            usage: components["schemas"]["Usage"] | null;
+        };
+        /** WannabuySessionStart */
+        WannabuySessionStart: {
+            /**
+             * Photo
+             * @description The thing's crop of the photo, a base64 data URL of a JPEG, PNG, WebP or GIF of at most 2000000 characters, of which the session keeps a thumbnail, or null for a thing from the chat
+             */
+            photo?: string | null;
+            thing: components["schemas"]["WannabuyThingInput"];
+        };
+        /**
+         * WannabuyThing
+         * @description The thing that the person is thinking of buying, as the recognition or the chat described
+         *     it, with the fields of an item.
+         */
+        WannabuyThing: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "accessories" | "bags" | "cable" | "care" | "cleaning" | "clothing" | "electronics" | "footwear" | "furniture" | "hobbies" | "home" | "kitchen" | "mobility" | "paper" | "pets" | "sports" | "storage" | "textiles" | "tools" | "other";
+            /**
+             * Colors
+             * @description The dominant color first, or none when unknown
+             */
+            colors: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "multicolor")[];
+            /** Name */
+            name: string;
+            /**
+             * Notes
+             * @description One sentence each: what it is, its details and its purposes
+             */
+            notes: string[];
+            /**
+             * Purchaseprice
+             * @description US dollars, from its tag or the screen, or estimated, or null when unknown
+             */
+            purchasePrice: number | null;
+        };
+        /**
+         * WannabuyThingInput
+         * @description The thing as a client sends it: as the recognition found it, or as the chat's answer
+         *     described it.
+         */
+        WannabuyThingInput: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "accessories" | "bags" | "cable" | "care" | "cleaning" | "clothing" | "electronics" | "footwear" | "furniture" | "hobbies" | "home" | "kitchen" | "mobility" | "paper" | "pets" | "sports" | "storage" | "textiles" | "tools" | "other";
+            /**
+             * Colors
+             * @description The dominant color first, each once, or none when unknown
+             */
+            colors?: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "multicolor")[];
+            /** Name */
+            name: string;
+            /**
+             * Notes
+             * @description One sentence each
+             */
+            notes?: string[];
+            /**
+             * Purchaseprice
+             * @description US dollars, or null when unknown
+             */
+            purchasePrice?: number | null;
+        };
+        /**
+         * WannabuyTurn
+         * @description A turn of the agent: its reply, the person's items that it names, the advice it draws
+         *     on, and its question.
+         */
+        WannabuyTurn: {
+            /**
+             * Itemids
+             * @description The person's items that the reply names, which the agent was shown
+             */
+            itemIds: string[];
+            /**
+             * Question
+             * @description One question for the person, or null
+             */
+            question: string | null;
+            /**
+             * Reply
+             * @description Plain text
+             */
+            reply: string;
+            /**
+             * Sources
+             * @description The knowledge-base chunks that the reply draws on
+             */
+            sources: components["schemas"]["Source"][];
+        };
+        /**
+         * WannabuyTurnResult
+         * @description A turn with what its request billed.
+         */
+        WannabuyTurnResult: {
+            /**
+             * Itemids
+             * @description The person's items that the reply names, which the agent was shown
+             */
+            itemIds: string[];
+            /**
+             * Question
+             * @description One question for the person, or null
+             */
+            question: string | null;
+            /**
+             * Reply
+             * @description Plain text
+             */
+            reply: string;
+            /**
+             * Sources
+             * @description The knowledge-base chunks that the reply draws on
+             */
+            sources: components["schemas"]["Source"][];
+            /** @description The sum over the turn's model calls and its tools' embeddings, under the chat model's name. Null when the provider billed nothing. */
+            usage: components["schemas"]["Usage"] | null;
         };
     };
     responses: never;
@@ -3185,6 +3551,423 @@ export interface operations {
             };
             /** @description forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    recognize_wannabuy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_recognize_wannabuy"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecognizeResponse"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description image_too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unsupported_image */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description sensitive_content, low_confidence, unsupported_content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_model_output, provider_error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    start_wannabuy_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WannabuySessionStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WannabuySessionResult"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description image_too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unsupported_image */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description call_limit_exceeded, invalid_model_output, provider_error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_wannabuy_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description The session's ID */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WannabuySession"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    close_wannabuy_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description The session's ID */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WannabuyClose"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    send_wannabuy_message: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path: {
+                /** @description The session's ID */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WannabuyMessageInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WannabuyTurnResult"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description call_limit_exceeded, invalid_model_output, provider_error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_timeout */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };

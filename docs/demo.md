@@ -1,8 +1,8 @@
 # Demo script
 
-How a reviewer runs Minifull from a fresh clone and walks through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that the Stage 6 review walked through on 2026-09-27, with decluttering, Stage 8, added on 2026-10-11, whose figures are estimates until the author's run. Paths are relative to the repository root.
+How a reviewer runs Minifull from a fresh clone and walks through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that the Stage 6 review walked through on 2026-09-27, with decluttering, Stage 8, and Wannabuy added since, whose figures are estimates until the author's runs. Paths are relative to the repository root.
 
-**You need:** macOS or Linux with [Node.js](https://nodejs.org/) 20.19 or newer, [uv](https://docs.astral.sh/uv/), Docker, and an [OpenRouter](https://openrouter.ai/) key with a little credit. The whole demonstration spends about six cents; the table at the end says what each step costs.
+**You need:** macOS or Linux with [Node.js](https://nodejs.org/) 20.19 or newer, [uv](https://docs.astral.sh/uv/), Docker, and an [OpenRouter](https://openrouter.ai/) key with a little credit. The whole demonstration spends under ten cents; the table at the end says what each step costs.
 
 **Nothing here is personal data.** The seed catalog and the demo photos are synthetic, and the account is a token that you create for the demonstration and can throw away.
 
@@ -62,7 +62,7 @@ About ten minutes, most of it downloads. [backend/README.md](../backend/README.m
 
 ## The demonstration
 
-About ten minutes. Each step names what to expect.
+About a quarter of an hour. Each step names what to expect.
 
 1. **The start screen.** The app has no email or password: a catalog's token is its only key. Choose **I have a token**, paste the seed account's token and open the catalog. The app opens on the assistant. The seed catalog has **66 items**, furniture, clothing, electronics and more, which Settings counts and the assistant lists on request. (**Create a new catalog** shows the other path: a new token, shown once, behind a checkbox that says you saved it. Its catalog is empty, so the duplicate warnings and the catalog questions below have nothing to find.)
 
@@ -82,23 +82,27 @@ About ten minutes. Each step names what to expect.
 
 4. **An item.** Open one of the blue things from its card: its photo, its fields, and the cost per use once it has a price, an age and a usage frequency. On a wide screen the item opens in a panel beside the chat, whose cards open their items there, and on a phone as a sheet over it. The arrows at its top, **1 of N**, page through the answer's items. **Edit** changes any field, and the bin beside it asks once and removes the item with its photo. Close the item: the conversation is as you left it.
 
-5. **Settings.** In the ⋮ menu at the top right. The account's token, hidden, with a button that shows it and one that copies it, and the day the catalog was created with how many things it holds; under **About you**, in a column of its own on the desktop, the notes about the person, which decluttering reads, as rows edited in place, a note that decluttering saved marked so, with **Add a note** and **Save**; the exchange rate from US dollars for the displayed prices; and under **AI use** the statistics of every billed call of this account, recognition, embeddings, chat and decluttering: the days, the number of requests, and the total and average cost and tokens. **Sign out** and **Delete catalog** close the Account section. Deletion asks once, naming how many things go, and then the account is gone with its items, photos and statistics, and the start screen comes back. Keep it for the end: the token is dead from then on.
+5. **Settings.** In the ⋮ menu at the top right. The account's token, hidden, with a button that shows it and one that copies it, and the day the catalog was created with how many things it holds; under **About you**, in a column of its own on the desktop, the notes about the person, which decluttering reads, as rows edited in place, a note that decluttering saved marked so, with **Add a note** and **Save**; the exchange rate from US dollars for the displayed prices; and under **AI use** the statistics of every billed call of this account, recognition, embeddings, chat, decluttering and Wannabuy: the days, the number of requests, and the total and average cost and tokens. **Sign out** and **Delete catalog** close the Account section. Deletion asks once, naming how many things go, and then the account is gone with its items, photos and statistics, and the start screen comes back. Keep it for the end: the token is dead from then on.
 
 6. **Decluttering.** **Declutter** in the ⋮ menu opens the decluttering page. **Find excess**, or **Look at the whole catalog** after the run from the chat, sends the whole catalog to the chat model in one call, and the page's column then lists the proposed groups, each with its title and its number of things. The groups should include the planted ones of [backend/seed/README.md](../backend/seed/README.md#the-answer-key): three bags for the same weekend trips, two jackets for cool days, two kettles, two pairs of headphones; the three traps, two pool towels, a second laptop charger and a winter parka, should not be proposed as excess, or should survive the session's question.
    - Open the bags: their session starts, behind the line "Reading the group and ranking its things. This takes up to two minutes.", and the group shows its why, its purposes as chips, a stated one filled and an inferred one outlined with a question mark, and its things with their use and cost per use, beside the session on the desktop and above it on the phone. Opening the bags again later reopens that session while it is open. The agent's first turn should rank the duffel and the backpack as the candidates, keep the suitcase for the work trips by plane, say what living without each would cost and ask one question. Answer as the owner, from `backend/seed/profile.json` and the answer key: that you never carry two bags, for example. The agent saves what you stated as a note, which the thread shows under its turn, and the item lists with the source `decluttering`. Each answer comes behind the line "Thinking… this can take up to two minutes".
    - On the top candidate's card, choose **30 d** and press **Live without it**, which sends "Try living without … for 30 days." The agent starts the trial, the thread says so, the decluttering page's column lists it with the day it has reached, and the home page shows it above the chat: "Living without … until …", with the substitutes. **Needed it** writes what happened as a note on the item, and the trial goes on; **Finish** opens the end of the trial, full screen on the phone, where **Let it go** ends it with part, **Bring it back** with keep, and **Extend…** moves its last day. Once the last day has come, the row says how many days the trial ran, and **How did it go** opens the same screen. The item stays in the catalog either way.
    - **Close session** closes the session, and the decluttering page's column lists it under **Sessions**, the open ones first. **Look again** runs the discovery anew: an item in a trial belongs to no group.
 
-7. **Failures, if you like.** Each one keeps the app usable:
+7. **Wannabuy.** **Wannabuy** in the ⋮ menu opens the camera at once, a file picker on the desktop. Photograph a product, in a shop or on another screen, such as a shop's page of an electric kettle. Behind the line "Looking for what you could buy on your photo…", the recognition lists the things on it that one could buy, each with a marker on the photo and a row, with its price from the page when it shows one. Pick the kettle and press **Think it over**, or wait, when it is the only thing found, which starts at once: behind the line "Looking through what you own like it… this can take up to two minutes.", the session opens on the thing and the agent's first turn, which should name the seed's two kettles, the electric one and the stovetop one, each cited, and ask what a third would do that those don't.
+   - Answer that you want a kettle for the office, a need that the two at home do not cover: a good reason, and the agent should say so and argue no further. Answer instead that it looks nicer, and it should bring up the cost per use, waiting a few days, or letting one of the two go. **I don't need it** or **Still wanna buy** closes the session, and its page then says what you decided.
+   - The chat starts the same session without a photo: ask **"I'm thinking of buying an electric kettle."** The reply cites the kettles you own and judges nothing, and **Think it over** under it opens the session on the kettle as the conversation described it. The way back leads to an empty chat, because the conversation lives in the chat's page.
+
+8. **Failures, if you like.** Each one keeps the app usable:
    - On the start screen, a made-up token: "The server doesn't know this token."
    - A file that is not an image as the photo: "Photo capture failed", and the chat stays.
    - Stop the backend, send a message: "Can't reach the Minifull server", with **Try again**. Start the backend again and try again: the answer arrives.
 
-8. **Afterwards.** In `backend/`, `docker compose down` stops the database and keeps the data in the Docker volume; `docker compose down --volumes` deletes it. The photos are files under `backend/data/photos/`, which is gitignored. To remove the demo catalog alone, delete it from Settings, or keep it for the next demonstration.
+9. **Afterwards.** In `backend/`, `docker compose down` stops the database and keeps the data in the Docker volume; `docker compose down --volumes` deletes it. The photos are files under `backend/data/photos/`, which is gitignored. To remove the demo catalog alone, delete it from Settings, or keep it for the next demonstration.
 
 ## What spends credits
 
-Every model call goes through the backend, with the key in `backend/.env`, and each billed call is recorded for the account, so Settings shows the total. The costs of the journey of 2026-09-27, and the estimates of the decluttering steps, which no run has measured yet:
+Every model call goes through the backend, with the key in `backend/.env`, and each billed call is recorded for the account, so Settings shows the total. The costs of the journey of 2026-09-27, and the estimates of the decluttering and Wannabuy steps, which no run has measured yet:
 
 | Step | Calls | Cost |
 |------|-------|-----:|
@@ -110,6 +114,9 @@ Every model call goes through the backend, with the key in `backend/.env`, and e
 | A question to the assistant | 2 to 3 model calls and an embedding per search | under $0.002 |
 | The decluttering discovery | 1 model call over the whole catalog | about a cent, an estimate |
 | A turn of a decluttering session | 1 to 2 model calls, and an embedding per note saved | under a cent, an estimate |
+| A recognition on Wannabuy's prompt | 1 model call | under a cent for a few things, an estimate |
+| The start of a Wannabuy session | 1 embedding request, and the opening turn | under a cent, an estimate |
+| A turn of a Wannabuy session | 1 to 3 model calls, and an embedding per search | under a cent, an estimate |
 
 ## Where to look next
 

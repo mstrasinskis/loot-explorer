@@ -6,6 +6,8 @@ export const routes = {
   settings: '/settings',
   decluttering: '/decluttering',
   declutteringSession: (id: string) => `/decluttering/sessions/${id}`,
+  wannabuy: '/wannabuy',
+  wannabuySession: (id: string) => `/wannabuy/sessions/${id}`,
 } as const;
 
 /** What a link to an item carries in `location.state`: the items to page through, in order. */

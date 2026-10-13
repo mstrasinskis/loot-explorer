@@ -2,6 +2,7 @@
 call limits, and the grounding check of its structured reply."""
 
 import asyncio
+import math
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass
@@ -27,6 +28,15 @@ from pydantic import BaseModel, Field
 
 from app.assistant.prompt import system_prompt
 from app.assistant.tools import Billed, ToolCall, ToolContext, Trace, build_tools
+from app.catalog.fields import (
+    CATEGORIES,
+    COLORS,
+    DEFAULT_CATEGORY,
+    MAX_COLORS,
+    MAX_NAME_LENGTH,
+    MAX_NOTE_LENGTH,
+    MAX_NOTES_PER_ITEM,
+)
 from app.catalog.handles import parse_handle
 from app.config import Settings
 from app.decluttering.schemas import MIN_ITEMS as DECLUTTERING_MIN_ITEMS
@@ -34,12 +44,34 @@ from app.errors import ApiError
 from app.llm.chat import message_usage
 from app.llm.openrouter import upstream_error_message
 from app.usage.service import UsageKind
+from app.wannabuy.thing import WannabuyThing
 
 MODEL_CALL_LIMIT = 6
 TOOL_CALL_LIMIT = 10
 RUN_TIMEOUT_SECONDS = 90
 # The name of a run's root in a trace
 RUN_NAME = "assistant"
+
+
+class Purchase(BaseModel):
+    """A thing that the user is thinking of buying, as the conversation describes it. Its fields
+    are plain text, which `ground()` repairs, so that a slip never costs a model call."""
+
+    name: str = Field(description="What it is, in a few words, such as Black rain jacket")
+    category: str = Field(description=f"One of: {', '.join(CATEGORIES)}")
+    colors: list[str] = Field(
+        default_factory=list,
+        description=f"Up to {MAX_COLORS} of: {', '.join(COLORS)}, the dominant first, or none "
+        "when the conversation names none",
+    )
+    notes: list[str] = Field(
+        default_factory=list,
+        description="What the conversation says about it, one sentence each: what it is, its "
+        "details, what it is for and why the user wants it",
+    )
+    price: float | None = Field(
+        default=None, description="Its price in US dollars, when the conversation gives one"
+    )
 
 
 class AssistantReply(BaseModel):
@@ -65,6 +97,11 @@ class AssistantReply(BaseModel):
         "names its items, every one of them in item_ids: the app then offers to look for excess "
         "among them",
     )
+    purchase: Purchase | None = Field(
+        default=None,
+        description="The thing, when the user is thinking of buying something: the app then "
+        "offers to think the purchase over with them",
+    )
 
 
 @dataclass
@@ -77,6 +114,8 @@ class Answer:
     chunk_ids: list[uuid.UUID]
     # True when the reply offers decluttering on `item_ids`, which then hold enough for a run
     offers_decluttering: bool
+    # The thing that the reply offers to think over, when the user is thinking of buying it
+    purchase: WannabuyThing | None
     # What the check dropped, for the request log
     dropped_item_ids: list[str]
     dropped_chunk_ids: list[str]
@@ -239,21 +278,50 @@ def ground(reply: AssistantReply, trace: Trace) -> Answer:
     """Keep only the items whose handles a tool returned in this request, and the chunk IDs
     that the knowledge-base search returned. A handle whose letter does not fit its digits,
     and an ID that does not parse, are dropped too. An offer of decluttering stands only when
-    the kept items are enough for a run of it."""
-    item_ids, dropped_items = _known_items(reply.item_ids, trace.numbers)
-    chunk_ids, dropped_chunks = _known_chunks(reply.chunk_ids, trace.chunks)
+    the kept items are enough for a run of it, and the thing of a purchase only with a name."""
+    item_ids, dropped_items = known_items(reply.item_ids, trace.numbers)
+    chunk_ids, dropped_chunks = known_chunks(reply.chunk_ids, trace.chunks)
     return Answer(
         reply=reply.reply,
         question=reply.question,
         item_ids=item_ids,
         chunk_ids=chunk_ids,
         offers_decluttering=reply.offers_decluttering and len(item_ids) >= DECLUTTERING_MIN_ITEMS,
+        purchase=None if reply.purchase is None else purchase_thing(reply.purchase),
         dropped_item_ids=dropped_items,
         dropped_chunk_ids=dropped_chunks,
     )
 
 
-def _known_items(
+def purchase_thing(purchase: Purchase) -> WannabuyThing | None:
+    """The thing as `POST /api/wannabuy/sessions` takes it, repaired as the recognition output
+    is: its text on one line, trimmed and clipped, blank and repeated notes left out, an unknown
+    category `other`, unknown and repeated colors left out, and a price that is not a finite
+    number of zero or more unknown. None when it has no name."""
+    name = _clean(purchase.name, MAX_NAME_LENGTH)
+    if not name:
+        return None
+    notes = (_clean(note, MAX_NOTE_LENGTH) for note in purchase.notes)
+    category = purchase.category.strip().lower()
+    colors = (color.strip().lower() for color in purchase.colors)
+    price = purchase.price
+    return WannabuyThing(
+        name=name,
+        notes=list(dict.fromkeys(note for note in notes if note))[:MAX_NOTES_PER_ITEM],
+        category=category if category in CATEGORIES else DEFAULT_CATEGORY,
+        colors=list(dict.fromkeys(color for color in colors if color in COLORS))[:MAX_COLORS],
+        purchase_price=price if price is not None and math.isfinite(price) and price >= 0 else None,
+    )
+
+
+def _clean(text: str, max_length: int) -> str:
+    """Model text on one line, trimmed and clipped, without what Postgres cannot store, a NUL
+    character or an unpaired surrogate, which the session's start would refuse."""
+    storable = text.replace("\x00", "").encode(errors="replace").decode()
+    return " ".join(storable.split())[:max_length]
+
+
+def known_items(
     cited: list[str], numbers: Mapping[int, uuid.UUID]
 ) -> tuple[list[uuid.UUID], list[str]]:
     """The items whose handles `cited` holds, once each and in order, and the rest: a text
@@ -271,7 +339,7 @@ def _known_items(
     return kept, dropped
 
 
-def _known_chunks(
+def known_chunks(
     cited: list[str], known: Mapping[uuid.UUID, object]
 ) -> tuple[list[uuid.UUID], list[str]]:
     """The IDs in `cited` that `known` holds, once each and in order, and the rest."""

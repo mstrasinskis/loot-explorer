@@ -39,9 +39,10 @@ def post_image(
     *,
     content_type: str = "image/png",
     headers: dict[str, str] = CLIENT_HEADERS,
+    path: str = "/api/recognize",
 ) -> httpx.Response:
     return client.post(
-        "/api/recognize",
+        path,
         files={"image": ("photo", content, content_type)},
         headers=headers,
     )

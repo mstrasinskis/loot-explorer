@@ -16,7 +16,10 @@ from app.recognition.validation import InvalidModelOutputError, parse_recognitio
 OUTPUT_SCHEMA_NAME = "inventory_photo_analysis"
 
 
-def build_request_body(model: str, data_url: str, *, use_temperature: bool) -> dict[str, object]:
+def build_request_body(
+    model: str, data_url: str, *, use_temperature: bool, prompt: str | None = None
+) -> dict[str, object]:
+    """The request of a recognition, with `prompt`, or the capture's without it."""
     body: dict[str, object] = {
         "model": model,
         "stream": False,
@@ -24,7 +27,10 @@ def build_request_body(model: str, data_url: str, *, use_temperature: bool) -> d
             {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": build_recognition_prompt()},
+                    {
+                        "type": "text",
+                        "text": build_recognition_prompt() if prompt is None else prompt,
+                    },
                     {"type": "image_url", "image_url": {"url": data_url, "detail": "high"}},
                 ],
             }
@@ -49,8 +55,10 @@ async def recognize_image(
     log: dict[str, object],
     *,
     use_temperature: bool = True,
+    prompt: str | None = None,
 ) -> RecognizeResponse:
-    """Send the photo to `model` and return the normalized items.
+    """Send the photo to `model` and return the normalized items. `prompt` is Wannabuy's, or
+    None for the capture's: both ask for the same output.
 
     The router passes RECOGNITION_MODEL, which accepts `temperature`. A switch to a model that
     rejects it, as OpenAI's reasoning models do, changes the default here. The recognition eval
@@ -62,7 +70,7 @@ async def recognize_image(
         client,
         settings,
         "chat/completions",
-        build_request_body(model, data_url, use_temperature=use_temperature),
+        build_request_body(model, data_url, use_temperature=use_temperature, prompt=prompt),
         # The whole call, so that the frontend's longer timeout never fires first
         timeout=settings.openrouter_timeout_seconds,
         log=log,

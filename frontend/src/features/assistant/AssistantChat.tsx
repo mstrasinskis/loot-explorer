@@ -10,6 +10,7 @@ import type { Item } from '../../item/itemTypes';
 import { routes } from '../../routes';
 import CaptureButton from '../capture/CaptureButton';
 import { useRunAnalysis } from '../decluttering/declutteringApi';
+import { useStartSession } from '../wannabuy/wannabuyApi';
 import {
   type ChatMessage,
   type Conversation,
@@ -70,19 +71,23 @@ const AssistantChat: React.FC = () => {
   // The run of decluttering on the items of the last answer, when it offered one. The chat waits
   // for it, because it opens the decluttering page when the run is done.
   const findExcess = useRunAnalysis();
+  // The Wannabuy session on the thing of the last answer, when it offered one. The chat waits for
+  // its start, because it opens the session once its opening turn is ready.
+  const thinkItOver = useStartSession();
   const navigate = useNavigate();
-  const busy = isPending || findExcess.isPending;
+  const busy = isPending || findExcess.isPending || thinkItOver.isPending;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn or a step arrives, a request or a run starts, or a notice shows
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn or a step arrives, a request, a run or a start begins, or a notice shows
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
-  }, [turns, steps, isPending, findExcess.isPending, locationNotice]);
+  }, [turns, steps, isPending, findExcess.isPending, thinkItOver.isPending, locationNotice]);
 
   const sendTurn = (content: string, shared: Location | null) => {
     const nextTurns: Turn[] = [...turns, { id: nextId.current++, role: 'user', content }];
     setTurns(nextTurns);
     setLocationNotice(null);
     findExcess.reset();
+    thinkItOver.reset();
     mutate({ messages: toMessages(nextTurns), location: shared });
   };
 
@@ -118,6 +123,8 @@ const AssistantChat: React.FC = () => {
     lastTurn?.role === 'assistant' && lastTurn.answer.offersDecluttering && !isPending
       ? lastTurn.answer.items.map((item) => item.id)
       : null;
+  // The thing of the last answer, when it offered to think its purchase over
+  const purchase = lastTurn?.role === 'assistant' && !isPending ? lastTurn.answer.purchase : null;
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-6 lg:px-8">
@@ -126,8 +133,8 @@ const AssistantChat: React.FC = () => {
         {turns.length === 0 && !isPending && (
           <p className="max-w-prose text-muted-foreground">
             Ask where something is, what you own in a color, how to care for an item, what to wear
-            tomorrow, or what your catalog is worth. Or ask to declutter a part of it, such as your
-            bags.
+            tomorrow, or what your catalog is worth. Ask to declutter a part of it, such as your
+            bags, or think over something you want to buy.
           </p>
         )}
         {turns.map((turn) => (
@@ -166,7 +173,7 @@ const AssistantChat: React.FC = () => {
                   onSuccess: () => navigate(routes.decluttering),
                 })
               }
-              disabled={findExcess.isPending}
+              disabled={busy}
             >
               {findExcess.isPending
                 ? 'Looking…'
@@ -188,6 +195,42 @@ const AssistantChat: React.FC = () => {
                 className="text-sm text-destructive"
               >
                 {findExcess.error.message}
+              </p>
+            )}
+          </div>
+        )}
+        {purchase !== null && (
+          <div className="flex flex-col items-start gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              data-test-id="assistant-think-it-over"
+              onClick={() =>
+                thinkItOver.mutate(
+                  { thing: purchase, photo: null },
+                  { onSuccess: (session) => navigate(routes.wannabuySession(session.id)) },
+                )
+              }
+              disabled={busy}
+            >
+              {thinkItOver.isPending ? 'Thinking it over…' : 'Think it over'}
+            </Button>
+            {thinkItOver.isPending && (
+              <p
+                data-test-id="assistant-think-it-over-pending"
+                role="status"
+                className="animate-pulse text-sm text-muted-foreground"
+              >
+                Looking through what you own like it. This takes up to two minutes.
+              </p>
+            )}
+            {thinkItOver.error !== null && !thinkItOver.isPending && (
+              <p
+                role="alert"
+                data-test-id="assistant-think-it-over-error"
+                className="text-sm text-destructive"
+              >
+                {thinkItOver.error.message}
               </p>
             )}
           </div>
