@@ -302,62 +302,67 @@ const CapturePreview: React.FC = () => {
           {flaggedCount > 0 && <NeedsALookPanel items={flaggedItems} onSetKept={setKept} />}
         </div>
 
-        <div className="flex-1 px-6 pb-4 lg:border-l lg:border-border lg:px-8">
-          {isAnalyzing ? (
-            <ul
-              aria-hidden="true"
-              className="divide-y divide-border border-t border-border lg:border-t-0"
-            >
-              {[1, 2, 3].map((row) => (
-                <li key={row} className="flex items-center gap-3 py-4">
-                  <span className="size-16 shrink-0 animate-pulse rounded-2xl bg-muted" />
-                  <span className="h-4 w-1/2 animate-pulse rounded-full bg-muted" />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            pendingItems.length > 0 && (
-              <section aria-labelledby="capture-rows-heading">
-                <h2 id="capture-rows-heading" className="sr-only">
-                  Things on the photo
-                </h2>
-                {/* The table's header, from `xl`, with the widths of the rows' cells. */}
-                <div
-                  aria-hidden="true"
-                  className="hidden gap-3 pb-2 text-sm text-muted-foreground xl:flex"
-                >
-                  <span className="flex-1 pl-15">Item</span>
-                  <span className="w-24">Price</span>
-                  <span className="w-32">Use</span>
-                  <span className="w-22 text-right">Keep</span>
-                </div>
-                <ul className="divide-y divide-border border-t border-border lg:border-t-0 xl:border-t">
-                  {pendingItems.map((item, index) => (
-                    <PendingItemRow
-                      key={item.id}
-                      item={item}
-                      index={index}
-                      onToggleIgnore={toggleIgnore}
-                      onUpdateItem={updatePendingItem}
-                    />
-                  ))}
-                </ul>
-              </section>
-            )
-          )}
-        </div>
+        {/* On the desktop, the column of the rows, whose foot bar sticks to the foot of the screen
+            while the column goes on below it. On the phone, the bar sticks under the whole page. */}
+        <div className="contents lg:flex lg:flex-col lg:border-l lg:border-border">
+          <div className="flex-1 px-6 pb-4 lg:px-8">
+            {isAnalyzing ? (
+              <ul
+                aria-hidden="true"
+                className="divide-y divide-border border-t border-border lg:border-t-0"
+              >
+                {[1, 2, 3].map((row) => (
+                  <li key={row} className="flex items-center gap-3 py-4">
+                    <span className="size-16 shrink-0 animate-pulse rounded-2xl bg-muted" />
+                    <span className="h-4 w-1/2 animate-pulse rounded-full bg-muted" />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              pendingItems.length > 0 && (
+                <section aria-labelledby="capture-rows-heading">
+                  <h2 id="capture-rows-heading" className="sr-only">
+                    Things on the photo
+                  </h2>
+                  {/* The table's header, from `xl`, with the widths of the rows' cells. */}
+                  <div
+                    aria-hidden="true"
+                    className="hidden gap-3 pb-2 text-sm text-muted-foreground xl:flex"
+                  >
+                    <span className="flex-1 pl-15">Item</span>
+                    <span className="w-24">Price</span>
+                    <span className="w-32">Use</span>
+                    <span className="w-22 text-right">Keep</span>
+                  </div>
+                  <ul className="divide-y divide-border border-t border-border lg:border-t-0 xl:border-t">
+                    {pendingItems.map((item, index) => (
+                      <PendingItemRow
+                        key={item.id}
+                        item={item}
+                        index={index}
+                        onToggleIgnore={toggleIgnore}
+                        onUpdateItem={updatePendingItem}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              )
+            )}
+          </div>
 
-        <CaptureFootBar
-          onCancel={cancel}
-          action={{
-            label: isSaving ? 'Saving…' : `Keep ${things(activeItemsCount)}`,
-            onClick: () => void saveAll(),
-            disabled: activeItemsCount === 0 || isSaving,
-          }}
-          showScrollTop={isScrollTopVisible}
-          onScrollTop={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}
-          className="lg:col-start-2 lg:items-end lg:justify-end lg:border-l"
-        />
+          <CaptureFootBar
+            onCancel={cancel}
+            action={{
+              label: isSaving ? 'Saving…' : `Keep ${things(activeItemsCount)}`,
+              onClick: () => void saveAll(),
+              disabled: activeItemsCount === 0 || isSaving,
+            }}
+            showScrollTop={isScrollTopVisible}
+            onScrollTop={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}
+            stickyOnDesktop
+            className="lg:justify-end"
+          />
+        </div>
       </main>
       {dialogNode}
     </div>

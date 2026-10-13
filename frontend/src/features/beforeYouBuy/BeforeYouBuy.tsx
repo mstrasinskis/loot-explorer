@@ -260,58 +260,63 @@ const BeforeYouBuy: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex-1 px-6 pb-4 lg:border-l lg:border-border lg:px-8">
-          {recognition.isFetching ? (
-            <ul aria-hidden="true" className="flex flex-col gap-1">
-              {[1, 2].map((row) => (
-                <li key={row} className="flex items-center gap-3 py-3">
-                  <span className="size-16 shrink-0 animate-pulse rounded-2xl bg-muted" />
-                  <span className="h-4 w-1/2 animate-pulse rounded-full bg-muted" />
-                </li>
-              ))}
-            </ul>
-          ) : alone ? (
-            <div data-test-id="before-you-buy-thing" className="flex items-center gap-3 py-3">
-              <ThingRowContent thing={alone} />
-            </div>
-          ) : (
-            things !== undefined &&
-            things.length > 0 && (
-              <fieldset className="min-w-0">
-                <legend className="sr-only">The thing you are thinking of buying</legend>
-                <ul className="-mx-3 flex flex-col gap-1">
-                  {things.map((thing, index) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: the recognition's order is fixed
-                    <li key={index} id={`before-you-buy-thing-${index}`}>
-                      <label className="relative flex cursor-pointer items-center gap-3 rounded-2xl p-3 transition-colors duration-150 hover:bg-accent has-checked:bg-muted has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:pointer-events-none">
-                        <input
-                          type="radio"
-                          name="before-you-buy-thing"
-                          checked={chosen === index}
-                          onChange={() => setChosen(index)}
-                          disabled={start.isPending}
-                          data-test-id={`before-you-buy-thing-option-${index + 1}`}
-                          className="peer sr-only"
-                        />
-                        <span
-                          aria-hidden="true"
-                          className="absolute inset-y-3 left-0 hidden w-1 rounded-full bg-primary peer-checked:block"
-                        />
-                        <ThingRowContent thing={thing} />
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </fieldset>
-            )
-          )}
-        </div>
+        {/* On the desktop, the column of the things, whose foot bar sticks to the foot of the screen
+            while the column goes on below it. On the phone, the bar sticks under the whole page. */}
+        <div className="contents lg:flex lg:flex-col lg:border-l lg:border-border">
+          <div className="flex-1 px-6 pb-4 lg:px-8">
+            {recognition.isFetching ? (
+              <ul aria-hidden="true" className="flex flex-col gap-1">
+                {[1, 2].map((row) => (
+                  <li key={row} className="flex items-center gap-3 py-3">
+                    <span className="size-16 shrink-0 animate-pulse rounded-2xl bg-muted" />
+                    <span className="h-4 w-1/2 animate-pulse rounded-full bg-muted" />
+                  </li>
+                ))}
+              </ul>
+            ) : alone ? (
+              <div data-test-id="before-you-buy-thing" className="flex items-center gap-3 py-3">
+                <ThingRowContent thing={alone} />
+              </div>
+            ) : (
+              things !== undefined &&
+              things.length > 0 && (
+                <fieldset className="min-w-0">
+                  <legend className="sr-only">The thing you are thinking of buying</legend>
+                  <ul className="-mx-3 flex flex-col gap-1">
+                    {things.map((thing, index) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the recognition's order is fixed
+                      <li key={index} id={`before-you-buy-thing-${index}`}>
+                        <label className="relative flex cursor-pointer items-center gap-3 rounded-2xl p-3 transition-colors duration-150 hover:bg-accent has-checked:bg-muted has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:pointer-events-none">
+                          <input
+                            type="radio"
+                            name="before-you-buy-thing"
+                            checked={chosen === index}
+                            onChange={() => setChosen(index)}
+                            disabled={start.isPending}
+                            data-test-id={`before-you-buy-thing-option-${index + 1}`}
+                            className="peer sr-only"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="absolute inset-y-3 left-0 hidden w-1 rounded-full bg-primary peer-checked:block"
+                          />
+                          <ThingRowContent thing={thing} />
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </fieldset>
+              )
+            )}
+          </div>
 
-        <CaptureFootBar
-          onCancel={cancel}
-          action={action}
-          className="lg:col-start-2 lg:items-end lg:justify-end lg:border-l"
-        />
+          <CaptureFootBar
+            onCancel={cancel}
+            action={action}
+            stickyOnDesktop
+            className="lg:justify-end"
+          />
+        </div>
       </main>
       {dialogNode}
     </div>

@@ -291,7 +291,7 @@ Buttons are pills: `rounded-full text-base font-medium`, with a `size-5` icon be
 
 ### The foot bar
 
-On the phone, a screen with a main action and a way out, such as the capture review, ends in a bar: `sticky bottom-0 border-t border-border bg-background px-6 pt-3 pb-4`, clear of the home indicator as the composer is, with *Cancel* as a ghost button at its left and the main action, `h-12` and heather, filling the rest. The list above it ends with `pb-4`, so that its last row clears the bar. On the desktop the actions close the content, and nothing sticks.
+On the phone, a screen with a main action and a way out, such as the capture review, ends in a bar: `sticky bottom-0 border-t border-border bg-background px-6 pt-3 pb-4`, clear of the home indicator as the composer is, with *Cancel* as a ghost button at its left and the main action, `h-12` and heather, filling the rest. The list above it ends with `pb-4`, so that its last row clears the bar. On the desktop the bar sticks at the foot of the list's column, with `lg:pt-4 lg:pb-6` and its buttons at the right, so that the main action stays in view however long the list; where nothing scrolls, such as the screen before a photo, it closes the content without its hairline.
 
 ### The header
 
