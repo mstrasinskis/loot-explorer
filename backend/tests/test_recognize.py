@@ -18,7 +18,7 @@ from app.catalog.fields import COLORS
 from app.config import Settings
 from app.main import create_app
 from app.recognition.constants import CATEGORY_HINTS
-from app.recognition.prompt import build_recognition_prompt, build_wannabuy_prompt
+from app.recognition.prompt import build_before_you_buy_prompt, build_recognition_prompt
 from app.recognition.schemas import RecognizeResponse
 from app.recognition.service import recognize_image
 from tests.conftest import TEST_API_KEY, without_accounts
@@ -432,24 +432,24 @@ def test_the_caller_can_decide_about_the_temperature(
     assert body.get("temperature", 0) == 0
 
 
-def test_the_capture_sends_its_prompt_and_wannabuy_its_own(client: TestClient) -> None:
+def test_the_capture_sends_its_prompt_and_before_you_buy_its_own(client: TestClient) -> None:
     with respx.mock:
         route = answer_with_item()
         captured = post_image(client)
         capture = sent_body(route)
-        response = post_image(client, path="/api/wannabuy/recognize")
-        wannabuy = sent_body(route)
+        response = post_image(client, path="/api/before-you-buy/recognize")
+        before_you_buy = sent_body(route)
 
     assert capture["messages"][0]["content"][0]["text"] == build_recognition_prompt()
-    assert wannabuy["messages"][0]["content"][0]["text"] == build_wannabuy_prompt()
+    assert before_you_buy["messages"][0]["content"][0]["text"] == build_before_you_buy_prompt()
     # Both prompts ask for the same output, so one parser reads both answers.
-    assert {**wannabuy, "messages": None} == {**capture, "messages": None}
+    assert {**before_you_buy, "messages": None} == {**capture, "messages": None}
     assert response.status_code == 200
     assert response.json() == captured.json()
 
 
-def test_the_wannabuy_prompt_asks_for_the_products_and_the_tag_price() -> None:
-    prompt = build_wannabuy_prompt()
+def test_the_before_you_buy_prompt_asks_for_the_products_and_the_tag_price() -> None:
+    prompt = build_before_you_buy_prompt()
 
     assert prompt != build_recognition_prompt()
     assert "products in the photo that the person could buy" in prompt

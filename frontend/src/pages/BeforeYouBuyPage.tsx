@@ -1,8 +1,8 @@
 import { useLocation } from 'react-router-dom';
-import Wannabuy from '../features/wannabuy/Wannabuy';
+import BeforeYouBuy from '../features/beforeYouBuy/BeforeYouBuy';
 
-export default function WannabuyPage() {
+export default function BeforeYouBuyPage() {
   // Each photo, a history entry of its own, gets a page of its own.
   const { key } = useLocation();
-  return <Wannabuy key={key} />;
+  return <BeforeYouBuy key={key} />;
 }

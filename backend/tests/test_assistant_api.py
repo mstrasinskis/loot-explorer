@@ -1,8 +1,9 @@
 """POST /api/assistant/messages on the test database, with a scripted model: the stream of steps
 and the answer, the conversation that reaches the model, the bodies it rejects, the errors of a
-run with the usage records, a failed tool, the offers of decluttering and of a Wannabuy session,
-the log line, the trace under the request's ID, and a client that leaves mid-run. One test runs the real client against a mocked OpenRouter, and checks
-that no transaction is open while the route waits for the model."""
+run with the usage records, a failed tool, the offers of decluttering and of a Before you buy
+session, the log line, the trace under the request's ID, and a client that leaves mid-run. One
+test runs the real client against a mocked OpenRouter, and checks that no transaction is open
+while the route waits for the model."""
 
 import itertools
 import json
@@ -28,6 +29,7 @@ from app.assistant.agent import MODEL_CALL_LIMIT
 from app.assistant.prompt import SYSTEM_PROMPT
 from app.assistant.schemas import MAX_MESSAGE_LENGTH, MAX_MESSAGES
 from app.assistant.weather import FORECAST_URL
+from app.before_you_buy.thing import BeforeYouBuyThingInput
 from app.catalog.handles import handle
 from app.config import Settings
 from app.knowledge.search import search_by_vector
@@ -37,7 +39,6 @@ from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import Tracing
 from app.main import create_app
 from app.models import UsageRecord
-from app.wannabuy.thing import WannabuyThingInput
 from tests.assistant import (
     ScriptedChatModel,
     completion_with_tool_call,
@@ -447,7 +448,7 @@ async def test_the_log_line_has_counts_but_no_message_text(
         "dropped_chunk_ids": [INVENTED_CHUNK],
         "needs_location": False,
         "offers_decluttering": False,
-        "offers_wannabuy": False,
+        "offers_before_you_buy": False,
     }
     for text in ("Where are my brown boots?", "footwear", "Brown Chelsea boots", "Which boots"):
         assert text not in caplog.text
@@ -644,8 +645,10 @@ async def test_a_purchase_being_thought_over_comes_with_the_thing(
     assert (body["purchase"], body["offersDecluttering"]) == (thing, False)
     assert [item["id"] for item in body["items"]] == [jacket]
     # The app starts the session with the thing as it came.
-    assert WannabuyThingInput.model_validate(body["purchase"]).model_dump(by_alias=True) == thing
-    assert log_fields(caplog)["offers_wannabuy"] is True
+    assert (
+        BeforeYouBuyThingInput.model_validate(body["purchase"]).model_dump(by_alias=True) == thing
+    )
+    assert log_fields(caplog)["offers_before_you_buy"] is True
     assert "Black rain jacket" not in caplog.text
 
 

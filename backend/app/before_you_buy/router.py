@@ -1,5 +1,5 @@
-"""The routes of Wannabuy: the recognition of the things in a photo that one could buy, and the
-sessions, in which the agent talks the purchase of one of them over with the person."""
+"""The routes of Before you buy: the recognition of the things in a photo that one could buy, and
+the sessions, in which the agent talks the purchase of one of them over with the person."""
 
 import uuid
 from datetime import UTC, datetime
@@ -12,6 +12,27 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import models
 from app.assistant.tools import ToolContext, Trace, record_billed, sum_usage
 from app.assistant.weather import WeatherClient
+from app.before_you_buy.agent import OPENING, BeforeYouBuyModelDep
+from app.before_you_buy.schemas import (
+    BeforeYouBuyClose,
+    BeforeYouBuyMessageInput,
+    BeforeYouBuySession,
+    BeforeYouBuySessionResult,
+    BeforeYouBuySessionStart,
+    BeforeYouBuyTurn,
+    BeforeYouBuyTurnResult,
+    decode_photo,
+)
+from app.before_you_buy.sessions import (
+    append_turn,
+    close_session,
+    find_session,
+    find_similar,
+    new_session,
+    run_session_turn,
+    session_response,
+)
+from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.photos import make_thumbnail
 from app.db import SessionDep, SessionmakerDep
 from app.dependencies import (
@@ -27,33 +48,12 @@ from app.errors import ApiError, FieldError, error_responses, invalid_request
 from app.knowledge.store import KnowledgeStoreDep
 from app.llm.embeddings import EmbeddingsDep
 from app.llm.tracing import Tracing, TracingDep
-from app.recognition.prompt import build_wannabuy_prompt
+from app.recognition.prompt import build_before_you_buy_prompt
 from app.recognition.schemas import RecognizeResponse
 from app.recognition.service import recognize_image
 from app.responses import AsciiJSONResponse
 from app.schemas import Usage
 from app.uploads import ImageUpload, detect_image_type, read_image
-from app.wannabuy.agent import OPENING, WannabuyModelDep
-from app.wannabuy.schemas import (
-    WannabuyClose,
-    WannabuyMessageInput,
-    WannabuySession,
-    WannabuySessionResult,
-    WannabuySessionStart,
-    WannabuyTurn,
-    WannabuyTurnResult,
-    decode_photo,
-)
-from app.wannabuy.sessions import (
-    append_turn,
-    close_session,
-    find_session,
-    find_similar,
-    new_session,
-    run_session_turn,
-    session_response,
-)
-from app.wannabuy.thing import WannabuyThing
 
 router = APIRouter()
 
@@ -70,7 +70,7 @@ TURN_ERRORS = (
 
 
 @router.post(
-    "/api/wannabuy/recognize",
+    "/api/before-you-buy/recognize",
     response_class=AsciiJSONResponse,
     responses=error_responses(
         "invalid_request",
@@ -88,7 +88,7 @@ TURN_ERRORS = (
     ),
     dependencies=[Depends(require_client_header), Depends(current_account)],
 )
-async def recognize_wannabuy(
+async def recognize_before_you_buy(
     request: Request,
     image: ImageUpload,
     settings: SettingsDep,
@@ -112,7 +112,7 @@ async def recognize_wannabuy(
             data,
             mime_type,
             log,
-            prompt=build_wannabuy_prompt(),
+            prompt=build_before_you_buy_prompt(),
         )
     except ApiError as error:
         if error.usage is not None:
@@ -134,7 +134,7 @@ async def _thumbnail(photo: str) -> bytes:
 
 async def _session(
     session: AsyncSession, account_id: uuid.UUID, session_id: uuid.UUID
-) -> models.WannabuySession:
+) -> models.BeforeYouBuySession:
     stored = await find_session(session, account_id, session_id)
     if stored is None:
         raise ApiError("not_found", "No session has this ID.")
@@ -143,7 +143,7 @@ async def _session(
 
 async def _turn(
     request: Request,
-    stored: models.WannabuySession,
+    stored: models.BeforeYouBuySession,
     text: str,
     context: ToolContext,
     *,
@@ -152,7 +152,7 @@ async def _turn(
     model: BaseChatModel,
     tracing: Tracing | None,
     record_usage: RecordUsage,
-) -> tuple[WannabuyTurn, Usage | None]:
+) -> tuple[BeforeYouBuyTurn, Usage | None]:
     """Run a turn on the session, record what the request billed, log it, and store the turn,
     adding a new session with it. Raises ApiError as the run does, with what the failed request
     billed on the error."""
@@ -201,7 +201,7 @@ def _log_turn(log: dict[str, object], trace: Trace) -> None:
 
 
 @router.post(
-    "/api/wannabuy/sessions",
+    "/api/before-you-buy/sessions",
     status_code=201,
     response_class=AsciiJSONResponse,
     responses=error_responses(
@@ -214,20 +214,20 @@ def _log_turn(log: dict[str, object], trace: Trace) -> None:
     ),
     dependencies=[Depends(require_client_header)],
 )
-async def start_wannabuy_session(
-    body: WannabuySessionStart,
+async def start_before_you_buy_session(
+    body: BeforeYouBuySessionStart,
     request: Request,
     account: CurrentAccount,
     session: SessionDep,
     open_session: SessionmakerDep,
     settings: SettingsDep,
-    model: WannabuyModelDep,
+    model: BeforeYouBuyModelDep,
     embeddings: EmbeddingsDep,
     store: KnowledgeStoreDep,
     http_client: HttpClientDep,
     tracing: TracingDep,
     record_usage: UsageRecorder,
-) -> WannabuySessionResult:
+) -> BeforeYouBuySessionResult:
     """Start a session on a thing that the person is thinking of buying, as the recognition
     found it or as the assistant described it, and run the opening turn: the agent names what
     they own like it and asks what the new thing would do that those don't. With a photo, the
@@ -244,7 +244,7 @@ async def start_wannabuy_session(
     """
     log: dict[str, object] = request.state.log_fields
     log["with_photo"] = body.photo is not None
-    thing = WannabuyThing.model_validate(body.thing.model_dump())
+    thing = BeforeYouBuyThing.model_validate(body.thing.model_dump())
     thumbnail = None if body.photo is None else await _thumbnail(body.photo)
     trace = Trace()
     try:
@@ -269,46 +269,46 @@ async def start_wannabuy_session(
         tracing=tracing,
         record_usage=record_usage,
     )
-    return WannabuySessionResult(**dict(session_response(stored)), usage=usage)
+    return BeforeYouBuySessionResult(**dict(session_response(stored)), usage=usage)
 
 
 @router.get(
-    "/api/wannabuy/sessions/{session_id}",
+    "/api/before-you-buy/sessions/{session_id}",
     response_class=AsciiJSONResponse,
     responses=error_responses("unauthorized", "forbidden", "not_found"),
     dependencies=[Depends(require_client_header)],
 )
-async def read_wannabuy_session(
+async def read_before_you_buy_session(
     session_id: SessionId, account: CurrentAccount, session: SessionDep
-) -> WannabuySession:
+) -> BeforeYouBuySession:
     """The session with its turns, the opening turn first. A session that is not the account's
     gets 404."""
     return session_response(await _session(session, account.id, session_id))
 
 
 @router.post(
-    "/api/wannabuy/sessions/{session_id}/messages",
+    "/api/before-you-buy/sessions/{session_id}/messages",
     response_class=AsciiJSONResponse,
     responses=error_responses(
         "invalid_request", "unauthorized", "forbidden", "not_found", *TURN_ERRORS
     ),
     dependencies=[Depends(require_client_header)],
 )
-async def send_wannabuy_message(
+async def send_before_you_buy_message(
     session_id: SessionId,
-    body: WannabuyMessageInput,
+    body: BeforeYouBuyMessageInput,
     request: Request,
     account: CurrentAccount,
     session: SessionDep,
     open_session: SessionmakerDep,
     settings: SettingsDep,
-    model: WannabuyModelDep,
+    model: BeforeYouBuyModelDep,
     embeddings: EmbeddingsDep,
     store: KnowledgeStoreDep,
     http_client: HttpClientDep,
     tracing: TracingDep,
     record_usage: UsageRecorder,
-) -> WannabuyTurnResult:
+) -> BeforeYouBuyTurnResult:
     """Say something in the session and get the agent's turn on it: its reply, the items it
     names, the advice it draws on and its question. The agent reads the session's last ten
     turns, the thing, the items nearest to it as the catalog holds them now, and the notes about
@@ -337,17 +337,17 @@ async def send_wannabuy_message(
         tracing=tracing,
         record_usage=record_usage,
     )
-    return WannabuyTurnResult(**dict(turn), usage=usage)
+    return BeforeYouBuyTurnResult(**dict(turn), usage=usage)
 
 
 @router.post(
-    "/api/wannabuy/sessions/{session_id}/close",
+    "/api/before-you-buy/sessions/{session_id}/close",
     status_code=204,
     responses=error_responses("invalid_request", "unauthorized", "forbidden", "not_found"),
     dependencies=[Depends(require_client_header)],
 )
-async def close_wannabuy_session(
-    session_id: SessionId, body: WannabuyClose, account: CurrentAccount, session: SessionDep
+async def close_before_you_buy_session(
+    session_id: SessionId, body: BeforeYouBuyClose, account: CurrentAccount, session: SessionDep
 ) -> None:
     """Close the session with the person's decision: `skip`, they don't need the thing, or
     `buy`, they still want it. It takes no more messages, and stays readable. Closing it again

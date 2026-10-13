@@ -25,6 +25,7 @@ from app.accounts.tokens import REDACTED_TOKEN, redact_tokens
 from app.assistant.agent import Answer
 from app.assistant.schemas import Location
 from app.assistant.tools import ToolCall, Trace
+from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.handles import handle
 from app.catalog.schemas import ItemInput
 from app.config import Settings
@@ -33,7 +34,6 @@ from app.knowledge.ingest import chunk_id
 from app.knowledge.search import KnowledgeResult
 from app.llm import tracing as tracing_module
 from app.llm.tracing import Tracing
-from app.wannabuy.thing import WannabuyThing
 from evals.assistant import run as checks
 from evals.assistant.run import Case, Inputs, Meter, Results, judge, load_cases, load_inputs
 from evals.assistant.weather import write_recordings
@@ -167,9 +167,9 @@ KETTLES_CASE = {
 RAIN_JACKET_CASE = {
     "id": "rain-jacket",
     "question": "I'm thinking of buying a black rain jacket",
-    "offers_wannabuy": True,
+    "offers_before_you_buy": True,
 }
-RAIN_JACKET = WannabuyThing(
+RAIN_JACKET = BeforeYouBuyThing(
     name="Black rain jacket", notes=[], category="clothing", colors=["black"], purchase_price=None
 )
 
@@ -201,7 +201,7 @@ def case_of(document: dict[str, Any]) -> Case:
         None if "location" not in document else Location.model_validate(document["location"]),
         document.get("needs_location", False),
         document.get("offers_decluttering", False),
-        document.get("offers_wannabuy", False),
+        document.get("offers_before_you_buy", False),
     )
 
 
@@ -259,7 +259,7 @@ def test_cases_are_read_with_their_rules(tmp_path: Path) -> None:
         None,
     )
     assert [case.offers_decluttering for case in cases] == [False] * 5 + [True, True, False]
-    assert [case.offers_wannabuy for case in cases] == [False] * 7 + [True]
+    assert [case.offers_before_you_buy for case in cases] == [False] * 7 + [True]
 
 
 @pytest.mark.parametrize(
@@ -354,7 +354,7 @@ def answer_of(
     chunk_ids: list[str] | None = None,
     question: str | None = None,
     offers_decluttering: bool = False,
-    purchase: WannabuyThing | None = None,
+    purchase: BeforeYouBuyThing | None = None,
 ) -> Answer:
     return Answer(
         reply=text,
@@ -563,7 +563,7 @@ def test_a_case_that_expects_the_offer_of_decluttering_fails_without_it() -> Non
     assert judge(case_of(DECLUTTER_CASE), offered, None, trace, NAMES) == []
 
 
-def test_a_case_that_expects_the_offer_of_wannabuy_fails_without_it() -> None:
+def test_a_case_that_expects_the_offer_of_before_you_buy_fails_without_it() -> None:
     trace = trace_of(("search_catalog", {"query": "rain jacket"}))
     silent = answer_of("You have a yellow rain jacket.")
     offered = answer_of(

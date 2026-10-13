@@ -6,10 +6,10 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
 
+from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.fields import Storable
 from app.errors import ErrorDetail
 from app.schemas import ApiModel, IsoDate, StrictApiModel, Usage
-from app.wannabuy.thing import WannabuyThing
 
 MAX_MESSAGES = 20
 MAX_MESSAGE_LENGTH = 4_000
@@ -114,11 +114,11 @@ class AssistantResponse(ApiModel):
         "holds it, two or more: the app then offers to look for excess among them, a run of "
         "`POST /api/decluttering/analysis` on their IDs."
     )
-    purchase: WannabuyThing | None = Field(
+    purchase: BeforeYouBuyThing | None = Field(
         description="The thing, when the person is thinking of buying something, as the "
         "conversation describes it: the app then offers to think the purchase over with them, a "
-        "Wannabuy session on it, `POST /api/wannabuy/sessions` with the thing and no photo. Null "
-        "otherwise."
+        "Before you buy session on it, `POST /api/before-you-buy/sessions` with the thing and no "
+        "photo. Null otherwise."
     )
 
 

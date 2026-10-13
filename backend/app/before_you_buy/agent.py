@@ -1,5 +1,5 @@
-"""The agent of a Wannabuy session: LangChain's tool-calling agent on the chat model at the
-Wannabuy reasoning effort, with three of the assistant's read-only tools, the ones over the catalog
+"""The agent of a Before you buy session: LangChain's tool-calling agent on the chat model at the
+session's reasoning effort, with three of the assistant's read-only tools, the ones over the catalog
 and the knowledge base, the call limits, and the grounding check of its structured turn."""
 
 import asyncio
@@ -25,12 +25,12 @@ from pydantic import BaseModel, Field
 from app.assistant.agent import UsageMiddleware, known_chunks, known_items
 from app.assistant.schemas import Source
 from app.assistant.tools import ToolContext, Trace, build_tools
+from app.before_you_buy.prompt import BEFORE_YOU_BUY_REASONING_EFFORT
+from app.before_you_buy.schemas import BeforeYouBuyTurn
 from app.config import Settings
 from app.errors import ApiError
 from app.llm.chat import build_chat_model
 from app.llm.openrouter import upstream_error_message
-from app.wannabuy.prompt import WANNABUY_REASONING_EFFORT
-from app.wannabuy.schemas import WannabuyTurn
 
 # A turn is one model call, one or two more after the searches, and room for the retries of the
 # structured output. The searches are few: the knowledge base, and an item now and then.
@@ -40,7 +40,7 @@ TOOL_CALL_LIMIT = 8
 MODEL_CALL_TIMEOUT_SECONDS = 60
 TURN_TIMEOUT_SECONDS = 120
 # The name of a turn's root in a trace
-RUN_NAME = "wannabuy"
+RUN_NAME = "before_you_buy"
 # What the person says to open the session: the agent's first turn names what they own like it.
 OPENING = "I'm thinking of buying this."
 # The assistant's tools that the agent gets: the ones that read the catalog and the knowledge base
@@ -70,7 +70,7 @@ class TurnResult:
     """A turn that ran: the turn as the API returns it, and what the grounding check dropped,
     for the log."""
 
-    turn: WannabuyTurn
+    turn: BeforeYouBuyTurn
     dropped_item_ids: list[str]
     dropped_chunk_ids: list[str]
 
@@ -85,13 +85,13 @@ def ground(turn: Turn, trace: Trace) -> TurnResult:
         Source.model_validate(trace.chunks[chunk_id], from_attributes=True)
         for chunk_id in chunk_ids
     ]
-    result = WannabuyTurn(
+    result = BeforeYouBuyTurn(
         reply=turn.reply, item_ids=item_ids, sources=sources, question=turn.question
     )
     return TurnResult(result, dropped_items, dropped_chunks)
 
 
-def turn_message(turn: WannabuyTurn, handles: Mapping[uuid.UUID, str]) -> AIMessage:
+def turn_message(turn: BeforeYouBuyTurn, handles: Mapping[uuid.UUID, str]) -> AIMessage:
     """A turn as the agent's message in the history of a later turn: the turn tool's fields,
     with the items by their handles, `handles`. An item that the catalog no longer holds keeps its
     ID, which no handle matches. The chunks stay out, because a later turn has not seen them."""
@@ -116,9 +116,9 @@ async def run_turn(
     """One turn of the agent with the system prompt `prompt`, on the conversation `history`,
     whose last message is the person's. The tools read through `context`, whose trace holds the
     items that the agent was shown before the run, and the middleware notes what each model call
-    billed in it, under the kind `wannabuy`.
+    billed in it, under the kind `before_you_buy`.
 
-    `tracer` gets the turn's callbacks: its root run, named `wannabuy`, with `run_id` as its ID,
+    `tracer` gets the turn's callbacks: its root run, named `before_you_buy`, with `run_id` as its ID,
     and every model call and tool call under it (docs/adr/0015-langsmith-tracing.md).
 
     Raises ApiError: `call_limit_exceeded` when a limit ended the run, `invalid_model_output`
@@ -153,7 +153,7 @@ async def _run_agent(
             # Both end the run instead of raising, so that the run's trace stays readable.
             ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="end"),
             ToolCallLimitMiddleware(run_limit=TOOL_CALL_LIMIT, exit_behavior="end"),
-            UsageMiddleware(trace, settings.chat_model, "wannabuy"),
+            UsageMiddleware(trace, settings.chat_model, "before_you_buy"),
         ],
         # Explicit, so that the scripted model of the tests answers the way the real one does.
         response_format=ToolStrategy(Turn),
@@ -196,24 +196,24 @@ def _no_turn_error(messages: list[BaseMessage], model_calls: int) -> ApiError:
     return ApiError("invalid_model_output", "The model answered without the turn tool.")
 
 
-def build_wannabuy_model(http_client: httpx.AsyncClient, settings: Settings) -> BaseChatModel:
-    """CHAT_MODEL at the Wannabuy reasoning effort, with the timeout of a session's model call.
+def build_before_you_buy_model(http_client: httpx.AsyncClient, settings: Settings) -> BaseChatModel:
+    """CHAT_MODEL at the sessions' reasoning effort, with the timeout of a session's model call.
     Raises ApiError without a key."""
     return build_chat_model(
         http_client,
         settings,
         timeout_seconds=MODEL_CALL_TIMEOUT_SECONDS,
-        reasoning_effort=WANNABUY_REASONING_EFFORT,
+        reasoning_effort=BEFORE_YOU_BUY_REASONING_EFFORT,
     )
 
 
-def get_wannabuy_model(request: Request) -> BaseChatModel:
+def get_before_you_buy_model(request: Request) -> BaseChatModel:
     """The model that the lifespan in `app/main.py` built for the sessions, which the tests
     override. Without a key there is none, and the request fails with `not_configured`."""
-    model: BaseChatModel | None = request.app.state.wannabuy_model
+    model: BaseChatModel | None = request.app.state.before_you_buy_model
     if model is None:
         raise ApiError("not_configured", "OPENROUTER_API_KEY is not set.")
     return model
 
 
-WannabuyModelDep = Annotated[BaseChatModel, Depends(get_wannabuy_model)]
+BeforeYouBuyModelDep = Annotated[BaseChatModel, Depends(get_before_you_buy_model)]

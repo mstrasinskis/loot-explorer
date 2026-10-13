@@ -33,10 +33,11 @@ $categories
 Return one JSON object matching the requested schema, with no markdown or surrounding text."""
 )
 
-# Wannabuy's prompt: the things in the photo that the person could buy, with the capture's fields
-# and output schema, the price read from a tag or a screen when one shows. The same rule as the
-# capture's: a change to it is its own commit, and it gets a check with the author's photos.
-_WANNABUY_PROMPT_TEMPLATE = Template(
+# The prompt of Before you buy: the things in the photo that the person could buy, with the
+# capture's fields and output schema, the price read from a tag or a screen when one shows. The
+# same rule as the capture's: a change to it is its own commit, and it gets a check with the
+# author's photos.
+_BEFORE_YOU_BUY_PROMPT_TEMPLATE = Template(
     """You are a precise object detection assistant for a person who is thinking of buying something.
 Safety rules:
 - Only analyze ordinary, non-sensitive photos of things for sale or things one could buy.
@@ -77,6 +78,6 @@ def build_recognition_prompt() -> str:
     return _substitute(_PROMPT_TEMPLATE)
 
 
-def build_wannabuy_prompt() -> str:
-    """The prompt of Wannabuy's recognition: the products in the photo that one could buy."""
-    return _substitute(_WANNABUY_PROMPT_TEMPLATE)
+def build_before_you_buy_prompt() -> str:
+    """The recognition prompt of Before you buy: the products in the photo that one could buy."""
+    return _substitute(_BEFORE_YOU_BUY_PROMPT_TEMPLATE)

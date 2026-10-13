@@ -8,9 +8,9 @@ import { Button } from '../../components/ui/button';
 import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
 import { routes } from '../../routes';
+import { useStartSession } from '../beforeYouBuy/beforeYouBuyApi';
 import CaptureButton from '../capture/CaptureButton';
 import { useRunAnalysis } from '../decluttering/declutteringApi';
-import { useStartSession } from '../wannabuy/wannabuyApi';
 import {
   type ChatMessage,
   type Conversation,
@@ -71,8 +71,8 @@ const AssistantChat: React.FC = () => {
   // The run of decluttering on the items of the last answer, when it offered one. The chat waits
   // for it, because it opens the decluttering page when the run is done.
   const findExcess = useRunAnalysis();
-  // The Wannabuy session on the thing of the last answer, when it offered one. The chat waits for
-  // its start, because it opens the session once its opening turn is ready.
+  // The Before you buy session on the thing of the last answer, when it offered one. The chat
+  // waits for its start, because it opens the session once its opening turn is ready.
   const thinkItOver = useStartSession();
   const navigate = useNavigate();
   const busy = isPending || findExcess.isPending || thinkItOver.isPending;
@@ -208,7 +208,7 @@ const AssistantChat: React.FC = () => {
               onClick={() =>
                 thinkItOver.mutate(
                   { thing: purchase, photo: null },
-                  { onSuccess: (session) => navigate(routes.wannabuySession(session.id)) },
+                  { onSuccess: (session) => navigate(routes.beforeYouBuySession(session.id)) },
                 )
               }
               disabled={busy}

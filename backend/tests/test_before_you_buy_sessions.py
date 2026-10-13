@@ -1,6 +1,6 @@
-"""The Wannabuy sessions on the test database, with a scripted model: the start with the search
-for the items near the thing, the photo's thumbnail and the usage records, the later turns with
-the replay and the catalog as it is now, the knowledge base, the close, the bodies and the
+"""The Before you buy sessions on the test database, with a scripted model: the start with the
+search for the items near the thing, the photo's thumbnail and the usage records, the later turns
+with the replay and the catalog as it is now, the knowledge base, the close, the bodies and the
 sessions the routes reject, the failed turns, the log line, the trace, the account scope, and the
 grounding check."""
 
@@ -27,6 +27,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.assistant.tools import Trace
+from app.before_you_buy.agent import (
+    MODEL_CALL_LIMIT,
+    OPENING,
+    Turn,
+    get_before_you_buy_model,
+    ground,
+)
+from app.before_you_buy.prompt import RULES
 from app.catalog.handles import handle
 from app.catalog.photos import THUMBNAIL_SIZE
 from app.config import Settings
@@ -35,9 +43,7 @@ from app.knowledge.store import get_knowledge_store
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import Tracing
 from app.main import create_app
-from app.models import UsageRecord, WannabuySession
-from app.wannabuy.agent import MODEL_CALL_LIMIT, OPENING, Turn, get_wannabuy_model, ground
-from app.wannabuy.prompt import RULES
+from app.models import BeforeYouBuySession, UsageRecord
 from tests.assistant import ScriptedChatModel, ingest_fixture_library, scripted, tool_calls
 from tests.conftest import bearer, create_account, without_accounts
 from tests.helpers import (
@@ -54,7 +60,7 @@ from tests.tracing import RecordingClient
 
 pytestmark = pytest.mark.anyio
 
-PATH = "/api/wannabuy/sessions"
+PATH = "/api/before-you-buy/sessions"
 THING = {
     "name": "Black rain jacket",
     "notes": ["A light waterproof jacket.", "Packs into its own pocket."],
@@ -82,7 +88,7 @@ def use_model(app: FastAPI) -> Callable[[BaseChatModel], None]:
     app.dependency_overrides[get_knowledge_store] = lambda: None
 
     def use(model: BaseChatModel) -> None:
-        app.dependency_overrides[get_wannabuy_model] = lambda: model
+        app.dependency_overrides[get_before_you_buy_model] = lambda: model
 
     return use
 
@@ -158,8 +164,8 @@ async def billed_calls(db_connection: AsyncConnection) -> list[tuple[Any, ...]]:
 async def session_rows(db_connection: AsyncConnection) -> list[tuple[str, int]]:
     """Each session's status and its number of turns."""
     rows = await db_connection.execute(
-        select(WannabuySession.status, WannabuySession.messages).order_by(
-            WannabuySession.created_at
+        select(BeforeYouBuySession.status, BeforeYouBuySession.messages).order_by(
+            BeforeYouBuySession.created_at
         )
     )
     return [(status, len(messages)) for status, messages in rows]
@@ -250,7 +256,7 @@ async def test_a_start_finds_the_items_near_the_thing_and_runs_the_opening_turn(
     assert model.tool_names == ["search_catalog", "list_catalog", "search_knowledge_base", "Turn"]
     assert await billed_calls(db_connection) == [
         ("embedding", EMBEDDING_MODEL, 12, None),
-        ("wannabuy", CHAT_MODEL, 120, None),
+        ("before_you_buy", CHAT_MODEL, 120, None),
     ]
     # The session reads back without the usage
     response = await api.get(f"{PATH}/{session_id}", headers=bearer(token))
@@ -572,7 +578,10 @@ async def test_a_failed_opening_turn_leaves_no_session_and_records_what_it_bille
         }
     else:
         assert body["usage"] is None
-    assert await billed_calls(db_connection) == [("wannabuy", CHAT_MODEL, 120, code)] * billed_count
+    assert (
+        await billed_calls(db_connection)
+        == [("before_you_buy", CHAT_MODEL, 120, code)] * billed_count
+    )
     assert await session_rows(db_connection) == []
 
 
@@ -616,8 +625,8 @@ async def test_a_failed_later_turn_leaves_the_session_as_it_was(
     assert response.json()["usage"] == BILLED
     assert await session_rows(db_connection) == [("open", 1)]
     assert await billed_calls(db_connection) == [
-        ("wannabuy", CHAT_MODEL, 120, None),
-        ("wannabuy", CHAT_MODEL, 120, "provider_timeout"),
+        ("before_you_buy", CHAT_MODEL, 120, None),
+        ("before_you_buy", CHAT_MODEL, 120, "provider_timeout"),
     ]
 
 
@@ -712,7 +721,7 @@ async def test_the_turn_is_traced_under_the_request_id(
     assert response.status_code == 201, response.text
     (root,) = client.roots()
     assert root["id"] == uuid.UUID(response.headers["X-Request-ID"])
-    assert (root["name"], root["session_name"]) == ("wannabuy", "loot-explorer")
+    assert (root["name"], root["session_name"]) == ("before_you_buy", "loot-explorer")
     assert root["inputs"]["messages"][0].content == OPENING
 
 

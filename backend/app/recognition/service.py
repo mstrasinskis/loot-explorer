@@ -57,8 +57,8 @@ async def recognize_image(
     use_temperature: bool = True,
     prompt: str | None = None,
 ) -> RecognizeResponse:
-    """Send the photo to `model` and return the normalized items. `prompt` is Wannabuy's, or
-    None for the capture's: both ask for the same output.
+    """Send the photo to `model` and return the normalized items. `prompt` is the prompt of
+    Before you buy, or None for the capture's: both ask for the same output.
 
     The router passes RECOGNITION_MODEL, which accepts `temperature`. A switch to a model that
     rejects it, as OpenAI's reasoning models do, changes the default here. The recognition eval

@@ -1,17 +1,17 @@
-"""The system prompt of a Wannabuy session: the rules, the thing, what the person owns like it,
-with each item's use, age and cost per use, and the notes about the person."""
+"""The system prompt of a Before you buy session: the rules, the thing, what the person owns like
+it, with each item's use, age and cost per use, and the notes about the person."""
 
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
+from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.handles import handle
 from app.decluttering.rendering import CatalogNote, frequency_phrase, render_person
 from app.schemas import unix_ms
-from app.wannabuy.thing import WannabuyThing
 
-WANNABUY_REASONING_EFFORT = "low"
+BEFORE_YOU_BUY_REASONING_EFFORT = "low"
 UNKNOWN_PURCHASE_DATE = -1
 AVERAGE_DAYS_IN_YEAR = 365.25
 _MS_PER_DAY = 86_400_000
@@ -90,7 +90,7 @@ def _owned_summary(item: OwnedItem, now: datetime) -> str:
 
 
 def build_session_prompt(
-    thing: WannabuyThing,
+    thing: BeforeYouBuyThing,
     similar: Sequence[OwnedItem],
     profile_notes: Sequence[CatalogNote],
     now: datetime,
