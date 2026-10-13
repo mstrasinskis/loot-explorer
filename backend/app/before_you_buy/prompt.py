@@ -6,10 +6,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
+from app.before_you_buy.thing import WannabuyThing
 from app.catalog.handles import handle
 from app.decluttering.rendering import CatalogNote, frequency_phrase, render_person
 from app.schemas import unix_ms
-from app.wannabuy.thing import WannabuyThing
 
 WANNABUY_REASONING_EFFORT = "low"
 UNKNOWN_PURCHASE_DATE = -1

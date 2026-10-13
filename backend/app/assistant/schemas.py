@@ -6,10 +6,10 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
 
+from app.before_you_buy.thing import WannabuyThing
 from app.catalog.fields import Storable
 from app.errors import ErrorDetail
 from app.schemas import ApiModel, IsoDate, StrictApiModel, Usage
-from app.wannabuy.thing import WannabuyThing
 
 MAX_MESSAGES = 20
 MAX_MESSAGE_LENGTH = 4_000

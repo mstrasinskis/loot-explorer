@@ -4,10 +4,7 @@ and cost per use, the notes about the person, and the date."""
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from app.catalog.handles import handle
-from app.decluttering.rendering import CatalogNote
-from app.schemas import unix_ms
-from app.wannabuy.prompt import (
+from app.before_you_buy.prompt import (
     RULES,
     UNKNOWN_PURCHASE_DATE,
     OwnedItem,
@@ -15,7 +12,10 @@ from app.wannabuy.prompt import (
     build_session_prompt,
     cost_per_use,
 )
-from app.wannabuy.thing import WannabuyThing
+from app.before_you_buy.thing import WannabuyThing
+from app.catalog.handles import handle
+from app.decluttering.rendering import CatalogNote
+from app.schemas import unix_ms
 
 NOW = datetime(2026, 10, 13, 12, tzinfo=UTC)
 THING = WannabuyThing(

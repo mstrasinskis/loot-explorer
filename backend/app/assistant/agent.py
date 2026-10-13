@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 
 from app.assistant.prompt import system_prompt
 from app.assistant.tools import Billed, ToolCall, ToolContext, Trace, build_tools
+from app.before_you_buy.thing import WannabuyThing
 from app.catalog.fields import (
     CATEGORIES,
     COLORS,
@@ -44,7 +45,6 @@ from app.errors import ApiError
 from app.llm.chat import message_usage
 from app.llm.openrouter import upstream_error_message
 from app.usage.service import UsageKind
-from app.wannabuy.thing import WannabuyThing
 
 MODEL_CALL_LIMIT = 6
 TOOL_CALL_LIMIT = 10

@@ -892,7 +892,7 @@ After the run, `ground()` maps the turn's handles to the catalog's items and dro
 
 ## Wannabuy
 
-Wannabuy talks a purchase over before the person makes it: they photograph a thing, or tell the assistant about it, and an agent sets it beside what they already own ([ADR-0021](adr/0021-wannabuy.md)). Its aim is to talk them out of it, kindly, but a good reason wins, because the decision is theirs. It is decluttering's other side: a thing never bought never needs letting go. It lives in `app/wannabuy/`, beside the assistant and decluttering, and its agent only reads.
+Wannabuy talks a purchase over before the person makes it: they photograph a thing, or tell the assistant about it, and an agent sets it beside what they already own ([ADR-0021](adr/0021-before-you-buy.md)). Its aim is to talk them out of it, kindly, but a good reason wins, because the decision is theirs. It is decluttering's other side: a thing never bought never needs letting go. It lives in `app/wannabuy/`, beside the assistant and decluttering, and its agent only reads.
 
 ### Recognition
 

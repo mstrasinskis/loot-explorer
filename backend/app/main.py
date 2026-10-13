@@ -21,6 +21,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.accounts.router import router as accounts_router
 from app.accounts.tokens import REDACT_TOKENS
 from app.assistant.router import router as assistant_router
+from app.before_you_buy.agent import build_wannabuy_model
+from app.before_you_buy.router import router as wannabuy_router
 from app.catalog.photos import build_photo_store
 from app.catalog.router import router as catalog_router
 from app.config import Settings, get_settings
@@ -37,8 +39,6 @@ from app.responses import AsciiJSONResponse
 from app.schemas import Usage
 from app.search.router import router as search_router
 from app.usage.router import router as usage_router
-from app.wannabuy.agent import build_wannabuy_model
-from app.wannabuy.router import router as wannabuy_router
 
 REQUEST_ID_HEADER = "X-Request-ID"
 

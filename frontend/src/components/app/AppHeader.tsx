@@ -9,7 +9,7 @@ import {
   ShoppingCart,
   SlidersVertical,
 } from 'lucide-react';
-import { useWannabuyCamera } from '../../features/wannabuy/useWannabuyCamera';
+import { useWannabuyCamera } from '../../features/beforeYouBuy/useBeforeYouBuyCamera';
 import { cn } from '../../lib/utils';
 import { routes } from '../../routes';
 import { type Theme, useUserStore } from '../../store';

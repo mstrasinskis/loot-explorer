@@ -28,6 +28,7 @@ from app.assistant.agent import MODEL_CALL_LIMIT
 from app.assistant.prompt import SYSTEM_PROMPT
 from app.assistant.schemas import MAX_MESSAGE_LENGTH, MAX_MESSAGES
 from app.assistant.weather import FORECAST_URL
+from app.before_you_buy.thing import WannabuyThingInput
 from app.catalog.handles import handle
 from app.config import Settings
 from app.knowledge.search import search_by_vector
@@ -37,7 +38,6 @@ from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import Tracing
 from app.main import create_app
 from app.models import UsageRecord
-from app.wannabuy.thing import WannabuyThingInput
 from tests.assistant import (
     ScriptedChatModel,
     completion_with_tool_call,

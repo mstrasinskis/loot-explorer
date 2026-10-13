@@ -28,6 +28,7 @@ from app.assistant.agent import (
 )
 from app.assistant.prompt import SYSTEM_PROMPT
 from app.assistant.tools import Billed, ToolContext
+from app.before_you_buy.thing import WannabuyThing
 from app.catalog.fields import MAX_NOTE_LENGTH
 from app.catalog.handles import handle
 from app.config import Settings
@@ -37,7 +38,6 @@ from app.knowledge.ingest import chunk_id
 from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import Tracing
-from app.wannabuy.thing import WannabuyThing
 from tests.assistant import (
     CHAT_USAGE,
     EMBEDDING_USAGE_RECORD,

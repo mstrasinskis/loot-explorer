@@ -12,6 +12,27 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app import models
 from app.assistant.tools import ToolContext, Trace, record_billed, sum_usage
 from app.assistant.weather import WeatherClient
+from app.before_you_buy.agent import OPENING, WannabuyModelDep
+from app.before_you_buy.schemas import (
+    WannabuyClose,
+    WannabuyMessageInput,
+    WannabuySession,
+    WannabuySessionResult,
+    WannabuySessionStart,
+    WannabuyTurn,
+    WannabuyTurnResult,
+    decode_photo,
+)
+from app.before_you_buy.sessions import (
+    append_turn,
+    close_session,
+    find_session,
+    find_similar,
+    new_session,
+    run_session_turn,
+    session_response,
+)
+from app.before_you_buy.thing import WannabuyThing
 from app.catalog.photos import make_thumbnail
 from app.db import SessionDep, SessionmakerDep
 from app.dependencies import (
@@ -33,27 +54,6 @@ from app.recognition.service import recognize_image
 from app.responses import AsciiJSONResponse
 from app.schemas import Usage
 from app.uploads import ImageUpload, detect_image_type, read_image
-from app.wannabuy.agent import OPENING, WannabuyModelDep
-from app.wannabuy.schemas import (
-    WannabuyClose,
-    WannabuyMessageInput,
-    WannabuySession,
-    WannabuySessionResult,
-    WannabuySessionStart,
-    WannabuyTurn,
-    WannabuyTurnResult,
-    decode_photo,
-)
-from app.wannabuy.sessions import (
-    append_turn,
-    close_session,
-    find_session,
-    find_similar,
-    new_session,
-    run_session_turn,
-    session_response,
-)
-from app.wannabuy.thing import WannabuyThing
 
 router = APIRouter()
 

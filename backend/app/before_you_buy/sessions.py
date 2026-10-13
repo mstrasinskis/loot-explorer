@@ -14,6 +14,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
 from app.assistant.tools import Billed, ToolContext, Trace
+from app.before_you_buy.agent import TurnResult, run_turn, turn_message
+from app.before_you_buy.prompt import OwnedItem, build_session_prompt
+from app.before_you_buy.schemas import Outcome, WannabuyMessage, WannabuySession, WannabuyTurn
+from app.before_you_buy.thing import WannabuyThing
 from app.catalog.notes import read_notes
 from app.catalog.schemas import thumbnail_data_url
 from app.config import Settings
@@ -24,10 +28,6 @@ from app.schemas import Usage, unix_ms
 from app.search.catalog import search_catalog as nearest_items
 from app.search.template import render
 from app.usage.service import with_usage
-from app.wannabuy.agent import TurnResult, run_turn, turn_message
-from app.wannabuy.prompt import OwnedItem, build_session_prompt
-from app.wannabuy.schemas import Outcome, WannabuyMessage, WannabuySession, WannabuyTurn
-from app.wannabuy.thing import WannabuyThing
 
 # A turn's history holds this many of the session's last turns, as a decluttering session's does.
 MAX_REPLAYED_TURNS = 10

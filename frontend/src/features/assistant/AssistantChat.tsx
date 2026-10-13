@@ -8,9 +8,9 @@ import { Button } from '../../components/ui/button';
 import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
 import { routes } from '../../routes';
+import { useStartSession } from '../beforeYouBuy/beforeYouBuyApi';
 import CaptureButton from '../capture/CaptureButton';
 import { useRunAnalysis } from '../decluttering/declutteringApi';
-import { useStartSession } from '../wannabuy/wannabuyApi';
 import {
   type ChatMessage,
   type Conversation,

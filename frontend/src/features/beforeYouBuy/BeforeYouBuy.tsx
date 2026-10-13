@@ -12,8 +12,8 @@ import { things as countThings } from '../../utils/formatUtils';
 import { cropImage, resizeImage } from '../../utils/imageUtils';
 import CaptureFootBar from '../capture/preview/CaptureFootBar';
 import { getDetectionCenterStyle } from '../capture/preview/capturePreviewUtils';
-import { readWannabuyPhoto, useWannabuyCamera } from './useWannabuyCamera';
-import { type DetectedThing, recognizeThings, useStartSession } from './wannabuyApi';
+import { type DetectedThing, recognizeThings, useStartSession } from './beforeYouBuyApi';
+import { readWannabuyPhoto, useWannabuyCamera } from './useBeforeYouBuyCamera';
 
 /** A thing on the photo, with its crop of the photo. */
 type Thing = DetectedThing & { photo: string };

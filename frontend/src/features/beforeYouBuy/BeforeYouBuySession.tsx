@@ -18,7 +18,7 @@ import {
   useSendMessage,
   useSession,
   type WannabuyTurn,
-} from './wannabuyApi';
+} from './beforeYouBuyApi';
 
 // The line that acknowledges the person's decision.
 const OUTCOME_LINES: Record<Outcome, string> = {

@@ -27,6 +27,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.assistant.tools import Trace
+from app.before_you_buy.agent import MODEL_CALL_LIMIT, OPENING, Turn, get_wannabuy_model, ground
+from app.before_you_buy.prompt import RULES
 from app.catalog.handles import handle
 from app.catalog.photos import THUMBNAIL_SIZE
 from app.config import Settings
@@ -36,8 +38,6 @@ from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import Tracing
 from app.main import create_app
 from app.models import UsageRecord, WannabuySession
-from app.wannabuy.agent import MODEL_CALL_LIMIT, OPENING, Turn, get_wannabuy_model, ground
-from app.wannabuy.prompt import RULES
 from tests.assistant import ScriptedChatModel, ingest_fixture_library, scripted, tool_calls
 from tests.conftest import bearer, create_account, without_accounts
 from tests.helpers import (

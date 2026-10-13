@@ -25,12 +25,12 @@ from pydantic import BaseModel, Field
 from app.assistant.agent import UsageMiddleware, known_chunks, known_items
 from app.assistant.schemas import Source
 from app.assistant.tools import ToolContext, Trace, build_tools
+from app.before_you_buy.prompt import WANNABUY_REASONING_EFFORT
+from app.before_you_buy.schemas import WannabuyTurn
 from app.config import Settings
 from app.errors import ApiError
 from app.llm.chat import build_chat_model
 from app.llm.openrouter import upstream_error_message
-from app.wannabuy.prompt import WANNABUY_REASONING_EFFORT
-from app.wannabuy.schemas import WannabuyTurn
 
 # A turn is one model call, one or two more after the searches, and room for the retries of the
 # structured output. The searches are few: the knowledge base, and an item now and then.

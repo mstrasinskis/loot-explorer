@@ -25,6 +25,7 @@ from app.accounts.tokens import REDACTED_TOKEN, redact_tokens
 from app.assistant.agent import Answer
 from app.assistant.schemas import Location
 from app.assistant.tools import ToolCall, Trace
+from app.before_you_buy.thing import WannabuyThing
 from app.catalog.handles import handle
 from app.catalog.schemas import ItemInput
 from app.config import Settings
@@ -33,7 +34,6 @@ from app.knowledge.ingest import chunk_id
 from app.knowledge.search import KnowledgeResult
 from app.llm import tracing as tracing_module
 from app.llm.tracing import Tracing
-from app.wannabuy.thing import WannabuyThing
 from evals.assistant import run as checks
 from evals.assistant.run import Case, Inputs, Meter, Results, judge, load_cases, load_inputs
 from evals.assistant.weather import write_recordings

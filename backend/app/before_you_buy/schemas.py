@@ -11,9 +11,9 @@ from pydantic import AfterValidator, Field, StringConstraints
 from pydantic_core import PydanticCustomError
 
 from app.assistant.schemas import MAX_MESSAGE_LENGTH, Source
+from app.before_you_buy.thing import WannabuyThing, WannabuyThingInput
 from app.decluttering.schemas import MessageText
 from app.schemas import ApiModel, StrictApiModel, Usage
-from app.wannabuy.thing import WannabuyThing, WannabuyThingInput
 
 Outcome = Literal["skip", "buy"]
 # The photo's crop as the frontend sends it, already small: the server makes the thumbnail.
