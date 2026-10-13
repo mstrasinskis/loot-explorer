@@ -228,14 +228,16 @@ export interface paths {
         };
         /**
          * Read Latest Analysis
-         * @description The account's latest analysis. An account that has run none gets 404 `not_found`.
+         * @description The account's latest analysis, with what its run billed. An account that has run none
+         *     gets 404 `not_found`.
          */
         get: operations["read_latest_analysis"];
         put?: never;
         /**
          * Run Analysis
          * @description Run the discovery over the account's catalog, or over the items the body names, store the
-         *     result as the account's analysis, in place of the last one, and return it.
+         *     result as the account's analysis, in place of the last one, with what the run billed, and
+         *     return it.
          *
          *     One call to the chat model, with every item, its notes, the notes about the person and the
          *     active trials, whose items the discovery treats as absent. With a body, the call holds the
@@ -749,7 +751,8 @@ export interface components {
         };
         /**
          * BeforeYouBuyMessage
-         * @description One exchange of a session: what the person said, and the agent's turn on it.
+         * @description One exchange of a session: what the person said, the agent's turn on it, and what the
+         *     request that made the turn billed.
          */
         BeforeYouBuyMessage: {
             /**
@@ -758,6 +761,8 @@ export interface components {
              */
             text: string;
             turn: components["schemas"]["BeforeYouBuyTurn"];
+            /** @description The sum over the turn's model calls and its tools' embeddings, and for the opening turn the thing's embedding too, under the chat model's name. Null when the provider billed nothing, or the exchange was stored without it. */
+            usage: components["schemas"]["Usage"] | null;
         };
         /** BeforeYouBuyMessageInput */
         BeforeYouBuyMessageInput: {
@@ -1078,7 +1083,7 @@ export interface components {
         /**
          * DeclutteringAnalysis
          * @description The account's latest analysis: when the discovery ran, on which model, what it looked at,
-         *     and its groups.
+         *     its groups, and what the run billed.
          */
         DeclutteringAnalysis: {
             /**
@@ -1101,6 +1106,8 @@ export interface components {
              * @description The chat model that proposed the groups
              */
             model: string;
+            /** @description What the run billed. Null when the provider reported no usage, or when the catalog was too small for a call */
+            usage: components["schemas"]["Usage"] | null;
         };
         /**
          * DeclutteringAnalysisInput
@@ -1112,34 +1119,6 @@ export interface components {
              * @description The items to look at, at least two of the account's, each once, such as the ones the assistant named. Without a body, the run reads the whole catalog.
              */
             itemIds: string[];
-        };
-        /**
-         * DeclutteringAnalysisResult
-         * @description The analysis that a run returns, with what the run billed.
-         */
-        DeclutteringAnalysisResult: {
-            /**
-             * Createdat
-             * @description Unix milliseconds
-             */
-            createdAt: number;
-            /**
-             * Groups
-             * @description The most likely excess first, at most ten. Empty when the model found none, or when the items were fewer than two
-             */
-            groups: components["schemas"]["DeclutteringGroup"][];
-            /**
-             * Itemids
-             * @description The items the run looked at, when the request chose them, in its order. Null when the run read the whole catalog.
-             */
-            itemIds: string[] | null;
-            /**
-             * Model
-             * @description The chat model that proposed the groups
-             */
-            model: string;
-            /** @description Null when the provider reported no usage, or when the catalog was too small for a call */
-            usage: components["schemas"]["Usage"] | null;
         };
         /**
          * DeclutteringGroup
@@ -1167,7 +1146,8 @@ export interface components {
         };
         /**
          * DeclutteringMessage
-         * @description One exchange of a session: what the person said, and the agent's turn on it.
+         * @description One exchange of a session: what the person said, the agent's turn on it, and what the
+         *     turn billed.
          */
         DeclutteringMessage: {
             /**
@@ -1176,6 +1156,8 @@ export interface components {
              */
             text: string;
             turn: components["schemas"]["DeclutteringTurn"];
+            /** @description The sum over the turn's model calls, under the chat model's name. Null when the provider billed nothing, or the exchange was stored without it. */
+            usage: components["schemas"]["Usage"] | null;
         };
         /** DeclutteringMessageInput */
         DeclutteringMessageInput: {
@@ -2633,7 +2615,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DeclutteringAnalysisResult"];
+                    "application/json": components["schemas"]["DeclutteringAnalysis"];
                 };
             };
             /** @description invalid_request */

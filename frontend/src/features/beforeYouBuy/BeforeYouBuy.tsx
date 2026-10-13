@@ -7,6 +7,8 @@ import { MoneyAmount } from '../../components/MoneyAmount';
 import { Button } from '../../components/ui/button';
 import { cn } from '../../lib/utils';
 import { routes } from '../../routes';
+import { useUserStore } from '../../store';
+import { formatAiCost } from '../../utils/aiUtils';
 import { things as countThings } from '../../utils/formatUtils';
 import { cropImage, resizeImage } from '../../utils/imageUtils';
 import CaptureFootBar from '../capture/preview/CaptureFootBar';
@@ -17,14 +19,20 @@ import { readBeforeYouBuyPhoto, useBeforeYouBuyCamera } from './useBeforeYouBuyC
 /** A thing on the photo, with its crop of the photo. */
 type Thing = DetectedThing & { photo: string };
 
-const findThings = async (photoPreview: string, sourcePhoto: string): Promise<Thing[]> => {
-  const detected = await recognizeThings(photoPreview);
-  return Promise.all(
-    detected.map(async (thing) => ({
-      ...thing,
-      photo: await resizeImage(await cropImage(sourcePhoto, thing.box_2d)),
-    })),
-  );
+/** The things on the photo, and what their recognition cost, as the capture's review counts it. */
+type Found = { things: Thing[]; costCents: number };
+
+const findThings = async (photoPreview: string, sourcePhoto: string): Promise<Found> => {
+  const { things, usage } = await recognizeThings(photoPreview);
+  return {
+    things: await Promise.all(
+      things.map(async (thing) => ({
+        ...thing,
+        photo: await resizeImage(await cropImage(sourcePhoto, thing.box_2d)),
+      })),
+    ),
+    costCents: usage?.costCents ?? 0,
+  };
 };
 
 /** A thing as a row: its crop, its name, its notes and its price. */
@@ -44,7 +52,8 @@ const ThingRowContent: React.FC<{ thing: Thing }> = ({ thing }) => (
  * the one that the person thinks over. With two or more, the person chooses one on the photo or in
  * the rows, and *Think it over* starts its session; one thing starts it at once. The session's
  * page then takes this one's place in the history, so that going back skips the recognition.
- * Opened without a photo, the page says what it is for, with the camera.
+ * Under the photo stands what the recognition cost, unless the person hides the costs. Opened
+ * without a photo, the page says what it is for, with the camera.
  */
 const BeforeYouBuy: React.FC = () => {
   const navigate = useNavigate();
@@ -59,10 +68,11 @@ const BeforeYouBuy: React.FC = () => {
     staleTime: Infinity,
   });
   const start = useStartSession();
+  const showAiCosts = useUserStore((state) => state.showAiCosts);
   const [chosen, setChosen] = useState<number | null>(null);
   const [openedAt] = useState(Date.now);
   const startedAlone = useRef(false);
-  const things = recognition.data;
+  const things = recognition.data?.things;
   const alone = things?.length === 1 ? things[0] : undefined;
 
   const thinkItOver = (thing: Thing) =>
@@ -193,49 +203,59 @@ const BeforeYouBuy: React.FC = () => {
             </div>
           )}
 
-          <div className="relative w-fit max-w-full overflow-hidden rounded-3xl">
-            <img
-              src={photo.photoPreview}
-              alt="What you could buy"
-              className="block h-auto max-h-128 w-auto max-w-full"
-            />
-            {things !== undefined && things.length > 0 && (
-              <div className="absolute inset-0" data-test-id="before-you-buy-photo-overlay">
-                {things.map((thing, index) =>
-                  alone ? (
-                    <span
-                      // biome-ignore lint/suspicious/noArrayIndexKey: the recognition's order is fixed
-                      key={index}
-                      aria-hidden="true"
-                      className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-marker-foreground bg-marker"
-                      style={getDetectionCenterStyle(thing.box_2d)}
-                    />
-                  ) : (
-                    <button
-                      // biome-ignore lint/suspicious/noArrayIndexKey: the recognition's order is fixed
-                      key={index}
-                      type="button"
-                      data-test-id={`before-you-buy-photo-marker-${index + 1}`}
-                      aria-label={`Choose ${thing.name}`}
-                      aria-pressed={chosen === index}
-                      disabled={start.isPending}
-                      onClick={() => choose(index)}
-                      className="group absolute flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
-                      style={getDetectionCenterStyle(thing.box_2d)}
-                    >
+          <div className="flex w-fit max-w-full flex-col gap-2">
+            <div className="relative overflow-hidden rounded-3xl">
+              <img
+                src={photo.photoPreview}
+                alt="What you could buy"
+                className="block h-auto max-h-128 w-auto max-w-full"
+              />
+              {things !== undefined && things.length > 0 && (
+                <div className="absolute inset-0" data-test-id="before-you-buy-photo-overlay">
+                  {things.map((thing, index) =>
+                    alone ? (
                       <span
+                        // biome-ignore lint/suspicious/noArrayIndexKey: the recognition's order is fixed
+                        key={index}
                         aria-hidden="true"
-                        className={cn(
-                          'rounded-full motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:scale-125',
-                          chosen === index
-                            ? 'size-6 border-4 border-marker bg-marker-foreground'
-                            : 'size-3 border border-marker-foreground bg-marker',
-                        )}
+                        className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border border-marker-foreground bg-marker"
+                        style={getDetectionCenterStyle(thing.box_2d)}
                       />
-                    </button>
-                  ),
-                )}
-              </div>
+                    ) : (
+                      <button
+                        // biome-ignore lint/suspicious/noArrayIndexKey: the recognition's order is fixed
+                        key={index}
+                        type="button"
+                        data-test-id={`before-you-buy-photo-marker-${index + 1}`}
+                        aria-label={`Choose ${thing.name}`}
+                        aria-pressed={chosen === index}
+                        disabled={start.isPending}
+                        onClick={() => choose(index)}
+                        className="group absolute flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full"
+                        style={getDetectionCenterStyle(thing.box_2d)}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'rounded-full motion-safe:transition-transform motion-safe:duration-150 motion-safe:group-hover:scale-125',
+                            chosen === index
+                              ? 'size-6 border-4 border-marker bg-marker-foreground'
+                              : 'size-3 border border-marker-foreground bg-marker',
+                          )}
+                        />
+                      </button>
+                    ),
+                  )}
+                </div>
+              )}
+            </div>
+            {showAiCosts && recognition.data !== undefined && (
+              <p
+                data-test-id="before-you-buy-recognition-cost"
+                className="text-right text-sm text-muted-foreground"
+              >
+                Recognized for {formatAiCost(recognition.data.costCents)}
+              </p>
             )}
           </div>
         </div>

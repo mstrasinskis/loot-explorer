@@ -28,7 +28,7 @@ from app.decluttering.schemas import (
 )
 from app.decluttering.tools import CatalogWriter
 from app.decluttering.trials import active_trials
-from app.schemas import unix_ms
+from app.schemas import Usage, unix_ms
 
 # A turn's history holds this many of the session's last turns. The prompt holds the catalog
 # with the notes that the earlier turns saved, so the agent loses little.
@@ -90,10 +90,14 @@ def history(
 
 
 def append_turn(
-    stored: models.DeclutteringSession, text: str, turn: DeclutteringTurn, now: datetime
+    stored: models.DeclutteringSession,
+    text: str,
+    turn: DeclutteringTurn,
+    usage: Usage | None,
+    now: datetime,
 ) -> None:
-    """Add the exchange to the session. The caller commits."""
-    message = DeclutteringMessage(text=text, turn=turn)
+    """Add the exchange to the session, with what the turn billed. The caller commits."""
+    message = DeclutteringMessage(text=text, turn=turn, usage=usage)
     # A new list, because the ORM does not see a change inside the stored one.
     stored.messages = [*stored.messages, message.model_dump(mode="json")]
     stored.updated_at = now

@@ -9,6 +9,8 @@ import { Button } from '../../components/ui/button';
 import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
 import { itemLocationState, routes } from '../../routes';
+import { useUserStore } from '../../store';
+import { formatAiCost } from '../../utils/aiUtils';
 import ItemThumbnail from '../inventory/ItemThumbnail';
 import {
   MAX_MESSAGE_LENGTH,
@@ -27,15 +29,19 @@ const OUTCOME_LINES: Record<Outcome, string> = {
 
 type TurnProps = {
   turn: BeforeYouBuyTurn;
+  /** What the turn's request cost, in cents, or null when the session stored none for it. */
+  costCents: number | null;
   /** The catalog, for the names and thumbnails of the items that the turn names. */
   itemsById: Map<string, Item>;
 };
 
 /**
  * One turn of the agent: its reply, the items it names as photos that open the item dialog, its
- * question and its sources. An item deleted since is left out.
+ * question, its sources, and what its request cost, unless the person hides the costs. An item
+ * deleted since is left out.
  */
-const Turn: React.FC<TurnProps> = ({ turn, itemsById }) => {
+const Turn: React.FC<TurnProps> = ({ turn, costCents, itemsById }) => {
+  const showAiCosts = useUserStore((state) => state.showAiCosts);
   const items = turn.itemIds.flatMap((id) => itemsById.get(id) ?? []);
   // Each card's link carries the turn's items, so that the item dialog pages through them.
   const itemIds = items.map((item) => item.id);
@@ -80,6 +86,14 @@ const Turn: React.FC<TurnProps> = ({ turn, itemsById }) => {
             </li>
           ))}
         </ul>
+      )}
+      {showAiCosts && costCents !== null && (
+        <p
+          data-test-id="before-you-buy-session-turn-cost"
+          className="text-right text-sm text-muted-foreground"
+        >
+          {formatAiCost(costCents)}
+        </p>
       )}
     </div>
   );
@@ -181,7 +195,11 @@ const BeforeYouBuySession: React.FC<BeforeYouBuySessionProps> = ({ sessionId }) 
                     {message.text}
                   </div>
                 )}
-                <Turn turn={message.turn} itemsById={itemsById} />
+                <Turn
+                  turn={message.turn}
+                  costCents={message.usage?.costCents ?? null}
+                  itemsById={itemsById}
+                />
               </li>
             ))}
             {(send.isPending || send.isError) && send.variables !== undefined && (

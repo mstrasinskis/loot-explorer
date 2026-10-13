@@ -9,7 +9,7 @@ type CapturePhotoOverlayProps = {
   pendingItems: PendingItem[];
   /** The items that may be stored already, whose markers stand out. */
   similarItemIds: ReadonlySet<string>;
-  /** The recognition's price, or none while it runs or after it failed. */
+  /** The recognition's price, or none while it runs, after it failed, or with the costs hidden. */
   totalCostCents: number | null;
   onScrollToItem: (id: string) => void;
 };

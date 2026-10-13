@@ -250,11 +250,6 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Why:** the decluttering renders say on each group's row how many of its things may be spare, *1 may be spare* or *all in use*, and for a group whose session is done, how it ended, *Done · kept all 4* ([style-guide.md](style-guide.md#decluttering)). The discovery gives a group its why, not a count, and a session closes with no outcome, so the rows say how many things a group has and whether its session is open or closed.
 - **Where to start:** the count in the discovery's output, in `backend/app/decluttering/`, and a closed session's outcome from how its trials ended, with each session of `GET /api/decluttering/sessions`.
 
-### The price of an analysis
-
-- **Why:** the decluttering renders end the analysis's line with its price, *Analysis of Oct 11 · 2.1 ¢* ([style-guide.md](style-guide.md#decluttering)). `POST /api/decluttering/analysis` answers with the run's usage, but the stored analysis keeps none, so `GET` has no price to give, and the page shows none, not even right after a run.
-- **Where to start:** the usage on the stored analysis, in `backend/app/decluttering/analyses.py`, and in the answer of `GET /api/decluttering/analysis`.
-
 ### Check-ins during a trial
 
 - **Why:** the render of a trial's end says *You said you didn't need it at both check-ins.* ([style-guide.md](style-guide.md#the-end-of-a-trial)): the app would ask during a trial whether the item was needed, and the end would say whether it was missed. Today the person records a need with *Needed it*, which writes a note on the item, and a trial carries no count of the needs.

@@ -16,6 +16,7 @@ import { invalidateTrials } from './trialsApi';
 export type DeclutteringSession = components['schemas']['DeclutteringSession'];
 type DeclutteringSessionSummary = components['schemas']['DeclutteringSessionSummary'];
 export type DeclutteringTurn = components['schemas']['DeclutteringTurn'];
+type DeclutteringMessage = components['schemas']['DeclutteringMessage'];
 export type Candidate = components['schemas']['Candidate'];
 type DeclutteringSessionResult = components['schemas']['DeclutteringSessionResult'];
 type DeclutteringTurnResult = components['schemas']['DeclutteringTurnResult'];
@@ -113,9 +114,9 @@ export const useStartSession = () => {
   });
 };
 
-const sendMessage = async (sessionId: string, text: string): Promise<DeclutteringTurn> => {
+const sendMessage = async (sessionId: string, text: string): Promise<DeclutteringMessage> => {
   try {
-    const { usage: _usage, ...turn } = await apiRequest<DeclutteringTurnResult>(
+    const { usage, ...turn } = await apiRequest<DeclutteringTurnResult>(
       `${sessionPath(sessionId)}/messages`,
       {
         method: 'POST',
@@ -123,25 +124,28 @@ const sendMessage = async (sessionId: string, text: string): Promise<Declutterin
         signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
       },
     );
-    return turn;
+    return { text, turn, usage };
   } catch (error) {
     throw new Error(userMessage(error, UNAVAILABLE_MESSAGE, SEND_MESSAGES));
   }
 };
 
-/** Send the person's message to the session. The turn joins the session in the query's cache. */
+/**
+ * Send the person's message to the session. The exchange, with what its turn billed, joins the
+ * session in the query's cache.
+ */
 export const useSendMessage = (sessionId: string) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (text: string) => sendMessage(sessionId, text),
     retry: false,
-    onSuccess: (turn, text) => {
+    onSuccess: (message) => {
       queryClient.setQueryData<DeclutteringSession>(
         sessionQueryKey(sessionId),
-        (session) => session && { ...session, messages: [...session.messages, { text, turn }] },
+        (session) => session && { ...session, messages: [...session.messages, message] },
       );
       void queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY });
-      refetchWrites(queryClient, turn);
+      refetchWrites(queryClient, message.turn);
     },
   });
 };

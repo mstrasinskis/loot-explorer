@@ -90,10 +90,14 @@ async def find_session(
 
 
 def append_turn(
-    stored: models.BeforeYouBuySession, text: str, turn: BeforeYouBuyTurn, now: datetime
+    stored: models.BeforeYouBuySession,
+    text: str,
+    turn: BeforeYouBuyTurn,
+    usage: Usage | None,
+    now: datetime,
 ) -> None:
-    """Add the exchange to the session. The caller commits."""
-    message = BeforeYouBuyMessage(text=text, turn=turn)
+    """Add the exchange to the session, with what its request billed. The caller commits."""
+    message = BeforeYouBuyMessage(text=text, turn=turn, usage=usage)
     # A new list, because the ORM does not see a change inside the stored one.
     stored.messages = [*stored.messages, message.model_dump(mode="json")]
     stored.updated_at = now

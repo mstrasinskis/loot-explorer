@@ -23,7 +23,6 @@ from app.decluttering.schemas import (
     MIN_ITEMS,
     DeclutteringAnalysis,
     DeclutteringAnalysisInput,
-    DeclutteringAnalysisResult,
     DeclutteringGroup,
     DeclutteringMessageInput,
     DeclutteringSession,
@@ -111,9 +110,10 @@ async def run_analysis(
     http_client: HttpClientDep,
     record_usage: UsageRecorder,
     body: DeclutteringAnalysisInput | None = None,
-) -> DeclutteringAnalysisResult:
+) -> DeclutteringAnalysis:
     """Run the discovery over the account's catalog, or over the items the body names, store the
-    result as the account's analysis, in place of the last one, and return it.
+    result as the account's analysis, in place of the last one, with what the run billed, and
+    return it.
 
     One call to the chat model, with every item, its notes, the notes about the person and the
     active trials, whose items the discovery treats as absent. With a body, the call holds the
@@ -166,9 +166,9 @@ async def run_analysis(
             await record_usage("decluttering", discovery.usage, None)
         groups, usage = discovery.groups, discovery.usage
     item_ids = None if body is None else body.item_ids
-    await save_analysis(session, account.id, settings.chat_model, groups, now, item_ids)
+    await save_analysis(session, account.id, settings.chat_model, groups, now, item_ids, usage)
     await session.commit()
-    return DeclutteringAnalysisResult(
+    return DeclutteringAnalysis(
         created_at=unix_ms(now),
         model=settings.chat_model,
         item_ids=item_ids,
@@ -186,7 +186,8 @@ async def run_analysis(
 async def read_latest_analysis(
     account: CurrentAccount, session: SessionDep
 ) -> DeclutteringAnalysis:
-    """The account's latest analysis. An account that has run none gets 404 `not_found`."""
+    """The account's latest analysis, with what its run billed. An account that has run none
+    gets 404 `not_found`."""
     stored = await read_analysis(session, account.id)
     if stored is None:
         raise ApiError("not_found", "The account has no analysis yet.")
@@ -216,9 +217,9 @@ async def _turn(
     record_usage: RecordUsage,
     background_tasks: BackgroundTasks,
 ) -> tuple[DeclutteringTurn, Usage | None]:
-    """Run a turn on the session, record what it billed, log it, store it, and schedule the
-    embedding of the items that got a note. Raises ApiError as the run does, with what the
-    failed run billed on the error."""
+    """Run a turn on the session, record what it billed, log it, store it with what it billed,
+    and schedule the embedding of the items that got a note. Raises ApiError as the run does,
+    with what the failed run billed on the error."""
     log: dict[str, object] = request.state.log_fields
     log["model"] = settings.chat_model
     # The turns before this one
@@ -254,14 +255,15 @@ async def _turn(
     log["dropped_ids"] = outcome.dropped_ids
     log["saved_note_count"] = len(turn.saved_notes)
     log["started_trial_count"] = len(turn.trials)
-    append_turn(stored, text, turn, now)
+    usage = sum_usage(trace, settings.chat_model)
+    append_turn(stored, text, turn, usage, now)
     await session.commit()
     # After the response, so that a slow or failed embedding never holds up the turn
     for item_id, item_text in outcome.to_embed.items():
         background_tasks.add_task(
             embed_item, embeddings, open_session, stored.account_id, item_id, item_text
         )
-    return turn, sum_usage(trace, settings.chat_model)
+    return turn, usage
 
 
 def _log_turn(log: dict[str, object], trace: Trace) -> None:

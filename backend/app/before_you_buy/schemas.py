@@ -7,7 +7,7 @@ import re
 import uuid
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, Field, StringConstraints
+from pydantic import AfterValidator, ConfigDict, Field, StringConstraints
 from pydantic_core import PydanticCustomError
 
 from app.assistant.schemas import MAX_MESSAGE_LENGTH, Source
@@ -69,10 +69,20 @@ class BeforeYouBuyTurnResult(BeforeYouBuyTurn):
 
 
 class BeforeYouBuyMessage(ApiModel):
-    """One exchange of a session: what the person said, and the agent's turn on it."""
+    """One exchange of a session: what the person said, the agent's turn on it, and what the
+    request that made the turn billed."""
+
+    # A stored exchange without its usage reads as null, and the API always sends the field.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
     text: str = Field(description="The person's message. The first one is the app's opening line.")
     turn: BeforeYouBuyTurn
+    usage: Usage | None = Field(
+        default=None,
+        description="The sum over the turn's model calls and its tools' embeddings, and for the "
+        "opening turn the thing's embedding too, under the chat model's name. Null when the "
+        "provider billed nothing, or the exchange was stored without it.",
+    )
 
 
 class BeforeYouBuySession(ApiModel):

@@ -206,6 +206,8 @@ async def test_a_start_finds_the_items_near_the_thing_and_runs_the_opening_turn(
     body = response.json()
     session_id = body.pop("id")
     created_at, updated_at = body.pop("createdAt"), body.pop("updatedAt")
+    # The model call and the thing's embedding
+    usage = {**BILLED, "promptTokens": 112, "totalTokens": 132, "costCents": 0.010024}
     assert body == {
         "status": "open",
         "outcome": None,
@@ -220,15 +222,10 @@ async def test_a_start_finds_the_items_near_the_thing_and_runs_the_opening_turn(
                     "sources": [],
                     "question": "What would it do that the shell doesn't?",
                 },
+                "usage": usage,
             }
         ],
-        # The model call and the thing's embedding
-        "usage": {
-            **BILLED,
-            "promptTokens": 112,
-            "totalTokens": 132,
-            "costCents": 0.010024,
-        },
+        "usage": usage,
     }
     assert created_at == updated_at
     # The thing was embedded as a document, from the text of an item's embedding
@@ -258,7 +255,7 @@ async def test_a_start_finds_the_items_near_the_thing_and_runs_the_opening_turn(
         ("embedding", EMBEDDING_MODEL, 12, None),
         ("before_you_buy", CHAT_MODEL, 120, None),
     ]
-    # The session reads back without the usage
+    # The session reads back with the exchange's usage, without the request's
     response = await api.get(f"{PATH}/{session_id}", headers=bearer(token))
     assert response.status_code == 200
     stored = response.json()
@@ -414,6 +411,8 @@ async def test_a_later_turn_replays_the_turns_and_reads_the_items_as_they_are_no
         OPENING,
         "Mine is worn out.",
     ]
+    # Each exchange keeps what its request billed.
+    assert [message["usage"] for message in response.json()["messages"]] == [BILLED, BILLED]
 
 
 async def test_the_turn_draws_on_the_knowledge_base_and_cites_its_sources(

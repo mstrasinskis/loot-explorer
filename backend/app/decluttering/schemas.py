@@ -5,7 +5,7 @@ import uuid
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, Field, Strict, StringConstraints
+from pydantic import AfterValidator, ConfigDict, Field, Strict, StringConstraints
 from pydantic_core import PydanticCustomError
 
 from app.assistant.schemas import MAX_MESSAGE_LENGTH
@@ -80,7 +80,7 @@ class DeclutteringAnalysisInput(StrictApiModel):
 
 class DeclutteringAnalysis(ApiModel):
     """The account's latest analysis: when the discovery ran, on which model, what it looked at,
-    and its groups."""
+    its groups, and what the run billed."""
 
     created_at: int = Field(description="Unix milliseconds")
     model: str = Field(description="The chat model that proposed the groups")
@@ -92,14 +92,9 @@ class DeclutteringAnalysis(ApiModel):
         description="The most likely excess first, at most ten. Empty when the model found none, "
         "or when the items were fewer than two"
     )
-
-
-class DeclutteringAnalysisResult(DeclutteringAnalysis):
-    """The analysis that a run returns, with what the run billed."""
-
     usage: Usage | None = Field(
-        description="Null when the provider reported no usage, or when the catalog was too small "
-        "for a call"
+        description="What the run billed. Null when the provider reported no usage, or when the "
+        "catalog was too small for a call"
     )
 
 
@@ -165,10 +160,19 @@ class DeclutteringTurnResult(DeclutteringTurn):
 
 
 class DeclutteringMessage(ApiModel):
-    """One exchange of a session: what the person said, and the agent's turn on it."""
+    """One exchange of a session: what the person said, the agent's turn on it, and what the
+    turn billed."""
+
+    # A stored exchange without its usage reads as null, and the API always sends the field.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
     text: str = Field(description="The person's message. The first one opens the session.")
     turn: DeclutteringTurn
+    usage: Usage | None = Field(
+        default=None,
+        description="The sum over the turn's model calls, under the chat model's name. Null when "
+        "the provider billed nothing, or the exchange was stored without it.",
+    )
 
 
 class DeclutteringSessionSummary(ApiModel):

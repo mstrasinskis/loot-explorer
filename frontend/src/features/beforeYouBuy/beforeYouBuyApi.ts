@@ -7,8 +7,10 @@ import { MAX_MESSAGE_LENGTH } from '../assistant/assistantApi';
 
 type RecognizeResponse = components['schemas']['RecognizeResponse'];
 export type DetectedThing = components['schemas']['DetectedItem'];
+type Usage = components['schemas']['Usage'];
 export type BeforeYouBuySession = components['schemas']['BeforeYouBuySession'];
 export type BeforeYouBuyTurn = components['schemas']['BeforeYouBuyTurn'];
+type BeforeYouBuyMessage = components['schemas']['BeforeYouBuyMessage'];
 type BeforeYouBuyThingInput = components['schemas']['BeforeYouBuyThingInput'];
 export type Outcome = components['schemas']['BeforeYouBuyClose']['outcome'];
 type BeforeYouBuySessionResult = components['schemas']['BeforeYouBuySessionResult'];
@@ -68,8 +70,11 @@ const SEND_MESSAGES: Partial<Record<ErrorCode, string>> = {
   invalid_request: 'This session is closed. Reload the page.',
 };
 
+/** The things that a recognition found, and what it billed: null when the provider billed nothing. */
+type Recognition = { things: DetectedThing[]; usage: Usage | null };
+
 /** The things on a photo that one could buy, with the capture's fields and each one's box. */
-export const recognizeThings = async (photo: string): Promise<DetectedThing[]> => {
+export const recognizeThings = async (photo: string): Promise<Recognition> => {
   let image: Blob;
   try {
     image = dataUrlToBlob(photo);
@@ -81,12 +86,12 @@ export const recognizeThings = async (photo: string): Promise<DetectedThing[]> =
   const form = new FormData();
   form.append('image', image);
   try {
-    const { items } = await apiRequest<RecognizeResponse>('/api/before-you-buy/recognize', {
+    const { items, usage } = await apiRequest<RecognizeResponse>('/api/before-you-buy/recognize', {
       method: 'POST',
       body: form,
       signal: AbortSignal.timeout(RECOGNIZE_TIMEOUT_MS),
     });
-    return items;
+    return { things: items, usage };
   } catch (error) {
     throw new Error(userMessage(error, RECOGNITION_UNAVAILABLE_MESSAGE, RECOGNITION_MESSAGES));
   }
@@ -140,9 +145,9 @@ export const useStartSession = () => {
   });
 };
 
-const sendMessage = async (sessionId: string, text: string): Promise<BeforeYouBuyTurn> => {
+const sendMessage = async (sessionId: string, text: string): Promise<BeforeYouBuyMessage> => {
   try {
-    const { usage: _usage, ...turn } = await apiRequest<BeforeYouBuyTurnResult>(
+    const { usage, ...turn } = await apiRequest<BeforeYouBuyTurnResult>(
       `${sessionPath(sessionId)}/messages`,
       {
         method: 'POST',
@@ -150,22 +155,25 @@ const sendMessage = async (sessionId: string, text: string): Promise<BeforeYouBu
         signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
       },
     );
-    return turn;
+    return { text, turn, usage };
   } catch (error) {
     throw new Error(userMessage(error, UNAVAILABLE_MESSAGE, SEND_MESSAGES));
   }
 };
 
-/** Send the person's message to the session. The turn joins the session in the query's cache. */
+/**
+ * Send the person's message to the session. The exchange, with what its request billed, joins
+ * the session in the query's cache.
+ */
 export const useSendMessage = (sessionId: string) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (text: string) => sendMessage(sessionId, text),
     retry: false,
-    onSuccess: (turn, text) => {
+    onSuccess: (message) => {
       queryClient.setQueryData<BeforeYouBuySession>(
         sessionQueryKey(sessionId),
-        (session) => session && { ...session, messages: [...session.messages, { text, turn }] },
+        (session) => session && { ...session, messages: [...session.messages, message] },
       );
     },
   });

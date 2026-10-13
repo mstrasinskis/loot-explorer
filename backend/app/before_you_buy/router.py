@@ -153,9 +153,9 @@ async def _turn(
     tracing: Tracing | None,
     record_usage: RecordUsage,
 ) -> tuple[BeforeYouBuyTurn, Usage | None]:
-    """Run a turn on the session, record what the request billed, log it, and store the turn,
-    adding a new session with it. Raises ApiError as the run does, with what the failed request
-    billed on the error."""
+    """Run a turn on the session, record what the request billed, log it, and store the turn
+    with what the request billed, adding a new session with it. Raises ApiError as the run
+    does, with what the failed request billed on the error."""
     log: dict[str, object] = request.state.log_fields
     log["model"] = settings.chat_model
     # The turns before this one
@@ -189,10 +189,11 @@ async def _turn(
     log["source_count"] = len(turn.sources)
     log["dropped_item_ids"] = result.dropped_item_ids
     log["dropped_chunk_ids"] = result.dropped_chunk_ids
-    append_turn(stored, text, turn, now)
+    usage = sum_usage(trace, settings.chat_model)
+    append_turn(stored, text, turn, usage, now)
     session.add(stored)
     await session.commit()
-    return turn, sum_usage(trace, settings.chat_model)
+    return turn, usage
 
 
 def _log_turn(log: dict[str, object], trace: Trace) -> None:
