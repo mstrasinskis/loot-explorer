@@ -35,7 +35,7 @@ ThingName = Annotated[
 ]
 
 
-class WannabuyThing(ApiModel):
+class BeforeYouBuyThing(ApiModel):
     """The thing that the person is thinking of buying, as the recognition or the chat described
     it, with the fields of an item."""
 
@@ -50,7 +50,7 @@ class WannabuyThing(ApiModel):
     )
 
 
-class WannabuyThingInput(StrictApiModel):
+class BeforeYouBuyThingInput(StrictApiModel):
     """The thing as a client sends it: as the recognition found it, or as the chat's answer
     described it."""
 

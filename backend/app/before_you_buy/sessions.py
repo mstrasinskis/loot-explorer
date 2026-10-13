@@ -1,6 +1,6 @@
-"""The Wannabuy sessions: a session's row with its turns, as the API returns them, the search for
-the account's items nearest to the thing, and a turn's run: the agent on the thing, with those
-items as the catalog holds them now. Every query filters by the account."""
+"""The Before you buy sessions: a session's row with its turns, as the API returns them, the
+search for the account's items nearest to the thing, and a turn's run: the agent on the thing,
+with those items as the catalog holds them now. Every query filters by the account."""
 
 import uuid
 from collections.abc import Mapping, Sequence
@@ -16,8 +16,13 @@ from app import models
 from app.assistant.tools import Billed, ToolContext, Trace
 from app.before_you_buy.agent import TurnResult, run_turn, turn_message
 from app.before_you_buy.prompt import OwnedItem, build_session_prompt
-from app.before_you_buy.schemas import Outcome, WannabuyMessage, WannabuySession, WannabuyTurn
-from app.before_you_buy.thing import WannabuyThing
+from app.before_you_buy.schemas import (
+    BeforeYouBuyMessage,
+    BeforeYouBuySession,
+    BeforeYouBuyTurn,
+    Outcome,
+)
+from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.notes import read_notes
 from app.catalog.schemas import thumbnail_data_url
 from app.config import Settings
@@ -36,7 +41,7 @@ MAX_REPLAYED_TURNS = 10
 async def find_similar(
     session: AsyncSession,
     account_id: uuid.UUID,
-    thing: WannabuyThing,
+    thing: BeforeYouBuyThing,
     embeddings: OpenRouterEmbeddings,
     trace: Trace,
 ) -> list[uuid.UUID]:
@@ -56,14 +61,14 @@ async def find_similar(
 
 def new_session(
     account_id: uuid.UUID,
-    thing: WannabuyThing,
+    thing: BeforeYouBuyThing,
     thumbnail: bytes | None,
     similar_ids: Sequence[uuid.UUID],
     now: datetime,
-) -> models.WannabuySession:
+) -> models.BeforeYouBuySession:
     """A new open session on the thing, without turns. It is not in the database yet: the
     caller adds it with its opening turn, so that a failed opening turn leaves nothing."""
-    return models.WannabuySession(
+    return models.BeforeYouBuySession(
         id=uuid.uuid4(),
         account_id=account_id,
         created_at=now,
@@ -79,22 +84,22 @@ def new_session(
 
 async def find_session(
     session: AsyncSession, account_id: uuid.UUID, session_id: uuid.UUID
-) -> models.WannabuySession | None:
-    stored = await session.get(models.WannabuySession, session_id)
+) -> models.BeforeYouBuySession | None:
+    stored = await session.get(models.BeforeYouBuySession, session_id)
     return stored if stored is not None and stored.account_id == account_id else None
 
 
 def append_turn(
-    stored: models.WannabuySession, text: str, turn: WannabuyTurn, now: datetime
+    stored: models.BeforeYouBuySession, text: str, turn: BeforeYouBuyTurn, now: datetime
 ) -> None:
     """Add the exchange to the session. The caller commits."""
-    message = WannabuyMessage(text=text, turn=turn)
+    message = BeforeYouBuyMessage(text=text, turn=turn)
     # A new list, because the ORM does not see a change inside the stored one.
     stored.messages = [*stored.messages, message.model_dump(mode="json")]
     stored.updated_at = now
 
 
-def close_session(stored: models.WannabuySession, outcome: Outcome, now: datetime) -> None:
+def close_session(stored: models.BeforeYouBuySession, outcome: Outcome, now: datetime) -> None:
     """Close the session with the person's decision, once: closing it again keeps the first
     one. The caller commits."""
     if stored.status != "closed":
@@ -103,16 +108,16 @@ def close_session(stored: models.WannabuySession, outcome: Outcome, now: datetim
         stored.updated_at = now
 
 
-def session_response(stored: models.WannabuySession) -> WannabuySession:
-    return WannabuySession(
+def session_response(stored: models.BeforeYouBuySession) -> BeforeYouBuySession:
+    return BeforeYouBuySession(
         id=stored.id,
         status=stored.status,  # type: ignore[arg-type]  # the column holds the Literal's values
         outcome=stored.outcome,  # type: ignore[arg-type]  # the column holds the Literal's values
         created_at=unix_ms(stored.created_at),
         updated_at=unix_ms(stored.updated_at),
-        thing=WannabuyThing.model_validate(stored.thing),
+        thing=BeforeYouBuyThing.model_validate(stored.thing),
         thumbnail=None if stored.thumbnail is None else thumbnail_data_url(stored.thumbnail),
-        messages=[WannabuyMessage.model_validate(message) for message in stored.messages],
+        messages=[BeforeYouBuyMessage.model_validate(message) for message in stored.messages],
     )
 
 
@@ -143,7 +148,7 @@ async def _read_items(
 
 
 def history(
-    messages: Sequence[WannabuyMessage], handles: Mapping[uuid.UUID, str]
+    messages: Sequence[BeforeYouBuyMessage], handles: Mapping[uuid.UUID, str]
 ) -> list[BaseMessage]:
     """The turns as the agent's history: the person's text, then the turn, with the items by
     their handles, `handles`."""
@@ -156,7 +161,7 @@ def history(
 
 async def run_session_turn(
     session: AsyncSession,
-    stored: models.WannabuySession,
+    stored: models.BeforeYouBuySession,
     text: str,
     *,
     model: BaseChatModel,
@@ -175,10 +180,11 @@ async def run_session_turn(
     The read's transaction ends before the model call (ADR-0007). Raises ApiError as
     `run_turn()` does.
     """
-    thing = WannabuyThing.model_validate(stored.thing)
+    thing = BeforeYouBuyThing.model_validate(stored.thing)
     similar_ids = [uuid.UUID(item_id) for item_id in stored.similar_ids]
     replayed = [
-        WannabuyMessage.model_validate(message) for message in stored.messages[-MAX_REPLAYED_TURNS:]
+        BeforeYouBuyMessage.model_validate(message)
+        for message in stored.messages[-MAX_REPLAYED_TURNS:]
     ]
     cited_ids = [item_id for message in replayed for item_id in message.turn.item_ids]
     items = await _read_items(session, stored.account_id, [*similar_ids, *cited_ids])

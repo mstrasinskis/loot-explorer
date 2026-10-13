@@ -1,7 +1,7 @@
 import { useParams } from 'react-router-dom';
-import WannabuySession from '../features/beforeYouBuy/BeforeYouBuySession';
+import BeforeYouBuySession from '../features/beforeYouBuy/BeforeYouBuySession';
 
-export default function WannabuySessionPage() {
+export default function BeforeYouBuySessionPage() {
   const { id = '' } = useParams<{ id: string }>();
-  return <WannabuySession key={id} sessionId={id} />;
+  return <BeforeYouBuySession key={id} sessionId={id} />;
 }

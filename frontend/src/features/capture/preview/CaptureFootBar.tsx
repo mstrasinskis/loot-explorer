@@ -14,9 +14,9 @@ type CaptureFootBarProps = {
 };
 
 /**
- * The foot of the capture and of Wannabuy's photo: Cancel and the main action. On the phone it
- * sticks to the bottom of the screen, with the way back to the top above it once the page has
- * scrolled; on the desktop it closes the content.
+ * The foot of the capture and of the photo of Before you buy: Cancel and the main action. On the
+ * phone it sticks to the bottom of the screen, with the way back to the top above it once the page
+ * has scrolled; on the desktop it closes the content.
  */
 const CaptureFootBar: React.FC<CaptureFootBarProps> = ({
   onCancel,

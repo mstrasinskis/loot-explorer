@@ -21,8 +21,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.accounts.router import router as accounts_router
 from app.accounts.tokens import REDACT_TOKENS
 from app.assistant.router import router as assistant_router
-from app.before_you_buy.agent import build_wannabuy_model
-from app.before_you_buy.router import router as wannabuy_router
+from app.before_you_buy.agent import build_before_you_buy_model
+from app.before_you_buy.router import router as before_you_buy_router
 from app.catalog.photos import build_photo_store
 from app.catalog.router import router as catalog_router
 from app.config import Settings, get_settings
@@ -215,13 +215,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 try:
                     app.state.chat_model = build_chat_model(client, settings)
                     app.state.decluttering_model = build_decluttering_model(client, settings)
-                    app.state.wannabuy_model = build_wannabuy_model(client, settings)
+                    app.state.before_you_buy_model = build_before_you_buy_model(client, settings)
                 except ApiError:
-                    # No key. The assistant and the sessions of decluttering and Wannabuy then
-                    # answer not_configured, as recognition does.
+                    # No key. The assistant and the sessions of decluttering and Before you buy
+                    # then answer not_configured, as recognition does.
                     app.state.chat_model = None
                     app.state.decluttering_model = None
-                    app.state.wannabuy_model = None
+                    app.state.before_you_buy_model = None
                 yield
         finally:
             await engine.dispose()
@@ -266,5 +266,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(decluttering_router)
     app.include_router(search_router)
     app.include_router(usage_router)
-    app.include_router(wannabuy_router)
+    app.include_router(before_you_buy_router)
     return app

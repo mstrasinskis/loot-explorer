@@ -17,7 +17,7 @@ import {
   useCloseSession,
   useSendMessage,
   useSession,
-  type WannabuyTurn,
+  type BeforeYouBuyTurn,
 } from './beforeYouBuyApi';
 
 // The line that acknowledges the person's decision.
@@ -27,7 +27,7 @@ const OUTCOME_LINES: Record<Outcome, string> = {
 };
 
 type TurnProps = {
-  turn: WannabuyTurn;
+  turn: BeforeYouBuyTurn;
   /** The catalog, for the names and thumbnails of the items that the turn names. */
   itemsById: Map<string, Item>;
 };
@@ -41,14 +41,14 @@ const Turn: React.FC<TurnProps> = ({ turn, itemsById }) => {
   // Each card's link carries the turn's items, so that the item dialog pages through them.
   const itemIds = items.map((item) => item.id);
   return (
-    <div data-test-id="wannabuy-session-turn" className="flex flex-col gap-4">
+    <div data-test-id="before-you-buy-session-turn" className="flex flex-col gap-4">
       <p className="max-w-prose whitespace-pre-wrap">{turn.reply}</p>
       {items.length > 0 && (
         <ul className="grid grid-cols-3 gap-3 lg:grid-cols-4">
           {items.map((item) => (
             <li key={item.id}>
               <Link
-                data-test-id="wannabuy-session-item-card"
+                data-test-id="before-you-buy-session-item-card"
                 to={routes.item(item.id)}
                 state={itemLocationState(itemIds)}
                 className="group flex flex-col gap-2 rounded-2xl"
@@ -66,14 +66,17 @@ const Turn: React.FC<TurnProps> = ({ turn, itemsById }) => {
         </ul>
       )}
       {turn.question !== null && (
-        <p data-test-id="wannabuy-session-question" className="max-w-prose whitespace-pre-wrap">
+        <p
+          data-test-id="before-you-buy-session-question"
+          className="max-w-prose whitespace-pre-wrap"
+        >
           {turn.question}
         </p>
       )}
       {turn.sources.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
           {turn.sources.map((source) => (
-            <li key={source.chunkId} data-test-id="wannabuy-session-source">
+            <li key={source.chunkId} data-test-id="before-you-buy-session-source">
               Source: {source.title} · {source.sectionPath}
             </li>
           ))}
@@ -83,17 +86,17 @@ const Turn: React.FC<TurnProps> = ({ turn, itemsById }) => {
   );
 };
 
-type WannabuySessionProps = {
+type BeforeYouBuySessionProps = {
   sessionId: string;
 };
 
 /**
- * A Wannabuy session, the page at its URL: the thing, the thread of the person's messages and the
- * agent's turns, and until the session is closed, the two decisions and the composer. The opening
- * message is the app's, so the thread starts with the agent's first turn. Leaving keeps the
- * session open, and its URL opens it again.
+ * A Before you buy session, the page at its URL: the thing, the thread of the person's messages
+ * and the agent's turns, and until the session is closed, the two decisions and the composer. The
+ * opening message is the app's, so the thread starts with the agent's first turn. Leaving keeps
+ * the session open, and its URL opens it again.
  */
-const WannabuySession: React.FC<WannabuySessionProps> = ({ sessionId }) => {
+const BeforeYouBuySession: React.FC<BeforeYouBuySessionProps> = ({ sessionId }) => {
   const session = useSession(sessionId);
   const send = useSendMessage(sessionId);
   const close = useCloseSession(sessionId);
@@ -117,7 +120,7 @@ const WannabuySession: React.FC<WannabuySessionProps> = ({ sessionId }) => {
   if (session.isPending) {
     content = (
       <div
-        data-test-id="wannabuy-session-loading"
+        data-test-id="before-you-buy-session-loading"
         role="status"
         className="flex flex-1 flex-col gap-6 px-6 pt-2 pb-6 lg:px-8"
       >
@@ -133,7 +136,7 @@ const WannabuySession: React.FC<WannabuySessionProps> = ({ sessionId }) => {
           error={session.error}
           message="The session could not be loaded."
           onRetry={() => session.refetch()}
-          testId="wannabuy-session-error"
+          testId="before-you-buy-session-error"
         />
       </div>
     );
@@ -159,7 +162,10 @@ const WannabuySession: React.FC<WannabuySessionProps> = ({ sessionId }) => {
             <div className="min-w-0">
               <h1 className="font-heading text-xl font-medium wrap-anywhere">{thing.name}</h1>
               {thing.purchasePrice !== null && (
-                <p data-test-id="wannabuy-session-price" className="text-sm text-muted-foreground">
+                <p
+                  data-test-id="before-you-buy-session-price"
+                  className="text-sm text-muted-foreground"
+                >
                   <MoneyAmount usd={thing.purchasePrice} rate={rate} />
                 </p>
               )}
@@ -171,7 +177,7 @@ const WannabuySession: React.FC<WannabuySessionProps> = ({ sessionId }) => {
               <li key={index} className="flex flex-col gap-6">
                 {index > 0 && (
                   <div
-                    data-test-id="wannabuy-session-message-user"
+                    data-test-id="before-you-buy-session-message-user"
                     className="ml-auto max-w-4/5 rounded-3xl bg-muted px-4 py-2 whitespace-pre-wrap"
                   >
                     {message.text}
@@ -183,14 +189,14 @@ const WannabuySession: React.FC<WannabuySessionProps> = ({ sessionId }) => {
             {(send.isPending || send.isError) && send.variables !== undefined && (
               <li className="flex flex-col gap-6">
                 <div
-                  data-test-id="wannabuy-session-message-user"
+                  data-test-id="before-you-buy-session-message-user"
                   className="ml-auto max-w-4/5 rounded-3xl bg-muted px-4 py-2 whitespace-pre-wrap"
                 >
                   {send.variables}
                 </div>
                 {send.isPending ? (
                   <p
-                    data-test-id="wannabuy-session-progress"
+                    data-test-id="before-you-buy-session-progress"
                     role="status"
                     className="animate-pulse text-muted-foreground"
                   >
@@ -201,7 +207,7 @@ const WannabuySession: React.FC<WannabuySessionProps> = ({ sessionId }) => {
                     error={send.error}
                     message={send.error.message}
                     onRetry={() => send.mutate(send.variables)}
-                    testId="wannabuy-session-send-error"
+                    testId="before-you-buy-session-send-error"
                   />
                 )}
               </li>
@@ -215,7 +221,7 @@ const WannabuySession: React.FC<WannabuySessionProps> = ({ sessionId }) => {
                   variant="heather"
                   disabled={close.isPending || send.isPending}
                   onClick={() => close.mutate('skip')}
-                  data-test-id="wannabuy-session-skip-button"
+                  data-test-id="before-you-buy-session-skip-button"
                 >
                   {close.isPending && close.variables === 'skip' ? 'Closing…' : "I don't need it"}
                 </Button>
@@ -224,7 +230,7 @@ const WannabuySession: React.FC<WannabuySessionProps> = ({ sessionId }) => {
                   variant="ghost"
                   disabled={close.isPending || send.isPending}
                   onClick={() => close.mutate('buy')}
-                  data-test-id="wannabuy-session-buy-button"
+                  data-test-id="before-you-buy-session-buy-button"
                 >
                   {close.isPending && close.variables === 'buy' ? 'Closing…' : 'Still wanna buy'}
                 </Button>
@@ -232,7 +238,7 @@ const WannabuySession: React.FC<WannabuySessionProps> = ({ sessionId }) => {
               {close.error !== null && (
                 <p
                   role="alert"
-                  data-test-id="wannabuy-session-close-error"
+                  data-test-id="before-you-buy-session-close-error"
                   className="text-sm text-destructive"
                 >
                   The session could not be closed. Try again.
@@ -240,7 +246,7 @@ const WannabuySession: React.FC<WannabuySessionProps> = ({ sessionId }) => {
               )}
             </div>
           ) : (
-            <p data-test-id="wannabuy-session-closed" className="text-muted-foreground">
+            <p data-test-id="before-you-buy-session-closed" className="text-muted-foreground">
               {outcome === null ? 'This session is closed.' : OUTCOME_LINES[outcome]}
             </p>
           )}
@@ -255,8 +261,8 @@ const WannabuySession: React.FC<WannabuySessionProps> = ({ sessionId }) => {
             placeholder="Answer or ask about it…"
             maxLength={MAX_MESSAGE_LENGTH}
             sendVariant="default"
-            inputTestId="wannabuy-session-input"
-            sendTestId="wannabuy-session-send"
+            inputTestId="before-you-buy-session-input"
+            sendTestId="before-you-buy-session-send"
             className="sticky bottom-0 bg-background px-6 pb-4 lg:px-8 lg:pb-6"
           />
         )}
@@ -267,8 +273,8 @@ const WannabuySession: React.FC<WannabuySessionProps> = ({ sessionId }) => {
   return (
     <div className="flex min-h-dvh flex-col">
       <AppHeader
-        title="Wannabuy"
-        back={{ to: routes.home, testId: 'wannabuy-session-back-link' }}
+        title="Before you buy"
+        back={{ to: routes.home, testId: 'before-you-buy-session-back-link' }}
       />
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col">
         {content}
@@ -278,4 +284,4 @@ const WannabuySession: React.FC<WannabuySessionProps> = ({ sessionId }) => {
   );
 };
 
-export default WannabuySession;
+export default BeforeYouBuySession;

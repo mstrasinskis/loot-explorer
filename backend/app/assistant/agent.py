@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 
 from app.assistant.prompt import system_prompt
 from app.assistant.tools import Billed, ToolCall, ToolContext, Trace, build_tools
-from app.before_you_buy.thing import WannabuyThing
+from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.fields import (
     CATEGORIES,
     COLORS,
@@ -115,7 +115,7 @@ class Answer:
     # True when the reply offers decluttering on `item_ids`, which then hold enough for a run
     offers_decluttering: bool
     # The thing that the reply offers to think over, when the user is thinking of buying it
-    purchase: WannabuyThing | None
+    purchase: BeforeYouBuyThing | None
     # What the check dropped, for the request log
     dropped_item_ids: list[str]
     dropped_chunk_ids: list[str]
@@ -293,8 +293,8 @@ def ground(reply: AssistantReply, trace: Trace) -> Answer:
     )
 
 
-def purchase_thing(purchase: Purchase) -> WannabuyThing | None:
-    """The thing as `POST /api/wannabuy/sessions` takes it, repaired as the recognition output
+def purchase_thing(purchase: Purchase) -> BeforeYouBuyThing | None:
+    """The thing as `POST /api/before-you-buy/sessions` takes it, repaired as the recognition output
     is: its text on one line, trimmed and clipped, blank and repeated notes left out, an unknown
     category `other`, unknown and repeated colors left out, and a price that is not a finite
     number of zero or more unknown. None when it has no name."""
@@ -305,7 +305,7 @@ def purchase_thing(purchase: Purchase) -> WannabuyThing | None:
     category = purchase.category.strip().lower()
     colors = (color.strip().lower() for color in purchase.colors)
     price = purchase.price
-    return WannabuyThing(
+    return BeforeYouBuyThing(
         name=name,
         notes=list(dict.fromkeys(note for note in notes if note))[:MAX_NOTES_PER_ITEM],
         category=category if category in CATEGORIES else DEFAULT_CATEGORY,

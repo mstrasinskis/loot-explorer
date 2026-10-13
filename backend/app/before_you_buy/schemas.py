@@ -1,5 +1,5 @@
-"""The API models of Wannabuy's sessions: the session in which the agent talks a thing over with
-the person, with its turns, and the bodies of its routes. The thing is in thing.py."""
+"""The API models of the Before you buy sessions: the session in which the agent talks a thing
+over with the person, with its turns, and the bodies of its routes. The thing is in thing.py."""
 
 import base64
 import binascii
@@ -11,7 +11,7 @@ from pydantic import AfterValidator, Field, StringConstraints
 from pydantic_core import PydanticCustomError
 
 from app.assistant.schemas import MAX_MESSAGE_LENGTH, Source
-from app.before_you_buy.thing import WannabuyThing, WannabuyThingInput
+from app.before_you_buy.thing import BeforeYouBuyThing, BeforeYouBuyThingInput
 from app.decluttering.schemas import MessageText
 from app.schemas import ApiModel, StrictApiModel, Usage
 
@@ -47,7 +47,7 @@ PhotoDataUrl = Annotated[
 ]
 
 
-class WannabuyTurn(ApiModel):
+class BeforeYouBuyTurn(ApiModel):
     """A turn of the agent: its reply, the person's items that it names, the advice it draws
     on, and its question."""
 
@@ -59,7 +59,7 @@ class WannabuyTurn(ApiModel):
     question: str | None = Field(description="One question for the person, or null")
 
 
-class WannabuyTurnResult(WannabuyTurn):
+class BeforeYouBuyTurnResult(BeforeYouBuyTurn):
     """A turn with what its request billed."""
 
     usage: Usage | None = Field(
@@ -68,14 +68,14 @@ class WannabuyTurnResult(WannabuyTurn):
     )
 
 
-class WannabuyMessage(ApiModel):
+class BeforeYouBuyMessage(ApiModel):
     """One exchange of a session: what the person said, and the agent's turn on it."""
 
     text: str = Field(description="The person's message. The first one is the app's opening line.")
-    turn: WannabuyTurn
+    turn: BeforeYouBuyTurn
 
 
-class WannabuySession(ApiModel):
+class BeforeYouBuySession(ApiModel):
     """A session on a thing, with its turns, the opening turn first."""
 
     id: uuid.UUID
@@ -86,15 +86,15 @@ class WannabuySession(ApiModel):
     )
     created_at: int = Field(description="Unix milliseconds")
     updated_at: int = Field(description="Unix milliseconds, of the last turn or the close")
-    thing: WannabuyThing
+    thing: BeforeYouBuyThing
     thumbnail: str | None = Field(
         description="The thing's crop of the photo, a `data:image/jpeg;base64,…` URL, or null "
         "for a thing without a photo"
     )
-    messages: list[WannabuyMessage]
+    messages: list[BeforeYouBuyMessage]
 
 
-class WannabuySessionResult(WannabuySession):
+class BeforeYouBuySessionResult(BeforeYouBuySession):
     """The session that a start returns, with what the start billed."""
 
     usage: Usage | None = Field(
@@ -103,8 +103,8 @@ class WannabuySessionResult(WannabuySession):
     )
 
 
-class WannabuySessionStart(StrictApiModel):
-    thing: WannabuyThingInput
+class BeforeYouBuySessionStart(StrictApiModel):
+    thing: BeforeYouBuyThingInput
     photo: PhotoDataUrl | None = Field(
         default=None,
         description="The thing's crop of the photo, a base64 data URL of a JPEG, PNG, WebP or GIF "
@@ -113,13 +113,13 @@ class WannabuySessionStart(StrictApiModel):
     )
 
 
-class WannabuyMessageInput(StrictApiModel):
+class BeforeYouBuyMessageInput(StrictApiModel):
     text: MessageText = Field(
         description=f"What the person says, at most {MAX_MESSAGE_LENGTH} characters"
     )
 
 
-class WannabuyClose(StrictApiModel):
+class BeforeYouBuyClose(StrictApiModel):
     outcome: Outcome = Field(
         description="`skip` when the person doesn't need the thing, `buy` when they still want it"
     )

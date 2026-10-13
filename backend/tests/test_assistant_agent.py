@@ -28,7 +28,7 @@ from app.assistant.agent import (
 )
 from app.assistant.prompt import SYSTEM_PROMPT
 from app.assistant.tools import Billed, ToolContext
-from app.before_you_buy.thing import WannabuyThing
+from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.fields import MAX_NOTE_LENGTH
 from app.catalog.handles import handle
 from app.config import Settings
@@ -237,7 +237,7 @@ async def test_the_thing_of_a_purchase_comes_repaired(
 
     answer = await ask(model, make_settings(), context, "I want a black rain jacket")
 
-    assert answer.purchase == WannabuyThing(
+    assert answer.purchase == BeforeYouBuyThing(
         name="Black rain jacket?",
         notes=["A light shell.", "x" * MAX_NOTE_LENGTH],
         category="clothing",
@@ -246,7 +246,9 @@ async def test_the_thing_of_a_purchase_comes_repaired(
     )
 
 
-KETTLE = WannabuyThing(name="Kettle", notes=[], category="kitchen", colors=[], purchase_price=None)
+KETTLE = BeforeYouBuyThing(
+    name="Kettle", notes=[], category="kitchen", colors=[], purchase_price=None
+)
 
 
 @pytest.mark.parametrize(
@@ -267,7 +269,7 @@ async def test_a_purchase_without_a_name_is_not_offered_and_a_bad_price_is_unkno
     make_settings: Callable[..., Settings],
     context: ToolContext,
     fields: dict[str, Any],
-    expected: WannabuyThing | None,
+    expected: BeforeYouBuyThing | None,
 ) -> None:
     purchase = {"name": "Kettle", "category": "kitchen"} | fields
     model = scripted(reply("The app can think it over with you.", purchase=purchase))

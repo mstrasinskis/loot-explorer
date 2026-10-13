@@ -7,20 +7,20 @@ import { MAX_MESSAGE_LENGTH } from '../assistant/assistantApi';
 
 type RecognizeResponse = components['schemas']['RecognizeResponse'];
 export type DetectedThing = components['schemas']['DetectedItem'];
-export type WannabuySession = components['schemas']['WannabuySession'];
-export type WannabuyTurn = components['schemas']['WannabuyTurn'];
-type WannabuyThingInput = components['schemas']['WannabuyThingInput'];
-export type Outcome = components['schemas']['WannabuyClose']['outcome'];
-type WannabuySessionResult = components['schemas']['WannabuySessionResult'];
-type WannabuySessionStart = components['schemas']['WannabuySessionStart'];
-type WannabuyTurnResult = components['schemas']['WannabuyTurnResult'];
-type WannabuyMessageInput = components['schemas']['WannabuyMessageInput'];
-type WannabuyClose = components['schemas']['WannabuyClose'];
+export type BeforeYouBuySession = components['schemas']['BeforeYouBuySession'];
+export type BeforeYouBuyTurn = components['schemas']['BeforeYouBuyTurn'];
+type BeforeYouBuyThingInput = components['schemas']['BeforeYouBuyThingInput'];
+export type Outcome = components['schemas']['BeforeYouBuyClose']['outcome'];
+type BeforeYouBuySessionResult = components['schemas']['BeforeYouBuySessionResult'];
+type BeforeYouBuySessionStart = components['schemas']['BeforeYouBuySessionStart'];
+type BeforeYouBuyTurnResult = components['schemas']['BeforeYouBuyTurnResult'];
+type BeforeYouBuyMessageInput = components['schemas']['BeforeYouBuyMessageInput'];
+type BeforeYouBuyClose = components['schemas']['BeforeYouBuyClose'];
 
 // A message of a session has the assistant's limit.
 export { MAX_MESSAGE_LENGTH };
 
-const sessionQueryKey = (sessionId: string) => ['wannabuy', 'session', sessionId] as const;
+const sessionQueryKey = (sessionId: string) => ['before-you-buy', 'session', sessionId] as const;
 
 // Longer than the backend's default 60 s deadline for OpenRouter, so the backend's 504 arrives first.
 const RECOGNIZE_TIMEOUT_MS = 75_000;
@@ -47,7 +47,7 @@ const RECOGNITION_MESSAGES: Partial<Record<ErrorCode, string>> = {
   call_limit_exceeded: INVALID_RESULT_MESSAGE,
 };
 
-const UNAVAILABLE_MESSAGE = 'Wannabuy is unavailable right now. Try again later.';
+const UNAVAILABLE_MESSAGE = 'The session is unavailable right now. Try again later.';
 const NO_TURN_MESSAGE = 'The session could not work out its turn. Try again.';
 
 // The codes with a text of their own. The others get UNAVAILABLE_MESSAGE.
@@ -74,14 +74,14 @@ export const recognizeThings = async (photo: string): Promise<DetectedThing[]> =
   try {
     image = dataUrlToBlob(photo);
   } catch (error) {
-    console.error('Wannabuy photo is not a base64 data URL:', error);
+    console.error('Before you buy photo is not a base64 data URL:', error);
     throw new Error(UNSUPPORTED_IMAGE_MESSAGE);
   }
 
   const form = new FormData();
   form.append('image', image);
   try {
-    const { items } = await apiRequest<RecognizeResponse>('/api/wannabuy/recognize', {
+    const { items } = await apiRequest<RecognizeResponse>('/api/before-you-buy/recognize', {
       method: 'POST',
       body: form,
       signal: AbortSignal.timeout(RECOGNIZE_TIMEOUT_MS),
@@ -92,18 +92,18 @@ export const recognizeThings = async (photo: string): Promise<DetectedThing[]> =
   }
 };
 
-const sessionPath = (sessionId: string) => `/api/wannabuy/sessions/${sessionId}`;
+const sessionPath = (sessionId: string) => `/api/before-you-buy/sessions/${sessionId}`;
 
 /** A session with its turns. */
 export const useSession = (sessionId: string) =>
   useQuery({
     queryKey: sessionQueryKey(sessionId),
-    queryFn: () => apiRequest<WannabuySession>(sessionPath(sessionId)),
+    queryFn: () => apiRequest<BeforeYouBuySession>(sessionPath(sessionId)),
   });
 
 type SessionStart = {
   /** The thing, as the recognition or the chat's answer gave it. */
-  thing: WannabuyThingInput;
+  thing: BeforeYouBuyThingInput;
   /** Its crop of the photo, or null for a thing from the chat. */
   photo: string | null;
 };
@@ -112,16 +112,16 @@ type SessionStart = {
  * Start a session on a thing. The answer holds the opening turn, on what the person owns like the
  * thing.
  */
-const startSession = async ({ thing, photo }: SessionStart): Promise<WannabuySession> => {
+const startSession = async ({ thing, photo }: SessionStart): Promise<BeforeYouBuySession> => {
   // Only the input's fields: the API refuses others, such as the recognition's box.
   const { name, notes, category, colors, purchasePrice } = thing;
-  const start: WannabuySessionStart = {
+  const start: BeforeYouBuySessionStart = {
     thing: { name, notes, category, colors, purchasePrice },
     photo,
   };
   try {
-    const { usage: _usage, ...session } = await apiRequest<WannabuySessionResult>(
-      '/api/wannabuy/sessions',
+    const { usage: _usage, ...session } = await apiRequest<BeforeYouBuySessionResult>(
+      '/api/before-you-buy/sessions',
       { method: 'POST', json: start, signal: AbortSignal.timeout(START_TIMEOUT_MS) },
     );
     return session;
@@ -140,13 +140,13 @@ export const useStartSession = () => {
   });
 };
 
-const sendMessage = async (sessionId: string, text: string): Promise<WannabuyTurn> => {
+const sendMessage = async (sessionId: string, text: string): Promise<BeforeYouBuyTurn> => {
   try {
-    const { usage: _usage, ...turn } = await apiRequest<WannabuyTurnResult>(
+    const { usage: _usage, ...turn } = await apiRequest<BeforeYouBuyTurnResult>(
       `${sessionPath(sessionId)}/messages`,
       {
         method: 'POST',
-        json: { text } satisfies WannabuyMessageInput,
+        json: { text } satisfies BeforeYouBuyMessageInput,
         signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
       },
     );
@@ -163,7 +163,7 @@ export const useSendMessage = (sessionId: string) => {
     mutationFn: (text: string) => sendMessage(sessionId, text),
     retry: false,
     onSuccess: (turn, text) => {
-      queryClient.setQueryData<WannabuySession>(
+      queryClient.setQueryData<BeforeYouBuySession>(
         sessionQueryKey(sessionId),
         (session) => session && { ...session, messages: [...session.messages, { text, turn }] },
       );
@@ -174,7 +174,7 @@ export const useSendMessage = (sessionId: string) => {
 const closeSession = (sessionId: string, outcome: Outcome) =>
   apiRequest<void>(`${sessionPath(sessionId)}/close`, {
     method: 'POST',
-    json: { outcome } satisfies WannabuyClose,
+    json: { outcome } satisfies BeforeYouBuyClose,
   });
 
 /**
@@ -186,7 +186,7 @@ export const useCloseSession = (sessionId: string) => {
   return useMutation({
     mutationFn: (outcome: Outcome) => closeSession(sessionId, outcome),
     onSuccess: (_data, outcome) => {
-      queryClient.setQueryData<WannabuySession>(
+      queryClient.setQueryData<BeforeYouBuySession>(
         sessionQueryKey(sessionId),
         (session) =>
           session && { ...session, status: 'closed', outcome: session.outcome ?? outcome },

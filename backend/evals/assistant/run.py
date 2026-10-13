@@ -201,7 +201,7 @@ class Case:
     offers_decluttering: bool
     # Whether the reply must offer to think a purchase over, with the thing: the user is thinking
     # of buying something
-    offers_wannabuy: bool
+    offers_before_you_buy: bool
 
 
 @dataclass(frozen=True)
@@ -247,7 +247,7 @@ def load_cases(path: Path) -> tuple[list[tuple[uuid.UUID, ItemInput]], list[Case
         any_of = case.get("any_of_items", [])
         needs_location = case.get("needs_location", False)
         offers_decluttering = case.get("offers_decluttering", False)
-        offers_wannabuy = case.get("offers_wannabuy", False)
+        offers_before_you_buy = case.get("offers_before_you_buy", False)
         try:
             location = (
                 None if case.get("location") is None else Location.model_validate(case["location"])
@@ -270,7 +270,7 @@ def load_cases(path: Path) -> tuple[list[tuple[uuid.UUID, ItemInput]], list[Case
                 f"{path.name}: {case_id} has a location, and expects the question for one."
             )
         rules = (expected, expected_document, contains, excludes, any_of, needs_location)
-        if not any(rules) and not offers_decluttering and not offers_wannabuy:
+        if not any(rules) and not offers_decluttering and not offers_before_you_buy:
             raise ValueError(f"{path.name}: {case_id} has no rule on its answer.")
         cases.append(
             Case(
@@ -287,7 +287,7 @@ def load_cases(path: Path) -> tuple[list[tuple[uuid.UUID, ItemInput]], list[Case
                 location,
                 needs_location,
                 offers_decluttering,
-                offers_wannabuy,
+                offers_before_you_buy,
             )
         )
     return items, cases
@@ -391,9 +391,9 @@ def judge(
         failures.append("the reply offers decluttering")
     elif case.offers_decluttering and not answer.offers_decluttering:
         failures.append("the reply does not offer decluttering")
-    if answer.purchase is not None and not case.offers_wannabuy:
+    if answer.purchase is not None and not case.offers_before_you_buy:
         failures.append("the reply offers to think a purchase over")
-    elif case.offers_wannabuy and answer.purchase is None:
+    elif case.offers_before_you_buy and answer.purchase is None:
         failures.append("the reply does not offer to think the purchase over")
     if case.expected_items:
         cited = {str(item_id) for item_id in answer.item_ids}

@@ -65,11 +65,11 @@ test('chooses a theme from the keyboard', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('app-menu-button').focus();
   await page.keyboard.press('Enter');
-  // The menu opens on Declutter, and the arrows go past Wannabuy through the segments. Radix moves
-  // the focus after a timeout, so each press waits for the one before it.
+  // The menu opens on Declutter, and the arrows go past Before you buy through the segments. Radix
+  // moves the focus after a timeout, so each press waits for the one before it.
   await expect(page.getByTestId('decluttering-link')).toBeFocused();
   for (const testId of [
-    'wannabuy-menu-item',
+    'before-you-buy-menu-item',
     'theme-mode-auto',
     'theme-mode-light',
     'theme-mode-dark',

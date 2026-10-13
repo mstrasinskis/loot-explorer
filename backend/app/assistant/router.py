@@ -168,7 +168,7 @@ async def send_messages(
     log["dropped_chunk_ids"] = answer.dropped_chunk_ids
     log["needs_location"] = trace.needs_location
     log["offers_decluttering"] = answer.offers_decluttering
-    log["offers_wannabuy"] = answer.purchase is not None
+    log["offers_before_you_buy"] = answer.purchase is not None
     response = AssistantResponse(
         reply=answer.reply,
         question=answer.question,
