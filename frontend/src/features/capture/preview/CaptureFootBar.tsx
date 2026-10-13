@@ -6,7 +6,7 @@ import { Button } from '../../../components/ui/button';
 type CaptureFootBarProps = {
   onCancel: () => void;
   /** The main action, the screen's heather button. */
-  action: { label: string; onClick: () => void; disabled?: boolean };
+  action: { label: string; onClick: () => void; disabled?: boolean; testId?: string };
   /** Whether the page has scrolled far enough to offer the way back to its top, on the phone. */
   showScrollTop?: boolean;
   onScrollTop?: () => void;
@@ -14,9 +14,9 @@ type CaptureFootBarProps = {
 };
 
 /**
- * The foot of the capture: Cancel and the main action. On the phone it sticks to the bottom of the
- * screen, with the way back to the top above it once the page has scrolled; on the desktop it
- * closes the content.
+ * The foot of the capture and of Wannabuy's photo: Cancel and the main action. On the phone it
+ * sticks to the bottom of the screen, with the way back to the top above it once the page has
+ * scrolled; on the desktop it closes the content.
  */
 const CaptureFootBar: React.FC<CaptureFootBarProps> = ({
   onCancel,
@@ -53,6 +53,7 @@ const CaptureFootBar: React.FC<CaptureFootBarProps> = ({
       size="lg"
       onClick={action.onClick}
       disabled={action.disabled}
+      data-test-id={action.testId}
       className="flex-1 lg:flex-none"
     >
       {action.label}
