@@ -265,6 +265,11 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Why:** Before you buy was built without three parts that its design named ([ADR-0021](adr/0021-before-you-buy.md)): a list of the past sessions, which only their URLs reach now; the thing saved as an item once bought; and figures of what the person did not buy, such as the sessions closed with `skip` and the money they kept, beside [What you let go this year](#what-you-let-go-this-year).
 - **Where to start:** `before_you_buy_sessions` holds the thing, its thumbnail, the outcome and the times, so the list, a `GET /api/before-you-buy/sessions` as the decluttering sessions have, and the figures need no change to the table. Saving the thing would open the item editor on the session's thing; its photo would be the thumbnail, because the session keeps no crop.
 
+### Prices in another currency
+
+- **Why:** the app keeps to US dollars, the author's choice of 2026-10-13: the item API stores the prices in them, recognition converts a price on a tag to them, OpenRouter bills in them, and every amount shows with the dollar sign. A person who thinks in another currency converts in their head.
+- **Where to start:** decide whether an account keeps its prices in a currency of its own, which recognition, the item's editor and the prompts that quote prices would follow, or keeps US dollars and shows them at a rate. Rates from a service would be a new external service, with its ADR.
+
 ## Operations
 
 ### Data that no longer fits the model

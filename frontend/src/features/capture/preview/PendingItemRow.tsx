@@ -3,7 +3,6 @@ import { ImageIcon, Pencil } from 'lucide-react';
 import { getDaysBetweenUsesLabel } from '../../../item/daysBetweenUses';
 import { noteKey } from '../../../item/note';
 import { cn } from '../../../lib/utils';
-import { useUserStore } from '../../../store';
 import { MoneyAmount } from '../../../components/MoneyAmount';
 import ItemEditDialog from '../../inventory/ItemEditDialog';
 import PhotoEditDialog from '../../inventory/PhotoEditDialog';
@@ -31,7 +30,6 @@ const PendingItemRow: React.FC<PendingItemRowProps> = ({
 }) => {
   const [isEditorOpen, setIsEditorOpen] = React.useState(false);
   const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false);
-  const rate = useUserStore((s) => s.moneyConversionRate);
 
   const hasPhoto = item.croppedPhoto.trim() !== '';
 
@@ -102,7 +100,7 @@ const PendingItemRow: React.FC<PendingItemRowProps> = ({
           <div className="flex justify-between gap-2">
             <dt className="text-muted-foreground">Price</dt>
             <dd className="font-medium tabular-nums">
-              <MoneyAmount usd={item.purchasePrice} rate={rate} />
+              <MoneyAmount usd={item.purchasePrice} />
             </dd>
           </div>
           <div className="flex justify-between gap-2">

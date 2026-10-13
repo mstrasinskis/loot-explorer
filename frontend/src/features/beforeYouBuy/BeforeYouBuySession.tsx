@@ -9,7 +9,6 @@ import { Button } from '../../components/ui/button';
 import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
 import { itemLocationState, routes } from '../../routes';
-import { useUserStore } from '../../store';
 import ItemThumbnail from '../inventory/ItemThumbnail';
 import {
   MAX_MESSAGE_LENGTH,
@@ -102,7 +101,6 @@ const BeforeYouBuySession: React.FC<BeforeYouBuySessionProps> = ({ sessionId }) 
   const close = useCloseSession(sessionId);
   const [draft, setDraft] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
-  const rate = useUserStore((state) => state.moneyConversionRate);
   const { data: catalog, isPending: catalogPending } = useAllItems();
   const itemsById = useMemo(
     () => new Map<string, Item>((catalog ?? []).map((item) => [item.id, item])),
@@ -166,7 +164,7 @@ const BeforeYouBuySession: React.FC<BeforeYouBuySessionProps> = ({ sessionId }) 
                   data-test-id="before-you-buy-session-price"
                   className="text-sm text-muted-foreground"
                 >
-                  <MoneyAmount usd={thing.purchasePrice} rate={rate} />
+                  <MoneyAmount usd={thing.purchasePrice} />
                 </p>
               )}
             </div>

@@ -183,7 +183,7 @@ The bar is WCAG 2.1 AA, the level that EN 301 549 sets for web content: 4.5:1 fo
 ## Themes
 
 - **Light, dark and Auto, which is the default.** Auto follows the system's `prefers-color-scheme`. The ⋮ menu offers the three as a segmented control.
-- **The choice belongs to the device,** not to the account: it is a setting in `useUserStore`, beside the currency rate.
+- **The choice belongs to the device,** not to the account: it is a setting in `useUserStore`, beside the token.
 - **The `dark` class on `<html>` switches the tokens,** and `color-scheme` follows, so that the native controls and scrollbars match.
 - **A script file in the head applies the choice before the first paint,** so the page never flashes the other theme. It is a file of its own, because the Content Security Policy admits no inline script. It reads the choice from the store's persisted JSON in `localStorage`, under the key `user-storage`, and a test guards that the key and the field match between `store.ts` and the script.
 - **The `theme-color` meta follows the background:** there is one per scheme, and the script leaves only the theme's own in force, so that the browser's frame matches a choice that differs from the system's.
@@ -365,7 +365,7 @@ The mark is a thin ring open at its top right, with round ends, and a dot inside
 - **The belongings are things** in what the person reads: *14 things*, *I found 24 things*. *Item* stays the code's word.
 - **The assistant speaks as I,** and the app calls the person you.
 - **Numbers as figures,** with the unit after: *3 y 2 m*, *every 2 weeks*, *$15/yr*.
-- **Money** in US dollars has its sign, and cents only when it has them: *$24*, *$0.92*. At a rate of the person's own, the amounts are in their currency, whose sign the app does not know, so they stand without one.
+- **Money** is in US dollars, the app's only currency, with its sign, and cents only when it has them: *$24*, *$0.92*.
 - **No exclamation marks and no emoji.** An error says what failed and what to do, and never blames the person.
 
 ## Accessibility
@@ -461,7 +461,7 @@ A group with its session: on the desktop the groups and the trials on the left, 
 | <a href="style-guide/settings-phone-light.png"><img src="style-guide/settings-phone-light.png" width="240" alt="Settings on the phone, light"></a> | <a href="style-guide/settings-phone-dark.png"><img src="style-guide/settings-phone-dark.png" width="240" alt="Settings on the phone, dark"></a> |
 | <a href="style-guide/settings-desktop-light.png"><img src="style-guide/settings-desktop-light.png" width="400" alt="Settings on the desktop, light"></a> | <a href="style-guide/settings-desktop-dark.png"><img src="style-guide/settings-desktop-dark.png" width="400" alt="Settings on the desktop, dark"></a> |
 
-The account with the token, the notes about the person, the currency and the AI use. The notes keep a *Save* button, which the renders leave out, because the list is saved as a whole; it waits until the list changes.
+The account with the token, the notes about the person and the AI use. The renders show a Currency section with an exchange rate, which the app does not have, because its prices are in US dollars. The notes keep a *Save* button, which the renders leave out, because the list is saved as a whole; it waits until the list changes.
 
 ### The logo
 
