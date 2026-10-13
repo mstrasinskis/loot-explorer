@@ -241,6 +241,35 @@ class Trial(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class WannabuySession(Base):
+    """A Wannabuy session: the thing that the person is thinking of buying, with the thumbnail of
+    its crop, the account's items nearest to it, and the turns, the person's text and the agent's
+    turn, as the API returns them. One row per session."""
+
+    __tablename__ = "wannabuy_sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # When the last turn was stored, or the session closed
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # `open` or `closed`
+    status: Mapped[str]
+    # `skip` or `buy` once the session is closed
+    outcome: Mapped[str | None]
+    # The thing as app/wannabuy/schemas.py's WannabuyThing renders it to JSON
+    thing: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # The JPEG thumbnail of the thing's crop, or none for a thing from the chat
+    thumbnail: Mapped[bytes | None]
+    # The IDs of the items nearest to the thing, nearest first, as strings, which the start found
+    # and every turn's prompt lists
+    similar_ids: Mapped[list[str]] = mapped_column(JSONB)
+    # The turns as WannabuyMessage renders them to JSON, in their order
+    messages: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+
+
 class UsageRecord(Base):
     """What the provider billed for one request of an account, failed requests included."""
 

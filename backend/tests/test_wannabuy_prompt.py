@@ -1,0 +1,124 @@
+"""The system prompt of a Wannabuy session: the thing, the items near it with their use, age, price
+and cost per use, the notes about the person, and the date."""
+
+import uuid
+from datetime import UTC, datetime, timedelta
+
+from app.catalog.handles import handle
+from app.decluttering.rendering import CatalogNote
+from app.schemas import unix_ms
+from app.wannabuy.prompt import (
+    RULES,
+    UNKNOWN_PURCHASE_DATE,
+    OwnedItem,
+    age_phrase,
+    build_session_prompt,
+    cost_per_use,
+)
+from app.wannabuy.schemas import WannabuyThing
+
+NOW = datetime(2026, 10, 13, 12, tzinfo=UTC)
+THING = WannabuyThing(
+    name="Black rain jacket",
+    notes=["A light waterproof jacket.", "Packs into its own pocket."],
+    category="clothing",
+    colors=["black"],
+    purchase_price=89,
+)
+
+
+def owned(number: int, name: str, **fields: object) -> OwnedItem:
+    values: dict[str, object] = {
+        "id": uuid.uuid4(),
+        "number": number,
+        "name": name,
+        "category": "clothing",
+        "colors": ("navy",),
+        "days_between_uses": 7,
+        "purchase_price": 52,
+        "annual_upkeep": 0,
+        "purchase_date": unix_ms(NOW - timedelta(days=91)),
+        "notes": (),
+    }
+    return OwnedItem(**(values | fields))  # type: ignore[arg-type]
+
+
+def test_the_prompt_lists_the_thing_the_items_near_it_and_the_person() -> None:
+    shell = owned(1, "Navy shell jacket", notes=("Waterproof, with a hood.",))
+    parka = owned(
+        2,
+        "Green parka",
+        colors=("green", "black"),
+        days_between_uses=30.44,
+        purchase_price=180,
+        annual_upkeep=10,
+        purchase_date=unix_ms(NOW - timedelta(days=800)),
+    )
+    notes = [
+        CatalogNote("Cycles to work every day."),
+        CatalogNote("Wears it on rainy rides.", shell.id),
+    ]
+
+    prompt = build_session_prompt(THING, [shell, parka], notes, NOW)
+
+    assert prompt.startswith(RULES)
+    assert (
+        "# The thing\n\n**Black rain jacket**\n\n- Category: clothing\n- Colors: black\n"
+        "- Price: $89\n- A light waterproof jacket.\n- Packs into its own pocket.\n" in prompt
+    )
+    assert (
+        f"# What they own like it\n\n- ID {handle(1)}: Navy shell jacket (clothing; navy; used "
+        "weekly; bought 3 months ago for $52, upkeep $0 a year; about $1.00 per use so far)\n"
+        "  - Waterproof, with a hood.\n"
+        f"- ID {handle(2)}: Green parka (clothing; green, black; used monthly; bought 2 years ago "
+        "for $180, upkeep $10 a year; about $7.68 per use so far)\n" in prompt
+    )
+    assert (
+        "# About the person\n\n- Cycles to work every day.\n"
+        f"- Wears it on rainy rides. (about ID {handle(1)}, Navy shell jacket)\n" in prompt
+    )
+    assert prompt.endswith("\n\nToday is 2026-10-13.\n")
+
+
+def test_a_thing_without_price_or_colors_and_nothing_near_it() -> None:
+    thing = THING.model_copy(update={"colors": [], "purchase_price": None, "notes": []})
+
+    prompt = build_session_prompt(thing, [], [], NOW)
+
+    assert "**Black rain jacket**\n\n- Category: clothing\n- Price: unknown\n\n" in prompt
+    assert "# What they own like it\n\nNothing: their catalog holds no item near it.\n" in prompt
+    assert "# About the person\n\nNothing is known about the person.\n" in prompt
+
+
+def test_cost_per_use_counts_a_year_at_least_and_needs_a_use_and_a_date() -> None:
+    weekly = owned(1, "Shell")
+
+    # A year at least: 52 dollars over a year of weekly uses
+    assert round(cost_per_use(weekly, NOW) or 0, 4) == round(52 / (365.25 / 7), 4)
+    # Two years: the price and two years of upkeep over two years of monthly uses
+    two_years = owned(
+        2,
+        "Parka",
+        days_between_uses=30.44,
+        purchase_price=180,
+        annual_upkeep=10,
+        purchase_date=unix_ms(NOW - timedelta(days=730.5)),
+    )
+    assert round(cost_per_use(two_years, NOW) or 0, 4) == round(200 / (365.25 / 30.44 * 2), 4)
+    assert cost_per_use(owned(3, "Never", days_between_uses=0), NOW) is None
+    assert cost_per_use(owned(4, "Unknown", purchase_date=UNKNOWN_PURCHASE_DATE), NOW) is None
+    # Without a use in its time, it counts one use.
+    yearly = owned(5, "Rare", days_between_uses=487, purchase_price=30)
+    assert cost_per_use(yearly, NOW) == 30
+
+
+def test_the_age_in_words() -> None:
+    def ago(days: float) -> str:
+        return age_phrase(unix_ms(NOW - timedelta(days=days)), NOW)
+
+    assert age_phrase(UNKNOWN_PURCHASE_DATE, NOW) == "bought on an unknown date"
+    assert ago(10) == "bought less than a month ago"
+    assert ago(30) == "bought 1 month ago"
+    assert ago(200) == "bought 7 months ago"
+    assert ago(700) == "bought 23 months ago"
+    assert ago(1000) == "bought 3 years ago"

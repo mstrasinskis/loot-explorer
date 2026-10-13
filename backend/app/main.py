@@ -37,6 +37,8 @@ from app.responses import AsciiJSONResponse
 from app.schemas import Usage
 from app.search.router import router as search_router
 from app.usage.router import router as usage_router
+from app.wannabuy.agent import build_wannabuy_model
+from app.wannabuy.router import router as wannabuy_router
 
 REQUEST_ID_HEADER = "X-Request-ID"
 
@@ -213,11 +215,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 try:
                     app.state.chat_model = build_chat_model(client, settings)
                     app.state.decluttering_model = build_decluttering_model(client, settings)
+                    app.state.wannabuy_model = build_wannabuy_model(client, settings)
                 except ApiError:
-                    # No key. The assistant and the decluttering sessions then answer
-                    # not_configured, as recognition does.
+                    # No key. The assistant and the sessions of decluttering and Wannabuy then
+                    # answer not_configured, as recognition does.
                     app.state.chat_model = None
                     app.state.decluttering_model = None
+                    app.state.wannabuy_model = None
                 yield
         finally:
             await engine.dispose()
@@ -262,4 +266,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(decluttering_router)
     app.include_router(search_router)
     app.include_router(usage_router)
+    app.include_router(wannabuy_router)
     return app

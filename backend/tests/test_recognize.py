@@ -432,33 +432,20 @@ def test_the_caller_can_decide_about_the_temperature(
     assert body.get("temperature", 0) == 0
 
 
-def test_the_capture_sends_its_prompt_and_wannabuy_its_own(
-    client: TestClient, make_settings: Callable[..., Settings]
-) -> None:
-    # Both prompts ask for the same output schema, so one parser reads both answers.
-    async def recognize() -> RecognizeResponse:
-        async with httpx.AsyncClient() as http_client:
-            return await recognize_image(
-                http_client,
-                make_settings(),
-                RECOGNITION_MODEL,
-                PNG_BYTES,
-                "image/png",
-                {},
-                prompt=build_wannabuy_prompt(),
-            )
-
+def test_the_capture_sends_its_prompt_and_wannabuy_its_own(client: TestClient) -> None:
     with respx.mock:
         route = answer_with_item()
-        post_image(client)
+        captured = post_image(client)
         capture = sent_body(route)
-        response = asyncio.run(recognize())
+        response = post_image(client, path="/api/wannabuy/recognize")
         wannabuy = sent_body(route)
 
     assert capture["messages"][0]["content"][0]["text"] == build_recognition_prompt()
     assert wannabuy["messages"][0]["content"][0]["text"] == build_wannabuy_prompt()
-    assert wannabuy["response_format"] == capture["response_format"]
-    assert response.items[0].name == "Canvas tote bag"
+    # Both prompts ask for the same output, so one parser reads both answers.
+    assert {**wannabuy, "messages": None} == {**capture, "messages": None}
+    assert response.status_code == 200
+    assert response.json() == captured.json()
 
 
 def test_the_wannabuy_prompt_asks_for_the_products_and_the_tag_price() -> None:
