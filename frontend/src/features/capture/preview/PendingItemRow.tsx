@@ -1,14 +1,32 @@
 import React from 'react';
 import { ImageIcon, Pencil } from 'lucide-react';
-import { getDaysBetweenUsesLabel } from '../../../item/daysBetweenUses';
+import { DAYS_BETWEEN_USES_OPTIONS, normalizeDaysBetweenUses } from '../../../item/daysBetweenUses';
 import { noteKey } from '../../../item/note';
 import { cn } from '../../../lib/utils';
-import { MoneyAmount } from '../../../components/MoneyAmount';
+import { formatUsd } from '../../../utils/moneyUtils';
+import { OptionSlider } from '../../../components/fields/OptionSlider';
 import ItemEditDialog from '../../inventory/ItemEditDialog';
 import PhotoEditDialog from '../../inventory/PhotoEditDialog';
 import type { PendingItem } from './types';
 import { Button } from '../../../components/ui/button';
 import { Switch } from '../../../components/ui/switch';
+
+// The price slider's stops, in US dollars, finer where most things cost.
+const PRICE_STEPS = [
+  0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 70, 80, 90, 100, 120, 150, 180, 200, 250, 300, 350, 400,
+  500, 600, 700, 800, 900, 1000,
+];
+const PRICE_STEP_LABELS = PRICE_STEPS.map(formatUsd);
+const USE_LABELS = DAYS_BETWEEN_USES_OPTIONS.map((option) => option.shortLabel);
+
+// A price that recognition gave between two stops, or above the last, keeps the thumb at the
+// nearest one until the slider moves.
+const nearestPriceStep = (price: number): number =>
+  PRICE_STEPS.reduce(
+    (best, step, index) =>
+      Math.abs(step - price) < Math.abs(PRICE_STEPS[best] - price) ? index : best,
+    0,
+  );
 
 type PendingItemRowProps = {
   item: PendingItem;
@@ -19,8 +37,8 @@ type PendingItemRowProps = {
 
 /**
  * A recognized item as a row of the review: its photo, which opens the photo's editor, its name and
- * notes, its editor and its keep switch, and under them its price and use. A skipped item keeps only
- * its name and its switch.
+ * notes, its editor and its keep switch, and under them its price and use as sliders, disabled while
+ * the item is skipped. From `xl` the row is a line of a table, whose header the review shows.
  */
 const PendingItemRow: React.FC<PendingItemRowProps> = ({
   item,
@@ -32,16 +50,25 @@ const PendingItemRow: React.FC<PendingItemRowProps> = ({
   const [isPhotoModalOpen, setIsPhotoModalOpen] = React.useState(false);
 
   const hasPhoto = item.croppedPhoto.trim() !== '';
+  const useIndex = Math.max(
+    0,
+    DAYS_BETWEEN_USES_OPTIONS.findIndex(
+      (option) => option.value === normalizeDaysBetweenUses(item.daysBetweenUses),
+    ),
+  );
 
   return (
-    <li id={`capture-card-${item.id}`} className="flex flex-col gap-3 py-4">
-      <div className="flex items-center gap-3">
+    <li
+      id={`capture-card-${item.id}`}
+      className="flex flex-col gap-3 py-4 xl:flex-row xl:items-center"
+    >
+      <div className="flex items-center gap-3 xl:contents">
         <button
           type="button"
           onClick={() => setIsPhotoModalOpen(true)}
           aria-label={hasPhoto ? `Edit photo for ${item.name}` : 'Add photo'}
           className={cn(
-            'group shrink-0 overflow-hidden rounded-2xl transition-opacity duration-150',
+            'group shrink-0 overflow-hidden rounded-2xl transition-opacity duration-150 xl:rounded-lg',
             item.ignored && 'opacity-50',
           )}
         >
@@ -49,10 +76,10 @@ const PendingItemRow: React.FC<PendingItemRowProps> = ({
             <img
               src={item.croppedPhoto}
               alt=""
-              className="size-16 object-cover transition duration-150 group-hover:brightness-95"
+              className="size-16 object-cover transition duration-150 group-hover:brightness-95 xl:size-12"
             />
           ) : (
-            <span className="flex size-16 items-center justify-center bg-muted text-muted-foreground transition-colors duration-150 group-hover:bg-accent">
+            <span className="flex size-16 items-center justify-center bg-muted text-muted-foreground transition-colors duration-150 group-hover:bg-accent xl:size-12">
               <ImageIcon aria-hidden="true" />
             </span>
           )}
@@ -75,42 +102,59 @@ const PendingItemRow: React.FC<PendingItemRowProps> = ({
             </ul>
           )}
         </div>
-        {!item.ignored && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={`Edit ${item.name}`}
-            data-test-id={`capture-item-edit-button-${index + 1}`}
-            onClick={() => setIsEditorOpen(true)}
-          >
-            <Pencil aria-hidden="true" />
-          </Button>
-        )}
-        <Switch
-          checked={!item.ignored}
-          onCheckedChange={() => onToggleIgnore(item.id)}
-          aria-label={`Keep ${item.name}`}
-          data-test-id={`capture-item-ignore-toggle-${index + 1}`}
-          className="mx-1"
+        {/* As wide with the editor's button as without it, so that the table's columns stay. */}
+        <div className="flex shrink-0 items-center justify-end xl:order-last xl:w-22">
+          {!item.ignored && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={`Edit ${item.name}`}
+              data-test-id={`capture-item-edit-button-${index + 1}`}
+              onClick={() => setIsEditorOpen(true)}
+            >
+              <Pencil aria-hidden="true" />
+            </Button>
+          )}
+          <Switch
+            checked={!item.ignored}
+            onCheckedChange={() => onToggleIgnore(item.id)}
+            aria-label={`Keep ${item.name}`}
+            data-test-id={`capture-item-ignore-toggle-${index + 1}`}
+            className="mx-1"
+          />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-x-6 lg:max-w-md lg:pl-19 xl:contents">
+        <OptionSlider
+          options={PRICE_STEP_LABELS}
+          index={nearestPriceStep(item.purchasePrice)}
+          onChange={(next) => onUpdateItem(item.id, { purchasePrice: PRICE_STEPS[next] ?? 0 })}
+          label={formatUsd(item.purchasePrice)}
+          name="Price"
+          nameClassName="xl:hidden"
+          ariaLabel={`Price of ${item.name}`}
+          disabled={item.ignored}
+          className="xl:w-24 xl:shrink-0"
+          testIdPrefix={`capture-item-price-${index + 1}`}
+        />
+        <OptionSlider
+          options={USE_LABELS}
+          index={useIndex}
+          onChange={(next) =>
+            onUpdateItem(item.id, {
+              daysBetweenUses: DAYS_BETWEEN_USES_OPTIONS[next]?.value ?? 0,
+            })
+          }
+          label={USE_LABELS[useIndex] ?? 'Never'}
+          name="Use"
+          nameClassName="xl:hidden"
+          ariaLabel={`How often you use ${item.name}`}
+          disabled={item.ignored}
+          className="xl:w-32 xl:shrink-0"
+          testIdPrefix={`capture-item-use-${index + 1}`}
         />
       </div>
-      {!item.ignored && (
-        <dl className="grid grid-cols-2 gap-x-6 text-sm lg:max-w-md lg:pl-19">
-          <div className="flex justify-between gap-2">
-            <dt className="text-muted-foreground">Price</dt>
-            <dd className="font-medium tabular-nums">
-              <MoneyAmount usd={item.purchasePrice} />
-            </dd>
-          </div>
-          <div className="flex justify-between gap-2">
-            <dt className="text-muted-foreground">Use</dt>
-            <dd className="text-right font-medium">
-              {getDaysBetweenUsesLabel(item.daysBetweenUses)}
-            </dd>
-          </div>
-        </dl>
-      )}
 
       <PhotoEditDialog
         open={isPhotoModalOpen}

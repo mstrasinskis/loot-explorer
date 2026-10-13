@@ -224,11 +224,11 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Why:** the composer of the desktop renders reads *Ask about your things, or drop photos here…*: a photo dropped on it starts its capture, as the camera button does ([style-guide.md](style-guide.md#home)).
 - **Where to start:** the file handling of `frontend/src/features/capture/CaptureButton.tsx`, with one photo at first, since the capture reviews one photo.
 
-### Price and use on the capture rows
+### A capture row pointing at its marker
 
-- **Why:** the capture renders put each thing's price and use on its row, as two sliders, so that the review needs no editor for them, and a row points at its marker on the photo while hovered, as a marker already scrolls to its row ([style-guide.md](style-guide.md#capture)). Until then a row prints the two under its name.
-- **The desktop's table:** the desktop render lays the rows out as a table with the columns *Item*, *Price*, *Use* and *Keep*. The app's desktop shows the rows as the phone does, because at Tailwind's `lg` the list's half of the screen, about 450 px, leaves the name too little room beside three columns. The table comes with the sliders, which need a width of their own, so this feature decides where it starts, such as at `xl`.
-- **Where to start:** `OptionSlider` in `frontend/src/components/fields/`, with steps of price for the one and `DAYS_BETWEEN_USES_OPTIONS` of `frontend/src/item/daysBetweenUses.ts` for the other.
+- **Why:** the desktop render of the capture marks a thing's marker on the photo while its row is hovered, *Point at a row to find it on the photo*, as a marker already scrolls to its row ([style-guide.md](style-guide.md#capture)).
+- **The photo in view:** the review scrolls as a whole page, so the photo leaves the screen after the first rows, and the mark would go unseen. The render keeps the photo in place and scrolls the rows in a column of their own, as decluttering does on the desktop, so this feature brings that layout to the review.
+- **Where to start:** a marker's look for the pointed thing in `frontend/src/features/capture/preview/CapturePhotoOverlay.tsx`, beside the larger one of *Needs a look*, and the current row of the style guide.
 
 ### A missed thing from a point on the photo
 

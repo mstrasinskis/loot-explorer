@@ -318,7 +318,17 @@ const CapturePreview: React.FC = () => {
                 <h2 id="capture-rows-heading" className="sr-only">
                   Things on the photo
                 </h2>
-                <ul className="divide-y divide-border border-t border-border lg:border-t-0">
+                {/* The table's header, from `xl`, with the widths of the rows' cells. */}
+                <div
+                  aria-hidden="true"
+                  className="hidden gap-3 pb-2 text-sm text-muted-foreground xl:flex"
+                >
+                  <span className="flex-1 pl-15">Item</span>
+                  <span className="w-24">Price</span>
+                  <span className="w-32">Use</span>
+                  <span className="w-22 text-right">Keep</span>
+                </div>
+                <ul className="divide-y divide-border border-t border-border lg:border-t-0 xl:border-t">
                   {pendingItems.map((item, index) => (
                     <PendingItemRow
                       key={item.id}
