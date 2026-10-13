@@ -156,6 +156,12 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Why:** the chat keeps the conversation in its state. Since 2026-09-28 a cited item opens over the chat and keeps it, but the capture screen, Settings and a reload still start an empty chat, which the Stage 5 local check of 2026-09-27 ran into.
 - **Where to start:** a store for the conversation, and a way to start a new conversation on purpose.
 
+### A summary of a long conversation
+
+- **Why:** the browser sends the conversation's last 20 messages, text only, and older turns drop out. LangChain's `SummarizationMiddleware` could fold the older messages into a summary instead, once the history passes a token threshold.
+- **Not now:** the server keeps nothing between requests, so the summary would end with the run, and every later message would pay for a new one, an extra model call per turn that saves nothing. The history is small: at most 20 messages, without the tool results of earlier turns. A run repeats the system prompt and its tool results in each of up to six model calls, and a summary of the history does not touch them.
+- **Where to start:** once the server keeps the conversation, in a LangGraph thread with a checkpointer, which [the conversation across pages](#keep-the-assistants-conversation-across-pages) could use too: `SummarizationMiddleware` in `create_agent`, with a token threshold in place of the cap of 20 messages. First, the LangSmith traces show what the history costs in a run's input against the prompt and the tools. The decluttering and Before you buy sessions replay their last ten exchanges and stay short by design, so they need no summary.
+
 ### A wrong alert for a file that is not an image
 
 - **Why:** the Stage 6 journey review of 2026-09-27 saw that when the picked file is not an image, the alert says that the camera could not provide a photo, though no camera was involved. The review's other finding, the catalog opening scrolled far down after "Add N Items", went with the item list on 2026-09-28.
