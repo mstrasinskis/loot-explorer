@@ -21,8 +21,7 @@ import {
   Utensils,
   Watch,
 } from 'lucide-react';
-import { ITEM_CATEGORY_LABELS, type ItemCategory } from '../../item/itemCategory';
-import ItemChip, { type ChipSize } from './ItemChip';
+import type { ItemCategory } from '../../item/itemCategory';
 
 export const CATEGORY_ICONS: Record<ItemCategory, LucideIcon> = {
   accessories: Watch,
@@ -46,20 +45,3 @@ export const CATEGORY_ICONS: Record<ItemCategory, LucideIcon> = {
   cleaning: SprayCan,
   other: CircleHelp,
 };
-
-type ItemCategoryChipProps = {
-  category: ItemCategory;
-  size?: ChipSize;
-  testId?: string;
-};
-
-const ItemCategoryChip: React.FC<ItemCategoryChipProps> = ({ category, size, testId }) => {
-  const Icon = CATEGORY_ICONS[category];
-  return (
-    <ItemChip variant="secondary" size={size} icon={<Icon />} testId={testId}>
-      {ITEM_CATEGORY_LABELS[category]}
-    </ItemChip>
-  );
-};
-
-export default ItemCategoryChip;

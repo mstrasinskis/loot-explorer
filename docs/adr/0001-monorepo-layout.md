@@ -4,7 +4,7 @@
 
 ## Context
 
-Loot Explorer was a Vite SPA at the repository root when the roadmap added a Python FastAPI backend. Review works by handing over a copy of one application's directory, so each application must stand on its own. One developer maintains both applications.
+Minifull was a Vite SPA at the repository root when the roadmap added a Python FastAPI backend. Review works by handing over a copy of one application's directory, so each application must stand on its own. One developer maintains both applications.
 
 ## Decision
 

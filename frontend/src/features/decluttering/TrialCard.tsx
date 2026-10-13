@@ -1,79 +1,42 @@
 import type React from 'react';
 import { useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { type ErrorCode, userMessage } from '../../api/errors';
-import { Avatar, AvatarFallback, AvatarImage } from '../../components/ui/avatar';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { MAX_ITEM_NOTES } from '../../item/note';
 import { routes } from '../../routes';
-import { formatDay } from './dates';
-import {
-  MAX_NEED_LENGTH,
-  type Trial,
-  useEndTrial,
-  useExtendTrial,
-  useRecordNeed,
-} from './trialsApi';
-
-/** The most days a trial runs from today, the API's limit. */
-const MAX_TRIAL_DAYS = 365;
-
-type Mode = 'idle' | 'needed' | 'finish' | 'extend';
-
-/** A local date as `YYYY-MM-DD`, the form the API and the date input take. */
-const isoDay = (date: Date): string =>
-  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
-    .map((part) => String(part).padStart(2, '0'))
-    .join('-');
-
-const daysFromToday = (days: number): string => {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return isoDay(date);
-};
-
-const ENDED_MESSAGE = 'This trial has ended already.';
+import ItemThumbnail from '../inventory/ItemThumbnail';
+import { daysBetween, formatDay, isoDay } from './dates';
+import { MAX_NEED_LENGTH, TRIAL_ENDED_MESSAGE, type Trial, useRecordNeed } from './trialsApi';
 
 const NEED_MESSAGES: Partial<Record<ErrorCode, string>> = {
-  not_found: ENDED_MESSAGE,
+  not_found: TRIAL_ENDED_MESSAGE,
   // The card keeps the text within its limit, so what is left is the item's limit of notes.
   invalid_request: `The item has its ${MAX_ITEM_NOTES} notes already. Delete one to add this.`,
 };
-
-const EXTENSION_MESSAGES: Partial<Record<ErrorCode, string>> = {
-  not_found: ENDED_MESSAGE,
-  // The API decides the day by the UTC date, which differs from the local one around midnight.
-  invalid_request: 'Pick a day after today, at most a year ahead.',
-};
-
-const END_MESSAGES: Partial<Record<ErrorCode, string>> = { not_found: ENDED_MESSAGE };
 
 type TrialCardProps = {
   trial: Trial;
 };
 
 /**
- * One active trial: the item, until when the person lives without it and with what instead, and
- * the actions. "Needed it" takes what for and writes it as a note on the item, and "Finish" asks
- * for the decision, keep or part, or moves the last day instead.
+ * One active trial as a row: the item, until when the person lives without it and with what
+ * instead, and the actions. "Needed it" takes what for and writes it as a note on the item, and
+ * "Finish" opens the end of the trial, the screen of the decision. Once the last day has come,
+ * the row says how long the trial ran, and "How did it go" opens that screen.
  */
 const TrialCard: React.FC<TrialCardProps> = ({ trial }) => {
-  const [mode, setMode] = useState<Mode>('idle');
+  const [needed, setNeeded] = useState(false);
   const [what, setWhat] = useState('');
-  const [endsOn, setEndsOn] = useState(trial.endsOn);
   const recordNeed = useRecordNeed();
-  const extendTrial = useExtendTrial();
-  const endTrial = useEndTrial();
-  const pending = recordNeed.isPending || extendTrial.isPending || endTrial.isPending;
-  const minDay = daysFromToday(1);
-  const maxDay = daysFromToday(MAX_TRIAL_DAYS);
+  const done = trial.endsOn <= isoDay(new Date());
+  const days = daysBetween(trial.startedAt, trial.endsOn);
 
-  const switchTo = (next: Mode) => {
+  const switchTo = (nextNeeded: boolean) => {
     recordNeed.reset();
-    extendTrial.reset();
-    endTrial.reset();
-    setMode(next);
+    setNeeded(nextNeeded);
   };
 
   const saveNeed = (event: React.FormEvent) => {
@@ -83,76 +46,69 @@ const TrialCard: React.FC<TrialCardProps> = ({ trial }) => {
       {
         onSuccess: () => {
           setWhat('');
-          switchTo('idle');
+          switchTo(false);
         },
       },
     );
   };
 
-  const saveExtension = (event: React.FormEvent) => {
-    event.preventDefault();
-    extendTrial.mutate({ trialId: trial.id, endsOn }, { onSuccess: () => switchTo('idle') });
-  };
-
   const error =
-    mode === 'needed'
-      ? recordNeed.error &&
-        userMessage(recordNeed.error, 'The note could not be saved. Try again.', NEED_MESSAGES)
-      : mode === 'extend'
-        ? extendTrial.error &&
-          userMessage(
-            extendTrial.error,
-            'The trial could not be extended. Try again.',
-            EXTENSION_MESSAGES,
-          )
-        : endTrial.error &&
-          userMessage(endTrial.error, 'The trial could not be ended. Try again.', END_MESSAGES);
+    recordNeed.error &&
+    userMessage(recordNeed.error, 'The note could not be saved. Try again.', NEED_MESSAGES);
 
   return (
-    <li
-      data-test-id="trial-card"
-      className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4"
-    >
-      <Link
-        to={routes.item(trial.itemId)}
-        data-test-id="trial-item-link"
-        className="flex min-w-0 items-center gap-3"
-      >
-        <Avatar size="lg">
-          <AvatarImage src={trial.itemThumbnail ?? undefined} alt="" />
-          <AvatarFallback>{trial.itemName.charAt(0)}</AvatarFallback>
-        </Avatar>
-        <span className="min-w-0">
-          <span className="block truncate font-medium">{trial.itemName}</span>
-          <span className="theme-subtle-text block text-sm" data-test-id="trial-terms">
-            Living without it until {formatDay(trial.endsOn)}
-            {trial.substitutes !== '' && `, with ${trial.substitutes} instead`}
+    <li data-test-id="trial-card" className="flex flex-col gap-3 py-3">
+      <div className="flex items-center gap-3">
+        <Link
+          to={routes.item(trial.itemId)}
+          data-test-id="trial-item-link"
+          className="flex min-w-0 flex-1 items-center gap-3"
+        >
+          <ItemThumbnail
+            name={trial.itemName}
+            photo={trial.itemThumbnail}
+            alt=""
+            className="size-12 rounded-lg"
+          />
+          <span className="min-w-0">
+            <span data-test-id="trial-terms" className="block text-sm text-muted-foreground">
+              {done
+                ? `${days} ${days === 1 ? 'day' : 'days'} without it, done`
+                : `Living without it until ${formatDay(trial.endsOn)}${
+                    trial.substitutes !== '' ? `, with ${trial.substitutes} instead` : ''
+                  }`}
+            </span>
+            <span className="block truncate font-medium">{trial.itemName}</span>
           </span>
-        </span>
-      </Link>
-      {mode === 'idle' && (
+        </Link>
+        {done && (
+          <Button asChild variant="ghost" className="-mr-3 gap-1 px-3">
+            <Link to={routes.trial(trial.id)} data-test-id="trial-finish-button">
+              How did it go
+              <ChevronRight aria-hidden="true" />
+            </Link>
+          </Button>
+        )}
+      </div>
+      {!done && !needed && (
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => switchTo('needed')}
+            onClick={() => switchTo(true)}
             data-test-id="trial-needed-button"
           >
             Needed it
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => switchTo('finish')}
-            data-test-id="trial-finish-button"
-          >
-            Finish
+          <Button asChild variant="outline" size="sm">
+            <Link to={routes.trial(trial.id)} data-test-id="trial-finish-button">
+              Finish
+            </Link>
           </Button>
         </div>
       )}
-      {mode === 'needed' && (
+      {needed && (
         <form onSubmit={saveNeed} className="flex flex-wrap items-center gap-2">
           <Input
             value={what}
@@ -167,73 +123,12 @@ const TrialCard: React.FC<TrialCardProps> = ({ trial }) => {
           <Button
             type="submit"
             size="sm"
-            disabled={pending || what.trim() === ''}
+            disabled={recordNeed.isPending || what.trim() === ''}
             data-test-id="trial-need-save-button"
           >
             {recordNeed.isPending ? 'Saving…' : 'Save'}
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => switchTo('idle')}>
-            Cancel
-          </Button>
-        </form>
-      )}
-      {mode === 'finish' && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            disabled={pending}
-            onClick={() => endTrial.mutate({ trialId: trial.id, outcome: 'keep' })}
-            data-test-id="trial-keep-button"
-          >
-            Keep it
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            disabled={pending}
-            onClick={() => endTrial.mutate({ trialId: trial.id, outcome: 'part' })}
-            data-test-id="trial-part-button"
-          >
-            Part with it
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={pending}
-            onClick={() => switchTo('extend')}
-            data-test-id="trial-extend-button"
-          >
-            Extend…
-          </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => switchTo('idle')}>
-            Cancel
-          </Button>
-        </div>
-      )}
-      {mode === 'extend' && (
-        <form onSubmit={saveExtension} className="flex flex-wrap items-center gap-2">
-          <Input
-            type="date"
-            value={endsOn}
-            onChange={(event) => setEndsOn(event.currentTarget.value)}
-            min={minDay}
-            max={maxDay}
-            aria-label="The new last day of the trial"
-            className="w-auto"
-            data-test-id="trial-ends-on-input"
-          />
-          <Button
-            type="submit"
-            size="sm"
-            disabled={pending || endsOn < minDay || endsOn > maxDay}
-            data-test-id="trial-extend-save-button"
-          >
-            {extendTrial.isPending ? 'Saving…' : 'Save'}
-          </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => switchTo('finish')}>
+          <Button type="button" variant="ghost" size="sm" onClick={() => switchTo(false)}>
             Cancel
           </Button>
         </form>

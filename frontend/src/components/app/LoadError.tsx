@@ -11,13 +11,10 @@ interface LoadErrorProps {
   testId: string;
 }
 
+/** A failed load: what failed, in the destructive colour, and a button that tries again. */
 const LoadError: React.FC<LoadErrorProps> = ({ error, message, onRetry, testId }) => (
-  <div
-    role="alert"
-    data-test-id={testId}
-    className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
-  >
-    <span>{userMessage(error, message)}</span>
+  <div role="alert" data-test-id={testId} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <p className="text-destructive">{userMessage(error, message)}</p>
     <Button
       type="button"
       variant="outline"
@@ -25,7 +22,7 @@ const LoadError: React.FC<LoadErrorProps> = ({ error, message, onRetry, testId }
       onClick={onRetry}
       data-test-id={`${testId}-retry-button`}
     >
-      Retry
+      Try again
     </Button>
   </div>
 );

@@ -8,16 +8,18 @@ export default function ItemPage() {
   const location = useLocation();
   const itemIds = readItemIds(location.state);
 
-  // Opened from the chat, the dialog closes by going back to it. Opened by its URL, it has
-  // nothing to go back to, so the chat replaces it.
+  // Opened from the chat, the item closes by going back to it. Opened by its URL, it has nothing
+  // to go back to, so the chat replaces it. The links that open another item while one is open
+  // replace its entry, so its number in the router's history is the one it opened with.
   const close = () => {
-    if (location.key === 'default') {
+    const entry = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (entry === 0) {
       navigate(routes.home, { replace: true });
     } else {
       navigate(-1);
     }
   };
-  // The arrows replace the history entry, so that going back still closes the dialog.
+  // The arrows replace the history entry, so that going back still closes the item.
   const open = (itemId: string) =>
     navigate(routes.item(itemId), { replace: true, state: itemLocationState(itemIds) });
 

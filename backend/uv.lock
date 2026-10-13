@@ -647,7 +647,7 @@ wheels = [
 ]
 
 [[package]]
-name = "loot-explorer-backend"
+name = "minifull-backend"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

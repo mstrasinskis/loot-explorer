@@ -18,7 +18,7 @@ import { MAX_ITEM_NOTES } from '../../item/note';
 import { newNoteDraft } from '../../item/noteDraft';
 import ColorDotSelector from './ColorDotSelector';
 import DaysBetweenUsesField from './DaysBetweenUsesField';
-import { CATEGORY_ICONS } from './ItemCategoryChip';
+import { CATEGORY_ICONS } from './categoryIcons';
 import PriceModeControl from './PriceModeControl';
 import PurchaseDateField from './PurchaseDateField';
 import {
@@ -84,12 +84,13 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
   };
 
   return (
-    <form onSubmit={handleSubmit}>
-      <div className="max-h-[60vh] overflow-y-auto">
-        <div className="flex flex-col gap-8 px-1 py-2">
+    <form onSubmit={handleSubmit} className="flex min-h-0 flex-col gap-6">
+      {/* The fields scroll, between the title and the actions. */}
+      <div className="-mx-6 min-h-0 overflow-y-auto px-6">
+        <div className="flex flex-col gap-8 py-1">
           <ContentSection as="h3" title="Basic" className="gap-4">
             <TextField
-              label="Item Name"
+              label="Name"
               required
               value={draft.name}
               onChange={(name) => update({ name })}
@@ -117,7 +118,7 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
             />
           </ContentSection>
 
-          <ContentSection as="h3" title="Cost & Usage" className="gap-4">
+          <ContentSection as="h3" title="Cost & usage" className="gap-4">
             <PriceModeControl
               purchasePrice={draft.purchasePrice}
               annualUpkeep={draft.annualUpkeep}
@@ -147,10 +148,10 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
           </ContentSection>
         </div>
       </div>
-      <DialogFooter className="mt-4">
+      <DialogFooter>
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           onClick={onClose}
           disabled={isSaving}
           data-test-id="item-edit-cancel-button"
@@ -189,10 +190,11 @@ const ItemEditDialog: React.FC<ItemEditDialogProps> = ({ open, onClose, item, on
     <DialogContent
       aria-describedby={undefined}
       data-test-id="item-edit-dialog"
-      className="sm:max-w-lg"
+      className="flex max-h-11/12 flex-col"
     >
       <DialogHeader>
-        <DialogTitle>Edit item</DialogTitle>
+        {/* Clear of the close button in the corner. */}
+        <DialogTitle className="pr-10">Edit item</DialogTitle>
       </DialogHeader>
       {/* The dialog mounts its content when it opens, so the form starts from the item each time. */}
       <ItemEditForm item={item} onSave={onSave} onClose={onClose} />

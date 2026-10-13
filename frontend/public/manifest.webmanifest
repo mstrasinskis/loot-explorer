@@ -1,17 +1,17 @@
 {
-  "name": "Loot Explorer",
-  "short_name": "Loot Explorer",
+  "name": "Minifull",
+  "short_name": "Minifull",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#020617",
-  "theme_color": "#020617",
+  "background_color": "#FCFCFD",
+  "theme_color": "#FCFCFD",
   "icons": [
     {
       "src": "/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

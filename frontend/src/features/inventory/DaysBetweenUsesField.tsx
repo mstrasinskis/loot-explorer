@@ -19,9 +19,7 @@ const DaysBetweenUsesField: React.FC<Props> = ({ value, onChange, testIdPrefix }
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
-        Usage Frequency
-      </span>
+      <span className="text-sm font-medium">Usage frequency</span>
       <OptionSlider
         options={LABELS}
         index={index}

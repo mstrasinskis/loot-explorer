@@ -1,8 +1,8 @@
 # Roadmap
 
-Loot Explorer is a personal inventory. It recognizes belongings in photos, lets the user review and save them, answers questions about them, and helps declutter them: it finds things that cover the same purpose, which the user may try living without. The app started as a browser-only SPA. This roadmap moves AI calls, and later the catalog, to a Python FastAPI backend in the same repository.
+Minifull is a personal inventory. It recognizes belongings in photos, lets the user review and save them, answers questions about them, and helps declutter them: it finds things that cover the same purpose, which the user may try living without. The app started as a browser-only SPA. This roadmap moves AI calls, and later the catalog, to a Python FastAPI backend in the same repository.
 
-Loot Explorer is also the author's course project.
+Minifull is also the author's course project.
 
 This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split into this roadmap, one plan per stage, the [ADRs](adr/) and the [backlog](backlog.md) on 2026-09-23. Stage numbers changed in the split. Recognition evaluation is now Stage 2, so the draft's Stages 2–5 are now Stages 3–6. The draft's LangGraph workflow became a LangChain agent ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)). The plans left the repository on 2026-10-03, when every stage was done: `git show 80d35e9:docs/plans/` lists them, each with its stage's design, commit sequence and outcome. The PRD, the original product requirements that the ADRs superseded point by point, left with them: `git show 80d35e9:docs/prd.md`.
 
@@ -79,4 +79,4 @@ The numbers are sequential, and a withdrawn ADR leaves a gap.
 - [ADR-0017](adr/0017-decluttering-with-write-tools.md): decluttering is a package of its own, with a direct discovery call and a second agent on one group, whose two tools write a note and a trial; the decluttering checks are its gate
 - [ADR-0018](adr/0018-open-meteo-weather.md): Open-Meteo is the weather provider of What to wear, called from the backend with the person's rounded location or a place name, free for non-commercial use, credited in the chat
 - [ADR-0019](adr/0019-item-handles.md): the models name an item by its handle, the account's number of the item with a check letter, such as `23K`, never by its UUID
-- [ADR-0020](adr/0020-heather-and-mist.md): Heather and Mist is the app's style: semantic tokens in a light and a dark theme, Tailwind's default scales with type in even sizes and four radii, Onest self-hosted, Lucide only, WCAG 2.1 AA; the restyle goes screen by screen
+- [ADR-0020](adr/0020-heather-and-mist.md): Heather and Mist is the app's style: semantic tokens in a light and a dark theme, Tailwind's default scales with type in even sizes and four radii, Onest self-hosted, Lucide only, WCAG 2.1 AA; the guide's checks keep the code to it

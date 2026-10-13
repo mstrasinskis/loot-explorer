@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowUpIcon } from '@heroicons/react/24/outline';
 import type { Item } from '../../item/itemTypes';
 import { useAllItems, useDuplicateCheck, useSaveItemWithPhoto } from '../../item/itemQueries';
 import { userMessage } from '../../api/errors';
@@ -8,21 +7,28 @@ import { analyzeImage } from './recognitionApi';
 import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT } from '../../utils/capturePhoto';
 import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
 import AppHeader from '../../components/app/AppHeader';
-import NewItemCard from './preview/NewItemCard';
+import PendingItemRow from './preview/PendingItemRow';
 import CapturePhotoOverlay from './preview/CapturePhotoOverlay';
+import CaptureFootBar from './preview/CaptureFootBar';
+import NeedsALookPanel, { type FlaggedItem } from './preview/NeedsALookPanel';
 import { useAppDialog } from '../../hooks/useAppDialog';
-import {
-  CapturePreviewAnalyzingView,
-  CapturePreviewEmptyCaptureView,
-} from './preview/CapturePreviewStateViews';
 import { buildPendingItems, toUnsavedItem } from './preview/capturePreviewUtils';
 import type { CaptureLocationState, PendingItem, SimilarExistingItem } from './preview/types';
 import { Button } from '../../components/ui/button';
 import { routes } from '../../routes';
+import { things } from '../../utils/formatUtils';
 
 const DUPLICATE_CHECK_FAILED_MESSAGE =
   "Couldn't check whether you already have these items. You can still add them.";
 
+const scrollBehavior = (): ScrollBehavior =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+
+/**
+ * The review of a photo: the photo with a marker on each recognized item, the items that the
+ * catalog may hold already, a row per item with its keep switch, and the action that saves the
+ * kept ones. On the desktop the photo and the rows stand side by side.
+ */
 const CapturePreview: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -41,8 +47,7 @@ const CapturePreview: React.FC = () => {
     locationState?.sourcePhoto || locationState?.photoPreview || null,
   );
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
-  const [totalTokens, setTotalTokens] = useState(0);
-  const [totalCostCents, setTotalCostCents] = useState(0);
+  const [totalCostCents, setTotalCostCents] = useState<number | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [isScrollTopVisible, setIsScrollTopVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -83,6 +88,10 @@ const CapturePreview: React.FC = () => {
       ]),
     );
   }, [duplicateCheck.data, existingItems, pendingItems]);
+  const flaggedItems: FlaggedItem[] = pendingItems.flatMap((item, index) => {
+    const similarItems = similarItemsByPendingId.get(item.id) ?? [];
+    return similarItems.length > 0 ? [{ item, index, similarItems }] : [];
+  });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: performAnalysis is an inline function guarded by hasStartedAnalysis ref
   useEffect(() => {
@@ -114,11 +123,9 @@ const CapturePreview: React.FC = () => {
     try {
       setIsAnalyzing(true);
       setAnalysisError(null);
-      setTotalTokens(0);
-      setTotalCostCents(0);
+      setTotalCostCents(null);
 
       const result = await analyzeImage(analysisPhoto);
-      setTotalTokens(result.totalTokenCount);
       setTotalCostCents(result.totalCents);
       setPendingItems(
         await buildPendingItems(result.items, originalPhoto, existingItemsRef.current),
@@ -126,12 +133,17 @@ const CapturePreview: React.FC = () => {
     } catch (error) {
       console.error('Analysis error:', error);
       setPendingItems([]);
-      setTotalTokens(0);
-      setTotalCostCents(0);
+      setTotalCostCents(null);
       setAnalysisError(error instanceof Error ? error.message : 'Failed to analyze photo.');
     } finally {
       setIsAnalyzing(false);
     }
+  };
+
+  const updatePendingItem = (id: string, updates: Partial<PendingItem>) => {
+    setPendingItems((previousItems) =>
+      previousItems.map((item) => (item.id === id ? { ...item, ...updates } : item)),
+    );
   };
 
   const toggleIgnore = (id: string) => {
@@ -140,11 +152,7 @@ const CapturePreview: React.FC = () => {
     );
   };
 
-  const updatePendingItem = (id: string, updates: Partial<PendingItem>) => {
-    setPendingItems((previousItems) =>
-      previousItems.map((item) => (item.id === id ? { ...item, ...updates } : item)),
-    );
-  };
+  const setKept = (id: string, kept: boolean) => updatePendingItem(id, { ignored: !kept });
 
   const saveAll = async () => {
     setIsSaving(true);
@@ -165,105 +173,115 @@ const CapturePreview: React.FC = () => {
     }
   };
 
-  if (isAnalyzing && photoPreview) {
-    return <CapturePreviewAnalyzingView photoPreview={photoPreview} />;
-  }
+  const cancel = () => navigate(routes.home);
 
-  if (!photoPreview && !isAnalyzing) {
+  if (!photoPreview) {
     return (
-      <>
-        <CapturePreviewEmptyCaptureView
-          onOpenCamera={() => {
-            void handleManualCapture();
-          }}
-          onCancel={() => navigate(routes.home)}
-        />
+      <div className="flex min-h-dvh flex-col">
+        <AppHeader title="Adding from a photo" />
+        <main className="flex flex-1 flex-col">
+          <p className="max-w-prose flex-1 px-6 lg:flex-none lg:px-8">
+            Take a photo of your things, and I'll find each of them on it.
+          </p>
+          <CaptureFootBar
+            onCancel={cancel}
+            action={{ label: 'Open camera', onClick: () => void handleManualCapture() }}
+          />
+        </main>
         {dialogNode}
-      </>
+      </div>
     );
   }
 
   const activeItemsCount = pendingItems.filter((item) => !item.ignored).length;
+  const flaggedCount = flaggedItems.length;
 
   return (
-    <div className="theme-page min-h-screen pb-12">
-      <AppHeader />
-      <div className="max-w-6xl mx-auto space-y-8 p-4 md:p-8">
-        <div className="relative flex items-center justify-center">
-          <h2 className="theme-heading text-xl md:text-4xl font-bold tracking-tight">
-            Capture New Items
-          </h2>
-          <Button
-            variant="secondary"
-            onClick={() => navigate(routes.home)}
-            className="absolute right-0"
-          >
-            Cancel
-          </Button>
-        </div>
-
-        <CapturePhotoOverlay
-          photoPreview={photoPreview || ''}
-          pendingItems={pendingItems}
-          similarItemIds={
-            new Set(
-              [...similarItemsByPendingId.entries()]
-                .filter(([, v]) => v.length > 0)
-                .map(([k]) => k),
-            )
-          }
-          totalTokens={totalTokens}
-          totalCostCents={totalCostCents}
-          onScrollToItem={(id) => {
-            document
-              .getElementById(`capture-card-${id}`)
-              ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }}
-        />
-
-        <p className="text-xl text-muted-foreground text-center my-6 md:my-12">
-          Refine detected items before adding them to your collection.
-        </p>
-
-        <div className="space-y-4">
-          {analysisError && (
-            <div
-              data-test-id="capture-analysis-error"
-              className="rounded-3xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900 shadow-sm dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-100"
+    <div className="flex min-h-dvh flex-col">
+      <AppHeader title="Reviewing a photo" />
+      <main className="flex flex-1 flex-col lg:grid lg:grid-cols-2">
+        <div className="flex flex-col gap-6 px-6 pb-6 lg:px-8 lg:pb-8">
+          {isAnalyzing ? (
+            <p
+              role="status"
+              data-test-id="capture-progress"
+              className="animate-pulse text-muted-foreground"
             >
-              <p className="text-sm font-semibold">Photo analysis unavailable</p>
-              <p className="mt-1 text-sm text-amber-800 dark:text-amber-200">{analysisError}</p>
-              <div className="mt-4 flex flex-wrap gap-3">
+              Looking for the things on your photo…
+            </p>
+          ) : analysisError !== null ? (
+            <div
+              role="alert"
+              data-test-id="capture-analysis-error"
+              className="flex flex-col items-start gap-3"
+            >
+              <p className="text-destructive">{analysisError}</p>
+              <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
                   data-test-id="capture-retry-analysis-button"
                   onClick={() => {
-                    if (!photoPreview || !sourcePhoto) return;
+                    if (!sourcePhoto) return;
                     void performAnalysis(photoPreview, sourcePhoto);
                   }}
                 >
-                  Retry analysis
+                  Try again
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => {
-                    void handleManualCapture();
-                  }}
+                  size="sm"
+                  onClick={() => void handleManualCapture()}
                 >
                   Use another photo
                 </Button>
               </div>
             </div>
+          ) : pendingItems.length === 0 ? (
+            <div className="flex flex-col items-start gap-3">
+              <h1 className="font-heading text-xl font-medium">I found nothing on this photo.</h1>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                data-test-id="capture-take-another-photo"
+                onClick={() => void handleManualCapture()}
+              >
+                Take another photo
+              </Button>
+            </div>
+          ) : (
+            <h1 className="font-heading text-xl font-medium">
+              I found {things(pendingItems.length)}.{' '}
+              {flaggedCount === 0
+                ? 'Keep only what you use.'
+                : `${flaggedCount === 1 ? 'One' : flaggedCount} may already be yours.`}
+            </h1>
           )}
+
+          <CapturePhotoOverlay
+            photoPreview={photoPreview}
+            pendingItems={pendingItems}
+            similarItemIds={new Set(flaggedItems.map(({ item }) => item.id))}
+            totalCostCents={totalCostCents}
+            onScrollToItem={(id) => {
+              document
+                .getElementById(`capture-card-${id}`)
+                ?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+            }}
+          />
 
           {duplicateCheck.isError && !duplicateCheck.isFetching && (
             <div
               role="alert"
               data-test-id="capture-similar-check-error"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 shadow-sm dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-100"
+              className="flex flex-wrap items-center gap-x-4 gap-y-2"
             >
-              <span>{userMessage(duplicateCheck.error, DUPLICATE_CHECK_FAILED_MESSAGE)}</span>
+              <p className="text-destructive">
+                {userMessage(duplicateCheck.error, DUPLICATE_CHECK_FAILED_MESSAGE)}
+              </p>
               <Button
                 type="button"
                 variant="outline"
@@ -271,73 +289,62 @@ const CapturePreview: React.FC = () => {
                 data-test-id="capture-similar-check-retry"
                 onClick={() => void duplicateCheck.refetch()}
               >
-                Retry
+                Try again
               </Button>
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {pendingItems.map((item, index) => (
-              <NewItemCard
-                key={item.id}
-                item={item}
-                index={index}
-                similarItems={similarItemsByPendingId.get(item.id) ?? []}
-                onToggleIgnore={toggleIgnore}
-                onUpdateItem={updatePendingItem}
-              />
-            ))}
-          </div>
+          {flaggedCount > 0 && <NeedsALookPanel items={flaggedItems} onSetKept={setKept} />}
+        </div>
 
-          {pendingItems.length === 0 && !isAnalyzing && (
-            <div className="theme-surface rounded-3xl border-2 border-dashed border-slate-200 py-16 text-center dark:border-slate-700">
-              <p className="theme-subtle-text font-medium">
-                {analysisError
-                  ? 'No items available to review yet.'
-                  : 'No items detected or all ignored.'}
-              </p>
-              <div className="mt-4">
-                <Button variant="link" onClick={() => void handleManualCapture()}>
-                  Try again
-                </Button>
-              </div>
-            </div>
+        <div className="flex-1 px-6 pb-4 lg:border-l lg:border-border lg:px-8">
+          {isAnalyzing ? (
+            <ul
+              aria-hidden="true"
+              className="divide-y divide-border border-t border-border lg:border-t-0"
+            >
+              {[1, 2, 3].map((row) => (
+                <li key={row} className="flex items-center gap-3 py-4">
+                  <span className="size-16 shrink-0 animate-pulse rounded-2xl bg-muted" />
+                  <span className="h-4 w-1/2 animate-pulse rounded-full bg-muted" />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            pendingItems.length > 0 && (
+              <section aria-labelledby="capture-rows-heading">
+                <h2 id="capture-rows-heading" className="sr-only">
+                  Things on the photo
+                </h2>
+                <ul className="divide-y divide-border border-t border-border lg:border-t-0">
+                  {pendingItems.map((item, index) => (
+                    <PendingItemRow
+                      key={item.id}
+                      item={item}
+                      index={index}
+                      onToggleIgnore={toggleIgnore}
+                      onUpdateItem={updatePendingItem}
+                    />
+                  ))}
+                </ul>
+              </section>
+            )
           )}
         </div>
 
-        <div className="flex justify-center pt-2">
-          <Button
-            onClick={() => {
-              void saveAll();
-            }}
-            disabled={activeItemsCount === 0}
-            variant="default"
-            size="lg"
-          >
-            <span>Add {activeItemsCount} Items</span>
-          </Button>
-        </div>
-
-        <div
-          className={`fixed bottom-4 right-4 z-40 transition-all duration-200 ${
-            isScrollTopVisible
-              ? 'translate-y-0 opacity-100 pointer-events-auto'
-              : 'translate-y-3 opacity-0 pointer-events-none'
-          }`}
-        >
-          <Button
-            type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            aria-label="Scroll to top"
-            title="Scroll to top"
-            variant="outline"
-            size="icon"
-          >
-            <ArrowUpIcon className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </div>
-        {dialogNode}
-      </div>
+        <CaptureFootBar
+          onCancel={cancel}
+          action={{
+            label: isSaving ? 'Saving…' : `Keep ${things(activeItemsCount)}`,
+            onClick: () => void saveAll(),
+            disabled: activeItemsCount === 0 || isSaving,
+          }}
+          showScrollTop={isScrollTopVisible}
+          onScrollTop={() => window.scrollTo({ top: 0, behavior: scrollBehavior() })}
+          className="lg:col-start-2 lg:items-end lg:justify-end lg:border-l"
+        />
+      </main>
+      {dialogNode}
     </div>
   );
 };

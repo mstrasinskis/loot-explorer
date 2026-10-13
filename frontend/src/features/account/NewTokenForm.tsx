@@ -15,13 +15,13 @@ const NewTokenForm: React.FC<NewTokenFormProps> = ({ account, onContinue }) => {
   const [isSaved, setIsSaved] = useState(false);
   // The creation time tells catalogs apart, so a password manager never offers to overwrite
   // an older catalog's token with this one.
-  const username = `Loot Explorer catalog ${new Date(account.createdAt).toLocaleString()}`;
+  const username = `Minifull catalog ${new Date(account.createdAt).toLocaleString()}`;
 
   return (
     <StartLayout>
       <form
         data-test-id="account-new-token-form"
-        className="space-y-6"
+        className="flex flex-col gap-6"
         onSubmit={(event) => {
           event.preventDefault();
           onContinue();
@@ -36,9 +36,9 @@ const NewTokenForm: React.FC<NewTokenFormProps> = ({ account, onContinue }) => {
           readOnly
           hidden
         />
-        <div className="space-y-2">
-          <h2 className="theme-heading text-lg font-bold">Your new catalog</h2>
-          <p className="theme-muted-text text-sm">
+        <div>
+          <h2 className="font-heading text-2xl font-medium">Your new catalog</h2>
+          <p className="mt-2 text-muted-foreground">
             This token is the only key to your catalog. Save it in a password manager or another
             safe place. A lost token can't be recovered.
           </p>
@@ -58,7 +58,7 @@ const NewTokenForm: React.FC<NewTokenFormProps> = ({ account, onContinue }) => {
         />
         <Button
           type="submit"
-          className="w-full"
+          variant="heather"
           disabled={!isSaved}
           data-test-id="account-new-token-continue-button"
         >

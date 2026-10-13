@@ -1,23 +1,33 @@
 import type React from 'react';
 import { Link } from 'react-router-dom';
 import LoadError from '../../components/app/LoadError';
-import { Badge } from '../../components/ui/badge';
+import { cn } from '../../lib/utils';
 import { routes } from '../../routes';
 import { useSessions } from './sessionsApi';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-/** The decluttering sessions, the open ones first, as links to their pages, or nothing while there is none. */
-const DeclutteringSessions: React.FC = () => {
+type DeclutteringSessionsProps = {
+  /** The session whose page is open, the current row. */
+  currentId: string | undefined;
+  /** Called as a row opens its session. */
+  onOpen: () => void;
+};
+
+/**
+ * The decluttering sessions in the page's column, the open ones first, as links to their pages,
+ * or nothing while there is none.
+ */
+const DeclutteringSessions: React.FC<DeclutteringSessionsProps> = ({ currentId, onOpen }) => {
   const sessions = useSessions();
   if (sessions.isPending || (sessions.isSuccess && sessions.data.length === 0)) return null;
   return (
     <section
       data-test-id="decluttering-sessions"
       aria-labelledby="decluttering-sessions-heading"
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-2"
     >
-      <h2 id="decluttering-sessions-heading" className="theme-heading text-lg font-bold">
+      <h2 id="decluttering-sessions-heading" className="text-sm text-muted-foreground">
         Sessions
       </h2>
       {sessions.isError ? (
@@ -28,26 +38,36 @@ const DeclutteringSessions: React.FC = () => {
           testId="decluttering-sessions-error"
         />
       ) : (
-        <ul className="flex flex-col gap-2">
-          {sessions.data.map((session) => (
-            <li key={session.id}>
-              <Link
-                to={routes.declutteringSession(session.id)}
-                data-test-id="decluttering-session-link"
-                className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2 transition-colors hover:bg-accent"
-              >
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">{session.group.title}</span>
-                  <span className="theme-subtle-text block text-sm">
+        <ul className="-mx-3 flex flex-col gap-1">
+          {sessions.data.map((session) => {
+            const current = session.id === currentId;
+            return (
+              <li key={session.id}>
+                <Link
+                  to={routes.declutteringSession(session.id)}
+                  onClick={onOpen}
+                  aria-current={current ? 'true' : undefined}
+                  data-test-id="decluttering-session-link"
+                  className={cn(
+                    'relative flex flex-col rounded-2xl px-3 py-2 transition-colors duration-150 hover:bg-accent',
+                    current && 'bg-muted',
+                  )}
+                >
+                  {current && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-3 left-0 w-1 rounded-full bg-primary"
+                    />
+                  )}
+                  <span className="font-medium">{session.group.title}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {session.status === 'open' ? 'Open' : 'Closed'} ·{' '}
                     {dateFormat.format(session.updatedAt)}
                   </span>
-                </span>
-                <Badge variant={session.status === 'open' ? 'secondary' : 'outline'}>
-                  {session.status}
-                </Badge>
-              </Link>
-            </li>
-          ))}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

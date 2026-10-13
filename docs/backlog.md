@@ -1,6 +1,6 @@
 # Backlog
 
-This file holds the open work: the gates of going live, the provisional decisions, the restyle to Heath with its tasks in order, and the features and operations that nothing schedules. Add an entry when work is deferred, when a decision is taken provisionally, or when a known gap is accepted for now. When the work is done, record the outcome where it belongs, usually in an ADR or in [architecture.md](architecture.md), and delete the entry. Paths are relative to the repository root.
+This file holds the open work: the gates of going live, the provisional decisions, the boards that the design canvas lacks, Wannabuy, the next feature, and the features and operations that nothing schedules. Add an entry when work is deferred, when a decision is taken provisionally, or when a known gap is accepted for now. When the work is done, record the outcome where it belongs, usually in an ADR or in [architecture.md](architecture.md), and delete the entry. Paths are relative to the repository root.
 
 ## Gates
 
@@ -98,133 +98,48 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 - **To resolve:** in `backend/`, `uv run python -m evals.decluttering.discover --today 2026-07-15`, then `uv run python -m evals.decluttering.chat <group>` for up to five proposed groups, answering as the owner from `backend/seed/profile.json` and the answer key in `backend/seed/README.md`. Judge the stopping rule with the run's `summary.md` and the transcripts, fill in the capture points of each session, commit the results folder and record the outcome in [architecture.md](architecture.md#decluttering-checks). If the rule says revise, the prompts change, each in a commit of its own, and the checks run again; if it says stop, ADR-0017 records why and the journey is rethought. Then this entry goes.
 - **Not covered:** a run over a part of the catalog, as the chat starts one. `evals.decluttering.discover` reads the whole seed, and the API tests check the chosen items and the line that tells the model about them. A scoped check against the answer key's bags would be a flag of that command, if the gate's runs call for it.
 
-## Restyle to Heath
+## Design
 
-The tasks that move the app to Heather and Mist ([style-guide.md](style-guide.md), [ADR-0020](adr/0020-heather-and-mist.md)), in their order. The [rename to Minifull](#rename-to-minifull) comes first, in commits of its own. Tasks 1 to 3 follow, one after another. Task 4 draws what a screen's task needs, before that task starts. The screens, tasks 5 to 11, may then go in any order. Task 12 brings back the light theme once every screen is done, and task 13 clears what is left.
+The design canvas, the author's private claude.ai artifact, draws the main screens of the app in both themes, and the guide's [Screens](style-guide.md#screens) show its renders ([ADR-0020](adr/0020-heather-and-mist.md)).
 
-What holds for every task:
+### The boards that the canvas lacks
 
-- **A restyle changes the look, never the behaviour,** but for the one change that the author decided, in [Heath 9](#heath-9-decluttering). Every control, state and `data-test-id` of the app stays, also where the canvas leaves it out, and a control that moves keeps its ID. What the renders show beyond the app's data is a feature in [Features](#features), never part of a task.
-- **The dark theme stays fixed until task 12.** A task checks its screens against the dark renders, and against the light ones with the `dark` class removed in the browser's tools.
-- **Done when:** the screens match their renders as far as the guide's rules allow; the guide's [checks](style-guide.md#checks) print nothing for the files the task touched; `npm run lint`, `npx tsc -b` and `npm run build` pass in `frontend/`; and the specs that cover the screens pass. A spec that a moved control breaks is updated in the same task, with its coverage kept.
-- **Then** the documents lose any statement that the task made wrong, such as where a control sits: `frontend/AGENTS.md`, the main scenario of the [README](../README.md) and [demo.md](demo.md). The task's entry goes.
-
-### Rename to Minifull
-
-- **What:** the app's name is Minifull, with the tagline *Rethink your stuff.*, and the name changes wherever a person reads it:
-  - the interface: the header, the start screen, the messages that name the server, the capture's hint, the label that a password manager saves with a new token, the `<title>` of `index.html`, and the manifest's `name` and `short_name`
-  - the API's title in `openapi.json`, and `APP_TITLE` in `backend/app/llm/openrouter.py`, the app's name on OpenRouter
-  - the assistant's system prompt, which names the app
-  - the documents, the `AGENTS.md` files and the READMEs
-  - the names that hold no data: the packages `loot-explorer-app` and `loot-explorer-backend`, which become `minifull-app` and `minifull-backend`, and the image's tag and user
-- **What stays,** by the author's choice: the names that tokens, data or a deployment depend on.
-  - The tokens' prefix `loot_`, and with it the token's checks in the backend and the frontend and the secret scan.
-  - The cloud: the Render services `loot-explorer` and `loot-explorer-api` with their addresses, so `render.yaml` and the policy's `connect-src` too, and the bucket `loot`.
-  - The local database's role, database and Compose project, so that no database is created again; the client header `X-Requested-With: loot-explorer`, which the site and the API would have to change at once; the LangSmith project; and the repository's name.
-  - Changing one of them is a task of its own, with its migration or its deployment.
-- **Where to start:** `git grep -n -i loot`, and of its lines, those that name the app for a reader. The wordmark is *minifull*, in lower case, and the name in a sentence is *Minifull*. The tagline belongs to the logo, never to a sentence.
-- **Done when:** `git grep -i 'loot explorer'` prints nothing, and `git grep -i loot` finds only the names that stay; the backend's tests and Ruff pass, and so do `npm run lint`, `npx tsc -b`, `npm run build` and the specs. The assistant's prompt changes only in the name, and whether its paid checks run again is the author's call.
-
-### Heath 1: tokens, fonts and icons
-
-- **What:**
-  - The guide's tokens in `frontend/src/index.css`: the `:root` and `.dark` blocks, the new mappings in `@theme inline`, the utilities `bg-heather` and `bg-heather-soft`, and the base focus rule. shadcn's `--radius` with its steps, the sidebar and chart tokens, which nothing uses, the slate values of `:root.dark` and the body's own colours go.
-  - The `theme-*` classes point at the tokens, so that every screen takes Heath's dark greys at once: `theme-page` at `bg-background text-foreground`, `theme-surface` at `bg-card`, `theme-heading` at `text-foreground`, and `theme-muted-text` and `theme-subtle-text` at `text-muted-foreground`.
-  - Onest: `npm install @fontsource/onest`, its weights 400 and 500 imported in `src/main.tsx`, and `--font-heading` as the guide sets it.
-  - Lucide in place of Heroicons, by the guide's names, in the nine files that import `@heroicons/react`, which then leaves `package.json`.
-  - The `theme-color` of `index.html` and the colours of `public/manifest.webmanifest` take the dark background, `#17171A`.
-- **Where to start:** the guide's [token block](style-guide.md#tokens), which is the code, and its [icons](style-guide.md#icons).
-- **Done when**, beyond the common rules: the app looks as before but for the greys, the headings' font and the icons, still in the dark theme.
-
-### Heath 2: primitives and fields
-
-- **What:** the primitives of `frontend/src/components/ui/`, restyled in place, and the fields of `frontend/src/components/fields/` follow the guide's [components](style-guide.md#components): the button's sizes and roles, the heather one among them, the input, the textarea, the select, the checkbox, the slider, the badge as the chips, the card, the dialog, the alert as a failure in text, and the tooltip; `SegmentedControl`, `OptionSlider`, `TextField`, `TextListField`, `SelectField`, `CheckboxField` and `FieldShell`. A primitive's classes and variants change to the guide's, and its structure and behaviour stay as shadcn generated them. `npx shadcn add switch dropdown-menu sheet` brings the three primitives that the design needs, which import from the `radix-ui` package that the app already has, and this task restyles them too. `radio-group`, which nothing renders, is deleted, as `frontend/AGENTS.md` asks of an unused primitive.
-- **Where to start:** the Settings and capture renders, which show most of them.
-- **Done when**, beyond the common rules: every screen still works, and all four specs pass.
-
-### Heath 3: the shell
-
-- **What:**
-  - `AppHeader`: the logo's mark and the wordmark *minifull* on the left, followed on the desktop by the page's name after a slash, and the ⋮ menu on the right, a `dropdown-menu` with *Declutter* and *Settings* and the current page's item marked. The IDs `decluttering-link` and `settings-link` move to the menu's items. On the phone, an inner page shows a back button and its title instead.
-  - The logo's mark as a component, in CSS as the canvas draws it, and `public/favicon.svg`, Vite's bolt, replaced by an SVG of the mark, which the manifest uses too.
-  - `PageBlock` and `ContentSection`: the page's gutters and columns, and a section's heading in Small, without its small caps.
-  - `AppDialog`, `LoadError` and `BackLinkButton` as the guide's dialog, failure and icon button.
-- **Where to start:** the menu renders and [logo.png](style-guide/logo.png); the canvas's board R1 holds the mark's CSS.
-
-### Heath 4: draw what the canvas lacks
-
-- **What:** the canvas draws the main screens, and these screens and states of the app are not drawn yet, in either theme:
+- **Blocks:** nothing. A screen or a state that no board draws is built from the guide's components alone, and its board then draws what the app shows.
+- **What:** these screens and states of the app are not drawn yet, in either theme:
   - the start screen, with the sign-up password and the new catalog's token shown once
   - the item's editor and the photo's editor
-  - the capture while it analyses, after a failure and when it found nothing
+  - the capture before its photo, while it analyses, after a failure and when it found nothing
   - the decluttering page before the first analysis, while a run is pending and after a failure, the list of sessions, a group while its session starts, and a closed session
   - the chat before the first question, the steps while an answer is prepared, a clarifying question, the sources, the offer to share the location with its notice, and the offer *Find excess among these N items*
-  - an active trial with its actions, *Needed it*, *Extend* and *Finish*
+  - an active trial with its actions, *Needed it* and *Finish*, and the end of a trial on the desktop and with its *Extend…*
+  - Settings while it loads, after a failure, with no notes and with no AI requests
   - the confirmations of a deletion
 - **Where to start:** the canvas, with the guide's components only; then the renders of the new boards into `docs/style-guide/` and the guide's [Screens](style-guide.md#screens).
-- **Done when:** each screen's task has its boards before it starts.
+- **Done when:** the canvas has a board for each of these screens and states.
 
-### Heath 5: home
+## Wannabuy
 
-- **What:** `/` as the home renders:
-  - the chat, `AssistantChat` and `AssistantMessage`: the person's bubble, the answer as text, the cited items as photos, the footer line with the credit, the tool calls and the price, and the thinking line with the steps above it
-  - the composer at the foot, with the camera: the floating **+** of `CaptureButton` moves into it and keeps `home-add-item-button`; on the desktop, the camera is the pill *Add from a photo*
-  - the trials above the chat, `TrialCards` and `TrialCard`, as rows: an active trial with its actions as task 4 draws them, and a trial whose last day has come as *N days without it, done*, with *How did it go*, which opens its end (task 6). That row is the mark that [Notifications when a trial ends](#notifications-when-a-trial-ends) says costs nothing.
-- **Where to start:** the home renders; `frontend/src/features/assistant/`, `TrialCards.tsx` and `TrialCard.tsx` in `frontend/src/features/decluttering/`, and `frontend/src/features/capture/CaptureButton.tsx`; `tests/assistant-chat.spec.ts`.
-- **Not here:** the figure of what was let go, the weather line and the dropped photos, which are features.
+Before buying something, the person photographs it, and the app shows what they already own like it and talks the purchase over with them. The author asked for it on 2026-10-12, as the feature that follows the restyle. Its aim is to talk the person out of the purchase, but a good reason wins, because the decision is theirs. It is the other side of decluttering: a thing never bought never needs letting go.
 
-### Heath 6: the end of a trial
-
-- **What:** a trial whose last day has come opens a screen of its own, as the trial's renders show: the item, the days without it, and the decision, *Let it go* for `part` and *Bring it back* for `keep`, through `POST /api/decluttering/trials/{trial_id}/end`, and *Extend* as today. The line under the title says only what the app knows; the render's *You didn't miss it* needs the [check-ins](#check-ins-during-a-trial).
-- **Where to start:** the *Finish* mode of `frontend/src/features/decluttering/TrialCard.tsx`, which does the same inline today; a route of its own or a sheet over the home page.
-
-### Heath 7: the item
-
-- **What:** `ItemDialog` and `ItemDetail` as the item renders: a bottom sheet on the phone and a panel beside the chat on the desktop, with the paging, the photo, the name and its line of category, colours and the container it is stored in, the cost per use as the Figure, the item's other figures in a grid, the notes, and *Edit* and *Delete* at the foot. The frequency reads *Worn* for clothing and footwear and *Used* for the rest. `ItemEditDialog` and `PhotoEditDialog` as task 4 draws them.
-- **Where to start:** `frontend/src/features/inventory/`; `tests/item-dialog.spec.ts`.
-- **Not here:** the chart of the cost per use with *Spent so far* and *Uses so far*, and *Ask about it*, which are features. Until *Ask about it* exists, the foot holds no heather button.
-
-### Heath 8: the capture review
-
-- **What:** `CapturePreview` and `frontend/src/features/capture/preview/` as the capture renders: the photo with its markers; *Needs a look* for a thing that may be stored already, whose *Same one, skip it* and *Keep both* set its keep; a row per thing with its keep switch and its editor; and *Keep N things* as the heather action, with *Cancel*. On the desktop, the photo and the list side by side. The analysing, failed and empty states as task 4 draws them.
-- **Where to start:** `tests/capture-recognition.spec.ts`.
-- **Not here:** the price and the use on the rows, and a missed thing from a point on the photo, which are features.
-
-### Heath 9: decluttering
-
-- **What:** `/decluttering` and `/decluttering/sessions/:id` as the decluttering renders: on the desktop, the groups and the trials in a column on the left, the group in the middle and its session on the right; on the phone, a group's page with its session below it. A group shows its title, its why, its purposes as chips, and its items with their use and cost per use. The session shows its turns, a candidate as a card with what is lost and what is gained, the trial's length as a segmented control with *Live without it* as the heather action, which sends the message that *Try 14, 30 or 90 days* sends today, and the composer. The analysis's line, its run button and the list of sessions as task 4 draws them.
-- **The one change of behaviour,** which the author decided: opening a group starts its session, as the renders show, and the *Discuss* button goes.
-  - A start is a billed model call of up to two minutes, so only the person's opening of a group makes one: the page never starts a session as it loads, and the desktop selects no group of its own accord.
-  - A group with an open session opens that session instead of starting another. A session keeps a copy of its group, so the match is by the group's title and items. A group whose sessions are all closed starts a new one, and the closed ones stay in the list of sessions.
-  - The control that opens a group keeps `decluttering-group-discuss-button`, and its starting and failed states keep `decluttering-group-starting` and `decluttering-group-error`.
-  - The documents that name the *Discuss* button say what starts a session instead: the README's main scenario, [architecture.md](architecture.md) with its diagram, [demo.md](demo.md) and the code map of `frontend/AGENTS.md`.
-- **Where to start:** `DeclutteringAnalysis.tsx` and `DeclutteringGroupCard.tsx` in `frontend/src/features/decluttering/`, with `useStartSession()` and `useSessions()` of `sessionsApi.ts`; no spec covers it.
-- **Not here:** the matrix and the quick answers, which are features.
-
-### Heath 10: Settings
-
-- **What:** `/settings` as the Settings renders: the title; the account with the token, which keeps its show, hide and copy, *Sign out* and *Delete catalog*; the notes about the person as a list with *Add a note*, which keeps its save button, though the render leaves it out; the currency; and the AI use as a statistics grid. The deletion's confirmation as task 4 draws it.
-- **Where to start:** `frontend/src/features/settings/`; `tests/account-start.spec.ts`, and the usage test of `tests/capture-recognition.spec.ts`.
-
-### Heath 11: the start screen
-
-- **What:** the start screen of `frontend/src/features/account/` as task 4 draws it: creating a catalog, opening one with its token, the sign-up password when the server asks for it, and the new token, shown once.
-- **Where to start:** `tests/account-start.spec.ts`.
-
-### Heath 12: the light theme and the choice
-
-- **What:**
-  - `theme: 'auto' | 'light' | 'dark'` in `useUserStore`, version 12, whose migration sets `auto`.
-  - `public/theme.js`, loaded by a plain `<script src="/theme.js">` in the head of `index.html`: it reads the choice from `user-storage` in `localStorage` and sets the `dark` class and `color-scheme` on `<html>` before the first paint, following `prefers-color-scheme` for Auto. A test guards that the key and the field match between `store.ts` and the script. The app updates both when the choice or the system's scheme changes, and `index.html` loses its fixed `class="dark"`.
-  - The `theme-color` meta, one per scheme with `media="(prefers-color-scheme: …)"`; the manifest's colours take the light background.
-  - The Theme row of the ⋮ menu: Auto, Light and Dark.
-- **Where to start:** `frontend/src/store.ts` and `frontend/index.html`, then a pass over every screen in light against its renders.
-- **Done when**, beyond the common rules: a reload in either theme shows no flash of the other, and a production build under the site's policy runs the script, which `frontend/AGENTS.md` says the dev server cannot show.
-
-### Heath 13: the cleanup
-
-- **What:** the `theme-*` classes leave `index.css`, the guide's checks print nothing over the whole of `frontend/src/`, the UI rules of `frontend/AGENTS.md` point at the guide in place of the old visual language, and this section goes.
-- **Where to start:** the guide's [checks](style-guide.md#checks).
+- **The flow:**
+  1. **The start.** *Wannabuy* in the ⋮ menu, under *Declutter*, with Lucide's `ShoppingCart`. Its click opens the camera at once, as the composer's camera button does, and a cancelled camera leaves the person where they were. `/wannabuy` opened without a photo says in a sentence what it is for, with *Take a photo*.
+  2. **The recognition** of the things in the photo that one could buy: products on a shelf, in a shop window or on a screen. It runs on the recognition model with a prompt of its own and gives the capture's fields: box, name, notes, category, colours and price, the price read from a tag or the screen when one shows. While it runs, a line says what the page is for.
+  3. **The pick.** With two things or more, the photo with its markers and a row per thing: the person chooses one, and *Think it over* starts the discussion. One thing starts it at once; none says so, with *Use another photo*.
+  4. **The discussion,** a session of its own agent on that thing.
+     - Before the first turn the backend looks for what the person owns like it: the thing's embedding against the catalog, as the duplicate check does, but with more results and no duplicate threshold. Those items, with their use, age and cost per use, go into the agent's prompt, with the notes about the person.
+     - The agent opens with what the person already has, and asks what the new thing would do that those don't. It brings up the thing's likely cost per use, waiting a few days, one in one out, and borrowing, renting or buying used, from the knowledge base.
+     - When the person gives a good reason, it says so and stops arguing: a worn-out or lost one, a need that nothing they own covers, or a thing it replaces that they will let go.
+     - Its replies cite the items they name, as the chat's do, and the person answers in a composer.
+  5. **The end.** *I don't need it*, the screen's heather action, and *Still wanna buy*, a quiet one, close the session with the outcome `skip` or `buy`, and a line acknowledges it. The person can also just leave: the session stays open at its URL.
+  6. **From the chat.** When the person tells the assistant they are thinking of buying something, the answer can offer *Think it over*, as it offers decluttering, with the thing described from the conversation and no photo. The button starts the same session.
+- **The design:**
+  - **A third agent, in packages of its own:** `backend/app/wannabuy/` and `frontend/src/features/wannabuy/`. It is built as the decluttering session is ([ADR-0017](adr/0017-decluttering-with-write-tools.md)): `create_agent` with a structured turn, the limit middlewares and a deadline, its own model instance, and the session's turns stored with it and replayed. Unlike that session, its tools only read: the assistant's `search_catalog`, `list_catalog` and `search_knowledge_base`.
+  - **A table `wannabuy_sessions`:** the account, the thing as JSON with the crop's thumbnail when it came from a photo, the turns, the status and the outcome, with row-level security, as every table has.
+  - **Handles:** the model names items by their handles ([ADR-0019](adr/0019-item-handles.md)), and a grounding check drops the ones it was not shown.
+  - **Usage and tracing:** the turns are recorded under a usage kind `wannabuy`; the recognition stays `recognition`, and the search `embedding`. The turns are traced as the decluttering turns are, and [ADR-0015](adr/0015-langsmith-tracing.md) then names them.
+  - **An ADR** records the agent, the second recognition prompt and the session.
+- **Not here:** a list of past sessions, saving the thing as an item once bought, and figures of what the person did not buy, which can read the outcomes later.
+- **Where to start:** `backend/app/decluttering/` for the session, `backend/app/recognition/` for a prompt beside the capture's, `backend/app/search/duplicates.py` for the search, and `offers_decluttering` in `backend/app/assistant/` for the chat's offer. The real calls, a check of the new prompt and an assistant eval case for the offer are the author's runs.
 
 ## Features
 
@@ -306,12 +221,12 @@ What holds for every task:
 
 ### Cost per use over the years
 
-- **Why:** the item renders chart the cost per use from the purchase to five years on, with its drop since the first year, *−62% since year 1*, and add two figures to the price and the upkeep: *Spent so far* and *Uses so far* ([style-guide.md](style-guide.md#the-item)). All of it comes from the item's price, upkeep, purchase date and days between uses, so the API needs no change.
+- **Why:** the item renders chart the cost per use from the purchase to five years on, with its drop since the first year, *−62% since year 1*, and add two figures to the price and the upkeep, in a grid of three columns: *Spent so far* and *Uses so far* ([style-guide.md](style-guide.md#the-item)). All of it comes from the item's price, upkeep, purchase date and days between uses, so the API needs no change.
 - **Where to start:** `calculateCostPerUse` in `frontend/src/utils/itemCostUtils.ts`, for each year of ownership. An unknown purchase date (`-1`) has no curve, and an item never used (`daysBetweenUses === 0`) has no cost per use. *Uses so far* is an estimate from the frequency, shown with `~`, until [Records of individual uses](#records-of-individual-uses) gives a count.
 
 ### Ask about an item
 
-- **Why:** the item renders make *Ask about it* the item's main action, and on the desktop the composer reads *Ask about the yellow rain jacket…* while the item is open: a question about one item, without naming it ([style-guide.md](style-guide.md#the-item)).
+- **Why:** the item renders make *Ask about it* the item's main action, the heather button at the foot before *Edit* and *Delete*, and on the desktop the composer reads *Ask about the yellow rain jacket…* while the item is open: a question about one item, without naming it ([style-guide.md](style-guide.md#the-item)). Until then the foot holds no heather button.
 - **Where to start:** the simplest form puts the question to the chat with the item's name in it. A scoped form sends the item's handle with the request, so that the tools start from it ([ADR-0019](adr/0019-item-handles.md)).
 
 ### The weather line of an answer
@@ -326,7 +241,8 @@ What holds for every task:
 
 ### Price and use on the capture rows
 
-- **Why:** the capture renders put each thing's price and use on its row, as two sliders, so that the review needs no editor for them, and a row points at its marker on the photo while hovered, as a marker already scrolls to its row ([style-guide.md](style-guide.md#capture)).
+- **Why:** the capture renders put each thing's price and use on its row, as two sliders, so that the review needs no editor for them, and a row points at its marker on the photo while hovered, as a marker already scrolls to its row ([style-guide.md](style-guide.md#capture)). Until then a row prints the two under its name.
+- **The desktop's table:** the desktop render lays the rows out as a table with the columns *Item*, *Price*, *Use* and *Keep*. The app's desktop shows the rows as the phone does, because at Tailwind's `lg` the list's half of the screen, about 450 px, leaves the name too little room beside three columns. The table comes with the sliders, which need a width of their own, so this feature decides where it starts, such as at `xl`.
 - **Where to start:** `OptionSlider` in `frontend/src/components/fields/`, with steps of price for the one and `DAYS_BETWEEN_USES_OPTIONS` of `frontend/src/item/daysBetweenUses.ts` for the other.
 
 ### A missed thing from a point on the photo
@@ -343,6 +259,16 @@ What holds for every task:
 
 - **Why:** the decluttering renders offer the likely answers to the session's question as buttons, *Yes, often*, *Rarely* and *Never* ([style-guide.md](style-guide.md#decluttering)). `DeclutteringTurn.question` is one string.
 - **Where to start:** a list of answers beside the question in the turn's schema, from the session agent. A button sends its text as the person's message, so nothing else changes.
+
+### A group's spare things and outcome
+
+- **Why:** the decluttering renders say on each group's row how many of its things may be spare, *1 may be spare* or *all in use*, and for a group whose session is done, how it ended, *Done · kept all 4* ([style-guide.md](style-guide.md#decluttering)). The discovery gives a group its why, not a count, and a session closes with no outcome, so the rows say how many things a group has and whether its session is open or closed.
+- **Where to start:** the count in the discovery's output, in `backend/app/decluttering/`, and a closed session's outcome from how its trials ended, with each session of `GET /api/decluttering/sessions`.
+
+### The price of an analysis
+
+- **Why:** the decluttering renders end the analysis's line with its price, *Analysis of Oct 11 · 2.1 ¢* ([style-guide.md](style-guide.md#decluttering)). `POST /api/decluttering/analysis` answers with the run's usage, but the stored analysis keeps none, so `GET` has no price to give, and the page shows none, not even right after a run.
+- **Where to start:** the usage on the stored analysis, in `backend/app/decluttering/analyses.py`, and in the answer of `GET /api/decluttering/analysis`.
 
 ### Check-ins during a trial
 

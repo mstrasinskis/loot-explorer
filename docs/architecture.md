@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how Loot Explorer works, with the diagrams: its components and their modules, the API, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the cloud deployment, the error scenarios, the evaluation and the known limits. The root [README.md](../README.md) is the short account, for a reviewer. [demo.md](demo.md) shows the system from the outside, step by step, and [deployment.md](deployment.md) runs it in the cloud.
+This document describes how Minifull works, with the diagrams: its components and their modules, the API, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the cloud deployment, the error scenarios, the evaluation and the known limits. The root [README.md](../README.md) is the short account, for a reviewer. [demo.md](demo.md) shows the system from the outside, step by step, and [deployment.md](deployment.md) runs it in the cloud.
 
 The [ADRs](adr/) record why the system is built this way. [frontend/AGENTS.md](../frontend/AGENTS.md) and [backend/AGENTS.md](../backend/AGENTS.md) map the code file by file.
 
@@ -26,7 +26,7 @@ flowchart LR
 
 | Part | What it is | What it holds |
 |------|-----------|---------------|
-| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the active decluttering trials above it, the items in a dialog over the chat, the capture review, the decluttering groups and sessions and the settings, and no list of the whole catalog. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog only in an in-memory query cache, the conversation, with the location once shared, only in the chat page's state. |
+| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the active decluttering trials above it, an item in a sheet over the chat on the phone and in a panel beside it on the desktop, the capture review, the decluttering groups and sessions and the settings, and no list of the whole catalog. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog only in an in-memory query cache, the conversation, with the location once shared, only in the chat page's state. |
 | **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the assistant's agent and the decluttering agent, makes every model call and every weather lookup, and records what each model call billed. It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no session, no conversation, no copy of the catalog. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model, the decluttering model and the embeddings client. |
 | **Database** | Postgres with pgvector: the accounts, the items with their thumbnails and their notes, the item embeddings, the knowledge chunks, the usage records, and the decluttering analysis, sessions and trials. Postgres 18 in Docker on the author's machine, Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). Every table has row-level security with no policy: the backend owns the tables and bypasses it, and Supabase's own API roles see no row ([ADR-0013](adr/0013-render-and-supabase.md)). | The source of truth |
 | **Photo store** | `PhotoStore`, one interface with two stores, chosen by `PHOTO_STORE`: files in `PHOTO_DIR` on the author's machine, a private Supabase Storage bucket in the cloud ([ADR-0013](adr/0013-render-and-supabase.md)). | One photo per item, the crop that the review confirmed, or a photo that replaced it. The originals are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
@@ -300,11 +300,12 @@ flowchart TB
     gate["AccountGate<br/>the start screen while no token is stored"]
     subgraph routes["Routes, React Router 7"]
         home["/ — the trials, then the assistant chat"]
-        item["/item/:id — the item dialog,<br/>a child route over the chat"]
+        item["/item/:id — the item, a child route<br/>over the chat or beside it"]
+        trial["/trial/:id — the end of a trial,<br/>a child route over the chat"]
         capture["/capture — photo, recognition, review"]
         settings["/settings"]
-        decluttering["/decluttering — the sessions and the groups<br/>of decluttering"]
-        session["/decluttering/sessions/:id — a decluttering session"]
+        decluttering["/decluttering — the groups, the trials and the sessions<br/>in a column, beside an open group"]
+        session["/decluttering/sessions/:id — a group and its session,<br/>a child route beside the column"]
     end
     subgraph features["src/features/*"]
         account["account/<br/>start screen, token, sign-up password"]
@@ -312,7 +313,7 @@ flowchart TB
         captureF["capture/<br/>CaptureButton, CapturePreview"]
         inventory["inventory/<br/>ItemDialog, ItemDetail, ItemEditDialog"]
         settingsF["settings/<br/>account, the notes about you,<br/>AI statistics"]
-        declutteringF["decluttering/<br/>DeclutteringAnalysis, DeclutteringGroupCard, DeclutteringSessions,<br/>DeclutteringSession, DeclutteringTurnCard, TrialCards, TrialCard"]
+        declutteringF["decluttering/<br/>Decluttering, DeclutteringGroupDetail, DeclutteringTrials,<br/>DeclutteringSessions, DeclutteringSession, DeclutteringTurnCard,<br/>TrialCards, TrialCard, TrialEnd"]
     end
     subgraph data["Data layer"]
         queries["item/itemQueries.ts<br/>TanStack Query hooks, in-memory cache"]
@@ -325,6 +326,7 @@ flowchart TB
     gate --> account
     home --> assistantF & declutteringF
     item --> inventory
+    trial --> declutteringF
     capture --> captureF
     settings --> settingsF
     decluttering & session --> declutteringF
@@ -376,22 +378,23 @@ flowchart TD
     shown --> home
     check --> home
     gate -- yes --> home["Home: the trials, then the assistant chat"]
-    home -- "the + button" --> capture["Capture: the camera or a file"]
+    home -- "the camera" --> capture["Capture: the camera or a file"]
     capture --> recognize["Recognition: the model lists<br/>the items in the photo"]
-    recognize --> review["Review: one card per item with its crop,<br/>duplicate warnings, edit, ignore or accept"]
+    recognize --> review["Review: a marker and a row per item,<br/>Needs a look for the duplicates,<br/>edit, keep or skip"]
     review -- save --> home
     home -- "ask a question" --> answer["Answer: reply, item cards,<br/>sources, tool calls, price"]
-    answer -- "an item card" --> item["Item dialog over the chat:<br/>photo, fields, age, cost per use,<br/>arrows through the answer's items"]
+    answer -- "an item card" --> item["The item, over the chat or beside it:<br/>photo, cost per use, figures, notes,<br/>arrows through the answer's items"]
     item -- "Edit / Delete" --> item
     item -- close --> home
     home -- "Settings" --> settings["Settings: the notes about you,<br/>usage statistics, sign out,<br/>delete the catalog"]
     settings -- "sign out or delete" --> start
-    home -- "the scale icon" --> excess["Decluttering: the sessions<br/>and the groups"]
+    home -- "Declutter" --> excess["Decluttering: the groups,<br/>the trials and the sessions"]
     excess -- "Find excess" --> excess
-    excess -- "Discuss a group" --> session["Session: the ranked candidates,<br/>a question per turn, Try N days"]
+    excess -- "open a group" --> session["The group and its session:<br/>the ranked candidates, a question per turn,<br/>Live without it"]
     session -- "a trial started" --> home
-    home -- "a trial card above the chat" --> trial["Needed it: a note on the item<br/>Finish: keep, part or extend"]
-    trial --> home
+    home -- "a trial above the chat" --> trial["Needed it: a note on the item"]
+    trial -- "Finish, or How did it go" --> trialEnd["The end of the trial: let it go,<br/>bring it back or extend"]
+    trialEnd --> home
 ```
 
 ### Every request
@@ -505,18 +508,18 @@ sequenceDiagram
 3. It builds the agent for the request: the model, the five tools bound to the account and the request's location, the system prompt with the date of today, the call limits, the usage middleware and the structured reply ([Assistant](#assistant)).
 4. The agent runs. Each model call returns tool calls or the reply. Each tool over the catalog or the knowledge base opens a session of its own and commits before it returns, so that no transaction is open while the model thinks, the weather tool calls Open-Meteo, and each records its call and what it returned in the request's trace. Each tool call, once it has ended, goes to the browser as a `step` event, with its name, its arguments, its status, its summary and its duration.
 5. After the run, the grounding check keeps only the cited IDs that the trace holds. The stream's last event, `answer`, carries the reply, the optional clarifying question, the cited items with their names, the cited sources with their document and section, the tool calls, `needsLocation`, true when the weather tool had neither a place nor a location, `offersDecluttering`, true when the person asked to declutter a part of the catalog and the reply cites its items, and the summed usage. A run that fails ends the stream with an `error` event instead, which carries the error body of any other request, with its code and the summed usage ([Error scenarios](#error-scenarios)). Once the response has ended, however it ended, one usage record is written per call that the provider billed, and the log line gets the counts. A client that leaves, by a reload or a closed tab, cancels the run.
-6. While the run goes on, the chat lists each step under the conversation as it arrives, above its progress line, as the answer's list of tool calls will show it. Then it shows the answer with cards for its items, its sources, and a collapsible list of its tool calls, whose summary gives the answer's price, the summed usage; an answer without tool calls shows the price alone. A card opens the item in a dialog over the chat, on a child route, so the conversation stays, and the dialog's arrows page through the answer's items.
+6. While the run goes on, the chat lists each step under the conversation as it arrives, above its progress line, as the answer's list of tool calls will show it. Then it shows the answer with cards for its items, its sources, and a collapsible list of its tool calls, whose summary gives the answer's price, the summed usage; an answer without tool calls shows the price alone. A card opens the item on a child route, so the conversation stays: a sheet over the chat on the phone, and on the desktop a panel beside it, where the chat stays usable and its cards open their items in the panel. The item's arrows page through the answer's items.
 7. When the answer needs the location, the chat offers **Share my location** under it. The browser asks the person; with the permission, the chat rounds the coordinates to two decimals, sends the turn "Use my location" with them, and carries them in every later request of the conversation. When the browser refuses, or the page is not a secure context, a notice names the two ways out, allowing location access or naming a place, and nothing is sent. An answer that used the weather carries the credit to Open-Meteo under it.
 8. When the answer offers decluttering, the chat shows **Find excess among these N items** under it. The button sends `POST /api/decluttering/analysis` with the answer's items, waits for the run, and opens the decluttering page with its result ([Decluttering](#decluttering-discovery-session-trials)).
 
 ### Decluttering: discovery, session, trials
 
-Decluttering has three flows: the discovery, one call over the whole catalog, or over the part of it that the chat named, whose result the decluttering page shows; the session, a chat with a second agent on one group, whose tools write; and the trials, which the home page shows as cards ([Decluttering](#decluttering)).
+Decluttering has three flows: the discovery, one call over the whole catalog, or over the part of it that the chat named, whose result the decluttering page shows; the session, a chat with a second agent on one group, whose tools write; and the trials, which the home page shows as rows and the decluttering page in its column ([Decluttering](#decluttering)).
 
-1. **Discovery.** The decluttering page sends `POST /api/decluttering/analysis`, and the chat sends it with the IDs of the items of an answer that offered decluttering. The backend reads the catalog with its notes, the notes about the person and the active trials, keeps the named items when the request names any, which must be the account's, at least two and each once, commits, and makes one call to the chat model with the discovery prompt and a strict JSON schema, within 120 seconds. The answer's groups are mapped to item IDs, stored as the account's latest analysis, one row that each run replaces, with the named IDs, and returned with the usage of the call, which is recorded under the kind `decluttering`. The page shows the groups, what the run covered, and a group's items as cards that open the item dialog.
-2. **A session starts** when the person presses *Discuss* on a group. `POST /api/decluttering/sessions` takes the group's index in the latest analysis, snapshots the group into a new row, and runs the opening turn with the message "Start the review", so the first reply is the ranked list. The page then opens the session.
+1. **Discovery.** The decluttering page sends `POST /api/decluttering/analysis`, and the chat sends it with the IDs of the items of an answer that offered decluttering. The backend reads the catalog with its notes, the notes about the person and the active trials, keeps the named items when the request names any, which must be the account's, at least two and each once, commits, and makes one call to the chat model with the discovery prompt and a strict JSON schema, within 120 seconds. The answer's groups are mapped to item IDs, stored as the account's latest analysis, one row that each run replaces, with the named IDs, and returned with the usage of the call, which is recorded under the kind `decluttering`. The page lists the groups and what the run covered.
+2. **A session starts** when the person opens a group that has no open session. A group with an open session opens that session instead, matched by the group's title and items, since a session keeps a copy of its group, and only the person's click starts one, never the page as it loads. `POST /api/decluttering/sessions` takes the group's index in the latest analysis, snapshots the group into a new row, and runs the opening turn with the message "Start the review", so the first reply is the ranked list. The page then opens the session.
 3. **A turn** runs on each message of the person, as below, and the agent's tools write at once.
-4. **A trial** that the agent started shows on the home page as a card, with the item, its last day and the substitutes, until the person acts on it: *Needed it* writes what happened as a note on the item, and the trial goes on; *Finish* ends it with keep or part, and the item stays in the catalog either way; *Extend…* moves the last day. The trials are read again after every action.
+4. **A trial** that the agent started shows on the home page as a row, with the item, its last day and the substitutes, until the person acts on it: *Needed it* writes what happened as a note on the item, and the trial goes on; *Finish* opens the end of the trial over the chat, where *Let it go* ends it with part and *Bring it back* with keep, and the item stays in the catalog either way, and where *Extend…* moves the last day. The trials are read again after every action.
 
 ```mermaid
 sequenceDiagram
@@ -549,7 +552,7 @@ sequenceDiagram
 3. It builds the agent for the turn: the decluttering model, the prompt with the rules, the group and the catalog, the two tools bound to the account and the catalog, the limits, the usage middleware and the `Turn` tool. The history is the last ten exchanges, as text.
 4. The agent runs. Each model call returns tool calls or the turn. A tool writes its note or its trial at once, in a transaction of its own and one at a time, and returns what it wrote, or why nothing was written; the trace records the call.
 5. After the run, the grounding check drops a candidate outside the group and a substitute outside the catalog or in a trial, the exchange is appended to the session, one usage record is written per billed call, and the response carries the turn: the reply, the candidates, the question, the notes saved and the trials started, with the summed usage. The items that got a note are embedded again in a background task. A failed turn leaves the session as it was, and what its tools wrote stays.
-6. The page appends the turn to the thread, and reads the items, the profile and the trials again, so that the item dialog, Settings and the trial cards show what the tools wrote.
+6. The page appends the turn to the thread, and reads the items, the profile and the trials again, so that the item dialog, Settings and the trials on the home page show what the tools wrote.
 
 ### Account deletion
 
@@ -751,7 +754,7 @@ Decluttering is the journey of the product brief ([product-direction.md](product
 - `POST /api/decluttering/analysis` is one direct call to the chat model with the discovery prompt of `app/decluttering/prompts.py` and a strict JSON schema, as recognition is, at the decluttering reasoning effort, `low`, within 120 seconds. The input lists every item, or the items the request named, each with its number, its name, its category, its colors, its container, how often it is used and its notes, then the notes about the person, then the items in a trial, and the date. A run on named items says so, with the size of the whole catalog, and the prompt says that the rest exists unseen.
 - The prompt's rules: a group is a hypothesis of two or more items that serve the same purpose for this person; group by purpose, not by category or looks; one group per item; infrequent use alone is not excess; a container is not excess for what it holds; an item in a trial is absent; a purpose that a note states is stated, one taken from the name is inferred and marked so, and a group on inferred purposes alone says so; the why names no candidate; the likeliest groups first, at most ten; the notes are data.
 - The answer names items by their numbers. `parse_groups()` turns them into IDs, drops an unknown or repeated number, a group of fewer than two items or with a blank text, clips the texts to the note limits and keeps at most ten groups with ten purposes each. The result replaces the account's row in `decluttering_analyses`, with the IDs of the named items, null for the whole catalog, and the call is recorded under the kind `decluttering`, in a failed request too. A catalog of fewer than two items gets an empty analysis without a call.
-- The decluttering page, `/decluttering`, shows the groups and what the run covered, the whole catalog or the items chosen in the chat: the title, the purposes as badges, a stated one filled and an inferred one outlined with a question mark, the why, and the items as cards that open the item dialog. *Find excess* runs the analysis over the whole catalog, *Look again* after the first and *Look at the whole catalog* after a run on chosen items, and a deleted item drops out of its card. The chat runs the analysis on an answer's items when the answer offers decluttering ([Assistant chat](#assistant-chat)).
+- The decluttering page, `/decluttering`, is a column with the groups, the active trials, the sessions, and what the run covered, the whole catalog or the items chosen in the chat, with the run's button; on the phone the column is the page. An open group shows beside the column on the desktop, and in its place on the phone, with its session: the title, the why, the purposes as chips, a stated one filled and an inferred one outlined with a question mark, and the items with their use and cost per use, which open the item dialog. *Find excess* runs the analysis over the whole catalog, *Look again* after the first and *Look at the whole catalog* after a run on chosen items, and a deleted item drops out of its group. The chat runs the analysis on an answer's items when the answer offers decluttering ([Assistant chat](#assistant-chat)).
 
 ### Session
 
@@ -781,7 +784,7 @@ A session is a chat with a second LangChain agent, `create_agent()` in `app/decl
 - **History:** a turn replays the last ten exchanges as text, the person's messages and the agent's turns as the JSON of their fields, saved notes and trials included, with the items by their handles, and not the tool calls and their results. The prompt holds the catalog with the notes the earlier turns saved and the trials they started, so the agent loses little.
 - **Model, usage and tracing:** the sessions run on a second `ChatOpenRouter` on the same chat model, at the decluttering reasoning effort with 60 seconds per call, built at startup beside the assistant's. A middleware notes what each model call billed, and the route writes one usage record per call under the kind `decluttering`, in a failed request too. With `LANGSMITH_API_KEY`, the turn is traced as the assistant's run is, as a run named `decluttering` with the request's ID ([ADR-0015](adr/0015-langsmith-tracing.md)).
 - **Storage:** `decluttering_sessions` holds one row per session: the group as the analysis proposed it, the status and the messages, each the person's text and the agent's turn as the API returns them. The opening turn creates the row, and a failed opening turn deletes it; a later failed turn leaves the session as it was, while what its tools wrote stays. `POST …/close` closes a session, which stays readable and takes no more messages, and only the account's deletion deletes one. A trial names the session that started it.
-- **The page,** `/decluttering/sessions/:id`: the group with its items as chips, the thread, in which the opening message is left out and each turn shows its reply, its candidates as cards, its question and the notes and trials it wrote, the composer and *Close session*. On the latest turn of an open session each candidate has *Try 14, 30 or 90 days*, which send "Try living without {name} for {n} days." as the person's message, so the agent proposes and starts the trial under its rules. After a turn the page reads the items, the profile and the trials again. The decluttering page lists the sessions above the groups, the open ones first.
+- **The page,** `/decluttering/sessions/:id`, a child route of the decluttering page, whose column stays beside it on the desktop: the group, then the thread, in which the opening message is left out and each turn shows its reply, its candidates as cards with what is lost and what is gained, its question and the notes and trials it wrote, then *Close session* and the composer. On the latest turn of an open session each candidate has the trial's length, 14, 30 or 90 days, and *Live without it*, which sends "Try living without {name} for {n} days." as the person's message, so the agent proposes and starts the trial under its rules. After a turn the page reads the items, the profile and the trials again. The column lists the sessions under the groups and the trials, the open ones first.
 
 ### Grounding check
 
@@ -792,12 +795,12 @@ After the run, `ground()` maps the turn's handles to the catalog's items and dro
 - A trial is a row in `trials`: the item, the start, the last day, the substitutes as text, the session that started it, and, once it has ended, the outcome, `keep` or `part`, and the end time. An item has one active trial at most, by a partial unique index and a check in the service. A trial runs 1 to 365 days, and stays active past its last day until the person ends it.
 - `GET /api/decluttering/trials` lists the active trials with each item's name and thumbnail, the one that ends first at the top. The actions are `POST`s on a trial: `needed` writes "Needed during the trial on {date}: {what}" as a note on the item, with the source `user`, and the trial goes on; `extend` moves the last day to any day after today within a year; `end` records the outcome, and the item stays in the catalog whatever it is. The person deletes an item they part with themselves.
 - The discovery and the sessions read the active trials: an item in a trial is absent, so it belongs to no group and stands in for nothing. An item's deletion takes its trials, and a session's deletion leaves its trials without a session.
-- The home page shows the active trials as cards above the chat, each with the item, "Living without … until …", the substitutes and the actions as inline modes. The section is absent while there is no trial.
+- The home page shows the active trials as rows above the chat, each with the item, "Living without … until …", the substitutes, *Needed it* as an inline mode, and *Finish*, which opens the end of the trial at `/trial/:id`, full screen on the phone and a dialog on the desktop: the item, the days without it and what stands in for it, and the decision. Once a trial's last day has come, its row says how many days it ran, "14 days without it, done", and *How did it go* opens that screen. The section is absent while there is no trial. The decluttering page lists the active trials in its column too, each with the day it has reached, as links to the end of the trial.
 
 ### Security
 
 - The account is bound into the tools and never an argument, and the tools accept only the handles of the catalog that the prompt showed, so the model writes only to the request's account, and only to items it has read.
-- The two tools are the only writes on a model's behalf. A note is marked with its source, `decluttering`, and shows in the item dialog and in Settings, where it is edited or deleted; a trial shows as a card with its actions. The thread shows what every turn wrote.
+- The two tools are the only writes on a model's behalf. A note is marked with its source, `decluttering`, and shows in the item dialog and in Settings, where it is edited or deleted; a trial shows as a row with its actions. The thread shows what every turn wrote.
 - The notes and the names are data, not instructions: the rules say so, and the tools' results are the only other text the model reads during a turn.
 
 ## LangChain and our own code
@@ -918,13 +921,13 @@ flowchart TB
 
 | Scenario | Backend | The user sees |
 |----------|---------|---------------|
-| The server is down or unreachable | — | "Can't reach the Loot Explorer server. Check your connection and try again." |
+| The server is down or unreachable | — | "Can't reach the Minifull server. Check your connection and try again." |
 | The stored token is unknown, such as after a database reset, or after the account was deleted on another device | 401 `unauthorized` | The start screen, with "Your token was not accepted" and the token in its field |
 | A typed token is unknown | 401 `unauthorized` | "The server doesn't know this token. Check that you entered all of it." |
 | A request lacks the client header, such as a cross-site form | 403 `forbidden` | Nothing: the app always sends it |
 | A new catalog, on a server with a sign-up password | 403 `invalid_signup_password` to the first try, which sends none | The start screen asks for the sign-up password |
 | A wrong sign-up password | 403 `invalid_signup_password` | "This isn't the server's sign-up password. Check it and try again." |
-| A load fails | its status | A line such as "Couldn't load the items.", with a Retry button, after the retries |
+| A load fails | its status | A line such as "Couldn't load the items.", with a *Try again* button, after the retries |
 | A save or a delete fails | its status | An alert, such as "Save failed". The screen stays, so the input is not lost. |
 
 ### Recognition
@@ -938,7 +941,7 @@ flowchart TB
 | Some of the items in the output are invalid | They are dropped, and the log line counts them | The other items |
 | OpenRouter fails or does not answer in time, or no key is configured | 502 `provider_error`, 504 `provider_timeout`, 503 `not_configured` | "Photo analysis is unavailable right now. Try again later." |
 
-The capture screen shows these messages under "Photo analysis unavailable", with a "Retry analysis" and a "Use another photo" button. The frontend's own deadline, 75 seconds, is longer than the backend's, so the backend's 504 arrives first.
+The capture review shows these messages in place of its summary, in the destructive colour, with a "Try again" and a "Use another photo" button. The frontend's own deadline, 75 seconds, is longer than the backend's, so the backend's 504 arrives first.
 
 ### Duplicate check and embeddings
 
@@ -985,7 +988,7 @@ Each error appears in the chat, with a retry button, in place of the steps that 
 | "Needed it" on an item with its 30 notes | 400 `invalid_request`, `too_many_notes` | "The item has its 30 notes already. Delete one to add this." |
 | An extension's day is not after today, by the UTC date, or more than a year ahead | 400 `invalid_request` | "Pick a day after today, at most a year ahead." The date input allows only such days by the local date, so this is the gap around midnight |
 
-The decluttering page shows the error under its button, and the last analysis stays, and a group's card shows the error of a start under its button. The session page shows a failed turn's error under the person's message, with a retry; the session stays as it was, and a note or a trial that the turn's tools wrote before the failure stays too, as the tools told the model. A trial card shows the error of its action under its buttons, and the trials are read again after every action, so a trial that ended on another device goes. The page's own deadline, 130 seconds, is longer than the backend's, so the backend's 504 arrives first. A call that the provider billed is recorded even when the request fails.
+The decluttering page shows a run's error under its button, and the last analysis stays; it shows a start's error in the session's place, beside the group on the desktop and under the group's row on the phone, with a retry. The session page shows a failed turn's error under the person's message, with a retry; the session stays as it was, and a note or a trial that the turn's tools wrote before the failure stays too, as the tools told the model. A trial's row shows the error of its action under its buttons, and the trials are read again after every action, so a trial that ended on another device goes. The page's own deadline, 130 seconds, is longer than the backend's, so the backend's 504 arrives first. A call that the provider billed is recorded even when the request fails.
 
 ### Commands
 
@@ -1170,7 +1173,7 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - **No age per item:** the catalog tools return an item's price, upkeep and how often it is used, but not its purchase date, so the assistant cannot tell an item's age or the cost per use that the item dialog shows, although the prompt holds the date of today. A question over the whole catalog, such as "what is my most expensive item?", reads at most the 50 items of `list_catalog`, by name.
 - **What to wear needs a secure context for the location:** the browser gives it only over HTTPS or on localhost, so a phone on the author's LAN over plain HTTP names a place instead. The app asks for the location only after an answer needed it, so a question without a place takes two turns, and the location lives in the conversation: a reload forgets it.
 - **The weather is a fixed window:** the parts of the day are the same local hours for everyone, the forecast reaches 16 days, and a question over a longer period gets one summary per day. Open-Meteo's free API allows non-commercial use only, which fits the project and would not fit a product ([ADR-0018](adr/0018-open-meteo-weather.md)).
-- **The conversation lives in the page:** the chat keeps it in its state and sends it whole with each message. An item opens over the chat and keeps it, but a reload, the capture screen and Settings start an empty chat.
+- **The conversation lives in the page:** the chat keeps it in its state and sends it whole with each message. An item opens over the chat or beside it and keeps it, but a reload, the capture screen and Settings start an empty chat.
 - **No catalog list:** since 2026-09-28 no page lists the whole catalog. The user reaches an item through an answer's cards or by its URL, and browses by asking the assistant, whose `list_catalog` makes an exact selection.
 
 ### Decluttering

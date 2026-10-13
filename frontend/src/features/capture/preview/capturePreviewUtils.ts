@@ -16,16 +16,15 @@ const normalizeBaseName = (name: string): string => {
 
 const clampPercent = (value: number): number => Math.max(0, Math.min(100, value));
 
-export const getDetectionBoxStyle = (
+/** Where an item's marker sits on the photo: the centre of its box, in percent of the photo. */
+export const getDetectionCenterStyle = (
   box_2d: [number, number, number, number],
 ): React.CSSProperties => {
   const [ymin, xmin, ymax, xmax] = box_2d;
 
   return {
-    top: `${clampPercent(ymin / 10)}%`,
-    left: `${clampPercent(xmin / 10)}%`,
-    width: `${clampPercent((xmax - xmin) / 10)}%`,
-    height: `${clampPercent((ymax - ymin) / 10)}%`,
+    top: `${clampPercent((ymin + ymax) / 20)}%`,
+    left: `${clampPercent((xmin + xmax) / 20)}%`,
   };
 };
 

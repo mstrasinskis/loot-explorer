@@ -62,7 +62,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ rejectedToken }) => {
         <Alert data-test-id="account-rejected-notice">
           <AlertTitle>Your token was not accepted</AlertTitle>
           <AlertDescription>
-            The Loot Explorer server doesn't know the saved token. Check it below, or create a new
+            The Minifull server doesn't know the saved token. Check it below, or create a new
             catalog.
           </AlertDescription>
         </Alert>
@@ -73,15 +73,15 @@ const StartScreen: React.FC<StartScreenProps> = ({ rejectedToken }) => {
       ) : (
         <form
           data-test-id="account-create-form"
-          className="space-y-6"
+          className="flex flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault();
             void handleCreate();
           }}
         >
-          <p className="theme-muted-text text-center text-sm">
-            Your catalog lives on the Loot Explorer server. There is no email or password: a token
-            is the only key to it.
+          <p>
+            Your catalog lives on the Minifull server. There is no email or password: a token is the
+            only key to it.
           </p>
           {needsSignupPassword && (
             <TextField
@@ -98,21 +98,18 @@ const StartScreen: React.FC<StartScreenProps> = ({ rejectedToken }) => {
               testId="account-signup-password-input"
             />
           )}
-          <div className="space-y-3">
+          <div className="flex flex-col gap-3">
             <Button
               type="submit"
-              size="lg"
-              className="w-full"
+              variant="heather"
               disabled={isCreating}
               data-test-id="account-create-button"
             >
-              {isCreating ? 'Creating...' : 'Create a new catalog'}
+              {isCreating ? 'Creating…' : 'Create a new catalog'}
             </Button>
             <Button
               type="button"
-              size="lg"
               variant="outline"
-              className="w-full"
               onClick={() => setView('token')}
               disabled={isCreating}
               data-test-id="account-have-token-button"
@@ -123,7 +120,7 @@ const StartScreen: React.FC<StartScreenProps> = ({ rejectedToken }) => {
           {createError && (
             <p
               role="alert"
-              className="text-center text-sm font-semibold text-red-600 dark:text-red-300"
+              className="text-sm text-destructive"
               data-test-id="account-create-error"
             >
               {createError}

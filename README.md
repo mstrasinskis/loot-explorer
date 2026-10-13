@@ -1,17 +1,17 @@
-# Loot Explorer
+# Minifull
 
-Loot Explorer is a personal inventory. You photograph your belongings, AI recognizes them, and you review and save them. The app then tracks what each item costs you over time and how often you use it, an assistant answers questions about your things and gives care advice from a built-in knowledge base, and decluttering finds the things that cover the same purpose, ranks them with you in a chat and lets you try living without one.
+Minifull is a personal inventory. You photograph your belongings, AI recognizes them, and you review and save them. The app then tracks what each item costs you over time and how often you use it, an assistant answers questions about your things and gives care advice from a built-in knowledge base, and decluttering finds the things that cover the same purpose, ranks them with you in a chat and lets you try living without one.
 
 The engineering focus is the RAG pipeline behind the assistant, the decluttering agent with its two write tools, the cloud deployment, and an architecture that can grow with its users without a rewrite ([Engineering focus](#engineering-focus)).
 
 **The main scenario:**
 
 1. Open the app. The start screen creates a catalog and shows its token once, or takes the token of an existing one. The token is the whole account: there is no name, no email and no recovery.
-2. Press the **+** button, take a photo or pick a file. The recognition model lists the items in the photo, with a box for each.
-3. Review the items: their crops, the fields the model filled in, and a warning for each item you may already have. Edit, ignore or accept each one. The accepted items are saved with their crops.
+2. Press the camera in the composer, **Add from a photo** on the desktop, and take a photo or pick a file. The recognition model lists the items in the photo, with a box for each.
+3. Review the items: a marker on the photo and a row for each, with its crop, name, notes, price and use, and **Needs a look** for each item you may already have, where you say whether it is the same one. Edit an item, or switch it off to leave it out. **Keep N things** saves the kept items with their crops.
 4. Ask the assistant, which is the home page: "Where is my Kindle?", "Show all my blue things", "How do I wash a wool sweater?", "What do I never use?". While the assistant works, each of its tool calls appears as it ends, and each answer shows its item cards, its sources from the knowledge base, the tool calls it made and its price.
-5. A card opens the item over the chat: its photo, its fields, its age and its cost per use, with arrows through the answer's items. Edit or delete it there. Settings holds the notes about you, which decluttering reads, shows what the model calls cost, signs out, or deletes the catalog with everything it owns.
-6. Open decluttering from the scale icon in the header and press **Find excess**. The app proposes groups of things that cover the same purpose, each with its why. **Discuss** a group: an agent ranks its items as candidates for parting, with the substitutes, the losses and the gain of each, asks what it needs to know, saves what you tell it as notes, and starts a trial when you agree. The trial sits above the chat as a card until you say you needed the item, or finish: keep it, part with it, or extend.
+5. A card opens the item, over the chat on the phone and beside it on the desktop: its photo, its cost per use, its age and its other figures, and its notes, with arrows through the answer's items. Edit or delete it there. Settings holds the notes about you, which decluttering reads, shows what the model calls cost, signs out, or deletes the catalog with everything it owns.
+6. Open **Declutter** from the ⋮ menu in the header and press **Find excess**. The app proposes groups of things that cover the same purpose, each with its why. Open a group to start its session, or to reopen the open one: an agent ranks its things as candidates for parting, with the substitutes, the losses and the gain of each, asks what it needs to know, saves what you tell it as notes, and starts a trial when you agree, which **Live without it** on a candidate says with the trial's length. The trial sits above the chat as a row and in the decluttering page's column, where you can say you needed the item, and its end asks for the decision: let the item go, bring it back, or extend the trial.
 
 ## Demo
 
@@ -130,7 +130,7 @@ uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000 --relo
 **A catalog to try.** Optional: this loads the 66 synthetic items of `backend/seed/`, 8 of them with photos and the last 10 planted for decluttering, and the notes about their owner into a new account, embeds them for about $0.0002, and keeps the token in a shell variable, out of the terminal and the history:
 
 ```bash
-LOOT_TOKEN=$(uv run python -m app.seed)
+MINIFULL_TOKEN=$(uv run python -m app.seed)
 ```
 
 **The frontend.** In `frontend/`:
@@ -192,7 +192,7 @@ Where to look for what:
 | Recognition | [backend/app/recognition/](backend/app/recognition/): `prompt.py`, `output_schema.py`, `validation.py`, `service.py`. The eval in [backend/evals/recognition/](backend/evals/recognition/). |
 | Security | [backend/app/dependencies.py](backend/app/dependencies.py), [backend/app/accounts/](backend/app/accounts/), `ground()` in [backend/app/assistant/agent.py](backend/app/assistant/agent.py), the two write tools in [backend/app/decluttering/tools.py](backend/app/decluttering/tools.py), the policy in [render.yaml](render.yaml). [architecture.md](docs/architecture.md#security) explains it. |
 | Error handling and validation | [backend/app/errors.py](backend/app/errors.py), [backend/app/catalog/fields.py](backend/app/catalog/fields.py), [backend/app/recognition/validation.py](backend/app/recognition/validation.py). [architecture.md](docs/architecture.md#error-scenarios) walks through the scenarios. |
-| The UI | [frontend/src/features/](frontend/src/features/): `assistant/` for the chat with its sources and tool calls, `capture/` for the photo and the review, `inventory/` for the item dialog and its editing, `decluttering/` for the groups, the sessions and the trial cards, `settings/` |
+| The UI | [frontend/src/features/](frontend/src/features/): `assistant/` for the chat with its sources and tool calls, `capture/` for the photo and the review, `inventory/` for the item dialog and its editing, `decluttering/` for the groups, the sessions and the trials, `settings/` |
 | The API contract | [backend/openapi.json](backend/openapi.json), and the types generated from it in [frontend/src/api/schema.gen.ts](frontend/src/api/schema.gen.ts) |
 | The data model | [backend/app/models.py](backend/app/models.py) and [backend/migrations/](backend/migrations/) |
 | The models and their choice | [backend/app/llm/](backend/app/llm/), [ADR-0003](docs/adr/0003-single-recognition-model.md), [ADR-0011](docs/adr/0011-gemini-flash-lite-recognition.md), [ADR-0012](docs/adr/0012-own-catalog-search-and-embeddings.md), and D4 and D6 in [backlog.md](docs/backlog.md#provisional-decisions) |
@@ -206,7 +206,7 @@ The documents:
 - [docs/architecture.md](docs/architecture.md), how the system works, with the diagrams: the components and their modules, the API, the request flows, the search and RAG pipeline, the assistant and its tools, the cloud deployment, the error scenarios, the evaluation results and the known limits.
 - [docs/roadmap.md](docs/roadmap.md), the stages and every decision; [docs/adr/](docs/adr/), the accepted decisions, which override older notes.
 - [docs/backlog.md](docs/backlog.md), the open work: what gates going live, the provisional decisions and the deferred work.
-- [docs/style-guide.md](docs/style-guide.md), Heather and Mist, the style that the app moves to, with the renders of its screens in both themes.
+- [docs/style-guide.md](docs/style-guide.md), Heather and Mist, the app's style, with the renders of its screens in both themes.
 - [docs/deployment.md](docs/deployment.md), the runbook of the cloud deployment; [docs/README.md](docs/README.md), how the documents fit together.
 - [AGENTS.md](AGENTS.md), [backend/AGENTS.md](backend/AGENTS.md) and [frontend/AGENTS.md](frontend/AGENTS.md), the rules and the file-by-file code maps, written for coding agents and useful to a reader.
 

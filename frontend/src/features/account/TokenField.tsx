@@ -6,6 +6,7 @@ import { FieldShell } from '../../components/fields/FieldShell';
 import { getDescribedBy } from '../../components/fields/fieldShared';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
+import { cn } from '../../lib/utils';
 
 type TokenFieldProps = {
   label: React.ReactNode;
@@ -67,8 +68,9 @@ const TokenField: React.FC<TokenFieldProps> = ({
       errorMessage={errorMessage}
     >
       {({ id, descriptionId, errorId }) => (
-        <div className="space-y-2">
-          <div className="flex items-center gap-2">
+        <>
+          {/* The buttons sit over the field's end, so that its focus outline goes round them. */}
+          <div className="relative">
             <Input
               ref={inputRef}
               id={id}
@@ -84,47 +86,49 @@ const TokenField: React.FC<TokenFieldProps> = ({
               disabled={disabled}
               aria-invalid={invalid || undefined}
               aria-describedby={getDescribedBy(descriptionId, errorId)}
-              className="font-mono"
+              className={cn('font-mono', onChange ? 'pr-12' : 'pr-24')}
               data-test-id={`${testIdPrefix}-input`}
             />
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label="Show token"
-              aria-pressed={isVisible}
-              onClick={() => setIsVisible((visible) => !visible)}
-              data-test-id={`${testIdPrefix}-show-button`}
-            >
-              {isVisible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
-            </Button>
-            {!onChange && (
+            <div className="absolute inset-y-0 right-0.5 flex items-center">
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="icon"
-                aria-label="Copy token"
-                onClick={() => void copyToken()}
-                data-test-id={`${testIdPrefix}-copy-button`}
+                aria-label="Show token"
+                aria-pressed={isVisible}
+                onClick={() => setIsVisible((visible) => !visible)}
+                data-test-id={`${testIdPrefix}-show-button`}
               >
-                {copyStatus === 'copied' ? (
-                  <Check aria-hidden="true" />
-                ) : (
-                  <Copy aria-hidden="true" />
-                )}
+                {isVisible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
               </Button>
-            )}
+              {!onChange && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Copy token"
+                  onClick={() => void copyToken()}
+                  data-test-id={`${testIdPrefix}-copy-button`}
+                >
+                  {copyStatus === 'copied' ? (
+                    <Check aria-hidden="true" />
+                  ) : (
+                    <Copy aria-hidden="true" />
+                  )}
+                </Button>
+              )}
+            </div>
           </div>
           {!onChange && (
             <p
               role="status"
-              className="theme-muted-text text-xs"
+              className="text-sm text-muted-foreground"
               data-test-id={`${testIdPrefix}-copy-status`}
             >
               {COPY_STATUS_TEXT[copyStatus]}
             </p>
           )}
-        </div>
+        </>
       )}
     </FieldShell>
   );

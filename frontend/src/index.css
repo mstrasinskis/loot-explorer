@@ -4,6 +4,74 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Heather and Mist, docs/style-guide.md: every colour is a token with a light and a dark value. */
+:root {
+  --background: #fcfcfd;
+  --foreground: #212225;
+  --card: #f0f1f5;
+  --card-foreground: #212225;
+  --popover: #f0f1f5;
+  --popover-foreground: #212225;
+  --primary: #707178;
+  --primary-foreground: #fcfcfd;
+  --secondary: #f0f1f5;
+  --secondary-foreground: #212225;
+  --muted: #f0f1f5;
+  --muted-foreground: #686970;
+  --accent: #e9eaef;
+  --accent-foreground: #212225;
+  --destructive: #a74149;
+  --destructive-foreground: #fcfcfd;
+  --border: #e7e8ed;
+  --input: #dedfe7;
+  --ring: #212225;
+  --heather-from: #d6a0c4;
+  --heather-to: #ada0d8;
+  --heather-foreground: #212225;
+  --heather-soft-from: #f6e7f1;
+  --heather-soft-to: #eee9f8;
+  --heather-soft-foreground: #5e2f52;
+  --logo-mark: #967f96;
+  --logo-name: #5a505c;
+  --overlay: rgb(30 35 37 / 24%);
+  /* The markers on a photo, the same in both themes, since the photo under them stays the same. */
+  --marker: #fcfcfd;
+  --marker-foreground: #46474d;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #17171a;
+  --foreground: #e8e8ea;
+  --card: #232327;
+  --card-foreground: #e8e8ea;
+  --popover: #232327;
+  --popover-foreground: #e8e8ea;
+  --primary: #9a9ba1;
+  --primary-foreground: #17171a;
+  --secondary: #232327;
+  --secondary-foreground: #e8e8ea;
+  --muted: #232327;
+  --muted-foreground: #97989e;
+  --accent: #2b2c30;
+  --accent-foreground: #e8e8ea;
+  --destructive: #e59699;
+  --destructive-foreground: #17171a;
+  --border: #303034;
+  --input: #3b3b3f;
+  --ring: #e8e8ea;
+  --heather-from: #c491b3;
+  --heather-to: #9d91c5;
+  --heather-foreground: #17171a;
+  --heather-soft-from: #3d2e39;
+  --heather-soft-to: #35303f;
+  --heather-soft-foreground: #edc6e1;
+  --logo-mark: #ac93ad;
+  --logo-name: #e1dbe2;
+  --overlay: rgb(0 0 0 / 60%);
+  color-scheme: dark;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -20,101 +88,26 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
-  --font-heading: var(--font-serif);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --color-heather-foreground: var(--heather-foreground);
+  --color-heather-soft-foreground: var(--heather-soft-foreground);
+  --color-logo-mark: var(--logo-mark);
+  --color-logo-name: var(--logo-name);
+  --color-overlay: var(--overlay);
+  --color-marker: var(--marker);
+  --color-marker-foreground: var(--marker-foreground);
+  --font-heading: "Onest", ui-sans-serif, system-ui, sans-serif;
 }
 
-:root {
-  --radius: 0.875rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  color-scheme: light;
-  --chart-1: oklch(0.905 0.182 98.111);
-  --chart-2: oklch(0.795 0.184 86.047);
-  --chart-3: oklch(0.681 0.162 75.834);
-  --chart-4: oklch(0.554 0.135 66.442);
-  --chart-5: oklch(0.476 0.114 61.907);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+@utility bg-heather {
+  background-image: linear-gradient(120deg, var(--heather-from), var(--heather-to));
 }
 
-:root.dark {
-  --background: rgb(2 6 23);
-  --foreground: rgb(226 232 240);
-  --card: rgb(15 23 42);
-  --card-foreground: rgb(241 245 249);
-  --popover: rgb(15 23 42);
-  --popover-foreground: rgb(241 245 249);
-  --primary: rgb(96 165 250);
-  --primary-foreground: rgb(15 23 42);
-  --secondary: rgb(30 41 59);
-  --secondary-foreground: rgb(226 232 240);
-  --muted: rgb(30 41 59);
-  --muted-foreground: rgb(148 163 184);
-  --accent: rgb(30 41 59);
-  --accent-foreground: rgb(241 245 249);
-  --destructive: rgb(248 113 113);
-  --border: rgb(51 65 85);
-  --input: rgb(51 65 85);
-  --ring: rgb(96 165 250);
-  color-scheme: dark;
-}
-
-body {
-  min-height: 100vh;
-  background-color: rgb(248 250 252);
-  color: rgb(15 23 42);
-}
-
-:root.dark body {
-  background-color: rgb(2 6 23);
-  color: rgb(226 232 240);
+@utility bg-heather-soft {
+  background-image: linear-gradient(120deg, var(--heather-soft-from), var(--heather-soft-to));
 }
 
 .color-swatch {
@@ -125,78 +118,14 @@ body {
   border-color: var(--swatch-border-color-dark);
 }
 
-@layer components {
-  .theme-page {
-    @apply bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-slate-100;
-  }
-
-  .theme-surface {
-    @apply border border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900;
-  }
-
-  .theme-muted-text {
-    @apply text-slate-500 dark:text-slate-400;
-  }
-
-  .theme-subtle-text {
-    @apply text-slate-400 dark:text-slate-500;
-  }
-
-  .theme-heading {
-    @apply text-slate-900 dark:text-slate-100;
-  }
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.905 0.182 98.111);
-  --chart-2: oklch(0.795 0.184 86.047);
-  --chart-3: oklch(0.681 0.162 75.834);
-  --chart-4: oklch(0.554 0.135 66.442);
-  --chart-5: oklch(0.476 0.114 61.907);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
-}
-
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
   }
   body {
     @apply bg-background text-foreground;
-  }
-  html {
-    @apply font-sans;
-  }
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    font-family: var(--font-heading);
   }
 }

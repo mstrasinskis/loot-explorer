@@ -1,6 +1,7 @@
 export const routes = {
   home: '/',
   item: (id: string) => `/item/${id}`,
+  trial: (id: string) => `/trial/${id}`,
   capture: '/capture',
   settings: '/settings',
   decluttering: '/decluttering',

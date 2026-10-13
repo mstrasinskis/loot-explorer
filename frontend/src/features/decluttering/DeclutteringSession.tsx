@@ -1,12 +1,11 @@
 import type React from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import Composer from '../../components/app/Composer';
 import LoadError from '../../components/app/LoadError';
 import { Button } from '../../components/ui/button';
-import { Textarea } from '../../components/ui/textarea';
-import { useAllItems } from '../../item/itemQueries';
-import type { Item } from '../../item/itemTypes';
-import ItemAvatar from '../inventory/ItemAvatar';
+import DeclutteringGroupDetail from './DeclutteringGroupDetail';
 import DeclutteringTurnCard from './DeclutteringTurnCard';
+import { useCatalog } from './groups';
 import { MAX_MESSAGE_LENGTH, useCloseSession, useSendMessage, useSession } from './sessionsApi';
 
 type DeclutteringSessionProps = {
@@ -14,7 +13,7 @@ type DeclutteringSessionProps = {
 };
 
 /**
- * A decluttering session: the group at the top, the thread of the person's messages and the agent's
+ * A decluttering session beside its group: the thread of the person's messages and the agent's
  * turns, and the composer, until the session is closed. The opening message is the app's, so the
  * thread starts with the agent's first turn.
  */
@@ -24,38 +23,43 @@ const DeclutteringSession: React.FC<DeclutteringSessionProps> = ({ sessionId }) 
   const close = useCloseSession();
   const [draft, setDraft] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
-  const { data: items } = useAllItems();
-  const itemsById = useMemo(
-    () => new Map<string, Item>((items ?? []).map((item) => [item.id, item])),
-    [items],
-  );
+  const { itemsById, loaded } = useCatalog();
   const messageCount = session.data?.messages.length ?? 0;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn arrives or a request starts
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn arrives, a request starts, or the catalog fills in the candidates' cards
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
-  }, [messageCount, send.isPending]);
+  }, [messageCount, send.isPending, loaded]);
 
   if (session.isPending) {
     return (
-      <p data-test-id="decluttering-session-loading" className="theme-subtle-text text-sm">
-        Loading…
-      </p>
+      <div
+        data-test-id="decluttering-session-loading"
+        role="status"
+        className="flex flex-1 flex-col gap-6 px-6 pt-2 pb-6 lg:px-8"
+      >
+        <span className="sr-only">Loading…</span>
+        <div className="h-8 w-2/3 animate-pulse rounded-full bg-muted" />
+        <div className="h-32 animate-pulse rounded-2xl bg-muted" />
+      </div>
     );
   }
   if (session.isError) {
     return (
-      <LoadError
-        error={session.error}
-        message="The session could not be loaded."
-        onRetry={() => session.refetch()}
-        testId="decluttering-session-error"
-      />
+      <div className="flex-1 px-6 pt-2 pb-6 lg:px-8">
+        <LoadError
+          error={session.error}
+          message="The session could not be loaded."
+          onRetry={() => session.refetch()}
+          testId="decluttering-session-error"
+        />
+      </div>
     );
   }
   const { group, status, messages } = session.data;
   const open = status === 'open';
-  const groupItems = group.itemIds.flatMap((id) => itemsById.get(id) ?? []);
+  // The candidate cards of the latest turn hold the heather action, Live without it.
+  const offersTrial = open && (messages.at(-1)?.turn.candidates.length ?? 0) > 0;
 
   const sendText = (text: string) => {
     if (text === '' || send.isPending || !open) return;
@@ -63,108 +67,58 @@ const DeclutteringSession: React.FC<DeclutteringSessionProps> = ({ sessionId }) 
     send.mutate(text);
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    sendText(draft.trim());
-  };
-
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      sendText(draft.trim());
-    }
-  };
-
   return (
-    <>
-      <div>
-        <h1 className="theme-heading text-2xl font-bold">{group.title}</h1>
-        <p className="theme-subtle-text mt-1 text-sm">{group.why}</p>
-        {groupItems.length > 0 && (
-          <ul data-test-id="decluttering-session-items" className="mt-3 flex flex-wrap gap-2">
-            {groupItems.map((item) => (
-              <li
-                key={item.id}
-                className="flex items-center gap-2 rounded-xl border border-border px-3 py-2"
-              >
-                <ItemAvatar item={item} photo={item.thumbnail} size="default" />
-                <span className="text-sm font-medium">{item.name}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <ol className="flex flex-col gap-3">
-        {messages.map((message, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: the messages only grow at the end
-          <li key={index} className="flex flex-col gap-3">
-            {index > 0 && (
+    <DeclutteringGroupDetail group={group}>
+      <div className="flex flex-1 flex-col gap-6 px-6 pt-2 pb-6">
+        <ol className="flex flex-col gap-6">
+          {messages.map((message, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the messages only grow at the end
+            <li key={index} className="flex flex-col gap-6">
+              {index > 0 && (
+                <div
+                  data-test-id="decluttering-session-message-user"
+                  className="ml-auto max-w-4/5 rounded-3xl bg-muted px-4 py-2 whitespace-pre-wrap"
+                >
+                  {message.text}
+                </div>
+              )}
+              <DeclutteringTurnCard
+                turn={message.turn}
+                itemsById={itemsById}
+                onSend={open && index === messages.length - 1 ? sendText : undefined}
+                disabled={send.isPending}
+              />
+            </li>
+          ))}
+          {(send.isPending || send.isError) && send.variables !== undefined && (
+            <li className="flex flex-col gap-6">
               <div
                 data-test-id="decluttering-session-message-user"
-                className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl bg-primary px-4 py-2 text-primary-foreground"
+                className="ml-auto max-w-4/5 rounded-3xl bg-muted px-4 py-2 whitespace-pre-wrap"
               >
-                {message.text}
+                {send.variables}
               </div>
-            )}
-            <DeclutteringTurnCard
-              turn={message.turn}
-              itemsById={itemsById}
-              onSend={open && index === messages.length - 1 ? sendText : undefined}
-              disabled={send.isPending}
-            />
-          </li>
-        ))}
-        {(send.isPending || send.isError) && send.variables !== undefined && (
-          <li className="flex flex-col gap-3">
-            <div
-              data-test-id="decluttering-session-message-user"
-              className="ml-auto max-w-[85%] whitespace-pre-wrap rounded-2xl bg-primary px-4 py-2 text-primary-foreground"
-            >
-              {send.variables}
-            </div>
-            {send.isPending ? (
-              <p
-                data-test-id="decluttering-session-progress"
-                role="status"
-                className="theme-subtle-text animate-pulse text-sm"
-              >
-                Thinking… this can take up to two minutes.
-              </p>
-            ) : (
-              <LoadError
-                error={send.error}
-                message={send.error.message}
-                onRetry={() => send.mutate(send.variables)}
-                testId="decluttering-session-send-error"
-              />
-            )}
-          </li>
-        )}
-        <div ref={endRef} />
-      </ol>
-      {open ? (
-        <>
-          <form onSubmit={handleSubmit} className="flex items-end gap-2">
-            <Textarea
-              data-test-id="decluttering-session-input"
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={handleKeyDown}
-              maxLength={MAX_MESSAGE_LENGTH}
-              disabled={send.isPending}
-              placeholder="Answer, or say what you decide"
-              aria-label="Your message"
-              rows={2}
-            />
-            <Button
-              type="submit"
-              data-test-id="decluttering-session-send"
-              disabled={send.isPending || draft.trim() === ''}
-            >
-              Send
-            </Button>
-          </form>
-          <div className="flex flex-wrap items-center gap-3">
+              {send.isPending ? (
+                <p
+                  data-test-id="decluttering-session-progress"
+                  role="status"
+                  className="animate-pulse text-muted-foreground"
+                >
+                  Thinking… this can take up to two minutes.
+                </p>
+              ) : (
+                <LoadError
+                  error={send.error}
+                  message={send.error.message}
+                  onRetry={() => send.mutate(send.variables)}
+                  testId="decluttering-session-send-error"
+                />
+              )}
+            </li>
+          )}
+        </ol>
+        {open ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button
               type="button"
               variant="outline"
@@ -185,13 +139,29 @@ const DeclutteringSession: React.FC<DeclutteringSessionProps> = ({ sessionId }) 
               </p>
             )}
           </div>
-        </>
-      ) : (
-        <p data-test-id="decluttering-session-closed" className="theme-subtle-text text-sm">
-          This session is closed.
-        </p>
+        ) : (
+          <p data-test-id="decluttering-session-closed" className="text-muted-foreground">
+            This session is closed.
+          </p>
+        )}
+      </div>
+      {open && (
+        <Composer
+          value={draft}
+          onChange={setDraft}
+          onSend={() => sendText(draft.trim())}
+          disabled={send.isPending}
+          label="Your message"
+          placeholder="Answer or ask about these things…"
+          maxLength={MAX_MESSAGE_LENGTH}
+          sendVariant={offersTrial ? 'default' : 'heather'}
+          inputTestId="decluttering-session-input"
+          sendTestId="decluttering-session-send"
+          className="sticky bottom-0 bg-background px-6 pb-4 lg:pb-6"
+        />
       )}
-    </>
+      <div ref={endRef} />
+    </DeclutteringGroupDetail>
   );
 };
 

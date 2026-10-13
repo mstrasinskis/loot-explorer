@@ -30,7 +30,7 @@ const ColorDotSelector: React.FC<ColorDotSelectorProps> = ({
   const isFull = value.length >= MAX_ITEM_COLORS;
   return (
     <fieldset data-test-id={`${testIdPrefix}-color-input`} className="space-y-2">
-      <legend className="text-sm font-medium text-slate-700 dark:text-slate-300">{label}</legend>
+      <legend className="text-sm font-medium">{label}</legend>
       <ToggleGroupPrimitive.Root
         type="multiple"
         value={value}
@@ -58,11 +58,11 @@ const ColorDotSelector: React.FC<ColorDotSelectorProps> = ({
                 className="relative"
                 data-test-id={`${testIdPrefix}-color-option-${toColorTestIdPart(color)}`}
               >
-                <ColorSwatch color={color} className="h-6 w-6" />
+                <ColorSwatch color={color} className="size-6" />
                 {isPicked && value.length > 1 && (
                   <span
                     aria-hidden="true"
-                    className="absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground"
+                    className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground"
                   >
                     {position + 1}
                   </span>
@@ -72,7 +72,7 @@ const ColorDotSelector: React.FC<ColorDotSelectorProps> = ({
           );
         })}
       </ToggleGroupPrimitive.Root>
-      <p className="text-xs text-slate-500 dark:text-slate-400">
+      <p className="text-sm text-muted-foreground">
         Up to {MAX_ITEM_COLORS}, the main color first.
       </p>
     </fieldset>

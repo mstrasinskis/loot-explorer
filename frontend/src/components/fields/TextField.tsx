@@ -21,6 +21,8 @@ export type TextFieldProps = FieldBaseProps & {
   ariaLabel?: string;
   required?: boolean;
   autoFocus?: boolean;
+  /** Classes for the input, such as its width. */
+  className?: string;
 };
 
 export const TextField: React.FC<TextFieldProps> = ({
@@ -38,6 +40,7 @@ export const TextField: React.FC<TextFieldProps> = ({
   ariaLabel,
   required,
   autoFocus,
+  className,
   disabled,
   testId,
   invalid,
@@ -53,6 +56,7 @@ export const TextField: React.FC<TextFieldProps> = ({
         disabled,
         required,
         autoFocus,
+        className,
         'aria-label': ariaLabel,
         'aria-invalid': invalid || undefined,
         'aria-describedby': getDescribedBy(descriptionId, errorId),

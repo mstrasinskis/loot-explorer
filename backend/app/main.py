@@ -226,7 +226,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await asyncio.to_thread(tracing.flush)
 
     app = FastAPI(
-        title="Loot Explorer API",
+        title="Minifull API",
         version="0.1.0",
         # Operation IDs are the route function names, such as "health".
         generate_unique_id_function=lambda route: route.name,
