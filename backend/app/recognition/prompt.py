@@ -2,6 +2,7 @@ import json
 from string import Template
 
 from app.catalog.fields import CATEGORY_LABELS, COLORS
+from app.functions.prompt import functions_rule
 from app.recognition.constants import CATEGORY_HINTS
 
 # A change to the prompt is its own commit, and it gets an evaluation run: see
@@ -25,6 +26,7 @@ For each item, provide exactly:
 - box_2d: The bounding box as [ymin, xmin, ymax, xmax]. Use exactly the 0 to 1000 normalized scale. Always ensure ymax > ymin and xmax > xmin. The last two values are absolute corner coordinates, not width and height.
 - name: A title for the object. Identify the brand or model only if it is clearly visible.
 - notes: An array of 3-6 notes for a user inventory, each one sentence of plain text. The first note says what the item is and what it is mostly made of, as a list entry would. The next notes each give one visible detail worth keeping: pattern, shape, parts, text, damage or a distinctive design feature. The last notes each name one purpose the item is likely used for, at least one, such as "Used for carrying groceries."
+$item_functions
 - category: Classify the item into exactly one category key from this list:
 $categories
 - colors: An array of 1-3 lowercase colors of the item, the most dominant first. You must choose them from this list: $colors. Add a second or third color only when it covers a large part of the item. Use "multicolor" alone for an item of many colors, such as a print.
@@ -56,6 +58,7 @@ For each item, provide exactly:
 - box_2d: The bounding box as [ymin, xmin, ymax, xmax]. Use exactly the 0 to 1000 normalized scale. Always ensure ymax > ymin and xmax > xmin. The last two values are absolute corner coordinates, not width and height.
 - name: A title for the product. Identify the brand or model only if it is clearly visible on the product, its tag, its package or the screen.
 - notes: An array of 3-6 notes about the product, each one sentence of plain text. The first note says what the product is and what it is mostly made of, as a list entry would. The next notes each give one visible detail worth knowing before buying it: its size or capacity, its parts, its features, its material, or what its tag, package or screen says about it. The last notes each name one purpose the product is likely bought for, at least one, such as "Used for boiling water."
+$product_functions
 - category: Classify the product into exactly one category key from this list:
 $categories
 - colors: An array of 1-3 lowercase colors of the product, the most dominant first. You must choose them from this list: $colors. Add a second or third color only when it covers a large part of the product. Use "multicolor" alone for a product of many colors, such as a print.
@@ -71,7 +74,12 @@ def _substitute(template: Template) -> str:
     )
     # Compact, like JSON.stringify(): ["red","orange",...]
     colors = json.dumps(COLORS, separators=(",", ":"))
-    return template.substitute(categories=categories, colors=colors)
+    return template.substitute(
+        categories=categories,
+        colors=colors,
+        item_functions=functions_rule("item"),
+        product_functions=functions_rule("product"),
+    )
 
 
 def build_recognition_prompt() -> str:

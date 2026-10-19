@@ -396,6 +396,7 @@ def test_eval_sends_each_photo_to_both_models_in_rounds_and_writes_the_results(
             "box_2d": ITEM_OUTPUT["box_2d"],
             "name": ITEM_OUTPUT["name"],
             "notes": ITEM_OUTPUT["notes"],
+            "functions": ITEM_OUTPUT["functions"],
             "category": ITEM_OUTPUT["category"],
             "colors": ITEM_OUTPUT["colors"],
             "purchasePrice": ITEM_OUTPUT["purchasePrice"],

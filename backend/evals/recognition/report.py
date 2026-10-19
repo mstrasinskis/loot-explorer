@@ -264,6 +264,8 @@ def _item_html(item: dict[str, Any]) -> str:
     lines = [f'<b>{_esc(item.get("name", ""))}</b> <span class="meta">{facts}</span>']
     notes = item.get("notes") or [item.get("description", "")]
     lines.append("<ul>" + "".join(f"<li>{_esc(note)}</li>" for note in notes if note) + "</ul>")
+    if functions := item.get("functions"):
+        lines.append(f'<div class="meta">Functions: {_esc("; ".join(map(str, functions)))}</div>')
     if tags := item.get("tags"):
         lines.append(f'<div class="meta">{_esc(", ".join(map(str, tags)))}</div>')
     measures = []

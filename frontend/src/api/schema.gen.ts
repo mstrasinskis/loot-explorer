@@ -1360,6 +1360,11 @@ export interface components {
              * @description The dominant color first, each once
              */
             colors: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "multicolor")[];
+            /**
+             * Functions
+             * @description What the item can do, each a short phrase in English such as `boils water`, the main ones first, or none when the photo does not tell. They fit the item API's functions as they are.
+             */
+            functions: string[];
             /** Name */
             name: string;
             /**
