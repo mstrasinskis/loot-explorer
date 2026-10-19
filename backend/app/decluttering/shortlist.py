@@ -103,11 +103,10 @@ async def read_candidates(
     return candidates
 
 
-def shortlist(candidates: Iterable[Candidate], size: int = MAX_SHORTLIST) -> list[Candidate]:
-    """The first `size` candidates by the rules. A candidate that a listed one could replace, or
-    that could replace a listed one, waits for a later run: of two items that could replace each
-    other, the list takes the one that ranks first."""
-    ranked = sorted(
+def ranked(candidates: Iterable[Candidate]) -> list[Candidate]:
+    """The candidates in the order of the rules: by coverage, rarity of use, replacers and
+    number."""
+    return sorted(
         candidates,
         key=lambda candidate: (
             -candidate.coverage,
@@ -116,11 +115,17 @@ def shortlist(candidates: Iterable[Candidate], size: int = MAX_SHORTLIST) -> lis
             candidate.item.number,
         ),
     )
+
+
+def shortlist(candidates: Iterable[Candidate], size: int = MAX_SHORTLIST) -> list[Candidate]:
+    """The first `size` candidates by the rules. A candidate that a listed one could replace, or
+    that could replace a listed one, waits for a later run: of two items that could replace each
+    other, the list takes the one that ranks first."""
     listed: list[Candidate] = []
     listed_ids: set[uuid.UUID] = set()
     # The listed items and their replacements
     related: set[uuid.UUID] = set()
-    for candidate in ranked:
+    for candidate in ranked(candidates):
         if len(listed) == size:
             break
         if candidate.item.id in related or candidate.replacement_ids & listed_ids:

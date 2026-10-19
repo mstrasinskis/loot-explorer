@@ -205,48 +205,38 @@ class KnowledgeChunk(Base):
     chunker_version: Mapped[str]
 
 
-class DeclutteringAnalysis(Base):
-    """An account's latest decluttering analysis: the groups that the discovery
-    proposed, as the API returns them, and what the run billed. One row per account, which each
-    run replaces."""
-
-    __tablename__ = "decluttering_analyses"
-
-    account_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
-    )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    model: Mapped[str]
-    # The groups as app/decluttering/schemas.py's DeclutteringGroup renders them to JSON
-    groups: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
-    # The IDs of the items the run looked at, as strings, when the request chose them; NULL for
-    # the whole catalog
-    item_ids: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
-    # What the run billed, as app/schemas.py's Usage renders it to JSON; NULL when the provider
-    # reported none, or when the catalog was too small for a call
-    usage: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
-
-
 class DeclutteringSession(Base):
-    """A decluttering session: the snapshot of the group it discusses, and its
-    turns, the person's text, the agent's turn and what the turn billed, as the API returns them.
-    One row per session. The notes and the trials that the agent writes go to their own tables."""
+    """A decluttering session: the item it is on, with the snapshot of its target, the
+    replacements the search found and the assessment, its turns, the person's text, the agent's
+    turn and what the turn billed, as the API returns them, and the outcome the person closed it
+    with. One row per session. The notes and the trials that the agent writes go to their own
+    tables. The foreign key to `items` includes the account, so a session never points into
+    another account, and an item's deletion takes its sessions."""
 
     __tablename__ = "decluttering_sessions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_id", "item_id"], ["items.account_id", "items.id"], ondelete="CASCADE"
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     account_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("accounts.id", ondelete="CASCADE"), index=True
     )
+    item_id: Mapped[uuid.UUID]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # When the last turn was stored, or the session closed
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # `open` or `closed`
     status: Mapped[str]
-    # The group as app/decluttering/schemas.py's DeclutteringGroup renders it to JSON
-    group: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # The target as app/decluttering/schemas.py's Target renders it to JSON
+    target: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # The turns as DeclutteringMessage renders them to JSON, in their order
     messages: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # What the person decided when closing the session: `keep` or `skip`, or NULL for a session
+    # closed without a decision, or still open
+    outcome: Mapped[str | None]
 
 
 class Trial(Base):

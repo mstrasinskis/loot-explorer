@@ -40,7 +40,6 @@ from app.catalog.fields import (
 )
 from app.catalog.handles import parse_handle
 from app.config import Settings
-from app.decluttering.schemas import MIN_ITEMS as DECLUTTERING_MIN_ITEMS
 from app.errors import ApiError
 from app.llm.chat import message_usage
 from app.llm.openrouter import upstream_error_message
@@ -112,7 +111,7 @@ class Answer:
     question: str | None
     item_ids: list[uuid.UUID]
     chunk_ids: list[uuid.UUID]
-    # True when the reply offers decluttering on `item_ids`, which then hold enough for a run
+    # True when the reply offers decluttering on `item_ids`, which then hold at least one
     offers_decluttering: bool
     # The thing that the reply offers to think over, when the user is thinking of buying it
     purchase: BeforeYouBuyThing | None
@@ -277,8 +276,8 @@ def _no_reply_error(messages: list[BaseMessage], model_calls: int) -> ApiError:
 def ground(reply: AssistantReply, trace: Trace) -> Answer:
     """Keep only the items whose handles a tool returned in this request, and the chunk IDs
     that the knowledge-base search returned. A handle whose letter does not fit its digits,
-    and an ID that does not parse, are dropped too. An offer of decluttering stands only when
-    the kept items are enough for a run of it, and the thing of a purchase only with a name."""
+    and an ID that does not parse, are dropped too. An offer of decluttering stands only with a
+    kept item, and the thing of a purchase only with a name."""
     item_ids, dropped_items = known_items(reply.item_ids, trace.numbers)
     chunk_ids, dropped_chunks = known_chunks(reply.chunk_ids, trace.chunks)
     return Answer(
@@ -286,7 +285,7 @@ def ground(reply: AssistantReply, trace: Trace) -> Answer:
         question=reply.question,
         item_ids=item_ids,
         chunk_ids=chunk_ids,
-        offers_decluttering=reply.offers_decluttering and len(item_ids) >= DECLUTTERING_MIN_ITEMS,
+        offers_decluttering=reply.offers_decluttering and bool(item_ids),
         purchase=None if reply.purchase is None else purchase_thing(reply.purchase),
         dropped_item_ids=dropped_items,
         dropped_chunk_ids=dropped_chunks,

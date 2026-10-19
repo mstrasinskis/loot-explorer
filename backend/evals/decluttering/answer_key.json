@@ -1,37 +1,28 @@
 {
-  "groups": [
+  "planted": [
     {
       "id": "weekend-bags",
-      "title": "Three bags for the same weekend trips",
-      "item_ids": [
-        "5eed0000-0000-4000-8000-000000000007",
-        "5eed0000-0000-4000-8000-000000000057",
-        "5eed0000-0000-4000-8000-000000000058"
-      ]
+      "title": "A duffel that the backpack replaces for the weekend trips",
+      "target": "5eed0000-0000-4000-8000-000000000057",
+      "replacements": ["5eed0000-0000-4000-8000-000000000058"]
     },
     {
       "id": "cool-weather-jackets",
-      "title": "Two jackets for the same cool spring and autumn days",
-      "item_ids": [
-        "5eed0000-0000-4000-8000-000000000008",
-        "5eed0000-0000-4000-8000-000000000059"
-      ]
+      "title": "A field jacket that the trench coat replaces on cool days",
+      "target": "5eed0000-0000-4000-8000-000000000059",
+      "replacements": ["5eed0000-0000-4000-8000-000000000008"]
     },
     {
       "id": "kettles",
-      "title": "An electric kettle and a stovetop kettle",
-      "item_ids": [
-        "5eed0000-0000-4000-8000-000000000043",
-        "5eed0000-0000-4000-8000-000000000060"
-      ]
+      "title": "A stovetop kettle that the electric kettle replaces",
+      "target": "5eed0000-0000-4000-8000-000000000060",
+      "replacements": ["5eed0000-0000-4000-8000-000000000043"]
     },
     {
       "id": "headphones",
-      "title": "Two pairs of headphones for the commute and calls",
-      "item_ids": [
-        "5eed0000-0000-4000-8000-000000000030",
-        "5eed0000-0000-4000-8000-000000000061"
-      ]
+      "title": "Over-ear headphones that the earbuds replace for the commute and calls",
+      "target": "5eed0000-0000-4000-8000-000000000030",
+      "replacements": ["5eed0000-0000-4000-8000-000000000061"]
     }
   ],
   "traps": [

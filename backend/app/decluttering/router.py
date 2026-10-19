@@ -1,35 +1,39 @@
-"""The routes of decluttering: the analysis, which runs the discovery over the account's
-catalog and keeps its latest result, the sessions, in which the agent reviews one group with the
-person, and the trials, living without an item for a while."""
+"""The routes of decluttering: the sessions, each on one item that other items could replace,
+found and assessed at the start, in which the agent talks the item over with the person, and
+the trials, living without an item for a while."""
 
+import asyncio
 import uuid
+from collections.abc import AsyncIterable, AsyncIterator
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Path, Request
+from fastapi.sse import EventSourceResponse
 from langchain_core.language_models import BaseChatModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
-from app.assistant.tools import Trace, record_billed, sum_usage
+from app.assistant.tools import Billed, Trace, record_billed, sum_usage
 from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.catalog.notes import NotesFull
 from app.catalog.schemas import thumbnail_data_url
 from app.db import SessionDep, SessionmakerDep
 from app.decluttering.agent import OPENING, DeclutteringModelDep
-from app.decluttering.analyses import analysis_response, read_analysis, save_analysis
-from app.decluttering.catalog import read_catalog
-from app.decluttering.discovery import discover
+from app.decluttering.assessment import assess
 from app.decluttering.schemas import (
-    MIN_ITEMS,
-    DeclutteringAnalysis,
-    DeclutteringAnalysisInput,
-    DeclutteringGroup,
+    DeclutteringErrorEvent,
     DeclutteringMessageInput,
+    DeclutteringNothingEvent,
     DeclutteringSession,
+    DeclutteringSessionClose,
+    DeclutteringSessionEvent,
     DeclutteringSessionList,
     DeclutteringSessionResult,
     DeclutteringSessionStart,
+    DeclutteringStartEvent,
+    DeclutteringStepEvent,
     DeclutteringTurn,
     DeclutteringTurnResult,
     Trial,
@@ -42,14 +46,15 @@ from app.decluttering.sessions import (
     append_turn,
     close_session,
     create_session,
+    find_open_session,
     find_session,
     list_sessions,
     run_session_turn,
     session_response,
     summary_response,
 )
+from app.decluttering.targets import pick_target, read_shortlist
 from app.decluttering.trials import (
-    active_trials,
     end_date_problem,
     end_trial,
     extend_trial,
@@ -65,11 +70,17 @@ from app.dependencies import (
     UsageRecorder,
     require_client_header,
 )
-from app.errors import ApiError, FieldError, error_responses, invalid_request
+from app.errors import (
+    ApiError,
+    ErrorCode,
+    ErrorDetail,
+    FieldError,
+    error_responses,
+    invalid_request,
+)
 from app.llm.embeddings import EmbeddingsDep, OpenRouterEmbeddings
-from app.llm.openrouter import api_key
 from app.llm.tracing import Tracing, TracingDep
-from app.responses import AsciiJSONResponse
+from app.responses import AsciiJSONResponse, ascii_event
 from app.schemas import Usage, unix_ms
 from app.search.index import delete_stale_entry, embed_item
 
@@ -88,111 +99,45 @@ TURN_ERRORS = (
 )
 
 
-@router.post(
-    "/api/decluttering/analysis",
-    response_class=AsciiJSONResponse,
-    responses=error_responses(
-        "invalid_request",
-        "unauthorized",
-        "forbidden",
-        "sensitive_content",
-        "invalid_model_output",
-        "provider_error",
-        "provider_timeout",
-        "not_configured",
-    ),
-    dependencies=[Depends(require_client_header)],
-)
-async def run_analysis(
-    request: Request,
-    account: CurrentAccount,
-    session: SessionDep,
-    settings: SettingsDep,
-    http_client: HttpClientDep,
-    record_usage: UsageRecorder,
-    body: DeclutteringAnalysisInput | None = None,
-) -> DeclutteringAnalysis:
-    """Run the discovery over the account's catalog, or over the items the body names, store the
-    result as the account's analysis, in place of the last one, with what the run billed, and
-    return it.
+@dataclass
+class StartRun:
+    """A start's run, as its end needs it: what the assessment billed, with the code of a failed
+    call, the trace of the opening turn, the session the run opened, which has no turn until the
+    opening turn is stored, and the error code of a start that failed."""
 
-    One call to the chat model, with every item, its notes, the notes about the person and the
-    active trials, whose items the discovery treats as absent. With a body, the call holds the
-    named items alone, which must be the account's, at least two, each once, otherwise 400
-    `invalid_request`, and the analysis keeps their IDs. A catalog of fewer than two items gets
-    an empty analysis without a call. The call that the provider billed counts in
-    `GET /api/usage`, a failed one too. Without an OpenRouter key, the answer is 503
-    `not_configured` before any work.
-    """
-    api_key(settings)
-    log: dict[str, object] = request.state.log_fields
-    log["model"] = settings.chat_model
-    items, profile_notes = await read_catalog(session, account.id)
-    trials = await active_trials(session, account.id)
-    catalog_size: int | None = None
-    if body is not None:
-        known = {item.id for item in items}
-        unknown = [item_id for item_id in body.item_ids if item_id not in known]
-        if unknown:
-            message = f"{len(unknown)} of the items are not in the catalog"
-            problem = FieldError(field="body.itemIds", code="unknown_item", message=message)
-            raise invalid_request([problem])
-        chosen = set(body.item_ids)
-        catalog_size = len(items)
-        items = [item for item in items if item.id in chosen]
-    # Ends the read's transaction, so that none is open during the model call (ADR-0007).
-    await session.commit()
-    log["item_count"] = len(items)
-    log["chosen"] = body is not None
-    now = datetime.now(UTC)
-    groups: list[DeclutteringGroup] = []
-    usage: Usage | None = None
-    if len(items) >= MIN_ITEMS:
-        try:
-            discovery = await discover(
-                http_client,
-                settings,
-                items,
-                profile_notes,
-                trials,
-                now.date(),
-                log,
-                catalog_size=catalog_size,
-            )
-        except ApiError as error:
-            if error.usage is not None:
-                await record_usage("decluttering", error.usage, error.code)
-            raise
-        if discovery.usage is not None:
-            await record_usage("decluttering", discovery.usage, None)
-        groups, usage = discovery.groups, discovery.usage
-    item_ids = None if body is None else body.item_ids
-    await save_analysis(session, account.id, settings.chat_model, groups, now, item_ids, usage)
-    await session.commit()
-    return DeclutteringAnalysis(
-        created_at=unix_ms(now),
-        model=settings.chat_model,
-        item_ids=item_ids,
-        groups=groups,
-        usage=usage,
-    )
+    assessment: list[Billed] = field(default_factory=list)
+    trace: Trace = field(default_factory=Trace)
+    stored: models.DeclutteringSession | None = None
+    error_code: ErrorCode | None = None
+
+    @property
+    def billed(self) -> Trace:
+        """The assessment's call and the opening turn's, as one trace."""
+        return Trace(billed=[*self.assessment, *self.trace.billed])
+
+    def usage(self, model: str) -> Usage | None:
+        """What the start billed in all, under the chat model's name."""
+        return sum_usage(self.billed, model)
 
 
-@router.get(
-    "/api/decluttering/analysis",
-    response_class=AsciiJSONResponse,
-    responses=error_responses("unauthorized", "forbidden", "not_found"),
-    dependencies=[Depends(require_client_header)],
-)
-async def read_latest_analysis(
-    account: CurrentAccount, session: SessionDep
-) -> DeclutteringAnalysis:
-    """The account's latest analysis, with what its run billed. An account that has run none
-    gets 404 `not_found`."""
-    stored = await read_analysis(session, account.id)
-    if stored is None:
-        raise ApiError("not_found", "The account has no analysis yet.")
-    return analysis_response(stored)
+async def start_run(record_usage: UsageRecorder, session: SessionDep) -> AsyncIterator[StartRun]:
+    """The request's run, whose billed calls are recorded, and whose session without its
+    opening turn is deleted, once the response has ended, however it ended, as the assistant's
+    billed calls are: the route's generator cannot do it, because the client's leaving cancels
+    it, at any await."""
+    run = StartRun()
+    try:
+        yield run
+    finally:
+        if run.stored is not None and not run.stored.messages:
+            # The opening turn failed, or the client left during it: a session without its
+            # turn is nothing to show. A trial that the turn started stays, without its session.
+            await session.delete(run.stored)
+            await session.commit()
+        await record_billed(record_usage, run.billed, run.error_code)
+
+
+StartRunDep = Annotated[StartRun, Depends(start_run)]
 
 
 async def _session(
@@ -215,17 +160,17 @@ async def _turn(
     open_session: SessionmakerDep,
     embeddings: OpenRouterEmbeddings,
     tracing: Tracing | None,
-    record_usage: RecordUsage,
+    trace: Trace,
+    record_usage: RecordUsage | None,
     background_tasks: BackgroundTasks,
 ) -> tuple[DeclutteringTurn, Usage | None]:
-    """Run a turn on the session, record what it billed, log it, store it with what it billed,
-    and schedule the embedding of the items that got a note. Raises ApiError as the run does,
-    with what the failed run billed on the error."""
+    """Run a turn on the session, record what it billed through `record_usage`, when given,
+    log it, store it with what it billed, and schedule the embedding of the items that got a
+    note. Raises ApiError as the run does, with what the failed run billed on the error."""
     log: dict[str, object] = request.state.log_fields
     log["model"] = settings.chat_model
     # The turns before this one
     log["turn_count"] = len(stored.messages)
-    trace = Trace()
     now = datetime.now(UTC)
     try:
         outcome = await run_session_turn(
@@ -243,17 +188,17 @@ async def _turn(
             now=now,
         )
     except ApiError as error:
-        await record_billed(record_usage, trace, error.code)
+        if record_usage is not None:
+            await record_billed(record_usage, trace, error.code)
         _log_turn(log, trace)
         error.usage = sum_usage(trace, settings.chat_model)
         raise
-    await record_billed(record_usage, trace, None)
+    if record_usage is not None:
+        await record_billed(record_usage, trace, None)
     _log_turn(log, trace)
     turn = outcome.turn
     log["reply_length"] = len(turn.reply)
     log["asked_question"] = turn.question is not None
-    log["candidate_count"] = len(turn.candidates)
-    log["dropped_ids"] = outcome.dropped_ids
     log["saved_note_count"] = len(turn.saved_notes)
     log["started_trial_count"] = len(turn.trials)
     usage = sum_usage(trace, settings.chat_model)
@@ -274,15 +219,11 @@ def _log_turn(log: dict[str, object], trace: Trace) -> None:
 
 @router.post(
     "/api/decluttering/sessions",
-    status_code=201,
-    response_class=AsciiJSONResponse,
-    responses=error_responses(
-        "invalid_request", "unauthorized", "forbidden", "not_found", *TURN_ERRORS
-    ),
+    response_class=EventSourceResponse,
+    responses=error_responses("invalid_request", "unauthorized", "forbidden", "not_configured"),
     dependencies=[Depends(require_client_header)],
 )
 async def start_decluttering_session(
-    body: DeclutteringSessionStart,
     request: Request,
     background_tasks: BackgroundTasks,
     account: CurrentAccount,
@@ -291,34 +232,106 @@ async def start_decluttering_session(
     settings: SettingsDep,
     model: DeclutteringModelDep,
     embeddings: EmbeddingsDep,
+    http_client: HttpClientDep,
     tracing: TracingDep,
-    record_usage: UsageRecorder,
-) -> DeclutteringSessionResult:
-    """Start a session on a group of the latest analysis, by its index, and run the opening
-    turn: the agent ranks the group's items as candidates and asks its first question. The
-    session keeps the group as the analysis proposed it, so a later analysis does not change
-    it.
+    run: StartRunDep,
+    body: DeclutteringSessionStart | None = None,
+) -> AsyncIterable[DeclutteringStartEvent]:
+    """Find an item to let go and start a session on it, following the start as server-sent
+    events.
+
+    Each event's data is a JSON object with its `type`: a `step` as each step begins, then one
+    last event: the `session`, a `nothing` when nothing stands out, or an `error` with the API's
+    error body and the code `invalid_request`, `invalid_model_output`, `sensitive_content`,
+    `call_limit_exceeded`, `provider_error` or `provider_timeout`. The response is 200 once the
+    run starts: only a request that fails before it gets an error status. A comment line keeps
+    the connection alive every 15 seconds.
+
+    The steps: `replacements`, which reads the catalog and, for every item that is in no trial
+    and that no session or trial settled, the other items with a function near one of its own,
+    and shortlists the items that those could replace by the rules of
+    `app/decluttering/shortlist.py`; `assessment`, one call to the chat model, which judges for
+    each shortlisted item whether the replacements cover what it does for the person; and
+    `opening`, the session on the first item the assessment is confident about, else the first
+    it is tentative about, whose opening turn is the agent's view of the item. With a body, the
+    run looks among the items it names, which must be the account's, otherwise `invalid_request`
+    with the code `unknown_item`; with one item, that item is the target, whatever the
+    assessment says, and an open session on it is returned instead of a new one. Without a
+    shortlisted item there is no model call, and the `nothing` event says `no_replacements`;
+    without a confident or tentative assessment, `no_recommendation`.
 
     The agent reads the whole catalog with its notes and the active trials, and writes through
-    its tools: a note on an item or about the person, with the source `decluttering`, and a trial,
-    once the person agrees. Each model call that the provider billed counts in `GET /api/usage`,
-    under `decluttering`, in a failed request too. A failed opening turn leaves no session. Without
-    an analysis, 404 `not_found`; with an index past the analysis's groups, 400
-    `invalid_request`. Without an OpenRouter key, 503 `not_configured` before any work.
+    its tools: a note on an item or about the person, with the source `decluttering`, and a
+    trial, once the person agrees. Each model call that the provider billed counts in
+    `GET /api/usage`, under `decluttering`, in a failed request too. A failed opening turn
+    leaves no session. Without an OpenRouter key, 503 `not_configured` before any work.
     """
-    analysis = await read_analysis(session, account.id)
-    if analysis is None:
-        raise ApiError("not_found", "The account has no analysis yet.")
-    if body.group_index >= len(analysis.groups):
-        message = f"The analysis has {len(analysis.groups)} groups"
-        problem = FieldError(field="body.groupIndex", code="unknown_group", message=message)
-        raise invalid_request([problem])
-    group = DeclutteringGroup.model_validate(analysis.groups[body.group_index])
-    stored = await create_session(session, account.id, group, datetime.now(UTC))
-    # The row is there before the turn, so that a trial the turn starts can name it.
-    await session.commit()
+    log: dict[str, object] = request.state.log_fields
+    log["model"] = settings.chat_model
+    item_ids = None if body is None else body.item_ids
+    log["chosen_count"] = 0 if item_ids is None else len(item_ids)
+    now = datetime.now(UTC)
     try:
-        _turn_result, usage = await _turn(
+        yield ascii_event(DeclutteringStepEvent(type="step", step="replacements"))
+        candidates = await read_shortlist(
+            session,
+            account.id,
+            item_ids,
+            model=embeddings.model,
+            threshold=settings.function_match_threshold,
+            now=now,
+        )
+        if candidates.chosen:
+            found = await find_open_session(session, account.id, candidates.listed[0].item.id)
+            if found is not None:
+                await session.commit()
+                log["reopened"] = True
+                result = DeclutteringSessionResult(**dict(session_response(found)), usage=None)
+                yield ascii_event(DeclutteringSessionEvent(type="session", session=result))
+                return
+        # Ends the read's transaction, so that none is open during the model call (ADR-0007).
+        await session.commit()
+        log["item_count"] = len(candidates.items)
+        log["candidate_count"] = len(candidates.listed)
+        if not candidates.listed:
+            yield ascii_event(
+                DeclutteringNothingEvent(type="nothing", reason="no_replacements", usage=None)
+            )
+            return
+        yield ascii_event(DeclutteringStepEvent(type="step", step="assessment"))
+        try:
+            assessed = await assess(
+                http_client,
+                settings,
+                candidates.listed,
+                candidates.items,
+                candidates.profile_notes,
+                now.date(),
+                log,
+            )
+        except ApiError as error:
+            if error.usage is not None:
+                run.assessment.append(Billed("decluttering", error.usage, error.code))
+            raise
+        if assessed.usage is not None:
+            run.assessment.append(Billed("decluttering", assessed.usage, None))
+        target = pick_target(candidates, assessed.assessments)
+        if target is None:
+            if candidates.chosen:
+                raise ApiError("invalid_model_output", "The model did not assess the item.")
+            yield ascii_event(
+                DeclutteringNothingEvent(
+                    type="nothing", reason="no_recommendation", usage=assessed.usage
+                )
+            )
+            return
+        log["verdict"] = target.assessment.verdict
+        yield ascii_event(DeclutteringStepEvent(type="step", step="opening"))
+        stored = await create_session(session, account.id, target, now)
+        # The row is there before the turn, so that a trial the turn starts can name it.
+        await session.commit()
+        run.stored = stored
+        await _turn(
             request,
             stored,
             OPENING,
@@ -328,16 +341,29 @@ async def start_decluttering_session(
             open_session=open_session,
             embeddings=embeddings,
             tracing=tracing,
-            record_usage=record_usage,
+            trace=run.trace,
+            record_usage=None,
             background_tasks=background_tasks,
         )
-    except ApiError:
-        # A session without its opening turn is nothing to show. A trial that the turn started
-        # stays, without its session.
-        await session.delete(stored)
-        await session.commit()
+        result = DeclutteringSessionResult(
+            **dict(session_response(stored)), usage=run.usage(settings.chat_model)
+        )
+        yield ascii_event(DeclutteringSessionEvent(type="session", session=result))
+    except ApiError as error:
+        run.error_code = error.code
+        log["error_code"] = error.code
+        failure = DeclutteringErrorEvent(
+            type="error",
+            error=ErrorDetail(code=error.code, message=error.message, details=error.details),
+            usage=run.usage(settings.chat_model),
+        )
+        yield ascii_event(failure)
+    except asyncio.CancelledError:
+        # The client left, or the server is stopping. Nothing to await here: a cancelled
+        # generator is cancelled again at its next await. The run's end deletes the session
+        # without its opening turn.
+        log["cancelled"] = True
         raise
-    return DeclutteringSessionResult(**dict(session_response(stored)), usage=usage)
 
 
 @router.get(
@@ -391,9 +417,9 @@ async def send_decluttering_message(
     tracing: TracingDep,
     record_usage: UsageRecorder,
 ) -> DeclutteringTurnResult:
-    """Say something in the session and get the agent's turn on it: its reply, the candidates
-    in their new order, its question, and what its tools wrote. The agent reads the session's
-    last ten turns and the catalog as it is now.
+    """Say something in the session and get the agent's turn on it: its reply, its question,
+    and what its tools wrote. The agent reads the session's last ten turns and the catalog as
+    it is now.
 
     A failed turn leaves the session as it was, and what the tools wrote before the failure
     stays in the catalog. A closed session gets 400 `invalid_request`, and a session that is
@@ -415,6 +441,7 @@ async def send_decluttering_message(
         open_session=open_session,
         embeddings=embeddings,
         tracing=tracing,
+        trace=Trace(),
         record_usage=record_usage,
         background_tasks=background_tasks,
     )
@@ -424,16 +451,21 @@ async def send_decluttering_message(
 @router.post(
     "/api/decluttering/sessions/{session_id}/close",
     status_code=204,
-    responses=error_responses("unauthorized", "forbidden", "not_found"),
+    responses=error_responses("invalid_request", "unauthorized", "forbidden", "not_found"),
     dependencies=[Depends(require_client_header)],
 )
 async def close_decluttering_session(
-    session_id: SessionId, account: CurrentAccount, session: SessionDep
+    session_id: SessionId,
+    account: CurrentAccount,
+    session: SessionDep,
+    body: DeclutteringSessionClose | None = None,
 ) -> None:
-    """Close the session: it takes no more messages, and stays readable. Closing it again
-    changes nothing. A session that is not the account's gets 404."""
+    """Close the session with the person's decision: `keep` the item, which no run targets
+    again until the item is edited, `skip` it, which no run targets again for thirty days, or
+    none, without a body. It takes no more messages, and stays readable with its outcome.
+    Closing it again changes nothing. A session that is not the account's gets 404."""
     stored = await _session(session, account.id, session_id)
-    close_session(stored, datetime.now(UTC))
+    close_session(stored, None if body is None else body.outcome, datetime.now(UTC))
     await session.commit()
 
 

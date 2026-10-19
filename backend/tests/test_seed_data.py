@@ -93,30 +93,40 @@ def test_the_notes_about_the_person_are_a_valid_input_in_the_persons_words() -> 
             assert "this" in note.text, f"{note.text}: a link note names its item"
 
 
-def test_the_answer_key_names_seed_items_once_each() -> None:
-    entries = ANSWER_KEY["groups"] + ANSWER_KEY["traps"]
-    item_ids = [item_id for entry in entries for item_id in entry["item_ids"]]
+def entry_items(entry: dict[str, Any]) -> list[str]:
+    """The items of an entry of the answer key: a planted target with its replacements, or a
+    trap's items."""
+    if "target" in entry:
+        return [entry["target"], *entry["replacements"]]
+    return list(entry["item_ids"])
 
-    assert (len(ANSWER_KEY["groups"]), len(ANSWER_KEY["traps"])) == (4, 3)
+
+def test_the_answer_key_names_seed_items_once_each() -> None:
+    entries = ANSWER_KEY["planted"] + ANSWER_KEY["traps"]
+    item_ids = [item_id for entry in entries for item_id in entry_items(entry)]
+
+    assert (len(ANSWER_KEY["planted"]), len(ANSWER_KEY["traps"])) == (4, 3)
     assert len({entry["id"] for entry in entries}) == len(entries)
     assert set(item_ids) <= set(ITEMS_BY_ID)
     assert len(set(item_ids)) == len(item_ids)
-    assert all(len(group["item_ids"]) >= 2 for group in ANSWER_KEY["groups"])
+    assert all(entry["replacements"] for entry in ANSWER_KEY["planted"])
+    assert all(trap["item_ids"] for trap in ANSWER_KEY["traps"])
 
 
 @pytest.mark.parametrize(
     "entry",
-    ANSWER_KEY["groups"] + ANSWER_KEY["traps"],
-    ids=[entry["id"] for entry in ANSWER_KEY["groups"] + ANSWER_KEY["traps"]],
+    ANSWER_KEY["planted"] + ANSWER_KEY["traps"],
+    ids=[entry["id"] for entry in ANSWER_KEY["planted"] + ANSWER_KEY["traps"]],
 )
 def test_the_readme_holds_the_answer_key(entry: dict[str, Any]) -> None:
     """The README's answer key, written before the first model run, is the standard that the
-    key file follows: each entry is a row of its table, with its items by their last two digits."""
+    key file follows: each entry is a row of its table, with its items by their last two digits,
+    a planted target's replacements included."""
     section = README.split("\n## The answer key\n", 1)[1].split("\n## ", 1)[0]
     rows = [line for line in section.splitlines() if line.startswith(f"| {entry['title']} |")]
 
     assert len(rows) == 1, f"{entry['id']}: one row in the README"
-    for item_id in entry["item_ids"]:
+    for item_id in entry_items(entry):
         assert re.search(rf"\b{item_id[-2:]}\b", rows[0]), (
             f"{entry['id']}: {item_id[-2:]} in the row"
         )

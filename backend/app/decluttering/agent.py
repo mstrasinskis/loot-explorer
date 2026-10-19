@@ -1,12 +1,12 @@
 """The agent of a decluttering session: LangChain's tool-calling agent on the chat model at
-the decluttering reasoning effort, with the session's write tools, the call limits, and the grounding
-check of its structured turn. A turn runs on the catalog as the caller read it: the sessions
+the decluttering reasoning effort, with the session's write tools and the call limits, which
+answers with a structured turn. A turn runs on the catalog as the caller read it: the sessions
 read it from the database, and evals/decluttering/chat.py keeps the synthetic collection in memory."""
 
 import asyncio
 import json
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Annotated
@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 
 from app.assistant.agent import UsageMiddleware
 from app.assistant.tools import Trace
-from app.catalog.handles import handle, parse_handle
+from app.catalog.handles import handle
 from app.config import Settings
 from app.decluttering import schemas
 from app.decluttering.prompts import DECLUTTERING_REASONING_EFFORT, build_session_prompt
@@ -36,7 +36,7 @@ from app.errors import ApiError
 from app.llm.chat import build_chat_model
 from app.llm.openrouter import upstream_error_message
 
-# A turn is one model call for the ranking, one more after the tools, and room for the retries
+# A turn is one model call for the reply, one more after the tools, and room for the retries
 # of the structured output. The tools are few: a note or two and a trial.
 MODEL_CALL_LIMIT = 4
 TOOL_CALL_LIMIT = 6
@@ -46,29 +46,8 @@ MODEL_CALL_TIMEOUT_SECONDS = 60
 TURN_TIMEOUT_SECONDS = 120
 # The name of a turn's root in a trace
 RUN_NAME = "decluttering"
-# What the person says to open the session: the agent's first turn is the ranking.
-OPENING = "Start the review"
-
-
-class Candidate(BaseModel):
-    """One item of the group as a candidate for parting. The field descriptions are part of
-    what the model reads."""
-
-    item_id: str = Field(description="The ID of the item, such as 23K, as the catalog gives it")
-    why: str = Field(description="Why it may be excess, for the person")
-    substitute_ids: list[str] = Field(
-        default_factory=list,
-        description="The IDs of the items the person owns that cover its role, as the catalog "
-        "gives them, none in a trial",
-    )
-    purchase: str | None = Field(
-        default=None, description="What a substitute would need bought, or null"
-    )
-    losses: str = Field(description="What living without it would cost the person")
-    benefit: str = Field(description="What parting with it would give: space, money, upkeep")
-    missing_information: str | None = Field(
-        default=None, description="What you would need to know to be sure, or null"
-    )
+# What the person says to open the session: the agent's first turn is its view of the target.
+OPENING = "Start the conversation"
 
 
 class Turn(BaseModel):
@@ -76,72 +55,10 @@ class Turn(BaseModel):
     other tool calls, so it never answers in free text."""
 
     reply: str = Field(description="The answer, in plain text, with no IDs in it")
-    candidates: list[Candidate] = Field(
-        default_factory=list, description="The candidates, the least meaningful loss first"
-    )
     question: str | None = Field(
-        default=None, description="One question, when its answer can change the order, or null"
+        default=None,
+        description="One question, when its answer can change the decision, or null",
     )
-
-
-@dataclass
-class GroundedTurn:
-    """A turn after the grounding check: candidates on the group's items, substitutes on the
-    catalog's items that are not in a trial."""
-
-    reply: str
-    question: str | None
-    candidates: list[schemas.Candidate]
-    # What the check dropped, for the request log
-    dropped_ids: list[str]
-
-
-def ground(
-    turn: Turn,
-    group_ids: Iterable[uuid.UUID],
-    numbers: Mapping[int, uuid.UUID],
-    in_trial: Iterable[uuid.UUID],
-) -> GroundedTurn:
-    """Drop a candidate whose item is not in the group, and a substitute that the catalog,
-    `numbers`, the item of each number, lacks, that is the candidate itself, or that is in a
-    trial, one started this turn included. A text that is no handle, or whose check letter does
-    not fit its digits, as a miscopied one, is dropped too."""
-    group = set(group_ids)
-    catalog = set(numbers.values())
-    absent = set(in_trial)
-    dropped: list[str] = []
-
-    def known(text: str, among: set[uuid.UUID]) -> uuid.UUID | None:
-        number = parse_handle(text)
-        item_id = None if number is None else numbers.get(number)
-        if item_id is not None and item_id in among:
-            return item_id
-        # Clipped, because it is model output.
-        dropped.append(text[:36])
-        return None
-
-    candidates: list[schemas.Candidate] = []
-    for candidate in turn.candidates:
-        item_id = known(candidate.item_id, group)
-        if item_id is None:
-            continue
-        substitutes: list[uuid.UUID] = []
-        for text in candidate.substitute_ids:
-            substitute_id = known(text, catalog - absent - {item_id})
-            if substitute_id is not None and substitute_id not in substitutes:
-                substitutes.append(substitute_id)
-        candidates.append(
-            schemas.Candidate(
-                item_id=item_id,
-                why=candidate.why,
-                substitute_ids=substitutes,
-                purchase=candidate.purchase,
-                losses=candidate.losses,
-                benefit=candidate.benefit,
-                missing_information=candidate.missing_information,
-            )
-        )
-    return GroundedTurn(turn.reply, turn.question, candidates, dropped)
 
 
 def turn_message(turn: schemas.DeclutteringTurn, handles: Mapping[uuid.UUID, str]) -> AIMessage:
@@ -154,9 +71,6 @@ def turn_message(turn: schemas.DeclutteringTurn, handles: Mapping[uuid.UUID, str
         return None if item_id is None else handles.get(item_id, str(item_id))
 
     data = turn.model_dump(mode="json", by_alias=False)
-    for rendered, candidate in zip(data["candidates"], turn.candidates, strict=True):
-        rendered["item_id"] = cite(candidate.item_id)
-        rendered["substitute_ids"] = [cite(item_id) for item_id in candidate.substitute_ids]
     for rendered, note in zip(data["saved_notes"], turn.saved_notes, strict=True):
         rendered["item_id"] = cite(note.item_id)
         rendered["related_item_id"] = cite(note.related_item_id)
@@ -180,19 +94,10 @@ class Catalog:
         return {item.id: handle(item.number) for item in self.items}
 
 
-@dataclass
-class TurnResult:
-    """A turn that ran: the turn as the API returns it, and what the grounding check dropped,
-    for the log."""
-
-    turn: schemas.DeclutteringTurn
-    dropped_ids: list[str]
-
-
 async def run_turn(
     model: BaseChatModel,
     settings: Settings,
-    group: schemas.DeclutteringGroup,
+    target: schemas.Target,
     catalog: Catalog,
     today: date,
     history: list[BaseMessage],
@@ -201,12 +106,11 @@ async def run_turn(
     *,
     tracer: BaseCallbackHandler | None = None,
     run_id: uuid.UUID | None = None,
-) -> TurnResult:
-    """One turn of the agent on `group`, with the catalog as it is now, on the conversation
+) -> schemas.DeclutteringTurn:
+    """One turn of the agent on `target`, with the catalog as it is now, on the conversation
     `history`, whose last message is the person's. The tools write through `writer` as they
-    run, the grounding check keeps the candidates to the group and the substitutes to the
-    catalog, and the middleware notes what each model call billed in `trace`, under the kind
-    `decluttering`.
+    run, checking the items they name against the catalog and the trials, and the middleware
+    notes what each model call billed in `trace`, under the kind `decluttering`.
 
     `tracer` gets the turn's callbacks: its root run, named `decluttering`, with `run_id` as its ID,
     and every model call and tool call under it (docs/adr/0015-langsmith-tracing.md).
@@ -216,7 +120,7 @@ async def run_turn(
     a model call's, and `provider_error` when a model call failed.
     """
     prompt = build_session_prompt(
-        group, catalog.items, catalog.profile_notes, catalog.trials, today
+        target, catalog.items, catalog.profile_notes, catalog.trials, today
     )
     context = DeclutteringToolContext(
         {item.id: item for item in catalog.items},
@@ -227,11 +131,9 @@ async def run_turn(
     turn = await _run_agent(
         model, settings, prompt, history, build_tools(context), trace, tracer=tracer, run_id=run_id
     )
-    grounded = ground(turn, group.item_ids, context.numbers, context.in_trial)
-    result = schemas.DeclutteringTurn(
-        reply=grounded.reply,
-        candidates=grounded.candidates,
-        question=grounded.question,
+    return schemas.DeclutteringTurn(
+        reply=turn.reply,
+        question=turn.question,
         saved_notes=[
             schemas.SavedNote(
                 text=note.text, item_id=note.item_id, related_item_id=note.related_item_id
@@ -248,7 +150,6 @@ async def run_turn(
             for trial in context.trials
         ],
     )
-    return TurnResult(result, grounded.dropped_ids)
 
 
 async def _run_agent(
