@@ -1,13 +1,22 @@
-"""The knowledge-base library, read from knowledge/ and split into chunks for the store."""
+"""The knowledge-base library, read from knowledge/ and split into chunks for the store. It has
+two kinds of document: the advice on belongings, in knowledge/ itself, and the help with the app,
+in knowledge/help/, which the search tells apart by the chunk's `kind`."""
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
 
 from app.config import BACKEND_DIR
 
 LIBRARY_DIR = BACKEND_DIR / "knowledge"
+# The subdirectory of the help with the app, under the library directory
+HELP_DIR_NAME = "help"
+
+# What a document is about: `advice` on belongings, or `help` with using the app
+Kind = Literal["advice", "help"]
+KINDS: tuple[Kind, ...] = ("advice", "help")
 
 # Bump it when the same library and setting would give other chunks, such as after a change of
 # the content's format, so that the ingestion replaces every chunk.
@@ -43,8 +52,9 @@ CHUNK_SETTING = ChunkSetting(size=1500, overlap=150)
 class Chunk:
     """A piece of a library document, as the store keeps it."""
 
-    # Relative to the library directory
+    # Relative to the library directory: `help/…` for the help with the app
     document_path: str
+    kind: Kind
     title: str
     # The headers above the chunk, joined with SECTION_SEPARATOR. Empty before the first header.
     section_path: str
@@ -57,6 +67,7 @@ class Chunk:
         """The store's metadata columns."""
         return {
             "document_path": self.document_path,
+            "kind": self.kind,
             "title": self.title,
             "section_path": self.section_path,
             "chunker_version": self.chunker_version,
@@ -100,6 +111,7 @@ def chunk_document(path: Path, library_dir: Path, setting: ChunkSetting) -> list
     longer section is split again, with overlap.
     """
     document_path = path.relative_to(library_dir).as_posix()
+    kind = kind_of(document_path)
     title, tags, body = _read_front_matter(path.read_text(encoding="utf-8"), document_path)
     sections = MarkdownHeaderTextSplitter(headers_to_split_on=list(HEADERS)).split_text(body)
     splitter = RecursiveCharacterTextSplitter(
@@ -121,6 +133,7 @@ def chunk_document(path: Path, library_dir: Path, setting: ChunkSetting) -> list
         chunks.extend(
             Chunk(
                 document_path=document_path,
+                kind=kind,
                 title=title,
                 section_path=section_path,
                 chunker_version=setting.version,
@@ -133,9 +146,16 @@ def chunk_document(path: Path, library_dir: Path, setting: ChunkSetting) -> list
     return chunks
 
 
+def kind_of(document_path: str) -> Kind:
+    """What a document is about, by where it lies: the help with the app in help/, the advice
+    on belongings in the library directory itself."""
+    return "help" if document_path.startswith(f"{HELP_DIR_NAME}/") else "advice"
+
+
 def chunk_library(library_dir: Path, setting: ChunkSetting) -> list[Chunk]:
-    """The chunks of every Markdown document in the library directory, by path."""
-    paths = sorted(library_dir.glob("*.md"))
+    """The chunks of every Markdown document in the library directory, the advice by path, then
+    the help in help/, by path."""
+    paths = sorted(library_dir.glob("*.md")) + sorted((library_dir / HELP_DIR_NAME).glob("*.md"))
     if not paths:
         raise LibraryError(f"{library_dir.name}/ holds no Markdown documents.")
     return [chunk for path in paths for chunk in chunk_document(path, library_dir, setting)]

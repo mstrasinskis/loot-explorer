@@ -29,7 +29,7 @@ from app.before_you_buy.thing import BeforeYouBuyThing
 from app.catalog.handles import handle
 from app.catalog.schemas import ItemInput
 from app.config import Settings
-from app.knowledge.chunking import CHUNK_SETTING, LIBRARY_DIR, chunk_library
+from app.knowledge.chunking import CHUNK_SETTING, LIBRARY_DIR, chunk_library, kind_of
 from app.knowledge.ingest import chunk_id
 from app.knowledge.search import KnowledgeResult
 from app.llm import tracing as tracing_module
@@ -344,7 +344,12 @@ def trace_of(*calls: tuple[str, dict[str, Any]], chunks: dict[str, str] | None =
     trace.numbers = {SEED_NUMBERS[item_id]: uuid.UUID(item_id) for item_id in NAMES}
     for chunk, document in (chunks or {}).items():
         trace.chunks[uuid.UUID(chunk)] = KnowledgeResult(
-            uuid.UUID(chunk), document, "Title", "Section", "Title > Section\n\nText"
+            uuid.UUID(chunk),
+            document,
+            kind_of(document),
+            "Title",
+            "Section",
+            "Title > Section\n\nText",
         )
     return trace
 
@@ -712,7 +717,7 @@ async def test_each_case_runs_through_the_agent_on_the_catalog_and_the_library(
     assert meter.spend["model"].cost_usd == pytest.approx(6 * CHAT_USAGE.cost_cents / 100)
     assert without_seconds(lines) == [
         "Loaded the seed and 1 item of the checks",
-        "Ingested the library: 6 chunks",
+        "Ingested the library: 8 chunks",
         "blue: passed. 2 model calls, 1 tool call, n s, $0.0002",
         "wool: passed. 2 model calls, 1 tool call, n s, $0.0002",
         "box: passed. 2 model calls, 1 tool call, n s, $0.0002",

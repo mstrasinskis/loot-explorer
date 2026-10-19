@@ -235,6 +235,136 @@
           "section": "Choosing a travel adapter and checking voltage"
         }
       ]
+    },
+    {
+      "id": "help-what-can-you-do",
+      "question": "What can this app do?",
+      "kind": "help",
+      "expected": [
+        {
+          "document": "help/what-minifull-does.md",
+          "section": "The app at a glance"
+        },
+        {
+          "document": "help/what-minifull-does.md",
+          "section": "What the assistant can and cannot do"
+        }
+      ]
+    },
+    {
+      "id": "help-add-things",
+      "question": "How do I add my things to the catalog?",
+      "kind": "help",
+      "expected": [
+        {
+          "document": "help/adding-things.md",
+          "section": "Taking the photo"
+        },
+        {
+          "document": "help/adding-things.md",
+          "section": ""
+        }
+      ]
+    },
+    {
+      "id": "help-delete-a-thing",
+      "question": "How do I delete a thing?",
+      "kind": "help",
+      "expected": [
+        {
+          "document": "help/your-things.md",
+          "section": "Deleting"
+        }
+      ]
+    },
+    {
+      "id": "help-change-a-price",
+      "question": "How can I change the price of a thing?",
+      "kind": "help",
+      "expected": [
+        {
+          "document": "help/your-things.md",
+          "section": "Editing"
+        }
+      ]
+    },
+    {
+      "id": "help-find-the-token",
+      "question": "Where do I find my token?",
+      "kind": "help",
+      "expected": [
+        {
+          "document": "help/settings-token-and-theme.md",
+          "section": "Your token"
+        }
+      ]
+    },
+    {
+      "id": "help-start-a-trial",
+      "question": "How do I start a trial of living without something?",
+      "kind": "help",
+      "expected": [
+        {
+          "document": "help/decluttering.md",
+          "section": "Deciding"
+        },
+        {
+          "document": "help/decluttering.md",
+          "section": "Trials"
+        }
+      ]
+    },
+    {
+      "id": "help-why-location",
+      "question": "Why does the assistant ask for my location?",
+      "kind": "help",
+      "expected": [
+        {
+          "document": "help/asking-the-assistant.md",
+          "section": "Your location, for the weather"
+        }
+      ]
+    },
+    {
+      "id": "help-before-you-buy",
+      "question": "How does Before you buy work?",
+      "kind": "help",
+      "expected": [
+        {
+          "document": "help/before-you-buy.md",
+          "section": ""
+        },
+        {
+          "document": "help/before-you-buy.md",
+          "section": "From a photo"
+        }
+      ]
+    },
+    {
+      "id": "help-refresh-functions",
+      "question": "What does Refresh functions do?",
+      "kind": "help",
+      "expected": [
+        {
+          "document": "help/functions-notes-and-memory.md",
+          "section": "Functions"
+        },
+        {
+          "document": "help/settings-token-and-theme.md",
+          "section": "Functions"
+        }
+      ]
+    },
+    {
+      "id": "help-needs-a-look",
+      "question": "What does Needs a look mean when I add a photo?",
+      "kind": "help",
+      "expected": [
+        {
+          "document": "help/adding-things.md",
+          "section": "Needs a look"
+        }
+      ]
     }
   ]
 }

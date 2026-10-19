@@ -1,5 +1,6 @@
 """The knowledge-base search on the test database: its results and usage, the question's
-embedding, and the full-text and vector channels."""
+embedding, the full-text and vector channels, the kind of document that a search stays within,
+and the chunks that the ingestion deleted."""
 
 import json
 from collections.abc import AsyncIterator, Callable
@@ -25,6 +26,7 @@ pytestmark = pytest.mark.anyio
 
 CHUNKS = chunk_library(LIBRARY, SETTING)
 BY_SECTION = {(chunk.document_path, chunk.section_path): chunk for chunk in CHUNKS}
+HELP_CHUNKS = {chunk_id(chunk, EMBEDDING_MODEL) for chunk in CHUNKS if chunk.kind == "help"}
 
 
 @pytest.fixture
@@ -56,6 +58,7 @@ async def test_a_result_names_its_chunk_and_the_questions_usage_comes_back(
     assert results[0] == KnowledgeResult(
         chunk_id=chunk_id(rack, EMBEDDING_MODEL),
         document_path="wool-care.md",
+        kind="advice",
         title="Caring for wool sweaters",
         section_path="Drying wool > Drying on a rack",
         content=rack.content,
@@ -104,3 +107,44 @@ async def test_k_limits_the_results(store: PGVectorStore, embeddings: OpenRouter
     results, _ = await search_knowledge(store, embeddings, "wool", k=2)
 
     assert len(results) == 2
+
+
+async def test_a_kind_keeps_the_search_within_its_documents(
+    store: PGVectorStore, embeddings: OpenRouterEmbeddings
+) -> None:
+    # Only the help says "bin" and "deletes", and only the advice says "wool".
+    help_results, _ = await search_knowledge(store, embeddings, "bin deletes", kind="help")
+    advice_results, _ = await search_knowledge(store, embeddings, "wool", kind="advice")
+
+    assert [(r.document_path, r.section_path, r.kind) for r in help_results] == [
+        ("help/using-the-chat.md", "Deleting a thing", "help"),
+        ("help/using-the-chat.md", "Sending a message", "help"),
+    ]
+    assert len(advice_results) == 5
+    assert {r.kind for r in advice_results} == {"advice"}
+    assert not HELP_CHUNKS & {r.chunk_id for r in advice_results}
+
+
+async def test_a_question_in_another_language_still_gets_the_help(
+    store: PGVectorStore, embeddings: OpenRouterEmbeddings
+) -> None:
+    # The full-text channel has no word of the help to match: the vector channel alone answers,
+    # and the kind still keeps the search within the help.
+    results, _ = await search_knowledge(store, embeddings, "Как удалить вещь?", kind="help")
+
+    assert {r.chunk_id for r in results} == HELP_CHUNKS
+
+
+async def test_a_chunk_that_the_ingestion_deleted_is_not_found(
+    knowledge_engine: AsyncEngine, store: PGVectorStore, embeddings: OpenRouterEmbeddings
+) -> None:
+    # The help document left the library: the ingestion deletes its chunks.
+    advice = [chunk for chunk in CHUNKS if chunk.kind == "advice"]
+    await ingest.ingest(knowledge_engine, embeddings, advice, ingest.IngestCounts())
+
+    help_results, _ = await search_knowledge(store, embeddings, "bin deletes", kind="help")
+    all_results, _ = await search_knowledge(store, embeddings, "bin deletes", k=10)
+
+    assert help_results == []
+    assert not HELP_CHUNKS & {r.chunk_id for r in all_results}
+    assert len(all_results) == 6

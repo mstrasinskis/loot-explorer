@@ -1,5 +1,5 @@
-"""The chunks of the knowledge-base library: the sections and their paths, the content, the
-second split, and the documents that cannot be chunked."""
+"""The chunks of the knowledge-base library: the sections and their paths, the content, the kind
+of a document, the second split, and the documents that cannot be chunked."""
 
 from pathlib import Path
 
@@ -11,14 +11,16 @@ from app.knowledge.chunking import (
     LibraryError,
     chunk_document,
     chunk_library,
+    kind_of,
 )
 from tests.knowledge import LIBRARY, SETTING
 
 BATTERIES = "Title: Looking after phone batteries\nSection: {}\nTags: electronics, batteries\n\n"
 WOOL = "Title: Caring for wool sweaters\nSection: {}\nTags: clothing, wool\n\n"
+HELP = "Title: Using the chat\nSection: {}\nTags: help, chat\n\n"
 
 
-def test_the_library_is_chunked_by_section_in_the_order_of_its_paths() -> None:
+def test_the_library_is_chunked_by_section_the_advice_by_path_then_the_help() -> None:
     chunks = chunk_library(LIBRARY, SETTING)
 
     assert [(chunk.document_path, chunk.section_path, chunk.content) for chunk in chunks] == [
@@ -62,23 +64,53 @@ def test_the_library_is_chunked_by_section_in_the_order_of_its_paths() -> None:
             WOOL.format("Drying wool > Drying on a rack")
             + "A mesh rack lets air reach both sides of the sweater, so it dries evenly.",
         ),
+        (
+            "help/using-the-chat.md",
+            "Sending a message",
+            HELP.format("Sending a message")
+            + "Type in the field at the foot of the page and press the arrow. Shift+Enter breaks"
+            " a line.",
+        ),
+        (
+            "help/using-the-chat.md",
+            "Deleting a thing",
+            HELP.format("Deleting a thing")
+            + "The bin at the foot of a thing's card deletes it, after a confirmation. The chat"
+            " never deletes a thing.",
+        ),
     ]
 
 
-def test_each_chunk_carries_its_title_and_the_version_of_its_setting() -> None:
+def test_each_chunk_carries_its_title_its_kind_and_the_version_of_its_setting() -> None:
     chunks = chunk_library(LIBRARY, SETTING)
 
     assert SETTING.version == f"v{CHUNKER_REVISION}-500-50"
-    assert {(chunk.document_path, chunk.title) for chunk in chunks} == {
-        ("battery-care.md", "Looking after phone batteries"),
-        ("wool-care.md", "Caring for wool sweaters"),
+    assert {(chunk.document_path, chunk.kind, chunk.title) for chunk in chunks} == {
+        ("battery-care.md", "advice", "Looking after phone batteries"),
+        ("wool-care.md", "advice", "Caring for wool sweaters"),
+        ("help/using-the-chat.md", "help", "Using the chat"),
     }
-    assert chunks[-1].metadata() == {
+    assert chunks[5].metadata() == {
         "document_path": "wool-care.md",
+        "kind": "advice",
         "title": "Caring for wool sweaters",
         "section_path": "Drying wool > Drying on a rack",
         "chunker_version": SETTING.version,
     }
+    assert chunks[-1].metadata() == {
+        "document_path": "help/using-the-chat.md",
+        "kind": "help",
+        "title": "Using the chat",
+        "section_path": "Deleting a thing",
+        "chunker_version": SETTING.version,
+    }
+
+
+def test_a_document_under_help_is_help_and_any_other_is_advice() -> None:
+    assert kind_of("help/using-the-chat.md") == "help"
+    assert kind_of("wool-care.md") == "advice"
+    # Only the directory counts, not the name.
+    assert kind_of("helpful-habits.md") == "advice"
 
 
 def test_a_long_section_is_split_again_with_overlap_within_its_paragraphs() -> None:

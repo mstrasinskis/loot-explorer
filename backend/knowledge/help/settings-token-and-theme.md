@@ -1,0 +1,30 @@
+---
+title: Settings, your token and the theme
+tags: [help, settings, token, account, sign out, delete catalog, costs, theme]
+---
+
+*Settings* in the menu holds your account, the notes about you, the statistics of the AI requests and the refresh of the functions. The theme is in the menu itself.
+
+## Your token
+
+A catalog has no email or password: a token is its only key. *Account* in Settings shows it hidden, with a button that shows it and one that copies it. A lost token cannot be recovered, so keep a copy somewhere safe. To open the catalog on another device, open the app there, choose *I have a token* and paste it.
+
+## Starting a catalog
+
+The start screen offers *Create a new catalog* and *I have a token*. A new catalog shows its token once; tick *I saved my token* to go on. Some servers create catalogs only with a sign-up password, which the start screen then asks for: ask the server's owner for it.
+
+## Account
+
+Under the token stand the day the catalog was created and how many things it holds. *Sign out* closes the catalog on this device, after a confirmation, and keeps it on the server: the token opens it again. *Delete catalog* deletes the catalog with all its things, photos and statistics, after a confirmation that names how many things go. This cannot be undone, and the token is dead from then on.
+
+## AI use
+
+The statistics of every AI request of this catalog: the days, the number of requests, what they cost in all, the tokens, and the averages per request. *Show what each AI request cost* shows or hides the cost under the chat's answers, the sessions' turns, the photo recognitions and the refresh of the functions. It is on by default, and it is a setting of this browser.
+
+## Functions
+
+*Refresh functions* asks the AI for the functions of each thing whose text it has not read yet, with the progress and the result under the button.
+
+## Theme
+
+The *Theme* row in the menu switches between *Auto*, which follows the device, *Light* and *Dark*. The choice is kept in this browser.

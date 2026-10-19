@@ -41,7 +41,7 @@ async def open_store(engine: AsyncEngine, embeddings: Embeddings) -> PGVectorSto
         embeddings,
         KnowledgeChunk.__tablename__,
         id_column="id",
-        metadata_columns=["document_path", "title", "section_path", "chunker_version"],
+        metadata_columns=["document_path", "kind", "title", "section_path", "chunker_version"],
         metadata_json_column=None,
         hybrid_search_config=hybrid_search_config(),
     )

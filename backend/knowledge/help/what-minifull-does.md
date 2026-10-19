@@ -1,0 +1,25 @@
+---
+title: What Minifull can do
+tags: [help, overview, assistant, chat, menu]
+---
+
+Minifull is a personal inventory. You photograph your belongings, the app recognizes the things on the photo, you review and keep them, and the app keeps the catalog: each thing with its photo, its price, when you got it, how often you use it and what it costs per use. The chat on the home page is the way to ask about your things, and this help is how the assistant explains the app.
+
+## The app at a glance
+
+- **Adding things:** the camera button at the left of the chat's message field, *Add from a photo* on a wide screen, takes a photo. The app recognizes the things on it, and you review and keep them.
+- **Your things:** each thing has a card with its photo, its fields, its notes and its functions, with *Edit* and a bin to delete it. Ask the chat to find, list or open a thing: there is no page that lists the whole catalog.
+- **The assistant:** the chat answers where a thing is, what you own in a color or a category, what your catalog is worth, what you never use, how to care for something, what to wear for the weather, and how to use the app.
+- **Decluttering:** *Declutter* in the menu finds a thing that your other things could replace, talks it over with you, and usually ends in a trial of living without it.
+- **Before you buy:** *Before you buy* in the menu takes a photo of something you are thinking of buying, and talks the purchase over against what you already own.
+- **Settings:** your token, the notes about you, the statistics of the AI requests and the refresh of the functions.
+
+## What the assistant can and cannot do
+
+The assistant can find, list and sum up your things; give advice on looking after belongings; read the weather for what to wear; find the part of your catalog you want to declutter and offer a decluttering session on it; look up what you own like a thing you are thinking of buying and offer to think it over; open a thing's card; change a thing's name, category, colors, price, upkeep or usage frequency when you ask; and explain the app. It answers in your language.
+
+It cannot add things, delete a thing, or change its notes, its functions, its photo or its purchase date. The card does these: ask the assistant to open the thing, then use *Edit* or the bin.
+
+## The menu
+
+The ⋮ button at the top right opens the menu: *Declutter*, *Before you buy*, *Clear chat*, the *Theme* row with *Auto*, *Light* and *Dark*, and *Settings*. On an inner page, the arrow at the left goes back.

@@ -1,4 +1,5 @@
-"""Make knowledge_chunks match the library in knowledge/.
+"""Make knowledge_chunks match the library in knowledge/: the advice on belongings, and the help
+with the app in knowledge/help/.
 
 Run `uv run python -m app.knowledge.ingest` on a migrated database after a change to the library,
 to the chunker or to EMBEDDING_MODEL. It embeds only the chunks that the table lacks, so a second

@@ -1,0 +1,38 @@
+---
+title: Asking the assistant
+tags: [help, assistant, chat, questions, sources, weather, location, conversation]
+---
+
+The chat is the home page. The assistant answers from your catalog, from a library of advice on belongings, from the weather forecast and from this help, and it says where each answer comes from.
+
+## Sending a message
+
+Type in the field *Ask about your things…* at the foot of the page and press the arrow, or Enter. Shift+Enter breaks a line. While the assistant works, the line "Thinking… this can take up to a minute and a half" shows, with each lookup listed above it as it ends. When a message fails to send, *Try again* sends it again.
+
+## Questions it answers
+
+- A thing: "Where is my Kindle?", "Do I have something warm for a hike?"
+- A list or a count: "Show all my blue things", "How many cables do I have?", "What is in the toolbox?"
+- The whole catalog: "What is my catalog worth?", "What do I never use?", "How many things do I have?"
+- Care: "How do I wash my wool sweater?", "How do I store a winter coat?"
+- What to wear: "What should I wear tomorrow?", "Will I need an umbrella in Lisbon tonight?"
+- Decluttering a part of the catalog: "Help me declutter my bags", "Could I let go of my stovetop kettle?"
+- A purchase: "I'm thinking of buying an electric kettle."
+- A thing's card: "Open the blue jacket", "Rename the kettle to Electric kettle", "The bike cost $400", "I use the headphones weekly now."
+- The app: "What can you do?", "How do I add my things?"
+
+## What an answer shows
+
+The reply, and under it the things it names, as photos that open their cards. Advice and help come with a *Source* line each, naming the document and its section. The line *N tool calls* unfolds the lookups the answer made, with what the answer cost when Settings shows the costs.
+
+## Your location, for the weather
+
+When a question about the weather names no place, the assistant needs your location, and the button *Share my location* appears under its reply. Allow it in the browser: the chat sends "Use my location" with your position rounded to about a kilometre, and uses it for the rest of this visit. Nothing stores it. Or name a place in the question, such as a city. The forecast comes from Open-Meteo.
+
+## The conversation
+
+The chat keeps its last ten exchanges, on the server, so a reload or another device with the same token shows them, and the assistant remembers them within the chat. *Clear chat* in the menu deletes them, after a confirmation.
+
+## When it cannot answer
+
+The assistant names only things, advice and help that its lookups returned, and never invents them. When a lookup fails, the reply says so. When it is unsure which thing you mean, it asks.

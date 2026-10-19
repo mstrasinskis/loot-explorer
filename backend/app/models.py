@@ -197,8 +197,11 @@ class KnowledgeChunk(Base):
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION))
     # PGVectorStore writes it on insert, so it cannot be a generated column.
     content_tsv: Mapped[str] = mapped_column(TSVECTOR)
-    # Relative to backend/knowledge/
+    # Relative to backend/knowledge/: `help/…` for the help with the app
     document_path: Mapped[str]
+    # What the document is about: `advice` on belongings, or `help` with the app, which the
+    # search filters by (app/knowledge/chunking.py)
+    kind: Mapped[str]
     title: Mapped[str]
     # The headers, joined with " > "
     section_path: Mapped[str]

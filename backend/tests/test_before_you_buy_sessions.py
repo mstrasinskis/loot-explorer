@@ -733,7 +733,9 @@ def test_grounding_keeps_the_items_and_the_chunks_the_agent_was_shown() -> None:
     trace = Trace()
     trace.add_item(shell, 1, "Shell")
     trace.add_item(parka, 2, "Parka")
-    trace.chunks[chunk_id] = KnowledgeResult(chunk_id, "buying.md", "Buying", "Wait", "Text")
+    trace.chunks[chunk_id] = KnowledgeResult(
+        chunk_id, "buying.md", "advice", "Buying", "Wait", "Text"
+    )
     # The shell's digits with the parka's letter
     miscopied = handle(1)[:-1] + handle(2)[-1]
     model_turn = Turn(

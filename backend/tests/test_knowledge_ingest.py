@@ -29,7 +29,7 @@ from tests.knowledge import (
 
 pytestmark = pytest.mark.anyio
 
-COLUMNS = ("content", "document_path", "title", "section_path", "chunker_version")
+COLUMNS = ("content", "document_path", "kind", "title", "section_path", "chunker_version")
 OTHER_SETTING = ChunkSetting(size=1500, overlap=150)
 
 
@@ -119,7 +119,7 @@ async def test_the_first_run_embeds_every_chunk_as_a_document_and_stores_its_met
     }
     assert await stored_chunks(knowledge_engine) == expected_chunks(library)
     assert capsys.readouterr().out.splitlines() == summary(
-        documents=2, chunks=6, added=6, requests=1, tokens=12, cost="0.000024"
+        documents=3, chunks=8, added=8, requests=1, tokens=12, cost="0.000024"
     )
 
 
@@ -141,7 +141,7 @@ async def test_each_row_holds_the_vector_and_the_full_text_of_its_content(
             )
         )
         rows = rows.all()
-    assert len(rows) == 6
+    assert len(rows) == 8
     for content, embedding, indexed in rows:
         # The column holds single precision.
         assert embedding.tolist() == pytest.approx(FAKE_EMBEDDINGS.embed_query(content), rel=1e-6)
@@ -162,7 +162,7 @@ async def test_a_second_run_changes_nothing_and_sends_no_request(
     assert status == 0
     assert not embeddings_route.called
     assert await stored_chunks(knowledge_engine) == expected_chunks(library)
-    assert capsys.readouterr().out.splitlines() == summary(documents=2, chunks=6)
+    assert capsys.readouterr().out.splitlines() == summary(documents=3, chunks=8)
 
 
 def change_a_section(library: Path) -> None:
@@ -179,9 +179,18 @@ def rename_a_document(library: Path) -> None:
     (library / "battery-care.md").rename(library / "phone-batteries.md")
 
 
+def remove_the_help(library: Path) -> None:
+    (library / "help" / "using-the-chat.md").unlink()
+
+
 @pytest.mark.parametrize(
     ("change", "added", "deleted"),
-    [(change_a_section, 1, 1), (remove_a_document, 0, 2), (rename_a_document, 2, 2)],
+    [
+        (change_a_section, 1, 1),
+        (remove_a_document, 0, 2),
+        (rename_a_document, 2, 2),
+        (remove_the_help, 0, 2),
+    ],
 )
 @pytest.mark.usefixtures("ingested")
 async def test_a_changed_library_embeds_only_its_new_chunks_and_deletes_the_old_ones(
@@ -227,7 +236,7 @@ async def test_a_new_setting_or_model_replaces_every_chunk(
     assert status == 0
     assert await stored_chunks(knowledge_engine) == expected_chunks(library, **change)
     assert capsys.readouterr().out.splitlines() == summary(
-        documents=2, chunks=6, added=6, deleted=6, requests=1, tokens=12, cost="0.000024"
+        documents=3, chunks=8, added=8, deleted=8, requests=1, tokens=12, cost="0.000024"
     )
 
 
@@ -302,7 +311,7 @@ async def test_a_failed_request_stops_the_ingestion_and_nothing_is_deleted(
         "OpenRouter returned 3 embeddings for 2 texts.\n"
     )
     assert out.splitlines() == summary(
-        documents=2, chunks=6, added=2, requests=2, tokens=24, cost="0.000048"
+        documents=3, chunks=8, added=2, requests=2, tokens=24, cost="0.000048"
     )
 
 
