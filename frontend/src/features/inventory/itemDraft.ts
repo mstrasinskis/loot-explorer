@@ -1,6 +1,11 @@
 import { type DaysBetweenUses, normalizeDaysBetweenUses } from '../../item/daysBetweenUses';
 import type { ItemCategory } from '../../item/itemCategory';
 import type { ItemColor } from '../../item/itemColor';
+import {
+  applyFunctionDrafts,
+  buildFunctionDrafts,
+  type FunctionDraft,
+} from '../../item/functionDraft';
 import { applyNoteDrafts, buildNoteDrafts, type NoteDraft } from '../../item/noteDraft';
 import { UNKNOWN_PURCHASE_DATE_VALUE } from '../../item/itemPurchaseDate';
 import type { Item } from '../../item/itemTypes';
@@ -12,6 +17,7 @@ export type EditableItemFields = Pick<
   Item,
   | 'name'
   | 'notes'
+  | 'functions'
   | 'category'
   | 'purchasePrice'
   | 'annualUpkeep'
@@ -24,6 +30,7 @@ export type EditableItemFields = Pick<
 export type ItemDraft = {
   name: string;
   notes: NoteDraft[];
+  functions: FunctionDraft[];
   category: ItemCategory;
   purchasePrice: string;
   annualUpkeep: string;
@@ -44,6 +51,7 @@ export const buildItemDraft = (item: EditableItemFields): ItemDraft => {
   return {
     name: item.name,
     notes: buildNoteDrafts(item.notes),
+    functions: buildFunctionDrafts(item.functions),
     category: item.category,
     purchasePrice: toInput(item.purchasePrice),
     annualUpkeep: toInput(item.annualUpkeep),
@@ -60,6 +68,7 @@ export const applyItemDraft = (draft: ItemDraft): EditableItemFields => {
   return {
     name: draft.name.trim(),
     notes: applyNoteDrafts(draft.notes),
+    functions: applyFunctionDrafts(draft.functions),
     category: draft.category,
     purchasePrice: fromInput(draft.purchasePrice),
     annualUpkeep: normalizeAnnualUpkeep(Number(draft.annualUpkeep)),

@@ -15,6 +15,7 @@ import {
 } from '../../item/itemQueries';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { MoneyAmount } from '../../components/MoneyAmount';
+import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import LoadError from '../../components/app/LoadError';
 import ItemEditDialog from './ItemEditDialog';
@@ -44,7 +45,8 @@ type ItemDetailProps = {
 
 /**
  * An item's photo, its name with the line of its category, colours and container, its cost per
- * use and its other figures, its notes, and at the foot its actions, which stay in view.
+ * use and its other figures, its functions as chips, its notes, and at the foot its actions, which
+ * stay in view.
  */
 const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
   const itemQuery = useItemById(itemId);
@@ -222,6 +224,15 @@ const ItemDetail: React.FC<ItemDetailProps> = ({ itemId, onDeleted }) => {
               {getDaysBetweenUsesLabel(item.daysBetweenUses)}
             </GridFigure>
           </dl>
+          {item.functions.length > 0 && (
+            <ul data-test-id="item-detail-functions" className="flex flex-wrap gap-2 py-6">
+              {item.functions.map((fn, index) => (
+                <li key={fn.text}>
+                  <Badge data-test-id={`item-detail-function-${index + 1}`}>{fn.text}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
           {item.notes.length > 0 && (
             <ul data-test-id="item-detail-notes" className="flex flex-col gap-2 pt-6">
               {item.notes.map((note, index) => (

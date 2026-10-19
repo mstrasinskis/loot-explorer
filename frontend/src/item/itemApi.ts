@@ -19,11 +19,12 @@ const fromApiItem = ({ thumbnail, ...item }: ApiItem): Item => ({
   thumbnail: thumbnail ?? undefined,
 });
 
-// The API rejects unknown fields, so the input names each field it sends. A stored note carries
-// the time it was first saved too, which an input leaves out.
+// The API rejects unknown fields, so the input names each field it sends. A stored note or
+// function carries the time it was first saved too, which an input leaves out.
 const toItemInput = (item: ItemFields): ApiItemInput => ({
   name: item.name,
   notes: item.notes.map(({ text, source, relatedItemId }) => ({ text, source, relatedItemId })),
+  functions: item.functions.map(({ text, source }) => ({ text, source })),
   colors: item.colors,
   purchaseDate: item.purchaseDate,
   purchasePrice: item.purchasePrice,
