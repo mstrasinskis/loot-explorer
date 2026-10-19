@@ -33,6 +33,8 @@ class CatalogItem:
     purchase_price: float
     annual_upkeep: float
     notes: tuple[CatalogNote, ...]
+    # What the item can do, a short phrase each (docs/adr/0022-item-functions.md)
+    functions: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -76,6 +78,12 @@ def item_summary(item: CatalogItem, names: Mapping[uuid.UUID, str], *, with_cost
     if with_cost:
         parts.append(f"bought for ${item.purchase_price:g}, upkeep ${item.annual_upkeep:g} a year")
     return "; ".join(parts)
+
+
+def render_functions(item: CatalogItem, indent: str) -> list[str]:
+    """The item's functions on one line under its own, `Functions: a; b`, or nothing without
+    them."""
+    return [f"{indent}Functions: {'; '.join(item.functions)}"] if item.functions else []
 
 
 def render_person(

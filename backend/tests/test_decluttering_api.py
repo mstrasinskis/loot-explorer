@@ -20,7 +20,7 @@ from app.main import create_app
 from app.models import UsageRecord
 from tests.conftest import bearer, create_account, without_accounts
 from tests.helpers import CHAT_MODEL, CLIENT_HEADERS, OPENROUTER_URL, USAGE, completion
-from tests.items import ITEM, new_id, note, put_item
+from tests.items import ITEM, function, new_id, note, put_item
 
 pytestmark = pytest.mark.anyio
 
@@ -54,7 +54,12 @@ async def fill_catalog(api: httpx.AsyncClient, token: str) -> list[str]:
     """Three items, returned in the order of their IDs, and a note about the person."""
     ids = sorted(new_id() for _ in NAMES)
     for item_id, name in zip(ids, NAMES, strict=True):
-        item = {**ITEM, "name": name, "notes": [note(f"Packs for a weekend: {name}.")]}
+        item = {
+            **ITEM,
+            "name": name,
+            "notes": [note(f"Packs for a weekend: {name}.")],
+            "functions": [function("packs for a weekend")],
+        }
         assert (await put_item(api, token, item_id, item)).status_code == 201
     profile = {"notes": [note("I travel by train most weekends.", "user")]}
     assert (await api.put("/api/profile", json=profile, headers=bearer(token))).status_code == 200
@@ -106,8 +111,10 @@ async def test_a_run_sends_the_catalog_stores_the_groups_and_records_the_usage(
     assert sent["messages"][0] == {"role": "system", "content": DISCOVERY_PROMPT}
     catalog = sent["messages"][1]["content"]
     for number, name in enumerate(NAMES, 1):
-        assert f"\n{number}. {name} (bags; beige; used weekly)\n" in catalog
-        assert f"   - Packs for a weekend: {name}.\n" in catalog
+        assert (
+            f"\n{number}. {name} (bags; beige; used weekly)\n   Functions: packs for a weekend\n"
+            f"   - Packs for a weekend: {name}.\n"
+        ) in catalog
     assert "# About the person\n\n- I travel by train most weekends.\n" in catalog
     assert "# In a trial\n\nNone.\n" in catalog
     # The stored analysis is the run's, with what the run billed.

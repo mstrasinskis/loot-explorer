@@ -29,6 +29,7 @@ def catalog_item(item: models.Item) -> CatalogItem:
         purchase_price=item.purchase_price,
         annual_upkeep=item.annual_upkeep,
         notes=tuple(CatalogNote(note.text, note.related_item_id) for note in item.notes),
+        functions=tuple(function.text for function in item.functions),
     )
 
 
