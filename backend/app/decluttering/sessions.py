@@ -18,7 +18,7 @@ from app.assistant.tools import Trace
 from app.config import Settings
 from app.db import SessionFactory
 from app.decluttering.agent import Catalog, run_turn, turn_message
-from app.decluttering.analyses import read_catalog
+from app.decluttering.catalog import read_catalog
 from app.decluttering.schemas import (
     DeclutteringGroup,
     DeclutteringMessage,

@@ -17,7 +17,8 @@ from app.catalog.notes import NotesFull
 from app.catalog.schemas import thumbnail_data_url
 from app.db import SessionDep, SessionmakerDep
 from app.decluttering.agent import OPENING, DeclutteringModelDep
-from app.decluttering.analyses import analysis_response, read_analysis, read_catalog, save_analysis
+from app.decluttering.analyses import analysis_response, read_analysis, save_analysis
+from app.decluttering.catalog import read_catalog
 from app.decluttering.discovery import discover
 from app.decluttering.schemas import (
     MIN_ITEMS,
