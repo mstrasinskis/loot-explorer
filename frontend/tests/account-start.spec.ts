@@ -22,7 +22,7 @@ const UNAUTHORIZED: ErrorResponse = {
  * and 401 for any other token. The profile holds one note.
  */
 const mockAccount = async (page: Page, token: string): Promise<void> => {
-  const account: AccountResponse = { createdAt: CREATED_AT, itemCount: 3 };
+  const account: AccountResponse = { createdAt: CREATED_AT, itemCount: 3, mcpEnabled: false };
   const usage: UsageResponse = {
     requestCount: 0,
     totalTokens: 0,

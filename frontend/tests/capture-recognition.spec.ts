@@ -151,7 +151,7 @@ test('says when the server cannot be reached', async ({ page }) => {
 });
 
 test('shows the usage that the server recorded', async ({ page }) => {
-  const account: AccountResponse = { createdAt: Date.now(), itemCount: 0 };
+  const account: AccountResponse = { createdAt: Date.now(), itemCount: 0, mcpEnabled: false };
   const usage: UsageResponse = {
     requestCount: 2,
     totalTokens: 4540,
