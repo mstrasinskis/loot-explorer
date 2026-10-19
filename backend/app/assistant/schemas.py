@@ -3,7 +3,7 @@
 import uuid
 from typing import Annotated, Any, Literal
 
-from pydantic import Field, StringConstraints, field_validator
+from pydantic import Field, Strict, StringConstraints, field_validator
 from pydantic_core import PydanticCustomError
 
 from app.before_you_buy.thing import BeforeYouBuyThing
@@ -11,20 +11,7 @@ from app.catalog.fields import Storable
 from app.errors import ErrorDetail
 from app.schemas import ApiModel, IsoDate, StrictApiModel, Usage
 
-MAX_MESSAGES = 20
 MAX_MESSAGE_LENGTH = 4_000
-
-
-class ChatMessage(StrictApiModel):
-    role: Literal["user", "assistant"]
-    content: Annotated[str, StringConstraints(max_length=MAX_MESSAGE_LENGTH), Storable]
-
-    @field_validator("content")
-    @classmethod
-    def _check_not_blank(cls, value: str) -> str:
-        if not value.strip():
-            raise PydanticCustomError("blank", "A message must not be blank")
-        return value
 
 
 class Location(StrictApiModel):
@@ -38,11 +25,15 @@ class Location(StrictApiModel):
 
 
 class AssistantRequest(StrictApiModel):
-    messages: list[ChatMessage] = Field(
-        min_length=1,
-        max_length=MAX_MESSAGES,
-        description="The conversation so far, oldest first, with the user's new message last. "
-        "The server keeps nothing between requests.",
+    # A UUID comes as a string, which the strict model would refuse
+    id: Annotated[uuid.UUID, Strict(False)] = Field(
+        description="The message's ID, which the client makes, a new UUID for each message. A "
+        "request sent again with the ID of a message whose answer is stored, after a lost "
+        "answer, gets that answer and starts no run."
+    )
+    text: Annotated[str, StringConstraints(max_length=MAX_MESSAGE_LENGTH), Storable] = Field(
+        description="The person's message. The server puts the conversation's last ten "
+        "exchanges before it."
     )
     today: IsoDate | None = Field(
         default=None,
@@ -56,14 +47,12 @@ class AssistantRequest(StrictApiModel):
         "and never stored or logged.",
     )
 
-    @field_validator("messages")
+    @field_validator("text")
     @classmethod
-    def _check_last_is_the_users(cls, messages: list[ChatMessage]) -> list[ChatMessage]:
-        if messages[-1].role != "user":
-            raise PydanticCustomError(
-                "last_message_not_user", "The last message must be the user's"
-            )
-        return messages
+    def _check_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise PydanticCustomError("blank", "A message must not be blank")
+        return value
 
 
 class CitedItem(ApiModel):
@@ -125,6 +114,20 @@ class AssistantResponse(ApiModel):
         "asked to see, open, change or delete it: the app opens the item's card, where the edit "
         "and the delete are. Null otherwise."
     )
+
+
+class AssistantMessage(ApiModel):
+    """One exchange of the conversation, as the server keeps it."""
+
+    id: uuid.UUID = Field(description="The message's ID, as the client made it")
+    text: str = Field(description="The person's message")
+    answer: AssistantResponse = Field(description="The answer, as the run returned it")
+
+
+class AssistantConversation(ApiModel):
+    """The conversation so far: the last ten exchanges, oldest first."""
+
+    messages: list[AssistantMessage]
 
 
 class AssistantStepEvent(ApiModel):

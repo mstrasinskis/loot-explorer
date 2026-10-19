@@ -31,6 +31,7 @@ from app.accounts.tokens import (
     new_token,
     redact_tokens,
 )
+from app.assistant.history import append_message
 from app.config import Settings
 from app.decluttering.schemas import Assessment, Target
 from app.decluttering.sessions import create_session
@@ -38,6 +39,7 @@ from app.decluttering.trials import start_trial
 from app.main import create_app
 from app.models import (
     Account,
+    AssistantMessage,
     DeclutteringSession,
     Item,
     ItemEmbedding,
@@ -45,6 +47,7 @@ from app.models import (
     Trial,
     UsageRecord,
 )
+from tests.assistant import plain_answer
 from tests.conftest import bearer, create_account, joined_session
 from tests.helpers import ITEM_OUTPUT, OPENROUTER_URL, PNG_BYTES, completion, model_output
 from tests.items import ITEM, new_id, note, put_item
@@ -116,7 +119,8 @@ async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID
 
 async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, token: str) -> None:
     """Give the account an item with its note and its embedding entry, a photo, a note about the
-    person, a usage record, a decluttering session on the item and a trial."""
+    person, a usage record, a decluttering session on the item, a trial and an exchange of the
+    assistant chat."""
     item_id = new_id()
     assert (await put_item(api, token, item_id, ITEM)).status_code == 201
     profile = {"notes": [note("I cycle to work", "user")]}
@@ -142,6 +146,9 @@ async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, t
         target = Target(item_id=uuid.UUID(item_id), replacements=[], assessment=assessment)
         stored = await create_session(session, account_id, target, now)
         await start_trial(session, account_id, uuid.UUID(item_id), 7, "", now, stored.id)
+        await append_message(
+            session, account_id, uuid.uuid4(), "What do I own?", plain_answer("One thing."), now
+        )
         await session.commit()
 
 
@@ -207,6 +214,7 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
         UsageRecord.account_id,
         DeclutteringSession.account_id,
         Trial.account_id,
+        AssistantMessage.account_id,
     ):
         assert set(await db_connection.scalars(select(column))) == {other_id}
     assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]

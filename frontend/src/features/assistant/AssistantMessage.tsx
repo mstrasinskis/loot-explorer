@@ -12,10 +12,10 @@ import type { AssistantResponse, ToolCall } from './assistantApi';
 export type ToolCallRow = ToolCall & { id: number };
 
 export type Turn =
-  | { id: number; role: 'user'; content: string }
-  | { id: number; role: 'assistant'; answer: AssistantResponse; toolCalls: ToolCallRow[] }
+  | { id: string; role: 'user'; content: string }
+  | { id: string; role: 'assistant'; answer: AssistantResponse; toolCalls: ToolCallRow[] }
   // The items that the capture review saved, which the chat shows and the assistant never reads
-  | { id: number; role: 'added'; items: AddedItem[] };
+  | { id: string; role: 'added'; items: AddedItem[] };
 
 type AssistantMessageProps = {
   turn: Turn;

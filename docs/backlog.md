@@ -14,7 +14,7 @@ Each entry says what it blocks. Going live on Render and Supabase, which Stage 7
   - From Stage 3a the server stores catalogs and their photos ([ADR-0008](adr/0008-server-catalog.md)).
   - Token accounts hold no names or emails, but the data is pseudonymous rather than anonymous ([ADR-0006](adr/0006-token-accounts.md)).
 - **To resolve:** write an ADR that covers:
-  - what is stored, and for how long, the logs included. uvicorn's access log records client IPs next to the request paths, and from Stage 3a the paths hold item IDs.
+  - what is stored, and for how long, the logs included. uvicorn's access log records client IPs next to the request paths, and from Stage 3a the paths hold item IDs. The assistant's conversation is stored too, the account's last ten exchanges with the names of the items the answers cite, until the person clears it or newer exchanges push them out ([ADR-0024](adr/0024-assistant-conversation-on-the-server.md)).
   - how deletion works in backups. Since Stage 3b, `DELETE /api/accounts/me` deletes an account with everything it owns, but a dump taken before still holds it ([architecture.md](architecture.md#accounts-and-backups)).
   - who operates the service, and where the data and its backups live. From Stage 7, Render runs the app and Supabase holds the database and the photos, both in Frankfurt ([ADR-0013](adr/0013-render-and-supabase.md)).
   - which third parties receive data: OpenRouter and the model providers behind it, from Stage 7 Render and Supabase, and from What to wear Open-Meteo, which gets the person's rounded location or a place name with the server's IP address ([ADR-0018](adr/0018-open-meteo-weather.md)). LangSmith joins them only if the cloud ever sets `LANGSMITH_API_KEY`: a trace holds the conversation and the catalog's names, so the cloud traces nothing until this entry names it ([ADR-0015](adr/0015-langsmith-tracing.md)).
@@ -157,16 +157,11 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
   - an item's age in what `search_catalog` and `list_catalog` return, now that the prompt holds the date of today when the app sends it, or a tool for one item's details. Their results already hold the price, the upkeep and the usage frequency.
 - **Where to start:** after Stage 5. A new tool's account comes from the request, and one that writes follows `update_item`: only an item that a tool returned in the request, only what the user asked for, and the old value in the answer.
 
-### Keep the assistant's conversation across pages
-
-- **Why:** the chat keeps the conversation in its state. Since 2026-09-28 a cited item opens over the chat and keeps it, but the capture screen, Settings and a reload still start an empty chat, which the Stage 5 local check of 2026-09-27 ran into.
-- **Where to start:** a store for the conversation, and a way to start a new conversation on purpose.
-
 ### A summary of a long conversation
 
-- **Why:** the browser sends the conversation's last 20 messages, text only, and older turns drop out. LangChain's `SummarizationMiddleware` could fold the older messages into a summary instead, once the history passes a token threshold.
-- **Not now:** the server keeps nothing between requests, so the summary would end with the run, and every later message would pay for a new one, an extra model call per turn that saves nothing. The history is small: at most 20 messages, without the tool results of earlier turns. A run repeats the system prompt and its tool results in each of up to six model calls, and a summary of the history does not touch them.
-- **Where to start:** once the server keeps the conversation, in a LangGraph thread with a checkpointer, which [the conversation across pages](#keep-the-assistants-conversation-across-pages) could use too: `SummarizationMiddleware` in `create_agent`, with a token threshold in place of the cap of 20 messages. First, the LangSmith traces show what the history costs in a run's input against the prompt and the tools. The decluttering and Before you buy sessions replay their last ten exchanges and stay short by design, so they need no summary.
+- **Why:** the server keeps the conversation's last ten exchanges, text only, and older ones drop out ([ADR-0024](adr/0024-assistant-conversation-on-the-server.md)). A summary of the older exchanges could stand before them instead, so that a long talk keeps its start.
+- **Not now:** the history is small, 20 messages at most, without the tool results of earlier turns, and a summary costs a model call per exchange that drops out. A run repeats the system prompt and its tool results in each of up to six model calls, and a summary of the history does not touch them.
+- **Where to start:** a summary beside the exchanges, written by the run that drops one, and replayed before them; or LangChain's `SummarizationMiddleware` in `create_agent`, with a token threshold in place of the ten exchanges, over the same history. First, the LangSmith traces show what the history costs in a run's input against the prompt and the tools. The decluttering and Before you buy sessions replay their last ten exchanges and stay short by design, so they need no summary.
 
 ### A wrong alert for a file that is not an image
 

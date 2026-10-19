@@ -308,6 +308,26 @@ class BeforeYouBuySession(Base):
     messages: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
 
 
+class AssistantMessage(Base):
+    """One exchange of the assistant chat: the person's message and the answer, as the API
+    returned it. The server keeps the account's last ten exchanges, which a request replays to
+    the model and the chat shows after a reload, and deletes the older ones as new ones come. The
+    client makes the ID, so that a message sent again after a lost answer finds its exchange
+    instead of running again."""
+
+    __tablename__ = "assistant_messages"
+
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # The person's message
+    text: Mapped[str]
+    # The answer as app/assistant/schemas.py's AssistantResponse renders it to JSON
+    answer: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
 class UsageRecord(Base):
     """What the provider billed for one request of an account, failed requests included."""
 

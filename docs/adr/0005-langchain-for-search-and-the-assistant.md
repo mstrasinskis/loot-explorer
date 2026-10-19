@@ -1,6 +1,6 @@
 # ADR-0005: LangChain for search and the assistant
 
-**Status:** Accepted · 2026-09-23 · Updated 2026-10-03
+**Status:** Accepted · 2026-09-23 · Updated 2026-10-19
 
 ## Context
 
@@ -15,15 +15,13 @@ Recognition is a port of the TypeScript client. Golden fixtures pin its prompt, 
 - **LangChain:** search and the assistant use `langchain`, `langchain-core` and integration packages. The chat model is `ChatOpenRouter` from `langchain-openrouter`, so OpenRouter stays the only AI provider ([ADR-0002](0002-recognition-on-backend.md)).
 - **The assistant** is a tool-calling agent built with `create_agent`.
   - A clarifying question is an ordinary conversation turn.
-  - The client sends the conversation history with each request, and the server keeps no conversation state.
+  - The server keeps the conversation, its last ten exchanges, and puts them before each message as the agent's history ([ADR-0024](0024-assistant-conversation-on-the-server.md)).
 - **LangGraph is allowed.** It is part of LangChain, and application code may import `langgraph` where a feature needs a graph, an interrupt, a checkpointer or a store. Today nothing does.
 - **Recognition** keeps its direct `httpx` client.
 
 ## Consequences
 
-- **No server-side conversation state,** as the assistant stands:
-  - Requests grow with the conversation, so the API caps how many turns it accepts and how long they can be.
-  - A conversation is lost on a page reload unless the client stores it.
+- **The conversation state is a table of ours,** not a LangGraph thread: the server replays the last ten exchanges, text only, and a request is one message of at most 4,000 characters ([ADR-0024](0024-assistant-conversation-on-the-server.md)).
 - **Durable workflows,** such as resumable runs or human approval steps, are possible with a checkpointer and a store. None is planned, and a feature that needs them designs them anew.
 - **Locked dependency:** `uv.lock` pins `langgraph` like any other package. Upgrading `langchain` can change the agent's behavior, and the tests with a scripted fake chat model catch such changes.
 - **Separate OpenRouter clients:** recognition uses `httpx`, the assistant `ChatOpenRouter`, and the embeddings a client of our own ([ADR-0012](0012-own-catalog-search-and-embeddings.md)). All read the key from the same backend setting.

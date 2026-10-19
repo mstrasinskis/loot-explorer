@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { expect, type Page, type Route, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
+import { mockEmptyConversation } from './utils/assistant-utils';
 import { makeToken, storeAccountToken } from './utils/account-utils';
 import { makeApiItem } from './utils/item-utils';
 import { uploadPhoto } from './utils/photo-utils';
@@ -72,6 +73,7 @@ test.beforeEach(async ({ page }) => {
   await mockDuplicateCheck(page, () => []);
   // Saving or cancelling the review returns to the home page.
   await mockNoTrials(page);
+  await mockEmptyConversation(page);
 });
 
 const analyzeDemoPhoto = async (page: Page): Promise<void> => {

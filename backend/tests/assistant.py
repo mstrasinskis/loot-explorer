@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app import seed
 from app.accounts.service import find_account
-from app.assistant.schemas import Location
+from app.assistant.schemas import AssistantResponse, Location
 from app.assistant.tools import ToolContext, Trace
 from app.assistant.weather import WeatherClient
 from app.catalog.handles import handle
@@ -219,3 +219,19 @@ def completion_with_tool_call(name: str, arguments: dict[str, Any]) -> dict[str,
         ],
         "usage": USAGE,
     }
+
+
+def plain_answer(reply: str, question: str | None = None) -> AssistantResponse:
+    """An answer as the route stores it, with nothing but its reply and its question."""
+    return AssistantResponse(
+        reply=reply,
+        question=question,
+        items=[],
+        sources=[],
+        tool_calls=[],
+        usage=None,
+        needs_location=False,
+        offers_decluttering=False,
+        purchase=None,
+        open_item_id=None,
+    )
