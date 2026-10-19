@@ -444,6 +444,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/functions/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Item Functions
+         * @description Refresh the functions of the account's items, and follow the run as server-sent events.
+         *
+         *     One call to the chat model per item, with the item's text as its embedding reads it, and
+         *     one embedding request per item whose functions lack a vector. An item whose functions the
+         *     model read from its current text already is skipped. The model's functions replace the
+         *     item's, but the functions the person wrote stay, and an item edited during its call keeps
+         *     its functions until the next refresh.
+         *
+         *     Each event's data is a JSON object with its `type`: an `item` for each item once it is
+         *     done, with its outcome, then one last event, the `done`, with the counts and what the run
+         *     billed, or an `error` with the API's error body and the code `invalid_model_output`,
+         *     `provider_error`, `provider_timeout` or `sensitive_content`, which ends the run: the items
+         *     before it keep their new functions, and the next refresh goes on from them. The response
+         *     is 200 once the run starts; without an OpenRouter key it is 503 `not_configured` before
+         *     any work. A comment line keeps the connection alive every 15 seconds. Each call that the
+         *     provider billed counts in `GET /api/usage`, under `functions` or `embedding`, in a failed
+         *     run too, and so does each one that ended before the client left, which cancels the run.
+         */
+        post: operations["refresh_item_functions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1489,6 +1525,83 @@ export interface components {
              * @description A capability as a short phrase in English, such as `boils water`
              */
             text: string;
+        };
+        /**
+         * FunctionsRefreshDoneEvent
+         * @description The last event of a run that reached its end.
+         */
+        FunctionsRefreshDoneEvent: {
+            /** Changed */
+            changed: number;
+            /** Current */
+            current: number;
+            /** Generated */
+            generated: number;
+            /**
+             * Total
+             * @description How many items the run covered
+             */
+            total: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "done";
+            /** @description What the run billed in all, under the chat model's name, or null */
+            usage: components["schemas"]["Usage"] | null;
+        };
+        /**
+         * FunctionsRefreshErrorEvent
+         * @description The last event of a run that failed, with the API's error body.
+         */
+        FunctionsRefreshErrorEvent: {
+            error: components["schemas"]["ErrorDetail"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "error";
+            /** @description Null unless the provider billed the run */
+            usage: components["schemas"]["Usage"] | null;
+        };
+        /**
+         * FunctionsRefreshItemEvent
+         * @description One item of the run, sent once it is done.
+         */
+        FunctionsRefreshItemEvent: {
+            /**
+             * Functioncount
+             * @description How many functions the item has now
+             */
+            functionCount: number;
+            /**
+             * Index
+             * @description The item's place in the run, from 1
+             */
+            index: number;
+            /**
+             * Itemid
+             * Format: uuid
+             */
+            itemId: string;
+            /** Name */
+            name: string;
+            /**
+             * Outcome
+             * @description `generated`: the model named the functions, which replaced the item's but the person's own; `current`: the model had read the item's text already, so it was not asked; `changed`: the item was edited during its call and keeps its functions until the next refresh
+             * @enum {string}
+             */
+            outcome: "generated" | "current" | "changed";
+            /**
+             * Total
+             * @description How many items the run covers
+             */
+            total: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "item";
         };
         /** HealthResponse */
         HealthResponse: {
@@ -3292,6 +3405,56 @@ export interface operations {
             };
             /** @description not_found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    refresh_item_functions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

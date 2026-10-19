@@ -1792,6 +1792,140 @@
         "title": "FunctionInput",
         "type": "object"
       },
+      "FunctionsRefreshDoneEvent": {
+        "description": "The last event of a run that reached its end.",
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "current": {
+            "title": "Current",
+            "type": "integer"
+          },
+          "generated": {
+            "title": "Generated",
+            "type": "integer"
+          },
+          "total": {
+            "description": "How many items the run covered",
+            "title": "Total",
+            "type": "integer"
+          },
+          "type": {
+            "const": "done",
+            "title": "Type",
+            "type": "string"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the run billed in all, under the chat model's name, or null"
+          }
+        },
+        "required": [
+          "type",
+          "total",
+          "generated",
+          "current",
+          "changed",
+          "usage"
+        ],
+        "title": "FunctionsRefreshDoneEvent",
+        "type": "object"
+      },
+      "FunctionsRefreshErrorEvent": {
+        "description": "The last event of a run that failed, with the API's error body.",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          },
+          "type": {
+            "const": "error",
+            "title": "Type",
+            "type": "string"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null unless the provider billed the run"
+          }
+        },
+        "required": [
+          "type",
+          "error",
+          "usage"
+        ],
+        "title": "FunctionsRefreshErrorEvent",
+        "type": "object"
+      },
+      "FunctionsRefreshItemEvent": {
+        "description": "One item of the run, sent once it is done.",
+        "properties": {
+          "functionCount": {
+            "description": "How many functions the item has now",
+            "title": "Functioncount",
+            "type": "integer"
+          },
+          "index": {
+            "description": "The item's place in the run, from 1",
+            "title": "Index",
+            "type": "integer"
+          },
+          "itemId": {
+            "format": "uuid",
+            "title": "Itemid",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outcome": {
+            "description": "`generated`: the model named the functions, which replaced the item's but the person's own; `current`: the model had read the item's text already, so it was not asked; `changed`: the item was edited during its call and keeps its functions until the next refresh",
+            "enum": [
+              "generated",
+              "current",
+              "changed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "total": {
+            "description": "How many items the run covers",
+            "title": "Total",
+            "type": "integer"
+          },
+          "type": {
+            "const": "item",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "index",
+          "total",
+          "itemId",
+          "name",
+          "outcome",
+          "functionCount"
+        ],
+        "title": "FunctionsRefreshItemEvent",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -4784,6 +4918,121 @@
           }
         ],
         "summary": "Record Trial Need"
+      }
+    },
+    "/api/functions/refresh": {
+      "post": {
+        "description": "Refresh the functions of the account's items, and follow the run as server-sent events.\n\nOne call to the chat model per item, with the item's text as its embedding reads it, and\none embedding request per item whose functions lack a vector. An item whose functions the\nmodel read from its current text already is skipped. The model's functions replace the\nitem's, but the functions the person wrote stay, and an item edited during its call keeps\nits functions until the next refresh.\n\nEach event's data is a JSON object with its `type`: an `item` for each item once it is\ndone, with its outcome, then one last event, the `done`, with the counts and what the run\nbilled, or an `error` with the API's error body and the code `invalid_model_output`,\n`provider_error`, `provider_timeout` or `sensitive_content`, which ends the run: the items\nbefore it keep their new functions, and the next refresh goes on from them. The response\nis 200 once the run starts; without an OpenRouter key it is 503 `not_configured` before\nany work. A comment line keeps the connection alive every 15 seconds. Each call that the\nprovider billed counts in `GET /api/usage`, under `functions` or `embedding`, in a failed\nrun too, and so does each one that ended before the client left, which cancels the run.",
+        "operationId": "refresh_item_functions",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "properties": {
+                    "data": {
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "discriminator": {
+                          "mapping": {
+                            "done": "#/components/schemas/FunctionsRefreshDoneEvent",
+                            "error": "#/components/schemas/FunctionsRefreshErrorEvent",
+                            "item": "#/components/schemas/FunctionsRefreshItemEvent"
+                          },
+                          "propertyName": "type"
+                        },
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/FunctionsRefreshItemEvent"
+                          },
+                          {
+                            "$ref": "#/components/schemas/FunctionsRefreshDoneEvent"
+                          },
+                          {
+                            "$ref": "#/components/schemas/FunctionsRefreshErrorEvent"
+                          }
+                        ],
+                        "title": "Streamitem Refresh Item Functions"
+                      },
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_configured"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Refresh Item Functions"
       }
     },
     "/api/health": {
