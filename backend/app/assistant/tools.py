@@ -2,7 +2,10 @@
 the knowledge base, its advice and its help with the app, and the weather. `update_item` changes
 the fields of an item that the user asked to change, bound to the items that a tool returned in
 the request. Each records its call in the request's trace, and returns an explicit error result
-when it fails, so that the model can never mistake a failure for data."""
+when it fails, so that the model can never mistake a failure for data.
+
+The readers of the catalog, `search_items()`, `list_items()` and `summarize_items()`, are the
+MCP server's too (app/mcp), over a `CatalogContext` of its own."""
 
 import json
 import re
@@ -160,24 +163,14 @@ def sum_usage(trace: Trace, model: str) -> Usage | None:
 
 
 @dataclass
-class ToolContext:
-    """What the tools are bound to: the request's account, trace and location, and the app's
-    clients. The location is the person's own, from the request, which the weather tool reads
-    when the question names no place; nothing stores or logs it."""
+class CatalogContext:
+    """What the readers of the catalog are bound to: the request's account and trace, and the
+    embeddings client. The MCP server binds them too (app/mcp)."""
 
     sessionmaker: SessionFactory
     account_id: uuid.UUID
     embeddings: OpenRouterEmbeddings
-    store: PGVectorStore
     trace: Trace
-    weather: WeatherClient
-    location: Location | None = None
-
-    async def run(
-        self, name: str, arguments: dict[str, Any], work: Awaitable[tuple[dict[str, Any], str]]
-    ) -> str:
-        """`run_tool()` on the request's trace."""
-        return await run_tool(self.trace, name, arguments, work)
 
     async def embed_query(self, text: str) -> list[float]:
         """Embed a query, one model call, and note what it billed. Raises ApiError."""
@@ -187,6 +180,23 @@ class ToolContext:
 
         vectors = await with_usage(self.embeddings.embed([text], input_type="query"), note)
         return vectors[0]
+
+
+@dataclass
+class ToolContext(CatalogContext):
+    """What the assistant's tools are bound to, besides: the knowledge-base store, the weather
+    client and the request's location. The location is the person's own, from the request, which
+    the weather tool reads when the question names no place; nothing stores or logs it."""
+
+    store: PGVectorStore
+    weather: WeatherClient
+    location: Location | None = None
+
+    async def run(
+        self, name: str, arguments: dict[str, Any], work: Awaitable[tuple[dict[str, Any], str]]
+    ) -> str:
+        """`run_tool()` on the request's trace."""
+        return await run_tool(self.trace, name, arguments, work)
 
 
 def describe_error(error: Exception) -> str:
@@ -211,7 +221,7 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         colors with the dominant first, its notes, its functions, what it can do, its purchase
         price and annual upkeep in dollars, how often it is used, and the container that holds
         it, with its ID, or null."""
-        return await context.run("search_catalog", {"query": query}, _search(context, query))
+        return await context.run("search_catalog", {"query": query}, search_items(context, query))
 
     @tool
     async def list_catalog(
@@ -235,7 +245,7 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         arguments = {"categories": categories, "colors": colors, "container": container}
         given = {name: value for name, value in arguments.items() if value is not None}
         return await context.run(
-            "list_catalog", given, _list(context, categories, colors, container)
+            "list_catalog", given, list_items(context, categories, colors, container)
         )
 
     @tool
@@ -271,7 +281,7 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         container, the total purchase price and the total annual upkeep in dollars, and the
         items that are never used, with their IDs. Use it for totals, worth, upkeep, counts over
         the whole catalog and "what do I never use". It takes no arguments."""
-        return await context.run("summarize_catalog", {}, _summarize(context))
+        return await context.run("summarize_catalog", {}, summarize_items(context))
 
     @tool
     async def get_weather(
@@ -349,7 +359,7 @@ def _count(number: int, noun: str) -> str:
     return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
 
 
-def _fields(item: Item | ItemInput) -> dict[str, Any]:
+def item_fields(item: Item | ItemInput) -> dict[str, Any]:
     """The fields of an item as a result lists them, besides its ID."""
     return {
         "name": item.name,
@@ -363,13 +373,13 @@ def _fields(item: Item | ItemInput) -> dict[str, Any]:
 
 def _brief(trace: Trace, item: Item) -> dict[str, Any]:
     """An item as a result lists it, recorded in the trace."""
-    return {"id": trace.add_item(item.id, item.number, item.name)} | _fields(item)
+    return {"id": trace.add_item(item.id, item.number, item.name)} | item_fields(item)
 
 
-async def _load_items(
+async def load_items(
     session: AsyncSession, account_id: uuid.UUID, ids: list[uuid.UUID]
 ) -> list[Item]:
-    """The account's items with `ids`, in that order."""
+    """The account's items with `ids`, in that order, without those it has not."""
     rows = await session.scalars(
         select(Item).where(Item.account_id == account_id, Item.id.in_(ids))
     )
@@ -377,15 +387,17 @@ async def _load_items(
     return [by_id[item_id] for item_id in ids if item_id in by_id]
 
 
-async def _search(context: ToolContext, query: str) -> tuple[dict[str, Any], str]:
+async def search_items(context: CatalogContext, query: str) -> tuple[dict[str, Any], str]:
+    """The items nearest to the query, one embedding call, each with its notes, its functions
+    and its container, with the summary of the call."""
     vector = await context.embed_query(query)
     async with context.sessionmaker() as session:
         ids = await nearest_items(session, context.account_id, vector)
-        items = await _load_items(session, context.account_id, ids)
+        items = await load_items(session, context.account_id, ids)
         holder_ids = [uuid.UUID(item.stored_in) for item in items if item.stored_in]
         holders = {
             str(holder.id): holder
-            for holder in await _load_items(session, context.account_id, holder_ids)
+            for holder in await load_items(session, context.account_id, holder_ids)
         }
     trace = context.trace
     results = []
@@ -410,12 +422,12 @@ async def _search(context: ToolContext, query: str) -> tuple[dict[str, Any], str
 async def _find_container(session: AsyncSession, account_id: uuid.UUID, container: str) -> Item:
     number = parse_handle(container)
     if number is None:
-        raise ToolError("container must be an item ID, as search_catalog returns it.")
+        raise ToolError("container must be an item ID, such as 23K, as the tools return it.")
     holder = await session.scalar(
         select(Item).where(Item.account_id == account_id, Item.number == number)
     )
     if holder is None:
-        raise ToolError("No item has this ID. Find the container with search_catalog first.")
+        raise ToolError("No item has this ID. Find the container with a search first.")
     return holder
 
 
@@ -427,12 +439,15 @@ def _check_values(values: list[str] | None, known: tuple[str, ...], name: str) -
         )
 
 
-async def _list(
-    context: ToolContext,
+async def list_items(
+    context: CatalogContext,
     categories: list[str] | None,
     colors: list[str] | None,
     container: str | None,
+    offset: int = 0,
 ) -> tuple[dict[str, Any], str]:
+    """The items that match every filter, in the order of their names, MAX_LISTED from `offset`
+    on, with their count over all, whether more follow, and the summary of the call."""
     _check_values(categories, CATEGORIES, "categories")
     _check_values(colors, COLORS, "colors")
     query = select(Item).where(Item.account_id == context.account_id)
@@ -446,11 +461,12 @@ async def _list(
             context.trace.add_item(holder.id, holder.number, holder.name)
             query = query.where(Item.stored_in == str(holder.id))
         total = await session.scalar(select(func.count()).select_from(query.subquery()))
-        items = list(await session.scalars(query.order_by(Item.name, Item.id).limit(MAX_LISTED)))
+        page = query.order_by(Item.name, Item.id).offset(offset).limit(MAX_LISTED)
+        items = list(await session.scalars(page))
     result = {
         "items": [_brief(context.trace, item) for item in items],
         "totalCount": total,
-        "hasMore": total > len(items),
+        "hasMore": total > offset + len(items),
     }
     return result, _count(total, "item")
 
@@ -473,7 +489,9 @@ async def _search_knowledge(
     return {"chunks": chunks}, _count(len(results), "chunk")
 
 
-async def _summarize(context: ToolContext) -> tuple[dict[str, Any], str]:
+async def summarize_items(context: CatalogContext) -> tuple[dict[str, Any], str]:
+    """The catalog summed up: the counts, the totals and the items never used, with the summary
+    of the call."""
     account_id = context.account_id
     contents = aliased(Item)
     async with context.sessionmaker() as session:
@@ -592,7 +610,7 @@ async def _update(
             after = ItemInput.model_validate(before.model_dump(by_alias=False) | fields)
         except ValidationError as error:
             raise ToolError(_problems(error)) from None
-        was, becomes = _fields(before), _fields(after)
+        was, becomes = item_fields(before), item_fields(after)
         changed = {
             key: {"from": was[key], "to": becomes[key]} for key in was if was[key] != becomes[key]
         }
@@ -611,8 +629,8 @@ async def _update(
         await embed_item(
             context.embeddings, context.sessionmaker, context.account_id, item_id, text
         )
-    item_fields = {"id": context.trace.add_item(item_id, number, after.name)} | becomes
-    result = {"item": item_fields, "changed": changed}
+    updated = {"id": context.trace.add_item(item_id, number, after.name)} | becomes
+    result = {"item": updated, "changed": changed}
     if not changed:
         return result, "nothing changed"
     return result, f"{after.name}: {', '.join(_FIELD_WORDS[key] for key in changed)}"

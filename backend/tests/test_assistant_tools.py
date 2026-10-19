@@ -331,15 +331,15 @@ async def test_list_catalog_rejects_an_unknown_category(context: ToolContext) ->
 @pytest.mark.parametrize(
     ("container", "error"),
     [
-        ("the toolbox", "container must be an item ID, as search_catalog returns it."),
-        (BY_NAME["Toolbox"], "container must be an item ID, as search_catalog returns it."),
+        ("the toolbox", "container must be an item ID, such as 23K, as the tools return it."),
+        (BY_NAME["Toolbox"], "container must be an item ID, such as 23K, as the tools return it."),
         # The toolbox's handle with a digit changed, which its letter no longer fits
         (
             handle(SEED_NUMBERS[BY_NAME["Toolbox"]] + 1)[:-1]
             + SEED_HANDLES[BY_NAME["Toolbox"]][-1],
-            "container must be an item ID, as search_catalog returns it.",
+            "container must be an item ID, such as 23K, as the tools return it.",
         ),
-        (handle(999), "No item has this ID. Find the container with search_catalog first."),
+        (handle(999), "No item has this ID. Find the container with a search first."),
     ],
 )
 async def test_list_catalog_needs_a_container_handle_of_the_account(
@@ -500,9 +500,7 @@ async def test_the_tools_see_only_the_accounts_items(
     assert listed == {"items": [], "totalCount": 0, "hasMore": False}
     assert (summary["itemCount"], summary["byContainer"], summary["neverUsed"]) == (0, [], [])
     assert (summary["totalPurchasePrice"], summary["totalAnnualUpkeep"]) == (0, 0)
-    assert contents == {
-        "error": "No item has this ID. Find the container with search_catalog first."
-    }
+    assert contents == {"error": "No item has this ID. Find the container with a search first."}
     assert found == {"items": []}
     assert context.trace.items == {}
     # A write needs a handle of this turn, and no tool returned the seed's to this account

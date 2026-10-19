@@ -152,8 +152,8 @@ async def send_message(
         sessionmaker,
         account.id,
         embeddings,
-        store,
         trace,
+        store,
         WeatherClient(http_client),
         location=body.location,
     )
