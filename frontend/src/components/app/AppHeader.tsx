@@ -41,7 +41,7 @@ type AppHeaderProps = {
   back?: { to: string; testId: string };
   /**
    * On the phone, a title of two lines in place of `title` beside the back button: what is open,
-   * such as a decluttering group, over where it belongs.
+   * such as the item of a decluttering session, over where it belongs.
    */
   phoneTitle?: { title: string; detail: string };
 };

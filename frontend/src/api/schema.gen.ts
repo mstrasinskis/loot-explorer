@@ -219,41 +219,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/decluttering/analysis": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read Latest Analysis
-         * @description The account's latest analysis, with what its run billed. An account that has run none
-         *     gets 404 `not_found`.
-         */
-        get: operations["read_latest_analysis"];
-        put?: never;
-        /**
-         * Run Analysis
-         * @description Run the discovery over the account's catalog, or over the items the body names, store the
-         *     result as the account's analysis, in place of the last one, with what the run billed, and
-         *     return it.
-         *
-         *     One call to the chat model, with every item, its notes, the notes about the person and the
-         *     active trials, whose items the discovery treats as absent. With a body, the call holds the
-         *     named items alone, which must be the account's, at least two, each once, otherwise 400
-         *     `invalid_request`, and the analysis keeps their IDs. A catalog of fewer than two items gets
-         *     an empty analysis without a call. The call that the provider billed counts in
-         *     `GET /api/usage`, a failed one too. Without an OpenRouter key, the answer is 503
-         *     `not_configured` before any work.
-         */
-        post: operations["run_analysis"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/decluttering/sessions": {
         parameters: {
             query?: never;
@@ -270,17 +235,34 @@ export interface paths {
         put?: never;
         /**
          * Start Decluttering Session
-         * @description Start a session on a group of the latest analysis, by its index, and run the opening
-         *     turn: the agent ranks the group's items as candidates and asks its first question. The
-         *     session keeps the group as the analysis proposed it, so a later analysis does not change
-         *     it.
+         * @description Find an item to let go and start a session on it, following the start as server-sent
+         *     events.
+         *
+         *     Each event's data is a JSON object with its `type`: a `step` as each step begins, then one
+         *     last event: the `session`, a `nothing` when nothing stands out, or an `error` with the API's
+         *     error body and the code `invalid_request`, `invalid_model_output`, `sensitive_content`,
+         *     `call_limit_exceeded`, `provider_error` or `provider_timeout`. The response is 200 once the
+         *     run starts: only a request that fails before it gets an error status. A comment line keeps
+         *     the connection alive every 15 seconds.
+         *
+         *     The steps: `replacements`, which reads the catalog and, for every item that is in no trial
+         *     and that no session or trial settled, the other items with a function near one of its own,
+         *     and shortlists the items that those could replace by the rules of
+         *     `app/decluttering/shortlist.py`; `assessment`, one call to the chat model, which judges for
+         *     each shortlisted item whether the replacements cover what it does for the person; and
+         *     `opening`, the session on the first item the assessment is confident about, else the first
+         *     it is tentative about, whose opening turn is the agent's view of the item. With a body, the
+         *     run looks among the items it names, which must be the account's, otherwise `invalid_request`
+         *     with the code `unknown_item`; with one item, that item is the target, whatever the
+         *     assessment says, and an open session on it is returned instead of a new one. Without a
+         *     shortlisted item there is no model call, and the `nothing` event says `no_replacements`;
+         *     without a confident or tentative assessment, `no_recommendation`.
          *
          *     The agent reads the whole catalog with its notes and the active trials, and writes through
-         *     its tools: a note on an item or about the person, with the source `decluttering`, and a trial,
-         *     once the person agrees. Each model call that the provider billed counts in `GET /api/usage`,
-         *     under `decluttering`, in a failed request too. A failed opening turn leaves no session. Without
-         *     an analysis, 404 `not_found`; with an index past the analysis's groups, 400
-         *     `invalid_request`. Without an OpenRouter key, 503 `not_configured` before any work.
+         *     its tools: a note on an item or about the person, with the source `decluttering`, and a
+         *     trial, once the person agrees. Each model call that the provider billed counts in
+         *     `GET /api/usage`, under `decluttering`, in a failed request too. A failed opening turn
+         *     leaves no session. Without an OpenRouter key, 503 `not_configured` before any work.
          */
         post: operations["start_decluttering_session"];
         delete?: never;
@@ -321,8 +303,10 @@ export interface paths {
         put?: never;
         /**
          * Close Decluttering Session
-         * @description Close the session: it takes no more messages, and stays readable. Closing it again
-         *     changes nothing. A session that is not the account's gets 404.
+         * @description Close the session with the person's decision: `keep` the item, which no run targets
+         *     again until the item is edited, `skip` it, which no run targets again for thirty days, or
+         *     none, without a body. It takes no more messages, and stays readable with its outcome.
+         *     Closing it again changes nothing. A session that is not the account's gets 404.
          */
         post: operations["close_decluttering_session"];
         delete?: never;
@@ -342,9 +326,9 @@ export interface paths {
         put?: never;
         /**
          * Send Decluttering Message
-         * @description Say something in the session and get the agent's turn on it: its reply, the candidates
-         *     in their new order, its question, and what its tools wrote. The agent reads the session's
-         *     last ten turns and the catalog as it is now.
+         * @description Say something in the session and get the agent's turn on it: its reply, its question,
+         *     and what its tools wrote. The agent reads the session's last ten turns and the catalog as
+         *     it is now.
          *
          *     A failed turn leaves the session as it was, and what the tools wrote before the failure
          *     stays in the catalog. A closed session gets 400 `invalid_request`, and a session that is
@@ -682,6 +666,39 @@ export interface components {
             itemCount: number;
         };
         /**
+         * Assessment
+         * @description The assessment of the target: whether its replacements cover what it does for the
+         *     person, as the model judged it from the functions and the notes.
+         */
+        Assessment: {
+            /**
+             * Covered
+             * @description The target's functions that the replacements cover, each with those that cover it
+             */
+            covered: components["schemas"]["CoveredFunction"][];
+            /**
+             * Doubt
+             * @description The question to ask the person before being sure, or null
+             */
+            doubt: string | null;
+            /**
+             * Uncovered
+             * @description The functions that matter to the person and no replacement covers
+             */
+            uncovered: string[];
+            /**
+             * Verdict
+             * @description `confident` when the replacements cover everything that matters, `tentative` when they cover most of it or a doubt remains, `none` when a function that matters stays uncovered
+             * @enum {string}
+             */
+            verdict: "confident" | "tentative" | "none";
+            /**
+             * Why
+             * @description What the replacements cover and what would be lost, for the person
+             */
+            why: string;
+        };
+        /**
          * AssistantAnswerEvent
          * @description The last event of a run that answered.
          */
@@ -736,7 +753,7 @@ export interface components {
             needsLocation: boolean;
             /**
              * Offersdecluttering
-             * @description True when the person asked to declutter a part of their catalog and `items` holds it, two or more: the app then offers to look for excess among them, a run of `POST /api/decluttering/analysis` on their IDs.
+             * @description True when the person asked to declutter a part of their catalog, or one item, and `items` holds it: the app then offers to look at the items for what could go, a start of a decluttering session, `POST /api/decluttering/sessions` with their IDs.
              */
             offersDecluttering: boolean;
             /** @description The thing, when the person is thinking of buying something, as the conversation describes it: the app then offers to think the purchase over with them, a Before you buy session on it, `POST /api/before-you-buy/sessions` with the thing and no photo. Null otherwise. */
@@ -1044,47 +1061,6 @@ export interface components {
              */
             image: string;
         };
-        /**
-         * Candidate
-         * @description One item of the group as a candidate for parting, as the agent ranked it.
-         */
-        Candidate: {
-            /**
-             * Benefit
-             * @description What parting with it would give: space, money, upkeep
-             */
-            benefit: string;
-            /**
-             * Itemid
-             * Format: uuid
-             */
-            itemId: string;
-            /**
-             * Losses
-             * @description What living without it would cost the person
-             */
-            losses: string;
-            /**
-             * Missinginformation
-             * @description What the agent would need to know to be sure, or null
-             */
-            missingInformation: string | null;
-            /**
-             * Purchase
-             * @description What a substitute would need bought, or null
-             */
-            purchase: string | null;
-            /**
-             * Substituteids
-             * @description The items the person owns that cover its role: items of the catalog, none in a trial
-             */
-            substituteIds: string[];
-            /**
-             * Why
-             * @description Why it may be excess, for the person
-             */
-            why: string;
-        };
         /** ChatMessage */
         ChatMessage: {
             /** Content */
@@ -1104,6 +1080,22 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /**
+         * CoveredFunction
+         * @description A function of the target that replacements cover, as the assessment judged.
+         */
+        CoveredFunction: {
+            /**
+             * Function
+             * @description The function, as the target lists it
+             */
+            function: string;
+            /**
+             * Replacementids
+             * @description The replacements that cover it
+             */
+            replacementIds: string[];
         };
         /** CreateAccountRequest */
         CreateAccountRequest: {
@@ -1127,68 +1119,18 @@ export interface components {
             token: string;
         };
         /**
-         * DeclutteringAnalysis
-         * @description The account's latest analysis: when the discovery ran, on which model, what it looked at,
-         *     its groups, and what the run billed.
+         * DeclutteringErrorEvent
+         * @description The last event of a start that failed, with the API's error body.
          */
-        DeclutteringAnalysis: {
+        DeclutteringErrorEvent: {
+            error: components["schemas"]["ErrorDetail"];
             /**
-             * Createdat
-             * @description Unix milliseconds
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
-            createdAt: number;
-            /**
-             * Groups
-             * @description The most likely excess first, at most ten. Empty when the model found none, or when the items were fewer than two
-             */
-            groups: components["schemas"]["DeclutteringGroup"][];
-            /**
-             * Itemids
-             * @description The items the run looked at, when the request chose them, in its order. Null when the run read the whole catalog.
-             */
-            itemIds: string[] | null;
-            /**
-             * Model
-             * @description The chat model that proposed the groups
-             */
-            model: string;
-            /** @description What the run billed. Null when the provider reported no usage, or when the catalog was too small for a call */
+            type: "error";
+            /** @description Null unless the provider billed the start */
             usage: components["schemas"]["Usage"] | null;
-        };
-        /**
-         * DeclutteringAnalysisInput
-         * @description The items to look at, when the run is not over the whole catalog.
-         */
-        DeclutteringAnalysisInput: {
-            /**
-             * Itemids
-             * @description The items to look at, at least two of the account's, each once, such as the ones the assistant named. Without a body, the run reads the whole catalog.
-             */
-            itemIds: string[];
-        };
-        /**
-         * DeclutteringGroup
-         * @description A hypothesis of the discovery: items that serve the same purpose, so that one of them may
-         *     be excess. The session on the group decides that with the person.
-         */
-        DeclutteringGroup: {
-            /**
-             * Itemids
-             * @description The group's items, at least two, in the model's order
-             */
-            itemIds: string[];
-            /** Purposes */
-            purposes: components["schemas"]["Purpose"][];
-            /**
-             * Title
-             * @description A few words
-             */
-            title: string;
-            /**
-             * Why
-             * @description What the items share and why the group may hold excess, for the person
-             */
-            why: string;
         };
         /**
          * DeclutteringMessage
@@ -1214,6 +1156,25 @@ export interface components {
             text: string;
         };
         /**
+         * DeclutteringNothingEvent
+         * @description The last event of a start that opened no session: nothing stands out.
+         */
+        DeclutteringNothingEvent: {
+            /**
+             * Reason
+             * @description `no_replacements` when no item that a session could be on has a replacement among the others, so the model was not called; `no_recommendation` when the assessment found no item whose replacements cover it
+             * @enum {string}
+             */
+            reason: "no_replacements" | "no_recommendation";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "nothing";
+            /** @description What the assessment billed, or null */
+            usage: components["schemas"]["Usage"] | null;
+        };
+        /**
          * DeclutteringSession
          * @description A session with its turns, the opening turn first.
          */
@@ -1223,8 +1184,6 @@ export interface components {
              * @description Unix milliseconds
              */
             createdAt: number;
-            /** @description The session's group, as the analysis proposed it when the session started */
-            group: components["schemas"]["DeclutteringGroup"];
             /**
              * Id
              * Format: uuid
@@ -1233,15 +1192,42 @@ export interface components {
             /** Messages */
             messages: components["schemas"]["DeclutteringMessage"][];
             /**
+             * Outcome
+             * @description What the person decided when closing the session: `keep` or `skip`. Null for a session closed without a decision, or still open.
+             */
+            outcome: ("keep" | "skip") | null;
+            /**
              * Status
              * @enum {string}
              */
             status: "open" | "closed";
+            /** @description The item the session is on, with the replacements and the assessment as they were when the session started */
+            target: components["schemas"]["Target"];
             /**
              * Updatedat
              * @description Unix milliseconds, of the last turn or the close
              */
             updatedAt: number;
+        };
+        /** DeclutteringSessionClose */
+        DeclutteringSessionClose: {
+            /**
+             * Outcome
+             * @description What the person decided: `keep` the item, or `skip` it for now. Null, or no body, closes the session without a decision.
+             */
+            outcome?: ("keep" | "skip") | null;
+        };
+        /**
+         * DeclutteringSessionEvent
+         * @description The last event of a start that opened a session, or found one open on the item.
+         */
+        DeclutteringSessionEvent: {
+            session: components["schemas"]["DeclutteringSessionResult"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "session";
         };
         /** DeclutteringSessionList */
         DeclutteringSessionList: {
@@ -1253,7 +1239,7 @@ export interface components {
         };
         /**
          * DeclutteringSessionResult
-         * @description The session that a start returns, with what the opening turn billed.
+         * @description The session that a start returns, with what the start billed.
          */
         DeclutteringSessionResult: {
             /**
@@ -1261,8 +1247,6 @@ export interface components {
              * @description Unix milliseconds
              */
             createdAt: number;
-            /** @description The session's group, as the analysis proposed it when the session started */
-            group: components["schemas"]["DeclutteringGroup"];
             /**
              * Id
              * Format: uuid
@@ -1271,25 +1255,35 @@ export interface components {
             /** Messages */
             messages: components["schemas"]["DeclutteringMessage"][];
             /**
+             * Outcome
+             * @description What the person decided when closing the session: `keep` or `skip`. Null for a session closed without a decision, or still open.
+             */
+            outcome: ("keep" | "skip") | null;
+            /**
              * Status
              * @enum {string}
              */
             status: "open" | "closed";
+            /** @description The item the session is on, with the replacements and the assessment as they were when the session started */
+            target: components["schemas"]["Target"];
             /**
              * Updatedat
              * @description Unix milliseconds, of the last turn or the close
              */
             updatedAt: number;
-            /** @description The sum over the opening turn's model calls, under the chat model's name. Null when the provider billed nothing. */
+            /** @description The sum over the start's model calls, the assessment's and the opening turn's, under the chat model's name. Null when the provider billed nothing, or the start found an open session on the item. */
             usage: components["schemas"]["Usage"] | null;
         };
-        /** DeclutteringSessionStart */
+        /**
+         * DeclutteringSessionStart
+         * @description The items a session may be on, when the run is not over the whole catalog.
+         */
         DeclutteringSessionStart: {
             /**
-             * Groupindex
-             * @description The index of the group in the latest analysis's `groups`, from 0
+             * Itemids
+             * @description The items to look at, the account's own, each once. One item is the session's target, whatever the assessment says of it; among several, as among the whole catalog without a body, the run picks the target. Null for the whole catalog.
              */
-            groupIndex: number;
+            itemIds?: string[] | null;
         };
         /**
          * DeclutteringSessionSummary
@@ -1301,18 +1295,23 @@ export interface components {
              * @description Unix milliseconds
              */
             createdAt: number;
-            /** @description The session's group, as the analysis proposed it when the session started */
-            group: components["schemas"]["DeclutteringGroup"];
             /**
              * Id
              * Format: uuid
              */
             id: string;
             /**
+             * Outcome
+             * @description What the person decided when closing the session: `keep` or `skip`. Null for a session closed without a decision, or still open.
+             */
+            outcome: ("keep" | "skip") | null;
+            /**
              * Status
              * @enum {string}
              */
             status: "open" | "closed";
+            /** @description The item the session is on, with the replacements and the assessment as they were when the session started */
+            target: components["schemas"]["Target"];
             /**
              * Updatedat
              * @description Unix milliseconds, of the last turn or the close
@@ -1320,19 +1319,30 @@ export interface components {
             updatedAt: number;
         };
         /**
+         * DeclutteringStepEvent
+         * @description A step of a start that has begun, sent while the run goes on.
+         */
+        DeclutteringStepEvent: {
+            /**
+             * Step
+             * @description `replacements`, the search for the items that other items could replace, `assessment`, the model call that judges them, and `opening`, the session's first turn
+             * @enum {string}
+             */
+            step: "replacements" | "assessment" | "opening";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "step";
+        };
+        /**
          * DeclutteringTurn
-         * @description One turn of the agent: its reply with the candidates in order, its question, and what its
-         *     tools wrote.
+         * @description One turn of the agent: its reply, its question, and what its tools wrote.
          */
         DeclutteringTurn: {
             /**
-             * Candidates
-             * @description The group's items as candidates, the least meaningful loss first. Only items of the group, which the catalog still holds.
-             */
-            candidates: components["schemas"]["Candidate"][];
-            /**
              * Question
-             * @description One question, when its answer can change the order. Null otherwise.
+             * @description One question, when its answer can change the decision. Null otherwise.
              */
             question: string | null;
             /**
@@ -1357,13 +1367,8 @@ export interface components {
          */
         DeclutteringTurnResult: {
             /**
-             * Candidates
-             * @description The group's items as candidates, the least meaningful loss first. Only items of the group, which the catalog still holds.
-             */
-            candidates: components["schemas"]["Candidate"][];
-            /**
              * Question
-             * @description One question, when its answer can change the order. Null otherwise.
+             * @description One question, when its answer can change the decision. Null otherwise.
              */
             question: string | null;
             /**
@@ -1768,6 +1773,28 @@ export interface components {
             longitude: number;
         };
         /**
+         * MatchedFunction
+         * @description A function of the target and a function of a replacement that lies near it, by their
+         *     vectors (docs/adr/0022-item-functions.md).
+         */
+        MatchedFunction: {
+            /**
+             * Function
+             * @description A function of the target
+             */
+            function: string;
+            /**
+             * Replacementfunction
+             * @description The replacement's function that lies near it
+             */
+            replacementFunction: string;
+            /**
+             * Similarity
+             * @description Their cosine similarity, 0 to 1
+             */
+            similarity: number;
+        };
+        /**
          * Note
          * @description A saved note.
          */
@@ -1837,25 +1864,28 @@ export interface components {
              */
             notes: components["schemas"]["NoteInput"][];
         };
-        /**
-         * Purpose
-         * @description One purpose that the items of a group share.
-         */
-        Purpose: {
-            /**
-             * Inferred
-             * @description True when no note states the purpose and the model inferred it
-             */
-            inferred: boolean;
-            /** Text */
-            text: string;
-        };
         /** RecognizeResponse */
         RecognizeResponse: {
             /** Items */
             items: components["schemas"]["DetectedItem"][];
             /** @description Null when the provider reported no usage */
             usage: components["schemas"]["Usage"] | null;
+        };
+        /**
+         * Replacement
+         * @description An item that could replace the target, as the search found it.
+         */
+        Replacement: {
+            /**
+             * Itemid
+             * Format: uuid
+             */
+            itemId: string;
+            /**
+             * Matches
+             * @description The target's functions that one of its own lies near, the nearest first, one per function
+             */
+            matches: components["schemas"]["MatchedFunction"][];
         };
         /**
          * SavedNote
@@ -1927,6 +1957,23 @@ export interface components {
              * @description The names of the substitutes, or empty
              */
             substitutes: string;
+        };
+        /**
+         * Target
+         * @description The item a session is on: the replacements that the search found, and the assessment.
+         */
+        Target: {
+            assessment: components["schemas"]["Assessment"];
+            /**
+             * Itemid
+             * Format: uuid
+             */
+            itemId: string;
+            /**
+             * Replacements
+             * @description The items that could replace it, those that cover the most of its functions first
+             */
+            replacements: components["schemas"]["Replacement"][];
         };
         /**
          * ToolCall
@@ -2719,146 +2766,6 @@ export interface operations {
             };
         };
     };
-    read_latest_analysis: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeclutteringAnalysis"];
-                };
-            };
-            /** @description unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description not_found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    run_analysis: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Must be `loot-explorer`. Requests without it get 403. */
-                "x-requested-with"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["DeclutteringAnalysisInput"] | null;
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeclutteringAnalysis"];
-                };
-            };
-            /** @description invalid_request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description sensitive_content */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description invalid_model_output, provider_error */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description not_configured */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description provider_timeout */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
     list_decluttering_sessions: {
         parameters: {
             query?: never;
@@ -2910,19 +2817,19 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
-                "application/json": components["schemas"]["DeclutteringSessionStart"];
+                "application/json": components["schemas"]["DeclutteringSessionStart"] | null;
             };
         };
         responses: {
             /** @description Successful Response */
-            201: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DeclutteringSessionResult"];
+                    "text/event-stream": unknown;
                 };
             };
             /** @description invalid_request */
@@ -2952,35 +2859,8 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description not_found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description call_limit_exceeded, invalid_model_output, provider_error */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
             /** @description not_configured */
             503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description provider_timeout */
-            504: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3056,7 +2936,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeclutteringSessionClose"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {
@@ -3064,6 +2948,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description unauthorized */
             401: {

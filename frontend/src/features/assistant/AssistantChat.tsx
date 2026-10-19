@@ -8,9 +8,15 @@ import { Button } from '../../components/ui/button';
 import { useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
 import { readAddedItems, routes } from '../../routes';
-import { useStartSession } from '../beforeYouBuy/beforeYouBuyApi';
+import { useUserStore } from '../../store';
+import { formatAiCost } from '../../utils/aiUtils';
+import { useStartSession as useBeforeYouBuySession } from '../beforeYouBuy/beforeYouBuyApi';
 import CaptureButton from '../capture/CaptureButton';
-import { useRunAnalysis } from '../decluttering/declutteringApi';
+import {
+  NOTHING_LINES,
+  useStartSession as useDeclutteringSession,
+} from '../decluttering/sessionsApi';
+import StartProgress from '../decluttering/StartProgress';
 import {
   type AssistantResponse,
   type ChatMessage,
@@ -81,13 +87,14 @@ const AssistantChat: React.FC = () => {
       ]);
     },
   });
-  // The run of decluttering on the items of the last answer, when it offered one. The chat waits
-  // for it, because it opens the decluttering page when the run is done.
-  const findExcess = useRunAnalysis();
+  // The decluttering session on the items of the last answer, when it offered one. The chat
+  // waits for its start, because it opens the session's page once the session is ready.
+  const { start: declutter, step: declutterStep } = useDeclutteringSession();
   // The Before you buy session on the thing of the last answer, when it offered one. The chat
   // waits for its start, because it opens the session once its opening turn is ready.
-  const thinkItOver = useStartSession();
-  const busy = isPending || findExcess.isPending || thinkItOver.isPending;
+  const thinkItOver = useBeforeYouBuySession();
+  const showAiCosts = useUserStore((state) => state.showAiCosts);
+  const busy = isPending || declutter.isPending || thinkItOver.isPending;
 
   // The saved items are shown once: a reload of the page starts an empty chat.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once, on the state the chat opened with
@@ -97,16 +104,24 @@ const AssistantChat: React.FC = () => {
     }
   }, []);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn or a step arrives, a request, a run or a start begins, or a notice shows
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn or a step arrives, a request or a start begins or ends with nothing, or a notice shows
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
-  }, [turns, steps, isPending, findExcess.isPending, thinkItOver.isPending, locationNotice]);
+  }, [
+    turns,
+    steps,
+    isPending,
+    declutter.isPending,
+    declutter.data,
+    thinkItOver.isPending,
+    locationNotice,
+  ]);
 
   const sendTurn = (content: string, shared: Location | null) => {
     const nextTurns: Turn[] = [...turns, { id: nextId.current++, role: 'user', content }];
     setTurns(nextTurns);
     setLocationNotice(null);
-    findExcess.reset();
+    declutter.reset();
     thinkItOver.reset();
     mutate({ messages: toMessages(nextTurns), location: shared });
   };
@@ -139,10 +154,12 @@ const AssistantChat: React.FC = () => {
     location === null &&
     !isPending;
   // The items of the last answer, when it offered decluttering on them
-  const excessCandidates =
+  const declutterItems =
     lastTurn?.role === 'assistant' && lastTurn.answer.offersDecluttering && !isPending
       ? lastTurn.answer.items.map((item) => item.id)
       : null;
+  // What the last start of decluttering answered, when nothing stood out
+  const nothingToDeclutter = declutter.data?.type === 'nothing' ? declutter.data : null;
   // The thing of the last answer, when it offered to think its purchase over
   const purchase = lastTurn?.role === 'assistant' && !isPending ? lastTurn.answer.purchase : null;
 
@@ -182,39 +199,60 @@ const AssistantChat: React.FC = () => {
             </Button>
           </div>
         )}
-        {excessCandidates !== null && (
+        {declutterItems !== null && (
           <div className="flex flex-col items-start gap-2">
             <Button
               type="button"
               variant="outline"
-              data-test-id="assistant-find-excess"
+              data-test-id="assistant-declutter"
               onClick={() =>
-                findExcess.mutate(excessCandidates, {
-                  onSuccess: () => navigate(routes.decluttering),
+                declutter.mutate(declutterItems, {
+                  onSuccess: (result) => {
+                    if (result.type === 'session') {
+                      navigate(routes.declutteringSession(result.session.id));
+                    }
+                  },
                 })
               }
               disabled={busy}
             >
-              {findExcess.isPending
+              {declutter.isPending
                 ? 'Looking…'
-                : `Find excess among these ${excessCandidates.length} items`}
+                : declutterItems.length === 1
+                  ? 'Declutter this thing'
+                  : `Declutter these ${declutterItems.length} things`}
             </Button>
-            {findExcess.isPending && (
+            {declutter.isPending && (
+              <StartProgress
+                step={declutterStep}
+                testId="assistant-declutter-pending"
+                className="text-sm"
+              />
+            )}
+            {nothingToDeclutter !== null && !declutter.isPending && (
               <p
-                data-test-id="assistant-find-excess-pending"
+                data-test-id="assistant-declutter-nothing"
                 role="status"
-                className="animate-pulse text-sm text-muted-foreground"
+                className="text-sm text-muted-foreground"
               >
-                Reading the items and grouping them. This takes up to two minutes.
+                {NOTHING_LINES[nothingToDeclutter.reason]}
+                {showAiCosts && nothingToDeclutter.usage !== null && (
+                  <>
+                    {' · '}
+                    <span data-test-id="assistant-declutter-cost" className="whitespace-nowrap">
+                      {formatAiCost(nothingToDeclutter.usage.costCents)}
+                    </span>
+                  </>
+                )}
               </p>
             )}
-            {findExcess.error !== null && !findExcess.isPending && (
+            {declutter.error !== null && !declutter.isPending && (
               <p
                 role="alert"
-                data-test-id="assistant-find-excess-error"
+                data-test-id="assistant-declutter-error"
                 className="text-sm text-destructive"
               >
-                {findExcess.error.message}
+                {declutter.error.message}
               </p>
             )}
           </div>
