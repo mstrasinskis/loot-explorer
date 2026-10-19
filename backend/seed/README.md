@@ -1,10 +1,10 @@
 # Seed catalog
 
-Synthetic items for a demo account, for the evals of later stages and for the decluttering checks. `uv run python -m app.seed` creates a new account, loads the items, the photos and the notes about the person into it through the service functions of the item API and the profile API, and prints the account's token. The [backend README](../README.md) shows how to use it.
+Synthetic items for a demo account, for the evals of later stages and for the decluttering checks. `uv run python -m app.seed` creates a new account, loads the items, the photos and the notes about the person into it through the service functions of the item API and the profile API, embeds the items and their functions, and prints the account's token. The [backend README](../README.md) shows how to use it.
 
 ## Files
 
-- **`items.json`:** 66 items, as a JSON array in the order of their IDs. Each object holds `id` and the fields of an `ItemInput`, the notes included. The seed command numbers the items in this order, 1 to 66, and the evals name them by the handles of those numbers, so the order is part of the contract: never reorder the array.
+- **`items.json`:** 66 items, as a JSON array in the order of their IDs. Each object holds `id` and the fields of an `ItemInput`, the notes and the functions included. The seed command numbers the items in this order, 1 to 66, and the evals name them by the handles of those numbers, so the order is part of the contract: never reorder the array.
   - The server sets the times, the notes' included.
 - **`profile.json`:** the notes about the person, `{"notes": [...]}`, as a `ProfileInput`: who owns this household, their habits, and their reasons to keep things, written for the decluttering checks, so that the questions of a session have answers. Four of the notes link to an item.
 - **`photos/<id>.jpg`:** photos of 8 items, cropped from the synthetic eval photos `demo-clothing-01` and `demo-many-stuff-01` in `../evals/recognition/images/`.
@@ -17,10 +17,11 @@ Synthetic items for a demo account, for the evals of later stages and for the de
 - **Values** look like recognition output:
   - the lists of `app/catalog/fields.py`
   - `notes` of one sentence each, one to six per item, every one with the source `recognition` and no related item: what the item is, its features and what it is made of, how it is used and how it is cared for. Where the sentences do not say what the item is mostly made of, the last note does, such as "Made mostly of plastic."
+  - `functions` of one to six per item, every one with the source `recognition`: what the item can do, each a phrase of two to five words that starts with a verb in the third person, such as "boils water", as the recognition prompt asks for them.
 - **The notes about the person** have the source `user`, because the person wrote them, and read as the person's own words: "I swim twice a week before work, on Mondays and Thursdays." A note about one item links to it with `relatedItemId`, and its text says "this": "I keep this suitcase for the work trips, because it fits in the overhead bin and rolls through airports."
 - **Text** is original, in English and ASCII only.
 - **No injected instructions:** no item carries text aimed at a model, so the demo catalog stays clean. The assistant check with an injected instruction has an item of its own.
-- **Planted for the decluttering checks:** the items 57 to 66 were written for the answer key below, before any model saw them. Their notes say what the owner uses them for, which the recognition could not know, so that the discovery can group them by purpose. The traps give the model no hint beyond what a recognition and a few honest notes would hold.
+- **Planted for the decluttering checks:** the items 57 to 66 were written for the answer key below, before any model saw them. Their notes say what the owner uses them for, which the recognition could not know, so that the discovery can group them by purpose, and their functions name the shared capability in different words, as two recognitions would, so that the search for replacements by the functions' vectors has something to find. The traps give the model no hint beyond what a recognition and a few honest notes would hold, and their functions look alike too, because the items do until the owner answers.
 
 ## What the set covers
 

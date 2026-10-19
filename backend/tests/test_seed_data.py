@@ -10,6 +10,7 @@ import pytest
 
 from app.catalog.fields import CATEGORIES, COLORS
 from app.catalog.schemas import ItemInput
+from app.functions.prompt import MAX_FUNCTIONS
 from app.profile.schemas import ProfileInput
 from app.uploads import detect_image_type
 
@@ -41,6 +42,14 @@ def test_values_are_ones_recognition_returns(item: dict[str, Any]) -> None:
     assert set(item["colors"]) <= set(COLORS)
     assert 1 <= len(item["notes"]) <= 6
     assert all(note["source"] == "recognition" for note in item["notes"])
+    assert 1 <= len(item["functions"]) <= MAX_FUNCTIONS
+    assert all(function["source"] == "recognition" for function in item["functions"])
+    texts = [function["text"] for function in item["functions"]]
+    assert len(set(texts)) == len(texts)
+    for text in texts:
+        words = text.split()
+        assert 2 <= len(words) <= 5, text
+        assert words[0].islower() and words[0].endswith("s"), f"{text}: a verb in the third person"
 
 
 def test_stored_in_points_to_containers_without_cycles() -> None:

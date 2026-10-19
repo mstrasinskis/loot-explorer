@@ -54,16 +54,17 @@ async def test_seed_loads_into_a_new_account(
     assert redact_tokens(caplog.text) == caplog.text
     assert REDACTED_TOKEN not in caplog.text
     items = await list_items(api, token)
-    # The server adds the times and the thumbnail, and each note's time.
+    # The server adds the times and the thumbnail, and each note's and function's time.
     saved = [
         {key: item[key] for key in seed_item}
         for item, seed_item in zip(items, SEED_ITEMS, strict=True)
     ]
     for item in saved:
-        item["notes"] = [
-            {key: value for key, value in note.items() if key != "createdAt"}
-            for note in item["notes"]
-        ]
+        for field in ("notes", "functions"):
+            item[field] = [
+                {key: value for key, value in entry.items() if key != "createdAt"}
+                for entry in item[field]
+            ]
     assert saved == SEED_ITEMS
     profile = (await api.get("/api/profile", headers=bearer(token))).json()
     assert [
