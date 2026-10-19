@@ -88,6 +88,7 @@ TOOLS = (
     "search_catalog",
     "list_catalog",
     "search_knowledge_base",
+    "search_help",
     "summarize_catalog",
     "get_weather",
 )
