@@ -58,6 +58,72 @@ class DeclutteringGroup(ApiModel):
     )
 
 
+class MatchedFunction(ApiModel):
+    """A function of the target and a function of a replacement that lies near it, by their
+    vectors (docs/adr/0022-item-functions.md)."""
+
+    function: str = Field(description="A function of the target")
+    replacement_function: str = Field(description="The replacement's function that lies near it")
+    similarity: float = Field(description="Their cosine similarity, 0 to 1")
+
+
+class Replacement(ApiModel):
+    """An item that could replace the target, as the search found it."""
+
+    item_id: uuid.UUID
+    matches: list[MatchedFunction] = Field(
+        description="The target's functions that one of its own lies near, the nearest first, "
+        "one per function"
+    )
+
+
+class CoveredFunction(ApiModel):
+    """A function of the target that replacements cover, as the assessment judged."""
+
+    function: str = Field(description="The function, as the target lists it")
+    replacement_ids: list[uuid.UUID] = Field(description="The replacements that cover it")
+
+
+# Whether the target could go: the replacements cover everything that matters, most of it or
+# with one doubt, or a function that matters stays uncovered.
+Verdict = Literal["confident", "tentative", "none"]
+
+
+class Assessment(ApiModel):
+    """The assessment of the target: whether its replacements cover what it does for the
+    person, as the model judged it from the functions and the notes."""
+
+    verdict: Verdict = Field(
+        description="`confident` when the replacements cover everything that matters, "
+        "`tentative` when they cover most of it or a doubt remains, `none` when a function that "
+        "matters stays uncovered"
+    )
+    why: str = Field(
+        description="What the replacements cover and what would be lost, for the person"
+    )
+    covered: list[CoveredFunction] = Field(
+        description="The target's functions that the replacements cover, each with those that "
+        "cover it"
+    )
+    uncovered: list[str] = Field(
+        description="The functions that matter to the person and no replacement covers"
+    )
+    doubt: str | None = Field(
+        description="The question to ask the person before being sure, or null"
+    )
+
+
+class Target(ApiModel):
+    """The item a session is on: the replacements that the search found, and the assessment."""
+
+    item_id: uuid.UUID
+    replacements: list[Replacement] = Field(
+        description="The items that could replace it, those that cover the most of its "
+        "functions first"
+    )
+    assessment: Assessment
+
+
 def _check_unique_item_ids(value: list[uuid.UUID]) -> list[uuid.UUID]:
     if len(set(value)) < len(value):
         raise PydanticCustomError("repeated_item", "An item is listed twice")

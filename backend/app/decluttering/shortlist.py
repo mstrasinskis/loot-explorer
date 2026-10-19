@@ -47,6 +47,8 @@ class Candidate:
     def coverage(self) -> float:
         """The share of the searched functions that some replacement covers."""
         searched = self.replacements.searched
+        if not searched:
+            return 0
         return 1 - len(self.replacements.uncovered) / len(searched)
 
     @property

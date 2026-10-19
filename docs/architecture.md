@@ -1385,7 +1385,7 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 
 ### Functions
 
-- **The vectors reach no page yet:** the search for the replacements of an item, `app/search/replacements.py`, and the shortlist that ranks the items it finds replacements for, `app/decluttering/shortlist.py`, are in place, while the discovery still reads the catalog as text. The assessment of the shortlist and the session on one of its items are the next step ([backlog.md](backlog.md#duplicate-functions-in-the-decluttering-discovery)).
+- **The vectors reach no page yet:** the search for the replacements of an item, `app/search/replacements.py`, and the shortlist that ranks the items it finds replacements for, `app/decluttering/shortlist.py`, are in place, with the assessment of the shortlist in one structured call, `app/decluttering/assessment.py`, while the discovery still reads the catalog as text. The session on the item the assessment chose is the next step ([backlog.md](backlog.md#duplicate-functions-in-the-decluttering-discovery)).
 - **The refresh is sequential:** one call per item, a few seconds each, so a catalog of hundreds takes minutes, and a failed call ends the run. The next run skips the items that are done.
 - **The hash is of the item's text, not of the prompt:** a change to the extraction prompt leaves the current items as they are, and nothing forces a run over them but an edit. An item whose refresh returned no functions is asked again on every run.
 - **The recognition's functions rest on no run:** the prompt asks for them, and the recognition eval has not run on it ([Results](#results)).
