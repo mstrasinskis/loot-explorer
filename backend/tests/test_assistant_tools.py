@@ -25,8 +25,10 @@ from app.catalog.handles import handle
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item
 from app.config import Settings
+from app.knowledge import ingest
 from app.knowledge.chunking import chunk_library
 from app.knowledge.ingest import chunk_id
+from app.knowledge.store import open_store
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.models import Item, ItemEmbedding
 from app.search.index import store_entries
@@ -43,7 +45,7 @@ from tests.assistant import (
 from tests.conftest import joined_session
 from tests.helpers import EMBEDDING_MODEL, EMBEDDING_USAGE, direction, embeddings_body, vector
 from tests.items import ITEM, function
-from tests.knowledge import LIBRARY, SETTING
+from tests.knowledge import LIBRARY, SETTING, embed_with_fake_vectors
 from tests.weather import NO_PLACE, NOW, forecast_body, geocoding_body
 
 pytestmark = pytest.mark.anyio
@@ -432,6 +434,53 @@ async def test_search_knowledge_base_reports_a_failed_embedding(
 
     assert result == {"error": "The embedding request failed: provider_error."}
     assert knowledge_context.trace.chunks == {}
+
+
+async def test_search_help_and_search_knowledge_base_each_search_their_own_documents(
+    knowledge_context: ToolContext,
+) -> None:
+    # Only the help says "bin" and "deletes".
+    help_result = await call(knowledge_context, "search_help", question="bin deletes")
+    advice = await call(knowledge_context, "search_knowledge_base", question="bin deletes")
+
+    by_section = {
+        (chunk.document_path, chunk.section_path): chunk
+        for chunk in chunk_library(LIBRARY, SETTING)
+    }
+    deleting = by_section["help/using-the-chat.md", "Deleting a thing"]
+    assert help_result["chunks"][0] == {
+        "id": str(chunk_id(deleting, EMBEDDING_MODEL)),
+        "document": "Using the chat",
+        "section": "Deleting a thing",
+        "content": deleting.content,
+    }
+    assert [chunk["document"] for chunk in help_result["chunks"]] == ["Using the chat"] * 2
+    assert len(advice["chunks"]) == 5
+    assert "Using the chat" not in {chunk["document"] for chunk in advice["chunks"]}
+    assert [call.summary for call in knowledge_context.trace.calls] == ["2 chunks", "5 chunks"]
+    assert {str(found) for found in knowledge_context.trace.chunks} == {
+        chunk["id"] for chunk in help_result["chunks"] + advice["chunks"]
+    }
+
+
+async def test_search_help_without_help_in_the_library_returns_no_chunks(
+    knowledge_engine: AsyncEngine,
+    db_connection: AsyncConnection,
+    embeddings: OpenRouterEmbeddings,
+    embeddings_route: respx.Route,
+) -> None:
+    embeddings_route.mock(side_effect=embed_with_fake_vectors)
+    advice = [chunk for chunk in chunk_library(LIBRARY, SETTING) if chunk.kind == "advice"]
+    await ingest.ingest(knowledge_engine, embeddings, advice, ingest.IngestCounts())
+    store = await open_store(knowledge_engine, embeddings)
+    context = make_context(db_connection, uuid.uuid4(), embeddings, store)
+
+    result = await call(context, "search_help", question="How do I delete a thing?")
+
+    # The model then says that the help has nothing on it, instead of inventing a button.
+    assert result == {"chunks": []}
+    assert context.trace.calls[0].summary == "0 chunks"
+    assert context.trace.chunks == {}
 
 
 async def test_the_tools_see_only_the_accounts_items(

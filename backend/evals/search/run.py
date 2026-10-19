@@ -39,9 +39,16 @@ from app.config import Settings
 from app.db import create_engine
 from app.errors import ApiError
 from app.knowledge import store as knowledge_store
-from app.knowledge.chunking import LIBRARY_DIR, Chunk, ChunkSetting, LibraryError, chunk_library
+from app.knowledge.chunking import (
+    LIBRARY_DIR,
+    Chunk,
+    ChunkSetting,
+    Kind,
+    LibraryError,
+    chunk_library,
+)
 from app.knowledge.ingest import IngestCounts, ingest
-from app.knowledge.search import search_by_vector, to_result
+from app.knowledge.search import kind_filter, search_by_vector, to_result
 from app.llm.embeddings import MAX_TEXTS_PER_REQUEST, InputType, OpenRouterEmbeddings
 from app.models import Item, ItemEmbedding, KnowledgeChunk
 from app.schemas import Usage
@@ -266,14 +273,14 @@ async def run_catalog(
         report(f"[{number}/{len(cases)}] {case.id}: {latency:.1f} s{failure}")
 
 
-async def _full_text(engine: AsyncEngine, question: str) -> list[Section]:
-    """The store's full-text channel alone: the K chunks that hold every word of `question`,
-    ranked by ts_rank_cd as in its hybrid search."""
+async def _full_text(engine: AsyncEngine, question: str, kind: Kind) -> list[Section]:
+    """The store's full-text channel alone: the K chunks of `kind` that hold every word of
+    `question`, ranked by ts_rank_cd as in its hybrid search."""
     tsquery = func.plainto_tsquery(knowledge_store.hybrid_search_config().tsv_lang, question)
     async with engine.connect() as connection:
         rows = await connection.execute(
             select(KnowledgeChunk.document_path, KnowledgeChunk.section_path)
-            .where(KnowledgeChunk.content_tsv.bool_op("@@")(tsquery))
+            .where(KnowledgeChunk.content_tsv.bool_op("@@")(tsquery), KnowledgeChunk.kind == kind)
             .order_by(
                 func.ts_rank_cd(KnowledgeChunk.content_tsv, tsquery).desc(), KnowledgeChunk.id
             )
@@ -299,8 +306,9 @@ async def run_knowledge(
     report: Callable[[str], None],
 ) -> None:
     """Embed each question once, then ingest the library at each chunk setting and search it in
-    each configuration. It adds a run for each question to `runs`, and to each run the outcomes
-    of each setting that it finishes.
+    each configuration, within the documents of the case's kind, as the assistant's tools search.
+    It adds a run for each question to `runs`, and to each run the outcomes of each setting that
+    it finishes.
 
     A question whose embedding failed gets no vector or hybrid results, because
     search_knowledge() would fail. A failed ingestion raises its ApiError.
@@ -325,7 +333,7 @@ async def run_knowledge(
         store = await knowledge_store.open_store(engine, library_embeddings)
         for case, run, vector in questions:
             search_started = time.perf_counter()
-            full_text = await _full_text(engine, case.question)
+            full_text = await _full_text(engine, case.question, case.kind)
             full_text_seconds = time.perf_counter() - search_started
             dense: list[Section] = []
             hybrid: list[Section] = []
@@ -333,12 +341,12 @@ async def run_knowledge(
             if vector is not None:
                 search_started = time.perf_counter()
                 documents = await store.asimilarity_search_by_vector(
-                    vector, k=K, hybrid_search_config=None
+                    vector, k=K, filter=kind_filter(case.kind), hybrid_search_config=None
                 )
                 dense_seconds = time.perf_counter() - search_started
                 dense = [(r.document_path, r.section_path) for r in map(to_result, documents)]
                 search_started = time.perf_counter()
-                results = await search_by_vector(store, case.question, vector, K)
+                results = await search_by_vector(store, case.question, vector, K, case.kind)
                 hybrid_seconds = time.perf_counter() - search_started
                 hybrid = [(r.document_path, r.section_path) for r in results]
             run.settings[version] = {

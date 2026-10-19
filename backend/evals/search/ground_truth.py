@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, get_args
 
+from app.knowledge.chunking import KINDS, Kind, kind_of
+
 CASES_DIR = Path(__file__).resolve().parent / "cases"
 LABELS_DIR = CASES_DIR / "labels"
 
@@ -34,6 +36,9 @@ class KnowledgeCase:
     question: str
     # (document path, section path) pairs. A chunk of any of them answers the question.
     expected: frozenset[tuple[str, str]]
+    # The documents the question is searched among, as the assistant's tools search them: the
+    # advice on belongings, or the help with the app
+    kind: Kind = "advice"
 
 
 @dataclass(frozen=True)
@@ -87,13 +92,14 @@ def load_knowledge_cases(path: Path) -> list[KnowledgeCase]:
     """Read the knowledge-base questions.
 
     Raises ValueError on a repeated case ID, an empty question, a case that expects no section,
-    or a section listed twice.
+    a section listed twice, an unknown kind, or a section of a document outside the case's kind.
     """
     cases: list[KnowledgeCase] = []
     for case in json.loads(path.read_text(encoding="utf-8"))["cases"]:
         case_id = case["id"]
         question = case["question"]
         expected = [(section["document"], section["section"]) for section in case["expected"]]
+        kind = case.get("kind", "advice")
         if any(c.id == case_id for c in cases):
             raise ValueError(f"{path.name}: the case ID {case_id} is repeated.")
         if not isinstance(question, str) or not question.strip():
@@ -102,7 +108,12 @@ def load_knowledge_cases(path: Path) -> list[KnowledgeCase]:
             raise ValueError(f"{path.name}: {case_id} expects no section.")
         if len(set(expected)) < len(expected):
             raise ValueError(f"{path.name}: {case_id} lists a section twice.")
-        cases.append(KnowledgeCase(case_id, question, frozenset(expected)))
+        if kind not in KINDS:
+            raise ValueError(f"{path.name}: {case_id} has an unknown kind.")
+        outside = [document for document, _ in expected if kind_of(document) != kind]
+        if outside:
+            raise ValueError(f"{path.name}: {case_id} expects {outside[0]}, which is not {kind}.")
+        cases.append(KnowledgeCase(case_id, question, frozenset(expected), kind))
     return cases
 
 

@@ -181,6 +181,18 @@
         "5eed0000-0000-4000-8000-000000000066"
       ],
       "offers_before_you_buy": true
+    },
+    {
+      "id": "help-what-can-you-do",
+      "question": "What can you do?",
+      "tool": "search_help",
+      "expected_document": "help/what-minifull-does.md"
+    },
+    {
+      "id": "help-delete-a-thing",
+      "question": "How do I delete a thing from my catalog?",
+      "tool": "search_help",
+      "expected_document": "help/your-things.md"
     }
   ]
 }

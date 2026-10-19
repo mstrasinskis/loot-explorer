@@ -95,6 +95,7 @@ DRYING = ("wool-care.md", "Drying wool")
 ON_A_RACK = ("wool-care.md", "Drying wool > Drying on a rack")
 CHARGING = ("battery-care.md", "Charging")
 SPARE_PHONE = ("battery-care.md", "Storing a spare phone")
+DELETING = ("help/using-the-chat.md", "Deleting a thing")
 DRYING_CASE = {
     "id": "drying",
     "question": "How do I dry a wool sweater?",
@@ -213,6 +214,22 @@ def test_knowledge_cases_are_read_with_their_alternative_sections(tmp_path: Path
     ]
 
 
+def test_a_knowledge_case_of_the_help_is_read_with_its_kind(tmp_path: Path) -> None:
+    path = tmp_path / "knowledge.json"
+    deleting = {
+        "id": "deleting",
+        "question": "How do I delete a thing?",
+        "kind": "help",
+        "expected": [{"document": "help/using-the-chat.md", "section": "Deleting a thing"}],
+    }
+    path.write_text(json.dumps({"cases": [DRYING_CASE, deleting]}))
+
+    assert load_knowledge_cases(path) == [
+        KnowledgeCase("drying", "How do I dry a wool sweater?", frozenset({DRYING}), "advice"),
+        KnowledgeCase("deleting", "How do I delete a thing?", frozenset({DELETING}), "help"),
+    ]
+
+
 def test_duplicate_pairs_are_read_with_their_doubts(tmp_path: Path) -> None:
     path = tmp_path / "duplicates.json"
     doubtful = BOOK_PAIR | {"photo": "shelf", "uncertain": "The photo hides the cover."}
@@ -260,8 +277,17 @@ def test_catalog_cases_with_a_bad_case_are_rejected(
         ([DRYING_CASE | {"question": " "}], "question"),
         ([DRYING_CASE | {"expected": []}], "expects no section"),
         ([DRYING_CASE | {"expected": DRYING_CASE["expected"] * 2}], "twice"),
+        ([DRYING_CASE | {"kind": "tips"}], "unknown kind"),
+        ([DRYING_CASE | {"kind": "help"}], "wool-care.md, which is not help"),
     ],
-    ids=["repeated_id", "blank_question", "nothing_expected", "repeated_section"],
+    ids=[
+        "repeated_id",
+        "blank_question",
+        "nothing_expected",
+        "repeated_section",
+        "unknown_kind",
+        "section_outside_the_kind",
+    ],
 )
 def test_knowledge_cases_with_a_bad_case_are_rejected(
     tmp_path: Path, cases: list[dict[str, Any]], problem: str
@@ -630,6 +656,8 @@ async def test_each_question_is_searched_at_each_chunk_setting(
     drying = KnowledgeCase("drying", "How do I dry a wool sweater?", frozenset({DRYING, ON_A_RACK}))
     heat = KnowledgeCase("heat", "How warm can a phone get while charging?", frozenset({CHARGING}))
     spare = KnowledgeCase("spare", "When should I top up a spare phone?", frozenset({SPARE_PHONE}))
+    # A question to the help is searched among the help alone, as search_help searches.
+    deleting = KnowledgeCase("deleting", "How do I delete it?", frozenset({DELETING}), "help")
     chunks = {
         setting.version: chunk_library(LIBRARY, setting) for setting in eval_run.CHUNK_SETTINGS
     }
@@ -637,7 +665,11 @@ async def test_each_question_is_searched_at_each_chunk_setting(
         (chunk.document_path, chunk.section_path): chunk.content for chunk in chunks["v1-500-50"]
     }
     # A question's vector is that of a chunk that answers it, which is the same at both settings.
-    aims = {drying.question: content[DRYING], heat.question: content[CHARGING]}
+    aims = {
+        drying.question: content[DRYING],
+        heat.question: content[CHARGING],
+        deleting.question: content[DELETING],
+    }
 
     def embed(request: httpx.Request) -> httpx.Response:
         texts = json.loads(request.content)["input"]
@@ -654,7 +686,7 @@ async def test_each_question_is_searched_at_each_chunk_setting(
             embeddings = OpenRouterEmbeddings(http_client, make_settings())
             await eval_run.run_knowledge(
                 knowledge_engine,
-                [drying, heat, spare],
+                [drying, heat, spare, deleting],
                 chunks,
                 embeddings,
                 embeddings,
@@ -666,6 +698,7 @@ async def test_each_question_is_searched_at_each_chunk_setting(
         ("drying", None),
         ("heat", None),
         ("spare", "provider_error"),
+        ("deleting", None),
     ]
     # Hit and reciprocal rank, by configuration
     expected = {
@@ -674,6 +707,7 @@ async def test_each_question_is_searched_at_each_chunk_setting(
         "heat": {"full_text": (False, 0), "vector": (True, 1), "hybrid": (True, 1)},
         # Without its embedding, the question is searched by full text alone.
         "spare": {"full_text": (True, 1), "vector": (False, 0), "hybrid": (False, 0)},
+        "deleting": {"full_text": (True, 1), "vector": (True, 1), "hybrid": (True, 1)},
     }
     for run in runs:
         assert list(run.settings) == list(chunks)
@@ -685,10 +719,14 @@ async def test_each_question_is_searched_at_each_chunk_setting(
             # Each setting's ingestion deletes the other's chunks, so no section comes twice.
             for outcome in outcomes.values():
                 assert len(set(outcome.returned)) == len(outcome.returned)
+                # A search stays within its kind.
+                assert {section[0].startswith("help/") for section in outcome.returned} <= {
+                    run.case == "deleting"
+                }
     assert without_seconds(lines) == [
-        "Embedded 3 questions, 1 failed, n s",
-        "v1-500-50: 6 chunks, 6 embedded, 3 questions searched, n s",
-        "v1-1500-150: 6 chunks, 6 embedded, 3 questions searched, n s",
+        "Embedded 4 questions, 1 failed, n s",
+        "v1-500-50: 8 chunks, 8 embedded, 4 questions searched, n s",
+        "v1-1500-150: 8 chunks, 8 embedded, 4 questions searched, n s",
     ]
 
 
@@ -994,7 +1032,7 @@ def test_a_run_goes_through_every_phase_and_writes_the_results(
     # Every text gets the same vector, so the search returns ten seed items, by name.
     assert list(kindle["configurations"]) == ["vector"]
     assert len(kindle["configurations"]["vector"]["returned"]) == 10
-    assert results["knowledge"]["chunks"] == {"v1-500-50": 6, "v1-1500-150": 6}
+    assert results["knowledge"]["chunks"] == {"v1-500-50": 8, "v1-1500-150": 8}
     [drying] = results["knowledge"]["cases"]
     assert list(drying["settings"]) == ["v1-500-50", "v1-1500-150"]
     duplicates = results["duplicates"]

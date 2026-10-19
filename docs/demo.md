@@ -27,7 +27,7 @@ About ten minutes, most of it downloads. [backend/README.md](../backend/README.m
    uv run alembic upgrade head
    ```
 
-3. **The knowledge base.** The assistant's care advice is the library in `backend/knowledge/`. This embeds it, for under a tenth of a cent:
+3. **The knowledge base.** The assistant's care advice, and its help with the app in `backend/knowledge/help/`, are the library in `backend/knowledge/`. This embeds it, for under a tenth of a cent:
 
    ```bash
    uv run python -m app.knowledge.ingest
@@ -71,7 +71,8 @@ About a quarter of an hour. Each step names what to expect.
    - A name that the catalog already has gets a number, such as "beige trench coat 2".
    - The pencil opens the item's editor: rename it, change its category, or edit its notes and its functions. The switch leaves an item out, and the button at the bottom counts the rest: **Keep 36 things** saves them, with a crop of the photo each, and returns to the assistant, which shows them with their photos.
 
-3. **The assistant.** The home page says what it answers. Ask, one after the other:
+3. **The assistant.** The home page opens with the assistant's greeting, the button **What can you do?** and four example questions. Press **What can you do?**: it sends that question, and the reply lists the app's abilities from the help, with a **Source** line per help document it drew on. Then ask, one after the other:
+   - **"How do I delete a thing?"** The steps from the help, which name the bin at the foot of a thing's card, with its source. Nothing is deleted: the assistant explains, and the card acts.
    - **"Where is my Kindle?"** The reply names the nightstand's drawer and cites the Kindle Paperwhite as a photo that opens the item. Under the reply, **1 tool call**, with the answer's price beside it, about a tenth of a cent, unfolds the call: `search_catalog` with its query, its status and its duration.
    - **"Show all my blue things."** A list of the blue items, each cited. This is `list_catalog`, an exact selection, not a search.
    - **"What do I never use, and what is my catalog worth?"** The catalog's total purchase price and its never-used items, from `summarize_catalog`.

@@ -1,6 +1,6 @@
 """The assistant's agent with a scripted model on the test database: the tool calls and their
-results, the grounding check, the offer of decluttering, the thing of a purchase, the clarifying
-question, the limits, an answer without the reply tool, the model's errors, what a run bills,
+results, the grounding check, the help with the app, the offer of decluttering, the thing of a
+purchase, the clarifying question, the limits, an answer without the reply tool, the model's errors, what a run bills,
 and the trace that a tracer gets. Two tests run the real client against a mocked OpenRouter."""
 
 import itertools
@@ -69,6 +69,7 @@ TOOL_NAMES = [
     "search_catalog",
     "list_catalog",
     "search_knowledge_base",
+    "search_help",
     "summarize_catalog",
     "get_weather",
     "update_item",
@@ -350,6 +351,46 @@ async def test_a_cited_chunk_comes_through(
         Billed("embedding", EMBEDDING_USAGE_RECORD, None),
         Billed("chat", CHAT_USAGE, None),
     ]
+
+
+async def test_a_how_to_question_gets_the_help_and_changes_nothing(
+    make_settings: Callable[..., Settings],
+    knowledge_engine: AsyncEngine,
+    db_connection: AsyncConnection,
+    embeddings: OpenRouterEmbeddings,
+    embeddings_route: respx.Route,
+) -> None:
+    store = await ingest_fixture_library(knowledge_engine, embeddings, embeddings_route)
+    account_id = await load_seed_account(db_connection, make_settings())
+    context = make_context(db_connection, account_id, embeddings, store)
+    chunks = {chunk.section_path: chunk for chunk in chunk_library(LIBRARY, SETTING)}
+    deleting = chunk_id(chunks["Deleting a thing"], EMBEDDING_MODEL)
+    model = scripted(
+        tool_calls(("search_help", {"question": "How do I delete my boots?"})),
+        reply(
+            "Open the boots, then press the bin at the foot of the card.", chunk_ids=[str(deleting)]
+        ),
+    )
+    async with joined_session(db_connection) as session:
+        boots = await session.get(Item, (account_id, uuid.UUID(SHOES[0])))
+        assert boots is not None
+        before = (boots.name, boots.purchase_price, boots.days_between_uses)
+
+    answer = await ask(model, make_settings(), context, "How do I delete my boots?")
+
+    # The help alone is searched, and nothing is written: the question asks how, not for it.
+    assert [(call.name, call.status, call.summary) for call in context.trace.calls] == [
+        ("search_help", "ok", "2 chunks")
+    ]
+    result = json.loads(str(last_tool_message(model.calls[1]).content))
+    assert {chunk["document"] for chunk in result["chunks"]} == {"Using the chat"}
+    assert answer.chunk_ids == [deleting]
+    assert context.trace.chunks[deleting].kind == "help"
+    assert (answer.item_ids, answer.open_item) == ([], None)
+    async with joined_session(db_connection) as session:
+        boots = await session.get(Item, (account_id, uuid.UUID(SHOES[0])))
+        assert boots is not None
+        assert (boots.name, boots.purchase_price, boots.days_between_uses) == before
 
 
 async def test_a_clarifying_question_comes_through(
