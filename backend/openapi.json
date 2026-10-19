@@ -96,6 +96,23 @@
         "title": "AssistantAnswerEvent",
         "type": "object"
       },
+      "AssistantConversation": {
+        "description": "The conversation so far: the last ten exchanges, oldest first.",
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "title": "AssistantConversation",
+        "type": "object"
+      },
       "AssistantErrorEvent": {
         "description": "The last event of a run that failed, with the API's error body.",
         "properties": {
@@ -127,9 +144,42 @@
         "title": "AssistantErrorEvent",
         "type": "object"
       },
+      "AssistantMessage": {
+        "description": "One exchange of the conversation, as the server keeps it.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/AssistantResponse",
+            "description": "The answer, as the run returned it"
+          },
+          "id": {
+            "description": "The message's ID, as the client made it",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "description": "The person's message",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "answer"
+        ],
+        "title": "AssistantMessage",
+        "type": "object"
+      },
       "AssistantRequest": {
         "additionalProperties": false,
         "properties": {
+          "id": {
+            "description": "The message's ID, which the client makes, a new UUID for each message. A request sent again with the ID of a message whose answer is stored, after a lost answer, gets that answer and starts no run.",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
           "location": {
             "anyOf": [
               {
@@ -141,15 +191,11 @@
             ],
             "description": "The person's approximate location, for the weather of what to wear when the question names no place: rounded to two decimals, sent once the person has shared it, and never stored or logged."
           },
-          "messages": {
-            "description": "The conversation so far, oldest first, with the user's new message last. The server keeps nothing between requests.",
-            "items": {
-              "$ref": "#/components/schemas/ChatMessage"
-            },
-            "maxItems": 20,
-            "minItems": 1,
-            "title": "Messages",
-            "type": "array"
+          "text": {
+            "description": "The person's message. The server puts the conversation's last ten exchanges before it.",
+            "maxLength": 4000,
+            "title": "Text",
+            "type": "string"
           },
           "today": {
             "anyOf": [
@@ -166,7 +212,8 @@
           }
         },
         "required": [
-          "messages"
+          "id",
+          "text"
         ],
         "title": "AssistantRequest",
         "type": "object"
@@ -912,30 +959,6 @@
           "image"
         ],
         "title": "Body_save_photo",
-        "type": "object"
-      },
-      "ChatMessage": {
-        "additionalProperties": false,
-        "properties": {
-          "content": {
-            "maxLength": 4000,
-            "title": "Content",
-            "type": "string"
-          },
-          "role": {
-            "enum": [
-              "user",
-              "assistant"
-            ],
-            "title": "Role",
-            "type": "string"
-          }
-        },
-        "required": [
-          "role",
-          "content"
-        ],
-        "title": "ChatMessage",
         "type": "object"
       },
       "CitedItem": {
@@ -3285,9 +3308,126 @@
       }
     },
     "/api/assistant/messages": {
+      "delete": {
+        "description": "Delete the conversation: the chat starts empty, and the next message has no history.",
+        "operationId": "clear_conversation",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Clear Conversation"
+      },
+      "get": {
+        "description": "The conversation so far: the account's last ten exchanges, oldest first, each the person's\nmessage with the answer as the run returned it. The chat shows them after a reload, and a\nmessage sent now follows them.",
+        "operationId": "read_conversation",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantConversation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Read Conversation"
+      },
       "post": {
-        "description": "Ask the assistant, with the conversation so far, and follow its run as server-sent events.\n\nEach event's data is a JSON object with its `type`: a `step` for each tool call once it has\nended, then one last event, the `answer`, or an `error` with the API's error body and the\ncode `call_limit_exceeded`, `invalid_model_output`, `provider_error` or `provider_timeout`.\nThe response is 200 once the run starts: only a request that fails before it gets an error\nstatus. A comment line keeps the connection alive every 15 seconds.\n\nThe assistant answers from the account's catalog and the knowledge base, through its tools,\nand cites the items and the chunks it draws on. A tool's failure is not an error of the\nrequest: the reply reports it. Each model call and each embedding that the provider billed\ncounts in `GET /api/usage`, in a failed run too, and so does each one that ended before the\nclient left, which cancels the run.\n\nFor what to wear, the weather tool reads the forecast at `location`, the person's own, when\nthe question names no place, and `today` lets the assistant resolve \"tomorrow\". Nothing\nstores or logs the location. Without one, when the question names no place, the reply asks\nfor it and `needsLocation` is true.\n\nA request to declutter a part of the catalog, such as a category, gets that part in `items`\nand `offersDecluttering` true: the app then offers a run of `POST /api/decluttering/analysis`\non their IDs.\n\nA request to see, change or delete an item gets the item in `openItemId`, and the app opens\nits card. A change to the item's name, category, colors, price, upkeep or usage frequency is\nwritten at once, by the tool `update_item`, which `toolCalls` shows: the app then reads the\ncatalog again. Nothing deletes an item on the assistant's behalf: the card does, after a\nconfirmation.",
-        "operationId": "send_messages",
+        "description": "Send a message to the assistant, and follow its run as server-sent events.\n\nThe server keeps the conversation: its last ten exchanges, which `GET` returns, go before\nthe message as the assistant's history, text only, and the exchange joins them once the run\nhas answered, so that a reload shows it and the next message follows it. A run that fails\nstores nothing, and an answer that cannot be stored still goes out. `id` is the message's,\nmade by the client: a request sent again with the ID of a stored message, after its answer\nwas lost on its way, gets that answer as its one event and starts no run.\n\nEach event's data is a JSON object with its `type`: a `step` for each tool call once it has\nended, then one last event, the `answer`, or an `error` with the API's error body and the\ncode `call_limit_exceeded`, `invalid_model_output`, `provider_error` or `provider_timeout`.\nThe response is 200 once the run starts: only a request that fails before it gets an error\nstatus. A comment line keeps the connection alive every 15 seconds.\n\nThe assistant answers from the account's catalog and the knowledge base, through its tools,\nand cites the items and the chunks it draws on. A tool's failure is not an error of the\nrequest: the reply reports it. Each model call and each embedding that the provider billed\ncounts in `GET /api/usage`, in a failed run too, and so does each one that ended before the\nclient left, which cancels the run.\n\nFor what to wear, the weather tool reads the forecast at `location`, the person's own, when\nthe question names no place, and `today` lets the assistant resolve \"tomorrow\". Nothing\nstores or logs the location. Without one, when the question names no place, the reply asks\nfor it and `needsLocation` is true.\n\nA request to declutter a part of the catalog, such as a category, gets that part in `items`\nand `offersDecluttering` true: the app then offers a run of `POST /api/decluttering/analysis`\non their IDs.\n\nA request to see, change or delete an item gets the item in `openItemId`, and the app opens\nits card. A change to the item's name, category, colors, price, upkeep or usage frequency is\nwritten at once, by the tool `update_item`, which `toolCalls` shows: the app then reads the\ncatalog again. Nothing deletes an item on the assistant's behalf: the card does, after a\nconfirmation.",
+        "operationId": "send_message",
         "parameters": [
           {
             "description": "Must be `loot-explorer`. Requests without it get 403.",
@@ -3346,7 +3486,7 @@
                             "$ref": "#/components/schemas/AssistantErrorEvent"
                           }
                         ],
-                        "title": "Streamitem Send Messages"
+                        "title": "Streamitem Send Message"
                       },
                       "type": "string"
                     },
@@ -3416,7 +3556,7 @@
             "AccountToken": []
           }
         ],
-        "summary": "Send Messages"
+        "summary": "Send Message"
       }
     },
     "/api/before-you-buy/recognize": {

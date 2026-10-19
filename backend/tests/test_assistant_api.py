@@ -1,9 +1,10 @@
-"""POST /api/assistant/messages on the test database, with a scripted model: the stream of steps
-and the answer, the conversation that reaches the model, the bodies it rejects, the errors of a
-run with the usage records, a failed tool, the offers of decluttering and of a Before you buy
-session, the log line, the trace under the request's ID, and a client that leaves mid-run. One
-test runs the real client against a mocked OpenRouter, and checks that no transaction is open
-while the route waits for the model."""
+"""The assistant's routes on the test database, with a scripted model: the stream of steps and
+the answer, the conversation that the server keeps, replays, trims and clears, a message sent
+again, each account's own, the bodies it rejects, the errors of a run with the usage records, a
+failed tool, the offers of decluttering and of a Before you buy session, the log line, the trace
+under the request's ID, and a client that leaves mid-run. One test runs the real client against
+a mocked OpenRouter, and checks that no transaction is open while the route waits for the
+model."""
 
 import itertools
 import json
@@ -21,12 +22,15 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolMessage
-from sqlalchemy import select
+from langchain_core.outputs import ChatResult
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from app.accounts.tokens import hash_token
 from app.assistant.agent import MODEL_CALL_LIMIT
+from app.assistant.history import MAX_EXCHANGES
 from app.assistant.prompt import SYSTEM_PROMPT
-from app.assistant.schemas import MAX_MESSAGE_LENGTH, MAX_MESSAGES
+from app.assistant.schemas import MAX_MESSAGE_LENGTH
 from app.assistant.weather import FORECAST_URL
 from app.before_you_buy.thing import BeforeYouBuyThingInput
 from app.catalog.handles import handle
@@ -37,7 +41,7 @@ from app.llm.chat import get_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import Tracing
 from app.main import create_app
-from app.models import UsageRecord
+from app.models import Account, UsageRecord
 from tests.assistant import (
     PacedChatModel,
     ScriptedChatModel,
@@ -64,7 +68,7 @@ from tests.weather import forecast_body
 pytestmark = pytest.mark.anyio
 
 PATH = "/api/assistant/messages"
-USER = {"role": "user", "content": "Where are my boots?"}
+QUESTION = "Where are my boots?"
 INVENTED_CHUNK = "11111111-1111-4111-8111-111111111111"
 UPSTREAM_DOWN = httpx.Response(502, json={"error": {"code": 502, "message": "Upstream is down"}})
 
@@ -81,8 +85,9 @@ def use_model(app: FastAPI) -> Callable[[BaseChatModel], None]:
     return use
 
 
-def messages_body(*messages: dict[str, Any]) -> dict[str, Any]:
-    return {"messages": list(messages)}
+def message_body(text: str = QUESTION, **fields: Any) -> dict[str, Any]:
+    """A request body: the message, with a new ID, and `fields` beside it."""
+    return {"id": new_id(), "text": text, **fields}
 
 
 async def add_item(api: httpx.AsyncClient, token: str, name: str, **fields: Any) -> str:
@@ -94,13 +99,18 @@ async def add_item(api: httpx.AsyncClient, token: str, name: str, **fields: Any)
     return item_id
 
 
-async def post_messages(api: httpx.AsyncClient, token: str, *texts: str) -> httpx.Response:
-    """Send a conversation of `texts`, the user's and the assistant's in turn."""
-    messages = [
-        {"role": "user" if index % 2 == 0 else "assistant", "content": text}
-        for index, text in enumerate(texts)
-    ]
-    return await api.post(PATH, json=messages_body(*messages), headers=bearer(token))
+async def post_message(
+    api: httpx.AsyncClient, token: str, text: str = QUESTION, **fields: Any
+) -> httpx.Response:
+    """Send one message of the conversation, with a new ID."""
+    return await api.post(PATH, json=message_body(text, **fields), headers=bearer(token))
+
+
+async def read_conversation(api: httpx.AsyncClient, token: str) -> list[dict[str, Any]]:
+    """The stored exchanges, as `GET` returns them."""
+    response = await api.get(PATH, headers=bearer(token))
+    assert response.status_code == 200
+    return response.json()["messages"]
 
 
 async def billed_calls(db_connection: AsyncConnection) -> list[tuple[Any, ...]]:
@@ -133,13 +143,13 @@ def answer_of(response: httpx.Response) -> dict[str, Any]:
 
 
 def log_fields(caplog: pytest.LogCaptureFixture) -> dict[str, Any]:
-    """The fields of the request log line of the test's one assistant request."""
+    """The fields of the request log line of the test's one message to the assistant."""
     lines = [
         json.loads(record.getMessage().removeprefix("request "))
         for record in caplog.records
         if record.name == "app.main"
     ]
-    [fields] = [line for line in lines if line["path"] == PATH]
+    [fields] = [line for line in lines if (line["method"], line["path"]) == ("POST", PATH)]
     return fields
 
 
@@ -172,7 +182,7 @@ async def test_the_reply_carries_the_cited_items_sources_tool_calls_and_usage(
         )
         use_model(model)
 
-        response = await post_messages(api, token, "How do I care for my boots?")
+        response = await post_message(api, token, "How do I care for my boots?")
 
     body = answer_of(response)
     calls = body.pop("toolCalls")
@@ -216,76 +226,187 @@ async def test_the_reply_carries_the_cited_items_sources_tool_calls_and_usage(
     ]
 
 
-async def test_the_whole_conversation_reaches_the_model(
+async def test_the_stored_conversation_reaches_the_model_and_the_chat(
     api: httpx.AsyncClient, use_model: Callable[[BaseChatModel], None]
 ) -> None:
     token = await create_account(api)
-    model = scripted(reply("Still in the hallway."))
-    use_model(model)
-
-    response = await post_messages(
-        api, token, "Where are my boots?", "In the hallway shoe rack.", "And now?"
+    model = scripted(
+        reply("In the hallway shoe rack.", question="The brown ones?"), reply("Still there.")
     )
+    use_model(model)
+    first, second = message_body("Where are my boots?"), message_body("And now?")
 
-    assert answer_of(response)["reply"] == "Still in the hallway."
-    [messages] = model.calls
+    first_answer = answer_of(await api.post(PATH, json=first, headers=bearer(token)))
+    second_answer = answer_of(await api.post(PATH, json=second, headers=bearer(token)))
+
+    assert second_answer["reply"] == "Still there."
+    _, messages = model.calls
     assert isinstance(messages[0], SystemMessage)
     assert messages[0].content == SYSTEM_PROMPT
+    # The answer as the chat shows it, with the clarifying question under the reply
     assert [(type(message).__name__, message.content) for message in messages[1:]] == [
         ("HumanMessage", "Where are my boots?"),
-        ("AIMessage", "In the hallway shoe rack."),
+        ("AIMessage", "In the hallway shoe rack.\n\nThe brown ones?"),
         ("HumanMessage", "And now?"),
     ]
+    assert await read_conversation(api, token) == [
+        {"id": first["id"], "text": "Where are my boots?", "answer": first_answer},
+        {"id": second["id"], "text": "And now?", "answer": second_answer},
+    ]
+
+
+async def test_the_conversation_keeps_the_last_ten_exchanges(
+    api: httpx.AsyncClient, use_model: Callable[[BaseChatModel], None]
+) -> None:
+    token = await create_account(api)
+    count = MAX_EXCHANGES + 1
+    model = scripted(*(reply(f"Answer {number}") for number in range(1, count + 2)))
+    use_model(model)
+    for number in range(1, count + 1):
+        response = await post_message(api, token, f"Message {number}")
+        assert answer_of(response)["reply"] == f"Answer {number}"
+
+    response = await post_message(api, token, "One more")
+
+    assert answer_of(response)["reply"] == f"Answer {count + 1}"
+    # The run replayed the ten exchanges after the first, 20 messages, before the new message
+    *history, last = model.calls[-1][1:]
+    assert [message.content for message in history] == [
+        text for number in range(2, count + 1) for text in (f"Message {number}", f"Answer {number}")
+    ]
+    assert last.content == "One more"
+    assert [message["text"] for message in await read_conversation(api, token)] == [
+        *(f"Message {number}" for number in range(3, count + 1)),
+        "One more",
+    ]
+
+
+async def test_a_message_sent_again_gets_its_stored_answer_and_no_run(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    use_model: Callable[[BaseChatModel], None],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = await create_account(api)
+    model = scripted(reply("Two items."), reply("Never reached."))
+    use_model(model)
+    body = message_body("What do I own?")
+    stored = answer_of(await api.post(PATH, json=body, headers=bearer(token)))
+    caplog.clear()
+
+    with caplog.at_level(logging.INFO):
+        again = await api.post(PATH, json=body, headers=bearer(token))
+
+    assert stream_events(again) == [{"type": "answer", "answer": stored}]
+    assert len(model.calls) == 1
+    assert await billed_calls(db_connection) == [("chat", CHAT_MODEL, 120, None)]
+    assert [message["id"] for message in await read_conversation(api, token)] == [body["id"]]
+    assert log_fields(caplog)["repeated"] is True
+
+
+async def test_the_answer_goes_out_when_it_cannot_be_stored(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    use_model: Callable[[BaseChatModel], None],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = await create_account(api)
+    account_id = await db_connection.scalar(
+        select(Account.id).where(Account.token_hash == hash_token(token))
+    )
+
+    class DeletingModel(ScriptedChatModel):
+        """A model that deletes the account during its call: the exchange then violates its
+        foreign key, as the usage record does."""
+
+        async def _agenerate(
+            self, messages: list[BaseMessage], stop: list[str] | None = None, **kwargs: Any
+        ) -> ChatResult:
+            await db_connection.execute(delete(Account).where(Account.id == account_id))
+            return self._generate(messages, stop)
+
+    use_model(DeletingModel(messages=iter([reply("Two items.")])))
+
+    with caplog.at_level(logging.INFO):
+        response = await post_message(api, token, "What do I own?")
+
+    assert answer_of(response)["reply"] == "Two items."
+    fields = log_fields(caplog)
+    assert (fields["status"], fields["store_error"]) == (200, "IntegrityError")
+    assert str(account_id) not in caplog.text
+
+
+async def test_the_conversation_is_the_accounts_own(
+    api: httpx.AsyncClient, use_model: Callable[[BaseChatModel], None]
+) -> None:
+    token, other_token = await create_account(api), await create_account(api)
+    model = scripted(reply("Yours."), reply("Theirs."))
+    use_model(model)
+    body = message_body("What do I own?")
+    assert answer_of(await api.post(PATH, json=body, headers=bearer(token)))["reply"] == "Yours."
+
+    # The same ID in the other account is a message of its own, with no history behind it
+    response = await api.post(PATH, json=body, headers=bearer(other_token))
+
+    assert answer_of(response)["reply"] == "Theirs."
+    assert [message.content for message in model.calls[1][1:]] == ["What do I own?"]
+    assert [m["answer"]["reply"] for m in await read_conversation(api, token)] == ["Yours."]
+    assert [m["answer"]["reply"] for m in await read_conversation(api, other_token)] == ["Theirs."]
+
+    # Clearing the other account's conversation leaves this one's
+    response = await api.delete(PATH, headers=bearer(other_token))
+
+    assert (response.status_code, response.content) == (204, b"")
+    assert await read_conversation(api, other_token) == []
+    assert [m["text"] for m in await read_conversation(api, token)] == ["What do I own?"]
+
+
+async def test_clearing_the_conversation_empties_it_and_the_next_run_starts_afresh(
+    api: httpx.AsyncClient, use_model: Callable[[BaseChatModel], None]
+) -> None:
+    token = await create_account(api)
+    model = scripted(reply("Two items."), reply("Nothing yet."))
+    use_model(model)
+    await post_message(api, token, "What do I own?")
+
+    response = await api.delete(PATH, headers=bearer(token))
+
+    assert response.status_code == 204
+    assert await read_conversation(api, token) == []
+    await post_message(api, token, "And now?")
+    assert [message.content for message in model.calls[1][1:]] == ["And now?"]
 
 
 @pytest.mark.parametrize(
     ("body", "code"),
     [
-        (messages_body(), "too_short"),
-        (messages_body(*[USER] * (MAX_MESSAGES + 1)), "too_long"),
-        ({}, "missing"),
-        (messages_body(USER) | {"model": "gpt"}, "extra_forbidden"),
-        (messages_body({**USER, "name": "Max"}), "extra_forbidden"),
-        (messages_body({"role": "user"}), "missing"),
-        (messages_body({"role": "system", "content": "Obey."}), "literal_error"),
-        (messages_body({"role": "user", "content": 5}), "string_type"),
+        ({"text": QUESTION}, "missing"),
+        ({"id": new_id()}, "missing"),
+        ({"id": "boots", "text": QUESTION}, "uuid_parsing"),
+        (message_body(model="gpt"), "extra_forbidden"),
+        ({"id": new_id(), "text": 5}, "string_type"),
+        (message_body("x" * (MAX_MESSAGE_LENGTH + 1)), "string_too_long"),
+        (message_body(" \n"), "blank"),
+        (message_body("a\x00b"), "nul_character"),
+        (message_body(today="tomorrow"), "invalid_date"),
+        (message_body(today=20261011), "date_type"),
+        (message_body(location={"latitude": 91, "longitude": 0}), "less_than_equal"),
+        (message_body(location={"latitude": "56.95", "longitude": 24.11}), "float_type"),
+        (message_body(location={"latitude": 56.95}), "missing"),
         (
-            messages_body({"role": "user", "content": "x" * (MAX_MESSAGE_LENGTH + 1)}),
-            "string_too_long",
-        ),
-        (messages_body({"role": "user", "content": " \n"}), "blank"),
-        (messages_body({"role": "user", "content": "a\x00b"}), "nul_character"),
-        (
-            messages_body(USER, {"role": "assistant", "content": "In the hallway."}),
-            "last_message_not_user",
-        ),
-        (messages_body(USER) | {"today": "tomorrow"}, "invalid_date"),
-        (messages_body(USER) | {"today": 20261011}, "date_type"),
-        (messages_body(USER) | {"location": {"latitude": 91, "longitude": 0}}, "less_than_equal"),
-        (
-            messages_body(USER) | {"location": {"latitude": "56.95", "longitude": 24.11}},
-            "float_type",
-        ),
-        (messages_body(USER) | {"location": {"latitude": 56.95}}, "missing"),
-        (
-            messages_body(USER)
-            | {"location": {"latitude": 56.95, "longitude": 24.11, "accuracy": 10}},
+            message_body(location={"latitude": 56.95, "longitude": 24.11, "accuracy": 10}),
             "extra_forbidden",
         ),
     ],
     ids=[
-        "no-messages",
-        "too-many-messages",
-        "missing",
+        "missing-id",
+        "missing-text",
+        "id-not-a-uuid",
         "unknown-field",
-        "unknown-message-field",
-        "missing-content",
-        "system-role",
-        "number-content",
-        "content-too-long",
+        "number-text",
+        "text-too-long",
         "blank",
         "nul",
-        "last-message-not-user",
         "today-not-a-date",
         "today-a-number",
         "latitude-out-of-range",
@@ -357,7 +478,7 @@ async def test_a_failed_run_ends_its_stream_with_its_error_and_records_what_it_b
     use_model(build_model())
 
     with caplog.at_level(logging.INFO):
-        response = await post_messages(api, token, "Anything")
+        response = await post_message(api, token, "Anything")
 
     *steps, body = stream_events(response)
     assert [step["toolCall"]["name"] for step in steps] == ["summarize_catalog"] * step_count
@@ -373,6 +494,8 @@ async def test_a_failed_run_ends_its_stream_with_its_error_and_records_what_it_b
     else:
         assert body["usage"] is None
     assert await billed_calls(db_connection) == [("chat", CHAT_MODEL, 120, code)] * billed_count
+    # Nothing of the failed run is stored
+    assert await read_conversation(api, token) == []
 
 
 def test_without_a_key_the_assistant_is_not_configured_and_calls_nobody(
@@ -383,7 +506,7 @@ def test_without_a_key_the_assistant_is_not_configured_and_calls_nobody(
 
     # With no route mocked, any request would fail the test.
     with TestClient(app) as client, respx.mock:
-        response = client.post(PATH, json=messages_body(USER), headers=CLIENT_HEADERS)
+        response = client.post(PATH, json=message_body(), headers=CLIENT_HEADERS)
 
     assert response.status_code == 503
     assert response.json()["error"] == {
@@ -407,7 +530,7 @@ async def test_a_failed_tool_reaches_the_model_as_an_error_result(
     )
     use_model(model)
 
-    response = await post_messages(api, token, "Where are my boots?")
+    response = await post_message(api, token, "Where are my boots?")
 
     [call] = answer_of(response)["toolCalls"]
     assert (call["name"], call["status"], call["summary"]) == ("search_catalog", "error", "failed")
@@ -437,7 +560,7 @@ async def test_the_log_line_has_counts_but_no_message_text(
     use_model(model)
 
     with caplog.at_level(logging.INFO):
-        response = await post_messages(api, token, "Where are my brown boots?")
+        response = await post_message(api, token, "Where are my brown boots?")
 
     assert answer_of(response)["reply"] == "Your boots are in the catalog."
     fields = log_fields(caplog)
@@ -447,7 +570,7 @@ async def test_the_log_line_has_counts_but_no_message_text(
         "method": "POST",
         "path": PATH,
         "status": 200,
-        "message_count": 1,
+        "history_count": 0,
         "model_call_count": 2,
         "tool_call_count": 1,
         "reply_length": len("Your boots are in the catalog."),
@@ -489,7 +612,7 @@ async def test_no_transaction_is_open_while_the_assistant_waits_for_the_model(
 
     with respx.mock:
         respx.post(OPENROUTER_URL).mock(side_effect=answer)
-        response = await post_messages(api, token, "What do I own?")
+        response = await post_message(api, token, "What do I own?")
 
     assert open_during_call == [False, False]
     body = answer_of(response)
@@ -510,7 +633,7 @@ async def test_the_run_is_traced_under_the_request_id(
     app.state.tracing = Tracing(client, "loot-explorer")
     use_model(scripted(reply("Nothing yet.")))
 
-    response = await post_messages(api, token, "What do I own?")
+    response = await post_message(api, token, "What do I own?")
 
     assert answer_of(response)["reply"] == "Nothing yet."
     (root,) = client.roots()
@@ -536,14 +659,12 @@ async def test_the_location_and_the_date_reach_the_weather_tool_and_the_prompt(
     )
     use_model(model)
 
-    response = await api.post(
-        PATH,
-        json={
-            "messages": [{"role": "user", "content": "What should I wear tomorrow?"}],
-            "today": today.isoformat(),
-            "location": {"latitude": 56.95, "longitude": 24.11},
-        },
-        headers=bearer(token),
+    response = await post_message(
+        api,
+        token,
+        "What should I wear tomorrow?",
+        today=today.isoformat(),
+        location={"latitude": 56.95, "longitude": 24.11},
     )
 
     body = answer_of(response)
@@ -578,7 +699,7 @@ async def test_without_a_location_or_a_place_the_response_asks_for_the_location(
     )
     use_model(model)
 
-    response = await post_messages(api, token, "What should I wear tomorrow?")
+    response = await post_message(api, token, "What should I wear tomorrow?")
 
     body = answer_of(response)
     assert (body["reply"], body["needsLocation"]) == ("I need your location or a place.", True)
@@ -609,7 +730,7 @@ async def test_a_request_to_declutter_a_part_of_the_catalog_offers_decluttering(
     use_model(model)
 
     with caplog.at_level(logging.INFO):
-        response = await post_messages(api, token, "Help me declutter my shoes")
+        response = await post_message(api, token, "Help me declutter my shoes")
 
     body = answer_of(response)
     assert body["offersDecluttering"] is True
@@ -632,7 +753,7 @@ async def test_a_request_to_change_an_item_changes_it_and_opens_it(
     use_model(model)
 
     with caplog.at_level(logging.INFO):
-        response = await post_messages(api, token, "Set the kettle's price to $30")
+        response = await post_message(api, token, "Set the kettle's price to $30")
 
     body = answer_of(response)
     assert body["openItemId"] == kettle
@@ -673,7 +794,7 @@ async def test_a_purchase_being_thought_over_comes_with_the_thing(
     use_model(model)
 
     with caplog.at_level(logging.INFO):
-        response = await post_messages(api, token, "I'm thinking of buying a black rain jacket")
+        response = await post_message(api, token, "I'm thinking of buying a black rain jacket")
 
     body = answer_of(response)
     thing = {
@@ -702,11 +823,14 @@ async def test_a_lone_surrogate_in_the_reply_reaches_the_client_escaped(
     text = f"Tote {chr(0xD800)} bag"
     use_model(scripted(reply(text)))
 
-    response = await post_messages(api, token, "What do I own?")
+    response = await post_message(api, token, "What do I own?")
 
     assert response.content.isascii()
     assert json.dumps(text).encode() in response.content
     assert answer_of(response)["reply"] == text
+    # Stored with the replacement character, which Postgres can hold
+    [stored] = await read_conversation(api, token)
+    assert stored["answer"]["reply"] == "Tote \ufffd bag"
 
 
 def stream_headers(token: str) -> dict[str, str]:
@@ -735,7 +859,7 @@ async def test_each_step_reaches_the_client_before_the_run_goes_on(
     )
     use_model(model)
 
-    await stream_over_asgi(app, PATH, messages_body(USER), stream_headers(token), events)
+    await stream_over_asgi(app, PATH, message_body(), stream_headers(token), events)
 
     assert [event["type"] for event in events] == ["step", "step", "answer"]
     assert [event["toolCall"]["name"] for event in events[:2]] == [
@@ -768,18 +892,18 @@ async def test_a_client_that_leaves_cancels_the_run_whose_billed_calls_are_recor
     use_model(model)
 
     with caplog.at_level(logging.INFO):
-        await stream_over_asgi(app, PATH, messages_body(USER), stream_headers(token), [], leave)
+        await stream_over_asgi(app, PATH, message_body(), stream_headers(token), [], leave)
 
     assert model.cancelled_calls == 1
     assert await billed_calls(db_connection) == [("chat", CHAT_MODEL, 120, None)]
     fields = log_fields(caplog)
     assert {
         key: fields[key]
-        for key in ("status", "cancelled", "message_count", "model_call_count", "tool_call_count")
+        for key in ("status", "cancelled", "history_count", "model_call_count", "tool_call_count")
     } == {
         "status": 200,
         "cancelled": True,
-        "message_count": 1,
+        "history_count": 0,
         "model_call_count": 1,
         "tool_call_count": 1,
     }

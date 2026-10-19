@@ -3,17 +3,29 @@ import uuid
 from collections.abc import AsyncIterable, AsyncIterator
 from contextlib import aclosing
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.sse import EventSourceResponse
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from langchain_core.messages import HumanMessage
+from sqlalchemy.exc import SQLAlchemyError
 
+from app import models
 from app.assistant.agent import Answer, stream_assistant
+from app.assistant.history import (
+    append_message,
+    clear_history,
+    find_message,
+    history_messages,
+    read_history,
+)
 from app.assistant.schemas import (
     AssistantAnswerEvent,
+    AssistantConversation,
     AssistantErrorEvent,
     AssistantEvent,
+    AssistantMessage,
     AssistantRequest,
     AssistantResponse,
     AssistantStepEvent,
@@ -23,7 +35,7 @@ from app.assistant.schemas import (
 )
 from app.assistant.tools import ToolContext, Trace, record_billed, sum_usage
 from app.assistant.weather import WeatherClient
-from app.db import SessionmakerDep
+from app.db import SessionDep, SessionmakerDep
 from app.dependencies import (
     CurrentAccount,
     HttpClientDep,
@@ -71,7 +83,7 @@ AssistantRunDep = Annotated[AssistantRun, Depends(assistant_run)]
     responses=error_responses("invalid_request", "unauthorized", "forbidden", "not_configured"),
     dependencies=[Depends(require_client_header)],
 )
-async def send_messages(
+async def send_message(
     body: AssistantRequest,
     request: Request,
     account: CurrentAccount,
@@ -81,10 +93,18 @@ async def send_messages(
     store: KnowledgeStoreDep,
     http_client: HttpClientDep,
     sessionmaker: SessionmakerDep,
+    session: SessionDep,
     tracing: TracingDep,
     run: AssistantRunDep,
 ) -> AsyncIterable[AssistantEvent]:
-    """Ask the assistant, with the conversation so far, and follow its run as server-sent events.
+    """Send a message to the assistant, and follow its run as server-sent events.
+
+    The server keeps the conversation: its last ten exchanges, which `GET` returns, go before
+    the message as the assistant's history, text only, and the exchange joins them once the run
+    has answered, so that a reload shows it and the next message follows it. A run that fails
+    stores nothing, and an answer that cannot be stored still goes out. `id` is the message's,
+    made by the client: a request sent again with the ID of a stored message, after its answer
+    was lost on its way, gets that answer as its one event and starts no run.
 
     Each event's data is a JSON object with its `type`: a `step` for each tool call once it has
     ended, then one last event, the `answer`, or an `error` with the API's error body and the
@@ -116,7 +136,17 @@ async def send_messages(
     # FastAPI documents each event's data by the annotation, and sends a ServerSentEvent as it
     # is: ascii_event() writes the JSON, which pydantic's could not for a lone surrogate.
     log: dict[str, object] = request.state.log_fields
-    log["message_count"] = len(body.messages)
+    # The conversation so far, read and committed before the run, so that no transaction is open
+    # during it (ADR-0007). A message answered already is one whose answer was lost on its way:
+    # its stored answer goes back, and nothing runs.
+    answered = await find_message(session, account.id, body.id)
+    history = [] if answered is not None else await read_history(session, account.id)
+    await session.commit()
+    if answered is not None:
+        log["repeated"] = True
+        yield ascii_event(_answer_event(AssistantResponse.model_validate(answered.answer)))
+        return
+    log["history_count"] = len(history)
     trace = run.trace
     context = ToolContext(
         sessionmaker,
@@ -127,10 +157,7 @@ async def send_messages(
         WeatherClient(http_client),
         location=body.location,
     )
-    messages: list[BaseMessage] = [
-        HumanMessage(message.content) if message.role == "user" else AIMessage(message.content)
-        for message in body.messages
-    ]
+    messages = [*history_messages(history), HumanMessage(body.text)]
     answer = None
     try:
         events = stream_assistant(
@@ -191,9 +218,53 @@ async def send_messages(
         purchase=answer.purchase,
         open_item_id=answer.open_item,
     )
-    yield ascii_event(AssistantAnswerEvent(type="answer", answer=response))
+    # Stored before the answer goes out, so that a reload and the next message find it. An
+    # exchange that cannot be stored only adds its error to the log line, as a usage record
+    # does: the run is paid for, and the answer still goes out.
+    try:
+        await append_message(session, account.id, body.id, body.text, response, datetime.now(UTC))
+        await session.commit()
+    except SQLAlchemyError as error:
+        await session.rollback()
+        log["store_error"] = type(error).__name__
+    yield ascii_event(_answer_event(response))
+
+
+def _answer_event(answer: AssistantResponse) -> AssistantAnswerEvent:
+    return AssistantAnswerEvent(type="answer", answer=answer)
 
 
 def _log_run(log: dict[str, object], trace: Trace) -> None:
     log["model_call_count"] = trace.model_calls
     log["tool_call_count"] = len(trace.calls)
+
+
+def _message(stored: models.AssistantMessage) -> AssistantMessage:
+    return AssistantMessage(
+        id=stored.id, text=stored.text, answer=AssistantResponse.model_validate(stored.answer)
+    )
+
+
+@router.get(
+    "/api/assistant/messages",
+    responses=error_responses("unauthorized", "forbidden"),
+    dependencies=[Depends(require_client_header)],
+)
+async def read_conversation(account: CurrentAccount, session: SessionDep) -> AssistantConversation:
+    """The conversation so far: the account's last ten exchanges, oldest first, each the person's
+    message with the answer as the run returned it. The chat shows them after a reload, and a
+    message sent now follows them."""
+    stored = await read_history(session, account.id)
+    return AssistantConversation(messages=[_message(row) for row in stored])
+
+
+@router.delete(
+    "/api/assistant/messages",
+    status_code=204,
+    responses=error_responses("unauthorized", "forbidden"),
+    dependencies=[Depends(require_client_header)],
+)
+async def clear_conversation(account: CurrentAccount, session: SessionDep) -> None:
+    """Delete the conversation: the chat starts empty, and the next message has no history."""
+    await clear_history(session, account.id)
+    await session.commit()

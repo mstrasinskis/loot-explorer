@@ -60,11 +60,24 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read Conversation
+         * @description The conversation so far: the account's last ten exchanges, oldest first, each the person's
+         *     message with the answer as the run returned it. The chat shows them after a reload, and a
+         *     message sent now follows them.
+         */
+        get: operations["read_conversation"];
         put?: never;
         /**
-         * Send Messages
-         * @description Ask the assistant, with the conversation so far, and follow its run as server-sent events.
+         * Send Message
+         * @description Send a message to the assistant, and follow its run as server-sent events.
+         *
+         *     The server keeps the conversation: its last ten exchanges, which `GET` returns, go before
+         *     the message as the assistant's history, text only, and the exchange joins them once the run
+         *     has answered, so that a reload shows it and the next message follows it. A run that fails
+         *     stores nothing, and an answer that cannot be stored still goes out. `id` is the message's,
+         *     made by the client: a request sent again with the ID of a stored message, after its answer
+         *     was lost on its way, gets that answer as its one event and starts no run.
          *
          *     Each event's data is a JSON object with its `type`: a `step` for each tool call once it has
          *     ended, then one last event, the `answer`, or an `error` with the API's error body and the
@@ -93,8 +106,12 @@ export interface paths {
          *     catalog again. Nothing deletes an item on the assistant's behalf: the card does, after a
          *     confirmation.
          */
-        post: operations["send_messages"];
-        delete?: never;
+        post: operations["send_message"];
+        /**
+         * Clear Conversation
+         * @description Delete the conversation: the chat starts empty, and the next message has no history.
+         */
+        delete: operations["clear_conversation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -717,6 +734,14 @@ export interface components {
             type: "answer";
         };
         /**
+         * AssistantConversation
+         * @description The conversation so far: the last ten exchanges, oldest first.
+         */
+        AssistantConversation: {
+            /** Messages */
+            messages: components["schemas"]["AssistantMessage"][];
+        };
+        /**
          * AssistantErrorEvent
          * @description The last event of a run that failed, with the API's error body.
          */
@@ -730,15 +755,40 @@ export interface components {
             /** @description Null unless the provider billed the run */
             usage: components["schemas"]["Usage"] | null;
         };
+        /**
+         * AssistantMessage
+         * @description One exchange of the conversation, as the server keeps it.
+         */
+        AssistantMessage: {
+            /** @description The answer, as the run returned it */
+            answer: components["schemas"]["AssistantResponse"];
+            /**
+             * Id
+             * Format: uuid
+             * @description The message's ID, as the client made it
+             */
+            id: string;
+            /**
+             * Text
+             * @description The person's message
+             */
+            text: string;
+        };
         /** AssistantRequest */
         AssistantRequest: {
+            /**
+             * Id
+             * Format: uuid
+             * @description The message's ID, which the client makes, a new UUID for each message. A request sent again with the ID of a message whose answer is stored, after a lost answer, gets that answer and starts no run.
+             */
+            id: string;
             /** @description The person's approximate location, for the weather of what to wear when the question names no place: rounded to two decimals, sent once the person has shared it, and never stored or logged. */
             location?: components["schemas"]["Location"] | null;
             /**
-             * Messages
-             * @description The conversation so far, oldest first, with the user's new message last. The server keeps nothing between requests.
+             * Text
+             * @description The person's message. The server puts the conversation's last ten exchanges before it.
              */
-            messages: components["schemas"]["ChatMessage"][];
+            text: string;
             /**
              * Today
              * @description The date of today where the person is, YYYY-MM-DD, from which the assistant resolves "tomorrow" or "Saturday". Without it, the assistant has no date.
@@ -1071,16 +1121,6 @@ export interface components {
              * @description The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.
              */
             image: string;
-        };
-        /** ChatMessage */
-        ChatMessage: {
-            /** Content */
-            content: string;
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "user" | "assistant";
         };
         /** CitedItem */
         CitedItem: {
@@ -2297,7 +2337,48 @@ export interface operations {
             };
         };
     };
-    send_messages: {
+    read_conversation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantConversation"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    send_message: {
         parameters: {
             query?: never;
             header?: {
@@ -2351,6 +2432,45 @@ export interface operations {
             };
             /** @description not_configured */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    clear_conversation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
