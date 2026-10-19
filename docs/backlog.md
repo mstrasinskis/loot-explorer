@@ -25,7 +25,7 @@ Each entry says what it blocks. Going live on Render and Supabase, which Stage 7
 - **Blocks:** a sign-up open to people the author does not know. Until 2026-09-29 it blocked going live, because anyone who found the Render URLs could create accounts and spend the key's credits. Since then, the cloud creates an account only for a request with the sign-up password, which Render generates, and the author gives it only to people they trust with the credits ([ADR-0014](adr/0014-signup-password.md)).
 - **Why:**
   - Everyone with an account can send photos to recognition, and the server's OpenRouter key pays for each one. They can also store items and photos.
-  - The decluttering discovery reads the whole catalog, or the part the chat named, on each run, and nothing limits the runs; a session's turn is up to four model calls, each with the catalog ([ADR-0017](adr/0017-decluttering-with-write-tools.md)).
+  - A decluttering start is one assessment call over at most five items and an opening turn, and nothing limits the starts; a session's turn is up to four model calls, each with the catalog ([ADR-0017](adr/0017-decluttering-with-write-tools.md), [ADR-0023](adr/0023-decluttering-by-item.md)).
   - Before you buy adds a recognition call per photo, an embedding per session and up to five model calls per turn ([ADR-0021](adr/0021-before-you-buy.md)).
   - The app bounds neither the number of requests nor the spending. The checks on the model output run only after a call is billed.
   - The sign-up password is shared. It cannot be revoked per person, and nothing limits the guesses at it.
@@ -86,6 +86,12 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
   - The top two models were close: a box score of 0.953 for the baseline against 0.944 for `google/gemini-3.8-flash`, by the golden boxes of the time. Both models have changed since.
 - **To resolve:** when a model looks promising, run `evals.recognition.run` with it against the configured model and decide on its report ([architecture.md](architecture.md#recognition-eval)). A switch gets a new ADR, and the new default its own commit.
 
+### The function-match threshold not calibrated
+
+- **Blocks:** nothing. The matches are leads, which the assessment judges and the session's page shows with their similarity.
+- **Why it is open:** `FUNCTION_MATCH_THRESHOLD`, the cosine similarity from which a function of another item counts as a match of one of an item's ([ADR-0023](adr/0023-decluttering-by-item.md)), is 0.8 by a guess for the embedding model, and no run has measured it: too low, and the shortlist fills with alike wording of different capabilities; too high, and two wordings of one capability are not found.
+- **To resolve:** the author runs, in `backend/`, `uv run python -m evals.decluttering.recommend --today 2026-07-15`, reads in its `recommendation.md` the nearest functions of every pair of the answer key's items and of the nearest pairs outside the key, picks the threshold that keeps the planted replacements and loses the rest, trying another with `--threshold`, and sets the default in `backend/app/config.py`, recorded in [architecture.md](architecture.md#the-target-replacements-shortlist-assessment). Then this entry goes.
+
 ### Duplicate threshold not calibrated for template version 3
 
 - **Blocks:** nothing. The duplicate check only warns.
@@ -94,10 +100,10 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 ### The decluttering gate
 
-- **Blocks:** nothing in the code. The journey is built ([ADR-0017](adr/0017-decluttering-with-write-tools.md)), and the author's judgment of it waits.
-- **Why it is open:** the brief set a stopping rule for the assisted reviews on the synthetic collection ([product-direction.md](product-direction.md#stopping-rule)), and the proposal made them the gate of the discovery, the sessions and the trials ([excess-review-proposal.md](excess-review-proposal.md#the-synthetic-collection-and-the-gate)). The runs spend credits and are the author's, so the steps were built without waiting for them, and no run is recorded. The prompts in `backend/app/decluttering/prompts.py` rest on no measured run.
-- **To resolve:** in `backend/`, `uv run python -m evals.decluttering.discover --today 2026-07-15`, then `uv run python -m evals.decluttering.chat <group>` for up to five proposed groups, answering as the owner from `backend/seed/profile.json` and the answer key in `backend/seed/README.md`. Judge the stopping rule with the run's `summary.md` and the transcripts, fill in the capture points of each session, commit the results folder and record the outcome in [architecture.md](architecture.md#decluttering-checks). If the rule says revise, the prompts change, each in a commit of its own, and the checks run again; if it says stop, ADR-0017 records why and the journey is rethought. Then this entry goes.
-- **Not covered:** a run over a part of the catalog, as the chat starts one. `evals.decluttering.discover` reads the whole seed, and the API tests check the chosen items and the line that tells the model about them. A scoped check against the answer key's bags would be a flag of that command, if the gate's runs call for it.
+- **Blocks:** nothing in the code. The journey is built ([ADR-0017](adr/0017-decluttering-with-write-tools.md), [ADR-0023](adr/0023-decluttering-by-item.md)), and the author's judgment of it waits.
+- **Why it is open:** the brief set a stopping rule for the assisted reviews on the synthetic collection ([product-direction.md](product-direction.md#stopping-rule)), which the decluttering checks read for a recommendation by item ([architecture.md](architecture.md#decluttering-checks)). The runs spend credits and are the author's, so the steps were built without waiting for them, and no run is recorded. The prompts in `backend/app/decluttering/prompts.py` and the threshold rest on no measured run.
+- **To resolve:** in `backend/`, `uv run python -m evals.decluttering.recommend --today 2026-07-15`, then `uv run python -m evals.decluttering.chat` on the target, and `chat N` on another item of the shortlist, up to five sessions, answering as the owner from `backend/seed/profile.json` and the answer key in `backend/seed/README.md`. Judge the stopping rule with the run's `summary.md` and the transcripts, fill in the capture points of each session, commit the results folder and record the outcome in [architecture.md](architecture.md#decluttering-checks). If the rule says revise, the prompts change, each in a commit of its own, or the threshold, and the checks run again; if it says stop, ADR-0023 records why and the journey is rethought. Then this entry goes.
+- **Not covered:** a start over a part of the catalog, or on one item, as the chat starts one. `evals.decluttering.recommend` looks among the whole seed, and the API tests check the named items. A scoped check against the answer key's bags would be a flag of that command, if the gate's runs call for it.
 
 ### The prompts of Before you buy not checked against a real model
 
@@ -116,8 +122,8 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
   - the start screen, with the sign-up password and the new catalog's token shown once
   - the item's editor and the photo's editor
   - the capture before its photo, while it analyses, after a failure and when it found nothing
-  - the decluttering page before the first analysis, while a run is pending and after a failure, the list of sessions, a group while its session starts, and a closed session
-  - the chat before the first question, the steps while an answer is prepared, a clarifying question, the sources, the offer to share the location with its notice, and the offer *Find excess among these N items*
+  - the decluttering page before the first session, while a start is pending, when nothing stands out and after a failure, the list of sessions, and the session on one item with its replacements and the assessment, open, in a trial and closed; the canvas drew the groups of the earlier decluttering ([style-guide.md](style-guide.md#decluttering))
+  - the chat before the first question, the steps while an answer is prepared, a clarifying question, the sources, the offer to share the location with its notice, and the offer *Declutter these N things*
   - an active trial with its actions, *Needed it* and *Finish*, and the end of a trial on the desktop and with its *Extend…*
   - Settings while it loads, after a failure, with no notes and with no AI requests
   - Before you buy: the menu's item, the page without a photo, the recognition, the pick of a thing, the start, nothing found and a failure, the session with its decisions and once closed, and the chat's offer *Think it over*
@@ -170,9 +176,9 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### A daily limit per account
 
 - **Why:** Stage 3b proposed a bound on the requests that call a model, per account and day, as the course's optional rate-limiting task. On 2026-09-28 the author decided to run without a limit for now, and the limit left the stage. The key's small prepaid balance stays the hard cap on spending ([Abuse and spending limits](#abuse-and-spending-limits)).
-- **Decluttering added two kinds of runs** that the design below must cover: the discovery, `POST /api/decluttering/analysis`, whose one call reads the whole catalog, so its cost grows with the catalog, and the session turns, `POST /api/decluttering/sessions` and `…/{id}/messages`, each up to four model calls. The proposal put no limit on them until the validation says what the journey is worth ([excess-review-proposal.md](excess-review-proposal.md#cost)).
+- **Decluttering added two kinds of runs** that the design below must cover: the start, `POST /api/decluttering/sessions`, one assessment call over at most five items and the opening turn, and the session turns, `…/{id}/messages`, each up to four model calls. The proposal put no limit on them until the validation says what the journey is worth ([excess-review-proposal.md](excess-review-proposal.md#cost)).
 - **Before you buy added two more** ([ADR-0021](adr/0021-before-you-buy.md)): its recognition, `POST /api/before-you-buy/recognize`, and its session turns, `POST /api/before-you-buy/sessions`, which embeds the thing before the opening turn, and `…/{id}/messages`, each up to five model calls.
-- **The design, as decided while detailing 3b:** count the account's `usage_records` of the UTC day, which are the billed calls that Settings already shows, so an assistant question counts each of its model calls, a decluttering turn each of its own, and every saved item its embedding. The number is a setting. A dependency after `require_client_header` counts and commits, and refuses `POST /api/recognize`, `POST /api/items/duplicates`, `POST /api/assistant/messages`, `POST /api/decluttering/analysis`, `POST /api/decluttering/sessions`, `POST /api/decluttering/sessions/{id}/messages`, `POST /api/before-you-buy/recognize`, `POST /api/before-you-buy/sessions` and `POST /api/before-you-buy/sessions/{id}/messages` with 429 and a code of its own before any model call. A save at the limit keeps the item and skips its embedding in `embed_item`, with a log line, for the backfill. The seed and the backfill stay unlimited. The frontend adds the code to its maps in `src/api/errors.ts`, `src/features/capture/recognitionApi.ts`, `src/features/assistant/assistantApi.ts`, `src/features/decluttering/declutteringApi.ts`, `src/features/decluttering/sessionsApi.ts` and `src/features/beforeYouBuy/beforeYouBuyApi.ts`, and an explicit branch for the duplicate check, whose error has no map.
+- **The design, as decided while detailing 3b:** count the account's `usage_records` of the UTC day, which are the billed calls that Settings already shows, so an assistant question counts each of its model calls, a decluttering turn each of its own, and every saved item its embedding. The number is a setting. A dependency after `require_client_header` counts and commits, and refuses `POST /api/recognize`, `POST /api/items/duplicates`, `POST /api/assistant/messages`, `POST /api/decluttering/sessions`, `POST /api/decluttering/sessions/{id}/messages`, `POST /api/before-you-buy/recognize`, `POST /api/before-you-buy/sessions` and `POST /api/before-you-buy/sessions/{id}/messages` with 429 and a code of its own before any model call. A save at the limit keeps the item and skips its embedding in `embed_item`, with a log line, for the backfill. The seed and the backfill stay unlimited. The frontend adds the code to its maps in `src/api/errors.ts`, `src/features/capture/recognitionApi.ts`, `src/features/assistant/assistantApi.ts`, `src/features/decluttering/declutteringApi.ts`, `src/features/decluttering/sessionsApi.ts` and `src/features/beforeYouBuy/beforeYouBuyApi.ts`, and an explicit branch for the duplicate check, whose error has no map.
 - **Where to start:** `backend/app/dependencies.py` for the dependency, `backend/app/usage/service.py` for the count, `backend/app/search/index.py` for the save. The DB-less tests override the dependency in `without_accounts()` of `backend/tests/conftest.py`.
 
 ### Names for the form fields
@@ -193,7 +199,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### Following an item through donation or sale
 
 - **Why:** a trial ends with `keep` or `part`, and `part` records the decision only: the item stays in the catalog with its photo until the person deletes it ([ADR-0017](adr/0017-decluttering-with-write-tools.md)). Where it went, and for how much, is not recorded, and the brief left the disposal choices open.
-- **Where to start:** a note on the item at the end of the trial, or a state of the item, such as parted with, which the discovery, the search and the statistics would have to respect.
+- **Where to start:** a note on the item at the end of the trial, or a state of the item, such as parted with, which a start, the search and the statistics would have to respect.
 
 ### Records of individual uses
 
@@ -202,8 +208,8 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### An LLM judge over the decluttering journey
 
-- **Why:** the decluttering tests run on scripted model turns, and the decluttering checks are judged by the author. Nothing measures the sessions' quality: whether the ranking is plausible, whether a question changed the order, whether a trap survived. The brief says that a review on a real collection decides whether the reduction decision is trustworthy, and the privacy gate governs it ([D3](#privacy-and-legal-terms-d3)).
-- **Where to start:** the assistant eval's shape, `backend/evals/assistant/`, over recorded sessions: cases with the seed's planted groups and traps, a judge model over the turns, and the same results folders. The real-collection review waits for D3.
+- **Why:** the decluttering tests run on scripted model turns, and the decluttering checks are judged by the author. Nothing measures the sessions' quality: whether the target and its replacements are plausible, whether a question changed the decision, whether a trap survived. The brief says that a review on a real collection decides whether the reduction decision is trustworthy, and the privacy gate governs it ([D3](#privacy-and-legal-terms-d3)).
+- **Where to start:** the assistant eval's shape, `backend/evals/assistant/`, over recorded sessions: cases with the seed's planted targets and traps, a judge model over the turns, and the same results folders. The real-collection review waits for D3.
 
 ### What you let go this year
 
@@ -243,18 +249,13 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### The decluttering matrix
 
-- **Why:** the decluttering renders show a group as a matrix: its items against its purposes, a dot where an item serves a purpose, a total per purpose, *Bags per job*, and a guessed purpose with a question mark, which a click corrects ([style-guide.md](style-guide.md#decluttering)). `DeclutteringGroup` holds the group's purposes, not each item's.
-- **Where to start:** each item's purposes in the discovery's output, in `backend/app/decluttering/`, and a corrected dot written as a note on the item, as a session writes what the person said ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)).
+- **Why:** the decluttering renders show a group as a matrix: its items against its purposes, a dot where an item serves a purpose, a total per purpose, *Bags per job*, and a guessed purpose with a question mark, which a click corrects ([style-guide.md](style-guide.md#decluttering)). The session on one item shows what the replacements cover and what they do not as chips, and each replacement's pairs of functions as lines, not as a matrix of the item's functions against its replacements.
+- **Where to start:** the assessment's covered functions, each with the replacements that cover it, in `Target`, drawn as a matrix on the session's page, and a corrected dot written as a note on the item, as a session writes what the person said ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)).
 
 ### Quick answers to a session's question
 
 - **Why:** the decluttering renders offer the likely answers to the session's question as buttons, *Yes, often*, *Rarely* and *Never* ([style-guide.md](style-guide.md#decluttering)). `DeclutteringTurn.question` is one string.
 - **Where to start:** a list of answers beside the question in the turn's schema, from the session agent. A button sends its text as the person's message, so nothing else changes.
-
-### A group's spare things and outcome
-
-- **Why:** the decluttering renders say on each group's row how many of its things may be spare, *1 may be spare* or *all in use*, and for a group whose session is done, how it ended, *Done · kept all 4* ([style-guide.md](style-guide.md#decluttering)). The discovery gives a group its why, not a count, and a session closes with no outcome, so the rows say how many things a group has and whether its session is open or closed.
-- **Where to start:** the count in the discovery's output, in `backend/app/decluttering/`, and a closed session's outcome from how its trials ended, with each session of `GET /api/decluttering/sessions`.
 
 ### Check-ins during a trial
 
@@ -271,10 +272,10 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Why:** the app keeps to US dollars, the author's choice of 2026-10-13: the item API stores the prices in them, recognition converts a price on a tag to them, OpenRouter bills in them, and every amount shows with the dollar sign. A person who thinks in another currency converts in their head.
 - **Where to start:** decide whether an account keeps its prices in a currency of its own, which recognition, the item's editor and the prompts that quote prices would follow, or keeps US dollars and shows them at a rate. Rates from a service would be a new external service, with its ADR.
 
-### Duplicate functions in the decluttering discovery
+### Three steps of strictness
 
-- **Why:** the functions of the items have vectors of their own ([ADR-0022](adr/0022-item-functions.md)), so that the app can find the items that do the same thing: two items with one function between them, or an item whose functions two or three other items cover. The discovery still reads the catalog as text and finds the groups by itself.
-- **Where to start:** a query over `item_functions` by cosine distance, per account, with a threshold to calibrate as the duplicate threshold was; then the pairs and the covered items as a candidate list in the discovery input, or as groups of their own, judged by the decluttering checks.
+- **Why:** the replacements are found from `FUNCTION_MATCH_THRESHOLD` ([ADR-0023](adr/0023-decluttering-by-item.md)), one number for every account, which the author calibrates on the seed. A person whose catalog turns up too much, or too little, has no way to say so, and a number in Settings would be no way to say it either.
+- **Where to start:** three steps, strict, usual and loose, kept in the browser beside the theme and sent in the body of `POST /api/decluttering/sessions`, as the chat sends the location, each a threshold around the calibrated one; the server stores nothing, and the checks run at the default. The first measured runs say what the steps should be, so this waits for the gate ([The decluttering gate](#the-decluttering-gate)).
 
 ### The functions in the embedding template
 

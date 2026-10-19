@@ -32,13 +32,12 @@ from app.accounts.tokens import (
     redact_tokens,
 )
 from app.config import Settings
-from app.decluttering.schemas import DeclutteringGroup, Purpose
+from app.decluttering.schemas import Assessment, Target
 from app.decluttering.sessions import create_session
 from app.decluttering.trials import start_trial
 from app.main import create_app
 from app.models import (
     Account,
-    DeclutteringAnalysis,
     DeclutteringSession,
     Item,
     ItemEmbedding,
@@ -117,7 +116,7 @@ async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID
 
 async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, token: str) -> None:
     """Give the account an item with its note and its embedding entry, a photo, a note about the
-    person, a usage record, a decluttering analysis, a decluttering session and a trial."""
+    person, a usage record, a decluttering session on the item and a trial."""
     item_id = new_id()
     assert (await put_item(api, token, item_id, ITEM)).status_code == 201
     profile = {"notes": [note("I cycle to work", "user")]}
@@ -133,16 +132,15 @@ async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, t
     with respx.mock:
         answer_with_an_item()
         assert (await recognize(api, token)).status_code == 200
-    # One item is too few for a model call, so the analysis is stored empty, without a mock.
-    assert (await api.post("/api/decluttering/analysis", headers=bearer(token))).status_code == 200
     # A decluttering session without its turns, and a trial it started, through the services
     async with joined_session(db_connection) as session:
         account_id = await account_id_of(db_connection, token)
         now = datetime.now(UTC)
-        group = DeclutteringGroup(
-            title="Bags", purposes=[Purpose(text="trips", inferred=False)], why="Why.", item_ids=[]
+        assessment = Assessment(
+            verdict="none", why="Nothing covers it.", covered=[], uncovered=[], doubt=None
         )
-        stored = await create_session(session, account_id, group, now)
+        target = Target(item_id=uuid.UUID(item_id), replacements=[], assessment=assessment)
+        stored = await create_session(session, account_id, target, now)
         await start_trial(session, account_id, uuid.UUID(item_id), 7, "", now, stored.id)
         await session.commit()
 
@@ -207,7 +205,6 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
         Note.account_id,
         ItemEmbedding.account_id,
         UsageRecord.account_id,
-        DeclutteringAnalysis.account_id,
         DeclutteringSession.account_id,
         Trial.account_id,
     ):

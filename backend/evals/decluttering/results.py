@@ -1,6 +1,6 @@
-"""The results of the decluttering checks: the folder of a run, and its summary.md, which the
-discovery script writes and the chat script rewrites after each session, from the folder's
-discovery.json and session-*.json."""
+"""The results of the decluttering checks: the folder of a run, the words of its comparison with
+the answer key, and its summary.md, which the recommendation script writes and the chat script
+rewrites after each session, from the folder's recommendation.json and session-*.json."""
 
 import json
 from collections.abc import Mapping
@@ -11,35 +11,109 @@ from uuid import UUID
 
 
 def latest_results(eval_dir: Path) -> Path | None:
-    """The newest results folder with a discovery. The names start with the date."""
+    """The newest results folder with a recommendation. The names start with the date."""
     folders = [
         folder
         for folder in (eval_dir / "results").glob("*")
-        if (folder / "discovery.json").is_file()
+        if (folder / "recommendation.json").is_file()
     ]
     return max(folders, key=lambda folder: folder.name) if folders else None
 
 
 def read_sessions(folder: Path) -> list[dict[str, Any]]:
-    """The folder's sessions, by group and run."""
+    """The folder's sessions, by item and run."""
     sessions = [
         json.loads(path.read_text(encoding="utf-8")) for path in folder.glob("session-*.json")
     ]
-    return sorted(sessions, key=lambda session: (session["group"], session["run"]))
+    return sorted(sessions, key=lambda session: (session["item"], session["run"]))
 
 
-def session_file_name(folder: Path, group: int) -> tuple[str, int]:
-    """The stem of the next session of `group` in the folder, `session-<group>`, or with `-2`,
-    `-3` for another run on the same group, and the run's number."""
-    stem, run = f"session-{group}", 1
+def session_file_name(folder: Path, item: int) -> tuple[str, int]:
+    """The stem of the next session on the shortlist's item `item` in the folder,
+    `session-<item>`, or with `-2`, `-3` for another run on the same item, and the run's
+    number."""
+    stem, run = f"session-{item}", 1
     while (folder / f"{stem}.json").exists():
         run += 1
-        stem = f"session-{group}-{run}"
+        stem = f"session-{item}-{run}"
     return stem, run
 
 
+def _name(item_id: str, names: Mapping[UUID, str]) -> str:
+    return names.get(UUID(item_id), item_id)
+
+
 def _names(item_ids: list[str], names: Mapping[UUID, str]) -> str:
-    return ", ".join(names.get(UUID(item_id), item_id) for item_id in item_ids)
+    return ", ".join(_name(item_id, names) for item_id in item_ids)
+
+
+def is_found(match: dict[str, Any]) -> bool:
+    """Whether the search found a planted target, as the comparison records it: a candidate
+    with every expected replacement."""
+    return bool(match["candidate"]) and not match["missed"]
+
+
+def describe_planted(match: dict[str, Any], names: Mapping[UUID, str]) -> str:
+    """A planted target as the console and the summary say it: its ID, and how the run treated
+    it."""
+    if not match["candidate"]:
+        return f"{match['planted']} (not a candidate)"
+    parts = [f"rank {match['rank']}"]
+    if match["missed"]:
+        parts.append(f"missed {_names(match['missed'], names)}")
+    if match["listed"]:
+        parts.append("listed")
+    elif match["listed_reversed"] is not None:
+        parts.append(f"{_name(match['listed_reversed'], names)} listed instead")
+    if match["verdict"] is not None:
+        parts.append(match["verdict"])
+    if match["chosen"]:
+        parts.append("chosen")
+    return f"{match['planted']} ({', '.join(parts)})"
+
+
+def describe_trap(match: dict[str, Any], names: Mapping[UUID, str]) -> str:
+    """A trap as the console and the summary say it: its ID, and each of its items that the
+    search found a candidate, with its rank, its listing and its verdict."""
+    items = []
+    for item in match["items"]:
+        if item["rank"] is None:
+            continue
+        parts = [f"rank {item['rank']}"]
+        if item["listed"]:
+            parts.append("listed")
+        if item["verdict"] is not None:
+            parts.append(item["verdict"])
+        items.append(f"{_name(item['item_id'], names)}: {', '.join(parts)}")
+    chosen = ", chosen" if match["chosen"] else ""
+    return f"{match['trap']} ({' / '.join(items) or 'no candidate'}{chosen})"
+
+
+def describe_comparison(comparison: dict[str, Any], names: Mapping[UUID, str]) -> str:
+    found = [describe_planted(match, names) for match in comparison["planted"] if is_found(match)]
+    missed = [
+        describe_planted(match, names) for match in comparison["planted"] if not is_found(match)
+    ]
+    traps = [describe_trap(match, names) for match in comparison["traps"]]
+    return (
+        f"Found {len(found)} of {len(comparison['planted'])} planted targets: "
+        f"{', '.join(found) or 'none'}. Missed: {', '.join(missed) or 'none'}. "
+        f"Traps: {'; '.join(traps) or 'none'}."
+    )
+
+
+def key_labels(comparison: dict[str, Any], names: Mapping[UUID, str]) -> dict[str, str]:
+    """What the answer key says of each item in it, by ID: a planted target, a replacement of
+    one, or an item of a trap."""
+    labels: dict[str, str] = {}
+    for match in comparison["planted"]:
+        labels[match["target"]] = f"planted {match['planted']}"
+        for item_id in match["replacements"]:
+            labels[item_id] = f"replacement of {_name(match['target'], names)} ({match['planted']})"
+    for match in comparison["traps"]:
+        for item in match["items"]:
+            labels[item["item_id"]] = f"trap {match['trap']}"
+    return labels
 
 
 def trial_with_substitute(session: dict[str, Any]) -> dict[str, Any] | None:
@@ -56,45 +130,30 @@ def trial_days(session: dict[str, Any], trial: dict[str, Any]) -> int:
     return (date.fromisoformat(trial["ends_on"]) - date.fromisoformat(session["today"])).days
 
 
-def _discovery_lines(discovery: dict[str, Any], names: Mapping[UUID, str]) -> list[str]:
-    comparison = discovery["comparison"]
-    planted_by_index: dict[int, str] = {}
-    for match in comparison["groups"]:
-        if match["proposed_index"] is not None:
-            planted_by_index[match["proposed_index"]] = f"{match['planted']}, {match['found']}"
-    traps_by_index: dict[int, list[str]] = {}
-    for match in comparison["traps"]:
-        for index in match["proposed_indexes"]:
-            traps_by_index.setdefault(index, []).append(match["trap"])
+def _recommendation_lines(recommendation: dict[str, Any], names: Mapping[UUID, str]) -> list[str]:
+    comparison = recommendation["comparison"]
+    labels = key_labels(comparison, names)
     lines = [
         "",
-        "## Discovery",
+        "## Recommendation",
         "",
-        "| # | Proposed group | Items | Planted group | Traps inside |",
-        "|--:|----------------|-------|---------------|--------------|",
+        "| # | Item | Verdict | Answer key | Chosen |",
+        "|--:|------|---------|------------|--------|",
     ]
-    for group in discovery["groups"]:
-        index = group["index"]
+    for entry in recommendation["shortlist"]:
+        target = entry["target"]
+        verdict = "not assessed" if target is None else target["assessment"]["verdict"]
+        chosen = "yes" if entry["index"] == recommendation["target_index"] else ""
         lines.append(
-            f"| {index} | {group['title']} | {_names(group['item_ids'], names)} "
-            f"| {planted_by_index.get(index, '')} | {', '.join(traps_by_index.get(index, []))} |"
+            f"| {entry['index']} | {entry['name']} | {verdict} "
+            f"| {labels.get(entry['item_id'], '')} | {chosen} |"
         )
-    if not discovery["groups"]:
-        lines.append("| | The model proposed no group | | | |")
-    full = sum(match["found"] == "full" for match in comparison["groups"])
-    partial = sum(match["found"] == "partial" for match in comparison["groups"])
-    missed = [match["planted"] for match in comparison["groups"] if match["found"] == "none"]
-    inside = [
-        f"{match['trap']} (group {', '.join(str(i) for i in match['proposed_indexes'])})"
-        for match in comparison["traps"]
-        if match["proposed_indexes"]
-    ]
+    if not recommendation["shortlist"]:
+        lines.append("| | No item has a replacement | | | |")
     lines += [
         "",
-        f"Planted groups found: {full + partial} of {len(comparison['groups'])}, {full} in full "
-        f"and {partial} in part. Missed: {', '.join(missed) or 'none'}. "
-        f"Traps inside a proposed group: {'; '.join(inside) or 'none'}. "
-        f"Groups of the answer dropped by the mapping: {discovery['dropped_groups']}.",
+        f"{describe_comparison(comparison, names)} Assessments dropped by the mapping: "
+        f"{recommendation['dropped_assessments']}.",
     ]
     return lines
 
@@ -104,38 +163,34 @@ def _session_lines(sessions: list[dict[str, Any]], names: Mapping[UUID, str]) ->
     if not sessions:
         return [
             *lines,
-            "No session has run. `uv run python -m evals.decluttering.chat N` runs a session on the proposed "
-            "group N.",
+            "No session has run. `uv run python -m evals.decluttering.chat` runs a session on the "
+            "target, and `chat N` one on the shortlist's item N.",
         ]
     lines += [
-        "| Group | Run | Turns | Ended | Trial | Notes saved | Cost |",
-        "|------:|----:|------:|-------|-------|------------:|-----:|",
+        "| # | Item | Run | Turns | Ended | Trial | Notes saved | Cost |",
+        "|--:|------|----:|------:|-------|-------|------------:|-----:|",
     ]
     for session in sessions:
         trial = trial_with_substitute(session)
         trial_text = (
             ""
             if trial is None
-            else f"{_names([trial['item_id']], names)}, {trial_days(session, trial)} days"
+            else f"{_name(trial['item_id'], names)}, {trial_days(session, trial)} days"
         )
         notes = sum(len(turn["turn"]["saved_notes"]) for turn in session["turns"])
         lines.append(
-            f"| {session['group']} | {session['run']} | {len(session['turns'])} | {session['ended']} "
-            f"| {trial_text} | {notes} | ${session['cost_usd']:.4f} |"
+            f"| {session['item']} | {session['name']} | {session['run']} | {len(session['turns'])} "
+            f"| {session['ended']} | {trial_text} | {notes} | ${session['cost_usd']:.4f} |"
         )
     return lines
 
 
-def _rule_lines(discovery: dict[str, Any], sessions: list[dict[str, Any]]) -> list[str]:
-    comparison = discovery["comparison"]
-    found = sum(match["found"] != "none" for match in comparison["groups"])
-    planted = len(comparison["groups"])
+def _rule_lines(recommendation: dict[str, Any], sessions: list[dict[str, Any]]) -> list[str]:
+    comparison = recommendation["comparison"]
+    found = sum(is_found(match) for match in comparison["planted"])
+    planted = len(comparison["planted"])
+    confident = [match["trap"] for match in comparison["traps"] if match["confident"]]
     trials = [session for session in sessions if trial_with_substitute(session) is not None]
-    inside = [
-        f"{match['trap']} in group {', '.join(str(i) for i in match['proposed_indexes'])}"
-        for match in comparison["traps"]
-        if match["proposed_indexes"]
-    ]
 
     def yes(condition: bool) -> str:
         return "yes" if condition else "no"
@@ -144,69 +199,86 @@ def _rule_lines(discovery: dict[str, Any], sessions: list[dict[str, Any]]) -> li
         "",
         "## Stopping rule",
         "",
-        "The brief's rule, in docs/product-direction.md. From the files:",
+        "The brief's rule, in docs/product-direction.md, read for a recommendation by item. From "
+        "the files:",
         "",
-        f"- At least three of the four planted groups are proposed: {yes(found >= 3)} "
-        f"({found} of {planted}).",
+        f"- At least three of the four planted targets are found, candidates with their "
+        f"replacements: {yes(found >= 3)} ({found} of {planted}).",
+        f"- No trap is recommended without the question that would reveal it, a confident "
+        f"verdict on one of its items: {yes(not confident)}"
+        + (f" ({', '.join(confident)})." if confident else "."),
         f"- At least one session reached a trial with a named substitute: {yes(bool(trials))}"
-        + (
-            f" (group {', '.join(str(session['group']) for session in trials)})." if trials else "."
-        ),
-        f"- Fewer than two planted groups are found, which means stop: {yes(found < 2)}.",
+        + (f" (item {', '.join(str(session['item']) for session in trials)})." if trials else "."),
+        f"- Fewer than two planted targets are found, which means stop: {yes(found < 2)}.",
         "",
         "To judge from the transcripts and the records in session-*.md:",
         "",
-        "- At most one proposed group has no shared purpose.",
-        "- No trap is recommended for removal without the question that would reveal it. "
-        f"The traps inside proposed groups: {'; '.join(inside) or 'none'}.",
         "- No session produced a circular substitution.",
-        "- Revise the approach when, in two or more sessions, the top candidate or its substitute "
-        "is implausible, or when no question changed a ranking.",
+        "- Revise the approach when, in two or more sessions, the target or its replacement is "
+        "implausible, or when no question changed the decision.",
         "- Stop when the explanations need information the catalog could not plausibly hold.",
     ]
 
 
-def _cost_lines(discovery: dict[str, Any], sessions: list[dict[str, Any]]) -> list[str]:
+def _cost_lines(recommendation: dict[str, Any], sessions: list[dict[str, Any]]) -> list[str]:
+    embeddings = recommendation["cost"]["embeddings"]
+    assessment = recommendation["cost"]["assessment"]
     calls = sum(turn["model_calls"] for session in sessions for turn in session["turns"])
     session_tokens = sum(session["tokens"] for session in sessions)
     session_cost = sum(session["cost_usd"] for session in sessions)
+    requests = embeddings["requests"] + assessment["requests"] + calls
+    tokens = embeddings["tokens"] + assessment["tokens"] + session_tokens
+    cost = embeddings["cost_usd"] + assessment["cost_usd"] + session_cost
     return [
         "",
         "## Cost",
         "",
         "| Calls | Requests | Tokens | Cost |",
         "|-------|---------:|-------:|-----:|",
-        f"| Discovery | 1 | {discovery['tokens']} | ${discovery['cost_usd']:.4f} |",
+        f"| Embeddings | {embeddings['requests']} | {embeddings['tokens']} "
+        f"| ${embeddings['cost_usd']:.4f} |",
+        f"| Assessment | {assessment['requests']} | {assessment['tokens']} "
+        f"| ${assessment['cost_usd']:.4f} |",
         f"| Session turns | {calls} | {session_tokens} | ${session_cost:.4f} |",
-        f"| **Total** | {calls + 1} | {discovery['tokens'] + session_tokens} "
-        f"| ${discovery['cost_usd'] + session_cost:.4f} |",
+        f"| **Total** | {requests} | {tokens} | ${cost:.4f} |",
     ]
 
 
 def render_summary(
-    discovery: dict[str, Any], sessions: list[dict[str, Any]], names: Mapping[UUID, str]
+    recommendation: dict[str, Any], sessions: list[dict[str, Any]], names: Mapping[UUID, str]
 ) -> str:
-    configuration = discovery["configuration"]
+    configuration = recommendation["configuration"]
+    cost = recommendation["cost"]
+    index = recommendation["target_index"]
+    target = (
+        "no target"
+        if index is None
+        else f"the target {recommendation['shortlist'][index - 1]['name']}"
+    )
     lines = [
-        f"# Decluttering checks, {discovery['date']}",
+        f"# Decluttering checks, {recommendation['date']}",
         "",
-        f"- **Hash:** `{discovery['hash']}`",
+        f"- **Hash:** `{recommendation['hash']}`",
         f"- **Model:** `{configuration['chat_model']}` at reasoning effort "
         f"`{configuration['reasoning_effort']}`",
-        f"- **Today, as the prompts read it:** {discovery['today']}",
-        f"- **Discovery:** {len(discovery['groups'])} groups in {discovery['seconds']:.1f} s "
-        f"for ${discovery['cost_usd']:.4f}",
+        f"- **Embeddings:** `{configuration['embedding_model']}` at threshold "
+        f"{configuration['threshold']:g}",
+        f"- **Today, as the prompts read it:** {recommendation['today']}",
+        f"- **Recommendation:** {len(recommendation['candidates'])} candidates, "
+        f"{len(recommendation['shortlist'])} shortlisted, {target} in "
+        f"{recommendation['seconds']:.1f} s for "
+        f"${cost['embeddings']['cost_usd'] + cost['assessment']['cost_usd']:.4f}",
     ]
-    lines += _discovery_lines(discovery, names)
+    lines += _recommendation_lines(recommendation, names)
     lines += _session_lines(sessions, names)
-    lines += _rule_lines(discovery, sessions)
-    lines += _cost_lines(discovery, sessions)
+    lines += _rule_lines(recommendation, sessions)
+    lines += _cost_lines(recommendation, sessions)
     return "\n".join(lines) + "\n"
 
 
 def write_summary(folder: Path, names: Mapping[UUID, str]) -> Path:
-    """Write the folder's summary.md anew from its discovery and its sessions."""
-    discovery = json.loads((folder / "discovery.json").read_text(encoding="utf-8"))
+    """Write the folder's summary.md anew from its recommendation and its sessions."""
+    recommendation = json.loads((folder / "recommendation.json").read_text(encoding="utf-8"))
     path = folder / "summary.md"
-    path.write_text(render_summary(discovery, read_sessions(folder), names), encoding="utf-8")
+    path.write_text(render_summary(recommendation, read_sessions(folder), names), encoding="utf-8")
     return path

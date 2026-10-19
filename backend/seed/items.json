@@ -8,6 +8,11 @@
       {"text": "The panels are laminated particleboard, and the back is a thin fiberboard sheet.", "source": "recognition", "relatedItemId": null},
       {"text": "It stands in the bedroom and holds most of the everyday clothing, with the suitcase on the top shelf.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "hangs clothes on a rail", "source": "recognition"},
+      {"text": "holds folded clothes", "source": "recognition"},
+      {"text": "stores things in a drawer", "source": "recognition"}
+    ],
     "colors": ["white"],
     "purchaseDate": 1628942400000,
     "purchasePrice": 349,
@@ -25,6 +30,11 @@
       {"text": "Each tier fits three pairs of adult shoes side by side.", "source": "recognition", "relatedItemId": null},
       {"text": "It stands by the front door, so everyday shoes and boots stay in one place.", "source": "recognition", "relatedItemId": null},
       {"text": "The frame is light enough to lift with one hand when the floor underneath needs cleaning.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "holds nine pairs of shoes", "source": "recognition"},
+      {"text": "keeps shoes by the door", "source": "recognition"},
+      {"text": "lets dirt fall through", "source": "recognition"}
     ],
     "colors": ["black"],
     "purchaseDate": -1,
@@ -44,6 +54,11 @@
       {"text": "It stands next to the bed and keeps reading material and small evening items within reach.", "source": "recognition", "relatedItemId": null},
       {"text": "Rounded edges and tapered legs give it a mid-century look.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "holds a lamp and books", "source": "recognition"},
+      {"text": "stores things in a drawer", "source": "recognition"},
+      {"text": "stands beside a bed", "source": "recognition"}
+    ],
     "colors": ["brown"],
     "purchaseDate": 1642680000000,
     "purchasePrice": 129,
@@ -61,6 +76,11 @@
       {"text": "Its low profile lets it slide under the bed frame.", "source": "recognition", "relatedItemId": null},
       {"text": "It holds the hats, gloves and scarves that are not needed in summer, together with the holiday string lights.", "source": "recognition", "relatedItemId": null},
       {"text": "It gets opened when the seasons change and again in December.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "stores off-season accessories", "source": "recognition"},
+      {"text": "slides under a bed", "source": "recognition"},
+      {"text": "keeps dust off its contents", "source": "recognition"}
     ],
     "colors": ["blue"],
     "purchaseDate": 1727179200000,
@@ -80,6 +100,10 @@
       {"text": "The compartments are shallow, so everything is visible when the drawer opens.", "source": "recognition", "relatedItemId": null},
       {"text": "It wipes clean with a damp cloth.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "sorts small items", "source": "recognition"},
+      {"text": "divides a drawer", "source": "recognition"}
+    ],
     "colors": ["gray"],
     "purchaseDate": 1676116800000,
     "purchasePrice": 14,
@@ -97,6 +121,11 @@
       {"text": "A removable tray on top holds screws and small bits, and the main compartment below fits a cordless drill and hand tools.", "source": "recognition", "relatedItemId": null},
       {"text": "The lid has a shallow channel for a pencil.", "source": "recognition", "relatedItemId": null},
       {"text": "It comes out for furniture assembly, repairs and picture hanging.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "stores hand tools", "source": "recognition"},
+      {"text": "holds screws in a tray", "source": "recognition"},
+      {"text": "carries tools to a job", "source": "recognition"}
     ],
     "colors": ["black"],
     "purchaseDate": -1,
@@ -117,6 +146,12 @@
       {"text": "It fits most airline overhead bins and is used for weekend trips and short business travel.", "source": "recognition", "relatedItemId": null},
       {"text": "Between trips it sits on the top shelf of the wardrobe with the travel adapter packed inside.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "carries clothes for a trip", "source": "recognition"},
+      {"text": "rolls on spinner wheels", "source": "recognition"},
+      {"text": "fits an overhead bin", "source": "recognition"},
+      {"text": "locks with a combination", "source": "recognition"}
+    ],
     "colors": ["navy"],
     "purchaseDate": 1683028800000,
     "purchasePrice": 149,
@@ -134,6 +169,12 @@
       {"text": "A self-tie belt cinches the waist.", "source": "recognition", "relatedItemId": null},
       {"text": "The tightly woven fabric sheds light rain and blocks wind, which makes it a good layer for cool, drizzly spring and autumn days.", "source": "recognition", "relatedItemId": null},
       {"text": "It dresses up jeans as well as office wear.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "sheds light rain", "source": "recognition"},
+      {"text": "blocks wind on cool days", "source": "recognition"},
+      {"text": "layers over a sweater", "source": "recognition"},
+      {"text": "dresses up an outfit", "source": "recognition"}
     ],
     "colors": ["beige"],
     "purchaseDate": 1665230400000,
@@ -153,6 +194,11 @@
       {"text": "It is a light layer for mild days and pairs with T-shirts, hoodies and chinos.", "source": "recognition", "relatedItemId": null},
       {"text": "The denim has softened with wear and shows light fading at the seams.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "layers lightly on mild days", "source": "recognition"},
+      {"text": "goes with casual clothes", "source": "recognition"},
+      {"text": "holds things in chest pockets", "source": "recognition"}
+    ],
     "colors": ["blue"],
     "purchaseDate": 1681560000000,
     "purchasePrice": 79,
@@ -170,6 +216,12 @@
       {"text": "The high-visibility yellow stands out in gray weather and on a bike.", "source": "recognition", "relatedItemId": null},
       {"text": "It packs into its own chest pocket, so it travels in a backpack on uncertain days.", "source": "recognition", "relatedItemId": null},
       {"text": "It keeps out heavy rain but adds little warmth, so it goes over a sweater in cold weather.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "keeps out heavy rain", "source": "recognition"},
+      {"text": "packs into its own pocket", "source": "recognition"},
+      {"text": "stands out in gray weather", "source": "recognition"},
+      {"text": "layers over a sweater", "source": "recognition"}
     ],
     "colors": ["yellow"],
     "purchaseDate": 1742644800000,
@@ -189,6 +241,11 @@
       {"text": "It is the go-to piece for weddings, job interviews and formal dinners, over a white shirt or a fine knit.", "source": "recognition", "relatedItemId": null},
       {"text": "It needs dry cleaning rather than machine washing.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "dresses up for formal occasions", "source": "recognition"},
+      {"text": "goes over a shirt", "source": "recognition"},
+      {"text": "holds things in pockets", "source": "recognition"}
+    ],
     "colors": ["navy"],
     "purchaseDate": 1632484800000,
     "purchasePrice": 220,
@@ -206,6 +263,10 @@
       {"text": "The dense knit traps heat, so it is one of the warmest layers for cold days and chilly evenings.", "source": "recognition", "relatedItemId": null},
       {"text": "It was a gift and has no care label, so it gets washed by hand in cold water with wool detergent and dried flat.", "source": "recognition", "relatedItemId": null},
       {"text": "Some pilling appears under the arms after long wear.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "traps heat on cold days", "source": "recognition"},
+      {"text": "warms as a layer", "source": "recognition"}
     ],
     "colors": ["green"],
     "purchaseDate": 1735041600000,
@@ -225,6 +286,10 @@
       {"text": "It is part of the everyday rotation and goes through the wash with dark colors.", "source": "recognition", "relatedItemId": null},
       {"text": "The black has faded slightly after many washes.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "serves as an everyday top", "source": "recognition"},
+      {"text": "layers under a jacket", "source": "recognition"}
+    ],
     "colors": ["black"],
     "purchaseDate": 1709985600000,
     "purchasePrice": 15,
@@ -242,6 +307,10 @@
       {"text": "Compared with a standard tee, it sits closer to the body and has a slightly longer hem.", "source": "recognition", "relatedItemId": null},
       {"text": "It is worn on its own in warm weather or as a base layer under a sweater.", "source": "recognition", "relatedItemId": null},
       {"text": "The fabric is lighter and has kept its deep black color.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "wears alone in warm weather", "source": "recognition"},
+      {"text": "layers under a sweater", "source": "recognition"}
     ],
     "colors": ["black"],
     "purchaseDate": 1749902400000,
@@ -261,6 +330,10 @@
       {"text": "It is a smart-casual choice for summer dinners and relaxed office days.", "source": "recognition", "relatedItemId": null},
       {"text": "A small embroidered logo sits on the chest.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "keeps cool on warm days", "source": "recognition"},
+      {"text": "dresses smart-casual", "source": "recognition"}
+    ],
     "colors": ["blue"],
     "purchaseDate": 1746273600000,
     "purchasePrice": 45,
@@ -278,6 +351,10 @@
       {"text": "Light whiskering at the hips and a slightly faded wash give them a worn-in look.", "source": "recognition", "relatedItemId": null},
       {"text": "They are the most-worn pair in the wardrobe and go with anything from T-shirts to a blazer.", "source": "recognition", "relatedItemId": null},
       {"text": "They are washed inside out in cold water to keep the color.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "goes with any top", "source": "recognition"},
+      {"text": "serves as everyday trousers", "source": "recognition"}
     ],
     "colors": ["blue"],
     "purchaseDate": 1706356800000,
@@ -297,6 +374,11 @@
       {"text": "The pockets hold a phone, keys and a snack without a bag.", "source": "recognition", "relatedItemId": null},
       {"text": "They wash well at 40 degrees.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "holds things in cargo pockets", "source": "recognition"},
+      {"text": "withstands hikes and chores", "source": "recognition"},
+      {"text": "serves as weekend trousers", "source": "recognition"}
+    ],
     "colors": ["olive"],
     "purchaseDate": -1,
     "purchasePrice": 55,
@@ -314,6 +396,11 @@
       {"text": "A touch of stretch in the fabric keeps them comfortable through a long day.", "source": "recognition", "relatedItemId": null},
       {"text": "They sit between jeans and suit trousers, so they work at the office as well as at a weekend lunch.", "source": "recognition", "relatedItemId": null},
       {"text": "They need a quick iron after washing.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "works at the office", "source": "recognition"},
+      {"text": "wears at a weekend lunch", "source": "recognition"},
+      {"text": "stretches for comfort", "source": "recognition"}
     ],
     "colors": ["beige"],
     "purchaseDate": 1739620800000,
@@ -333,6 +420,11 @@
       {"text": "The leather wipes clean with a damp cloth, and the soles get a scrub with a soft brush when they turn gray.", "source": "recognition", "relatedItemId": null},
       {"text": "They are the everyday shoes from spring to autumn.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "serves as everyday shoes", "source": "recognition"},
+      {"text": "goes with jeans and chinos", "source": "recognition"},
+      {"text": "wipes clean", "source": "recognition"}
+    ],
     "colors": ["white"],
     "purchaseDate": 1716033600000,
     "purchasePrice": 120,
@@ -350,6 +442,11 @@
       {"text": "They slip on without laces and keep feet dry on wet pavements.", "source": "recognition", "relatedItemId": null},
       {"text": "The leather gets a coat of wax polish at the start of each autumn, which keeps it supple and water-repellent.", "source": "recognition", "relatedItemId": null},
       {"text": "They are the default shoes for the cold and wet months.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "keeps feet dry on pavements", "source": "recognition"},
+      {"text": "slips on without laces", "source": "recognition"},
+      {"text": "serves in the cold months", "source": "recognition"}
     ],
     "colors": ["brown"],
     "purchaseDate": 1697889600000,
@@ -369,6 +466,11 @@
       {"text": "A cotton lining makes them comfortable with thick socks in cold weather.", "source": "recognition", "relatedItemId": null},
       {"text": "They get rinsed with water and dried away from direct heat.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "keeps feet dry in puddles", "source": "recognition"},
+      {"text": "wades through mud", "source": "recognition"},
+      {"text": "warms feet with thick socks", "source": "recognition"}
+    ],
     "colors": ["green"],
     "purchaseDate": 1774353600000,
     "purchasePrice": 60,
@@ -386,6 +488,12 @@
       {"text": "The curved handle is wrapped in soft-touch rubber and hooks over an arm or a chair back.", "source": "recognition", "relatedItemId": null},
       {"text": "The canopy spans about 105 cm, enough to keep a backpack dry as well.", "source": "recognition", "relatedItemId": null},
       {"text": "It hangs by the front door for rainy commutes.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "keeps rain off a person", "source": "recognition"},
+      {"text": "covers a backpack too", "source": "recognition"},
+      {"text": "bends in gusts", "source": "recognition"},
+      {"text": "hooks over an arm", "source": "recognition"}
     ],
     "colors": ["navy"],
     "purchaseDate": 1730548800000,
@@ -405,6 +513,11 @@
       {"text": "It fits a front pocket without much bulk.", "source": "recognition", "relatedItemId": null},
       {"text": "It is carried every day with cards, a little cash and a transit pass.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "holds cards and cash", "source": "recognition"},
+      {"text": "keeps coins in a pocket", "source": "recognition"},
+      {"text": "fits a front pocket", "source": "recognition"}
+    ],
     "colors": ["brown"],
     "purchaseDate": 1654948800000,
     "purchasePrice": 55,
@@ -422,6 +535,10 @@
       {"text": "It covers the ears fully, which makes it the hat of choice for frosty mornings and winter walks.", "source": "recognition", "relatedItemId": null},
       {"text": "It is washed by hand and dried flat to keep its shape.", "source": "recognition", "relatedItemId": null},
       {"text": "Out of season it waits in the storage box under the bed.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "warms the head and ears", "source": "recognition"},
+      {"text": "wears on frosty mornings", "source": "recognition"}
     ],
     "colors": ["red"],
     "purchaseDate": 1701518400000,
@@ -441,6 +558,11 @@
       {"text": "They are worn on cold commutes and winter evenings.", "source": "recognition", "relatedItemId": null},
       {"text": "The leather gets conditioner once a season to stop it from cracking.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "warms the hands", "source": "recognition"},
+      {"text": "works a phone screen", "source": "recognition"},
+      {"text": "keeps wind out of sleeves", "source": "recognition"}
+    ],
     "colors": ["black"],
     "purchaseDate": 1669464000000,
     "purchasePrice": 45,
@@ -458,6 +580,10 @@
       {"text": "It wraps twice around the neck for warmth or hangs loosely over a coat.", "source": "recognition", "relatedItemId": null},
       {"text": "It was a birthday present and adds color to plain winter outfits.", "source": "recognition", "relatedItemId": null},
       {"text": "It gets dry-cleaned at the end of each winter before going into storage.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "warms the neck", "source": "recognition"},
+      {"text": "adds color to an outfit", "source": "recognition"}
     ],
     "colors": ["multicolor"],
     "purchaseDate": 1615723200000,
@@ -477,6 +603,12 @@
       {"text": "It carries the laptop, a lunch box and a rain jacket on the daily commute.", "source": "recognition", "relatedItemId": null},
       {"text": "The zippers have a coating that keeps out light rain.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "carries a laptop padded", "source": "recognition"},
+      {"text": "holds lunch and a jacket", "source": "recognition"},
+      {"text": "keeps light rain off", "source": "recognition"},
+      {"text": "rides on the back", "source": "recognition"}
+    ],
     "colors": ["black"],
     "purchaseDate": 1693051200000,
     "purchasePrice": 85,
@@ -495,6 +627,12 @@
       {"text": "It is waterproof, holds thousands of books and runs for weeks on a charge through its USB-C port.", "source": "recognition", "relatedItemId": null},
       {"text": "It usually sits in the nightstand drawer and comes along on trips and train rides.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "stores thousands of books", "source": "recognition"},
+      {"text": "reads like paper in sunlight", "source": "recognition"},
+      {"text": "lights up for reading", "source": "recognition"},
+      {"text": "runs for weeks", "source": "recognition"}
+    ],
     "colors": ["black"],
     "purchaseDate": 1766664000000,
     "purchasePrice": 0,
@@ -512,6 +650,12 @@
       {"text": "It runs silently without a fan and lasts a full working day on battery.", "source": "recognition", "relatedItemId": null},
       {"text": "It is the main computer for work, study and photo editing, and it travels in the backpack.", "source": "recognition", "relatedItemId": null},
       {"text": "It charges through either of its two USB-C ports.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "runs work and study software", "source": "recognition"},
+      {"text": "edits photos", "source": "recognition"},
+      {"text": "lasts a day on battery", "source": "recognition"},
+      {"text": "charges over USB-C", "source": "recognition"}
     ],
     "colors": ["silver"],
     "purchaseDate": 1707566400000,
@@ -532,6 +676,12 @@
       {"text": "They travel in a hard zip case.", "source": "recognition", "relatedItemId": null},
       {"text": "Made mostly of plastic.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "cancels noise on trains", "source": "recognition"},
+      {"text": "plays music over Bluetooth", "source": "recognition"},
+      {"text": "takes calls with microphones", "source": "recognition"},
+      {"text": "works on a cable", "source": "recognition"}
+    ],
     "colors": ["black"],
     "purchaseDate": 1700827200000,
     "purchasePrice": 249,
@@ -549,6 +699,11 @@
       {"text": "It shoots 24-megapixel stills and 4K video.", "source": "recognition", "relatedItemId": null},
       {"text": "It comes out for holidays, family events and weekend photo walks.", "source": "recognition", "relatedItemId": null},
       {"text": "The kit includes a spare battery and a padded shoulder strap.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "shoots 24-megapixel stills", "source": "recognition"},
+      {"text": "records 4K video", "source": "recognition"},
+      {"text": "swaps lenses", "source": "recognition"}
     ],
     "colors": ["black"],
     "purchaseDate": 1657368000000,
@@ -569,6 +724,12 @@
       {"text": "The jacket has started to yellow slightly near the plugs.", "source": "recognition", "relatedItemId": null},
       {"text": "Made mostly of plastic.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "charges a phone", "source": "recognition"},
+      {"text": "charges headphones", "source": "recognition"},
+      {"text": "transfers data", "source": "recognition"},
+      {"text": "charges up to 60 watts", "source": "recognition"}
+    ],
     "colors": ["white"],
     "purchaseDate": 1726315200000,
     "purchasePrice": 12,
@@ -586,6 +747,12 @@
       {"text": "It supports 100 W power delivery, enough to charge the laptop, and fast data transfer.", "source": "recognition", "relatedItemId": null},
       {"text": "The extra length reaches from a floor socket to the sofa or a hotel bed.", "source": "recognition", "relatedItemId": null},
       {"text": "It is sturdier than a standard charging cable and resists kinks.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "charges a laptop", "source": "recognition"},
+      {"text": "reaches across a room", "source": "recognition"},
+      {"text": "transfers data fast", "source": "recognition"},
+      {"text": "resists kinks", "source": "recognition"}
     ],
     "colors": ["black"],
     "purchaseDate": 1737201600000,
@@ -605,6 +772,11 @@
       {"text": "It stays packed in the suitcase so it is never forgotten before a trip abroad.", "source": "recognition", "relatedItemId": null},
       {"text": "It does not convert voltage, so it only suits dual-voltage devices.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "fits foreign sockets", "source": "recognition"},
+      {"text": "charges phones over USB", "source": "recognition"},
+      {"text": "protects devices with a fuse", "source": "recognition"}
+    ],
     "colors": ["white"],
     "purchaseDate": 1683028800000,
     "purchasePrice": 25,
@@ -621,6 +793,10 @@
       {"text": "A black 2 m high-speed HDMI cable, still bundled with its original twist tie.", "source": "recognition", "relatedItemId": null},
       {"text": "Made mostly of plastic.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "carries video to a screen", "source": "recognition"},
+      {"text": "carries audio too", "source": "recognition"}
+    ],
     "colors": ["black"],
     "purchaseDate": -1,
     "purchasePrice": 9,
@@ -636,6 +812,10 @@
     "notes": [
       {"text": "A red zippered first-aid kit with bandages, antiseptic wipes, tape and small scissors.", "source": "recognition", "relatedItemId": null},
       {"text": "Made of synthetic fabric.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "treats minor cuts", "source": "recognition"},
+      {"text": "holds bandages and wipes", "source": "recognition"}
     ],
     "colors": ["red"],
     "purchaseDate": -1,
@@ -654,6 +834,10 @@
       {"text": "The scent is floral, with notes of jasmine and bergamot.", "source": "recognition", "relatedItemId": null},
       {"text": "It was a present and has stayed sealed in its box, because the scent is not a favorite.", "source": "recognition", "relatedItemId": null},
       {"text": "It could be given away to someone who likes floral perfumes.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "scents the skin", "source": "recognition"},
+      {"text": "sprays a floral fragrance", "source": "recognition"}
     ],
     "colors": ["transparent"],
     "purchaseDate": 1739534400000,
@@ -674,6 +858,11 @@
       {"text": "The canister empties with one button, and the filter needs rinsing about once a month.", "source": "recognition", "relatedItemId": null},
       {"text": "Made mostly of plastic.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "cleans carpets", "source": "recognition"},
+      {"text": "vacuums stairs and corners", "source": "recognition"},
+      {"text": "empties with one button", "source": "recognition"}
+    ],
     "colors": ["black"],
     "purchaseDate": 1647691200000,
     "purchasePrice": 229,
@@ -691,6 +880,10 @@
       {"text": "It rests on a floor stand in the living room.", "source": "recognition", "relatedItemId": null},
       {"text": "It gets played now and then to practice chords and old songs, and it gets new strings about twice a year.", "source": "recognition", "relatedItemId": null},
       {"text": "It needs retuning after long breaks and in dry winter air.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "plays chords and songs", "source": "recognition"},
+      {"text": "stands on a floor stand", "source": "recognition"}
     ],
     "colors": ["beige"],
     "purchaseDate": 1560600000000,
@@ -711,6 +904,10 @@
       {"text": "All the pieces are still complete.", "source": "recognition", "relatedItemId": null},
       {"text": "Made mostly of paper and cardboard.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "entertains a group", "source": "recognition"},
+      {"text": "plays in 45 minutes", "source": "recognition"}
+    ],
     "colors": ["multicolor"],
     "purchaseDate": 1703505600000,
     "purchasePrice": 0,
@@ -728,6 +925,11 @@
       {"text": "A foot switch on the cord turns it on and off.", "source": "recognition", "relatedItemId": null},
       {"text": "It stands in a corner of the living room next to the sofa and takes a standard screw-in bulb.", "source": "recognition", "relatedItemId": null},
       {"text": "The legs unscrew for moving.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "lights a living room", "source": "recognition"},
+      {"text": "switches on by foot", "source": "recognition"},
+      {"text": "takes a standard bulb", "source": "recognition"}
     ],
     "colors": ["beige"],
     "purchaseDate": 1636804800000,
@@ -747,6 +949,11 @@
       {"text": "They come out every December for the holidays and go back into the storage box in January.", "source": "recognition", "relatedItemId": null},
       {"text": "The wire tangles easily, so it gets wound around a piece of cardboard for storage.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "decorates a tree or window", "source": "recognition"},
+      {"text": "cycles through light modes", "source": "recognition"},
+      {"text": "switches off on a timer", "source": "recognition"}
+    ],
     "colors": ["gold"],
     "purchaseDate": 1700913600000,
     "purchasePrice": 16,
@@ -764,6 +971,11 @@
       {"text": "It boils 1.7 liters in about four minutes on its swivel base and switches off automatically.", "source": "recognition", "relatedItemId": null},
       {"text": "It makes tea and coffee several times a day.", "source": "recognition", "relatedItemId": null},
       {"text": "Limescale builds up quickly in hard water, so it gets descaled with citric acid once a month.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "boils water fast", "source": "recognition"},
+      {"text": "switches off when boiled", "source": "recognition"},
+      {"text": "makes tea and coffee", "source": "recognition"}
     ],
     "colors": ["silver"],
     "purchaseDate": 1673092800000,
@@ -783,6 +995,11 @@
       {"text": "It gets washed by hand with a soft sponge, and metal utensils stay away from it to protect the coating.", "source": "recognition", "relatedItemId": null},
       {"text": "With that care the coating should last a few years.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "fries eggs and pancakes", "source": "recognition"},
+      {"text": "cooks with little oil", "source": "recognition"},
+      {"text": "works on induction", "source": "recognition"}
+    ],
     "colors": ["black"],
     "purchaseDate": 1744459200000,
     "purchasePrice": 39,
@@ -801,6 +1018,11 @@
       {"text": "It was a housewarming present and has never been used, although it would suit a cozy winter dinner party.", "source": "recognition", "relatedItemId": null},
       {"text": "The box takes up a whole shelf in the kitchen cabinet.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "melts cheese or chocolate", "source": "recognition"},
+      {"text": "serves four to six", "source": "recognition"},
+      {"text": "heats on a gel burner", "source": "recognition"}
+    ],
     "colors": ["red"],
     "purchaseDate": -1,
     "purchasePrice": 0,
@@ -818,6 +1040,12 @@
       {"text": "A rear rack carries panniers or a crate, and the kickstand and fenders make it practical for everyday rides.", "source": "recognition", "relatedItemId": null},
       {"text": "It is used for commuting and weekend rides from spring to autumn, and it stays in the bike storage room in winter.", "source": "recognition", "relatedItemId": null},
       {"text": "It gets a chain clean and a brake check every spring.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "rides to work", "source": "recognition"},
+      {"text": "carries panniers on a rack", "source": "recognition"},
+      {"text": "brakes with hydraulic discs", "source": "recognition"},
+      {"text": "shifts eight gears", "source": "recognition"}
     ],
     "colors": ["olive"],
     "purchaseDate": 1649505600000,
@@ -838,6 +1066,11 @@
       {"text": "It has never been in a crash, which would mean replacing it.", "source": "recognition", "relatedItemId": null},
       {"text": "Made mostly of plastic.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "protects the head on rides", "source": "recognition"},
+      {"text": "vents the head", "source": "recognition"},
+      {"text": "lights up at the back", "source": "recognition"}
+    ],
     "colors": ["black"],
     "purchaseDate": 1649505600000,
     "purchasePrice": 70,
@@ -855,6 +1088,10 @@
       {"text": "The pages have yellowed slightly and a few corners are folded.", "source": "recognition", "relatedItemId": null},
       {"text": "It is a classic adventure story of about 400 pages.", "source": "recognition", "relatedItemId": null},
       {"text": "It has been read once and waits in the nightstand to be lent to a friend.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "tells an adventure story", "source": "recognition"},
+      {"text": "marks a page", "source": "recognition"}
     ],
     "colors": ["green"],
     "purchaseDate": -1,
@@ -874,6 +1111,11 @@
       {"text": "It comes out for vet visits and trips to the pet sitter.", "source": "recognition", "relatedItemId": null},
       {"text": "A folded towel inside makes it more comfortable, and it gets disinfected after each use.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "carries a cat", "source": "recognition"},
+      {"text": "loads from the top", "source": "recognition"},
+      {"text": "ventilates on both sides", "source": "recognition"}
+    ],
     "colors": ["gray"],
     "purchaseDate": 1621684800000,
     "purchasePrice": 42,
@@ -891,6 +1133,11 @@
       {"text": "It was bought for a home workout routine that never started, and it is still rolled up in its strap.", "source": "recognition", "relatedItemId": null},
       {"text": "It would suit yoga, stretching or floor exercises.", "source": "recognition", "relatedItemId": null},
       {"text": "The foam is light and easy to wipe clean.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "cushions floor exercises", "source": "recognition"},
+      {"text": "grips the floor", "source": "recognition"},
+      {"text": "rolls up with a strap", "source": "recognition"}
     ],
     "colors": ["purple"],
     "purchaseDate": 1735992000000,
@@ -910,6 +1157,11 @@
       {"text": "It handles summer rain and wind on campsites and hiking trips.", "source": "recognition", "relatedItemId": null},
       {"text": "It must be dried completely before storage to prevent mildew.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "shelters two people", "source": "recognition"},
+      {"text": "withstands rain and wind", "source": "recognition"},
+      {"text": "packs into a stuff sack", "source": "recognition"}
+    ],
     "colors": ["green"],
     "purchaseDate": 1687608000000,
     "purchasePrice": 189,
@@ -928,6 +1180,11 @@
       {"text": "It goes to the gym, on hikes and to work almost every day.", "source": "recognition", "relatedItemId": null},
       {"text": "It gets washed by hand, because the powder coating does not survive the dishwasher.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "keeps drinks cold", "source": "recognition"},
+      {"text": "keeps drinks hot", "source": "recognition"},
+      {"text": "clips to a backpack", "source": "recognition"}
+    ],
     "colors": ["black"],
     "purchaseDate": 1720267200000,
     "purchasePrice": 32,
@@ -945,6 +1202,10 @@
       {"text": "It lies on the sofa in the colder months and is the first thing to grab on a chilly evening with a book or a film.", "source": "recognition", "relatedItemId": null},
       {"text": "It is warm without being heavy.", "source": "recognition", "relatedItemId": null},
       {"text": "It gets aired out regularly and washed on a wool cycle only when needed.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "warms on chilly evenings", "source": "recognition"},
+      {"text": "covers the sofa", "source": "recognition"}
     ],
     "colors": ["gray"],
     "purchaseDate": 1700308800000,
@@ -965,6 +1226,11 @@
       {"text": "It lives in the toolbox with its charger and a small set of bits.", "source": "recognition", "relatedItemId": null},
       {"text": "Made mostly of plastic.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "drills holes in walls", "source": "recognition"},
+      {"text": "drives screws", "source": "recognition"},
+      {"text": "lights the work area", "source": "recognition"}
+    ],
     "colors": ["yellow"],
     "purchaseDate": 1662811200000,
     "purchasePrice": 119,
@@ -981,6 +1247,10 @@
       {"text": "A set of eight screwdrivers with red and black handles in slotted, Phillips and Torx sizes.", "source": "recognition", "relatedItemId": null},
       {"text": "Made mostly of metal.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "drives slotted and Phillips screws", "source": "recognition"},
+      {"text": "turns Torx screws", "source": "recognition"}
+    ],
     "colors": ["red"],
     "purchaseDate": -1,
     "purchasePrice": 25,
@@ -995,6 +1265,10 @@
     "name": "Spare house keys",
     "notes": [
       {"text": "A spare set of two house keys on a plain steel key ring with a blue plastic tag.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "opens the front door", "source": "recognition"},
+      {"text": "serves as a spare set", "source": "recognition"}
     ],
     "colors": ["silver"],
     "purchaseDate": -1,
@@ -1014,6 +1288,12 @@
       {"text": "It packs for two or three nights away by train and squashes flat on the wardrobe shelf between trips.", "source": "recognition", "relatedItemId": null},
       {"text": "The canvas has a light wax finish that sheds drizzle and gets brushed clean.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "packs for a few nights", "source": "recognition"},
+      {"text": "carries over the shoulder", "source": "recognition"},
+      {"text": "keeps shoes apart from clothes", "source": "recognition"},
+      {"text": "squashes flat for storage", "source": "recognition"}
+    ],
     "colors": ["gray", "brown"],
     "purchaseDate": 1618056000000,
     "purchasePrice": 65,
@@ -1031,6 +1311,12 @@
       {"text": "The roll top closes with two buckles, so the volume grows or shrinks with the load.", "source": "recognition", "relatedItemId": null},
       {"text": "It was bought for a festival weekend and has carried clothes for two or three nights away since, by train and by car.", "source": "recognition", "relatedItemId": null},
       {"text": "The waxed canvas gets a fresh coat of wax about once a year.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "carries clothes for a weekend", "source": "recognition"},
+      {"text": "holds a laptop", "source": "recognition"},
+      {"text": "adjusts to the load", "source": "recognition"},
+      {"text": "rides on the back", "source": "recognition"}
     ],
     "colors": ["olive"],
     "purchaseDate": 1685707200000,
@@ -1050,6 +1336,12 @@
       {"text": "It goes over a sweater or a hoodie for walks, errands and the commute.", "source": "recognition", "relatedItemId": null},
       {"text": "It washes at 30 degrees and needs no special care.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "keeps out wind", "source": "recognition"},
+      {"text": "warms on cool damp days", "source": "recognition"},
+      {"text": "goes over a sweater", "source": "recognition"},
+      {"text": "holds things in flap pockets", "source": "recognition"}
+    ],
     "colors": ["olive"],
     "purchaseDate": 1726920000000,
     "purchasePrice": 110,
@@ -1067,6 +1359,11 @@
       {"text": "It works on gas, electric and induction hobs.", "source": "recognition", "relatedItemId": null},
       {"text": "It boils water for tea and for a hot-water bottle, and the whistle calls from the other room.", "source": "recognition", "relatedItemId": null},
       {"text": "The enamel chips when it is dropped, so it gets washed by hand.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "heats water on a hob", "source": "recognition"},
+      {"text": "whistles when ready", "source": "recognition"},
+      {"text": "fills a hot-water bottle", "source": "recognition"}
     ],
     "colors": ["white", "black"],
     "purchaseDate": 1573905600000,
@@ -1086,6 +1383,12 @@
       {"text": "The buds run about six hours on a charge, and the case holds three more charges.", "source": "recognition", "relatedItemId": null},
       {"text": "They go in a pocket for the commute and the gym.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "blocks noise in the office", "source": "recognition"},
+      {"text": "plays audio wirelessly", "source": "recognition"},
+      {"text": "handles calls", "source": "recognition"},
+      {"text": "fits in a pocket", "source": "recognition"}
+    ],
     "colors": ["black"],
     "purchaseDate": 1737201600000,
     "purchasePrice": 129,
@@ -1104,6 +1407,11 @@
       {"text": "It goes to the pool twice a week.", "source": "recognition", "relatedItemId": null},
       {"text": "It gets washed on a cool cycle without softener, which would stop it absorbing.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "dries off after a swim", "source": "recognition"},
+      {"text": "packs down small", "source": "recognition"},
+      {"text": "dries quickly", "source": "recognition"}
+    ],
     "colors": ["gray"],
     "purchaseDate": 1709985600000,
     "purchasePrice": 18,
@@ -1120,6 +1428,10 @@
       {"text": "A thick terry towel in navy cotton, 70 by 140 cm, with a white stripe near each end.", "source": "recognition", "relatedItemId": null},
       {"text": "It goes to the pool twice a week.", "source": "recognition", "relatedItemId": null},
       {"text": "It gets washed hot with the other towels and tumble-dried.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "dries after swimming", "source": "recognition"},
+      {"text": "soaks up water", "source": "recognition"}
     ],
     "colors": ["navy", "white"],
     "purchaseDate": 1661601600000,
@@ -1139,6 +1451,11 @@
       {"text": "It stays plugged in at the desk at home.", "source": "recognition", "relatedItemId": null},
       {"text": "The cable detaches, so a frayed one can be replaced on its own.", "source": "recognition", "relatedItemId": null}
     ],
+    "functions": [
+      {"text": "charges a laptop fully", "source": "recognition"},
+      {"text": "charges a phone or headphones", "source": "recognition"},
+      {"text": "swaps its cable", "source": "recognition"}
+    ],
     "colors": ["white"],
     "purchaseDate": 1706961600000,
     "purchasePrice": 59,
@@ -1155,6 +1472,11 @@
       {"text": "A compact 65-watt GaN charger in white plastic with folding prongs and two USB-C ports.", "source": "recognition", "relatedItemId": null},
       {"text": "It charges the laptop at nearly full speed and a phone at the same time.", "source": "recognition", "relatedItemId": null},
       {"text": "It is small enough for a jacket pocket.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "charges a laptop quickly", "source": "recognition"},
+      {"text": "charges two devices at once", "source": "recognition"},
+      {"text": "folds its prongs", "source": "recognition"}
     ],
     "colors": ["white"],
     "purchaseDate": 1728734400000,
@@ -1173,6 +1495,12 @@
       {"text": "It has fleece-lined hand pockets and an inner pocket for a phone.", "source": "recognition", "relatedItemId": null},
       {"text": "It keeps out wind and cold down to about minus fifteen degrees.", "source": "recognition", "relatedItemId": null},
       {"text": "It gets a professional wash once a year, because down clumps in a home machine.", "source": "recognition", "relatedItemId": null}
+    ],
+    "functions": [
+      {"text": "keeps warm in deep cold", "source": "recognition"},
+      {"text": "blocks wind and snow", "source": "recognition"},
+      {"text": "covers the head", "source": "recognition"},
+      {"text": "warms the hands in pockets", "source": "recognition"}
     ],
     "colors": ["black"],
     "purchaseDate": 1606564800000,

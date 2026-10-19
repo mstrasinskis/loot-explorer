@@ -1,24 +1,27 @@
-"""The decluttering sessions on the test database, with a scripted model: the opening turn with the
-snapshot of the group and the usage records, the list and the session, the turns' tools that
-write notes and start trials, the tool results the model sees, the replay of the turns, an
-exchange stored without its usage, the bodies and the sessions the routes reject, the failed
-turns, the log line, the trace, and the account scope."""
+"""The decluttering sessions on the test database, with a scripted model and a mocked assessment:
+the start, streamed as events, which finds the target among the catalog or the chosen items and
+runs the opening turn, with the usage records, the starts that open nothing, the bodies and the
+sessions the routes reject, the list and the session, the turns' tools that write notes and
+start trials, the tool results the model sees, the replay of the turns, an exchange stored
+without its usage, the outcomes, which settle the items, the failed turns, the log lines, the
+trace, a client that leaves, and the account scope."""
 
 import itertools
 import json
 import logging
 import uuid
 from collections.abc import Callable
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import anyio
 import httpx
 import pytest
 import respx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -26,40 +29,85 @@ from app.assistant.schemas import MAX_MESSAGE_LENGTH
 from app.catalog.fields import MAX_NOTES_PER_ITEM
 from app.catalog.handles import handle
 from app.config import Settings
-from app.decluttering.agent import (
-    MODEL_CALL_LIMIT,
-    OPENING,
-    Candidate,
-    Turn,
-    get_decluttering_model,
-    ground,
-)
+from app.decluttering.agent import MODEL_CALL_LIMIT, OPENING, get_decluttering_model
+from app.decluttering.assessment import OUTPUT_SCHEMA_NAME
 from app.decluttering.prompts import SESSION_RULES
-from app.decluttering.schemas import DeclutteringGroup, Purpose
-from app.decluttering.sessions import MAX_REPLAYED_TURNS, create_session
-from app.decluttering.trials import start_trial
+from app.decluttering.schemas import Assessment, Target
+from app.decluttering.sessions import (
+    MAX_REPLAYED_TURNS,
+    SKIP_DAYS,
+    close_session,
+    create_session,
+    settled_items,
+)
+from app.decluttering.trials import end_trial, start_trial
 from app.llm.tracing import Tracing
 from app.main import create_app
 from app.models import DeclutteringSession, Note, Trial, UsageRecord
-from tests.assistant import ScriptedChatModel, scripted, tool_calls
+from tests.assistant import PacedChatModel, ScriptedChatModel, scripted, tool_calls
 from tests.conftest import bearer, create_account, joined_session, without_accounts
-from tests.helpers import CHAT_MODEL, CLIENT_HEADERS, OPENROUTER_URL, completion
-from tests.items import ITEM, get_item, new_id, note, put_item
-from tests.test_decluttering_api import NAMES, PURPOSE, group
-from tests.test_decluttering_trials import account_id_of, start
+from tests.helpers import (
+    CHAT_MODEL,
+    CLIENT_HEADERS,
+    OPENROUTER_URL,
+    USAGE,
+    completion,
+    direction,
+    embeddings_body,
+    stream_over_asgi,
+    vector,
+)
+from tests.items import ITEM, function, get_item, new_id, note, put_item
+from tests.test_decluttering_trials import account_id_of, today
+from tests.test_decluttering_trials import start as start_a_trial
 from tests.tracing import RecordingClient
 
 pytestmark = pytest.mark.anyio
 
 PATH = "/api/decluttering/sessions"
-# What one scripted model call bills
-BILLED = {
+# What one scripted model call bills, and what the mocked assessment bills
+TURN_BILLED = {
     "model": CHAT_MODEL,
     "promptTokens": 100,
     "completionTokens": 20,
     "totalTokens": 120,
     "costCents": 0.01,
 }
+ASSESSMENT_BILLED = {
+    "model": CHAT_MODEL,
+    "promptTokens": 1850,
+    "completionTokens": 420,
+    "totalTokens": 2270,
+    "costCents": 0.0321,
+}
+# What a start bills: the assessment and the opening turn
+START_BILLED = {
+    "model": CHAT_MODEL,
+    "promptTokens": 1950,
+    "completionTokens": 440,
+    "totalTokens": 2390,
+    "costCents": 0.0421,
+}
+
+# The three bags, which fill_catalog() numbers in the order of NAMES, each with one function:
+# the duffel's and the backpack's lie 0.9 from each other, the suitcase's apart from both, so the
+# duffel and the backpack could replace each other, and nothing the suitcase.
+NAMES = ["Gray weekender duffel", "Olive roll-top backpack", "Navy hard-shell suitcase"]
+FUNCTIONS = {
+    NAMES[0]: "packs for a weekend",
+    NAMES[1]: "carries clothes for a weekend",
+    NAMES[2]: "rolls through airports",
+}
+VECTORS: dict[str, list[float]] = {
+    "packs for a weekend": direction(1, 0),
+    "carries clothes for a weekend": direction(0.9, 0.43589),
+    "rolls through airports": direction(0, 1),
+    "boils water": direction(0, 0, 1),
+    "heats water on a hob": direction(0, 0, 0.9, 0.43589),
+}
+# The bags' handles: the model names them, and the API returns their IDs
+HANDLES = [handle(number) for number in (1, 2, 3)]
+DUFFEL, BACKPACK, SUITCASE = HANDLES
 
 
 @pytest.fixture
@@ -72,54 +120,56 @@ def use_model(app: FastAPI) -> Callable[[BaseChatModel], None]:
     return use
 
 
-def today() -> date:
-    return datetime.now(UTC).date()
+def embed_by_text(request: httpx.Request) -> httpx.Response:
+    """Answer an embeddings request with the vector of each function, and a default for an
+    item's text, without usage, so that the saves record none."""
+    texts = json.loads(request.content)["input"]
+    vectors = (VECTORS.get(text, vector(1)) for text in texts)
+    return httpx.Response(200, json=embeddings_body(*vectors, usage=None))
 
 
-# The handles of the three bags, which fill_catalog() numbers in the order of NAMES: the model
-# cites them, and the API returns their IDs
-HANDLES = [handle(number) for number in (1, 2, 3)]
-DUFFEL, BACKPACK, SUITCASE = HANDLES
+@pytest.fixture(autouse=True)
+def embed(embeddings_route: respx.Route) -> None:
+    """The functions get their vectors, so that the search finds the replacements."""
+    embeddings_route.mock(side_effect=embed_by_text)
 
 
-def candidate(item_id: str, *substitute_ids: str, **fields: Any) -> dict[str, Any]:
-    """A candidate as the model gives it, with the items by their handles."""
+def assessed(item_handle: str, **overrides: Any) -> dict[str, Any]:
+    """The model's assessment of an item, as the schema shapes it: by default a tentative one
+    of the duffel, which the backpack covers."""
+    covered = [{"function": "packs for a weekend", "replacement_ids": [BACKPACK]}]
     return {
-        "item_id": item_id,
-        "why": "The others cover it.",
-        "substitute_ids": list(substitute_ids),
-        "purchase": None,
-        "losses": "A flat bag.",
-        "benefit": "Shelf space.",
-        "missing_information": None,
-        **fields,
+        "item_id": item_handle,
+        "covered": covered if item_handle == DUFFEL else [],
+        "uncovered": [],
+        "doubt": None,
+        "verdict": "tentative",
+        "why": "The backpack packs the same weekends.",
+        **overrides,
     }
+
+
+def answer_with(
+    outbound: respx.MockRouter, *assessments: dict[str, Any], usage: object = USAGE
+) -> respx.Route:
+    """The assessment's answer, for every call of the test."""
+    body = completion({"assessments": list(assessments)}, usage=usage)
+    return outbound.post(OPENROUTER_URL).mock(return_value=httpx.Response(200, json=body))
 
 
 def turn(
-    reply: str = "The duffel is the first candidate.",
-    candidates: list[dict[str, Any]] | None = None,
-    question: str | None = None,
+    reply: str = "The backpack covers the duffel's weekends.", question: str | None = None
 ) -> AIMessage:
     """A model call that gives the turn."""
-    return tool_calls(
-        ("Turn", {"reply": reply, "candidates": candidates or [], "question": question})
+    return tool_calls(("Turn", {"reply": reply, "question": question}))
+
+
+def target(item_id: uuid.UUID) -> Target:
+    """A target without replacements, for a session created through the service."""
+    assessment = Assessment(
+        verdict="none", why="Nothing covers it.", covered=[], uncovered=[], doubt=None
     )
-
-
-def returned(candidate: dict[str, Any], ids: list[str]) -> dict[str, Any]:
-    """The candidate as the API returns it when nothing is dropped: the items by their IDs,
-    `ids` as fill_catalog() gave them."""
-    by_handle = dict(zip(HANDLES, ids, strict=True))
-    return {
-        "itemId": by_handle[candidate["item_id"]],
-        "why": candidate["why"],
-        "substituteIds": [by_handle[cited] for cited in candidate["substitute_ids"]],
-        "purchase": candidate["purchase"],
-        "losses": candidate["losses"],
-        "benefit": candidate["benefit"],
-        "missingInformation": candidate["missing_information"],
-    }
+    return Target(item_id=item_id, replacements=[], assessment=assessment)
 
 
 async def add_item(api: httpx.AsyncClient, token: str, name: str, **fields: Any) -> str:
@@ -130,31 +180,70 @@ async def add_item(api: httpx.AsyncClient, token: str, name: str, **fields: Any)
 
 
 async def fill_catalog(api: httpx.AsyncClient, token: str) -> list[str]:
-    """The three bags, in the order of their IDs."""
+    """The three bags, in the order of their IDs and of NAMES, each with its function."""
     ids = sorted(new_id() for _ in NAMES)
     for item_id, name in zip(ids, NAMES, strict=True):
-        item = {**ITEM, "name": name, "notes": [note(f"Packs for a weekend: {name}.")]}
+        item = {
+            **ITEM,
+            "name": name,
+            "notes": [note(f"Packs for a weekend: {name}.")],
+            "functions": [function(FUNCTIONS[name])],
+        }
         assert (await put_item(api, token, item_id, item)).status_code == 201
     return ids
 
 
-async def analyze(api: httpx.AsyncClient, token: str, *groups: dict[str, Any]) -> None:
-    """Store an analysis with `groups`, as the model would propose them, through the route. The
-    mocked answer reports no usage, so the analysis leaves no usage record."""
-    body = completion({"groups": list(groups)}, usage=None)
-    with respx.mock:
-        respx.post(OPENROUTER_URL).mock(return_value=httpx.Response(200, json=body))
-        response = await api.post("/api/decluttering/analysis", headers=bearer(token))
+async def start_session(
+    api: httpx.AsyncClient, token: str, body: dict[str, Any] | None = None
+) -> httpx.Response:
+    return await api.post(PATH, json=body, headers=bearer(token))
+
+
+def events_of(response: httpx.Response) -> list[dict[str, Any]]:
+    """The data of each event of a start's stream, in order."""
     assert response.status_code == 200, response.text
+    assert response.headers["content-type"].startswith("text/event-stream")
+    return [
+        json.loads(line.removeprefix("data: "))
+        for line in response.text.splitlines()
+        if line.startswith("data: ")
+    ]
 
 
-async def start_session(api: httpx.AsyncClient, token: str, index: int = 0) -> httpx.Response:
-    return await api.post(PATH, json={"groupIndex": index}, headers=bearer(token))
+def session_of(response: httpx.Response) -> dict[str, Any]:
+    """The session of a start that opened one, after its three steps."""
+    events = events_of(response)
+    assert [event["type"] for event in events] == ["step", "step", "step", "session"], events
+    assert [event["step"] for event in events[:3]] == ["replacements", "assessment", "opening"]
+    return events[3]["session"]
+
+
+async def open_session(
+    api: httpx.AsyncClient,
+    token: str,
+    outbound: respx.MockRouter,
+    use_model: Callable[[BaseChatModel], None],
+    question: str | None = None,
+) -> str:
+    """A session on the duffel, opened with a scripted turn, and its ID."""
+    answer_with(outbound, assessed(DUFFEL))
+    use_model(scripted(turn(question=question)))
+    return session_of(await start_session(api, token))["id"]
 
 
 async def send(api: httpx.AsyncClient, token: str, session_id: str, text: str) -> httpx.Response:
     return await api.post(
         f"{PATH}/{session_id}/messages", json={"text": text}, headers=bearer(token)
+    )
+
+
+async def close(
+    api: httpx.AsyncClient, token: str, session_id: str, outcome: str | None
+) -> httpx.Response:
+    return await api.post(
+        f"{PATH}/{session_id}/close",
+        json=None if outcome is None else {"outcome": outcome},
+        headers=bearer(token),
     )
 
 
@@ -202,125 +291,536 @@ def problems(response: httpx.Response) -> list[tuple[str, str]]:
     return [(problem["field"], problem["code"]) for problem in response.json()["error"]["details"]]
 
 
-async def test_a_start_runs_the_opening_turn_on_the_group_and_keeps_the_session(
+# The start
+
+
+async def test_a_start_finds_the_target_runs_the_opening_turn_and_keeps_the_session(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
+    outbound: respx.MockRouter,
     use_model: Callable[[BaseChatModel], None],
 ) -> None:
     token = await create_account(api)
-    duffel, backpack, suitcase = await fill_catalog(api, token)
-    await analyze(api, token, group(1, 2), group(2, 3, title="Luggage"))
-    ranking = [
-        candidate(DUFFEL, BACKPACK, SUITCASE),
-        candidate(BACKPACK, DUFFEL, why="The duffel covers it."),
-    ]
-    model = scripted(turn(candidates=ranking, question="Do you ever take two bags?"))
+    duffel, backpack, _suitcase = await fill_catalog(api, token)
+    assessment = assessed(DUFFEL, doubt="Do you ever take two bags?")
+    route = answer_with(outbound, assessment)
+    model = scripted(turn(question="Do you ever take two bags?"))
     use_model(model)
 
     response = await start_session(api, token)
 
-    assert response.status_code == 201, response.text
-    body = response.json()
+    body = session_of(response)
     session_id = body.pop("id")
     created_at, updated_at = body.pop("createdAt"), body.pop("updatedAt")
+    [replacement] = body["target"]["replacements"]
+    [match] = replacement["matches"]
+    assert match.pop("similarity") == pytest.approx(0.9, abs=1e-4)
     assert body == {
         "status": "open",
-        "group": {
-            "title": "Two bags for the same trips",
-            "purposes": [PURPOSE],
-            "why": "Both pack for two nights away.",
-            "itemIds": [duffel, backpack],
+        "target": {
+            "itemId": duffel,
+            "replacements": [
+                {
+                    "itemId": backpack,
+                    "matches": [
+                        {
+                            "function": "packs for a weekend",
+                            "replacementFunction": "carries clothes for a weekend",
+                        }
+                    ],
+                }
+            ],
+            "assessment": {
+                "verdict": "tentative",
+                "why": "The backpack packs the same weekends.",
+                "covered": [{"function": "packs for a weekend", "replacementIds": [backpack]}],
+                "uncovered": [],
+                "doubt": "Do you ever take two bags?",
+            },
         },
+        "outcome": None,
         "messages": [
             {
                 "text": OPENING,
                 "turn": {
-                    "reply": "The duffel is the first candidate.",
-                    "candidates": [
-                        returned(cited, [duffel, backpack, suitcase]) for cited in ranking
-                    ],
+                    "reply": "The backpack covers the duffel's weekends.",
                     "question": "Do you ever take two bags?",
                     "savedNotes": [],
                     "trials": [],
                 },
-                "usage": BILLED,
+                "usage": TURN_BILLED,
             }
         ],
-        "usage": BILLED,
+        "usage": START_BILLED,
     }
     assert created_at <= updated_at
-    # The prompt holds the group with its items, the rest of the catalog and the date
+    # The assessment got the shortlist, the duffel with the backpack, and nothing of the suitcase
+    sent = json.loads(route.calls[0].request.content)
+    assert sent["model"] == CHAT_MODEL
+    assert sent["response_format"]["json_schema"]["name"] == OUTPUT_SCHEMA_NAME
+    assert sent["messages"][1]["content"] == (
+        f"Today is {today().isoformat()}.\n\n# Items\n\n"
+        f"## ID {DUFFEL}: Gray weekender duffel (bags; beige; used weekly)\n"
+        "Functions: packs for a weekend\n"
+        "- Packs for a weekend: Gray weekender duffel.\n\n"
+        "Could be replaced by:\n"
+        f"- ID {BACKPACK}: Olive roll-top backpack (bags; beige; used weekly)\n"
+        "  Functions: carries clothes for a weekend\n"
+        "  Near: packs for a weekend ≈ carries clothes for a weekend\n"
+        "  - Packs for a weekend: Olive roll-top backpack.\n\n"
+        "# About the person\n\nNothing is known about the person.\n"
+    )
+    # The prompt holds the target with its replacement, the assessment, the rest and the date
     [messages] = model.calls
     assert isinstance(messages[0], SystemMessage)
     prompt = messages[0].text
     assert prompt.startswith(SESSION_RULES)
-    assert "# The group\n\n**Two bags for the same trips**\n\n- Purpose: weekend trips\n" in prompt
     assert (
-        f"## Its items\n\n- ID {DUFFEL}: Gray weekender duffel (bags; beige; used weekly; "
-        f"bought for $12, upkeep $0 a year)\n  - Packs for a weekend: Gray weekender duffel.\n"
-        f"- ID {BACKPACK}: Olive roll-top backpack (" in prompt
-    )
-    assert f"# The rest of the catalog\n\n- ID {SUITCASE}: Navy hard-shell suitcase (" in prompt
-    assert prompt.endswith(f"# Active trials\n\nNone.\n\nToday is {today().isoformat()}.\n")
+        f"# The target\n\n- ID {DUFFEL}: Gray weekender duffel (bags; beige; used weekly; "
+        "bought for $12, upkeep $0 a year)\n  Functions: packs for a weekend\n"
+        "  - Packs for a weekend: Gray weekender duffel.\n\n"
+        f"# The replacements\n\n- ID {BACKPACK}: Olive roll-top backpack (bags; beige; used weekly)\n"
+        "  Functions: carries clothes for a weekend\n"
+        "  Near: packs for a weekend ≈ carries clothes for a weekend\n"
+        "  - Packs for a weekend: Olive roll-top backpack.\n\n"
+        "# The assessment\n\nThe assessment is tentative: the replacements cover most of it, or a "
+        "doubt remains.\n\nThe backpack packs the same weekends.\n\n"
+        f"- Covered: packs for a weekend (ID {BACKPACK})\n- Uncovered: nothing\n"
+        "- Doubt: Do you ever take two bags?\n\n"
+        f"# The rest of the catalog\n\n- ID {SUITCASE}: Navy hard-shell suitcase (bags; beige; "
+        "used weekly)\n\n# About the person\n\nNothing is known about the person.\n\n"
+        f"# Active trials\n\nNone.\n\nToday is {today().isoformat()}.\n"
+    ) in prompt
     assert [(type(message), message.text) for message in messages[1:]] == [(HumanMessage, OPENING)]
     assert model.tool_names == ["save_note", "start_trial", "Turn"]
-    assert await billed_calls(db_connection) == [("decluttering", CHAT_MODEL, 120, None)]
+    assert await billed_calls(db_connection) == [
+        ("decluttering", CHAT_MODEL, 2270, None),
+        ("decluttering", CHAT_MODEL, 120, None),
+    ]
     # The list and the session show it
     response = await api.get(PATH, headers=bearer(token))
     assert response.status_code == 200
     [listed] = response.json()["sessions"]
     assert listed["id"] == session_id
-    assert set(listed) == {"id", "status", "createdAt", "updatedAt", "group"}
+    assert set(listed) == {"id", "status", "createdAt", "updatedAt", "target", "outcome"}
+    assert listed["target"]["itemId"] == duffel
     response = await api.get(f"{PATH}/{session_id}", headers=bearer(token))
     assert response.status_code == 200
     assert response.json()["messages"][0]["turn"]["question"] == "Do you ever take two bags?"
     assert "usage" not in response.json()
 
 
-async def test_a_start_needs_an_analysis_with_the_group(
-    api: httpx.AsyncClient, use_model: Callable[[BaseChatModel], None]
+async def test_the_target_is_the_first_confident_item_of_the_shortlist(
+    api: httpx.AsyncClient,
+    outbound: respx.MockRouter,
+    use_model: Callable[[BaseChatModel], None],
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     token = await create_account(api)
-    model = scripted(turn())
+    duffel, _backpack, _suitcase = await fill_catalog(api, token)
+    # Two kettles, the electric one never used, so that it ranks before the duffel
+    await add_item(
+        api, token, "Electric kettle", functions=[function("boils water")], daysBetweenUses=0
+    )
+    await add_item(api, token, "Stovetop kettle", functions=[function("heats water on a hob")])
+    kettle_handle = handle(4)
+    assessments = [
+        assessed(kettle_handle, why="The stovetop kettle boils water too, more slowly."),
+        assessed(DUFFEL, verdict="confident"),
+    ]
+    route = answer_with(outbound, *assessments)
+    use_model(scripted(turn("The backpack covers every weekend.")))
+
+    with caplog.at_level(logging.INFO):
+        response = await start_session(api, token)
+
+    body = session_of(response)
+    assert body["target"]["itemId"] == duffel
+    assert body["target"]["assessment"]["verdict"] == "confident"
+    # The shortlist went to the assessment in its order, the kettle first
+    content = json.loads(route.calls[0].request.content)["messages"][1]["content"]
+    assert content.index(f"## ID {kettle_handle}: Electric kettle") < content.index(
+        f"## ID {DUFFEL}: Gray weekender duffel"
+    )
+    # The stovetop kettle, which the electric one could replace, waits: it is a replacement here
+    assert f"## ID {handle(5)}: Stovetop kettle" not in content
+    assert f"\n- ID {handle(5)}: Stovetop kettle (" in content
+    assert f"## ID {SUITCASE}" not in content
+    fields = log_fields(caplog, PATH)
+    assert {
+        key: value for key, value in fields.items() if key not in ("request_id", "latency_ms")
+    } == {
+        "method": "POST",
+        "path": PATH,
+        "status": 200,
+        "model": CHAT_MODEL,
+        "chosen_count": 0,
+        "item_count": 5,
+        "candidate_count": 2,
+        "upstream_status": 200,
+        "prompt_tokens": 1850,
+        "completion_tokens": 420,
+        "total_tokens": 2270,
+        "cost_cents": 0.0321,
+        "output_chars": len(json.dumps({"assessments": assessments})),
+        "assessed": 2,
+        "dropped_assessments": 0,
+        "verdict": "confident",
+        "turn_count": 0,
+        "model_call_count": 1,
+        "tool_call_count": 0,
+        "reply_length": len("The backpack covers every weekend."),
+        "asked_question": False,
+        "saved_note_count": 0,
+        "started_trial_count": 0,
+    }
+    for text in ("Gray weekender duffel", "The backpack", "boils water", "stovetop kettle"):
+        assert text not in caplog.text
+
+
+async def test_a_chosen_item_is_the_target_whatever_its_replacements_and_its_open_session_comes_back(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    outbound: respx.MockRouter,
+    use_model: Callable[[BaseChatModel], None],
+) -> None:
+    token = await create_account(api)
+    _duffel, _backpack, suitcase = await fill_catalog(api, token)
+    route = answer_with(
+        outbound, assessed(SUITCASE, verdict="none", why="Nothing else rolls through airports.")
+    )
+    model = scripted(turn("Every item has a role: nothing else carries your work trips."))
+    use_model(model)
+
+    response = await start_session(api, token, {"itemIds": [suitcase]})
+
+    body = session_of(response)
+    assert body["target"] == {
+        "itemId": suitcase,
+        "replacements": [],
+        "assessment": {
+            "verdict": "none",
+            "why": "Nothing else rolls through airports.",
+            "covered": [],
+            "uncovered": [],
+            "doubt": None,
+        },
+    }
+    content = json.loads(route.calls[0].request.content)["messages"][1]["content"]
+    assert (
+        f"## ID {SUITCASE}: Navy hard-shell suitcase (bags; beige; used weekly)\n"
+        "Functions: rolls through airports\n"
+        "- Packs for a weekend: Navy hard-shell suitcase.\n\n"
+        "No other item has a function near its own.\n\n# About the person\n"
+    ) in content
+    [messages] = model.calls
+    assert (
+        "# The replacements\n\nNone found: no other item has a function near the target's.\n\n"
+        in messages[0].text
+    )
+    # Started again on the item, the open session comes back, without a call
+    response = await start_session(api, token, {"itemIds": [suitcase]})
+    events = events_of(response)
+    assert [event["type"] for event in events] == ["step", "session"]
+    assert events[1]["session"]["id"] == body["id"]
+    assert events[1]["session"]["usage"] is None
+    assert (len(route.calls), len(model.calls)) == (1, 1)
+    assert await session_rows(db_connection) == [("open", 1)]
+
+
+async def test_a_start_among_chosen_items_picks_the_target_among_them(
+    api: httpx.AsyncClient,
+    outbound: respx.MockRouter,
+    use_model: Callable[[BaseChatModel], None],
+) -> None:
+    token = await create_account(api)
+    duffel, backpack, suitcase = await fill_catalog(api, token)
+    route = answer_with(
+        outbound,
+        assessed(
+            BACKPACK,
+            covered=[{"function": "carries clothes for a weekend", "replacement_ids": [DUFFEL]}],
+            why="The duffel packs the same weekends.",
+        ),
+    )
+    use_model(scripted(turn("The duffel covers the backpack's weekends.")))
+
+    response = await start_session(api, token, {"itemIds": [backpack, suitcase]})
+
+    body = session_of(response)
+    assert body["target"]["itemId"] == backpack
+    assert [replacement["itemId"] for replacement in body["target"]["replacements"]] == [duffel]
+    # The duffel is not among the chosen, so it is no candidate, and it replaces the backpack still
+    content = json.loads(route.calls[0].request.content)["messages"][1]["content"]
+    assert content.count("\n## ID ") == 1
+    assert f"\n- ID {DUFFEL}: Gray weekender duffel (" in content
+
+
+@pytest.mark.parametrize(
+    ("body", "code"),
+    [
+        ({"itemIds": []}, "too_short"),
+        ({"itemIds": "the duffel"}, "list_type"),
+        ({"itemIds": ["the duffel"]}, "uuid_parsing"),
+        ({"itemIds": ["repeated"]}, "repeated_item"),
+        ({"itemIds": ["own"], "model": "gpt"}, "extra_forbidden"),
+    ],
+    ids=["empty", "not-a-list", "not-an-id", "repeated", "unknown-field"],
+)
+async def test_a_bad_body_is_rejected_before_the_run(
+    api: httpx.AsyncClient,
+    use_model: Callable[[BaseChatModel], None],
+    body: dict[str, Any],
+    code: str,
+) -> None:
+    token = await create_account(api)
+    duffel, _backpack, _suitcase = await fill_catalog(api, token)
+    model = scripted(turn("Never reached."))
+    use_model(model)
+    if body["itemIds"] == ["repeated"]:
+        body = {"itemIds": [duffel, duffel]}
+    elif body["itemIds"] == ["own"]:
+        body = {**body, "itemIds": [duffel]}
+
+    response = await api.post(PATH, json=body, headers=bearer(token))
+
+    assert [problem_code for _, problem_code in problems(response)] == [code]
+    assert model.calls == []
+
+
+async def test_a_chosen_item_that_is_not_the_account_s_fails_the_run(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    use_model: Callable[[BaseChatModel], None],
+) -> None:
+    token, other_token = await create_account(api), await create_account(api)
+    duffel, _backpack, _suitcase = await fill_catalog(api, token)
+    other = await add_item(api, other_token, "Someone else's bag")
+    model = scripted(turn("Never reached."))
+    use_model(model)
+
+    response = await start_session(api, token, {"itemIds": [duffel, other, new_id()]})
+
+    events = events_of(response)
+    assert events == [
+        {"type": "step", "step": "replacements"},
+        {
+            "type": "error",
+            "error": {
+                "code": "invalid_request",
+                "message": "body.itemIds: 2 of the items are not in the catalog",
+                "details": [
+                    {
+                        "field": "body.itemIds",
+                        "code": "unknown_item",
+                        "message": "2 of the items are not in the catalog",
+                    }
+                ],
+            },
+            "usage": None,
+        },
+    ]
+    assert model.calls == []
+    assert await session_rows(db_connection) == []
+
+
+async def test_a_catalog_without_a_replacement_opens_nothing_and_calls_nobody(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    use_model: Callable[[BaseChatModel], None],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = await create_account(api)
+    # One bag with a function, and one without any: nothing replaces either
+    await add_item(api, token, NAMES[2], functions=[function(FUNCTIONS[NAMES[2]])])
+    await add_item(api, token, "Canvas tote bag")
+    model = scripted(turn("Never reached."))
+    use_model(model)
+
+    with caplog.at_level(logging.INFO):
+        response = await start_session(api, token)
+
+    assert events_of(response) == [
+        {"type": "step", "step": "replacements"},
+        {"type": "nothing", "reason": "no_replacements", "usage": None},
+    ]
+    assert model.calls == []
+    assert await billed_calls(db_connection) == []
+    assert await session_rows(db_connection) == []
+    fields = log_fields(caplog, PATH)
+    assert (fields["item_count"], fields["candidate_count"]) == (2, 0)
+    assert "verdict" not in fields
+
+
+async def test_an_assessment_that_recommends_nothing_opens_nothing(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    outbound: respx.MockRouter,
+    use_model: Callable[[BaseChatModel], None],
+) -> None:
+    token = await create_account(api)
+    await fill_catalog(api, token)
+    answer_with(
+        outbound, assessed(DUFFEL, verdict="none", uncovered=["packs for a weekend"], covered=[])
+    )
+    model = scripted(turn("Never reached."))
     use_model(model)
 
     response = await start_session(api, token)
 
-    assert response.status_code == 404
-    assert response.json()["error"] == {
-        "code": "not_found",
-        "message": "The account has no analysis yet.",
-        "details": None,
-    }
-    await fill_catalog(api, token)
-    await analyze(api, token, group(1, 2))
-    response = await start_session(api, token, 1)
-    assert problems(response) == [("body.groupIndex", "unknown_group")]
-    assert response.json()["error"]["message"] == "body.groupIndex: The analysis has 1 groups"
-    for body, code in [
-        ({}, "missing"),
-        ({"groupIndex": -1}, "greater_than_equal"),
-        ({"groupIndex": "0"}, "int_type"),
-        ({"groupIndex": 0, "model": "gpt"}, "extra_forbidden"),
-    ]:
-        response = await api.post(PATH, json=body, headers=bearer(token))
-        assert [problem_code for _, problem_code in problems(response)] == [code], body
+    assert events_of(response) == [
+        {"type": "step", "step": "replacements"},
+        {"type": "step", "step": "assessment"},
+        {"type": "nothing", "reason": "no_recommendation", "usage": ASSESSMENT_BILLED},
+    ]
     assert model.calls == []
+    assert await billed_calls(db_connection) == [("decluttering", CHAT_MODEL, 2270, None)]
+    assert await session_rows(db_connection) == []
+
+
+@pytest.mark.parametrize(
+    ("answer", "chosen", "message"),
+    [
+        (completion("not json"), False, "The model output is not valid JSON."),
+        (
+            completion({"assessments": [assessed(BACKPACK)]}),
+            True,
+            "The model did not assess the item.",
+        ),
+    ],
+    ids=["not-json", "unassessed"],
+)
+async def test_a_failed_assessment_ends_the_start_with_its_code_and_records_the_usage(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    outbound: respx.MockRouter,
+    use_model: Callable[[BaseChatModel], None],
+    answer: dict[str, Any],
+    chosen: bool,
+    message: str,
+) -> None:
+    token = await create_account(api)
+    duffel, _backpack, _suitcase = await fill_catalog(api, token)
+    outbound.post(OPENROUTER_URL).mock(return_value=httpx.Response(200, json=answer))
+    model = scripted(turn("Never reached."))
+    use_model(model)
+
+    response = await start_session(api, token, {"itemIds": [duffel]} if chosen else None)
+
+    assert events_of(response)[2:] == [
+        {
+            "type": "error",
+            "error": {"code": "invalid_model_output", "message": message, "details": None},
+            "usage": ASSESSMENT_BILLED,
+        }
+    ]
+    assert model.calls == []
+    assert await billed_calls(db_connection) == [
+        ("decluttering", CHAT_MODEL, 2270, "invalid_model_output")
+    ]
+    assert await session_rows(db_connection) == []
+
+
+# The outcomes
+
+
+async def test_an_item_discussed_or_kept_is_no_target_again_until_it_is_edited(
+    api: httpx.AsyncClient,
+    outbound: respx.MockRouter,
+    use_model: Callable[[BaseChatModel], None],
+) -> None:
+    token = await create_account(api)
+    duffel, backpack, _suitcase = await fill_catalog(api, token)
+    # One answer serves every start: the mapping keeps the assessment of the shortlisted item.
+    answer_with(
+        outbound,
+        assessed(DUFFEL),
+        assessed(
+            BACKPACK,
+            covered=[{"function": "carries clothes for a weekend", "replacement_ids": [DUFFEL]}],
+        ),
+    )
+    use_model(scripted(*(turn() for _ in range(4))))
+
+    first = session_of(await start_session(api, token))
+    assert first["target"]["itemId"] == duffel
+    # The duffel is under discussion, so the next start looks at the backpack, which the duffel
+    # replaces still
+    second = session_of(await start_session(api, token))
+    assert second["target"]["itemId"] == backpack
+    assert [r["itemId"] for r in second["target"]["replacements"]] == [duffel]
+    # Both under discussion: nothing stands out
+    assert events_of(await start_session(api, token))[-1] == {
+        "type": "nothing",
+        "reason": "no_replacements",
+        "usage": None,
+    }
+    # Keeping the duffel settles it, and closing without a decision frees the backpack
+    assert (await close(api, token, first["id"], "keep")).status_code == 204
+    assert (await close(api, token, second["id"], None)).status_code == 204
+    third = session_of(await start_session(api, token))
+    assert third["target"]["itemId"] == backpack
+    assert (await close(api, token, third["id"], "skip")).status_code == 204
+    # Editing the duffel makes it a target again
+    item = {**ITEM, "name": NAMES[0], "functions": [function(FUNCTIONS[NAMES[0]])]}
+    assert (await put_item(api, token, duffel, item)).status_code == 200
+    fourth = session_of(await start_session(api, token))
+    assert fourth["target"]["itemId"] == duffel
+
+
+async def test_the_settled_items_are_those_discussed_kept_skipped_lately_or_tried(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    token = await create_account(api)
+    account_id = await account_id_of(db_connection, token)
+    names = [
+        "discussed",
+        "kept",
+        "kept, then edited",
+        "skipped",
+        "skipped long ago",
+        "tried",
+        "tried, then edited",
+        "closed without a decision",
+    ]
+    ids = {name: uuid.UUID(await add_item(api, token, name)) for name in names}
+    now = datetime.now(UTC)
+    # Before the items were created, so that an edit came after the decision
+    before = now - timedelta(days=1)
+    async with joined_session(db_connection) as session:
+        await create_session(session, account_id, target(ids["discussed"]), now)
+        for name, outcome, at in [
+            ("kept", "keep", now),
+            ("kept, then edited", "keep", before),
+            ("skipped", "skip", now - timedelta(days=SKIP_DAYS - 1)),
+            ("skipped long ago", "skip", now - timedelta(days=SKIP_DAYS + 1)),
+            ("closed without a decision", None, now),
+        ]:
+            stored = await create_session(session, account_id, target(ids[name]), at)
+            close_session(stored, outcome, at)  # type: ignore[arg-type]
+        for name, at in [("tried", now), ("tried, then edited", before)]:
+            trial = await start_trial(session, account_id, ids[name], 7, "", at)
+            end_trial(trial, "keep", at)
+        await session.commit()
+
+        settled = await settled_items(session, account_id, now)
+
+    assert settled == {ids["discussed"], ids["kept"], ids["skipped"], ids["tried"]}
+
+
+# The turns
 
 
 async def test_the_tools_write_the_notes_and_the_trial_and_the_turn_reports_them(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
     embeddings_route: respx.Route,
+    outbound: respx.MockRouter,
     use_model: Callable[[BaseChatModel], None],
 ) -> None:
     token = await create_account(api)
-    duffel, backpack, suitcase = await fill_catalog(api, token)
-    await analyze(api, token, group(1, 2))
-    use_model(scripted(turn(question="Do you ever take two bags?")))
-    response = await start_session(api, token)
-    assert response.status_code == 201, response.text
-    session_id = response.json()["id"]
+    duffel, backpack, _suitcase = await fill_catalog(api, token)
+    session_id = await open_session(api, token, outbound, use_model, "Do you ever take two bags?")
     model = scripted(
         tool_calls(
             ("save_note", {"text": "I never take two bags.", "item_id": None}),
@@ -334,11 +834,7 @@ async def test_the_tools_write_the_notes_and_the_trial_and_the_turn_reports_them
             ),
             ("start_trial", {"item_id": DUFFEL, "days": 30, "substitute_ids": [BACKPACK]}),
         ),
-        turn(
-            "Saved, and the trial runs thirty days.",
-            # The duffel is in a trial now, so it stands in for nothing.
-            [candidate(BACKPACK, DUFFEL)],
-        ),
+        turn("Saved, and the trial runs thirty days."),
     )
     use_model(model)
     embedded_before = len(embeddings_route.calls)
@@ -351,7 +847,6 @@ async def test_the_tools_write_the_notes_and_the_trial_and_the_turn_reports_them
     trial_id = trial.pop("id")
     assert body == {
         "reply": "Saved, and the trial runs thirty days.",
-        "candidates": [returned(candidate(BACKPACK), [duffel, backpack, suitcase])],
         "question": None,
         "savedNotes": [
             {"text": "I never take two bags.", "itemId": None, "relatedItemId": None},
@@ -362,7 +857,7 @@ async def test_the_tools_write_the_notes_and_the_trial_and_the_turn_reports_them
             },
         ],
         "usage": {
-            **BILLED,
+            **TURN_BILLED,
             "promptTokens": 200,
             "completionTokens": 40,
             "totalTokens": 240,
@@ -411,7 +906,10 @@ async def test_the_tools_write_the_notes_and_the_trial_and_the_turn_reports_them
         },
     ]
     assert await session_rows(db_connection) == [("open", 2)]
-    assert await billed_calls(db_connection) == [("decluttering", CHAT_MODEL, 120, None)] * 3
+    assert await billed_calls(db_connection) == [
+        ("decluttering", CHAT_MODEL, 2270, None),
+        *[("decluttering", CHAT_MODEL, 120, None)] * 3,
+    ]
 
 
 REFUSED_CALLS: dict[str, tuple[str, dict[str, Any], str]] = {
@@ -478,6 +976,7 @@ REFUSED_CALLS: dict[str, tuple[str, dict[str, Any], str]] = {
 async def test_a_refused_tool_call_writes_nothing_and_tells_the_model_why(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
+    outbound: respx.MockRouter,
     use_model: Callable[[BaseChatModel], None],
     case: str,
 ) -> None:
@@ -485,15 +984,14 @@ async def test_a_refused_tool_call_writes_nothing_and_tells_the_model_why(
     token = await create_account(api)
     _duffel, _backpack, suitcase = await fill_catalog(api, token)
     account_id = await account_id_of(db_connection, token)
-    await start(db_connection, account_id, suitcase)
-    await analyze(api, token, group(1, 2, 3))
+    await start_a_trial(db_connection, account_id, suitcase)
+    answer_with(outbound, assessed(DUFFEL))
     model = scripted(tool_calls((name, arguments)), turn("Nothing was written."))
     use_model(model)
 
     response = await start_session(api, token)
 
-    assert response.status_code == 201, response.text
-    [message] = response.json()["messages"]
+    [message] = session_of(response)["messages"]
     assert (message["turn"]["savedNotes"], message["turn"]["trials"]) == ([], [])
     assert json.loads(str(model.calls[1][-1].content)) == {"error": error}
     notes = await db_connection.scalars(select(Note.source))
@@ -503,14 +1001,21 @@ async def test_a_refused_tool_call_writes_nothing_and_tells_the_model_why(
 
 
 async def test_a_full_list_of_notes_refuses_the_note(
-    api: httpx.AsyncClient, use_model: Callable[[BaseChatModel], None]
+    api: httpx.AsyncClient,
+    outbound: respx.MockRouter,
+    use_model: Callable[[BaseChatModel], None],
 ) -> None:
     token = await create_account(api)
     duffel, _backpack, _suitcase = await fill_catalog(api, token)
     notes = [note(f"Note {number}") for number in range(MAX_NOTES_PER_ITEM)]
-    item = {**ITEM, "name": NAMES[0], "notes": notes}
+    item = {
+        **ITEM,
+        "name": NAMES[0],
+        "notes": notes,
+        "functions": [function(FUNCTIONS[NAMES[0]])],
+    }
     assert (await put_item(api, token, duffel, item)).status_code == 200
-    await analyze(api, token, group(1, 2))
+    answer_with(outbound, assessed(DUFFEL))
     model = scripted(
         tool_calls(("save_note", {"text": "One more.", "item_id": DUFFEL})),
         turn("The item has no room for a note."),
@@ -519,7 +1024,7 @@ async def test_a_full_list_of_notes_refuses_the_note(
 
     response = await start_session(api, token)
 
-    assert response.status_code == 201, response.text
+    session_of(response)
     assert json.loads(str(model.calls[1][-1].content)) == {
         "error": "The item has 30 notes already, the most it can have."
     }
@@ -529,33 +1034,32 @@ async def test_a_full_list_of_notes_refuses_the_note(
 async def test_a_later_turn_replays_the_last_turns_and_reads_the_catalog_again(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
+    outbound: respx.MockRouter,
     use_model: Callable[[BaseChatModel], None],
 ) -> None:
     token = await create_account(api)
-    duffel, backpack, suitcase = await fill_catalog(api, token)
+    duffel, _backpack, suitcase = await fill_catalog(api, token)
     account_id = await account_id_of(db_connection, token)
-    await analyze(api, token, group(1, 2))
-    use_model(scripted(turn(candidates=[candidate(DUFFEL, BACKPACK)], question="Two bags?")))
-    response = await start_session(api, token)
-    assert response.status_code == 201, response.text
-    session_id = response.json()["id"]
+    session_id = await open_session(api, token, outbound, use_model, "Two bags?")
     # Between the turns: a note on the duffel, and a trial of the suitcase
-    item = {**ITEM, "name": NAMES[0], "notes": [note("Lives in the hall.", "user")]}
+    item = {
+        **ITEM,
+        "name": NAMES[0],
+        "notes": [note("Lives in the hall.", "user")],
+        "functions": [function(FUNCTIONS[NAMES[0]])],
+    }
     assert (await put_item(api, token, duffel, item)).status_code == 200
-    await start(db_connection, account_id, suitcase, days=5, substitutes="the duffel")
-    model = scripted(turn("Then the backpack.", [candidate(BACKPACK, DUFFEL, SUITCASE)]))
+    await start_a_trial(db_connection, account_id, suitcase, days=5, substitutes="the duffel")
+    model = scripted(turn("Then the backpack."))
     use_model(model)
 
     response = await send(api, token, session_id, "I take one bag.")
 
     assert response.status_code == 200, response.text
-    # The suitcase is in a trial, so it is no substitute
-    assert response.json()["candidates"] == [
-        returned(candidate(BACKPACK, DUFFEL), [duffel, backpack, suitcase])
-    ]
+    assert response.json()["reply"] == "Then the backpack."
     [messages] = model.calls
     prompt = messages[0].text
-    assert f"- ID {DUFFEL}: Gray weekender duffel (" in prompt
+    assert f"# The target\n\n- ID {DUFFEL}: Gray weekender duffel (" in prompt
     assert "\n  - Lives in the hall.\n" in prompt
     assert (
         f"# Active trials\n\n- ID {SUITCASE}, Navy hard-shell suitcase, until "
@@ -563,10 +1067,8 @@ async def test_a_later_turn_replays_the_last_turns_and_reads_the_catalog_again(
     )
     assert [type(message) for message in messages[1:]] == [HumanMessage, AIMessage, HumanMessage]
     assert messages[1].text == OPENING
-    replayed = json.loads(messages[2].text)
-    assert replayed == {
-        "reply": "The duffel is the first candidate.",
-        "candidates": [candidate(DUFFEL, BACKPACK)],
+    assert json.loads(messages[2].text) == {
+        "reply": "The backpack covers the duffel's weekends.",
         "question": "Two bags?",
         "saved_notes": [],
         "trials": [],
@@ -578,22 +1080,22 @@ async def test_a_later_turn_replays_the_last_turns_and_reads_the_catalog_again(
         "I take one bag.",
     ]
     # Each exchange keeps what its turn billed.
-    assert [message["usage"] for message in response.json()["messages"]] == [BILLED, BILLED]
+    assert [message["usage"] for message in response.json()["messages"]] == [
+        TURN_BILLED,
+        TURN_BILLED,
+    ]
     assert response.json()["updatedAt"] >= response.json()["createdAt"]
 
 
 async def test_an_exchange_stored_without_its_usage_reads_with_none(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
+    outbound: respx.MockRouter,
     use_model: Callable[[BaseChatModel], None],
 ) -> None:
     token = await create_account(api)
     await fill_catalog(api, token)
-    await analyze(api, token, group(1, 2))
-    use_model(scripted(turn()))
-    response = await start_session(api, token)
-    assert response.status_code == 201, response.text
-    session_id = response.json()["id"]
+    session_id = await open_session(api, token, outbound, use_model)
     [message] = (await db_connection.execute(select(DeclutteringSession.messages))).scalar_one()
     del message["usage"]
     await db_connection.execute(update(DeclutteringSession).values(messages=[message]))
@@ -607,15 +1109,12 @@ async def test_an_exchange_stored_without_its_usage_reads_with_none(
 async def test_the_history_holds_the_last_ten_turns(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
+    outbound: respx.MockRouter,
     use_model: Callable[[BaseChatModel], None],
 ) -> None:
     token = await create_account(api)
     await fill_catalog(api, token)
-    await analyze(api, token, group(1, 2))
-    use_model(scripted(turn("Turn 0")))
-    response = await start_session(api, token)
-    assert response.status_code == 201, response.text
-    session_id = response.json()["id"]
+    session_id = await open_session(api, token, outbound, use_model)
     for number in range(1, MAX_REPLAYED_TURNS + 1):
         use_model(scripted(turn(f"Turn {number}")))
         response = await send(api, token, session_id, f"Message {number}")
@@ -649,17 +1148,14 @@ async def test_the_history_holds_the_last_ten_turns(
 )
 async def test_a_bad_message_is_rejected_before_any_model_call(
     api: httpx.AsyncClient,
+    outbound: respx.MockRouter,
     use_model: Callable[[BaseChatModel], None],
     body: dict[str, Any],
     code: str,
 ) -> None:
     token = await create_account(api)
     await fill_catalog(api, token)
-    await analyze(api, token, group(1, 2))
-    use_model(scripted(turn()))
-    response = await start_session(api, token)
-    assert response.status_code == 201, response.text
-    session_id = response.json()["id"]
+    session_id = await open_session(api, token, outbound, use_model)
     model = scripted(turn("Never reached."))
     use_model(model)
 
@@ -669,22 +1165,18 @@ async def test_a_bad_message_is_rejected_before_any_model_call(
     assert model.calls == []
 
 
-async def test_a_closed_session_takes_no_message_and_stays_readable(
+async def test_a_closed_session_keeps_its_outcome_takes_no_message_and_stays_readable(
     api: httpx.AsyncClient,
-    db_connection: AsyncConnection,
+    outbound: respx.MockRouter,
     use_model: Callable[[BaseChatModel], None],
 ) -> None:
     token = await create_account(api)
     await fill_catalog(api, token)
-    await analyze(api, token, group(1, 2))
-    use_model(scripted(turn()))
-    response = await start_session(api, token)
-    assert response.status_code == 201, response.text
-    session_id = response.json()["id"]
+    session_id = await open_session(api, token, outbound, use_model)
     model = scripted(turn("Never reached."))
     use_model(model)
 
-    response = await api.post(f"{PATH}/{session_id}/close", headers=bearer(token))
+    response = await close(api, token, session_id, "keep")
 
     assert response.status_code == 204
     assert response.content == b""
@@ -693,46 +1185,73 @@ async def test_a_closed_session_takes_no_message_and_stays_readable(
     assert model.calls == []
     response = await api.get(f"{PATH}/{session_id}", headers=bearer(token))
     assert response.status_code == 200
-    assert (response.json()["status"], len(response.json()["messages"])) == ("closed", 1)
-    closed_at = response.json()["updatedAt"]
-    # Closing it again changes nothing
-    assert (await api.post(f"{PATH}/{session_id}/close", headers=bearer(token))).status_code == 204
+    body = response.json()
+    assert (body["status"], body["outcome"], len(body["messages"])) == ("closed", "keep", 1)
+    closed_at = body["updatedAt"]
+    # Closing it again changes nothing, with another decision or none
+    assert (await close(api, token, session_id, "skip")).status_code == 204
+    assert (await close(api, token, session_id, None)).status_code == 204
     response = await api.get(f"{PATH}/{session_id}", headers=bearer(token))
-    assert response.json()["updatedAt"] == closed_at
+    assert (response.json()["outcome"], response.json()["updatedAt"]) == ("keep", closed_at)
+
+
+@pytest.mark.parametrize(
+    ("body", "code"),
+    [
+        ({"outcome": "part"}, "literal_error"),
+        ({"outcome": "keep", "why": "Mine."}, "extra_forbidden"),
+    ],
+    ids=["unknown-outcome", "unknown-field"],
+)
+async def test_a_bad_close_is_rejected(
+    api: httpx.AsyncClient,
+    outbound: respx.MockRouter,
+    use_model: Callable[[BaseChatModel], None],
+    body: dict[str, Any],
+    code: str,
+) -> None:
+    token = await create_account(api)
+    await fill_catalog(api, token)
+    session_id = await open_session(api, token, outbound, use_model)
+
+    response = await api.post(f"{PATH}/{session_id}/close", json=body, headers=bearer(token))
+
+    assert [problem_code for _, problem_code in problems(response)] == [code]
+    response = await api.get(f"{PATH}/{session_id}", headers=bearer(token))
+    assert response.json()["status"] == "open"
 
 
 async def test_the_list_holds_the_account_s_sessions_the_open_ones_first(
     api: httpx.AsyncClient,
-    db_connection: AsyncConnection,
+    outbound: respx.MockRouter,
     use_model: Callable[[BaseChatModel], None],
 ) -> None:
     token, other_token = await create_account(api), await create_account(api)
-    await fill_catalog(api, token)
-    await analyze(api, token, group(1, 2), group(2, 3, title="Luggage"))
-    ids = []
-    for index in (0, 1, 0):
-        use_model(scripted(turn()))
-        response = await start_session(api, token, index)
-        assert response.status_code == 201, response.text
-        ids.append(response.json()["id"])
-    first, second, third = ids
-    assert (await api.post(f"{PATH}/{second}/close", headers=bearer(token))).status_code == 204
-    use_model(scripted(turn("Again.")))
+    duffel, backpack, suitcase = await fill_catalog(api, token)
+    answer_with(
+        outbound,
+        assessed(DUFFEL),
+        assessed(BACKPACK),
+        assessed(SUITCASE, verdict="none", why="Nothing else rolls."),
+    )
+    use_model(scripted(*(turn() for _ in range(4))))
+    first = session_of(await start_session(api, token))["id"]
+    second = session_of(await start_session(api, token, {"itemIds": [backpack]}))["id"]
+    third = session_of(await start_session(api, token, {"itemIds": [suitcase]}))["id"]
+    assert (await close(api, token, second, "skip")).status_code == 204
     assert (await send(api, token, first, "Again")).status_code == 200
 
     response = await api.get(PATH, headers=bearer(token))
 
     assert response.status_code == 200
     sessions = response.json()["sessions"]
-    assert [(session["id"], session["status"]) for session in sessions] == [
-        (first, "open"),
-        (third, "open"),
-        (second, "closed"),
-    ]
-    assert [session["group"]["title"] for session in sessions] == [
-        "Two bags for the same trips",
-        "Two bags for the same trips",
-        "Luggage",
+    assert [
+        (session["id"], session["status"], session["target"]["itemId"], session["outcome"])
+        for session in sessions
+    ] == [
+        (first, "open", duffel, None),
+        (third, "open", suitcase, None),
+        (second, "closed", backpack, "skip"),
     ]
     # Another account sees none of them
     response = await api.get(PATH, headers=bearer(other_token))
@@ -753,6 +1272,9 @@ async def test_the_list_holds_the_account_s_sessions_the_open_ones_first(
     assert (await api.get(f"{PATH}/{uuid.uuid4()}", headers=bearer(token))).status_code == 404
 
 
+# The failed turns
+
+
 def endless_tool_calls() -> ScriptedChatModel:
     # A new message each time: the agent runs a tool call with a given ID only once.
     return ScriptedChatModel(
@@ -763,23 +1285,13 @@ def endless_tool_calls() -> ScriptedChatModel:
     )
 
 
-# A model that fails the turn, with the status and code of the failure, and how many model
-# calls the turn billed before it
-FAILED_TURNS: dict[str, tuple[Callable[[], BaseChatModel], int, str, int]] = {
-    "model-limit": (endless_tool_calls, 502, "call_limit_exceeded", MODEL_CALL_LIMIT),
-    "free-text": (
-        lambda: scripted(AIMessage(content="Just text.")),
-        502,
-        "invalid_model_output",
-        0,
-    ),
-    "connection": (
-        lambda: scripted(httpx.ConnectError("refused")),
-        502,
-        "provider_error",
-        0,
-    ),
-    "timeout": (lambda: scripted(httpx.ReadTimeout("slow")), 504, "provider_timeout", 0),
+# A model that fails the turn, with the code of the failure and how many model calls the turn
+# billed before it
+FAILED_TURNS: dict[str, tuple[Callable[[], BaseChatModel], str, int]] = {
+    "model-limit": (endless_tool_calls, "call_limit_exceeded", MODEL_CALL_LIMIT),
+    "free-text": (lambda: scripted(AIMessage(content="Just text.")), "invalid_model_output", 0),
+    "connection": (lambda: scripted(httpx.ConnectError("refused")), "provider_error", 0),
+    "timeout": (lambda: scripted(httpx.ReadTimeout("slow")), "provider_timeout", 0),
 }
 
 
@@ -787,34 +1299,32 @@ FAILED_TURNS: dict[str, tuple[Callable[[], BaseChatModel], int, str, int]] = {
 async def test_a_failed_opening_turn_leaves_no_session_and_records_what_it_billed(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
+    outbound: respx.MockRouter,
     use_model: Callable[[BaseChatModel], None],
     case: str,
 ) -> None:
-    build_model, status, code, billed_count = FAILED_TURNS[case]
+    build_model, code, billed_count = FAILED_TURNS[case]
     token = await create_account(api)
     await fill_catalog(api, token)
-    await analyze(api, token, group(1, 2))
+    answer_with(outbound, assessed(DUFFEL))
     use_model(build_model())
 
     response = await start_session(api, token)
 
-    assert response.status_code == status
-    body = response.json()
-    assert body["error"]["code"] == code
-    if billed_count:
-        assert body["usage"] == {
-            "model": CHAT_MODEL,
-            "promptTokens": 100 * billed_count,
-            "completionTokens": 20 * billed_count,
-            "totalTokens": 120 * billed_count,
-            "costCents": round(0.01 * billed_count, 6),
-        }
-    else:
-        assert body["usage"] is None
-    assert (
-        await billed_calls(db_connection)
-        == [("decluttering", CHAT_MODEL, 120, code)] * billed_count
-    )
+    events = events_of(response)
+    assert [event["type"] for event in events] == ["step", "step", "step", "error"]
+    assert events[3]["error"]["code"] == code
+    assert events[3]["usage"] == {
+        "model": CHAT_MODEL,
+        "promptTokens": 1850 + 100 * billed_count,
+        "completionTokens": 420 + 20 * billed_count,
+        "totalTokens": 2270 + 120 * billed_count,
+        "costCents": round(0.0321 + 0.01 * billed_count, 6),
+    }
+    assert await billed_calls(db_connection) == [
+        ("decluttering", CHAT_MODEL, 2270, code),
+        *[("decluttering", CHAT_MODEL, 120, code)] * billed_count,
+    ]
     assert await session_rows(db_connection) == []
     assert (await api.get(PATH, headers=bearer(token))).json() == {"sessions": []}
 
@@ -822,15 +1332,12 @@ async def test_a_failed_opening_turn_leaves_no_session_and_records_what_it_bille
 async def test_a_failed_later_turn_leaves_the_session_as_it_was_and_the_notes_it_saved(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
+    outbound: respx.MockRouter,
     use_model: Callable[[BaseChatModel], None],
 ) -> None:
     token = await create_account(api)
     await fill_catalog(api, token)
-    await analyze(api, token, group(1, 2))
-    use_model(scripted(turn()))
-    response = await start_session(api, token)
-    assert response.status_code == 201, response.text
-    session_id = response.json()["id"]
+    session_id = await open_session(api, token, outbound, use_model)
     use_model(
         scripted(
             tool_calls(("save_note", {"text": "I never take two bags.", "item_id": None})),
@@ -847,6 +1354,7 @@ async def test_a_failed_later_turn_leaves_the_session_as_it_was_and_the_notes_it
         note("I never take two bags.", "decluttering")
     ]
     assert await billed_calls(db_connection) == [
+        ("decluttering", CHAT_MODEL, 2270, None),
         ("decluttering", CHAT_MODEL, 120, None),
         ("decluttering", CHAT_MODEL, 120, "provider_timeout"),
     ]
@@ -859,32 +1367,61 @@ def test_without_a_key_the_sessions_are_not_configured_and_call_nobody(
     app = without_accounts(create_app(make_settings(openrouter_api_key=None)))
 
     with TestClient(app) as client, respx.mock:
-        response = client.post(PATH, json={"groupIndex": 0}, headers=CLIENT_HEADERS)
+        response = client.post(PATH, headers=CLIENT_HEADERS)
 
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "not_configured"
 
 
-async def test_the_log_line_has_counts_but_no_text(
+async def test_a_client_that_leaves_during_the_opening_turn_leaves_no_session(
+    app: FastAPI,
     api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    outbound: respx.MockRouter,
     use_model: Callable[[BaseChatModel], None],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     token = await create_account(api)
     await fill_catalog(api, token)
-    await analyze(api, token, group(1, 2))
-    use_model(scripted(turn()))
-    response = await start_session(api, token)
-    assert response.status_code == 201, response.text
-    session_id = response.json()["id"]
+    answer_with(outbound, assessed(DUFFEL))
+    leave = anyio.Event()
+
+    def ready(messages: list[BaseMessage]) -> bool:
+        # The opening turn's call waits until the run is cancelled, and the client leaves meanwhile.
+        leave.set()
+        return False
+
+    model = PacedChatModel(messages=iter([turn()]), ready=ready)
+    use_model(model)
+    events: list[dict[str, Any]] = []
+
+    with caplog.at_level(logging.INFO):
+        await stream_over_asgi(app, PATH, {}, {**CLIENT_HEADERS, **bearer(token)}, events, leave)
+
+    assert model.cancelled_calls == 1
+    assert [event["type"] for event in events] == ["step", "step", "step"]
+    assert await session_rows(db_connection) == []
+    assert await billed_calls(db_connection) == [("decluttering", CHAT_MODEL, 2270, None)]
+    fields = log_fields(caplog, PATH)
+    assert (fields["status"], fields["cancelled"], fields["verdict"]) == (200, True, "tentative")
+
+
+# The log line and the trace
+
+
+async def test_the_log_line_of_a_turn_has_counts_but_no_text(
+    api: httpx.AsyncClient,
+    outbound: respx.MockRouter,
+    use_model: Callable[[BaseChatModel], None],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = await create_account(api)
+    await fill_catalog(api, token)
+    session_id = await open_session(api, token, outbound, use_model)
     use_model(
         scripted(
             tool_calls(("save_note", {"text": "I never take two bags.", "item_id": None})),
-            turn(
-                "Saved.",
-                [candidate(DUFFEL, BACKPACK, "not-an-id")],
-                question="Which trips?",
-            ),
+            turn("Saved.", question="Which trips?"),
         )
     )
 
@@ -905,8 +1442,6 @@ async def test_the_log_line_has_counts_but_no_text(
         "tool_call_count": 1,
         "reply_length": len("Saved."),
         "asked_question": True,
-        "candidate_count": 1,
-        "dropped_ids": ["not-an-id"],
         "saved_note_count": 1,
         "started_trial_count": 0,
     }
@@ -914,24 +1449,46 @@ async def test_the_log_line_has_counts_but_no_text(
         assert text not in caplog.text
 
 
-async def test_the_turn_is_traced_under_the_request_id(
-    app: FastAPI, api: httpx.AsyncClient, use_model: Callable[[BaseChatModel], None]
+async def test_the_opening_turn_is_traced_under_the_request_id(
+    app: FastAPI,
+    api: httpx.AsyncClient,
+    outbound: respx.MockRouter,
+    use_model: Callable[[BaseChatModel], None],
 ) -> None:
     token = await create_account(api)
     await fill_catalog(api, token)
-    await analyze(api, token, group(1, 2))
     client = RecordingClient()
     assert app.state.tracing is None
     app.state.tracing = Tracing(client, "loot-explorer")
+    answer_with(outbound, assessed(DUFFEL))
     use_model(scripted(turn()))
 
     response = await start_session(api, token)
 
-    assert response.status_code == 201, response.text
+    session_of(response)
     (root,) = client.roots()
     assert root["id"] == uuid.UUID(response.headers["X-Request-ID"])
     assert (root["name"], root["session_name"]) == ("decluttering", "loot-explorer")
     assert root["inputs"]["messages"][0].content == OPENING
+
+
+# The rows
+
+
+async def test_deleting_the_item_takes_its_sessions(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    outbound: respx.MockRouter,
+    use_model: Callable[[BaseChatModel], None],
+) -> None:
+    token = await create_account(api)
+    duffel, _backpack, _suitcase = await fill_catalog(api, token)
+    await open_session(api, token, outbound, use_model)
+
+    assert (await api.delete(f"/api/items/{duffel}", headers=bearer(token))).status_code == 204
+
+    assert await session_rows(db_connection) == []
+    assert (await api.get(PATH, headers=bearer(token))).json() == {"sessions": []}
 
 
 async def test_a_deleted_session_leaves_its_trial_without_a_session(
@@ -940,12 +1497,9 @@ async def test_a_deleted_session_leaves_its_trial_without_a_session(
     token = await create_account(api)
     duffel, _backpack, _suitcase = await fill_catalog(api, token)
     account_id = await account_id_of(db_connection, token)
-    stored_group = DeclutteringGroup(
-        title="Bags", purposes=[Purpose(text="trips", inferred=False)], why="Why.", item_ids=[]
-    )
     now = datetime.now(UTC)
     async with joined_session(db_connection) as session:
-        stored = await create_session(session, account_id, stored_group, now)
+        stored = await create_session(session, account_id, target(uuid.UUID(duffel)), now)
         trial = await start_trial(session, account_id, uuid.UUID(duffel), 7, "", now, stored.id)
         await session.commit()
         session_id, trial_id = stored.id, trial.id
@@ -961,43 +1515,3 @@ async def test_a_deleted_session_leaves_its_trial_without_a_session(
     assert await db_connection.scalar(select(Trial.session_id).where(Trial.id == trial_id)) is None
     response = await api.get("/api/decluttering/trials", headers=bearer(token))
     assert [listed["id"] for listed in response.json()["trials"]] == [str(trial_id)]
-
-
-def test_grounding_keeps_the_group_and_the_catalog_only() -> None:
-    suitcase, duffel, backpack, parka = (uuid.uuid4() for _ in range(4))
-    numbers = {1: suitcase, 2: duffel, 3: backpack, 4: parka}
-    # The duffel's digits with the backpack's letter
-    miscopied = handle(2)[:-1] + handle(3)[-1]
-    model_turn = Turn(
-        reply="Ranked.",
-        candidates=[
-            Candidate(
-                item_id=handle(2),
-                why="w",
-                substitute_ids=[handle(2), handle(4), "x" * 40, handle(3), handle(3), miscopied],
-                losses="l",
-                benefit="b",
-            ),
-            Candidate(item_id=handle(4), why="w", losses="l", benefit="b"),
-            Candidate(item_id="bogus", why="w", losses="l", benefit="b"),
-            Candidate(item_id=str(duffel), why="w", losses="l", benefit="b"),
-        ],
-        question="Q?",
-    )
-
-    grounded = ground(model_turn, [suitcase, duffel], numbers, [backpack])
-
-    assert (grounded.reply, grounded.question) == ("Ranked.", "Q?")
-    [candidate] = grounded.candidates
-    assert (candidate.item_id, candidate.substitute_ids) == (duffel, [parka])
-    # The duplicate is dropped twice, as the model gave it, and a UUID is no handle
-    assert grounded.dropped_ids == [
-        handle(2),
-        "x" * 36,
-        handle(3),
-        handle(3),
-        miscopied,
-        handle(4),
-        "bogus",
-        str(duffel),
-    ]

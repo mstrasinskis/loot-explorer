@@ -1,5 +1,6 @@
-"""The API models of decluttering: what the discovery proposes, the analysis that holds it, the
-sessions with their turns, and the trials with their actions."""
+"""The API models of decluttering: the target of a session, an item that other items could
+replace, with the replacements the search found and the assessment, the sessions with their
+turns and the events of a start, and the trials with their actions."""
 
 import uuid
 from datetime import date
@@ -10,10 +11,9 @@ from pydantic_core import PydanticCustomError
 
 from app.assistant.schemas import MAX_MESSAGE_LENGTH
 from app.catalog.fields import MAX_NOTE_LENGTH, NotBlank, Storable
+from app.errors import ErrorDetail
 from app.schemas import ApiModel, IsoDate, StrictApiModel, Usage
 
-# A discovery needs at least this many items: a group has two.
-MIN_ITEMS = 2
 # The note that "needed" writes on the item, which the person's words complete
 NEED_NOTE_PREFIX = "Needed during the trial on {date}: "
 MAX_NEED_LENGTH = MAX_NOTE_LENGTH - len(NEED_NOTE_PREFIX.format(date=date(2026, 1, 1).isoformat()))
@@ -35,84 +35,70 @@ MessageText = Annotated[
 ]
 
 
-class Purpose(ApiModel):
-    """One purpose that the items of a group share."""
+class MatchedFunction(ApiModel):
+    """A function of the target and a function of a replacement that lies near it, by their
+    vectors (docs/adr/0022-item-functions.md)."""
 
-    text: str
-    inferred: bool = Field(
-        description="True when no note states the purpose and the model inferred it"
-    )
-
-
-class DeclutteringGroup(ApiModel):
-    """A hypothesis of the discovery: items that serve the same purpose, so that one of them may
-    be excess. The session on the group decides that with the person."""
-
-    title: str = Field(description="A few words")
-    purposes: list[Purpose]
-    why: str = Field(
-        description="What the items share and why the group may hold excess, for the person"
-    )
-    item_ids: list[uuid.UUID] = Field(
-        description="The group's items, at least two, in the model's order"
-    )
+    function: str = Field(description="A function of the target")
+    replacement_function: str = Field(description="The replacement's function that lies near it")
+    similarity: float = Field(description="Their cosine similarity, 0 to 1")
 
 
-def _check_unique_item_ids(value: list[uuid.UUID]) -> list[uuid.UUID]:
-    if len(set(value)) < len(value):
-        raise PydanticCustomError("repeated_item", "An item is listed twice")
-    return value
-
-
-# An item's ID as a request writes it, a string, which strict mode would otherwise refuse
-ItemId = Annotated[uuid.UUID, Strict(False)]
-
-
-class DeclutteringAnalysisInput(StrictApiModel):
-    """The items to look at, when the run is not over the whole catalog."""
-
-    item_ids: Annotated[list[ItemId], AfterValidator(_check_unique_item_ids)] = Field(
-        min_length=MIN_ITEMS,
-        description="The items to look at, at least two of the account's, each once, such as the "
-        "ones the assistant named. Without a body, the run reads the whole catalog.",
-    )
-
-
-class DeclutteringAnalysis(ApiModel):
-    """The account's latest analysis: when the discovery ran, on which model, what it looked at,
-    its groups, and what the run billed."""
-
-    created_at: int = Field(description="Unix milliseconds")
-    model: str = Field(description="The chat model that proposed the groups")
-    item_ids: list[uuid.UUID] | None = Field(
-        description="The items the run looked at, when the request chose them, in its order. "
-        "Null when the run read the whole catalog."
-    )
-    groups: list[DeclutteringGroup] = Field(
-        description="The most likely excess first, at most ten. Empty when the model found none, "
-        "or when the items were fewer than two"
-    )
-    usage: Usage | None = Field(
-        description="What the run billed. Null when the provider reported no usage, or when the "
-        "catalog was too small for a call"
-    )
-
-
-class Candidate(ApiModel):
-    """One item of the group as a candidate for parting, as the agent ranked it."""
+class Replacement(ApiModel):
+    """An item that could replace the target, as the search found it."""
 
     item_id: uuid.UUID
-    why: str = Field(description="Why it may be excess, for the person")
-    substitute_ids: list[uuid.UUID] = Field(
-        description="The items the person owns that cover its role: items of the catalog, none "
-        "in a trial"
+    matches: list[MatchedFunction] = Field(
+        description="The target's functions that one of its own lies near, the nearest first, "
+        "one per function"
     )
-    purchase: str | None = Field(description="What a substitute would need bought, or null")
-    losses: str = Field(description="What living without it would cost the person")
-    benefit: str = Field(description="What parting with it would give: space, money, upkeep")
-    missing_information: str | None = Field(
-        description="What the agent would need to know to be sure, or null"
+
+
+class CoveredFunction(ApiModel):
+    """A function of the target that replacements cover, as the assessment judged."""
+
+    function: str = Field(description="The function, as the target lists it")
+    replacement_ids: list[uuid.UUID] = Field(description="The replacements that cover it")
+
+
+# Whether the target could go: the replacements cover everything that matters, most of it or
+# with one doubt, or a function that matters stays uncovered.
+Verdict = Literal["confident", "tentative", "none"]
+
+
+class Assessment(ApiModel):
+    """The assessment of the target: whether its replacements cover what it does for the
+    person, as the model judged it from the functions and the notes."""
+
+    verdict: Verdict = Field(
+        description="`confident` when the replacements cover everything that matters, "
+        "`tentative` when they cover most of it or a doubt remains, `none` when a function that "
+        "matters stays uncovered"
     )
+    why: str = Field(
+        description="What the replacements cover and what would be lost, for the person"
+    )
+    covered: list[CoveredFunction] = Field(
+        description="The target's functions that the replacements cover, each with those that "
+        "cover it"
+    )
+    uncovered: list[str] = Field(
+        description="The functions that matter to the person and no replacement covers"
+    )
+    doubt: str | None = Field(
+        description="The question to ask the person before being sure, or null"
+    )
+
+
+class Target(ApiModel):
+    """The item a session is on: the replacements that the search found, and the assessment."""
+
+    item_id: uuid.UUID
+    replacements: list[Replacement] = Field(
+        description="The items that could replace it, those that cover the most of its "
+        "functions first"
+    )
+    assessment: Assessment
 
 
 class SavedNote(ApiModel):
@@ -135,16 +121,11 @@ class StartedTrial(ApiModel):
 
 
 class DeclutteringTurn(ApiModel):
-    """One turn of the agent: its reply with the candidates in order, its question, and what its
-    tools wrote."""
+    """One turn of the agent: its reply, its question, and what its tools wrote."""
 
     reply: str = Field(description="The answer, in plain text")
-    candidates: list[Candidate] = Field(
-        description="The group's items as candidates, the least meaningful loss first. Only "
-        "items of the group, which the catalog still holds."
-    )
     question: str | None = Field(
-        description="One question, when its answer can change the order. Null otherwise."
+        description="One question, when its answer can change the decision. Null otherwise."
     )
     saved_notes: list[SavedNote] = Field(description="The notes the agent saved, in call order")
     trials: list[StartedTrial] = Field(description="The trials the agent started, in call order")
@@ -175,6 +156,11 @@ class DeclutteringMessage(ApiModel):
     )
 
 
+# What the person decided when closing a session: to keep the item, which no run targets again
+# until the item is edited, or to skip it, which no run targets again for a while.
+SessionOutcome = Literal["keep", "skip"]
+
+
 class DeclutteringSessionSummary(ApiModel):
     """A session as the list shows it."""
 
@@ -182,8 +168,13 @@ class DeclutteringSessionSummary(ApiModel):
     status: Literal["open", "closed"]
     created_at: int = Field(description="Unix milliseconds")
     updated_at: int = Field(description="Unix milliseconds, of the last turn or the close")
-    group: DeclutteringGroup = Field(
-        description="The session's group, as the analysis proposed it when the session started"
+    target: Target = Field(
+        description="The item the session is on, with the replacements and the assessment as "
+        "they were when the session started"
+    )
+    outcome: SessionOutcome | None = Field(
+        description="What the person decided when closing the session: `keep` or `skip`. Null "
+        "for a session closed without a decision, or still open."
     )
 
 
@@ -194,11 +185,12 @@ class DeclutteringSession(DeclutteringSessionSummary):
 
 
 class DeclutteringSessionResult(DeclutteringSession):
-    """The session that a start returns, with what the opening turn billed."""
+    """The session that a start returns, with what the start billed."""
 
     usage: Usage | None = Field(
-        description="The sum over the opening turn's model calls, under the chat model's name. "
-        "Null when the provider billed nothing."
+        description="The sum over the start's model calls, the assessment's and the opening "
+        "turn's, under the chat model's name. Null when the provider billed nothing, or the "
+        "start found an open session on the item."
     )
 
 
@@ -208,9 +200,33 @@ class DeclutteringSessionList(ApiModel):
     )
 
 
+def _check_unique_item_ids(value: list[uuid.UUID]) -> list[uuid.UUID]:
+    if len(set(value)) < len(value):
+        raise PydanticCustomError("repeated_item", "An item is listed twice")
+    return value
+
+
+# An item's ID as a request writes it, a string, which strict mode would otherwise refuse
+ItemId = Annotated[uuid.UUID, Strict(False)]
+
+
 class DeclutteringSessionStart(StrictApiModel):
-    group_index: int = Field(
-        ge=0, description="The index of the group in the latest analysis's `groups`, from 0"
+    """The items a session may be on, when the run is not over the whole catalog."""
+
+    item_ids: Annotated[list[ItemId], AfterValidator(_check_unique_item_ids)] | None = Field(
+        default=None,
+        min_length=1,
+        description="The items to look at, the account's own, each once. One item is the "
+        "session's target, whatever the assessment says of it; among several, as among the "
+        "whole catalog without a body, the run picks the target. Null for the whole catalog.",
+    )
+
+
+class DeclutteringSessionClose(StrictApiModel):
+    outcome: SessionOutcome | None = Field(
+        default=None,
+        description="What the person decided: `keep` the item, or `skip` it for now. Null, or "
+        "no body, closes the session without a decision.",
     )
 
 
@@ -218,6 +234,52 @@ class DeclutteringMessageInput(StrictApiModel):
     text: MessageText = Field(
         description=f"What the person says, at most {MAX_MESSAGE_LENGTH} characters"
     )
+
+
+class DeclutteringStepEvent(ApiModel):
+    """A step of a start that has begun, sent while the run goes on."""
+
+    type: Literal["step"]
+    step: Literal["replacements", "assessment", "opening"] = Field(
+        description="`replacements`, the search for the items that other items could replace, "
+        "`assessment`, the model call that judges them, and `opening`, the session's first turn"
+    )
+
+
+class DeclutteringSessionEvent(ApiModel):
+    """The last event of a start that opened a session, or found one open on the item."""
+
+    type: Literal["session"]
+    session: DeclutteringSessionResult
+
+
+class DeclutteringNothingEvent(ApiModel):
+    """The last event of a start that opened no session: nothing stands out."""
+
+    type: Literal["nothing"]
+    reason: Literal["no_replacements", "no_recommendation"] = Field(
+        description="`no_replacements` when no item that a session could be on has a "
+        "replacement among the others, so the model was not called; `no_recommendation` when "
+        "the assessment found no item whose replacements cover it"
+    )
+    usage: Usage | None = Field(description="What the assessment billed, or null")
+
+
+class DeclutteringErrorEvent(ApiModel):
+    """The last event of a start that failed, with the API's error body."""
+
+    type: Literal["error"]
+    error: ErrorDetail
+    usage: Usage | None = Field(description="Null unless the provider billed the start")
+
+
+DeclutteringStartEvent = Annotated[
+    DeclutteringStepEvent
+    | DeclutteringSessionEvent
+    | DeclutteringNothingEvent
+    | DeclutteringErrorEvent,
+    Field(discriminator="type"),
+]
 
 
 class Trial(ApiModel):

@@ -2,34 +2,63 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import Composer from '../../components/app/Composer';
 import LoadError from '../../components/app/LoadError';
+import { SegmentedControl } from '../../components/fields/SegmentedControl';
 import { Button } from '../../components/ui/button';
-import DeclutteringGroupDetail from './DeclutteringGroupDetail';
+import { useCatalog } from './catalog';
+import { formatDay } from './dates';
+import DeclutteringTarget from './DeclutteringTarget';
 import DeclutteringTurnCard from './DeclutteringTurnCard';
-import { useCatalog } from './groups';
-import { MAX_MESSAGE_LENGTH, useCloseSession, useSendMessage, useSession } from './sessionsApi';
+import {
+  MAX_MESSAGE_LENGTH,
+  type SessionOutcome,
+  useCloseSession,
+  useSendMessage,
+  useSession,
+} from './sessionsApi';
+import { useTrials } from './trialsApi';
+
+/** The trials the session offers, in days. */
+const TRIAL_DAYS = [
+  { value: '14', label: '14 d' },
+  { value: '30', label: '30 d' },
+  { value: '90', label: '90 d' },
+] as const;
+
+type TrialDays = (typeof TRIAL_DAYS)[number]['value'];
+
+// The line that acknowledges the person's decision.
+const OUTCOME_LINES: Record<SessionOutcome, string> = {
+  keep: 'You keep it. Decluttering leaves it alone until you edit it.',
+  skip: 'Skipped for now. Decluttering leaves it alone for thirty days.',
+};
 
 type DeclutteringSessionProps = {
   sessionId: string;
 };
 
 /**
- * A decluttering session beside its group: the thread of the person's messages and the agent's
- * turns, and the composer, until the session is closed. The opening message is the app's, so the
- * thread starts with the agent's first turn.
+ * A decluttering session beside its item: the thread of the person's messages and the agent's
+ * turns, and until the session is closed, the trial's length with *Live without it*, which asks
+ * the agent for the trial as the person's message, the two decisions, and the composer. Once the
+ * item is in a trial, the trial's line stands in for them, with *Close session*. The opening
+ * message is the app's, so the thread starts with the agent's first turn.
  */
 const DeclutteringSession: React.FC<DeclutteringSessionProps> = ({ sessionId }) => {
   const session = useSession(sessionId);
   const send = useSendMessage(sessionId);
-  const close = useCloseSession();
+  const close = useCloseSession(sessionId);
+  const trials = useTrials();
   const [draft, setDraft] = useState('');
+  const [days, setDays] = useState<TrialDays>('14');
   const endRef = useRef<HTMLDivElement>(null);
   const { itemsById, loaded } = useCatalog();
   const messageCount = session.data?.messages.length ?? 0;
+  const status = session.data?.status;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn arrives, a request starts, or the catalog fills in the candidates' cards
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn arrives, a request starts, the catalog fills in the names, or the session closes
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
-  }, [messageCount, send.isPending, loaded]);
+  }, [messageCount, send.isPending, loaded, status]);
 
   if (session.isPending) {
     return (
@@ -56,10 +85,12 @@ const DeclutteringSession: React.FC<DeclutteringSessionProps> = ({ sessionId }) 
       </div>
     );
   }
-  const { group, status, messages } = session.data;
+  const { target, messages, outcome } = session.data;
   const open = status === 'open';
-  // The candidate cards of the latest turn hold the heather action, Live without it.
-  const offersTrial = open && (messages.at(-1)?.turn.candidates.length ?? 0) > 0;
+  const item = itemsById.get(target.itemId);
+  // The trial on the item, once the agent started one
+  const trial = trials.data?.find((candidate) => candidate.itemId === target.itemId);
+  const busy = send.isPending || close.isPending;
 
   const sendText = (text: string) => {
     if (text === '' || send.isPending || !open) return;
@@ -68,7 +99,7 @@ const DeclutteringSession: React.FC<DeclutteringSessionProps> = ({ sessionId }) 
   };
 
   return (
-    <DeclutteringGroupDetail group={group}>
+    <DeclutteringTarget target={target}>
       <div className="flex flex-1 flex-col gap-6 px-6 pt-2 pb-6">
         <ol className="flex flex-col gap-6">
           {messages.map((message, index) => (
@@ -86,8 +117,6 @@ const DeclutteringSession: React.FC<DeclutteringSessionProps> = ({ sessionId }) 
                 turn={message.turn}
                 costCents={message.usage?.costCents ?? null}
                 itemsById={itemsById}
-                onSend={open && index === messages.length - 1 ? sendText : undefined}
-                disabled={send.isPending}
               />
             </li>
           ))}
@@ -119,17 +148,75 @@ const DeclutteringSession: React.FC<DeclutteringSessionProps> = ({ sessionId }) 
           )}
         </ol>
         {open ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={close.isPending || send.isPending}
-              onClick={() => close.mutate(sessionId)}
-              data-test-id="decluttering-session-close"
-            >
-              {close.isPending ? 'Closing…' : 'Close session'}
-            </Button>
+          <div className="flex flex-col gap-4">
+            {trial === undefined ? (
+              <>
+                {item !== undefined && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <SegmentedControl
+                      value={days}
+                      onChange={setDays}
+                      options={TRIAL_DAYS}
+                      testIdPrefix="decluttering-trial-days"
+                    />
+                    <Button
+                      type="button"
+                      variant="heather"
+                      disabled={busy}
+                      onClick={() => sendText(`Try living without ${item.name} for ${days} days.`)}
+                      data-test-id="decluttering-trial-button"
+                      className="flex-1"
+                    >
+                      {/* One text, so the button's gap stays out of it. */}
+                      <span>
+                        Live without it<span className="max-lg:sr-only"> for {days} days</span>
+                      </span>
+                    </Button>
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => close.mutate('keep')}
+                    data-test-id="decluttering-session-keep-button"
+                  >
+                    {close.isPending && close.variables === 'keep' ? 'Closing…' : 'Keep it'}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => close.mutate('skip')}
+                    data-test-id="decluttering-session-skip-button"
+                  >
+                    {close.isPending && close.variables === 'skip' ? 'Closing…' : 'Skip for now'}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <p
+                  data-test-id="decluttering-session-trial-running"
+                  className="text-muted-foreground"
+                >
+                  Living without it until {formatDay(trial.endsOn)}.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => close.mutate(null)}
+                  data-test-id="decluttering-session-close-button"
+                >
+                  {close.isPending ? 'Closing…' : 'Close session'}
+                </Button>
+              </div>
+            )}
             {close.error !== null && (
               <p
                 role="alert"
@@ -142,7 +229,7 @@ const DeclutteringSession: React.FC<DeclutteringSessionProps> = ({ sessionId }) 
           </div>
         ) : (
           <p data-test-id="decluttering-session-closed" className="text-muted-foreground">
-            This session is closed.
+            {outcome === null ? 'This session is closed.' : OUTCOME_LINES[outcome]}
           </p>
         )}
       </div>
@@ -153,16 +240,17 @@ const DeclutteringSession: React.FC<DeclutteringSessionProps> = ({ sessionId }) 
           onSend={() => sendText(draft.trim())}
           disabled={send.isPending}
           label="Your message"
-          placeholder="Answer or ask about these things…"
+          placeholder="Answer or ask about it…"
           maxLength={MAX_MESSAGE_LENGTH}
-          sendVariant={offersTrial ? 'default' : 'heather'}
+          // The trial's button holds the heather action, until the trial runs.
+          sendVariant={trial === undefined && item !== undefined ? 'default' : 'heather'}
           inputTestId="decluttering-session-input"
           sendTestId="decluttering-session-send"
           className="sticky bottom-0 bg-background px-6 pb-4 lg:pb-6"
         />
       )}
       <div ref={endRef} />
-    </DeclutteringGroupDetail>
+    </DeclutteringTarget>
   );
 };
 

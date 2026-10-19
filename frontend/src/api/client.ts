@@ -93,8 +93,11 @@ export const apiRequestBlob = async (
 };
 
 type ApiEventOptions<T extends { type: string }, L extends T['type']> = ApiRequestOptions & {
-  /** The type of the stream's last event, which the request returns. */
-  last: L;
+  /**
+   * The type of the stream's last event, which the request returns, or the types, for a stream
+   * that ends with one of several.
+   */
+  last: L | readonly L[];
   /** Called with each event before the last, as it arrives. */
   onEvent: (event: Exclude<T, { type: L | 'error' }>) => void;
 };
@@ -108,14 +111,16 @@ const eventData = (event: string): string | null => {
 
 /**
  * Send a request to a route that answers with server-sent events, each with JSON data that has
- * its `type`, as the contract in `openapi.json` describes, and return the `last` event. An `error`
- * event, which carries the API's error body, throws `ApiRequestError`, as an error status does,
- * and so does a stream that ends before its last event.
+ * its `type`, as the contract in `openapi.json` describes, and return the `last` event, the first
+ * of the `last` types. An `error` event, which carries the API's error body, throws
+ * `ApiRequestError`, as an error status does, and so does a stream that ends before its last
+ * event.
  */
 export const apiRequestEvents = async <T extends { type: string }, L extends T['type']>(
   path: string,
   { last, onEvent, ...options }: ApiEventOptions<T, L>,
 ): Promise<Extract<T, { type: L }>> => {
+  const lastTypes: readonly string[] = typeof last === 'string' ? [last] : last;
   const response = await send(path, options);
   if (response.body === null) throw logged(new ApiRequestError(path, response, undefined));
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -133,7 +138,7 @@ export const apiRequestEvents = async <T extends { type: string }, L extends T['
         const event = parseJson(data) as T | undefined;
         if (event === undefined) throw logged(new ApiRequestError(path, response, undefined));
         if (event.type === 'error') throw logged(new ApiRequestError(path, response, event));
-        if (event.type === last) return event as Extract<T, { type: L }>;
+        if (lastTypes.includes(event.type)) return event as Extract<T, { type: L }>;
         onEvent(event as Exclude<T, { type: L | 'error' }>);
       }
     }

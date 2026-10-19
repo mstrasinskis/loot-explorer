@@ -1,6 +1,5 @@
 """The trials of decluttering on the test database: the list, the three actions, the rules
-of a trial's start and of its last day, the note that "needed" writes, the account scope, and
-the trial in the discovery's input."""
+of a trial's start and of its last day, the note that "needed" writes, and the account scope."""
 
 import io
 import json
@@ -22,7 +21,6 @@ from app.decluttering.schemas import MAX_NEED_LENGTH
 from app.decluttering.trials import MAX_TRIAL_DAYS, TrialProblem, start_trial
 from app.models import Account, Trial
 from tests.conftest import bearer, create_account, joined_session
-from tests.helpers import OPENROUTER_URL, completion
 from tests.items import ITEM, get_item, new_id, note, put_item
 
 pytestmark = pytest.mark.anyio
@@ -323,26 +321,3 @@ async def test_deleting_the_item_takes_its_trial(
 
     assert await listed_ids(api, token) == []
     assert await trial_rows(db_connection) == []
-
-
-async def test_the_discovery_reads_the_active_trials(
-    api: httpx.AsyncClient, db_connection: AsyncConnection
-) -> None:
-    token = await create_account(api)
-    ids = sorted(new_id() for _ in range(2))
-    for item_id, name in zip(
-        ids, ("Gray weekender duffel", "Olive roll-top backpack"), strict=True
-    ):
-        assert (await put_item(api, token, item_id, {**ITEM, "name": name})).status_code == 201
-    await start(db_connection, await account_id_of(db_connection, token), ids[0], days=21)
-
-    with respx.mock:
-        body = completion({"groups": []})
-        route = respx.post(OPENROUTER_URL).mock(return_value=httpx.Response(200, json=body))
-        response = await api.post("/api/decluttering/analysis", headers=bearer(token))
-
-    assert response.status_code == 200
-    sent = json.loads(route.calls[0].request.content)
-    assert sent["messages"][1]["content"].endswith(
-        f"# In a trial\n\n- item 1, Gray weekender duffel, until {day(21)}; substitutes: the backpack\n"
-    )

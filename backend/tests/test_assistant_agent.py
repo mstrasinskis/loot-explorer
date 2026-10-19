@@ -196,28 +196,25 @@ async def test_invented_and_miscopied_ids_are_dropped(
     assert answer.dropped_chunk_ids == [invented]
 
 
-async def test_an_offer_of_decluttering_needs_two_cited_items(
+async def test_an_offer_of_decluttering_needs_a_cited_item(
     make_settings: Callable[..., Settings], context: ToolContext
 ) -> None:
     question = "Help me declutter my shoes"
     list_footwear = ("list_catalog", {"categories": ["footwear"]})
+    with_none = scripted(
+        tool_calls(list_footwear),
+        reply("No pair.", item_ids=[handle(999)], offers_decluttering=True),
+    )
     with_one = scripted(
         tool_calls(list_footwear),
         reply("One pair.", item_ids=[SHOE_HANDLES[0], handle(999)], offers_decluttering=True),
     )
-    with_two = scripted(
-        tool_calls(list_footwear),
-        reply("Two pairs.", item_ids=SHOE_HANDLES[:2], offers_decluttering=True),
-    )
 
+    none = await ask(with_none, make_settings(), context, question)
     one = await ask(with_one, make_settings(), context, question)
-    two = await ask(with_two, make_settings(), context, question)
 
-    assert (one.offers_decluttering, one.item_ids) == (False, [uuid.UUID(SHOES[0])])
-    assert (two.offers_decluttering, two.item_ids) == (
-        True,
-        [uuid.UUID(item_id) for item_id in SHOES[:2]],
-    )
+    assert (none.offers_decluttering, none.item_ids) == (False, [])
+    assert (one.offers_decluttering, one.item_ids) == (True, [uuid.UUID(SHOES[0])])
 
 
 async def test_the_thing_of_a_purchase_comes_repaired(

@@ -20,6 +20,63 @@
         "title": "AccountResponse",
         "type": "object"
       },
+      "Assessment": {
+        "description": "The assessment of the target: whether its replacements cover what it does for the\nperson, as the model judged it from the functions and the notes.",
+        "properties": {
+          "covered": {
+            "description": "The target's functions that the replacements cover, each with those that cover it",
+            "items": {
+              "$ref": "#/components/schemas/CoveredFunction"
+            },
+            "title": "Covered",
+            "type": "array"
+          },
+          "doubt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The question to ask the person before being sure, or null",
+            "title": "Doubt"
+          },
+          "uncovered": {
+            "description": "The functions that matter to the person and no replacement covers",
+            "items": {
+              "type": "string"
+            },
+            "title": "Uncovered",
+            "type": "array"
+          },
+          "verdict": {
+            "description": "`confident` when the replacements cover everything that matters, `tentative` when they cover most of it or a doubt remains, `none` when a function that matters stays uncovered",
+            "enum": [
+              "confident",
+              "tentative",
+              "none"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          },
+          "why": {
+            "description": "What the replacements cover and what would be lost, for the person",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "why",
+          "covered",
+          "uncovered",
+          "doubt"
+        ],
+        "title": "Assessment",
+        "type": "object"
+      },
       "AssistantAnswerEvent": {
         "description": "The last event of a run that answered.",
         "properties": {
@@ -130,7 +187,7 @@
             "type": "boolean"
           },
           "offersDecluttering": {
-            "description": "True when the person asked to declutter a part of their catalog and `items` holds it, two or more: the app then offers to look for excess among them, a run of `POST /api/decluttering/analysis` on their IDs.",
+            "description": "True when the person asked to declutter a part of their catalog, or one item, and `items` holds it: the app then offers to look at the items for what could go, a start of a decluttering session, `POST /api/decluttering/sessions` with their IDs.",
             "title": "Offersdecluttering",
             "type": "boolean"
           },
@@ -843,75 +900,6 @@
         "title": "Body_save_photo",
         "type": "object"
       },
-      "Candidate": {
-        "description": "One item of the group as a candidate for parting, as the agent ranked it.",
-        "properties": {
-          "benefit": {
-            "description": "What parting with it would give: space, money, upkeep",
-            "title": "Benefit",
-            "type": "string"
-          },
-          "itemId": {
-            "format": "uuid",
-            "title": "Itemid",
-            "type": "string"
-          },
-          "losses": {
-            "description": "What living without it would cost the person",
-            "title": "Losses",
-            "type": "string"
-          },
-          "missingInformation": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "What the agent would need to know to be sure, or null",
-            "title": "Missinginformation"
-          },
-          "purchase": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "What a substitute would need bought, or null",
-            "title": "Purchase"
-          },
-          "substituteIds": {
-            "description": "The items the person owns that cover its role: items of the catalog, none in a trial",
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Substituteids",
-            "type": "array"
-          },
-          "why": {
-            "description": "Why it may be excess, for the person",
-            "title": "Why",
-            "type": "string"
-          }
-        },
-        "required": [
-          "itemId",
-          "why",
-          "substituteIds",
-          "purchase",
-          "losses",
-          "benefit",
-          "missingInformation"
-        ],
-        "title": "Candidate",
-        "type": "object"
-      },
       "ChatMessage": {
         "additionalProperties": false,
         "properties": {
@@ -955,6 +943,31 @@
         "title": "CitedItem",
         "type": "object"
       },
+      "CoveredFunction": {
+        "description": "A function of the target that replacements cover, as the assessment judged.",
+        "properties": {
+          "function": {
+            "description": "The function, as the target lists it",
+            "title": "Function",
+            "type": "string"
+          },
+          "replacementIds": {
+            "description": "The replacements that cover it",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Replacementids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "function",
+          "replacementIds"
+        ],
+        "title": "CoveredFunction",
+        "type": "object"
+      },
       "CreateAccountRequest": {
         "additionalProperties": false,
         "properties": {
@@ -995,41 +1008,15 @@
         "title": "CreateAccountResponse",
         "type": "object"
       },
-      "DeclutteringAnalysis": {
-        "description": "The account's latest analysis: when the discovery ran, on which model, what it looked at,\nits groups, and what the run billed.",
+      "DeclutteringErrorEvent": {
+        "description": "The last event of a start that failed, with the API's error body.",
         "properties": {
-          "createdAt": {
-            "description": "Unix milliseconds",
-            "title": "Createdat",
-            "type": "integer"
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
           },
-          "groups": {
-            "description": "The most likely excess first, at most ten. Empty when the model found none, or when the items were fewer than two",
-            "items": {
-              "$ref": "#/components/schemas/DeclutteringGroup"
-            },
-            "title": "Groups",
-            "type": "array"
-          },
-          "itemIds": {
-            "anyOf": [
-              {
-                "items": {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The items the run looked at, when the request chose them, in its order. Null when the run read the whole catalog.",
-            "title": "Itemids"
-          },
-          "model": {
-            "description": "The chat model that proposed the groups",
-            "title": "Model",
+          "type": {
+            "const": "error",
+            "title": "Type",
             "type": "string"
           },
           "usage": {
@@ -1041,77 +1028,15 @@
                 "type": "null"
               }
             ],
-            "description": "What the run billed. Null when the provider reported no usage, or when the catalog was too small for a call"
+            "description": "Null unless the provider billed the start"
           }
         },
         "required": [
-          "createdAt",
-          "model",
-          "itemIds",
-          "groups",
+          "type",
+          "error",
           "usage"
         ],
-        "title": "DeclutteringAnalysis",
-        "type": "object"
-      },
-      "DeclutteringAnalysisInput": {
-        "additionalProperties": false,
-        "description": "The items to look at, when the run is not over the whole catalog.",
-        "properties": {
-          "itemIds": {
-            "description": "The items to look at, at least two of the account's, each once, such as the ones the assistant named. Without a body, the run reads the whole catalog.",
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "minItems": 2,
-            "title": "Itemids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "itemIds"
-        ],
-        "title": "DeclutteringAnalysisInput",
-        "type": "object"
-      },
-      "DeclutteringGroup": {
-        "description": "A hypothesis of the discovery: items that serve the same purpose, so that one of them may\nbe excess. The session on the group decides that with the person.",
-        "properties": {
-          "itemIds": {
-            "description": "The group's items, at least two, in the model's order",
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Itemids",
-            "type": "array"
-          },
-          "purposes": {
-            "items": {
-              "$ref": "#/components/schemas/Purpose"
-            },
-            "title": "Purposes",
-            "type": "array"
-          },
-          "title": {
-            "description": "A few words",
-            "title": "Title",
-            "type": "string"
-          },
-          "why": {
-            "description": "What the items share and why the group may hold excess, for the person",
-            "title": "Why",
-            "type": "string"
-          }
-        },
-        "required": [
-          "title",
-          "purposes",
-          "why",
-          "itemIds"
-        ],
-        "title": "DeclutteringGroup",
+        "title": "DeclutteringErrorEvent",
         "type": "object"
       },
       "DeclutteringMessage": {
@@ -1161,6 +1086,43 @@
         "title": "DeclutteringMessageInput",
         "type": "object"
       },
+      "DeclutteringNothingEvent": {
+        "description": "The last event of a start that opened no session: nothing stands out.",
+        "properties": {
+          "reason": {
+            "description": "`no_replacements` when no item that a session could be on has a replacement among the others, so the model was not called; `no_recommendation` when the assessment found no item whose replacements cover it",
+            "enum": [
+              "no_replacements",
+              "no_recommendation"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "type": {
+            "const": "nothing",
+            "title": "Type",
+            "type": "string"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the assessment billed, or null"
+          }
+        },
+        "required": [
+          "type",
+          "reason",
+          "usage"
+        ],
+        "title": "DeclutteringNothingEvent",
+        "type": "object"
+      },
       "DeclutteringSession": {
         "description": "A session with its turns, the opening turn first.",
         "properties": {
@@ -1168,10 +1130,6 @@
             "description": "Unix milliseconds",
             "title": "Createdat",
             "type": "integer"
-          },
-          "group": {
-            "$ref": "#/components/schemas/DeclutteringGroup",
-            "description": "The session's group, as the analysis proposed it when the session started"
           },
           "id": {
             "format": "uuid",
@@ -1185,6 +1143,22 @@
             "title": "Messages",
             "type": "array"
           },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "keep",
+                  "skip"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the person decided when closing the session: `keep` or `skip`. Null for a session closed without a decision, or still open.",
+            "title": "Outcome"
+          },
           "status": {
             "enum": [
               "open",
@@ -1192,6 +1166,10 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target",
+            "description": "The item the session is on, with the replacements and the assessment as they were when the session started"
           },
           "updatedAt": {
             "description": "Unix milliseconds, of the last turn or the close",
@@ -1204,10 +1182,53 @@
           "status",
           "createdAt",
           "updatedAt",
-          "group",
+          "target",
+          "outcome",
           "messages"
         ],
         "title": "DeclutteringSession",
+        "type": "object"
+      },
+      "DeclutteringSessionClose": {
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "keep",
+                  "skip"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the person decided: `keep` the item, or `skip` it for now. Null, or no body, closes the session without a decision.",
+            "title": "Outcome"
+          }
+        },
+        "title": "DeclutteringSessionClose",
+        "type": "object"
+      },
+      "DeclutteringSessionEvent": {
+        "description": "The last event of a start that opened a session, or found one open on the item.",
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/DeclutteringSessionResult"
+          },
+          "type": {
+            "const": "session",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "session"
+        ],
+        "title": "DeclutteringSessionEvent",
         "type": "object"
       },
       "DeclutteringSessionList": {
@@ -1228,16 +1249,12 @@
         "type": "object"
       },
       "DeclutteringSessionResult": {
-        "description": "The session that a start returns, with what the opening turn billed.",
+        "description": "The session that a start returns, with what the start billed.",
         "properties": {
           "createdAt": {
             "description": "Unix milliseconds",
             "title": "Createdat",
             "type": "integer"
-          },
-          "group": {
-            "$ref": "#/components/schemas/DeclutteringGroup",
-            "description": "The session's group, as the analysis proposed it when the session started"
           },
           "id": {
             "format": "uuid",
@@ -1251,6 +1268,22 @@
             "title": "Messages",
             "type": "array"
           },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "keep",
+                  "skip"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the person decided when closing the session: `keep` or `skip`. Null for a session closed without a decision, or still open.",
+            "title": "Outcome"
+          },
           "status": {
             "enum": [
               "open",
@@ -1258,6 +1291,10 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target",
+            "description": "The item the session is on, with the replacements and the assessment as they were when the session started"
           },
           "updatedAt": {
             "description": "Unix milliseconds, of the last turn or the close",
@@ -1273,7 +1310,7 @@
                 "type": "null"
               }
             ],
-            "description": "The sum over the opening turn's model calls, under the chat model's name. Null when the provider billed nothing."
+            "description": "The sum over the start's model calls, the assessment's and the opening turn's, under the chat model's name. Null when the provider billed nothing, or the start found an open session on the item."
           }
         },
         "required": [
@@ -1281,7 +1318,8 @@
           "status",
           "createdAt",
           "updatedAt",
-          "group",
+          "target",
+          "outcome",
           "messages",
           "usage"
         ],
@@ -1290,17 +1328,26 @@
       },
       "DeclutteringSessionStart": {
         "additionalProperties": false,
+        "description": "The items a session may be on, when the run is not over the whole catalog.",
         "properties": {
-          "groupIndex": {
-            "description": "The index of the group in the latest analysis's `groups`, from 0",
-            "minimum": 0.0,
-            "title": "Groupindex",
-            "type": "integer"
+          "itemIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The items to look at, the account's own, each once. One item is the session's target, whatever the assessment says of it; among several, as among the whole catalog without a body, the run picks the target. Null for the whole catalog.",
+            "title": "Itemids"
           }
         },
-        "required": [
-          "groupIndex"
-        ],
         "title": "DeclutteringSessionStart",
         "type": "object"
       },
@@ -1312,14 +1359,26 @@
             "title": "Createdat",
             "type": "integer"
           },
-          "group": {
-            "$ref": "#/components/schemas/DeclutteringGroup",
-            "description": "The session's group, as the analysis proposed it when the session started"
-          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "keep",
+                  "skip"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the person decided when closing the session: `keep` or `skip`. Null for a session closed without a decision, or still open.",
+            "title": "Outcome"
           },
           "status": {
             "enum": [
@@ -1328,6 +1387,10 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target",
+            "description": "The item the session is on, with the replacements and the assessment as they were when the session started"
           },
           "updatedAt": {
             "description": "Unix milliseconds, of the last turn or the close",
@@ -1340,22 +1403,41 @@
           "status",
           "createdAt",
           "updatedAt",
-          "group"
+          "target",
+          "outcome"
         ],
         "title": "DeclutteringSessionSummary",
         "type": "object"
       },
-      "DeclutteringTurn": {
-        "description": "One turn of the agent: its reply with the candidates in order, its question, and what its\ntools wrote.",
+      "DeclutteringStepEvent": {
+        "description": "A step of a start that has begun, sent while the run goes on.",
         "properties": {
-          "candidates": {
-            "description": "The group's items as candidates, the least meaningful loss first. Only items of the group, which the catalog still holds.",
-            "items": {
-              "$ref": "#/components/schemas/Candidate"
-            },
-            "title": "Candidates",
-            "type": "array"
+          "step": {
+            "description": "`replacements`, the search for the items that other items could replace, `assessment`, the model call that judges them, and `opening`, the session's first turn",
+            "enum": [
+              "replacements",
+              "assessment",
+              "opening"
+            ],
+            "title": "Step",
+            "type": "string"
           },
+          "type": {
+            "const": "step",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "step"
+        ],
+        "title": "DeclutteringStepEvent",
+        "type": "object"
+      },
+      "DeclutteringTurn": {
+        "description": "One turn of the agent: its reply, its question, and what its tools wrote.",
+        "properties": {
           "question": {
             "anyOf": [
               {
@@ -1365,7 +1447,7 @@
                 "type": "null"
               }
             ],
-            "description": "One question, when its answer can change the order. Null otherwise.",
+            "description": "One question, when its answer can change the decision. Null otherwise.",
             "title": "Question"
           },
           "reply": {
@@ -1392,7 +1474,6 @@
         },
         "required": [
           "reply",
-          "candidates",
           "question",
           "savedNotes",
           "trials"
@@ -1403,14 +1484,6 @@
       "DeclutteringTurnResult": {
         "description": "The turn that a message gets, with what the request billed.",
         "properties": {
-          "candidates": {
-            "description": "The group's items as candidates, the least meaningful loss first. Only items of the group, which the catalog still holds.",
-            "items": {
-              "$ref": "#/components/schemas/Candidate"
-            },
-            "title": "Candidates",
-            "type": "array"
-          },
           "question": {
             "anyOf": [
               {
@@ -1420,7 +1493,7 @@
                 "type": "null"
               }
             ],
-            "description": "One question, when its answer can change the order. Null otherwise.",
+            "description": "One question, when its answer can change the decision. Null otherwise.",
             "title": "Question"
           },
           "reply": {
@@ -1458,7 +1531,6 @@
         },
         "required": [
           "reply",
-          "candidates",
           "question",
           "savedNotes",
           "trials",
@@ -2297,6 +2369,33 @@
         "title": "Location",
         "type": "object"
       },
+      "MatchedFunction": {
+        "description": "A function of the target and a function of a replacement that lies near it, by their\nvectors (docs/adr/0022-item-functions.md).",
+        "properties": {
+          "function": {
+            "description": "A function of the target",
+            "title": "Function",
+            "type": "string"
+          },
+          "replacementFunction": {
+            "description": "The replacement's function that lies near it",
+            "title": "Replacementfunction",
+            "type": "string"
+          },
+          "similarity": {
+            "description": "Their cosine similarity, 0 to 1",
+            "title": "Similarity",
+            "type": "number"
+          }
+        },
+        "required": [
+          "function",
+          "replacementFunction",
+          "similarity"
+        ],
+        "title": "MatchedFunction",
+        "type": "object"
+      },
       "Note": {
         "additionalProperties": false,
         "description": "A saved note.",
@@ -2424,26 +2523,6 @@
         "title": "ProfileInput",
         "type": "object"
       },
-      "Purpose": {
-        "description": "One purpose that the items of a group share.",
-        "properties": {
-          "inferred": {
-            "description": "True when no note states the purpose and the model inferred it",
-            "title": "Inferred",
-            "type": "boolean"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text",
-          "inferred"
-        ],
-        "title": "Purpose",
-        "type": "object"
-      },
       "RecognizeResponse": {
         "properties": {
           "items": {
@@ -2470,6 +2549,30 @@
           "usage"
         ],
         "title": "RecognizeResponse",
+        "type": "object"
+      },
+      "Replacement": {
+        "description": "An item that could replace the target, as the search found it.",
+        "properties": {
+          "itemId": {
+            "format": "uuid",
+            "title": "Itemid",
+            "type": "string"
+          },
+          "matches": {
+            "description": "The target's functions that one of its own lies near, the nearest first, one per function",
+            "items": {
+              "$ref": "#/components/schemas/MatchedFunction"
+            },
+            "title": "Matches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "itemId",
+          "matches"
+        ],
+        "title": "Replacement",
         "type": "object"
       },
       "SavedNote": {
@@ -2579,6 +2682,34 @@
           "substitutes"
         ],
         "title": "StartedTrial",
+        "type": "object"
+      },
+      "Target": {
+        "description": "The item a session is on: the replacements that the search found, and the assessment.",
+        "properties": {
+          "assessment": {
+            "$ref": "#/components/schemas/Assessment"
+          },
+          "itemId": {
+            "format": "uuid",
+            "title": "Itemid",
+            "type": "string"
+          },
+          "replacements": {
+            "description": "The items that could replace it, those that cover the most of its functions first",
+            "items": {
+              "$ref": "#/components/schemas/Replacement"
+            },
+            "title": "Replacements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "itemId",
+          "replacements",
+          "assessment"
+        ],
+        "title": "Target",
         "type": "object"
       },
       "ToolCall": {
@@ -3873,209 +4004,6 @@
         "summary": "Send Before You Buy Message"
       }
     },
-    "/api/decluttering/analysis": {
-      "get": {
-        "description": "The account's latest analysis, with what its run billed. An account that has run none\ngets 404 `not_found`.",
-        "operationId": "read_latest_analysis",
-        "parameters": [
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeclutteringAnalysis"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "Read Latest Analysis"
-      },
-      "post": {
-        "description": "Run the discovery over the account's catalog, or over the items the body names, store the\nresult as the account's analysis, in place of the last one, with what the run billed, and\nreturn it.\n\nOne call to the chat model, with every item, its notes, the notes about the person and the\nactive trials, whose items the discovery treats as absent. With a body, the call holds the\nnamed items alone, which must be the account's, at least two, each once, otherwise 400\n`invalid_request`, and the analysis keeps their IDs. A catalog of fewer than two items gets\nan empty analysis without a call. The call that the provider billed counts in\n`GET /api/usage`, a failed one too. Without an OpenRouter key, the answer is 503\n`not_configured` before any work.",
-        "operationId": "run_analysis",
-        "parameters": [
-          {
-            "description": "Must be `loot-explorer`. Requests without it get 403.",
-            "in": "header",
-            "name": "x-requested-with",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Must be `loot-explorer`. Requests without it get 403.",
-              "title": "X-Requested-With"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/DeclutteringAnalysisInput"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Body"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeclutteringAnalysis"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "forbidden"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "sensitive_content"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "invalid_model_output, provider_error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_configured"
-          },
-          "504": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "provider_timeout"
-          }
-        },
-        "security": [
-          {
-            "AccountToken": []
-          }
-        ],
-        "summary": "Run Analysis"
-      }
-    },
     "/api/decluttering/sessions": {
       "get": {
         "description": "The account's sessions without their turns, the open ones first, the last updated at\nthe top of each part.",
@@ -4140,7 +4068,7 @@
         "summary": "List Decluttering Sessions"
       },
       "post": {
-        "description": "Start a session on a group of the latest analysis, by its index, and run the opening\nturn: the agent ranks the group's items as candidates and asks its first question. The\nsession keeps the group as the analysis proposed it, so a later analysis does not change\nit.\n\nThe agent reads the whole catalog with its notes and the active trials, and writes through\nits tools: a note on an item or about the person, with the source `decluttering`, and a trial,\nonce the person agrees. Each model call that the provider billed counts in `GET /api/usage`,\nunder `decluttering`, in a failed request too. A failed opening turn leaves no session. Without\nan analysis, 404 `not_found`; with an index past the analysis's groups, 400\n`invalid_request`. Without an OpenRouter key, 503 `not_configured` before any work.",
+        "description": "Find an item to let go and start a session on it, following the start as server-sent\nevents.\n\nEach event's data is a JSON object with its `type`: a `step` as each step begins, then one\nlast event: the `session`, a `nothing` when nothing stands out, or an `error` with the API's\nerror body and the code `invalid_request`, `invalid_model_output`, `sensitive_content`,\n`call_limit_exceeded`, `provider_error` or `provider_timeout`. The response is 200 once the\nrun starts: only a request that fails before it gets an error status. A comment line keeps\nthe connection alive every 15 seconds.\n\nThe steps: `replacements`, which reads the catalog and, for every item that is in no trial\nand that no session or trial settled, the other items with a function near one of its own,\nand shortlists the items that those could replace by the rules of\n`app/decluttering/shortlist.py`; `assessment`, one call to the chat model, which judges for\neach shortlisted item whether the replacements cover what it does for the person; and\n`opening`, the session on the first item the assessment is confident about, else the first\nit is tentative about, whose opening turn is the agent's view of the item. With a body, the\nrun looks among the items it names, which must be the account's, otherwise `invalid_request`\nwith the code `unknown_item`; with one item, that item is the target, whatever the\nassessment says, and an open session on it is returned instead of a new one. Without a\nshortlisted item there is no model call, and the `nothing` event says `no_replacements`;\nwithout a confident or tentative assessment, `no_recommendation`.\n\nThe agent reads the whole catalog with its notes and the active trials, and writes through\nits tools: a note on an item or about the person, with the source `decluttering`, and a\ntrial, once the person agrees. Each model call that the provider billed counts in\n`GET /api/usage`, under `decluttering`, in a failed request too. A failed opening turn\nleaves no session. Without an OpenRouter key, 503 `not_configured` before any work.",
         "operationId": "start_decluttering_session",
         "parameters": [
           {
@@ -4166,18 +4094,70 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DeclutteringSessionStart"
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DeclutteringSessionStart"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
-          "201": {
+          "200": {
             "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DeclutteringSessionResult"
+              "text/event-stream": {
+                "itemSchema": {
+                  "properties": {
+                    "data": {
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "discriminator": {
+                          "mapping": {
+                            "error": "#/components/schemas/DeclutteringErrorEvent",
+                            "nothing": "#/components/schemas/DeclutteringNothingEvent",
+                            "session": "#/components/schemas/DeclutteringSessionEvent",
+                            "step": "#/components/schemas/DeclutteringStepEvent"
+                          },
+                          "propertyName": "type"
+                        },
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/DeclutteringStepEvent"
+                          },
+                          {
+                            "$ref": "#/components/schemas/DeclutteringSessionEvent"
+                          },
+                          {
+                            "$ref": "#/components/schemas/DeclutteringNothingEvent"
+                          },
+                          {
+                            "$ref": "#/components/schemas/DeclutteringErrorEvent"
+                          }
+                        ],
+                        "title": "Streamitem Start Decluttering Session"
+                      },
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
                 }
               }
             },
@@ -4213,26 +4193,6 @@
             },
             "description": "forbidden"
           },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "not_found"
-          },
-          "502": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "call_limit_exceeded, invalid_model_output, provider_error"
-          },
           "503": {
             "content": {
               "application/json": {
@@ -4242,16 +4202,6 @@
               }
             },
             "description": "not_configured"
-          },
-          "504": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "provider_timeout"
           }
         },
         "security": [
@@ -4350,7 +4300,7 @@
     },
     "/api/decluttering/sessions/{session_id}/close": {
       "post": {
-        "description": "Close the session: it takes no more messages, and stays readable. Closing it again\nchanges nothing. A session that is not the account's gets 404.",
+        "description": "Close the session with the person's decision: `keep` the item, which no run targets\nagain until the item is edited, `skip` it, which no run targets again for thirty days, or\nnone, without a body. It takes no more messages, and stays readable with its outcome.\nClosing it again changes nothing. A session that is not the account's gets 404.",
         "operationId": "close_decluttering_session",
         "parameters": [
           {
@@ -4384,9 +4334,36 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DeclutteringSessionClose"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
           },
           "401": {
             "content": {
@@ -4429,7 +4406,7 @@
     },
     "/api/decluttering/sessions/{session_id}/messages": {
       "post": {
-        "description": "Say something in the session and get the agent's turn on it: its reply, the candidates\nin their new order, its question, and what its tools wrote. The agent reads the session's\nlast ten turns and the catalog as it is now.\n\nA failed turn leaves the session as it was, and what the tools wrote before the failure\nstays in the catalog. A closed session gets 400 `invalid_request`, and a session that is\nnot the account's 404.",
+        "description": "Say something in the session and get the agent's turn on it: its reply, its question,\nand what its tools wrote. The agent reads the session's last ten turns and the catalog as\nit is now.\n\nA failed turn leaves the session as it was, and what the tools wrote before the failure\nstays in the catalog. A closed session gets 400 `invalid_request`, and a session that is\nnot the account's 404.",
         "operationId": "send_decluttering_message",
         "parameters": [
           {

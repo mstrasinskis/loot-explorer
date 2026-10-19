@@ -1,6 +1,6 @@
 # Product brief: fewer things, without losing what matters
 
-Status: the brief of 2026-10-10, built by the [implementation proposal](excess-review-proposal.md) as Stage 8 on 2026-10-11, under the name decluttering ([ADR-0017](adr/0017-decluttering-with-write-tools.md)). It stays the statement of the product's intent: the journey, the knowledge it needs and the validation. The proposal answers the decisions listed at the end, and the decluttering checks, the gate of the journey, wait for the author's runs ([backlog.md](backlog.md#the-decluttering-gate)).
+Status: the brief of 2026-10-10, built by the [implementation proposal](excess-review-proposal.md) as Stage 8 on 2026-10-11, under the name decluttering ([ADR-0017](adr/0017-decluttering-with-write-tools.md)). It stays the statement of the product's intent: the journey, the knowledge it needs and the validation. The proposal answers the decisions listed at the end. The app reads the journey one item at a time: the target and its replacements, found by what each can do, in place of the proposed groups ([ADR-0023](adr/0023-decluttering-by-item.md)), and the stopping rule below is read for a recommendation by item ([architecture.md](architecture.md#decluttering-checks)). The decluttering checks, the gate of the journey, wait for the author's runs ([backlog.md](backlog.md#the-decluttering-gate)).
 
 ## Core function: find excess and help the user try living without it
 

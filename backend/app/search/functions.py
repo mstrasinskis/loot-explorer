@@ -2,7 +2,8 @@
 function are found (ADR-0022).
 
 A save writes a new function without an embedding and embeds it in a background task; the
-refresh of the functions embeds what it wrote in its own run. A function's text never changes,
+refresh of the functions embeds what it wrote in its own run, and the backfill and the seed
+embed what is left, item by item. A function's text never changes,
 so an embedding is current while its model is the configured one, and every writer locks the
 rows, so that a vector never lands on a function that a save deleted meanwhile.
 """
@@ -15,10 +16,11 @@ from collections.abc import Awaitable, Callable, Sequence
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.commands import RequestCounts
 from app.db import SessionFactory
 from app.errors import ApiError, ErrorCode
 from app.llm.embeddings import OpenRouterEmbeddings
-from app.models import ItemFunction
+from app.models import Item, ItemFunction
 from app.schemas import Usage
 from app.usage.service import record_usage, with_usage
 
@@ -101,6 +103,34 @@ async def embed_item_functions(
     stored = await store_function_embeddings(session, account_id, embeddings.model, embedded)
     await session.commit()
     return stored
+
+
+async def embed_account_functions(
+    session: AsyncSession,
+    embeddings: OpenRouterEmbeddings,
+    account_id: uuid.UUID,
+    counts: RequestCounts,
+) -> int:
+    """Embed the functions of the account's items whose embedding is missing or stale, one
+    request per item that has any, for the backfill and the seed: record each request's usage,
+    add it to `counts`, and return how many functions were embedded.
+
+    Raises ApiError, after recording what the failed request billed. The functions of the
+    earlier items keep their vectors.
+    """
+    item_ids = await session.scalars(
+        select(Item.id).where(Item.account_id == account_id).order_by(Item.id)
+    )
+
+    async def record(usage: Usage, error_code: ErrorCode | None) -> None:
+        counts.requests += 1
+        counts.add_usage(usage)
+        await record_usage(session, account_id, "embedding", usage, error_code)
+
+    embedded = 0
+    for item_id in list(item_ids):
+        embedded += await embed_item_functions(session, embeddings, account_id, item_id, record)
+    return embedded
 
 
 async def embed_functions(

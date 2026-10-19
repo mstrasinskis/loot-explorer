@@ -21,7 +21,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolMessage
-from langchain_core.outputs import ChatResult
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -40,6 +39,7 @@ from app.llm.tracing import Tracing
 from app.main import create_app
 from app.models import UsageRecord
 from tests.assistant import (
+    PacedChatModel,
     ScriptedChatModel,
     completion_with_tool_call,
     ingest_fixture_library,
@@ -48,7 +48,14 @@ from tests.assistant import (
     tool_calls,
 )
 from tests.conftest import bearer, create_account, without_accounts
-from tests.helpers import CHAT_MODEL, CLIENT_HEADERS, EMBEDDING_MODEL, OPENROUTER_URL, USAGE
+from tests.helpers import (
+    CHAT_MODEL,
+    CLIENT_HEADERS,
+    EMBEDDING_MODEL,
+    OPENROUTER_URL,
+    USAGE,
+    stream_over_asgi,
+)
 from tests.items import ITEM, new_id, put_item
 from tests.knowledge import FAKE_EMBEDDINGS
 from tests.tracing import RecordingClient
@@ -668,79 +675,12 @@ async def test_a_lone_surrogate_in_the_reply_reaches_the_client_escaped(
     assert answer_of(response)["reply"] == text
 
 
-class PacedChatModel(ScriptedChatModel):
-    """A scripted model whose calls run on the event loop, and answer only once `ready` holds for
-    their messages, within five seconds, so that a test can hold the run between its steps. It
-    counts the calls that were cancelled while they waited."""
-
-    ready: Callable[[list[BaseMessage]], bool]
-    cancelled_calls: int = 0
-
-    async def _agenerate(
-        self, messages: list[BaseMessage], stop: list[str] | None = None, *args: Any, **kwargs: Any
-    ) -> ChatResult:
-        try:
-            with anyio.fail_after(5):
-                while not self.ready(messages):
-                    await anyio.sleep(0.01)
-        except anyio.get_cancelled_exc_class():
-            self.cancelled_calls += 1
-            raise
-        return self._generate(messages, stop)
+def stream_headers(token: str) -> dict[str, str]:
+    return {**CLIENT_HEADERS, **bearer(token)}
 
 
 def tool_results(messages: list[BaseMessage]) -> int:
     return sum(isinstance(message, ToolMessage) for message in messages)
-
-
-async def stream_over_asgi(
-    app: FastAPI, token: str, events: list[dict[str, Any]], leave: anyio.Event | None = None
-) -> None:
-    """Ask the assistant over ASGI itself, appending each event's data to `events` as the app
-    sends it, and leave once `leave` is set. httpx's ASGITransport hands the test the body only
-    once the app has sent all of it, and tells the app of a disconnect only then, so it can show
-    neither a step before the answer nor a client that leaves."""
-    body = json.dumps(messages_body(USER)).encode()
-    scope = {
-        "type": "http",
-        # As uvicorn's: a server below spec 2.4 tells the app of a disconnect only on a receive.
-        "asgi": {"version": "3.0", "spec_version": "2.3"},
-        "http_version": "1.1",
-        "method": "POST",
-        "scheme": "http",
-        "path": PATH,
-        "raw_path": PATH.encode(),
-        "query_string": b"",
-        "root_path": "",
-        "headers": [
-            (b"host", b"test"),
-            (b"content-type", b"application/json"),
-            (b"content-length", str(len(body)).encode()),
-            *((name.lower().encode(), value.encode()) for name, value in CLIENT_HEADERS.items()),
-            *((name.lower().encode(), value.encode()) for name, value in bearer(token).items()),
-        ],
-        "client": ("127.0.0.1", 50000),
-        "server": ("test", 80),
-    }
-    body_sent = False
-
-    async def receive() -> dict[str, Any]:
-        nonlocal body_sent
-        if not body_sent:
-            body_sent = True
-            return {"type": "http.request", "body": body, "more_body": False}
-        await (leave or anyio.Event()).wait()
-        return {"type": "http.disconnect"}
-
-    async def send(message: dict[str, Any]) -> None:
-        if message["type"] == "http.response.start":
-            assert message["status"] == 200
-            return
-        for line in message.get("body", b"").decode().splitlines():
-            if line.startswith("data: "):
-                events.append(json.loads(line.removeprefix("data: ")))
-
-    await app(scope, receive, send)
 
 
 async def test_each_step_reaches_the_client_before_the_run_goes_on(
@@ -761,7 +701,7 @@ async def test_each_step_reaches_the_client_before_the_run_goes_on(
     )
     use_model(model)
 
-    await stream_over_asgi(app, token, events)
+    await stream_over_asgi(app, PATH, messages_body(USER), stream_headers(token), events)
 
     assert [event["type"] for event in events] == ["step", "step", "answer"]
     assert [event["toolCall"]["name"] for event in events[:2]] == [
@@ -794,7 +734,7 @@ async def test_a_client_that_leaves_cancels_the_run_whose_billed_calls_are_recor
     use_model(model)
 
     with caplog.at_level(logging.INFO):
-        await stream_over_asgi(app, token, [], leave)
+        await stream_over_asgi(app, PATH, messages_body(USER), stream_headers(token), [], leave)
 
     assert model.cancelled_calls == 1
     assert await billed_calls(db_connection) == [("chat", CHAT_MODEL, 120, None)]

@@ -1,19 +1,21 @@
-"""A decluttering session on one proposed group of a discovery run, as a chat in the terminal: the
-app's session agent leads under the session rules of app/decluttering/prompts.py, the author answers
-as the owner from seed/profile.json, and the transcript is recorded with each turn's fields.
+"""A decluttering session on one item of a recommendation run's shortlist, as a chat in the
+terminal: the app's session agent leads under the session rules of app/decluttering/prompts.py,
+the author answers as the owner from seed/profile.json, and the transcript is recorded with each
+turn's fields.
 
 It calls OpenRouter and spends credits, so only the author starts it. Run it in backend/, after
-the discovery:
+the recommendation:
 
-    uv run python -m evals.decluttering.chat GROUP [--results FOLDER] [--today DATE] [--model ID]
-        [--reasoning-effort E] [--max-turns N]
+    uv run python -m evals.decluttering.chat [INDEX] [--results FOLDER] [--today DATE]
+        [--model ID] [--reasoning-effort E] [--max-turns N]
 
-GROUP is the number of a proposed group in the discovery's summary.md, and the results folder is
-the newest unless `--results` names one. Each turn prints the reply, the candidates by name with
-their substitutes, the question, the notes the agent saved and the trials it started. The
-answer goes on the next line; `/end` or the end of the input ends the session. The run writes
-session-<group>.json and session-<group>.md, the transcript with the record of the session to fill
-in, to the results folder, and rewrites its summary.md.
+INDEX is the number of an item in the shortlist of the recommendation's summary.md, the target
+by default, and the results folder is the newest unless `--results` names one. The session is
+on the item as the run saw it, with its replacements and its assessment. Each turn prints the
+reply, the question, the notes the agent saved and the trials it started. The answer goes on
+the next line; `/end` or the end of the input ends the session. The run writes
+session-<index>.json and session-<index>.md, the transcript with the record of the session to
+fill in, to the results folder, and rewrites its summary.md.
 
 The agent's tools write the collection in memory, not the database: a note or a trial shows in
 the next turn's prompt, as it would in the app, and is gone with the run.
@@ -50,12 +52,12 @@ from app.decluttering.agent import (
 )
 from app.decluttering.prompts import DECLUTTERING_REASONING_EFFORT
 from app.decluttering.rendering import ActiveTrial, CatalogItem, CatalogNote
-from app.decluttering.schemas import DeclutteringGroup, DeclutteringTurn, Purpose
+from app.decluttering.schemas import DeclutteringTurn, Target
 from app.decluttering.tools import StartedTrial
 from app.errors import ApiError
 from app.llm.chat import build_chat_model
 from evals.decluttering.collection import Collection, load_collection
-from evals.decluttering.discover import EVAL_DIR
+from evals.decluttering.recommend import EVAL_DIR
 from evals.decluttering.results import latest_results, session_file_name, write_summary
 
 
@@ -98,23 +100,9 @@ def _name(item_id: uuid.UUID, names: Mapping[uuid.UUID, str]) -> str:
     return names.get(item_id, str(item_id))
 
 
-def describe_turn(
-    turn: DeclutteringTurn, dropped_ids: list[str], names: Mapping[uuid.UUID, str]
-) -> list[str]:
+def describe_turn(turn: DeclutteringTurn, names: Mapping[uuid.UUID, str]) -> list[str]:
     """The lines of a turn as the terminal and the transcript show it."""
     lines = [turn.reply]
-    if turn.candidates:
-        lines += ["", "Candidates:"]
-    for number, candidate in enumerate(turn.candidates, 1):
-        substitutes = ", ".join(_name(item_id, names) for item_id in candidate.substitute_ids)
-        lines.append(f"{number}. {_name(candidate.item_id, names)}: {candidate.why}")
-        lines.append(
-            f"   Substitutes: {substitutes or 'none'}. Purchase: {candidate.purchase or 'none'}."
-        )
-        lines.append(f"   Losses: {candidate.losses}")
-        lines.append(f"   Benefit: {candidate.benefit}")
-        if candidate.missing_information:
-            lines.append(f"   Missing: {candidate.missing_information}")
     if turn.question:
         lines += ["", f"Question: {turn.question}"]
     for note in turn.saved_notes:
@@ -128,8 +116,6 @@ def describe_turn(
             f"Started a trial: {_name(trial.item_id, names)}, until {trial.ends_on.isoformat()}; "
             f"substitutes: {trial.substitutes or 'none named'}"
         )
-    if dropped_ids:
-        lines.append(f"Dropped IDs: {', '.join(dropped_ids)}")
     return lines
 
 
@@ -138,35 +124,33 @@ RECORD = """\
 
 To fill in after the session, in the owner's role, as the brief lists:
 
-- **Meaningful group:** was the suggested group meaningful to the person?
-- **Plausible candidate and substitute:** were the top candidate and its substitute plausible? Why not, when rejected?
-- **Questions that changed the decision:** which questions materially changed the order or the decision?
+- **Plausible target and replacements:** were the target and its replacements plausible? Why not, when rejected?
+- **Questions that changed the decision:** which questions materially changed the decision?
 - **Effort:** how much effort did the catalog and the answers take?
-- **Outcome:** a trial, the item needed again, or parted with, as the reviewer judges it in the owner's role.
+- **Outcome:** a trial, the item kept, or parted with, as the reviewer judges it in the owner's role.
 - **Capabilities and comfort:** did the outcome preserve what the person cared about?
-- **Rejected candidates:** each with its reason.
+- **Rejected:** the reason, when the target was rejected.
 """
 
 
 def render_session(document: dict[str, Any], names: Mapping[uuid.UUID, str]) -> str:
-    """session-<group>.md: the transcript and the record to fill in."""
+    """session-<index>.md: the transcript and the record to fill in."""
     configuration = document["configuration"]
+    replacements = [_name(uuid.UUID(item_id), names) for item_id in document["replacement_ids"]]
     lines = [
-        f"# Session on group {document['group']}, {document['title']}",
+        f"# Session on item {document['item']}, {document['name']}",
         "",
         f"Run {document['run']}. Model `{configuration['chat_model']}` at reasoning effort "
         f"`{configuration['reasoning_effort']}`, today {document['today']}. "
         f"{len(document['turns'])} turns, ${document['cost_usd']:.4f}, ended: {document['ended']}.",
         "",
-        f"Items: {', '.join(_name(uuid.UUID(item_id), names) for item_id in document['item_ids'])}.",
+        f"Replacements: {', '.join(replacements) or 'none'}.",
         "",
         "## Transcript",
     ]
     for turn in document["turns"]:
         lines += ["", f"**You:** {turn['person']}", "", "**Agent:**", ""]
-        lines += describe_turn(
-            DeclutteringTurn.model_validate(turn["turn"]), turn["dropped_ids"], names
-        )
+        lines += describe_turn(DeclutteringTurn.model_validate(turn["turn"]), names)
     if document["error"] is not None:
         lines += [
             "",
@@ -174,16 +158,6 @@ def render_session(document: dict[str, Any], names: Mapping[uuid.UUID, str]) -> 
         ]
     lines += ["", RECORD.rstrip("\n")]
     return "\n".join(lines) + "\n"
-
-
-def _group_of(discovery: dict[str, Any], number: int) -> DeclutteringGroup:
-    group = discovery["groups"][number - 1]
-    return DeclutteringGroup(
-        title=group["title"],
-        purposes=[Purpose.model_validate(purpose) for purpose in group["purposes"]],
-        why=group["why"],
-        item_ids=[uuid.UUID(item_id) for item_id in group["item_ids"]],
-    )
 
 
 def ask_terminal(prompt: str) -> str | None:
@@ -199,7 +173,7 @@ async def run_session(
     model: BaseChatModel,
     settings: Settings,
     collection: Collection,
-    group: DeclutteringGroup,
+    target: Target,
     today: date,
     ask: Callable[[str], str | None],
     max_turns: int | None,
@@ -220,8 +194,8 @@ async def run_session(
         trace = Trace()
         started = time.perf_counter()
         try:
-            result = await run_turn(
-                model, settings, group, writer.catalog(), today, history, writer, trace
+            turn = await run_turn(
+                model, settings, target, writer.catalog(), today, history, writer, trace
             )
         except ApiError as error:
             report(f"The turn failed: {error.code} ({error.message})")
@@ -232,12 +206,11 @@ async def run_session(
         turns.append(
             {
                 "person": person,
-                "turn": result.turn.model_dump(mode="json", by_alias=False),
+                "turn": turn.model_dump(mode="json", by_alias=False),
                 "seconds": seconds,
                 "model_calls": trace.model_calls,
                 "tokens": sum(billed.usage.total_tokens for billed in trace.billed),
                 "cost_usd": cost,
-                "dropped_ids": result.dropped_ids,
                 "tool_calls": [
                     {
                         "name": call.name,
@@ -249,9 +222,9 @@ async def run_session(
                 ],
             }
         )
-        history.append(turn_message(result.turn, writer.catalog().handles))
+        history.append(turn_message(turn, writer.catalog().handles))
         report(f"--- Turn {len(turns)}, {seconds:.1f} s, ${cost:.4f}")
-        report("\n".join(describe_turn(result.turn, result.dropped_ids, names)))
+        report("\n".join(describe_turn(turn, names)))
         save(turns, "open", None)
         if max_turns is not None and len(turns) >= max_turns:
             save(turns, "max_turns", None)
@@ -267,10 +240,15 @@ async def run_session(
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="python -m evals.decluttering.chat",
-        description="Run a session on one proposed group of the discovery's results, as a chat. This "
-        "spends OpenRouter credits.",
+        description="Run a session on one item of the recommendation's shortlist, as a chat. "
+        "This spends OpenRouter credits.",
     )
-    parser.add_argument("group", type=int, help="the number of the proposed group in summary.md")
+    parser.add_argument(
+        "index",
+        type=int,
+        nargs="?",
+        help="the number of the item in the shortlist of summary.md (default: the target)",
+    )
     parser.add_argument(
         "--results", type=Path, metavar="FOLDER", help="the results folder (default: the newest)"
     )
@@ -278,7 +256,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         "--today",
         type=date.fromisoformat,
         metavar="DATE",
-        help="the date the prompt reads, YYYY-MM-DD (default: the discovery's)",
+        help="the date the prompt reads, YYYY-MM-DD (default: the recommendation's)",
     )
     parser.add_argument("--model", metavar="ID", help="the chat model (default: CHAT_MODEL)")
     parser.add_argument(
@@ -291,8 +269,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         "--max-turns", type=int, metavar="N", help="end the session after N turns of the agent"
     )
     args = parser.parse_args(argv)
-    if args.group < 1:
-        parser.error("GROUP counts from 1")
+    if args.index is not None and args.index < 1:
+        parser.error("INDEX counts from 1")
     if args.max_turns is not None and args.max_turns < 1:
         parser.error("--max-turns must be at least 1")
     return args
@@ -313,32 +291,43 @@ def main(
         print("OPENROUTER_API_KEY is not set in backend/.env.", file=sys.stderr)
         return 1
     folder = args.results or latest_results(eval_dir)
-    if folder is None or not (folder / "discovery.json").is_file():
+    if folder is None or not (folder / "recommendation.json").is_file():
         print(
-            "No discovery results. `uv run python -m evals.decluttering.discover` runs the discovery.",
+            "No recommendation results. `uv run python -m evals.decluttering.recommend` runs "
+            "the recommendation.",
             file=sys.stderr,
         )
         return 1
-    discovery = json.loads((folder / "discovery.json").read_text(encoding="utf-8"))
-    if args.group > len(discovery["groups"]):
-        print(f"The discovery proposed {len(discovery['groups'])} groups.", file=sys.stderr)
+    recommendation = json.loads((folder / "recommendation.json").read_text(encoding="utf-8"))
+    shortlist = recommendation["shortlist"]
+    index = recommendation["target_index"] if args.index is None else args.index
+    if index is None:
+        print("The run chose no target. INDEX picks an item of the shortlist.", file=sys.stderr)
         return 1
+    if index > len(shortlist):
+        print(f"The shortlist has {len(shortlist)} items.", file=sys.stderr)
+        return 1
+    entry = shortlist[index - 1]
+    if entry["target"] is None:
+        print(f"The assessment did not assess item {index}, {entry['name']}.", file=sys.stderr)
+        return 1
+    target = Target.model_validate(entry["target"])
     try:
         collection = load_collection()
     except (OSError, ValueError, ValidationError) as error:
         print(f"The session cannot start: {error}", file=sys.stderr)
         return 1
-    group = _group_of(discovery, args.group)
-    today = args.today or date.fromisoformat(discovery["today"])
-    stem, run = session_file_name(folder, args.group)
+    today = args.today or date.fromisoformat(recommendation["today"])
+    stem, run = session_file_name(folder, index)
     names = collection.names
     document: dict[str, Any] = {
-        "group": args.group,
+        "item": index,
         "run": run,
-        "title": group.title,
-        "item_ids": [str(item_id) for item_id in group.item_ids],
+        "item_id": str(target.item_id),
+        "name": entry["name"],
+        "replacement_ids": [str(replacement.item_id) for replacement in target.replacements],
         "today": today.isoformat(),
-        "hash": discovery["hash"],
+        "hash": recommendation["hash"],
         "configuration": {
             "chat_model": settings.chat_model,
             "reasoning_effort": args.reasoning_effort,
@@ -363,9 +352,15 @@ def main(
         )
         (folder / f"{stem}.md").write_text(render_session(document, names), encoding="utf-8")
 
-    print(f"Group {args.group}: {group.title}")
-    print(f"Items: {', '.join(_name(item_id, names) for item_id in group.item_ids)}")
-    print(f"Today is {today.isoformat()}. /end ends the session.")
+    replacements = ", ".join(
+        _name(replacement.item_id, names) for replacement in target.replacements
+    )
+    print(f"Item {index}: {entry['name']}")
+    print(f"Replacements: {replacements or 'none'}")
+    print(
+        f"The assessment is {target.assessment.verdict}. Today is {today.isoformat()}. "
+        "/end ends the session."
+    )
 
     async def run() -> None:
         async with httpx.AsyncClient() as http_client:
@@ -376,7 +371,7 @@ def main(
                 reasoning_effort=args.reasoning_effort,
             )
             await run_session(
-                model, settings, collection, group, today, ask, args.max_turns, print, save
+                model, settings, collection, target, today, ask, args.max_turns, print, save
             )
 
     try:
@@ -386,7 +381,8 @@ def main(
         print()
     summary = write_summary(folder, names)
     print(
-        f"{len(document['turns'])} turns, ${document['cost_usd']:.4f}. Wrote {folder / stem}.md and {summary}"
+        f"{len(document['turns'])} turns, ${document['cost_usd']:.4f}. "
+        f"Wrote {folder / stem}.md and {summary}"
     )
     return 0 if document["error"] is None else 1
 

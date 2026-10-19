@@ -3,9 +3,18 @@ import { Link } from 'react-router-dom';
 import LoadError from '../../components/app/LoadError';
 import { cn } from '../../lib/utils';
 import { routes } from '../../routes';
-import { useSessions } from './sessionsApi';
+import { UNKNOWN_ITEM, useCatalog } from './catalog';
+import { type DeclutteringSessionSummary, useSessions } from './sessionsApi';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/** A session's state as its row says it. */
+const stateOf = ({ status, outcome }: DeclutteringSessionSummary): string => {
+  if (status === 'open') return 'Open';
+  if (outcome === 'keep') return 'Kept';
+  if (outcome === 'skip') return 'Skipped';
+  return 'Closed';
+};
 
 type DeclutteringSessionsProps = {
   /** The session whose page is open, the current row. */
@@ -15,11 +24,12 @@ type DeclutteringSessionsProps = {
 };
 
 /**
- * The decluttering sessions in the page's column, the open ones first, as links to their pages,
- * or nothing while there is none.
+ * The decluttering sessions in the page's column, the open ones first, each named by its item,
+ * as links to their pages, or nothing while there is none.
  */
 const DeclutteringSessions: React.FC<DeclutteringSessionsProps> = ({ currentId, onOpen }) => {
   const sessions = useSessions();
+  const { itemsById } = useCatalog();
   if (sessions.isPending || (sessions.isSuccess && sessions.data.length === 0)) return null;
   return (
     <section
@@ -59,10 +69,11 @@ const DeclutteringSessions: React.FC<DeclutteringSessionsProps> = ({ currentId, 
                       className="absolute inset-y-3 left-0 w-1 rounded-full bg-primary"
                     />
                   )}
-                  <span className="font-medium">{session.group.title}</span>
+                  <span className="truncate font-medium">
+                    {itemsById.get(session.target.itemId)?.name ?? UNKNOWN_ITEM}
+                  </span>
                   <span className="text-sm text-muted-foreground">
-                    {session.status === 'open' ? 'Open' : 'Closed'} ·{' '}
-                    {dateFormat.format(session.updatedAt)}
+                    {stateOf(session)} · {dateFormat.format(session.updatedAt)}
                   </span>
                 </Link>
               </li>

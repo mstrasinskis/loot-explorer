@@ -1,16 +1,17 @@
 """The decluttering sessions: a session's row with its turns, as the API returns them,
-and a turn's run: the agent on the session's group, with the catalog as it is now, its tools
-writing the catalog, and the turn to store after. Every query filters by the account."""
+a turn's run: the agent on the session's target, with the catalog as it is now, its tools
+writing the catalog, and the turn to store after, and the items that the outcomes settle.
+Every query filters by the account."""
 
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import BaseMessage, HumanMessage
-from sqlalchemy import select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import models
@@ -18,13 +19,14 @@ from app.assistant.tools import Trace
 from app.config import Settings
 from app.db import SessionFactory
 from app.decluttering.agent import Catalog, run_turn, turn_message
-from app.decluttering.analyses import read_catalog
+from app.decluttering.catalog import read_catalog
 from app.decluttering.schemas import (
-    DeclutteringGroup,
     DeclutteringMessage,
     DeclutteringSession,
     DeclutteringSessionSummary,
     DeclutteringTurn,
+    SessionOutcome,
+    Target,
 )
 from app.decluttering.tools import CatalogWriter
 from app.decluttering.trials import active_trials
@@ -33,24 +35,99 @@ from app.schemas import Usage, unix_ms
 # A turn's history holds this many of the session's last turns. The prompt holds the catalog
 # with the notes that the earlier turns saved, so the agent loses little.
 MAX_REPLAYED_TURNS = 10
+# An item that a session skipped is no target again for this long.
+SKIP_DAYS = 30
 
 
 async def create_session(
-    session: AsyncSession, account_id: uuid.UUID, group: DeclutteringGroup, now: datetime
+    session: AsyncSession, account_id: uuid.UUID, target: Target, now: datetime
 ) -> models.DeclutteringSession:
-    """A new open session on `group`, without turns. The caller commits."""
+    """A new open session on `target`, without turns. The caller commits."""
     stored = models.DeclutteringSession(
         id=uuid.uuid4(),
         account_id=account_id,
+        item_id=target.item_id,
         created_at=now,
         updated_at=now,
         status="open",
-        group=group.model_dump(mode="json"),
+        target=target.model_dump(mode="json"),
         messages=[],
+        outcome=None,
     )
     session.add(stored)
     await session.flush()
     return stored
+
+
+async def find_open_session(
+    session: AsyncSession, account_id: uuid.UUID, item_id: uuid.UUID
+) -> models.DeclutteringSession | None:
+    """The account's open session on the item, the last updated when there are several."""
+    return await session.scalar(
+        select(models.DeclutteringSession)
+        .where(
+            models.DeclutteringSession.account_id == account_id,
+            models.DeclutteringSession.item_id == item_id,
+            models.DeclutteringSession.status == "open",
+        )
+        .order_by(models.DeclutteringSession.updated_at.desc(), models.DeclutteringSession.id)
+        .limit(1)
+    )
+
+
+def _unedited_since(decided_at: object) -> object:
+    """The condition that the item was not edited after `decided_at`, a timestamp column:
+    `last_edited_time` is Unix milliseconds."""
+    return models.Item.last_edited_time <= func.floor(func.extract("epoch", decided_at) * 1000)
+
+
+async def settled_items(
+    session: AsyncSession, account_id: uuid.UUID, now: datetime
+) -> set[uuid.UUID]:
+    """The items that no run targets: those a session is open on, those a session was closed on
+    with `keep`, and those whose trial ended, with either outcome, as long as the item was not
+    edited since, and those a session was closed on with `skip` within SKIP_DAYS. Nothing keeps
+    them from replacing others."""
+    decided = models.DeclutteringSession
+    discussed = select(decided.item_id).where(
+        decided.account_id == account_id, decided.status == "open"
+    )
+    kept = (
+        select(decided.item_id)
+        .join(
+            models.Item,
+            and_(models.Item.account_id == decided.account_id, models.Item.id == decided.item_id),
+        )
+        .where(
+            decided.account_id == account_id,
+            decided.outcome == "keep",
+            _unedited_since(decided.updated_at),
+        )
+    )
+    skipped = select(decided.item_id).where(
+        decided.account_id == account_id,
+        decided.outcome == "skip",
+        decided.updated_at > now - timedelta(days=SKIP_DAYS),
+    )
+    tried = (
+        select(models.Trial.item_id)
+        .join(
+            models.Item,
+            and_(
+                models.Item.account_id == models.Trial.account_id,
+                models.Item.id == models.Trial.item_id,
+            ),
+        )
+        .where(
+            models.Trial.account_id == account_id,
+            models.Trial.ended_at.is_not(None),
+            _unedited_since(models.Trial.ended_at),
+        )
+    )
+    settled: set[uuid.UUID] = set()
+    for query in (discussed, kept, skipped, tried):
+        settled.update(await session.scalars(query))
+    return settled
 
 
 async def list_sessions(
@@ -103,10 +180,14 @@ def append_turn(
     stored.updated_at = now
 
 
-def close_session(stored: models.DeclutteringSession, now: datetime) -> None:
-    """Close the session, once. The caller commits."""
+def close_session(
+    stored: models.DeclutteringSession, outcome: SessionOutcome | None, now: datetime
+) -> None:
+    """Close the session with the person's decision, once: a closed session keeps its outcome.
+    The caller commits."""
     if stored.status != "closed":
         stored.status = "closed"
+        stored.outcome = outcome
         stored.updated_at = now
 
 
@@ -116,7 +197,8 @@ def summary_response(stored: models.DeclutteringSession) -> DeclutteringSessionS
         status=stored.status,  # type: ignore[arg-type]  # the column holds the Literal's values
         created_at=unix_ms(stored.created_at),
         updated_at=unix_ms(stored.updated_at),
-        group=DeclutteringGroup.model_validate(stored.group),
+        target=Target.model_validate(stored.target),
+        outcome=stored.outcome,  # type: ignore[arg-type]  # the column holds the Literal's values
     )
 
 
@@ -129,11 +211,10 @@ def session_response(stored: models.DeclutteringSession) -> DeclutteringSession:
 
 @dataclass
 class TurnOutcome:
-    """A turn that ran: what to store and return, what the grounding check dropped, and the
-    items to embed again, with their text, because a note was added to them."""
+    """A turn that ran: what to store and return, and the items to embed again, with their
+    text, because a note was added to them."""
 
     turn: DeclutteringTurn
-    dropped_ids: list[str]
     to_embed: dict[uuid.UUID, str]
 
 
@@ -152,23 +233,24 @@ async def run_session_turn(
     now: datetime,
 ) -> TurnOutcome:
     """Run the agent on the person's text, after the session's last turns, with the catalog as
-    it is now: the group's items that it still holds, every note, and the active trials. The
-    tools write the catalog as they run, each write committed on its own, so a note or a trial
-    stays when the turn fails after it. The turn is not stored here: the caller appends it.
+    it is now: the target with its replacements as the session stored them, every item with its
+    notes, and the active trials. The tools write the catalog as they run, each write committed
+    on its own, so a note or a trial stays when the turn fails after it. The turn is not stored
+    here: the caller appends it.
 
     The read's transaction ends before the model call (ADR-0007). Raises ApiError as
     `run_turn()` does.
     """
-    group = DeclutteringGroup.model_validate(stored.group)
+    target = Target.model_validate(stored.target)
     items, profile_notes = await read_catalog(session, stored.account_id)
     trials = await active_trials(session, stored.account_id)
     await session.commit()
     writer = CatalogWriter(open_session, stored.account_id, stored.id, embedding_model, now)
     catalog = Catalog(items, profile_notes, trials)
-    result = await run_turn(
+    turn = await run_turn(
         model,
         settings,
-        group,
+        target,
         catalog,
         now.date(),
         [*history(stored, catalog.handles), HumanMessage(text)],
@@ -177,4 +259,4 @@ async def run_session_turn(
         tracer=tracer,
         run_id=run_id,
     )
-    return TurnOutcome(result.turn, result.dropped_ids, writer.to_embed)
+    return TurnOutcome(turn, writer.to_embed)

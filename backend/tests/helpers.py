@@ -1,10 +1,13 @@
 """Helpers for tests that mock OpenRouter with respx: the chat completions of recognition and of
-the chat model, and the embeddings of search."""
+the chat model, and the embeddings of search; and a request over ASGI itself, for the routes
+that stream."""
 
 import json
 from typing import Any
 
+import anyio
 import httpx
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.models import EMBEDDING_DIMENSION
@@ -22,6 +25,10 @@ JPEG_BYTES = b"\xff\xd8\xff\xe0" + bytes(24)
 
 USAGE = {"prompt_tokens": 1850, "completion_tokens": 420, "total_tokens": 2270, "cost": 0.000321}
 EMBEDDING_USAGE = {"prompt_tokens": 12, "total_tokens": 12, "cost": 0.00000024}
+
+# The embedding requests that loading the seed sends: one for the items, and one for the
+# functions of each of its 66 items, as the backfill embeds them.
+SEED_EMBEDDING_REQUESTS = 1 + 66
 
 ITEM_OUTPUT: dict[str, Any] = {
     "box_2d": [120, 80, 640, 410],
@@ -128,3 +135,58 @@ def embed_each_text(request: httpx.Request, usage: object = None) -> httpx.Respo
     """Answer an embeddings request with a vector for each text, without usage unless given."""
     texts = json.loads(request.content)["input"]
     return httpx.Response(200, json=embeddings_body(*(vector(1) for _ in texts), usage=usage))
+
+
+async def stream_over_asgi(
+    app: FastAPI,
+    path: str,
+    body: dict[str, Any] | None,
+    headers: dict[str, str],
+    events: list[dict[str, Any]],
+    leave: anyio.Event | None = None,
+) -> None:
+    """Post `body` as JSON to `path` over ASGI itself, with `headers`, appending each event's
+    data to `events` as the app sends it, and leave once `leave` is set. httpx's ASGITransport
+    hands the test the body only once the app has sent all of it, and tells the app of a
+    disconnect only then, so it can show neither a step before the answer nor a client that
+    leaves."""
+    content = b"" if body is None else json.dumps(body).encode()
+    scope = {
+        "type": "http",
+        # As uvicorn's: a server below spec 2.4 tells the app of a disconnect only on a receive.
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": path,
+        "raw_path": path.encode(),
+        "query_string": b"",
+        "root_path": "",
+        "headers": [
+            (b"host", b"test"),
+            *([(b"content-type", b"application/json")] if body is not None else []),
+            (b"content-length", str(len(content)).encode()),
+            *((name.lower().encode(), value.encode()) for name, value in headers.items()),
+        ],
+        "client": ("127.0.0.1", 50000),
+        "server": ("test", 80),
+    }
+    body_sent = False
+
+    async def receive() -> dict[str, Any]:
+        nonlocal body_sent
+        if not body_sent:
+            body_sent = True
+            return {"type": "http.request", "body": content, "more_body": False}
+        await (leave or anyio.Event()).wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: dict[str, Any]) -> None:
+        if message["type"] == "http.response.start":
+            assert message["status"] == 200
+            return
+        for line in message.get("body", b"").decode().splitlines():
+            if line.startswith("data: "):
+                events.append(json.loads(line.removeprefix("data: ")))
+
+    await app(scope, receive, send)
