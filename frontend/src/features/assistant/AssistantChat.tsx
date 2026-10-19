@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { v4 as uuidv4 } from 'uuid';
 import Composer from '../../components/app/Composer';
 import LoadError from '../../components/app/LoadError';
 import { Button } from '../../components/ui/button';
@@ -18,12 +19,13 @@ import {
 } from '../decluttering/sessionsApi';
 import StartProgress from '../decluttering/StartProgress';
 import {
-  type AssistantResponse,
-  type ChatMessage,
-  type Conversation,
+  appendExchange,
+  type Exchange,
   type Location,
   MAX_MESSAGE_LENGTH,
-  sendMessages,
+  type OutgoingMessage,
+  sendMessage,
+  useConversation,
 } from './assistantApi';
 import AssistantMessage, { ToolCallLine, type ToolCallRow, type Turn } from './AssistantMessage';
 import { LOCATION_FAILED_MESSAGE, readLocation } from './geolocation';
@@ -31,31 +33,31 @@ import { LOCATION_FAILED_MESSAGE, readLocation } from './geolocation';
 // The turn that carries the person's location, after they agreed to share it.
 const USE_MY_LOCATION = 'Use my location';
 
-// An answer goes back as the chat shows it, its clarifying question under the reply, so that the
-// assistant knows what the person's next message answers.
-const answerText = ({ reply, question }: AssistantResponse): string =>
-  question === null ? reply : `${reply}\n\n${question}`;
+const CONVERSATION_LOAD_MESSAGE = 'The conversation could not be loaded.';
 
-const toMessages = (turns: Turn[]): ChatMessage[] =>
-  turns.flatMap((turn): ChatMessage[] => {
-    if (turn.role === 'user') return [{ role: 'user', content: turn.content }];
-    if (turn.role === 'assistant') return [{ role: 'assistant', content: answerText(turn.answer) }];
-    return [];
-  });
+/** The turns of the exchanges: each the person's message, then the answer. */
+const turnsOf = (exchanges: Exchange[]): Turn[] =>
+  exchanges.flatMap(({ id, text, answer }): Turn[] => [
+    { id: `${id}-user`, role: 'user', content: text },
+    {
+      id,
+      role: 'assistant',
+      answer,
+      toolCalls: answer.toolCalls.map((call, index) => ({ ...call, id: index })),
+    },
+  ]);
 
 /**
  * The chat, the home page: the turns from the foot of the screen up, and the composer under them,
- * with the camera. The conversation lives here, and a reload starts a new one. Opened by the
- * capture review, it starts with the items that the review saved.
+ * with the camera. The conversation lives on the server, which keeps its last ten exchanges, so a
+ * reload shows it again. Opened by the capture review, the chat shows the items that the review
+ * saved.
  */
 const AssistantChat: React.FC = () => {
   const routerLocation = useLocation();
   const navigate = useNavigate();
-  const [turns, setTurns] = useState<Turn[]>(() => {
-    const addedItems = readAddedItems(routerLocation.state);
-    // Its key is below those of the counter, which starts at 0.
-    return addedItems.length > 0 ? [{ id: -1, role: 'added', items: addedItems }] : [];
-  });
+  // The items that the capture review saved, shown once: a reload of the page forgets them.
+  const [addedItems] = useState(() => readAddedItems(routerLocation.state));
   const [draft, setDraft] = useState('');
   // The person's location, once they shared it in this conversation. Every later request carries it.
   const [location, setLocation] = useState<Location | null>(null);
@@ -63,7 +65,9 @@ const AssistantChat: React.FC = () => {
   const [locationNotice, setLocationNotice] = useState<string | null>(null);
   // The tool calls of the run in progress, each shown once it has ended
   const [steps, setSteps] = useState<ToolCallRow[]>([]);
-  const nextId = useRef(0);
+  const nextStepId = useRef(0);
+  // The IDs of the messages sent since the chat opened, whose exchanges stand after the saved items
+  const sentIds = useRef(new Set<string>());
   const endRef = useRef<HTMLDivElement>(null);
   const { data: items } = useAllItems();
   const itemsById = useMemo(
@@ -73,21 +77,19 @@ const AssistantChat: React.FC = () => {
   const queryClient = useQueryClient();
   // The open item, which on the desktop stands in a panel beside the chat
   const openItemId = useMatch(routes.item(':id'))?.params.id;
+  const conversation = useConversation();
+  const exchanges = conversation.data;
 
-  const { mutate, isPending, error } = useMutation({
-    mutationFn: (conversation: Conversation) =>
-      sendMessages(conversation, (call) =>
-        setSteps((previous) => [...previous, { ...call, id: nextId.current++ }]),
+  const send = useMutation({
+    mutationFn: (message: OutgoingMessage) =>
+      sendMessage(message, (call) =>
+        setSteps((previous) => [...previous, { ...call, id: nextStepId.current++ }]),
       ),
     onMutate: () => setSteps([]),
     // A failed request shows its retry button at once, and the user decides.
     retry: false,
-    onSuccess: (answer) => {
-      const toolCalls = answer.toolCalls.map((call) => ({ ...call, id: nextId.current++ }));
-      setTurns((previous) => [
-        ...previous,
-        { id: nextId.current++, role: 'assistant', answer, toolCalls },
-      ]);
+    onSuccess: (answer, { id, text }) => {
+      appendExchange(queryClient, { id, text, answer });
       // The assistant changed an item: the catalog is read again wherever it shows.
       if (answer.toolCalls.some((call) => call.name === 'update_item' && call.status === 'ok')) {
         void invalidateItems(queryClient);
@@ -109,43 +111,71 @@ const AssistantChat: React.FC = () => {
   // waits for its start, because it opens the session once its opening turn is ready.
   const thinkItOver = useBeforeYouBuySession();
   const showAiCosts = useUserStore((state) => state.showAiCosts);
-  const busy = isPending || declutter.isPending || thinkItOver.isPending;
+  // Nothing is sent before the conversation has loaded: the message would follow what it holds.
+  const busy =
+    exchanges === undefined || send.isPending || declutter.isPending || thinkItOver.isPending;
 
-  // The saved items are shown once: a reload of the page starts an empty chat.
+  // The saved items are shown once: a reload of the page starts from the stored conversation.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once, on the state the chat opened with
   useEffect(() => {
-    if (readAddedItems(routerLocation.state).length > 0) {
+    if (addedItems.length > 0) {
       navigate(routerLocation.pathname, { replace: true, state: null });
     }
   }, []);
+
+  // The stored conversation, with the saved items between the exchanges that were there when the
+  // chat opened and those sent since, then the message on its way, or the one whose request failed
+  const turns = useMemo((): Turn[] => {
+    const stored = exchanges ?? [];
+    const sent = sentIds.current;
+    const added: Turn[] =
+      addedItems.length > 0 ? [{ id: 'added', role: 'added', items: addedItems }] : [];
+    const sending: Turn[] =
+      send.variables !== undefined && (send.isPending || send.isError)
+        ? [{ id: `${send.variables.id}-user`, role: 'user', content: send.variables.text }]
+        : [];
+    return [
+      ...turnsOf(stored.filter((exchange) => !sent.has(exchange.id))),
+      ...added,
+      ...turnsOf(stored.filter((exchange) => sent.has(exchange.id))),
+      ...sending,
+    ];
+  }, [exchanges, addedItems, send.variables, send.isPending, send.isError]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: scrolls when a turn or a step arrives, a request or a start begins or ends with nothing, or a notice shows
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
   }, [
-    turns,
+    exchanges,
     steps,
-    isPending,
+    send.isPending,
+    send.isError,
     declutter.isPending,
     declutter.data,
     thinkItOver.isPending,
     locationNotice,
   ]);
 
-  const sendTurn = (content: string, shared: Location | null) => {
-    const nextTurns: Turn[] = [...turns, { id: nextId.current++, role: 'user', content }];
-    setTurns(nextTurns);
+  const sendTurn = (text: string, shared: Location | null) => {
+    const id = uuidv4();
+    sentIds.current.add(id);
     setLocationNotice(null);
     declutter.reset();
     thinkItOver.reset();
-    mutate({ messages: toMessages(nextTurns), location: shared });
+    send.mutate({ id, text, location: shared });
   };
 
-  const send = () => {
-    const content = draft.trim();
-    if (content === '' || busy) return;
+  const sendDraft = () => {
+    const text = draft.trim();
+    if (text === '' || busy) return;
     setDraft('');
-    sendTurn(content, location);
+    sendTurn(text, location);
+  };
+
+  // The failed message again, under its ID: an answer that the server stored meanwhile comes back
+  // without another run.
+  const retry = () => {
+    if (send.variables !== undefined) send.mutate(send.variables);
   };
 
   const shareLocation = async () => {
@@ -167,28 +197,37 @@ const AssistantChat: React.FC = () => {
     lastTurn?.role === 'assistant' &&
     lastTurn.answer.needsLocation &&
     location === null &&
-    !isPending;
+    !send.isPending;
   // The items of the last answer, when it offered decluttering on them
   const declutterItems =
-    lastTurn?.role === 'assistant' && lastTurn.answer.offersDecluttering && !isPending
+    lastTurn?.role === 'assistant' && lastTurn.answer.offersDecluttering && !send.isPending
       ? lastTurn.answer.items.map((item) => item.id)
       : null;
   // What the last start of decluttering answered, when nothing stood out
   const nothingToDeclutter = declutter.data?.type === 'nothing' ? declutter.data : null;
   // The thing of the last answer, when it offered to think its purchase over
-  const purchase = lastTurn?.role === 'assistant' && !isPending ? lastTurn.answer.purchase : null;
+  const purchase =
+    lastTurn?.role === 'assistant' && !send.isPending ? lastTurn.answer.purchase : null;
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-6 lg:px-8">
       <h1 className="sr-only">Assistant</h1>
       <div className="flex flex-1 flex-col justify-end gap-6 py-6">
-        {turns.length === 0 && !isPending && (
+        {conversation.isSuccess && turns.length === 0 && (
           <p className="max-w-prose text-muted-foreground">
             Ask where something is, what you own in a color, how to care for an item, what to wear
             tomorrow, or what your catalog is worth. Ask to declutter a part of it, such as your
             bags, or think over something you want to buy. Ask to open a thing, or to change its
             name, its price or how often you use it.
           </p>
+        )}
+        {conversation.isError && !conversation.isFetching && (
+          <LoadError
+            error={conversation.error}
+            message={CONVERSATION_LOAD_MESSAGE}
+            onRetry={() => void conversation.refetch()}
+            testId="assistant-conversation-error"
+          />
         )}
         {turns.map((turn) => (
           <AssistantMessage key={turn.id} turn={turn} itemsById={itemsById} />
@@ -309,7 +348,7 @@ const AssistantChat: React.FC = () => {
             )}
           </div>
         )}
-        {isPending && (
+        {send.isPending && (
           <div className="flex flex-col gap-2">
             {steps.length > 0 && (
               <ul
@@ -330,11 +369,11 @@ const AssistantChat: React.FC = () => {
             </p>
           </div>
         )}
-        {error !== null && !isPending && (
+        {send.error !== null && !send.isPending && (
           <LoadError
-            error={error}
-            message={error.message}
-            onRetry={() => mutate({ messages: toMessages(turns), location })}
+            error={send.error}
+            message={send.error.message}
+            onRetry={retry}
             testId="assistant-error"
           />
         )}
@@ -342,7 +381,7 @@ const AssistantChat: React.FC = () => {
       <Composer
         value={draft}
         onChange={setDraft}
-        onSend={send}
+        onSend={sendDraft}
         disabled={busy}
         label="Your message"
         placeholder="Ask about your things…"

@@ -5,11 +5,14 @@ import {
   BrushCleaning,
   Check,
   EllipsisVertical,
+  Eraser,
   type LucideIcon,
   ShoppingCart,
   SlidersVertical,
 } from 'lucide-react';
+import { useClearConversation } from '../../features/assistant/assistantApi';
 import { useBeforeYouBuyCamera } from '../../features/beforeYouBuy/useBeforeYouBuyCamera';
+import { useAppDialog } from '../../hooks/useAppDialog';
 import { useHideOnScroll } from '../../hooks/useHideOnScroll';
 import { cn } from '../../lib/utils';
 import { routes } from '../../routes';
@@ -87,6 +90,14 @@ const BeforeYouBuyItem: React.FC<{ onSelect: () => void }> = ({ onSelect }) => {
   );
 };
 
+/** *Clear chat* in the menu: the conversation with the assistant goes, after a confirmation. */
+const ClearChatItem: React.FC<{ onSelect: () => void }> = ({ onSelect }) => (
+  <DropdownMenuItem onSelect={onSelect} data-test-id="clear-chat-menu-item">
+    <Eraser aria-hidden="true" />
+    Clear chat
+  </DropdownMenuItem>
+);
+
 const THEMES: readonly { value: Theme; label: string }[] = [
   { value: 'auto', label: 'Auto' },
   { value: 'light', label: 'Light' },
@@ -139,7 +150,28 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, back, phoneTitle }) => {
   const isFlow = title !== undefined && back === undefined;
   // Outside the menu, whose items go when it closes, so that its alert outlives the menu.
   const beforeYouBuyCamera = useBeforeYouBuyCamera();
+  // Outside it too, so that the confirmation of the clearing outlives the menu.
+  const { dialogNode, showAlert, showConfirm } = useAppDialog();
+  const clearConversation = useClearConversation();
   const hidden = useHideOnScroll(HEADER_HEIGHT);
+
+  const clearChat = async () => {
+    const confirmed = await showConfirm({
+      title: 'Clear the chat?',
+      message: 'The conversation with the assistant goes, on every device. Your things stay.',
+      variant: 'danger',
+      confirmLabel: 'Clear chat',
+    });
+    if (!confirmed) return;
+    try {
+      await clearConversation.mutateAsync();
+    } catch (error) {
+      void showAlert({
+        title: 'Clearing failed',
+        message: error instanceof Error ? error.message : 'The chat could not be cleared.',
+      });
+    }
+  };
 
   return (
     <header
@@ -196,6 +228,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, back, phoneTitle }) => {
           </MenuLink>
           {/* The camera opens in the click itself, so that the mobile browser allows it. */}
           <BeforeYouBuyItem onSelect={() => void beforeYouBuyCamera.takePhoto()} />
+          <ClearChatItem onSelect={() => void clearChat()} />
           <DropdownMenuSeparator />
           <ThemeRow />
           <MenuLink to={routes.settings} icon={SlidersVertical} testId="settings-link">
@@ -204,6 +237,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ title, back, phoneTitle }) => {
         </DropdownMenuContent>
       </DropdownMenu>
       {beforeYouBuyCamera.dialogNode}
+      {dialogNode}
     </header>
   );
 };

@@ -1,11 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { makeToken, storeAccountToken } from './utils/account-utils';
+import { mockEmptyConversation } from './utils/assistant-utils';
 import { makeApiItem } from './utils/item-utils';
 import { mockNoTrials } from './utils/trial-utils';
 
 type AssistantRequest = components['schemas']['AssistantRequest'];
 type AssistantResponse = components['schemas']['AssistantResponse'];
+type AssistantConversation = components['schemas']['AssistantConversation'];
+type Exchange = components['schemas']['AssistantMessage'];
 type AssistantEvent =
   | components['schemas']['AssistantStepEvent']
   | components['schemas']['AssistantAnswerEvent']
@@ -23,6 +26,8 @@ const USAGE = {
   costCents: 0.030024,
 };
 const UNAVAILABLE_MESSAGE = 'The assistant is unavailable right now. Try again later.';
+// A message's ID, which the chat makes
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 // The clock stands at noon on this day, so that each request carries it as `today`.
 const TODAY = '2026-10-11';
 const RIGA = { latitude: 56.9496, longitude: 24.1052 };
@@ -76,17 +81,33 @@ const runEvents = (result: AssistantResponse | ErrorResponse) => {
   };
 };
 
-/** Answer each request with the run of the next of `results`, and keep the requests as they arrive. */
+/**
+ * Answer each message with the run of the next of `results`, keep the requests as they arrive, and
+ * keep the conversation as the server does: the exchanges that were answered, which a read gets,
+ * oldest first, and a clearing deletes.
+ */
 const mockAssistant = async (
   page: Page,
   results: (AssistantResponse | ErrorResponse)[],
 ): Promise<AssistantRequest[]> => {
   const requests: AssistantRequest[] = [];
   const pending = [...results];
+  let stored: Exchange[] = [];
   await page.route('**/api/assistant/messages', (route) => {
-    requests.push(route.request().postDataJSON() as AssistantRequest);
+    const request = route.request();
+    if (request.method() === 'GET') {
+      const conversation: AssistantConversation = { messages: stored };
+      return route.fulfill({ json: conversation });
+    }
+    if (request.method() === 'DELETE') {
+      stored = [];
+      return route.fulfill({ status: 204 });
+    }
+    const body = request.postDataJSON() as AssistantRequest;
+    requests.push(body);
     const next = pending.shift();
     if (next === undefined) throw new Error('The test mocked fewer answers than it sent');
+    if ('reply' in next) stored = [...stored, { id: body.id, text: body.text, answer: next }];
     return route.fulfill(runEvents(next));
   });
   return requests;
@@ -104,9 +125,10 @@ test.beforeEach(async ({ page }) => {
   const catalog: ItemListResponse = { items: [BOOTS] };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
   await mockNoTrials(page);
+  await mockEmptyConversation(page);
 });
 
-test('shows the answer with its items, sources and tool calls, and sends the whole conversation', async ({
+test('shows the answer with its items, sources and tool calls, and sends each message under an ID of its own', async ({
   page,
 }) => {
   const requests = await mockAssistant(page, [
@@ -162,17 +184,83 @@ test('shows the answer with its items, sources and tool calls, and sends the who
   await expect(page.getByTestId('assistant-question')).toContainText(
     'The Chelsea boots, or others?',
   );
+  // The server puts the conversation before the message
   expect(requests).toEqual([
-    { messages: [{ role: 'user', content: 'How do I care for my boots?' }], today: TODAY },
-    {
-      messages: [
-        { role: 'user', content: 'How do I care for my boots?' },
-        { role: 'assistant', content: 'Your Brown Chelsea boots want a leather conditioner.' },
-        { role: 'user', content: 'And how often?' },
-      ],
-      today: TODAY,
-    },
+    { id: expect.stringMatching(UUID), text: 'How do I care for my boots?', today: TODAY },
+    { id: expect.stringMatching(UUID), text: 'And how often?', today: TODAY },
   ]);
+  expect(requests[1]?.id).not.toBe(requests[0]?.id);
+});
+
+test('shows the stored conversation again after a reload, and sends the next message after it', async ({
+  page,
+}) => {
+  const requests = await mockAssistant(page, [
+    answer('Which boots do you mean?', { question: 'The Chelsea boots, or others?' }),
+    answer('A leather conditioner, twice a year.'),
+  ]);
+  await page.goto('/');
+  await ask(page, 'How do I care for my boots?');
+  await expect(page.getByTestId('assistant-question')).toContainText(
+    'The Chelsea boots, or others?',
+  );
+
+  await page.reload();
+
+  await expect(page.getByTestId('assistant-message-user')).toHaveText(
+    'How do I care for my boots?',
+  );
+  await expect(page.getByTestId('assistant-message-assistant')).toContainText(
+    'Which boots do you mean?',
+  );
+  await expect(page.getByTestId('assistant-question')).toContainText(
+    'The Chelsea boots, or others?',
+  );
+  expect(requests).toHaveLength(1);
+
+  await ask(page, 'The Chelsea boots');
+
+  await expect(page.getByTestId('assistant-message-assistant')).toHaveCount(2);
+  await expect(page.getByTestId('assistant-message-assistant').last()).toContainText(
+    'A leather conditioner, twice a year.',
+  );
+  expect(requests.map((request) => request.text)).toEqual([
+    'How do I care for my boots?',
+    'The Chelsea boots',
+  ]);
+});
+
+test('clears the chat from the menu after a confirmation, on the server too', async ({ page }) => {
+  await mockAssistant(page, [answer('Two things.')]);
+  await page.goto('/');
+  await ask(page, 'What do I own?');
+  await expect(page.getByTestId('assistant-message-assistant')).toContainText('Two things.');
+
+  await page.getByTestId('app-menu-button').click();
+  await page.getByTestId('clear-chat-menu-item').click();
+
+  await expect(page.getByTestId('app-dialog-title')).toHaveText('Clear the chat?');
+
+  await page.getByTestId('app-dialog-cancel-button').click();
+
+  await expect(page.getByTestId('app-dialog')).toHaveCount(0);
+  await expect(page.getByTestId('assistant-message-assistant')).toHaveCount(1);
+
+  const cleared = page.waitForRequest(
+    (request) => request.method() === 'DELETE' && request.url().endsWith('/api/assistant/messages'),
+  );
+  await page.getByTestId('app-menu-button').click();
+  await page.getByTestId('clear-chat-menu-item').click();
+  await page.getByTestId('app-dialog-confirm-button').click();
+  await cleared;
+
+  await expect(page.getByTestId('assistant-message-user')).toHaveCount(0);
+  await expect(page.getByTestId('assistant-message-assistant')).toHaveCount(0);
+
+  await page.reload();
+
+  await expect(page.getByTestId('assistant-input')).toBeEnabled();
+  await expect(page.getByTestId('assistant-message-assistant')).toHaveCount(0);
 });
 
 test('shows a progress line and disables the input while a request runs', async ({ page }) => {
@@ -181,6 +269,7 @@ test('shows a progress line and disables the input while a request runs', async 
     release = resolve;
   });
   await page.route('**/api/assistant/messages', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
     await released;
     await route.fulfill(runEvents(answer('Two items.')));
   });
@@ -199,7 +288,7 @@ test('shows a progress line and disables the input while a request runs', async 
   await expect(page.getByTestId('assistant-input')).toBeEnabled();
 });
 
-test('shows a failed request with a retry button that sends the conversation again', async ({
+test('shows a failed request with a retry button that sends the message again under its ID', async ({
   page,
 }) => {
   const requests = await mockAssistant(page, [failedRun, answer('Two items.')]);
@@ -216,9 +305,11 @@ test('shows a failed request with a retry button that sends the conversation aga
   await expect(page.getByTestId('assistant-message-assistant')).toContainText('Two items.');
   await expect(error).toHaveCount(0);
   expect(requests).toEqual([
-    { messages: [{ role: 'user', content: 'What do I own?' }], today: TODAY },
-    { messages: [{ role: 'user', content: 'What do I own?' }], today: TODAY },
+    { id: expect.stringMatching(UUID), text: 'What do I own?', today: TODAY },
+    { id: expect.stringMatching(UUID), text: 'What do I own?', today: TODAY },
   ]);
+  // Under the first try's ID, so that an answer the server stored meanwhile comes back
+  expect(requests[1]?.id).toBe(requests[0]?.id);
 });
 
 test('opens a cited item over the chat, pages through the answer, and keeps the conversation', async ({
@@ -388,27 +479,9 @@ test('offers to share the location when the answer needs it, and sends it with t
   // Rounded to two decimals in the browser, and only in the body
   const location = { latitude: 56.95, longitude: 24.11 };
   expect(requests).toEqual([
-    { messages: [{ role: 'user', content: 'What should I wear tomorrow?' }], today: TODAY },
-    {
-      messages: [
-        { role: 'user', content: 'What should I wear tomorrow?' },
-        { role: 'assistant', content: 'I need your location or a place.' },
-        { role: 'user', content: 'Use my location' },
-      ],
-      today: TODAY,
-      location,
-    },
-    {
-      messages: [
-        { role: 'user', content: 'What should I wear tomorrow?' },
-        { role: 'assistant', content: 'I need your location or a place.' },
-        { role: 'user', content: 'Use my location' },
-        { role: 'assistant', content: 'Take the trench coat and an umbrella.' },
-        { role: 'user', content: 'And on Saturday?' },
-      ],
-      today: TODAY,
-      location,
-    },
+    { id: expect.stringMatching(UUID), text: 'What should I wear tomorrow?', today: TODAY },
+    { id: expect.stringMatching(UUID), text: 'Use my location', today: TODAY, location },
+    { id: expect.stringMatching(UUID), text: 'And on Saturday?', today: TODAY, location },
   ]);
 });
 

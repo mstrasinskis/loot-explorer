@@ -1,5 +1,6 @@
 import { expect, type Page, type Route, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
+import { mockEmptyConversation } from './utils/assistant-utils';
 import { makeToken, storeAccountToken } from './utils/account-utils';
 import { mockNoTrials } from './utils/trial-utils';
 
@@ -58,6 +59,7 @@ test.beforeEach(async ({ page }) => {
   const catalog: ItemListResponse = { items: [] };
   await page.route('**/api/items', (route) => route.fulfill({ json: catalog }));
   await mockNoTrials(page);
+  await mockEmptyConversation(page);
 });
 
 test('creates a catalog, and opens it once the user saved the token', async ({ page }) => {
