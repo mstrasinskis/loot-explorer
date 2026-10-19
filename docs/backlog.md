@@ -155,7 +155,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Candidates:**
   - an ownership-cost calculation, per use and per year. It must handle an unknown purchase date (`-1`) and never-used items (`daysBetweenUses === 0`).
   - an item's age in what `search_catalog` and `list_catalog` return, now that the prompt holds the date of today when the app sends it, or a tool for one item's details. Their results already hold the price, the upkeep and the usage frequency.
-- **Where to start:** after Stage 5. Like the Stage 5 tools, a new tool only reads, and its account comes from the request.
+- **Where to start:** after Stage 5. A new tool's account comes from the request, and one that writes follows `update_item`: only an item that a tool returned in the request, only what the user asked for, and the old value in the answer.
 
 ### Keep the assistant's conversation across pages
 
