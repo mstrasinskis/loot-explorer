@@ -177,6 +177,7 @@ def reply(
     question: str | None = None,
     offers_decluttering: bool = False,
     purchase: dict[str, Any] | None = None,
+    open_item: str | None = None,
 ) -> AIMessage:
     """An assistant turn that answers through the reply tool."""
     arguments = {
@@ -186,6 +187,7 @@ def reply(
         "question": question,
         "offers_decluttering": offers_decluttering,
         "purchase": purchase,
+        "open_item": open_item,
     }
     return tool_calls(("AssistantReply", arguments))
 

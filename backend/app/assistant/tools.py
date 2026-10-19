@@ -1,6 +1,8 @@
-"""The assistant's tools: five closures over the request's account, which only read: the catalog,
-the knowledge base and the weather. Each records its call in the request's trace, and returns an
-explicit error result when it fails, so that the model can never mistake a failure for data."""
+"""The assistant's tools: six closures over the request's account. Five only read: the catalog,
+the knowledge base and the weather. `update_item` changes the fields of an item that the user
+asked to change, bound to the items that a tool returned in the request. Each records its call in
+the request's trace, and returns an explicit error result when it fails, so that the model can
+never mistake a failure for data."""
 
 import json
 import re
@@ -13,6 +15,7 @@ from typing import Any, Literal
 
 from langchain_core.tools import BaseTool, tool
 from langchain_postgres import PGVectorStore
+from pydantic import ValidationError
 from sqlalchemy import Text, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -29,6 +32,8 @@ from app.assistant.weather import (
 )
 from app.catalog.fields import CATEGORIES, COLORS, USAGE_FREQUENCIES
 from app.catalog.handles import handle, parse_handle
+from app.catalog.schemas import ItemInput
+from app.catalog.service import save_item
 from app.db import SessionFactory
 from app.dependencies import RecordUsage
 from app.errors import ApiError, ErrorCode
@@ -37,12 +42,26 @@ from app.llm.embeddings import OpenRouterEmbeddings
 from app.models import Item
 from app.schemas import Usage
 from app.search.catalog import search_catalog as nearest_items
+from app.search.index import embed_item
 from app.usage.service import UsageKind, with_usage
 
 KNOWLEDGE_RESULTS = 5
 # list_catalog returns at most this many items, and says when more follow.
 MAX_LISTED = 50
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+# The usage frequencies as update_item takes them, the labels of the results, in lower case
+_DAYS_BY_FREQUENCY = {label.lower(): days for days, label in USAGE_FREQUENCIES.items()}
+# The argument of update_item behind each field of the item whose value can fail validation
+_ARGUMENTS = {"days_between_uses": "usage_frequency"}
+# The word of a changed field in update_item's summary, by its key in the results
+_FIELD_WORDS = {
+    "name": "name",
+    "category": "category",
+    "colors": "colors",
+    "purchasePrice": "price",
+    "annualUpkeep": "upkeep",
+    "usageFrequency": "usage",
+}
 
 
 class ToolError(Exception):
@@ -180,7 +199,7 @@ def describe_error(error: Exception) -> str:
 
 
 def build_tools(context: ToolContext) -> list[BaseTool]:
-    """The five tools, bound to `context`. Their docstrings are what the model reads."""
+    """The six tools, bound to `context`. Their docstrings are what the model reads."""
 
     @tool
     async def search_catalog(query: str) -> str:
@@ -256,7 +275,54 @@ def build_tools(context: ToolContext) -> list[BaseTool]:
         given = {name: value for name, value in arguments.items() if value is not None}
         return await context.run("get_weather", given, _weather(context, days, part, place))
 
-    return [search_catalog, list_catalog, search_knowledge_base, summarize_catalog, get_weather]
+    @tool
+    async def update_item(
+        item: str,
+        name: str | None = None,
+        category: str | None = None,
+        colors: list[str] | None = None,
+        purchase_price: float | None = None,
+        annual_upkeep: float | None = None,
+        usage_frequency: str | None = None,
+    ) -> str:
+        """Change the fields of one of the user's items that the user asked to change, to the
+        values they gave, and nothing else. `item` is the item's ID, such as 23K, as
+        search_catalog or list_catalog returned it in this turn: find the item first. Give only
+        the fields to change: `name`; `category`, one of: accessories, bags, cable, care,
+        cleaning, clothing, electronics, footwear, furniture, hobbies, home, kitchen, mobility,
+        paper, pets, sports, storage, textiles, tools, other; `colors`, the item's colors from
+        now on, one to three of: red, orange, yellow, green, blue, purple, pink, brown, navy,
+        olive, maroon, black, white, gray, beige, silver, gold, rose gold, transparent,
+        multicolor, the dominant first; `purchase_price` and `annual_upkeep`, in US dollars,
+        zero or more; `usage_frequency`, one of: Never, Hardly ever, Once or twice a year, A few
+        times a year, Every few months, Monthly, Every couple of weeks, Weekly, A few times a
+        week, Almost every day, Daily, Many times a day. The notes, the functions, the photo, the
+        purchase date and the container cannot be changed here: the item's card edits them. The
+        result has the item as it is now, and `changed`, each field that changed with its old
+        and its new value. An ID that no tool returned in this turn, an item that is no longer in
+        the catalog, a value outside the lists or below zero, and a call without a field are
+        errors, and change nothing."""
+        arguments = {
+            "name": name,
+            "category": category,
+            "colors": colors,
+            "purchase_price": purchase_price,
+            "annual_upkeep": annual_upkeep,
+            "usage_frequency": usage_frequency,
+        }
+        given = {key: value for key, value in arguments.items() if value is not None}
+        return await context.run(
+            "update_item", {"item": item} | given, _update(context, item, given)
+        )
+
+    return [
+        search_catalog,
+        list_catalog,
+        search_knowledge_base,
+        summarize_catalog,
+        get_weather,
+        update_item,
+    ]
 
 
 def _count(number: int, noun: str) -> str:
@@ -264,10 +330,9 @@ def _count(number: int, noun: str) -> str:
     return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
 
 
-def _brief(trace: Trace, item: Item) -> dict[str, Any]:
-    """An item as a result lists it, recorded in the trace."""
+def _fields(item: Item | ItemInput) -> dict[str, Any]:
+    """The fields of an item as a result lists them, besides its ID."""
     return {
-        "id": trace.add_item(item.id, item.number, item.name),
         "name": item.name,
         "category": item.category,
         "colors": item.colors,
@@ -275,6 +340,11 @@ def _brief(trace: Trace, item: Item) -> dict[str, Any]:
         "annualUpkeep": item.annual_upkeep,
         "usageFrequency": USAGE_FREQUENCIES.get(item.days_between_uses),
     }
+
+
+def _brief(trace: Trace, item: Item) -> dict[str, Any]:
+    """An item as a result lists it, recorded in the trace."""
+    return {"id": trace.add_item(item.id, item.number, item.name)} | _fields(item)
 
 
 async def _load_items(
@@ -436,6 +506,95 @@ async def _summarize(context: ToolContext) -> tuple[dict[str, Any], str]:
         ],
     }
     return result, _count(item_count, "item")
+
+
+def _known_item(trace: Trace, text: str) -> uuid.UUID:
+    """The item that the model names by `text`: a handle that a tool returned in this request,
+    which is what binds a write to the items the model was shown."""
+    number = parse_handle(text)
+    item_id = None if number is None else trace.numbers.get(number)
+    if item_id is None:
+        raise ToolError(
+            "No item of this turn has this ID. Find the item with search_catalog or list_catalog "
+            "first, and copy its ID from the result."
+        )
+    return item_id
+
+
+def _requested_fields(changes: dict[str, Any]) -> dict[str, Any]:
+    """The fields of the item behind update_item's arguments: the texts trimmed, the list values
+    in lower case, as their lists are, and the usage frequency as the days between uses."""
+    fields = dict(changes)
+    if "name" in fields:
+        fields["name"] = fields["name"].strip()
+        if not fields["name"]:
+            raise ToolError("name must not be blank.")
+    if "category" in fields:
+        fields["category"] = fields["category"].strip().lower()
+    if "colors" in fields:
+        fields["colors"] = [color.strip().lower() for color in fields["colors"]]
+    if "usage_frequency" in fields:
+        label = str(fields.pop("usage_frequency"))
+        days = _DAYS_BY_FREQUENCY.get(label.strip().lower())
+        if days is None:
+            raise ToolError(
+                f"Unknown usage frequency: {label[:40]!r}. The frequencies are: "
+                f"{', '.join(USAGE_FREQUENCIES.values())}."
+            )
+        fields["days_between_uses"] = days
+    return fields
+
+
+def _problems(error: ValidationError) -> str:
+    """Why the item would not validate, as the item API says it, by update_item's arguments."""
+    problems = []
+    for problem in error.errors():
+        field_name = str(problem["loc"][0]) if problem["loc"] else "item"
+        problems.append(f"{_ARGUMENTS.get(field_name, field_name)}: {problem['msg']}")
+    return f"Invalid value: {'; '.join(problems)}."
+
+
+async def _update(
+    context: ToolContext, item: str, changes: dict[str, Any]
+) -> tuple[dict[str, Any], str]:
+    item_id = _known_item(context.trace, item)
+    if not changes:
+        raise ToolError("Nothing to change: give at least one field.")
+    fields = _requested_fields(changes)
+    async with context.sessionmaker() as session:
+        # Locked until the commit, so that the save writes over no edit made meanwhile
+        current = await session.get(Item, (context.account_id, item_id), with_for_update=True)
+        if current is None:
+            raise ToolError("This item is no longer in the catalog: it was deleted.")
+        before = ItemInput.model_validate(current, from_attributes=True)
+        try:
+            after = ItemInput.model_validate(before.model_dump(by_alias=False) | fields)
+        except ValidationError as error:
+            raise ToolError(_problems(error)) from None
+        was, becomes = _fields(before), _fields(after)
+        changed = {
+            key: {"from": was[key], "to": becomes[key]} for key in was if was[key] != becomes[key]
+        }
+        number, text = current.number, None
+        if changed:
+            # Out of the session's memory, so that the save's RETURNING row is read afresh:
+            # the loaded row would keep its old values, and the save would find its entry current.
+            session.expunge(current)
+            _, _, text = await save_item(
+                session, context.account_id, item_id, after, context.embeddings.model
+            )
+        else:
+            await session.commit()
+    if text is not None:
+        # Now, as the save's background task would, so that the next search sees the change
+        await embed_item(
+            context.embeddings, context.sessionmaker, context.account_id, item_id, text
+        )
+    item_fields = {"id": context.trace.add_item(item_id, number, after.name)} | becomes
+    result = {"item": item_fields, "changed": changed}
+    if not changed:
+        return result, "nothing changed"
+    return result, f"{after.name}: {', '.join(_FIELD_WORDS[key] for key in changed)}"
 
 
 def _parse_days(days: list[str]) -> list[date]:
