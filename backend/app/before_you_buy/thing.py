@@ -8,10 +8,12 @@ from pydantic_core import PydanticCustomError
 
 from app.catalog.fields import (
     MAX_COLORS,
+    MAX_FUNCTIONS_PER_ITEM,
     MAX_NAME_LENGTH,
     MAX_NOTES_PER_ITEM,
     Category,
     Color,
+    FunctionText,
     NoteText,
     Storable,
 )
@@ -43,6 +45,9 @@ class BeforeYouBuyThing(ApiModel):
     notes: list[str] = Field(
         description="One sentence each: what it is, its details and its purposes"
     )
+    functions: list[str] = Field(
+        default_factory=list, description="What it can do, a short phrase each"
+    )
     category: Category
     colors: list[Color] = Field(description="The dominant color first, or none when unknown")
     purchase_price: float | None = Field(
@@ -57,6 +62,11 @@ class BeforeYouBuyThingInput(StrictApiModel):
     name: ThingName
     notes: list[NoteText] = Field(
         default_factory=list, max_length=MAX_NOTES_PER_ITEM, description="One sentence each"
+    )
+    functions: list[FunctionText] = Field(
+        default_factory=list,
+        max_length=MAX_FUNCTIONS_PER_ITEM,
+        description="What it can do, a short phrase each",
     )
     category: Category
     colors: Annotated[

@@ -21,6 +21,7 @@ NOW = datetime(2026, 10, 13, 12, tzinfo=UTC)
 THING = BeforeYouBuyThing(
     name="Black rain jacket",
     notes=["A light waterproof jacket.", "Packs into its own pocket."],
+    functions=["keeps rain off", "packs small"],
     category="clothing",
     colors=["black"],
     purchase_price=89,
@@ -44,7 +45,9 @@ def owned(number: int, name: str, **fields: object) -> OwnedItem:
 
 
 def test_the_prompt_lists_the_thing_the_items_near_it_and_the_person() -> None:
-    shell = owned(1, "Navy shell jacket", notes=("Waterproof, with a hood.",))
+    shell = owned(
+        1, "Navy shell jacket", notes=("Waterproof, with a hood.",), functions=("keeps rain off",)
+    )
     parka = owned(
         2,
         "Green parka",
@@ -64,11 +67,13 @@ def test_the_prompt_lists_the_thing_the_items_near_it_and_the_person() -> None:
     assert prompt.startswith(RULES)
     assert (
         "# The thing\n\n**Black rain jacket**\n\n- Category: clothing\n- Colors: black\n"
-        "- Price: $89\n- A light waterproof jacket.\n- Packs into its own pocket.\n" in prompt
+        "- Price: $89\n- Functions: keeps rain off; packs small\n- A light waterproof jacket.\n"
+        "- Packs into its own pocket.\n" in prompt
     )
     assert (
         f"# What they own like it\n\n- ID {handle(1)}: Navy shell jacket (clothing; navy; used "
         "weekly; bought 3 months ago for $52, upkeep $0 a year; about $1.00 per use so far)\n"
+        "  Functions: keeps rain off\n"
         "  - Waterproof, with a hood.\n"
         f"- ID {handle(2)}: Green parka (clothing; green, black; used monthly; bought 2 years ago "
         "for $180, upkeep $10 a year; about $7.68 per use so far)\n" in prompt
@@ -81,7 +86,9 @@ def test_the_prompt_lists_the_thing_the_items_near_it_and_the_person() -> None:
 
 
 def test_a_thing_without_price_or_colors_and_nothing_near_it() -> None:
-    thing = THING.model_copy(update={"colors": [], "purchase_price": None, "notes": []})
+    thing = THING.model_copy(
+        update={"colors": [], "purchase_price": None, "notes": [], "functions": []}
+    )
 
     prompt = build_session_prompt(thing, [], [], NOW)
 

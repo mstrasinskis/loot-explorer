@@ -64,6 +64,7 @@ PATH = "/api/before-you-buy/sessions"
 THING = {
     "name": "Black rain jacket",
     "notes": ["A light waterproof jacket.", "Packs into its own pocket."],
+    "functions": ["keeps rain off"],
     "category": "clothing",
     "colors": ["black"],
     "purchasePrice": 89,
@@ -286,7 +287,7 @@ async def test_a_photo_leaves_a_thumbnail_and_a_thing_from_the_chat_needs_none(
     response = await start(api, token, thing)
     assert response.status_code == 201, response.text
     assert (response.json()["thing"], response.json()["thumbnail"]) == (
-        {**thing, "notes": [], "colors": [], "purchasePrice": None},
+        {**thing, "notes": [], "functions": [], "colors": [], "purchasePrice": None},
         None,
     )
 
@@ -329,6 +330,8 @@ async def test_a_photo_that_is_no_image_is_refused_before_any_call(
             {"thing": {**THING, "purchasePrice": -1}},
             [("body.thing.purchasePrice", "greater_than_equal")],
         ),
+        ({"thing": {**THING, "functions": [" "]}}, [("body.thing.functions.0", "blank_function")]),
+        ({"thing": {**THING, "functions": ["f"] * 11}}, [("body.thing.functions", "too_long")]),
         ({"thing": {**THING, "size": "M"}}, [("body.thing.size", "extra_forbidden")]),
         ({"thing": THING, "photo": "not a data URL"}, [("body.photo", "invalid_photo")]),
         ({"thing": THING, "photo": "data:image/png;base64,***"}, [("body.photo", "invalid_photo")]),

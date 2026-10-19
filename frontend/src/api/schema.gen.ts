@@ -913,6 +913,11 @@ export interface components {
              * @description The dominant color first, or none when unknown
              */
             colors: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "multicolor")[];
+            /**
+             * Functions
+             * @description What it can do, a short phrase each
+             */
+            functions?: string[];
             /** Name */
             name: string;
             /**
@@ -942,6 +947,11 @@ export interface components {
              * @description The dominant color first, each once, or none when unknown
              */
             colors?: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "multicolor")[];
+            /**
+             * Functions
+             * @description What it can do, a short phrase each
+             */
+            functions?: string[];
             /** Name */
             name: string;
             /**

@@ -542,6 +542,14 @@
             "title": "Colors",
             "type": "array"
           },
+          "functions": {
+            "description": "What it can do, a short phrase each",
+            "items": {
+              "type": "string"
+            },
+            "title": "Functions",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -636,6 +644,16 @@
             },
             "maxItems": 3,
             "title": "Colors",
+            "type": "array"
+          },
+          "functions": {
+            "description": "What it can do, a short phrase each",
+            "items": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Functions",
             "type": "array"
           },
           "name": {

@@ -831,6 +831,7 @@ async def test_a_purchase_case_records_the_thing(
         {
             "name": "Black rain jacket",
             "notes": [],
+            "functions": [],
             "category": "clothing",
             "colors": ["black"],
             "purchasePrice": None,
