@@ -163,6 +163,7 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
                 "annualUpkeep": 0,
                 "usageFrequency": "Weekly",
                 "notes": [ITEM["notes"][0]["text"]],
+                "functions": [],
                 "storedIn": {"id": handle(1), "name": "Nightstand"},
             },
             {
@@ -174,6 +175,7 @@ async def test_search_catalog_returns_the_nearest_items_with_their_containers(
                 "annualUpkeep": 0,
                 "usageFrequency": "Weekly",
                 "notes": [ITEM["notes"][0]["text"]],
+                "functions": [],
                 "storedIn": None,
             },
         ]
