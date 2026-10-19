@@ -2,7 +2,7 @@
 
 Only an unusable item is bad, and _normalize_item() says what that means. The other flaws are
 repaired: unknown enum values become the defaults, or are left out of the colors, negative numbers
-become 0, text is trimmed and clipped, and blank or repeated notes are left out.
+become 0, text is trimmed and clipped, and blank or repeated notes and functions are left out.
 """
 
 import math
@@ -16,6 +16,8 @@ from app.catalog.fields import (
     DEFAULT_CATEGORY,
     DEFAULT_COLOR,
     MAX_COLORS,
+    MAX_FUNCTION_LENGTH,
+    MAX_FUNCTIONS_PER_ITEM,
     MAX_NAME_LENGTH,
     MAX_NOTE_LENGTH,
     MAX_NOTES_PER_ITEM,
@@ -105,6 +107,19 @@ def _normalize_notes(value: object) -> list[str]:
     return list(dict.fromkeys(note for note in notes if note))[:MAX_NOTES_PER_ITEM]
 
 
+def _normalize_functions(value: object) -> list[str]:
+    """The functions, cleaned as the notes are. A missing or null list is an empty one, for a
+    provider that ignores the schema's `required`."""
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise InvalidModelOutputError("functions must be an array.")
+    functions = [_normalize_text(function, "function", MAX_FUNCTION_LENGTH) for function in value]
+    return list(dict.fromkeys(function for function in functions if function))[
+        :MAX_FUNCTIONS_PER_ITEM
+    ]
+
+
 def _normalize_colors(value: object) -> list[Color]:
     """The known colors in their order, each once and at most MAX_COLORS of them, or the
     default when none is known."""
@@ -128,7 +143,7 @@ def _normalize_item(value: object) -> DetectedItem:
     An item is bad when it is not an object, when a field is missing or has the wrong type, when
     a number is not finite, when its box does not describe an area within the image, or when it
     has no name. Unknown enum values become the defaults, or are left out of the colors, negative
-    numbers become 0, text is clipped, and blank or repeated notes are left out.
+    numbers become 0, text is clipped, and blank or repeated notes and functions are left out.
     """
     if not _is_record(value):
         raise InvalidModelOutputError("Each detected item must be an object.")
@@ -138,6 +153,7 @@ def _normalize_item(value: object) -> DetectedItem:
         box_2d=_normalize_box(value.get("box_2d")),
         name=_normalize_name(value.get("name")),
         notes=_normalize_notes(value.get("notes")),
+        functions=_normalize_functions(value.get("functions")),
         category=_find_option(value.get("category"), CATEGORIES) or DEFAULT_CATEGORY,
         colors=_normalize_colors(value.get("colors")),
         purchase_price=_normalize_number(value.get("purchasePrice"), "purchasePrice"),

@@ -14,6 +14,8 @@ import {
 } from '../../components/ui/dialog';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { ITEM_CATEGORIES, ITEM_CATEGORY_LABELS } from '../../item/itemCategory';
+import { newFunctionDraft } from '../../item/functionDraft';
+import { MAX_ITEM_FUNCTIONS } from '../../item/itemFunction';
 import { MAX_ITEM_NOTES } from '../../item/note';
 import { newNoteDraft } from '../../item/noteDraft';
 import ColorDotSelector from './ColorDotSelector';
@@ -115,6 +117,17 @@ const ItemEditForm: React.FC<ItemEditFormProps> = ({ item, onSave, onClose }) =>
               max={MAX_ITEM_NOTES}
               rowLabel="Note"
               testIdPrefix="item-edit-note"
+            />
+          </ContentSection>
+
+          <ContentSection as="h3" title="Functions">
+            <TextListField
+              value={draft.functions}
+              onChange={(functions) => update({ functions })}
+              newRow={newFunctionDraft}
+              max={MAX_ITEM_FUNCTIONS}
+              rowLabel="Function"
+              testIdPrefix="item-edit-function"
             />
           </ContentSection>
 

@@ -19,6 +19,7 @@ export const makeApiItem = (name: string, fields: Partial<ApiItem> = {}): ApiIte
         createdAt: now,
       },
     ],
+    functions: [],
     colors: ['black'],
     purchaseDate: -1,
     purchasePrice: 20,

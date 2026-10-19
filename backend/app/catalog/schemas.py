@@ -10,12 +10,15 @@ from pydantic import AfterValidator, Field, field_validator
 from pydantic_core import PydanticCustomError
 
 from app.catalog.fields import (
+    MAX_FUNCTIONS_PER_ITEM,
     MAX_NOTES_PER_ITEM,
     MAX_SAFE_INTEGER,
     STORED_IN_PATTERN,
     Category,
     Colors,
     DaysBetweenUses,
+    FunctionSource,
+    FunctionText,
     Name,
     NoteSource,
     NoteText,
@@ -71,12 +74,61 @@ Notes = Annotated[
 ]
 
 
+class FunctionInput(StrictApiModel):
+    """A function as a client saves it: one capability of the item as a short phrase. Within
+    its item's list, a function is identified by its text: a save keeps the matching functions
+    as they are, with their embeddings, and writes the others anew."""
+
+    text: FunctionText = Field(
+        description="A capability as a short phrase in English, such as `boils water`"
+    )
+    source: FunctionSource = Field(
+        description="Who wrote the function: the recognition, the user or the refresh of the "
+        "functions. A function that a save keeps also keeps its source."
+    )
+
+
+class Function(FunctionInput):
+    """A saved function."""
+
+    created_at: int = Field(
+        description="Unix milliseconds, set by the server when the function was first saved"
+    )
+
+    @field_validator("created_at", mode="before")
+    @classmethod
+    def created_at_as_unix_ms(cls, value: object) -> object:
+        # The database holds a timestamp.
+        if isinstance(value, datetime):
+            return unix_ms(value)
+        return value
+
+
+def check_unique_functions(value: list[FunctionInput]) -> list[FunctionInput]:
+    if len({function.text for function in value}) < len(value):
+        raise PydanticCustomError("duplicate_function", "Each function needs a text of its own")
+    return value
+
+
+Functions = Annotated[
+    list[FunctionInput],
+    Field(
+        default_factory=list,
+        max_length=MAX_FUNCTIONS_PER_ITEM,
+        description="In the order they are shown. The recognition fills them at capture, the "
+        "person edits them, and the refresh of the functions writes them from the item's text.",
+    ),
+    AfterValidator(check_unique_functions),
+]
+
+
 class ItemInput(StrictApiModel):
     """An item as a client saves it: the fields that a client sets. The columns of the `items`
     table have their names."""
 
     name: Name
     notes: Notes
+    functions: Functions
     colors: Colors
     purchase_date: int = Field(
         ge=-MAX_SAFE_INTEGER,
@@ -107,6 +159,7 @@ class Item(ItemInput):
 
     id: uuid.UUID
     notes: list[Note]  # type: ignore[assignment]  # the saved notes, with their times
+    functions: list[Function]  # type: ignore[assignment]  # the saved functions, with their times
     creation_time: int = Field(description="Unix milliseconds, set by the server")
     last_edited_time: int = Field(description="Unix milliseconds, set by the server")
     thumbnail: str | None = Field(

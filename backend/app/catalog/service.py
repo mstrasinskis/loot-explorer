@@ -7,12 +7,16 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.catalog.functions import replace_functions
 from app.catalog.notes import replace_notes
 from app.catalog.photos import PhotoStore, make_thumbnail
 from app.catalog.schemas import ItemInput
 from app.models import Account, Item
 from app.schemas import unix_ms
 from app.search.index import delete_stale_entry
+
+# The fields of the item that are rows of other tables, not columns of its own
+_LISTS = {"notes", "functions"}
 
 
 async def list_items(session: AsyncSession, account_id: uuid.UUID) -> list[Item]:
@@ -43,20 +47,21 @@ async def save_item(
     item: ItemInput,
     embedding_model: str,
 ) -> tuple[Item, bool, str | None]:
-    """Create or replace an item with its notes. Return it, whether it was created, and the text
-    to embed, or None when its embedding entry is current.
+    """Create or replace an item with its notes and its functions. Return it, whether it was
+    created, and the text to embed, or None when its embedding entry is current.
 
     The server sets the times and, on creation, the item's number. A replace keeps the creation
-    time and the number, keeps the notes that the request repeats, and deletes a stale entry, so
-    a search never meets a vector of old text.
+    time and the number, keeps the notes and the functions that the request repeats, and deletes
+    a stale entry, so a search never meets a vector of old text. A new function has no embedding
+    until `embed_functions()` in app/search/functions.py makes it.
     """
     now = datetime.now(UTC)
-    fields = item.model_dump(mode="json", exclude={"notes"})
+    fields = item.model_dump(mode="json", exclude=_LISTS)
     # The columns have the names of the API model's fields.
     columns = {
         name: fields[field.alias]
         for name, field in ItemInput.model_fields.items()
-        if name != "notes"
+        if name not in _LISTS
     }
 
     # Two requests that race to create one ID can both get 201. The upsert stores the right
@@ -92,7 +97,8 @@ async def save_item(
     saved = result.scalar_one()
     # After the upsert, whose row lock keeps a second save and an embedding task waiting
     await replace_notes(session, account_id, item_id, item.notes, now)
-    await session.refresh(saved, ["notes"])
+    await replace_functions(session, account_id, item_id, item.functions, now)
+    await session.refresh(saved, ["notes", "functions"])
     text = await delete_stale_entry(session, saved, embedding_model)
     await session.commit()
     return saved, existing_number is None, text

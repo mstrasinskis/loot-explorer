@@ -542,6 +542,14 @@
             "title": "Colors",
             "type": "array"
           },
+          "functions": {
+            "description": "What it can do, a short phrase each",
+            "items": {
+              "type": "string"
+            },
+            "title": "Functions",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -636,6 +644,16 @@
             },
             "maxItems": 3,
             "title": "Colors",
+            "type": "array"
+          },
+          "functions": {
+            "description": "What it can do, a short phrase each",
+            "items": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Functions",
             "type": "array"
           },
           "name": {
@@ -1530,6 +1548,14 @@
             "title": "Colors",
             "type": "array"
           },
+          "functions": {
+            "description": "What the item can do, each a short phrase in English such as `boils water`, the main ones first, or none when the photo does not tell. They fit the item API's functions as they are.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Functions",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1552,6 +1578,7 @@
           "box_2d",
           "name",
           "notes",
+          "functions",
           "category",
           "colors",
           "purchasePrice"
@@ -1721,6 +1748,202 @@
         "title": "FieldError",
         "type": "object"
       },
+      "Function": {
+        "additionalProperties": false,
+        "description": "A saved function.",
+        "properties": {
+          "createdAt": {
+            "description": "Unix milliseconds, set by the server when the function was first saved",
+            "title": "Createdat",
+            "type": "integer"
+          },
+          "source": {
+            "description": "Who wrote the function: the recognition, the user or the refresh of the functions. A function that a save keeps also keeps its source.",
+            "enum": [
+              "recognition",
+              "user",
+              "refresh"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "description": "A capability as a short phrase in English, such as `boils water`",
+            "maxLength": 100,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "source",
+          "createdAt"
+        ],
+        "title": "Function",
+        "type": "object"
+      },
+      "FunctionInput": {
+        "additionalProperties": false,
+        "description": "A function as a client saves it: one capability of the item as a short phrase. Within\nits item's list, a function is identified by its text: a save keeps the matching functions\nas they are, with their embeddings, and writes the others anew.",
+        "properties": {
+          "source": {
+            "description": "Who wrote the function: the recognition, the user or the refresh of the functions. A function that a save keeps also keeps its source.",
+            "enum": [
+              "recognition",
+              "user",
+              "refresh"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "description": "A capability as a short phrase in English, such as `boils water`",
+            "maxLength": 100,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "source"
+        ],
+        "title": "FunctionInput",
+        "type": "object"
+      },
+      "FunctionsRefreshDoneEvent": {
+        "description": "The last event of a run that reached its end.",
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          },
+          "current": {
+            "title": "Current",
+            "type": "integer"
+          },
+          "generated": {
+            "title": "Generated",
+            "type": "integer"
+          },
+          "total": {
+            "description": "How many items the run covered",
+            "title": "Total",
+            "type": "integer"
+          },
+          "type": {
+            "const": "done",
+            "title": "Type",
+            "type": "string"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the run billed in all, under the chat model's name, or null"
+          }
+        },
+        "required": [
+          "type",
+          "total",
+          "generated",
+          "current",
+          "changed",
+          "usage"
+        ],
+        "title": "FunctionsRefreshDoneEvent",
+        "type": "object"
+      },
+      "FunctionsRefreshErrorEvent": {
+        "description": "The last event of a run that failed, with the API's error body.",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          },
+          "type": {
+            "const": "error",
+            "title": "Type",
+            "type": "string"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null unless the provider billed the run"
+          }
+        },
+        "required": [
+          "type",
+          "error",
+          "usage"
+        ],
+        "title": "FunctionsRefreshErrorEvent",
+        "type": "object"
+      },
+      "FunctionsRefreshItemEvent": {
+        "description": "One item of the run, sent once it is done.",
+        "properties": {
+          "functionCount": {
+            "description": "How many functions the item has now",
+            "title": "Functioncount",
+            "type": "integer"
+          },
+          "index": {
+            "description": "The item's place in the run, from 1",
+            "title": "Index",
+            "type": "integer"
+          },
+          "itemId": {
+            "format": "uuid",
+            "title": "Itemid",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outcome": {
+            "description": "`generated`: the model named the functions, which replaced the item's but the person's own; `current`: the model had read the item's text already, so it was not asked; `changed`: the item was edited during its call and keeps its functions until the next refresh",
+            "enum": [
+              "generated",
+              "current",
+              "changed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "total": {
+            "description": "How many items the run covers",
+            "title": "Total",
+            "type": "integer"
+          },
+          "type": {
+            "const": "item",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "index",
+          "total",
+          "itemId",
+          "name",
+          "outcome",
+          "functionCount"
+        ],
+        "title": "FunctionsRefreshItemEvent",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -1813,6 +2036,13 @@
             "title": "Daysbetweenuses",
             "type": "number"
           },
+          "functions": {
+            "items": {
+              "$ref": "#/components/schemas/Function"
+            },
+            "title": "Functions",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1874,6 +2104,7 @@
         "required": [
           "name",
           "notes",
+          "functions",
           "colors",
           "purchaseDate",
           "purchasePrice",
@@ -1962,6 +2193,15 @@
             "description": "Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.",
             "title": "Daysbetweenuses",
             "type": "number"
+          },
+          "functions": {
+            "description": "In the order they are shown. The recognition fills them at capture, the person edits them, and the refresh of the functions writes them from the item's text.",
+            "items": {
+              "$ref": "#/components/schemas/FunctionInput"
+            },
+            "maxItems": 10,
+            "title": "Functions",
+            "type": "array"
           },
           "isContainer": {
             "title": "Iscontainer",
@@ -4698,6 +4938,121 @@
         "summary": "Record Trial Need"
       }
     },
+    "/api/functions/refresh": {
+      "post": {
+        "description": "Refresh the functions of the account's items, and follow the run as server-sent events.\n\nOne call to the chat model per item, with the item's text as its embedding reads it, and\none embedding request per item whose functions lack a vector. An item whose functions the\nmodel read from its current text already is skipped. The model's functions replace the\nitem's, but the functions the person wrote stay, and an item edited during its call keeps\nits functions until the next refresh.\n\nEach event's data is a JSON object with its `type`: an `item` for each item once it is\ndone, with its outcome, then one last event, the `done`, with the counts and what the run\nbilled, or an `error` with the API's error body and the code `invalid_model_output`,\n`provider_error`, `provider_timeout` or `sensitive_content`, which ends the run: the items\nbefore it keep their new functions, and the next refresh goes on from them. The response\nis 200 once the run starts; without an OpenRouter key it is 503 `not_configured` before\nany work. A comment line keeps the connection alive every 15 seconds. Each call that the\nprovider billed counts in `GET /api/usage`, under `functions` or `embedding`, in a failed\nrun too, and so does each one that ended before the client left, which cancels the run.",
+        "operationId": "refresh_item_functions",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "properties": {
+                    "data": {
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "discriminator": {
+                          "mapping": {
+                            "done": "#/components/schemas/FunctionsRefreshDoneEvent",
+                            "error": "#/components/schemas/FunctionsRefreshErrorEvent",
+                            "item": "#/components/schemas/FunctionsRefreshItemEvent"
+                          },
+                          "propertyName": "type"
+                        },
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/FunctionsRefreshItemEvent"
+                          },
+                          {
+                            "$ref": "#/components/schemas/FunctionsRefreshDoneEvent"
+                          },
+                          {
+                            "$ref": "#/components/schemas/FunctionsRefreshErrorEvent"
+                          }
+                        ],
+                        "title": "Streamitem Refresh Item Functions"
+                      },
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_configured"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Refresh Item Functions"
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health",
@@ -5067,7 +5422,7 @@
         "summary": "Read Item"
       },
       "put": {
-        "description": "Create or replace an item with its notes. The server sets the times.\n\nA replace keeps the creation time, and the notes that the request repeats keep their\ncreation times and sources.",
+        "description": "Create or replace an item with its notes and its functions. The server sets the times.\n\nA replace keeps the creation time, and the notes and the functions that the request repeats\nkeep their creation times and sources. A new function gets its embedding after the response.",
         "operationId": "save_item",
         "parameters": [
           {

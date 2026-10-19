@@ -17,6 +17,11 @@ class DetectedItem(ApiModel):
         "made of, then its visible details, then its purposes, one per note. They fit the item "
         "API's notes as they are."
     )
+    functions: list[str] = Field(
+        description="What the item can do, each a short phrase in English such as `boils water`, "
+        "the main ones first, or none when the photo does not tell. They fit the item API's "
+        "functions as they are."
+    )
     category: Category
     colors: Colors
     purchase_price: float = Field(description="US dollars")

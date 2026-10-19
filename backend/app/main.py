@@ -30,6 +30,7 @@ from app.db import create_engine
 from app.decluttering.agent import build_decluttering_model
 from app.decluttering.router import router as decluttering_router
 from app.errors import ERROR_STATUS, ApiError, ErrorCode, ErrorDetail, ErrorResponse, FieldError
+from app.functions.router import router as functions_router
 from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import build_tracing
@@ -264,6 +265,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(profile_router)
     app.include_router(recognition_router)
     app.include_router(decluttering_router)
+    app.include_router(functions_router)
     app.include_router(search_router)
     app.include_router(usage_router)
     app.include_router(before_you_buy_router)

@@ -12,6 +12,7 @@ from app.db import SessionDep, SessionmakerDep
 from app.dependencies import CurrentAccount, SettingsDep, require_client_header
 from app.errors import ApiError, FieldError, error_responses, invalid_request
 from app.llm.embeddings import EmbeddingsDep
+from app.search.functions import embed_functions
 from app.search.index import embed_item
 from app.uploads import ImageUpload, read_image
 
@@ -67,10 +68,10 @@ async def save_item(
     open_session: SessionmakerDep,
     embeddings: EmbeddingsDep,
 ) -> Item:
-    """Create or replace an item with its notes. The server sets the times.
+    """Create or replace an item with its notes and its functions. The server sets the times.
 
-    A replace keeps the creation time, and the notes that the request repeats keep their
-    creation times and sources.
+    A replace keeps the creation time, and the notes and the functions that the request repeats
+    keep their creation times and sources. A new function gets its embedding after the response.
     """
     problems: list[FieldError] = []
     if item.stored_in == str(id):
@@ -83,6 +84,8 @@ async def save_item(
     # After the response, so that a slow or failed embedding never holds up the save
     if text is not None:
         background_tasks.add_task(embed_item, embeddings, open_session, account.id, id, text)
+    if item.functions:
+        background_tasks.add_task(embed_functions, embeddings, open_session, account.id, id)
     if created:
         response.status_code = 201
     return _item(stored)

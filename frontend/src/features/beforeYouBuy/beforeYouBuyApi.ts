@@ -119,9 +119,9 @@ type SessionStart = {
  */
 const startSession = async ({ thing, photo }: SessionStart): Promise<BeforeYouBuySession> => {
   // Only the input's fields: the API refuses others, such as the recognition's box.
-  const { name, notes, category, colors, purchasePrice } = thing;
+  const { name, notes, functions, category, colors, purchasePrice } = thing;
   const start: BeforeYouBuySessionStart = {
-    thing: { name, notes, category, colors, purchasePrice },
+    thing: { name, notes, functions, category, colors, purchasePrice },
     photo,
   };
   try {

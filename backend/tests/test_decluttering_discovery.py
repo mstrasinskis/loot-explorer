@@ -64,9 +64,21 @@ def item(
     is_container: bool = False,
     days: float = 91.31,
     notes: tuple[CatalogNote, ...] = (),
+    functions: tuple[str, ...] = (),
 ) -> CatalogItem:
     return CatalogItem(
-        item_id, number, name, category, colors, stored_in, is_container, days, 149, 0, notes
+        item_id,
+        number,
+        name,
+        category,
+        colors,
+        stored_in,
+        is_container,
+        days,
+        149,
+        0,
+        notes,
+        functions,
     )
 
 
@@ -90,6 +102,7 @@ ITEMS = [
             CatalogNote("A cabin-sized suitcase."),
             CatalogNote("Packed for the same trips.", DUFFEL),
         ),
+        functions=("carries clothes for a trip", "rolls on wheels"),
     ),
     item(DUFFEL, 57, "Gray weekender duffel", colors=("gray", "brown"), days=0),
 ]
@@ -116,6 +129,7 @@ Today is 2026-07-15.
 1. Bedroom wardrobe (furniture; white; a container; used daily)
    - A white wardrobe.
 2. Navy hard-shell suitcase (bags; navy; in the Bedroom wardrobe; used a few times a year)
+   Functions: carries clothes for a trip; rolls on wheels
    - A cabin-sized suitcase.
    - Packed for the same trips. (about item 3, Gray weekender duffel)
 3. Gray weekender duffel (bags; gray, brown; never used)
@@ -237,6 +251,7 @@ They cover the same trips.
 
 - ID {SUITCASE_HANDLE}: Navy hard-shell suitcase (bags; navy; in the Bedroom wardrobe; used a few \
 times a year; bought for $149, upkeep $0 a year)
+  Functions: carries clothes for a trip; rolls on wheels
   - A cabin-sized suitcase.
   - Packed for the same trips. (about ID {DUFFEL_HANDLE}, Gray weekender duffel)
 - ID {DUFFEL_HANDLE}: Gray weekender duffel (bags; gray, brown; never used; bought for $149, upkeep \

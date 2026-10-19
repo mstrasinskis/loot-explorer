@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 
 from app.catalog.fields import COLORS
 from app.config import Settings
+from app.functions.prompt import functions_rule
 from app.main import create_app
 from app.recognition.constants import CATEGORY_HINTS
 from app.recognition.prompt import build_before_you_buy_prompt, build_recognition_prompt
@@ -41,6 +42,7 @@ EXPECTED_ITEM = {
     "box_2d": [120, 80, 640, 410],
     "name": "Canvas tote bag",
     "notes": ["A beige canvas tote bag.", "Has two long handles.", "Used for carrying groceries."],
+    "functions": ["carries groceries", "holds a laptop"],
     "category": "bags",
     "colors": ["beige"],
     "purchasePrice": 25,
@@ -138,15 +140,26 @@ def test_bad_item_is_dropped_and_the_others_are_kept(
     assert logged_fields(caplog)["dropped_items"] == 1
 
 
-def test_the_name_and_the_notes_are_clipped_to_the_item_api_limits(client: TestClient) -> None:
+def test_the_name_the_notes_and_the_functions_are_clipped_to_the_item_api_limits(
+    client: TestClient,
+) -> None:
     notes = [f"Note {number}." for number in range(31)]
+    functions = [f"function {number}" for number in range(11)]
     with respx.mock:
-        answer_with_item({**ITEM_OUTPUT, "name": "n" * 201, "notes": ["t" * 501, *notes]})
+        answer_with_item(
+            {
+                **ITEM_OUTPUT,
+                "name": "n" * 201,
+                "notes": ["t" * 501, *notes],
+                "functions": ["f" * 101, *functions],
+            }
+        )
         response = post_image(client)
 
     [item] = response.json()["items"]
     assert item["name"] == "n" * 200
     assert item["notes"] == ["t" * 500, *notes[:29]]
+    assert item["functions"] == ["f" * 100, *functions[:9]]
 
 
 @pytest.mark.parametrize(
@@ -454,6 +467,8 @@ def test_the_before_you_buy_prompt_asks_for_the_products_and_the_tag_price() -> 
     assert prompt != build_recognition_prompt()
     assert "products in the photo that the person could buy" in prompt
     assert "When a price tag, a label or the screen shows its price, use that price" in prompt
+    assert functions_rule("product") in prompt
+    assert functions_rule("item") in build_recognition_prompt()
     # The capture's vocabulary, so a thing's fields are an item's
     for key in CATEGORY_HINTS:
         assert f'"{key}"' in prompt

@@ -7,8 +7,13 @@ from typing import Any
 import pytest
 from pydantic import TypeAdapter
 
-from app.catalog.fields import MAX_NOTE_LENGTH, MAX_NOTES_PER_ITEM
-from app.catalog.schemas import Notes
+from app.catalog.fields import (
+    MAX_FUNCTION_LENGTH,
+    MAX_FUNCTIONS_PER_ITEM,
+    MAX_NOTE_LENGTH,
+    MAX_NOTES_PER_ITEM,
+)
+from app.catalog.schemas import Functions, Notes
 from app.recognition.schemas import DetectedItem
 from app.recognition.validation import (
     InvalidModelOutputError,
@@ -46,6 +51,7 @@ def test_a_valid_item_comes_back_as_it_was_with_floats() -> None:
             "Has two long handles.",
             "Used for carrying groceries.",
         ],
+        "functions": ["carries groceries", "holds a laptop"],
         "category": "bags",
         "colors": ["beige"],
         "purchasePrice": 25.0,
@@ -53,9 +59,17 @@ def test_a_valid_item_comes_back_as_it_was_with_floats() -> None:
 
 
 def test_text_is_trimmed_and_its_whitespace_collapsed() -> None:
-    item = parse_item(name=" Canvas\n\ttote   bag ", notes=["　Beige.　", "Two\n\nhandles."])
+    item = parse_item(
+        name=" Canvas\n\ttote   bag ",
+        notes=["　Beige.　", "Two\n\nhandles."],
+        functions=[" carries\n groceries "],
+    )
 
-    assert (item.name, item.notes) == ("Canvas tote bag", ["Beige.", "Two handles."])
+    assert (item.name, item.notes, item.functions) == (
+        "Canvas tote bag",
+        ["Beige.", "Two handles."],
+        ["carries groceries"],
+    )
 
 
 @pytest.mark.parametrize(
@@ -65,9 +79,19 @@ def test_text_is_trimmed_and_its_whitespace_collapsed() -> None:
         ({"name": 5}, "name must be a string."),
         ({"notes": "A tote."}, "notes must be an array."),
         ({"notes": ["A tote.", None]}, "note must be a string."),
+        ({"functions": "carries groceries"}, "functions must be an array."),
+        ({"functions": [5]}, "function must be a string."),
         ({"colors": "beige"}, "colors must be an array."),
     ],
-    ids=["blank-name", "name-number", "notes-string", "note-null", "colors-string"],
+    ids=[
+        "blank-name",
+        "name-number",
+        "notes-string",
+        "note-null",
+        "functions-string",
+        "function-number",
+        "colors-string",
+    ],
 )
 def test_a_missing_text_makes_the_item_bad(changes: dict[str, Any], message: str) -> None:
     assert rejected(model_output(ITEM_OUTPUT | changes)) == message
@@ -84,6 +108,35 @@ def test_blank_and_repeated_notes_are_left_out_and_the_rest_are_capped() -> None
 
 def test_an_item_without_a_usable_note_keeps_an_empty_list() -> None:
     assert parse_item(notes=["", "  "]).notes == []
+
+
+def test_blank_and_repeated_functions_are_left_out_and_the_rest_are_capped() -> None:
+    more = [f"function {number}" for number in range(MAX_FUNCTIONS_PER_ITEM)]
+
+    item = parse_item(functions=["boils water ", "", " ", " boils water", *more])
+
+    assert item.functions[:2] == ["boils water", "function 0"]
+    assert len(item.functions) == MAX_FUNCTIONS_PER_ITEM
+
+
+@pytest.mark.parametrize("functions", [[], None, "missing"], ids=["empty", "null", "missing"])
+def test_an_item_may_have_no_functions(functions: object) -> None:
+    output = ITEM_OUTPUT | {"functions": functions}
+    if functions == "missing":
+        del output["functions"]
+
+    [item] = parse_recognition_response(model_output(output)).items
+
+    assert item.functions == []
+
+
+def test_the_functions_fit_the_item_api_as_they_are() -> None:
+    # The item API refuses a blank, a repeated and an overlong function.
+    item = parse_item(functions=["boils " * 30, " boils  boils " * 15, "", "whistles"])
+
+    functions = [{"text": function, "source": "recognition"} for function in item.functions]
+    assert len(TypeAdapter(Functions).validate_python(functions)) == 2
+    assert len(functions[0]["text"]) == MAX_FUNCTION_LENGTH
 
 
 def test_the_notes_fit_the_item_api_as_they_are() -> None:

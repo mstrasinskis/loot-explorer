@@ -638,6 +638,7 @@ async def test_a_purchase_being_thought_over_comes_with_the_thing(
     thing = {
         "name": "Black rain jacket",
         "notes": ["A light waterproof shell for cycling."],
+        "functions": [],
         "category": "clothing",
         "colors": ["black"],
         "purchasePrice": 89,

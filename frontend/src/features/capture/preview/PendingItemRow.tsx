@@ -36,8 +36,8 @@ type PendingItemRowProps = {
 };
 
 /**
- * A recognized item as a row of the review: its photo, which opens the photo's editor, its name and
- * notes, its editor and its keep switch, and under them its price and use as sliders, disabled while
+ * A recognized item as a row of the review: its photo, which opens the photo's editor, its name,
+ * notes and functions, its editor and its keep switch, and under them its price and use as sliders, disabled while
  * the item is skipped. From `xl` the row is a line of a table, whose header the review shows.
  */
 const PendingItemRow: React.FC<PendingItemRowProps> = ({
@@ -100,6 +100,14 @@ const PendingItemRow: React.FC<PendingItemRowProps> = ({
                 </React.Fragment>
               ))}
             </ul>
+          )}
+          {item.functions.length > 0 && (
+            <p
+              data-test-id={`capture-item-functions-${index + 1}`}
+              className="line-clamp-1 text-sm text-muted-foreground"
+            >
+              {item.functions.map((fn) => fn.text).join(' · ')}
+            </p>
           )}
         </div>
         {/* As wide with the editor's button as without it, so that the table's columns stay. */}

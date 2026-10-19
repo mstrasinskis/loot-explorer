@@ -32,6 +32,7 @@ const detectedItem = (name: string, box: DetectedItem['box_2d']): DetectedItem =
   box_2d: box,
   name,
   notes: [`A ${name.toLowerCase()} on a desk.`, 'Used for office work.'],
+  functions: ['serves office work'],
   category: 'home',
   colors: ['black'],
   purchasePrice: 20,

@@ -444,6 +444,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/functions/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Item Functions
+         * @description Refresh the functions of the account's items, and follow the run as server-sent events.
+         *
+         *     One call to the chat model per item, with the item's text as its embedding reads it, and
+         *     one embedding request per item whose functions lack a vector. An item whose functions the
+         *     model read from its current text already is skipped. The model's functions replace the
+         *     item's, but the functions the person wrote stay, and an item edited during its call keeps
+         *     its functions until the next refresh.
+         *
+         *     Each event's data is a JSON object with its `type`: an `item` for each item once it is
+         *     done, with its outcome, then one last event, the `done`, with the counts and what the run
+         *     billed, or an `error` with the API's error body and the code `invalid_model_output`,
+         *     `provider_error`, `provider_timeout` or `sensitive_content`, which ends the run: the items
+         *     before it keep their new functions, and the next refresh goes on from them. The response
+         *     is 200 once the run starts; without an OpenRouter key it is 503 `not_configured` before
+         *     any work. A comment line keeps the connection alive every 15 seconds. Each call that the
+         *     provider billed counts in `GET /api/usage`, under `functions` or `embedding`, in a failed
+         *     run too, and so does each one that ended before the client left, which cancels the run.
+         */
+        post: operations["refresh_item_functions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -519,10 +555,10 @@ export interface paths {
         get: operations["read_item"];
         /**
          * Save Item
-         * @description Create or replace an item with its notes. The server sets the times.
+         * @description Create or replace an item with its notes and its functions. The server sets the times.
          *
-         *     A replace keeps the creation time, and the notes that the request repeats keep their
-         *     creation times and sources.
+         *     A replace keeps the creation time, and the notes and the functions that the request repeats
+         *     keep their creation times and sources. A new function gets its embedding after the response.
          */
         put: operations["save_item"];
         post?: never;
@@ -877,6 +913,11 @@ export interface components {
              * @description The dominant color first, or none when unknown
              */
             colors: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "multicolor")[];
+            /**
+             * Functions
+             * @description What it can do, a short phrase each
+             */
+            functions?: string[];
             /** Name */
             name: string;
             /**
@@ -906,6 +947,11 @@ export interface components {
              * @description The dominant color first, each once, or none when unknown
              */
             colors?: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "multicolor")[];
+            /**
+             * Functions
+             * @description What it can do, a short phrase each
+             */
+            functions?: string[];
             /** Name */
             name: string;
             /**
@@ -1360,6 +1406,11 @@ export interface components {
              * @description The dominant color first, each once
              */
             colors: ("red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "brown" | "navy" | "olive" | "maroon" | "black" | "white" | "gray" | "beige" | "silver" | "gold" | "rose gold" | "transparent" | "multicolor")[];
+            /**
+             * Functions
+             * @description What the item can do, each a short phrase in English such as `boils water`, the main ones first, or none when the photo does not tell. They fit the item API's functions as they are.
+             */
+            functions: string[];
             /** Name */
             name: string;
             /**
@@ -1444,6 +1495,124 @@ export interface components {
              */
             message: string;
         };
+        /**
+         * Function
+         * @description A saved function.
+         */
+        Function: {
+            /**
+             * Createdat
+             * @description Unix milliseconds, set by the server when the function was first saved
+             */
+            createdAt: number;
+            /**
+             * Source
+             * @description Who wrote the function: the recognition, the user or the refresh of the functions. A function that a save keeps also keeps its source.
+             * @enum {string}
+             */
+            source: "recognition" | "user" | "refresh";
+            /**
+             * Text
+             * @description A capability as a short phrase in English, such as `boils water`
+             */
+            text: string;
+        };
+        /**
+         * FunctionInput
+         * @description A function as a client saves it: one capability of the item as a short phrase. Within
+         *     its item's list, a function is identified by its text: a save keeps the matching functions
+         *     as they are, with their embeddings, and writes the others anew.
+         */
+        FunctionInput: {
+            /**
+             * Source
+             * @description Who wrote the function: the recognition, the user or the refresh of the functions. A function that a save keeps also keeps its source.
+             * @enum {string}
+             */
+            source: "recognition" | "user" | "refresh";
+            /**
+             * Text
+             * @description A capability as a short phrase in English, such as `boils water`
+             */
+            text: string;
+        };
+        /**
+         * FunctionsRefreshDoneEvent
+         * @description The last event of a run that reached its end.
+         */
+        FunctionsRefreshDoneEvent: {
+            /** Changed */
+            changed: number;
+            /** Current */
+            current: number;
+            /** Generated */
+            generated: number;
+            /**
+             * Total
+             * @description How many items the run covered
+             */
+            total: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "done";
+            /** @description What the run billed in all, under the chat model's name, or null */
+            usage: components["schemas"]["Usage"] | null;
+        };
+        /**
+         * FunctionsRefreshErrorEvent
+         * @description The last event of a run that failed, with the API's error body.
+         */
+        FunctionsRefreshErrorEvent: {
+            error: components["schemas"]["ErrorDetail"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "error";
+            /** @description Null unless the provider billed the run */
+            usage: components["schemas"]["Usage"] | null;
+        };
+        /**
+         * FunctionsRefreshItemEvent
+         * @description One item of the run, sent once it is done.
+         */
+        FunctionsRefreshItemEvent: {
+            /**
+             * Functioncount
+             * @description How many functions the item has now
+             */
+            functionCount: number;
+            /**
+             * Index
+             * @description The item's place in the run, from 1
+             */
+            index: number;
+            /**
+             * Itemid
+             * Format: uuid
+             */
+            itemId: string;
+            /** Name */
+            name: string;
+            /**
+             * Outcome
+             * @description `generated`: the model named the functions, which replaced the item's but the person's own; `current`: the model had read the item's text already, so it was not asked; `changed`: the item was edited during its call and keeps its functions until the next refresh
+             * @enum {string}
+             */
+            outcome: "generated" | "current" | "changed";
+            /**
+             * Total
+             * @description How many items the run covers
+             */
+            total: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "item";
+        };
         /** HealthResponse */
         HealthResponse: {
             /**
@@ -1482,6 +1651,8 @@ export interface components {
              * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
              */
             daysBetweenUses: number;
+            /** Functions */
+            functions: components["schemas"]["Function"][];
             /**
              * Id
              * Format: uuid
@@ -1545,6 +1716,11 @@ export interface components {
              * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
              */
             daysBetweenUses: number;
+            /**
+             * Functions
+             * @description In the order they are shown. The recognition fills them at capture, the person edits them, and the refresh of the functions writes them from the item's text.
+             */
+            functions?: components["schemas"]["FunctionInput"][];
             /** Iscontainer */
             isContainer: boolean;
             /** Name */
@@ -3239,6 +3415,56 @@ export interface operations {
             };
             /** @description not_found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    refresh_item_functions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
