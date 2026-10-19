@@ -1,6 +1,6 @@
 # ADR-0015: LangSmith traces the agents' runs
 
-**Status:** Accepted · 2026-09-30 · Updated 2026-10-13
+**Status:** Accepted · 2026-09-30 · Updated 2026-10-19
 
 ## Context
 
@@ -16,7 +16,7 @@
 
 ## Decision
 
-- **LangSmith traces the assistant's runs and the turns of the decluttering and Before you buy sessions,** the app's three agents, as the third-party service of the app's observability. Nothing else is traced: not recognition, that of Before you buy included, and not the decluttering discovery, which are direct HTTP calls, not the embeddings, not the catalog search, not the knowledge-base search on its own.
+- **LangSmith traces the assistant's runs and the turns of the decluttering and Before you buy sessions,** the app's three agents, as the third-party service of the app's observability. Nothing else is traced: not recognition, that of Before you buy included, and not the decluttering assessment or the refresh of the functions, which are direct HTTP calls, not the embeddings, not the catalog search, not the knowledge-base search on its own.
 - **`LANGSMITH_API_KEY` turns it on,** a backend setting read through `Settings`, as every setting is. Unset, nothing is built, nothing is sent, and no run costs anything more. `LANGSMITH_PROJECT` names the project, `loot-explorer` by default, and `LANGSMITH_ENDPOINT` the API, the EU region by default, `https://eu.api.smith.langchain.com`. The app never reads LangSmith's own environment variables, and `LANGSMITH_TRACING` stays unset, so that nothing in the process traces on its own.
 - **Explicit callbacks, one tracer per run.** The lifespan builds one `langsmith.Client` for the app's lifetime, and the assistant's run, `stream_assistant()`, gets a `LangChainTracer` for the run, in the agent's config, with the run named `assistant`, as `run_turn()` of a decluttering session does, with the run named `decluttering`, and `run_turn()` of a Before you buy session, with the run named `before_you_buy`. The run's ID is the request's ID, the one in `X-Request-ID` and the request log line, so a log line finds its trace.
 - **A trace holds** the system prompt, the conversation as the request sent it, each model call's messages, tool calls and token counts, each tool's arguments and result, the item names and IDs among them, and the reply. It holds no OpenRouter key, which the model serializes as a placeholder, no account token and no account ID, which the tools bind in and never receive as arguments. The inputs are not hidden, because a trace without them answers nothing.

@@ -3,7 +3,7 @@
 | Path | Contents | Update when |
 |------|----------|-------------|
 | [product-direction.md](product-direction.md) | Discovery brief: the core decluttering journey, user and item knowledge, proposed validation and open questions | Product direction or the assumptions behind the next experiment change |
-| [excess-review-proposal.md](excess-review-proposal.md) | Implementation proposal for decluttering: the data model, the package, the API, the work order and the acceptance criteria | A decision of the proposal changes, or a step of its work order is done |
+| [excess-review-proposal.md](excess-review-proposal.md) | Implementation proposal for decluttering: the data model, the package, the API, the work order and the acceptance criteria, as Stage 8 built them, with the decisions taken while building; the session on one item that replaced its discovery and its groups is [ADR-0023](adr/0023-decluttering-by-item.md) | A decision of the proposal changes |
 | [roadmap.md](roadmap.md) | Stages, their status and dependencies, open decisions | A stage starts or finishes, or a decision is made |
 | [architecture.md](architecture.md) | How the system works, with the diagrams: components and modules, the API, request flows, the search and RAG pipeline, the assistant, the cloud deployment, error scenarios, the evals and known limits | A change alters a component, a flow, the pipeline, the deployment or how an error reaches the user |
 | [adr/](adr/) | Architecture Decision Records | A decision with lasting consequences is made |
