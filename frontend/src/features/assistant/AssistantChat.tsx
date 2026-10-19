@@ -1,13 +1,13 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useMatch, useNavigate } from 'react-router-dom';
 import Composer from '../../components/app/Composer';
 import LoadError from '../../components/app/LoadError';
 import { Button } from '../../components/ui/button';
-import { useAllItems } from '../../item/itemQueries';
+import { invalidateItems, useAllItems } from '../../item/itemQueries';
 import type { Item } from '../../item/itemTypes';
-import { readAddedItems, routes } from '../../routes';
+import { itemLocationState, readAddedItems, routes } from '../../routes';
 import { useUserStore } from '../../store';
 import { formatAiCost } from '../../utils/aiUtils';
 import { useStartSession as useBeforeYouBuySession } from '../beforeYouBuy/beforeYouBuyApi';
@@ -70,6 +70,9 @@ const AssistantChat: React.FC = () => {
     () => new Map<string, Item>((items ?? []).map((item) => [item.id, item])),
     [items],
   );
+  const queryClient = useQueryClient();
+  // The open item, which on the desktop stands in a panel beside the chat
+  const openItemId = useMatch(routes.item(':id'))?.params.id;
 
   const { mutate, isPending, error } = useMutation({
     mutationFn: (conversation: Conversation) =>
@@ -85,6 +88,18 @@ const AssistantChat: React.FC = () => {
         ...previous,
         { id: nextId.current++, role: 'assistant', answer, toolCalls },
       ]);
+      // The assistant changed an item: the catalog is read again wherever it shows.
+      if (answer.toolCalls.some((call) => call.name === 'update_item' && call.status === 'ok')) {
+        void invalidateItems(queryClient);
+      }
+      // The item the person asked to see or change opens as a click on its card would: with an
+      // item open, it replaces it, so that closing the item goes back to the chat.
+      if (answer.openItemId !== null) {
+        navigate(routes.item(answer.openItemId), {
+          state: itemLocationState(answer.items.map((item) => item.id)),
+          replace: openItemId !== undefined,
+        });
+      }
     },
   });
   // The decluttering session on the items of the last answer, when it offered one. The chat
@@ -171,7 +186,8 @@ const AssistantChat: React.FC = () => {
           <p className="max-w-prose text-muted-foreground">
             Ask where something is, what you own in a color, how to care for an item, what to wear
             tomorrow, or what your catalog is worth. Ask to declutter a part of it, such as your
-            bags, or think over something you want to buy.
+            bags, or think over something you want to buy. Ask to open a thing, or to change its
+            name, its price or how often you use it.
           </p>
         )}
         {turns.map((turn) => (

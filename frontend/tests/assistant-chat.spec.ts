@@ -44,6 +44,7 @@ const answer = (reply: string, fields: Partial<AssistantResponse> = {}): Assista
   needsLocation: false,
   offersDecluttering: false,
   purchase: null,
+  openItemId: null,
   ...fields,
 });
 
@@ -269,6 +270,84 @@ test('opens a cited item over the chat, pages through the answer, and keeps the 
   await expect(page.getByTestId('assistant-message-assistant')).toContainText(
     'You have Brown Chelsea boots and White sneakers.',
   );
+});
+
+test('opens the item that the answer names, and keeps the conversation', async ({ page }) => {
+  await page.route(`**/api/items/${BOOTS.id}`, (route) => route.fulfill({ json: BOOTS }));
+  await page.route(`**/api/items/${BOOTS.id}/photo`, (route) =>
+    route.fulfill({ status: 404, json: notFoundResponse }),
+  );
+  await mockAssistant(page, [
+    answer('Here are your Brown Chelsea boots.', {
+      items: [{ id: BOOTS.id, name: BOOTS.name }],
+      openItemId: BOOTS.id,
+    }),
+  ]);
+  await page.goto('/');
+
+  await ask(page, 'Open my boots');
+
+  const dialog = page.getByTestId('item-dialog');
+  await expect(dialog.getByTestId('item-detail-name')).toHaveText('Brown Chelsea boots');
+  await expect(page).toHaveURL(`/item/${BOOTS.id}`);
+  await expect(page.getByTestId('assistant-message-assistant')).toContainText(
+    'Here are your Brown Chelsea boots.',
+  );
+
+  await dialog.getByTestId('item-dialog-close').click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL('/');
+  await expect(page.getByTestId('assistant-message-user')).toContainText('Open my boots');
+});
+
+test('reads the catalog again when the assistant changed an item', async ({ page }) => {
+  let catalogReads = 0;
+  const catalog: ItemListResponse = { items: [BOOTS] };
+  await page.route('**/api/items', (route) => {
+    catalogReads += 1;
+    return route.fulfill({ json: catalog });
+  });
+  await mockAssistant(page, [
+    answer('The boots cost $95 now, up from $20.', {
+      items: [{ id: BOOTS.id, name: BOOTS.name }],
+      toolCalls: [
+        {
+          name: 'update_item',
+          arguments: { item: '1C', purchase_price: 95 },
+          status: 'ok',
+          durationMs: 30,
+          summary: 'Brown Chelsea boots: price',
+        },
+      ],
+    }),
+    answer('Nothing was changed: the price must be zero or more.', {
+      toolCalls: [
+        {
+          name: 'update_item',
+          arguments: { item: '1C', purchase_price: -5 },
+          status: 'error',
+          durationMs: 4,
+          summary: 'failed',
+        },
+      ],
+    }),
+  ]);
+  await page.goto('/');
+  await expect(page.getByTestId('assistant-item-card')).toHaveCount(0);
+  expect(catalogReads).toBe(1);
+
+  await ask(page, 'Set the price of my boots to $95');
+
+  await expect(page.getByTestId('assistant-message-assistant')).toContainText('$95 now');
+  await expect.poll(() => catalogReads).toBe(2);
+
+  // A change that the tool refused leaves the catalog as it was, and nothing is read again
+  await ask(page, 'Make it minus five');
+
+  await expect(page.getByTestId('assistant-message-assistant')).toHaveCount(2);
+  await expect(page.getByTestId('assistant-item-card')).toHaveCount(1);
+  expect(catalogReads).toBe(2);
 });
 
 test('offers to share the location when the answer needs it, and sends it with the next requests', async ({
