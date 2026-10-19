@@ -35,6 +35,17 @@ const USE_MY_LOCATION = 'Use my location';
 
 const CONVERSATION_LOAD_MESSAGE = 'The conversation could not be loaded.';
 
+// The question that the intro's button sends: an ordinary message, which the assistant answers
+// from the help with the app.
+const WHAT_CAN_YOU_DO = 'What can you do?';
+// Example questions, one per kind of answer, each sent as typed
+const EXAMPLE_QUESTIONS = [
+  'How do I add my things?',
+  'What do I never use?',
+  'What should I wear tomorrow?',
+  'How do I wash a wool sweater?',
+];
+
 /** The turns of the exchanges: each the person's message, then the answer. */
 const turnsOf = (exchanges: Exchange[]): Turn[] =>
   exchanges.flatMap(({ id, text, answer }): Turn[] => [
@@ -49,9 +60,10 @@ const turnsOf = (exchanges: Exchange[]): Turn[] =>
 
 /**
  * The chat, the home page: the turns from the foot of the screen up, and the composer under them,
- * with the camera. The conversation lives on the server, which keeps its last ten exchanges, so a
- * reload shows it again. Opened by the capture review, the chat shows the items that the review
- * saved.
+ * with the camera. Before the first turn, the intro: a greeting, *What can you do?* and example
+ * questions, each a button that sends an ordinary message. The conversation lives on the server,
+ * which keeps its last ten exchanges, so a reload shows it again. Opened by the capture review,
+ * the chat shows the items that the review saved.
  */
 const AssistantChat: React.FC = () => {
   const routerLocation = useLocation();
@@ -214,12 +226,37 @@ const AssistantChat: React.FC = () => {
       <h1 className="sr-only">Assistant</h1>
       <div className="flex flex-1 flex-col justify-end gap-6 py-6">
         {conversation.isSuccess && turns.length === 0 && (
-          <p className="max-w-prose text-muted-foreground">
-            Ask where something is, what you own in a color, how to care for an item, what to wear
-            tomorrow, or what your catalog is worth. Ask to declutter a part of it, such as your
-            bags, or think over something you want to buy. Ask to open a thing, or to change its
-            name, its price or how often you use it.
-          </p>
+          <div data-test-id="assistant-intro" className="flex flex-col gap-4">
+            <p className="max-w-prose">
+              Hi, I'm the Minifull assistant. Ask me about your things, how to look after them, what
+              to wear, or how this app works.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="heather"
+                size="sm"
+                data-test-id="assistant-what-can-you-do"
+                onClick={() => sendTurn(WHAT_CAN_YOU_DO, location)}
+                disabled={busy}
+              >
+                {WHAT_CAN_YOU_DO}
+              </Button>
+              {EXAMPLE_QUESTIONS.map((question) => (
+                <Button
+                  key={question}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-test-id="assistant-example-question"
+                  onClick={() => sendTurn(question, location)}
+                  disabled={busy}
+                >
+                  {question}
+                </Button>
+              ))}
+            </div>
+          </div>
         )}
         {conversation.isError && !conversation.isFetching && (
           <LoadError

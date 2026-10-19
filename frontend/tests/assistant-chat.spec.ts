@@ -192,6 +192,53 @@ test('shows the answer with its items, sources and tool calls, and sends each me
   expect(requests[1]?.id).not.toBe(requests[0]?.id);
 });
 
+test('the intro sends What can you do? as an ordinary message, and goes once the chat has a turn', async ({
+  page,
+}) => {
+  const requests = await mockAssistant(page, [
+    answer('I find your things, look after them, dress you for the weather and explain the app.', {
+      sources: [
+        {
+          chunkId: '22222222-2222-4222-8222-222222222222',
+          documentPath: 'help/what-minifull-does.md',
+          title: 'What Minifull can do',
+          sectionPath: 'The assistant',
+        },
+      ],
+      toolCalls: [
+        {
+          name: 'search_help',
+          arguments: { question: 'What can you do?' },
+          status: 'ok',
+          durationMs: 30,
+          summary: '5 chunks',
+        },
+      ],
+    }),
+  ]);
+  await page.goto('/');
+
+  const intro = page.getByTestId('assistant-intro');
+  await expect(intro).toContainText('how this app works');
+  await expect(page.getByTestId('assistant-example-question')).toHaveText([
+    'How do I add my things?',
+    'What do I never use?',
+    'What should I wear tomorrow?',
+    'How do I wash a wool sweater?',
+  ]);
+  await page.getByTestId('assistant-what-can-you-do').click();
+
+  await expect(page.getByTestId('assistant-message-user')).toHaveText('What can you do?');
+  await expect(page.getByTestId('assistant-message-assistant')).toContainText('explain the app');
+  await expect(page.getByTestId('assistant-source')).toContainText(
+    'What Minifull can do · The assistant',
+  );
+  await expect(intro).toHaveCount(0);
+  expect(requests).toEqual([
+    { id: expect.stringMatching(UUID), text: 'What can you do?', today: TODAY },
+  ]);
+});
+
 test('shows the stored conversation again after a reload, and sends the next message after it', async ({
   page,
 }) => {
