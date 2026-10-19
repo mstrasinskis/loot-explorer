@@ -16,10 +16,17 @@ def note(
     return {"text": text, "source": source, "relatedItemId": related_item_id}
 
 
-# A valid ItemInput, as the frontend's form produces it.
+def function(text: str, source: str = "recognition") -> dict[str, Any]:
+    """A function as a client sends it."""
+    return {"text": text, "source": source}
+
+
+# A valid ItemInput, as the frontend's form produces it. Without functions, so that a save embeds
+# only the item: a test of the functions adds its own.
 ITEM: dict[str, Any] = {
     "name": "Canvas tote bag",
     "notes": [note("Natural canvas shopping tote with long handles")],
+    "functions": [],
     "colors": ["beige"],
     "purchaseDate": -1,
     "purchasePrice": 12,

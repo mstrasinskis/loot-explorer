@@ -1721,6 +1721,68 @@
         "title": "FieldError",
         "type": "object"
       },
+      "Function": {
+        "additionalProperties": false,
+        "description": "A saved function.",
+        "properties": {
+          "createdAt": {
+            "description": "Unix milliseconds, set by the server when the function was first saved",
+            "title": "Createdat",
+            "type": "integer"
+          },
+          "source": {
+            "description": "Who wrote the function: the recognition, the user or the refresh of the functions. A function that a save keeps also keeps its source.",
+            "enum": [
+              "recognition",
+              "user",
+              "refresh"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "description": "A capability as a short phrase in English, such as `boils water`",
+            "maxLength": 100,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "source",
+          "createdAt"
+        ],
+        "title": "Function",
+        "type": "object"
+      },
+      "FunctionInput": {
+        "additionalProperties": false,
+        "description": "A function as a client saves it: one capability of the item as a short phrase. Within\nits item's list, a function is identified by its text: a save keeps the matching functions\nas they are, with their embeddings, and writes the others anew.",
+        "properties": {
+          "source": {
+            "description": "Who wrote the function: the recognition, the user or the refresh of the functions. A function that a save keeps also keeps its source.",
+            "enum": [
+              "recognition",
+              "user",
+              "refresh"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "description": "A capability as a short phrase in English, such as `boils water`",
+            "maxLength": 100,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "source"
+        ],
+        "title": "FunctionInput",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -1813,6 +1875,13 @@
             "title": "Daysbetweenuses",
             "type": "number"
           },
+          "functions": {
+            "items": {
+              "$ref": "#/components/schemas/Function"
+            },
+            "title": "Functions",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1874,6 +1943,7 @@
         "required": [
           "name",
           "notes",
+          "functions",
           "colors",
           "purchaseDate",
           "purchasePrice",
@@ -1962,6 +2032,15 @@
             "description": "Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.",
             "title": "Daysbetweenuses",
             "type": "number"
+          },
+          "functions": {
+            "description": "In the order they are shown. The recognition fills them at capture, the person edits them, and the refresh of the functions writes them from the item's text.",
+            "items": {
+              "$ref": "#/components/schemas/FunctionInput"
+            },
+            "maxItems": 10,
+            "title": "Functions",
+            "type": "array"
           },
           "isContainer": {
             "title": "Iscontainer",
@@ -5067,7 +5146,7 @@
         "summary": "Read Item"
       },
       "put": {
-        "description": "Create or replace an item with its notes. The server sets the times.\n\nA replace keeps the creation time, and the notes that the request repeats keep their\ncreation times and sources.",
+        "description": "Create or replace an item with its notes and its functions. The server sets the times.\n\nA replace keeps the creation time, and the notes and the functions that the request repeats\nkeep their creation times and sources. A new function gets its embedding after the response.",
         "operationId": "save_item",
         "parameters": [
           {

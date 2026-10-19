@@ -58,6 +58,10 @@ COLORS: tuple[Color, ...] = get_args(Color)
 # what the person said.
 NoteSource = Literal["recognition", "user", "decluttering"]
 NOTE_SOURCES: tuple[NoteSource, ...] = get_args(NoteSource)
+# Who wrote a function: the recognition at capture, the person in a form, or the refresh of the
+# functions, which reads the item's text.
+FunctionSource = Literal["recognition", "user", "refresh"]
+FUNCTION_SOURCES: tuple[FunctionSource, ...] = get_args(FunctionSource)
 
 # What stands in for a value outside its list where one is repaired rather than refused: the
 # recognition output, and the rows of a data migration.
@@ -97,6 +101,10 @@ MAX_NAME_LENGTH = 200
 MAX_NOTE_LENGTH = 500
 MAX_NOTES_PER_ITEM = 30
 MAX_NOTES_PER_PERSON = 100
+# A function is one capability of an item as a short phrase, such as `boils water`. The prompts ask
+# for fewer, MAX_FUNCTIONS in app/functions/prompt.py.
+MAX_FUNCTION_LENGTH = 100
+MAX_FUNCTIONS_PER_ITEM = 10
 # The limit of the free-text fields that recognition does not fill.
 MAX_SHORT_TEXT_LENGTH = 100
 # The largest integer that a JavaScript number holds exactly.
@@ -151,8 +159,20 @@ def _check_not_blank(value: str) -> str:
     return value
 
 
+def _check_function_not_blank(value: str) -> str:
+    if not value.strip():
+        raise PydanticCustomError("blank_function", "A function needs text")
+    return value
+
+
 NotBlank = AfterValidator(_check_not_blank)
 NoteText = Annotated[str, StringConstraints(max_length=MAX_NOTE_LENGTH), Storable, NotBlank]
+FunctionText = Annotated[
+    str,
+    StringConstraints(max_length=MAX_FUNCTION_LENGTH),
+    Storable,
+    AfterValidator(_check_function_not_blank),
+]
 
 MAX_COLORS = 3
 

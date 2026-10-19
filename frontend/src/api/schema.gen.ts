@@ -519,10 +519,10 @@ export interface paths {
         get: operations["read_item"];
         /**
          * Save Item
-         * @description Create or replace an item with its notes. The server sets the times.
+         * @description Create or replace an item with its notes and its functions. The server sets the times.
          *
-         *     A replace keeps the creation time, and the notes that the request repeats keep their
-         *     creation times and sources.
+         *     A replace keeps the creation time, and the notes and the functions that the request repeats
+         *     keep their creation times and sources. A new function gets its embedding after the response.
          */
         put: operations["save_item"];
         post?: never;
@@ -1444,6 +1444,47 @@ export interface components {
              */
             message: string;
         };
+        /**
+         * Function
+         * @description A saved function.
+         */
+        Function: {
+            /**
+             * Createdat
+             * @description Unix milliseconds, set by the server when the function was first saved
+             */
+            createdAt: number;
+            /**
+             * Source
+             * @description Who wrote the function: the recognition, the user or the refresh of the functions. A function that a save keeps also keeps its source.
+             * @enum {string}
+             */
+            source: "recognition" | "user" | "refresh";
+            /**
+             * Text
+             * @description A capability as a short phrase in English, such as `boils water`
+             */
+            text: string;
+        };
+        /**
+         * FunctionInput
+         * @description A function as a client saves it: one capability of the item as a short phrase. Within
+         *     its item's list, a function is identified by its text: a save keeps the matching functions
+         *     as they are, with their embeddings, and writes the others anew.
+         */
+        FunctionInput: {
+            /**
+             * Source
+             * @description Who wrote the function: the recognition, the user or the refresh of the functions. A function that a save keeps also keeps its source.
+             * @enum {string}
+             */
+            source: "recognition" | "user" | "refresh";
+            /**
+             * Text
+             * @description A capability as a short phrase in English, such as `boils water`
+             */
+            text: string;
+        };
         /** HealthResponse */
         HealthResponse: {
             /**
@@ -1482,6 +1523,8 @@ export interface components {
              * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
              */
             daysBetweenUses: number;
+            /** Functions */
+            functions: components["schemas"]["Function"][];
             /**
              * Id
              * Format: uuid
@@ -1545,6 +1588,11 @@ export interface components {
              * @description Days between uses, one of the options of the frontend's slider: 0, 487, 182.63, 91.31, 60.88, 30.44, 14, 7, 3.5, 2, 1 or 0.25. 0 means never.
              */
             daysBetweenUses: number;
+            /**
+             * Functions
+             * @description In the order they are shown. The recognition fills them at capture, the person edits them, and the refresh of the functions writes them from the item's text.
+             */
+            functions?: components["schemas"]["FunctionInput"][];
             /** Iscontainer */
             isContainer: boolean;
             /** Name */

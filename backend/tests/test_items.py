@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.models import Item
 from app.schemas import unix_ms
 from tests.conftest import bearer, create_account
-from tests.items import ITEM, get_item, list_items, new_id, note, put_item
+from tests.items import ITEM, function, get_item, list_items, new_id, note, put_item
 
 pytestmark = pytest.mark.anyio
 
@@ -192,6 +192,37 @@ async def test_a_save_keeps_the_notes_it_repeats_and_writes_the_others_anew(
     assert (await get_item(api, token, item_id)).json() == replaced
 
 
+async def test_a_save_keeps_the_functions_it_repeats_and_writes_the_others_anew(
+    api: httpx.AsyncClient,
+) -> None:
+    token, item_id = await create_account(api), new_id()
+    carries, holds = function("carries groceries"), function("holds a laptop")
+    created = (await put_item(api, token, item_id, ITEM | {"functions": [carries, holds]})).json()
+    assert created["functions"] == [
+        carries | {"createdAt": created["creationTime"]},
+        holds | {"createdAt": created["creationTime"]},
+    ]
+    # The laptop function comes first now and claims another source, the groceries one is
+    # edited, and one function is new.
+    functions = [
+        holds | {"source": "user"},
+        function("carries groceries home", "user"),
+        function("hangs on a hook", "refresh"),
+    ]
+
+    response = await put_item(api, token, item_id, ITEM | {"functions": functions})
+
+    assert response.status_code == 200
+    replaced = response.json()
+    # The kept function keeps its source and its time; the others are as old as this save.
+    assert replaced["functions"] == [
+        created["functions"][1],
+        functions[1] | {"createdAt": replaced["lastEditedTime"]},
+        functions[2] | {"createdAt": replaced["lastEditedTime"]},
+    ]
+    assert (await get_item(api, token, item_id)).json() == replaced
+
+
 async def test_list_is_ordered_by_id(api: httpx.AsyncClient) -> None:
     token = await create_account(api)
     ids = [f"{digit}0000000-0000-4000-8000-000000000000" for digit in "c1fa"]
@@ -321,6 +352,7 @@ async def test_put_accepts_values_at_the_limits(api: httpx.AsyncClient) -> None:
     item = ITEM | {
         "name": "n" * 200,
         "notes": [note(f"{number:02d}" + "n" * 498) for number in range(30)],
+        "functions": [function(f"{number:02d}" + "f" * 98) for number in range(10)],
         "colors": ["navy", "white", "rose gold"],
         "purchaseDate": 2**53 - 1,
     }
@@ -329,8 +361,12 @@ async def test_put_accepts_values_at_the_limits(api: httpx.AsyncClient) -> None:
 
     assert response.status_code == 201
     saved = response.json()
-    assert {key: saved[key] for key in item if key != "notes"} == without(item, "notes")
+    lists = {"notes", "functions"}
+    assert {key: saved[key] for key in item if key not in lists} == {
+        key: value for key, value in item.items() if key not in lists
+    }
     assert [without(saved_note, "createdAt") for saved_note in saved["notes"]] == item["notes"]
+    assert [without(saved, "createdAt") for saved in saved["functions"]] == item["functions"]
 
 
 # Each invalid item with the field and the code of the failed rule that the error details name
@@ -399,6 +435,31 @@ INVALID_ITEMS: dict[str, tuple[dict[str, Any], str, str]] = {
         ITEM | {"notes": [note("tote \ud83d")]},
         "body.notes.0.text",
         "unpaired_surrogate",
+    ),
+    "blank_function": (
+        ITEM | {"functions": [function(" ")]},
+        "body.functions.0.text",
+        "blank_function",
+    ),
+    "function_too_long": (
+        ITEM | {"functions": [function("f" * 101)]},
+        "body.functions.0.text",
+        "string_too_long",
+    ),
+    "duplicate_function": (
+        ITEM | {"functions": [function("carries groceries"), function("carries groceries")]},
+        "body.functions",
+        "duplicate_function",
+    ),
+    "too_many_functions": (
+        ITEM | {"functions": [function(f"function {number}") for number in range(11)]},
+        "body.functions",
+        "too_long",
+    ),
+    "unknown_function_source": (
+        ITEM | {"functions": [function("carries groceries", "decluttering")]},
+        "body.functions.0.source",
+        "literal_error",
     ),
     # Rejected, never normalized: the item API corrects no value.
     "negative_price": (ITEM | {"purchasePrice": -12}, "body.purchasePrice", "greater_than_equal"),

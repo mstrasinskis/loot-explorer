@@ -82,6 +82,15 @@ class Item(Base):
         lazy="selectin",
         viewonly=True,
     )
+    # The item's functions in their order, loaded the same way. app/catalog/functions.py writes
+    # them.
+    functions: Mapped[list["ItemFunction"]] = relationship(
+        primaryjoin="and_(Item.account_id == ItemFunction.account_id, Item.id == ItemFunction.item_id)",
+        foreign_keys="[ItemFunction.account_id, ItemFunction.item_id]",
+        order_by="ItemFunction.position",
+        lazy="selectin",
+        viewonly=True,
+    )
 
 
 class Note(Base):
@@ -114,6 +123,41 @@ class Note(Base):
     text: Mapped[str]
     # A NoteSource from app/catalog/fields.py
     source: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ItemFunction(Base):
+    """One function of an item: a capability as a short phrase, such as `boils water`, with an
+    embedding of its own, by which the items that share a function are found (ADR-0022).
+
+    The foreign key includes the account, so a function never points into another account, and
+    an item's deletion takes its functions. The embedding is made after the row, in a background
+    task or by the refresh, so it is null until then, and `embedding_model` says which model made
+    it: one of another model is stale.
+    """
+
+    __tablename__ = "item_functions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["account_id", "item_id"], ["items.account_id", "items.id"], ondelete="CASCADE"
+        ),
+        Index("ix_item_functions_account_id_item_id", "account_id", "item_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
+    item_id: Mapped[uuid.UUID]
+    # The function's place in its item's list
+    position: Mapped[int]
+    text: Mapped[str]
+    # A FunctionSource from app/catalog/fields.py
+    source: Mapped[str]
+    # SHA-256 of the item's text that the refresh read when it wrote or kept the function, by
+    # which the next refresh knows the item's functions are current. Null for a function that the
+    # person wrote, or that the recognition read from the photo.
+    source_hash: Mapped[bytes | None]
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIMENSION))
+    embedding_model: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
