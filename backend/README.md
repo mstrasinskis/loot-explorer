@@ -40,6 +40,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `EMBEDDING_MODEL` | `voyageai/voyage-4-lite` | OpenRouter model ID for the embeddings of search. Its vectors must have the 1,024 dimensions of the `vector` columns. |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | |
 | `OPENROUTER_TIMEOUT_SECONDS` | `60` | |
+| `FUNCTION_MATCH_THRESHOLD` | `0.8` | The cosine similarity from which a function of another item counts as a match of one of an item's, in the replacements that decluttering proposes. Provisional until a run over the seed calibrates it. |
 | `MAX_UPLOAD_BYTES` | `8388608` | Largest accepted photo, 8 MiB |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated browser origins allowed to call the API |
 | `DATABASE_URL` | `postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer` | Without a password. The app rejects a URL that holds one. |
