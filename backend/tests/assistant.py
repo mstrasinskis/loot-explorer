@@ -1,12 +1,14 @@
 """Helpers for the assistant tests: the seed catalog in an account, a tool context on the test
-database, the fixture library in the knowledge-base store, a scripted chat model, and a chat
-completion with a tool call for the real client."""
+database, the fixture library in the knowledge-base store, a scripted chat model, a paced one,
+which holds its calls, and a chat completion with a tool call for the real client."""
 
 import json
 import uuid
+from collections.abc import Callable
 from functools import partial
 from typing import Any
 
+import anyio
 import httpx
 import respx
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
@@ -116,6 +118,27 @@ class ScriptedChatModel(GenericFakeChatModel):
     def _generate(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> ChatResult:
         self.calls.append(list(messages))
         return super()._generate(messages, *args, **kwargs)
+
+
+class PacedChatModel(ScriptedChatModel):
+    """A scripted model whose calls run on the event loop, and answer only once `ready` holds for
+    their messages, within five seconds, so that a test can hold the run between its steps. It
+    counts the calls that were cancelled while they waited."""
+
+    ready: Callable[[list[BaseMessage]], bool]
+    cancelled_calls: int = 0
+
+    async def _agenerate(
+        self, messages: list[BaseMessage], stop: list[str] | None = None, *args: Any, **kwargs: Any
+    ) -> ChatResult:
+        try:
+            with anyio.fail_after(5):
+                while not self.ready(messages):
+                    await anyio.sleep(0.01)
+        except anyio.get_cancelled_exc_class():
+            self.cancelled_calls += 1
+            raise
+        return self._generate(messages, stop)
 
 
 def scripted(*turns: AIMessage | Exception) -> ScriptedChatModel:
