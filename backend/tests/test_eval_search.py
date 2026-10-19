@@ -65,6 +65,7 @@ from tests.helpers import (
     ITEM_OUTPUT,
     JPEG_BYTES,
     OPENROUTER_URL,
+    SEED_EMBEDDING_REQUESTS,
     completion,
     direction,
     embed_each_text,
@@ -833,8 +834,8 @@ async def test_the_cost_cap_stops_the_run_and_keeps_what_it_did(
         captures={},
         chunks={},
     )
-    # The seed's request leaves the spend below the cap, and the first query's takes it past.
-    meter = eval_run.Meter(max_cost_usd=1.5 * EMBEDDING_USAGE["cost"])
+    # The seed's requests leave the spend below the cap, and the first query's takes it past.
+    meter = eval_run.Meter(max_cost_usd=(SEED_EMBEDDING_REQUESTS + 0.5) * EMBEDDING_USAGE["cost"])
     with respx.mock:
         embeddings = respx.post(EMBEDDINGS_URL).mock(
             side_effect=partial(embed_each_text, usage=EMBEDDING_USAGE)
@@ -848,7 +849,7 @@ async def test_the_cost_cap_stops_the_run_and_keeps_what_it_did(
     assert [run.case for run in results.catalog] == ["first"]
     assert (results.knowledge, results.duplicates) == ([], None)
     # The second query's request was never sent.
-    assert embeddings.call_count == 2
+    assert embeddings.call_count == SEED_EMBEDDING_REQUESTS + 1
     assert lines[-1] == "The cost cap stopped the run."
 
 
@@ -999,9 +1000,11 @@ def test_a_run_goes_through_every_phase_and_writes_the_results(
     duplicates = results["duplicates"]
     assert (duplicates["items"], duplicates["with_seed_item"], duplicates["unmatched"]) == (1, 1, 1)
     assert [row["threshold"] for row in duplicates["thresholds"]] == list(eval_run.THRESHOLDS)
-    # An embedding request each for the seed, the query, the question, the library at each
-    # setting, and the captured items
-    assert results["spent_usd"] == pytest.approx(6 * EMBEDDING_USAGE["cost"])
+    # The seed's embedding requests, and one each for the query, the question, the library at
+    # each setting, and the captured items
+    assert results["spent_usd"] == pytest.approx(
+        (SEED_EMBEDDING_REQUESTS + 5) * EMBEDDING_USAGE["cost"]
+    )
     summary = (folder / "summary.md").read_text()
     for heading in ("## Catalog search", "## Knowledge base", "## Duplicate check", "## Cost"):
         assert heading in summary

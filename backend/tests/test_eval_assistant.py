@@ -53,6 +53,7 @@ from tests.helpers import (
     EMBEDDING_USAGE,
     EMBEDDINGS_URL,
     OPENROUTER_URL,
+    SEED_EMBEDDING_REQUESTS,
     USAGE,
     embed_each_text,
 )
@@ -693,8 +694,9 @@ async def test_each_case_runs_through_the_agent_on_the_catalog_and_the_library(
     assert wool.tokens == 240 + EMBEDDING_USAGE["total_tokens"]
     # The item of the checks is in the box, with the seed's four
     assert box.tool_calls[0]["summary"] == "5 items"
+    # The seed's requests, and the one for the item of the checks, added after it
     assert [(kind, spend.requests) for kind, spend in meter.spend.items()] == [
-        ("catalog", 2),
+        ("catalog", SEED_EMBEDDING_REQUESTS + 1),
         ("library", 1),
         ("model", 6),
         ("tool_embedding", 1),
@@ -992,7 +994,8 @@ async def test_the_run_stops_when_an_item_has_no_embedding(
         )
 
     assert results is None
-    # The seed's request, and the one for every item after it, which the checks' item needs
+    # The seed's first request, after whose failure the functions' never go, and the one for
+    # the item of the checks, added after it
     assert embeddings.call_count == 2
 
 

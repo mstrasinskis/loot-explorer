@@ -26,6 +26,10 @@ JPEG_BYTES = b"\xff\xd8\xff\xe0" + bytes(24)
 USAGE = {"prompt_tokens": 1850, "completion_tokens": 420, "total_tokens": 2270, "cost": 0.000321}
 EMBEDDING_USAGE = {"prompt_tokens": 12, "total_tokens": 12, "cost": 0.00000024}
 
+# The embedding requests that loading the seed sends: one for the items, and one for the
+# functions of each of its 66 items, as the backfill embeds them.
+SEED_EMBEDDING_REQUESTS = 1 + 66
+
 ITEM_OUTPUT: dict[str, Any] = {
     "box_2d": [120, 80, 640, 410],
     "name": "Canvas tote bag",
