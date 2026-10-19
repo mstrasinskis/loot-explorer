@@ -92,9 +92,9 @@ class AssistantReply(BaseModel):
     )
     offers_decluttering: bool = Field(
         default=False,
-        description="True when the user asked to declutter a part of their catalog and the reply "
-        "names its items, every one of them in item_ids: the app then offers to look for excess "
-        "among them",
+        description="True when the user asked to declutter a part of their catalog, or one item, "
+        "and the reply names the items, every one of them in item_ids: the app then offers to "
+        "look at them for what could go",
     )
     purchase: Purchase | None = Field(
         default=None,

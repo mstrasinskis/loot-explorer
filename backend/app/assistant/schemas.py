@@ -110,9 +110,9 @@ class AssistantResponse(ApiModel):
         "share the location."
     )
     offers_decluttering: bool = Field(
-        description="True when the person asked to declutter a part of their catalog and `items` "
-        "holds it, two or more: the app then offers to look for excess among them, a run of "
-        "`POST /api/decluttering/analysis` on their IDs."
+        description="True when the person asked to declutter a part of their catalog, or one "
+        "item, and `items` holds it: the app then offers to look at the items for what could go, "
+        "a start of a decluttering session, `POST /api/decluttering/sessions` with their IDs."
     )
     purchase: BeforeYouBuyThing | None = Field(
         description="The thing, when the person is thinking of buying something, as the "
