@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from app.catalog.schemas import ItemInput
 from app.config import Settings
 from app.llm.embeddings import OpenRouterEmbeddings
-from app.models import ItemEmbedding, UsageRecord
+from app.models import ItemEmbedding, ItemFunction, UsageRecord
 from app.search import backfill, index
 from app.search.template import render, text_hash
 from tests.conftest import bearer, create_account, joined_session
@@ -70,6 +70,7 @@ def summary(**counts: object) -> list[str]:
         "accounts": 1,
         "embedded": 0,
         "changed": 0,
+        "functions": 0,
         "requests": 0,
         "tokens": 0,
         "cost": "0.000000",
@@ -79,6 +80,7 @@ def summary(**counts: object) -> list[str]:
         f"Items: {values['items']}",
         f"Embedded: {values['embedded']}",
         f"Changed during their request, left for their next save or run: {values['changed']}",
+        f"Functions embedded: {values['functions']}",
         f"Requests: {values['requests']}",
         f"Tokens: {values['tokens']}",
         f"Cost: {values['cost']} cents",
@@ -266,3 +268,49 @@ async def test_a_database_failure_prints_only_its_type(
     out, err = capsys.readouterr()
     assert err == "The database failed, so the backfill stopped: IntegrityError\n"
     assert account_id not in out + err
+
+
+async def test_the_backfill_embeds_the_functions_without_a_current_vector(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    embeddings_route: respx.Route,
+    make_settings: Callable[..., Settings],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    token, ids = await create_account(api), sorted(new_id() for _ in range(3))
+    missing, stale, current = ids
+    functions = {
+        missing: ["carries groceries", "holds a laptop"],
+        stale: ["boils water"],
+        current: ["keeps drinks cold"],
+    }
+    embeddings_route.mock(side_effect=WITH_USAGE)
+    for item_id, texts in functions.items():
+        item = ITEM | {"functions": [{"text": text, "source": "user"} for text in texts]}
+        assert (await put_item(api, token, item_id, item)).status_code == 201
+    await db_connection.execute(
+        update(ItemFunction).where(ItemFunction.item_id == missing).values(embedding=None)
+    )
+    await db_connection.execute(
+        update(ItemFunction)
+        .where(ItemFunction.item_id == stale)
+        .values(embedding_model="another/model")
+    )
+    embeddings_route.reset()
+    embeddings_route.mock(side_effect=WITH_USAGE)
+
+    status = await run_backfill(db_connection, make_settings())
+
+    assert status == 0
+    # The items' entries are current, so only the functions go out, one request per item.
+    assert sent_texts(embeddings_route) == [functions[missing], functions[stale]]
+    models = await db_connection.execute(
+        select(ItemFunction.embedding_model, ItemFunction.embedding.is_not(None))
+    )
+    assert set(models) == {("voyageai/voyage-4-lite", True)}
+    assert capsys.readouterr().out.splitlines() == summary(
+        items=3, functions=3, requests=2, tokens=24, cost="0.000048"
+    )
+    usage = (await api.get("/api/usage", headers=bearer(token))).json()
+    # The three saves embedded each item and its functions, then the backfill's two requests.
+    assert (usage["requestCount"], usage["totalTokens"]) == (8, 96)

@@ -41,6 +41,7 @@ class EmbedCounts(RequestCounts):
     # Items that changed or went away during their request. Their next save or backfill embeds
     # them.
     changed: int = 0
+    functions: int = 0
 
 
 async def delete_stale_entry(session: AsyncSession, item: Item, model: str) -> str | None:

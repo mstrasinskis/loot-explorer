@@ -1,7 +1,7 @@
 """Load the seed catalog in seed/ into a new account, and print the account's token.
 
 Run `uv run python -m app.seed` on a migrated database. Each run creates another account, and
-embeds its items for search, which spends credits. The token goes to stdout and nowhere else,
+embeds its items for search and their functions, which spends credits. The token goes to stdout and nowhere else,
 because it is the account's only credential.
 """
 
@@ -23,6 +23,7 @@ from app.config import BACKEND_DIR
 from app.errors import ApiError
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.profile.schemas import ProfileInput
+from app.search.functions import embed_account_functions
 from app.search.index import EmbedCounts, embed_account
 
 SEED_DIR = BACKEND_DIR / "seed"
@@ -45,10 +46,10 @@ async def load_seed(
     session: AsyncSession, photos: PhotoStore, embeddings: OpenRouterEmbeddings
 ) -> str:
     """Create an account, save the seed items and photos into it through the service functions
-    of the item API, save the notes about the person as the profile API does, embed the items as
-    the backfill does, and return the account's token.
+    of the item API, save the notes about the person as the profile API does, embed the items and
+    their functions as the backfill does, and return the account's token.
 
-    Without an OpenRouter key, or when the request fails, the items stay without embeddings
+    Without an OpenRouter key, or when a request fails, what is left stays without embeddings
     until the backfill runs, and stderr says so.
     """
     items = read_seed_items()
@@ -65,9 +66,10 @@ async def load_seed(
         )
     try:
         await embed_account(session, embeddings, account.id, EmbedCounts())
+        await embed_account_functions(session, embeddings, account.id, EmbedCounts())
     except ApiError as error:
-        print(f"The seed items have no embeddings yet: {error.message}", file=sys.stderr)
-        print("`uv run python -m app.search.backfill` adds them.", file=sys.stderr)
+        print(f"The seed is not fully embedded: {error.message}", file=sys.stderr)
+        print("`uv run python -m app.search.backfill` embeds the rest.", file=sys.stderr)
     return token
 
 

@@ -179,7 +179,7 @@ npm run test:e2e
 |---------|-------------|------|-------|
 | `uv run python -m app.knowledge.ingest` | Embeds the chunks of `knowledge/` that the table lacks | under $0.001 for the whole library | the database |
 | `uv run python -m app.seed` | A new account with the seed catalog, embedded; prints its token | about $0.0002 | the database |
-| `uv run python -m app.search.backfill` | Embeds the items without a current embedding, `--all` every item | per item | the database |
+| `uv run python -m app.search.backfill` | Embeds the items without a current embedding and the functions without one, `--all` every item | per item | the database |
 | `uv run python -m evals.search.capture` | Recognizes the two eval photos once, for the duplicate cases | about $0.05 | |
 | `uv run python -m evals.search.run --max-cost-usd 0.05` | The catalog search, the knowledge base at two chunk settings, and the duplicate thresholds, on the seed | $0.0013 on 2026-09-27 | Docker, for a throwaway Postgres |
 | `uv run python -m evals.assistant.run --max-cost-usd 0.10` | Sixteen conversations through the agent, judged by rules, five of them on recorded weather, three on decluttering and one on a purchase; `--model` tries another chat model | $0.0116 on 2026-10-12, before the purchase case | Docker |

@@ -18,7 +18,7 @@ from app.accounts.tokens import REDACTED_TOKEN, redact_tokens
 from app.catalog.photos import DirectoryPhotoStore
 from app.config import Settings
 from app.llm.embeddings import OpenRouterEmbeddings
-from app.models import ItemEmbedding
+from app.models import ItemEmbedding, ItemFunction
 from tests.conftest import bearer, joined_session
 from tests.helpers import EMBEDDING_USAGE, embed_each_text
 from tests.items import list_items
@@ -37,6 +37,12 @@ async def load_seed(db_connection: AsyncConnection, settings: Settings) -> str:
 
 async def entry_count(db_connection: AsyncConnection) -> int | None:
     return await db_connection.scalar(select(func.count()).select_from(ItemEmbedding))
+
+
+async def embedded_function_count(db_connection: AsyncConnection) -> int | None:
+    return await db_connection.scalar(
+        select(func.count()).select_from(ItemFunction).where(ItemFunction.embedding.is_not(None))
+    )
 
 
 async def test_seed_loads_into_a_new_account(
@@ -81,7 +87,7 @@ async def test_seed_loads_into_a_new_account(
         assert response.content == path.read_bytes()
 
 
-async def test_seed_embeds_its_items_in_one_request(
+async def test_seed_embeds_its_items_in_one_request_and_their_functions_per_item(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
     embeddings_route: respx.Route,
@@ -91,11 +97,18 @@ async def test_seed_embeds_its_items_in_one_request(
 
     token = await load_seed(db_connection, make_settings())
 
-    [call] = embeddings_route.calls
-    assert len(json.loads(call.request.content)["input"]) == len(SEED_ITEMS)
+    inputs = [json.loads(call.request.content)["input"] for call in embeddings_route.calls]
+    assert len(inputs[0]) == len(SEED_ITEMS)
+    assert inputs[1:] == [
+        [function["text"] for function in item["functions"]] for item in SEED_ITEMS
+    ]
     assert await entry_count(db_connection) == len(SEED_ITEMS)
+    assert await embedded_function_count(db_connection) == sum(
+        len(item["functions"]) for item in SEED_ITEMS
+    )
     usage = (await api.get("/api/usage", headers=bearer(token))).json()
-    assert (usage["requestCount"], usage["totalTokens"]) == (1, 12)
+    requests = 1 + len(SEED_ITEMS)
+    assert (usage["requestCount"], usage["totalTokens"]) == (requests, 12 * requests)
 
 
 async def test_seed_without_a_key_leaves_the_embeddings_to_the_backfill(
@@ -108,8 +121,8 @@ async def test_seed_without_a_key_leaves_the_embeddings_to_the_backfill(
     token = await load_seed(db_connection, make_settings(openrouter_api_key=None))
 
     assert capsys.readouterr().err.splitlines() == [
-        "The seed items have no embeddings yet: OPENROUTER_API_KEY is not set.",
-        "`uv run python -m app.search.backfill` adds them.",
+        "The seed is not fully embedded: OPENROUTER_API_KEY is not set.",
+        "`uv run python -m app.search.backfill` embeds the rest.",
     ]
     assert len(await list_items(api, token)) == len(SEED_ITEMS)
     assert embeddings_route.call_count == 0
