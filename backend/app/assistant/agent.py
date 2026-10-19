@@ -101,6 +101,12 @@ class AssistantReply(BaseModel):
         description="The thing, when the user is thinking of buying something: the app then "
         "offers to think the purchase over with them",
     )
+    open_item: str | None = Field(
+        default=None,
+        description="The ID of the one item to open on the screen, such as 23K, when the user "
+        "asked to see, open, change or delete an item, copied from a tool result of this turn, "
+        "and cited in item_ids too",
+    )
 
 
 @dataclass
@@ -115,6 +121,9 @@ class Answer:
     offers_decluttering: bool
     # The thing that the reply offers to think over, when the user is thinking of buying it
     purchase: BeforeYouBuyThing | None
+    # The item to open on the screen, one of `item_ids`, when the user asked to see, change or
+    # delete one
+    open_item: uuid.UUID | None
     # What the check dropped, for the request log
     dropped_item_ids: list[str]
     dropped_chunk_ids: list[str]
@@ -277,8 +286,13 @@ def ground(reply: AssistantReply, trace: Trace) -> Answer:
     """Keep only the items whose handles a tool returned in this request, and the chunk IDs
     that the knowledge-base search returned. A handle whose letter does not fit its digits,
     and an ID that does not parse, are dropped too. An offer of decluttering stands only with a
-    kept item, and the thing of a purchase only with a name."""
+    kept item, the thing of a purchase only with a name, and the item to open only when a tool
+    returned it, cited with the others."""
     item_ids, dropped_items = known_items(reply.item_ids, trace.numbers)
+    opened, dropped_open = known_items([reply.open_item] if reply.open_item else [], trace.numbers)
+    open_item = opened[0] if opened else None
+    if open_item is not None and open_item not in item_ids:
+        item_ids.append(open_item)
     chunk_ids, dropped_chunks = known_chunks(reply.chunk_ids, trace.chunks)
     return Answer(
         reply=reply.reply,
@@ -287,7 +301,8 @@ def ground(reply: AssistantReply, trace: Trace) -> Answer:
         chunk_ids=chunk_ids,
         offers_decluttering=reply.offers_decluttering and bool(item_ids),
         purchase=None if reply.purchase is None else purchase_thing(reply.purchase),
-        dropped_item_ids=dropped_items,
+        open_item=open_item,
+        dropped_item_ids=dropped_items + dropped_open,
         dropped_chunk_ids=dropped_chunks,
     )
 

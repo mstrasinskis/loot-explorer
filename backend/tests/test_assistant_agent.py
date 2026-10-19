@@ -38,6 +38,7 @@ from app.knowledge.ingest import chunk_id
 from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import Tracing
+from app.models import Item
 from tests.assistant import (
     CHAT_USAGE,
     EMBEDDING_USAGE_RECORD,
@@ -51,7 +52,7 @@ from tests.assistant import (
     scripted,
     tool_calls,
 )
-from tests.conftest import TEST_API_KEY
+from tests.conftest import TEST_API_KEY, joined_session
 from tests.helpers import EMBEDDING_MODEL, OPENROUTER_URL
 from tests.knowledge import LIBRARY, SETTING
 from tests.tracing import RecordingClient
@@ -70,6 +71,7 @@ TOOL_NAMES = [
     "search_knowledge_base",
     "summarize_catalog",
     "get_weather",
+    "update_item",
 ]
 
 
@@ -130,6 +132,7 @@ async def test_the_agent_answers_from_the_tools(
         chunk_ids=[],
         offers_decluttering=False,
         purchase=None,
+        open_item=None,
         dropped_item_ids=[],
         dropped_chunk_ids=[],
     )
@@ -215,6 +218,51 @@ async def test_an_offer_of_decluttering_needs_a_cited_item(
 
     assert (none.offers_decluttering, none.item_ids) == (False, [])
     assert (one.offers_decluttering, one.item_ids) == (True, [uuid.UUID(SHOES[0])])
+
+
+async def test_the_item_to_open_stands_only_when_a_tool_returned_it_and_is_cited(
+    make_settings: Callable[..., Settings], context: ToolContext
+) -> None:
+    list_footwear = ("list_catalog", {"categories": ["footwear"]})
+    returned = scripted(
+        tool_calls(list_footwear), reply("Here are your boots.", open_item=SHOE_HANDLES[0])
+    )
+    unreturned = scripted(
+        tool_calls(list_footwear),
+        reply("Here it is.", item_ids=[SHOE_HANDLES[1]], open_item=WARDROBE_HANDLE),
+    )
+
+    opened = await ask(returned, make_settings(), context, "Open my boots")
+    not_opened = await ask(unreturned, make_settings(), context, "Open my wardrobe")
+
+    # The open item joins the cited items, so that the chat shows its card too
+    assert (opened.open_item, opened.item_ids) == (uuid.UUID(SHOES[0]), [uuid.UUID(SHOES[0])])
+    assert (not_opened.open_item, not_opened.item_ids) == (None, [uuid.UUID(SHOES[1])])
+    assert not_opened.dropped_item_ids == [WARDROBE_HANDLE]
+
+
+async def test_a_change_goes_through_update_item_and_opens_the_item(
+    make_settings: Callable[..., Settings], context: ToolContext, db_connection: AsyncConnection
+) -> None:
+    model = scripted(
+        tool_calls(("list_catalog", {"categories": ["footwear"]})),
+        tool_calls(("update_item", {"item": SHOE_HANDLES[0], "purchase_price": 95})),
+        reply("Done: the price is $95 now.", item_ids=[SHOE_HANDLES[0]], open_item=SHOE_HANDLES[0]),
+    )
+
+    answer = await ask(model, make_settings(), context, "Set the price of my boots to $95")
+
+    assert (answer.open_item, answer.item_ids) == (uuid.UUID(SHOES[0]), [uuid.UUID(SHOES[0])])
+    result = json.loads(str(last_tool_message(model.calls[2]).content))
+    assert result["changed"]["purchasePrice"]["to"] == 95
+    assert [(call.name, call.status) for call in context.trace.calls] == [
+        ("list_catalog", "ok"),
+        ("update_item", "ok"),
+    ]
+    async with joined_session(db_connection) as session:
+        item = await session.get(Item, (context.account_id, uuid.UUID(SHOES[0])))
+    assert item is not None
+    assert item.purchase_price == 95
 
 
 async def test_the_thing_of_a_purchase_comes_repaired(

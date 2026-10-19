@@ -199,6 +199,7 @@ async def test_the_reply_carries_the_cited_items_sources_tool_calls_and_usage(
         "needsLocation": False,
         "offersDecluttering": False,
         "purchase": None,
+        "openItemId": None,
     }
     assert [
         (call["name"], call["arguments"], call["status"], call["summary"]) for call in calls
@@ -456,6 +457,7 @@ async def test_the_log_line_has_counts_but_no_message_text(
         "needs_location": False,
         "offers_decluttering": False,
         "offers_before_you_buy": False,
+        "opens_item": False,
     }
     for text in ("Where are my brown boots?", "footwear", "Brown Chelsea boots", "Which boots"):
         assert text not in caplog.text
@@ -613,6 +615,38 @@ async def test_a_request_to_declutter_a_part_of_the_catalog_offers_decluttering(
     assert body["offersDecluttering"] is True
     assert [item["id"] for item in body["items"]] == [sneakers, boots]
     assert log_fields(caplog)["offers_decluttering"] is True
+
+
+async def test_a_request_to_change_an_item_changes_it_and_opens_it(
+    api: httpx.AsyncClient,
+    use_model: Callable[[BaseChatModel], None],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    token = await create_account(api)
+    kettle = await add_item(api, token, "Kettle", category="kitchen", purchasePrice=40)
+    model = scripted(
+        tool_calls(("list_catalog", {"categories": ["kitchen"]})),
+        tool_calls(("update_item", {"item": handle(1), "purchase_price": 30})),
+        reply("The kettle's price is $30 now, down from $40.", open_item=handle(1)),
+    )
+    use_model(model)
+
+    with caplog.at_level(logging.INFO):
+        response = await post_messages(api, token, "Set the kettle's price to $30")
+
+    body = answer_of(response)
+    assert body["openItemId"] == kettle
+    assert [item["id"] for item in body["items"]] == [kettle]
+    _, update = body["toolCalls"]
+    assert (update["name"], update["status"], update["summary"]) == (
+        "update_item",
+        "ok",
+        "Kettle: price",
+    )
+    assert update["arguments"] == {"item": handle(1), "purchase_price": 30}
+    stored = await api.get(f"/api/items/{kettle}", headers=bearer(token))
+    assert stored.json()["purchasePrice"] == 30
+    assert log_fields(caplog)["opens_item"] is True
 
 
 async def test_a_purchase_being_thought_over_comes_with_the_thing(

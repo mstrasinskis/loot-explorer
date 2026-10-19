@@ -86,6 +86,12 @@ export interface paths {
          *     A request to declutter a part of the catalog, such as a category, gets that part in `items`
          *     and `offersDecluttering` true: the app then offers a run of `POST /api/decluttering/analysis`
          *     on their IDs.
+         *
+         *     A request to see, change or delete an item gets the item in `openItemId`, and the app opens
+         *     its card. A change to the item's name, category, colors, price, upkeep or usage frequency is
+         *     written at once, by the tool `update_item`, which `toolCalls` shows: the app then reads the
+         *     catalog again. Nothing deletes an item on the assistant's behalf: the card does, after a
+         *     confirmation.
          */
         post: operations["send_messages"];
         delete?: never;
@@ -756,6 +762,11 @@ export interface components {
              * @description True when the person asked to declutter a part of their catalog, or one item, and `items` holds it: the app then offers to look at the items for what could go, a start of a decluttering session, `POST /api/decluttering/sessions` with their IDs.
              */
             offersDecluttering: boolean;
+            /**
+             * Openitemid
+             * @description The ID of the item to open on the screen, one of `items`, when the person asked to see, open, change or delete it: the app opens the item's card, where the edit and the delete are. Null otherwise.
+             */
+            openItemId: string | null;
             /** @description The thing, when the person is thinking of buying something, as the conversation describes it: the app then offers to think the purchase over with them, a Before you buy session on it, `POST /api/before-you-buy/sessions` with the thing and no photo. Null otherwise. */
             purchase: components["schemas"]["BeforeYouBuyThing"] | null;
             /**

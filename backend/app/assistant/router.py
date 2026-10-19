@@ -106,6 +106,12 @@ async def send_messages(
     A request to declutter a part of the catalog, such as a category, gets that part in `items`
     and `offersDecluttering` true: the app then offers a run of `POST /api/decluttering/analysis`
     on their IDs.
+
+    A request to see, change or delete an item gets the item in `openItemId`, and the app opens
+    its card. A change to the item's name, category, colors, price, upkeep or usage frequency is
+    written at once, by the tool `update_item`, which `toolCalls` shows: the app then reads the
+    catalog again. Nothing deletes an item on the assistant's behalf: the card does, after a
+    confirmation.
     """
     # FastAPI documents each event's data by the annotation, and sends a ServerSentEvent as it
     # is: ascii_event() writes the JSON, which pydantic's could not for a lone surrogate.
@@ -169,6 +175,7 @@ async def send_messages(
     log["needs_location"] = trace.needs_location
     log["offers_decluttering"] = answer.offers_decluttering
     log["offers_before_you_buy"] = answer.purchase is not None
+    log["opens_item"] = answer.open_item is not None
     response = AssistantResponse(
         reply=answer.reply,
         question=answer.question,
@@ -182,6 +189,7 @@ async def send_messages(
         needs_location=trace.needs_location,
         offers_decluttering=answer.offers_decluttering,
         purchase=answer.purchase,
+        open_item_id=answer.open_item,
     )
     yield ascii_event(AssistantAnswerEvent(type="answer", answer=response))
 

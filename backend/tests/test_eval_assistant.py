@@ -364,6 +364,7 @@ def answer_of(
         chunk_ids=[uuid.UUID(chunk_id) for chunk_id in chunk_ids or []],
         offers_decluttering=offers_decluttering,
         purchase=purchase,
+        open_item=None,
         dropped_item_ids=[],
         dropped_chunk_ids=[],
     )
@@ -485,6 +486,13 @@ def test_a_case_without_a_tool_is_judged_by_its_answer_alone(
             ['the reply holds "Canberra"'],
         ),
         (OFF_TOPIC_CASE, None, "provider_error", trace_of(), ["the run failed: provider_error"]),
+        (
+            KINDLE_CASE,
+            KINDLE_ANSWER,
+            None,
+            trace_of(KINDLE_SEARCH, ("update_item", {"item": SEED_HANDLES[KINDLE], "name": "K"})),
+            ["update_item was called, which no case asks for"],
+        ),
         (
             WOOL_CASE,
             answer_of(f"Wash it by hand [{WOOL_CHUNK}].", chunk_ids=[WOOL_CHUNK]),

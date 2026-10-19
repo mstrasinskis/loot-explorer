@@ -1,15 +1,18 @@
 """The assistant's tools on the test database: the seed catalog, the fixture library, the
-trace, the error results, and the account's items only."""
+trace, the error results, the account's items only, and `update_item`, the one tool that writes:
+what it changes, what it keeps, and what it refuses without a write."""
 
 import json
 import uuid
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
+import anyio
 import httpx
 import pytest
 import respx
 from langchain_core.tools import BaseTool
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 
 from app import seed
@@ -17,7 +20,7 @@ from app.accounts.service import create_account
 from app.assistant.schemas import Location
 from app.assistant.tools import MAX_LISTED, Billed, ToolCall, ToolContext, build_tools
 from app.assistant.weather import FORECAST_URL, GEOCODING_URL, WeatherClient
-from app.catalog.fields import CATEGORIES, COLORS
+from app.catalog.fields import CATEGORIES, COLORS, USAGE_FREQUENCIES
 from app.catalog.handles import handle
 from app.catalog.schemas import ItemInput
 from app.catalog.service import save_item
@@ -25,7 +28,9 @@ from app.config import Settings
 from app.knowledge.chunking import chunk_library
 from app.knowledge.ingest import chunk_id
 from app.llm.embeddings import OpenRouterEmbeddings
+from app.models import Item, ItemEmbedding
 from app.search.index import store_entries
+from app.search.template import render, text_hash
 from evals.search.ground_truth import CASES_DIR, load_catalog_cases
 from tests.assistant import (
     EMBEDDING_USAGE_RECORD,
@@ -37,7 +42,7 @@ from tests.assistant import (
 )
 from tests.conftest import joined_session
 from tests.helpers import EMBEDDING_MODEL, EMBEDDING_USAGE, direction, embeddings_body, vector
-from tests.items import ITEM
+from tests.items import ITEM, function
 from tests.knowledge import LIBRARY, SETTING
 from tests.weather import NO_PLACE, NOW, forecast_body, geocoding_body
 
@@ -97,9 +102,10 @@ def tools_of(context: ToolContext) -> dict[str, BaseTool]:
     return {tool.name: tool for tool in build_tools(context)}
 
 
-async def call(context: ToolContext, name: str, **arguments: Any) -> dict[str, Any]:
-    """Call a tool as the agent does, and read its JSON result."""
-    return json.loads(await tools_of(context)[name].ainvoke(arguments))
+async def call(context: ToolContext, tool: str, **arguments: Any) -> dict[str, Any]:
+    """Call a tool as the agent does, and read its JSON result. `arguments` are the tool's own,
+    `name` among them."""
+    return json.loads(await tools_of(context)[tool].ainvoke(arguments))
 
 
 def handles_of(result: dict[str, Any]) -> list[str]:
@@ -450,6 +456,9 @@ async def test_the_tools_see_only_the_accounts_items(
     }
     assert found == {"items": []}
     assert context.trace.items == {}
+    # A write needs a handle of this turn, and no tool returned the seed's to this account
+    edited = await call(context, "update_item", item=SEED_HANDLES[BY_NAME["Toolbox"]], name="Mine")
+    assert edited == {"error": NOT_THIS_TURN}
 
 
 async def test_any_other_failure_is_an_error_result_without_its_message(
@@ -471,6 +480,215 @@ def test_list_catalogs_description_names_every_category() -> None:
     description = tools_of(context)["list_catalog"].description
 
     assert all(category in description for category in CATEGORIES)
+
+
+NOT_THIS_TURN = (
+    "No item of this turn has this ID. Find the item with search_catalog or list_catalog first, "
+    "and copy its ID from the result."
+)
+KETTLE_FIELDS = {
+    "category": "kitchen",
+    "colors": ["red"],
+    "purchasePrice": 40,
+    "daysBetweenUses": 7,
+    "functions": [function("boils water")],
+}
+
+
+@pytest.fixture
+async def kettle(
+    session: AsyncSession,
+    db_connection: AsyncConnection,
+    embeddings: OpenRouterEmbeddings,
+    embeddings_route: respx.Route,
+) -> tuple[ToolContext, uuid.UUID]:
+    """A new account with one item, a kettle with a note, a function and an entry, listed in
+    the context's trace, so that `update_item` accepts its handle, `handle(1)`."""
+    account, _ = await create_account(session)
+    item_id = await add(session, account.id, "Kettle", direction(0, 1), **KETTLE_FIELDS)
+    context = make_context(db_connection, account.id, embeddings)
+    assert handles_of(await call(context, "list_catalog")) == [handle(1)]
+    return context, item_id
+
+
+async def stored(session: AsyncSession, context: ToolContext, item_id: uuid.UUID) -> Item:
+    """The item as the database holds it now."""
+    session.expire_all()
+    item = await session.get(Item, (context.account_id, item_id))
+    assert item is not None
+    return item
+
+
+async def test_update_item_changes_the_named_fields_and_keeps_the_rest(
+    session: AsyncSession,
+    kettle: tuple[ToolContext, uuid.UUID],
+    embeddings_route: respx.Route,
+) -> None:
+    context, item_id = kettle
+    before = await stored(session, context, item_id)
+    edited_time, embedding_requests = before.last_edited_time, embeddings_route.call_count
+    await anyio.sleep(0.002)
+
+    result = await call(
+        context,
+        "update_item",
+        item=handle(1),
+        name=" Electric kettle ",
+        colors=["Black", "silver"],
+        purchase_price=30,
+        usage_frequency="daily",
+    )
+
+    assert result == {
+        "item": {
+            "id": handle(1),
+            "name": "Electric kettle",
+            "category": "kitchen",
+            "colors": ["black", "silver"],
+            "purchasePrice": 30,
+            "annualUpkeep": 0,
+            "usageFrequency": "Daily",
+        },
+        "changed": {
+            "name": {"from": "Kettle", "to": "Electric kettle"},
+            "colors": {"from": ["red"], "to": ["black", "silver"]},
+            "purchasePrice": {"from": 40, "to": 30},
+            "usageFrequency": {"from": "Weekly", "to": "Daily"},
+        },
+    }
+    call_record = context.trace.calls[-1]
+    assert (call_record.status, call_record.summary) == (
+        "ok",
+        "Electric kettle: name, colors, price, usage",
+    )
+    item = await stored(session, context, item_id)
+    assert (item.name, item.colors, item.purchase_price, item.days_between_uses) == (
+        "Electric kettle",
+        ["black", "silver"],
+        30,
+        1,
+    )
+    assert (item.category, item.annual_upkeep, item.purchase_date, item.stored_in) == (
+        "kitchen",
+        0,
+        -1,
+        "",
+    )
+    assert item.last_edited_time > edited_time
+    # The notes and the functions stay as they were, with their sources
+    assert [(note.text, note.source) for note in item.notes] == [
+        (ITEM["notes"][0]["text"], "recognition")
+    ]
+    assert [(fn.text, fn.source) for fn in item.functions] == [("boils water", "recognition")]
+    # The item was embedded again, from its new text
+    assert embeddings_route.call_count == embedding_requests + 1
+    entry = await session.get(ItemEmbedding, (context.account_id, item_id))
+    assert entry is not None
+    assert entry.text_hash == text_hash(render(item, [note.text for note in item.notes]))
+
+
+async def test_update_item_with_the_same_values_changes_nothing(
+    session: AsyncSession,
+    kettle: tuple[ToolContext, uuid.UUID],
+    embeddings_route: respx.Route,
+) -> None:
+    context, item_id = kettle
+    before = await stored(session, context, item_id)
+    edited_time, embedding_requests = before.last_edited_time, embeddings_route.call_count
+
+    result = await call(context, "update_item", item=handle(1), purchase_price=40, colors=["red"])
+
+    assert result["changed"] == {}
+    assert result["item"]["name"] == "Kettle"
+    assert context.trace.calls[-1].summary == "nothing changed"
+    item = await stored(session, context, item_id)
+    assert item.last_edited_time == edited_time
+    assert embeddings_route.call_count == embedding_requests
+
+
+@pytest.mark.parametrize(
+    ("arguments", "error"),
+    [
+        ({}, "Nothing to change: give at least one field."),
+        ({"name": "  "}, "name must not be blank."),
+        ({"name": "x" * 201}, "Invalid value: name: String should have at most 200 characters."),
+        ({"category": "Gadgets"}, "Invalid value: category: Input should be 'accessories', "),
+        ({"colors": ["crimson"]}, "Invalid value: colors: Input should be 'red', "),
+        ({"colors": ["red", "Red"]}, "Invalid value: colors: Each color may appear only once."),
+        ({"colors": ["red", "blue", "black", "white"]}, "Invalid value: colors: List should have "),
+        ({"colors": []}, "Invalid value: colors: List should have at least 1 item"),
+        (
+            {"purchase_price": -1},
+            "Invalid value: purchase_price: Input should be greater than or equal to 0.",
+        ),
+        (
+            {"annual_upkeep": -0.5},
+            "Invalid value: annual_upkeep: Input should be greater than or equal to 0.",
+        ),
+        (
+            {"usage_frequency": "sometimes"},
+            f"Unknown usage frequency: 'sometimes'. The frequencies are: "
+            f"{', '.join(USAGE_FREQUENCIES.values())}.",
+        ),
+    ],
+)
+async def test_update_item_refuses_a_bad_value_and_writes_nothing(
+    session: AsyncSession,
+    kettle: tuple[ToolContext, uuid.UUID],
+    arguments: dict[str, Any],
+    error: str,
+) -> None:
+    context, item_id = kettle
+    before = await stored(session, context, item_id)
+    edited_time = before.last_edited_time
+
+    result = await call(context, "update_item", item=handle(1), **arguments)
+
+    assert result["error"].startswith(error), result["error"]
+    assert context.trace.calls[-1].status == "error"
+    item = await stored(session, context, item_id)
+    assert (item.name, item.colors, item.last_edited_time) == ("Kettle", ["red"], edited_time)
+
+
+async def test_update_item_needs_a_handle_that_a_tool_returned_this_turn(
+    session: AsyncSession,
+    db_connection: AsyncConnection,
+    kettle: tuple[ToolContext, uuid.UUID],
+    embeddings: OpenRouterEmbeddings,
+) -> None:
+    listed, item_id = kettle
+    fresh = make_context(db_connection, listed.account_id, embeddings)
+    digits, letter = handle(1)[:-1], handle(1)[-1]
+
+    unlisted = await call(fresh, "update_item", item=handle(1), name="Electric kettle")
+    miscopied = await call(listed, "update_item", item=f"{int(digits) + 1}{letter}", name="Pot")
+    no_handle = await call(listed, "update_item", item=str(item_id), name="Pot")
+
+    assert unlisted == miscopied == no_handle == {"error": NOT_THIS_TURN}
+    assert (await stored(session, listed, item_id)).name == "Kettle"
+
+
+async def test_update_item_reports_an_item_deleted_meanwhile(
+    session: AsyncSession, kettle: tuple[ToolContext, uuid.UUID]
+) -> None:
+    context, item_id = kettle
+    await session.execute(delete(Item).where(Item.id == item_id))
+    await session.commit()
+
+    result = await call(context, "update_item", item=handle(1), name="Electric kettle")
+
+    assert result == {"error": "This item is no longer in the catalog: it was deleted."}
+    assert await session.get(Item, (context.account_id, item_id)) is None
+
+
+def test_update_items_description_names_every_category_color_and_frequency() -> None:
+    context = make_context(None, uuid.uuid4(), None)  # type: ignore[arg-type]  # never used
+    # The docstring wraps its lines, so a label of several words can break across two
+    description = " ".join(tools_of(context)["update_item"].description.split())
+
+    assert all(category in description for category in CATEGORIES)
+    assert all(color in description for color in COLORS)
+    assert all(label in description for label in USAGE_FREQUENCIES.values())
 
 
 @pytest.fixture

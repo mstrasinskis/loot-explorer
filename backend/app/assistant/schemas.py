@@ -120,6 +120,11 @@ class AssistantResponse(ApiModel):
         "Before you buy session on it, `POST /api/before-you-buy/sessions` with the thing and no "
         "photo. Null otherwise."
     )
+    open_item_id: uuid.UUID | None = Field(
+        description="The ID of the item to open on the screen, one of `items`, when the person "
+        "asked to see, open, change or delete it: the app opens the item's card, where the edit "
+        "and the delete are. Null otherwise."
+    )
 
 
 class AssistantStepEvent(ApiModel):
