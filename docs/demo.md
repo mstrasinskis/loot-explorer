@@ -1,6 +1,6 @@
 # Demo script
 
-How a reviewer runs Minifull from a fresh clone and walks through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that the Stage 6 review walked through on 2026-09-27, with decluttering, Stage 8, and Before you buy added since, whose figures are estimates until the author's runs. Paths are relative to the repository root.
+How a reviewer runs Minifull from a fresh clone and walks through it: the setup, then the demonstration, with the expected outcome of each step. It follows the user journey that the Stage 6 review walked through on 2026-09-27, with decluttering, Stage 8, and Before you buy added since, whose figures come from the smoke run of 2026-10-20. Paths are relative to the repository root.
 
 **You need:** macOS or Linux with [Node.js](https://nodejs.org/) 20.19 or newer, [uv](https://docs.astral.sh/uv/), Docker, and an [OpenRouter](https://openrouter.ai/) key with a little credit. The whole demonstration spends under ten cents; the table at the end says what each step costs.
 
@@ -104,22 +104,20 @@ About a quarter of an hour. Each step names what to expect.
 
 ## What spends credits
 
-Every model call goes through the backend, with the key in `backend/.env`, and each billed call is recorded for the account, so Settings shows the total. The costs of the journey of 2026-09-27, and the estimates of the decluttering and Before you buy steps, which no run has measured yet:
+Every model call goes through the backend, with the key in `backend/.env`, and each billed call is recorded for the account, so Settings shows the total. The costs of the journey of 2026-09-27, and those of the privacy check, decluttering and Before you buy as the privacy eval and the smoke run of 2026-10-20 measured them, the smoke run on the seed catalog and a small photo of seven things:
 
 | Step | Calls | Cost |
 |------|-------|-----:|
 | The knowledge base | 2 embedding requests | under $0.001 |
 | The seed catalog | 1 embedding request | about $0.0002 |
-| The privacy check of a photo, before each recognition and for the photo editor | 1 model call | $0.00008 to $0.00025 in the privacy eval of 2026-10-20: the model is a router with a variable price |
+| The privacy check of a photo, before each recognition and for the photo editor | 1 model call | $0.00008 to $0.00025 in the privacy eval, $0.0034 to $0.0069 in the smoke run: the model is a router with a variable price |
 | A recognition of the demo photo | 1 model call | $0.026 |
 | The duplicate check of the recognized items | 1 embedding request | under $0.001 |
 | Saving the recognized items | 1 embedding request per item | under $0.001 |
 | A question to the assistant | 2 to 3 model calls and an embedding per search | under $0.002 |
-| The start of a decluttering session | 1 model call over the shortlist, and the opening turn | under a cent, an estimate |
-| A turn of a decluttering session | 1 to 2 model calls, and an embedding per note saved | under a cent, an estimate |
-| A recognition on the prompt of Before you buy | 1 model call | under a cent for a few things, an estimate |
-| The start of a Before you buy session | 1 embedding request, and the opening turn | under a cent, an estimate |
-| A turn of a Before you buy session | 1 to 3 model calls, and an embedding per search | under a cent, an estimate |
+| The start of a decluttering session, and a turn | 1 model call over the shortlist and the opening turn, then 1 to 2 model calls per turn and an embedding per note saved | $0.0045 for the start and one turn, each turn one model call; the assessment over the shortlist was $0.0032 of it |
+| A recognition on the prompt of Before you buy | 1 model call | $0.0041 for seven things |
+| The start of a Before you buy session, and a turn | 1 embedding request and the opening turn, then 1 to 3 model calls and an embedding per search per turn | $0.0019 for the start and a turn of two model calls and one search |
 
 ## Where to look next
 
