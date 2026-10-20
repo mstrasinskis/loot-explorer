@@ -1219,6 +1219,7 @@ flowchart TB
 | The stored token is unknown, such as after a database reset, or after the account was deleted on another device | 401 `unauthorized` | The start screen, with "Your token was not accepted" and the token in its field |
 | A typed token is unknown | 401 `unauthorized` | "The server doesn't know this token. Check that you entered all of it." |
 | A request lacks the client header, such as a cross-site form | 403 `forbidden` | Nothing: the app always sends it |
+| A request body is larger than the largest upload, 8 MiB, with 64 KiB of slack, by its Content-Length or, without one, once that much has arrived | 413 `request_too_large`, before the client header, the token or the body is read | Nothing: the app sends no body that large |
 | A new catalog, on a server with a sign-up password | 403 `invalid_signup_password` to the first try, which sends none | The start screen asks for the sign-up password |
 | A wrong sign-up password | 403 `invalid_signup_password` | "This isn't the server's sign-up password. Check it and try again." |
 | A load fails | its status | A line such as "Couldn't load the items.", with a *Try again* button, after the retries |

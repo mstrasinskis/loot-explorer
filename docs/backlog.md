@@ -31,7 +31,7 @@ Each entry says what it blocks. Going live on Render and Supabase, which Stage 7
   - The sign-up password is shared. It cannot be revoked per person, and nothing limits the guesses at it.
 - **To resolve:** nothing plans these limits. Stage 7 prepared a deployment without them on 2026-09-28. The daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in [A daily limit per account](#a-daily-limit-per-account) below, and the key's small prepaid balance is the hard cap on spending. A sign-up for anyone needs at least:
   - sign-up per IP address, and an invite code per person instead of the shared password
-  - items and photo storage per account. The upload size is already capped.
+  - items and photo storage per account. The size of a request body is already capped, before the token check, and so is the upload's.
   - a daily spending budget for the server's OpenRouter key
   - 429 for each exceeded limit
 - **Until then:** on the author's machine, the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)). In the cloud, the sign-up password closes sign-up, the credit limit of the cloud's own OpenRouter key caps the spending, and the password goes only to people the author trusts with the credits ([deployment.md](deployment.md#the-sign-up-password)).

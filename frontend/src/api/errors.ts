@@ -22,6 +22,7 @@ const ERROR_CODES: Record<ErrorCode, true> = {
   image_too_large: true,
   unsupported_audio: true,
   audio_too_large: true,
+  request_too_large: true,
   sensitive_content: true,
   personal_data: true,
   low_confidence: true,

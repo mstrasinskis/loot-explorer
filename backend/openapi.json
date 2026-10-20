@@ -1828,6 +1828,7 @@
               "image_too_large",
               "unsupported_audio",
               "audio_too_large",
+              "request_too_large",
               "sensitive_content",
               "personal_data",
               "low_confidence",
