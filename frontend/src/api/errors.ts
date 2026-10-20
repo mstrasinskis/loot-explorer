@@ -16,6 +16,8 @@ const ERROR_CODES: Record<ErrorCode, true> = {
   not_found: true,
   unsupported_image: true,
   image_too_large: true,
+  unsupported_audio: true,
+  audio_too_large: true,
   sensitive_content: true,
   low_confidence: true,
   unsupported_content: true,

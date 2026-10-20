@@ -967,6 +967,21 @@
         "title": "Body_save_photo",
         "type": "object"
       },
+      "Body_transcribe": {
+        "properties": {
+          "audio": {
+            "contentMediaType": "application/octet-stream",
+            "description": "The recording as WebM, Ogg or MP4 audio, the formats that browsers record. The declared type is ignored.",
+            "title": "Audio",
+            "type": "string"
+          }
+        },
+        "required": [
+          "audio"
+        ],
+        "title": "Body_transcribe",
+        "type": "object"
+      },
       "CitedItem": {
         "properties": {
           "id": {
@@ -1772,6 +1787,8 @@
               "not_found",
               "unsupported_image",
               "image_too_large",
+              "unsupported_audio",
+              "audio_too_large",
               "sensitive_content",
               "low_confidence",
               "unsupported_content",
@@ -2796,6 +2813,32 @@
         "title": "ToolCall",
         "type": "object"
       },
+      "TranscriptionResponse": {
+        "properties": {
+          "text": {
+            "description": "What the recording says, in the language it was spoken in, trimmed. Empty when the model heard no speech.",
+            "title": "Text",
+            "type": "string"
+          },
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the provider reported no usage"
+          }
+        },
+        "required": [
+          "text",
+          "usage"
+        ],
+        "title": "TranscriptionResponse",
+        "type": "object"
+      },
       "Trial": {
         "description": "A trial that is running: the person lives without the item until a day, with the\nsubstitutes they named.",
         "properties": {
@@ -3106,6 +3149,10 @@
           "totalTokens": {
             "title": "Totaltokens",
             "type": "integer"
+          },
+          "transcription": {
+            "$ref": "#/components/schemas/UsageTotals",
+            "description": "The part of the totals that the transcriptions of recorded messages billed"
           }
         },
         "required": [
@@ -3113,9 +3160,35 @@
           "totalTokens",
           "totalCents",
           "firstRequestAt",
-          "lastRequestAt"
+          "lastRequestAt",
+          "transcription"
         ],
         "title": "UsageResponse",
+        "type": "object"
+      },
+      "UsageTotals": {
+        "properties": {
+          "requestCount": {
+            "description": "The requests that the provider billed",
+            "title": "Requestcount",
+            "type": "integer"
+          },
+          "totalCents": {
+            "description": "US cents, rounded to six decimals",
+            "title": "Totalcents",
+            "type": "number"
+          },
+          "totalTokens": {
+            "title": "Totaltokens",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "requestCount",
+          "totalTokens",
+          "totalCents"
+        ],
+        "title": "UsageTotals",
         "type": "object"
       }
     },
@@ -6269,6 +6342,140 @@
           }
         ],
         "summary": "Recognize"
+      }
+    },
+    "/api/transcribe": {
+      "post": {
+        "description": "Transcribe a recorded message, which the chats put in their message field for the person\nto edit and send. Nothing stores the recording or the text.\n\nEach request that the provider billed, failed ones included, counts in `GET /api/usage` and\nin its `transcription` part.",
+        "operationId": "transcribe",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_transcribe"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "audio_too_large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unsupported_audio"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "provider_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_configured"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "provider_timeout"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Transcribe"
       }
     },
     "/api/usage": {

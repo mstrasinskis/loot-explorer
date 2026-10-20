@@ -1,4 +1,5 @@
-"""Usage records: what POST /api/recognize records, and the totals of GET /api/usage."""
+"""Usage records: what POST /api/recognize and POST /api/transcribe record, and the totals of
+GET /api/usage."""
 
 import json
 import logging
@@ -21,18 +22,24 @@ from tests.helpers import (
     OPENROUTER_URL,
     PNG_BYTES,
     RECOGNITION_MODEL,
+    TRANSCRIPTION_MODEL,
+    TRANSCRIPTIONS_URL,
+    WEBM_BYTES,
     completion,
     model_output,
+    transcription,
 )
 
 pytestmark = pytest.mark.anyio
 
+NO_TRANSCRIPTIONS = {"requestCount": 0, "totalTokens": 0, "totalCents": 0}
 NO_USAGE = {
     "requestCount": 0,
     "totalTokens": 0,
     "totalCents": 0,
     "firstRequestAt": None,
     "lastRequestAt": None,
+    "transcription": NO_TRANSCRIPTIONS,
 }
 
 
@@ -78,12 +85,14 @@ def usage_row(
     total_tokens: int,
     cost_cents: float,
     error_code: str | None = None,
+    *,
+    kind: str = "recognition",
 ) -> dict[str, Any]:
     return {
         "account_id": account_id,
         "created_at": created_at,
-        "kind": "recognition",
-        "model": RECOGNITION_MODEL,
+        "kind": kind,
+        "model": TRANSCRIPTION_MODEL if kind == "transcription" else RECOGNITION_MODEL,
         "prompt_tokens": total_tokens,
         "completion_tokens": 0,
         "total_tokens": total_tokens,
@@ -138,6 +147,7 @@ async def test_recognition_records_what_the_provider_billed(
         "totalCents": 0.0321,
         "firstRequestAt": unix_ms(created_at),
         "lastRequestAt": unix_ms(created_at),
+        "transcription": NO_TRANSCRIPTIONS,
     }
     assert await read_usage(api, other) == NO_USAGE
 
@@ -217,7 +227,68 @@ async def test_usage_sums_the_accounts_records(
         "totalCents": 0.3,
         "firstRequestAt": unix_ms(first),
         "lastRequestAt": unix_ms(last),
+        "transcription": NO_TRANSCRIPTIONS,
     }
+
+
+async def test_transcription_records_what_the_provider_billed(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    token = await create_account(api)
+
+    with respx.mock:
+        respx.post(TRANSCRIPTIONS_URL).mock(
+            return_value=httpx.Response(200, json=transcription("Hello"))
+        )
+        response = await api.post(
+            "/api/transcribe",
+            files={"audio": ("recording", WEBM_BYTES, "audio/webm")},
+            headers=bearer(token),
+        )
+
+    assert response.status_code == 200
+    [record] = await usage_records(db_connection)
+    del record["created_at"]
+    assert record == {
+        "account_id": await account_id_of(db_connection, token),
+        "kind": "transcription",
+        "model": TRANSCRIPTION_MODEL,
+        "prompt_tokens": 70,
+        "completion_tokens": 12,
+        "total_tokens": 82,
+        "cost_cents": 0.0148,
+        "error_code": None,
+    }
+    usage = await read_usage(api, token)
+    assert (usage["requestCount"], usage["totalTokens"], usage["totalCents"]) == (1, 82, 0.0148)
+    assert usage["transcription"] == {"requestCount": 1, "totalTokens": 82, "totalCents": 0.0148}
+
+
+async def test_usage_sums_the_transcriptions_apart_too(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    token = await create_account(api)
+    account_id = await account_id_of(db_connection, token)
+    await db_connection.execute(
+        insert(UsageRecord.__table__),
+        [
+            usage_row(account_id, datetime(2026, 9, 1, tzinfo=UTC), 2000, 0.2),
+            usage_row(account_id, datetime(2026, 9, 2, tzinfo=UTC), 80, 0.01, kind="transcription"),
+            usage_row(
+                account_id,
+                datetime(2026, 9, 3, tzinfo=UTC),
+                40,
+                0.02,
+                "provider_error",
+                kind="transcription",
+            ),
+        ],
+    )
+
+    usage = await read_usage(api, token)
+
+    assert (usage["requestCount"], usage["totalTokens"], usage["totalCents"]) == (3, 2120, 0.23)
+    assert usage["transcription"] == {"requestCount": 2, "totalTokens": 120, "totalCents": 0.03}
 
 
 async def test_record_that_cannot_be_written_does_not_fail_the_recognition(

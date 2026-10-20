@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     recognition_model: str = "google/gemini-3.5-flash-lite"
     chat_model: str = "openai/gpt-5.6-luna"
     embedding_model: str = "voyageai/voyage-4-lite"
+    transcription_model: str = "openai/gpt-4o-mini-transcribe"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_timeout_seconds: float = Field(default=60, gt=0)
     # The cosine similarity from which a function of another item counts as a match of one of an
