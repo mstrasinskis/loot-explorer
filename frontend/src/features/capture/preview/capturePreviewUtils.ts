@@ -87,9 +87,7 @@ const resolveDetectedItemNames = (
 
 export const buildPendingItems = async (
   detectedItems: DetectedItem[],
-  // The photo that the privacy check and the recognition saw. A crop of the photo as taken could
-  // show, at its finer scale, text that the check could not read.
-  checkedPhoto: string,
+  originalPhoto: string,
   // A detected item that shares a name with one of these gets a number.
   existingItems: Item[],
 ): Promise<PendingItem[]> => {
@@ -97,7 +95,7 @@ export const buildPendingItems = async (
 
   return Promise.all(
     detectedItems.map(async (item, index): Promise<PendingItem> => {
-      const croppedPhoto = await cropImage(checkedPhoto, item.box_2d);
+      const croppedPhoto = await cropImage(originalPhoto, item.box_2d);
       return {
         ...item,
         id: uuidv4(),

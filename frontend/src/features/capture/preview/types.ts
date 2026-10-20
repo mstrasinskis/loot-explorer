@@ -10,6 +10,7 @@ export interface PendingItem extends ItemToSave {
 
 export interface CaptureLocationState {
   photoPreview?: string;
+  sourcePhoto?: string;
 }
 
 export interface SimilarExistingItem {

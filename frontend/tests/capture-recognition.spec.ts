@@ -19,8 +19,6 @@ type RecognizeResponse = components['schemas']['RecognizeResponse'];
 type UsageResponse = components['schemas']['UsageResponse'];
 
 const DEMO_PHOTO = path.join(import.meta.dirname, 'assets', 'demo-small-stuff-01.jpg');
-// 2000 px square, twice the side of the photo that the privacy check and the recognition get
-const LARGE_PHOTO = path.join(import.meta.dirname, 'assets', 'demo-duplicated-stuff-01.jpg');
 const TOKEN = makeToken();
 const UNAVAILABLE_MESSAGE = 'Photo analysis is unavailable right now. Try again later.';
 const USAGE = {
@@ -373,47 +371,6 @@ test('adds the kept items as edited, each with its photo, and returns to the cha
     purchasePrice: 20,
   });
   expect(writes[1].multipart).toContain('name="image"');
-});
-
-/** The size of the first JPEG in a request body, from its frame header. */
-const jpegSize = (body: Buffer): { width: number; height: number } => {
-  let offset = body.indexOf(Buffer.from([0xff, 0xd8, 0xff])) + 2;
-  while (offset > 1 && offset < body.length) {
-    const marker = body[offset + 1];
-    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
-      return { height: body.readUInt16BE(offset + 5), width: body.readUInt16BE(offset + 7) };
-    }
-    offset += 2 + body.readUInt16BE(offset + 2);
-  }
-  throw new Error('The body holds no JPEG frame header.');
-};
-
-test('cuts the item photo from the photo that the privacy check saw', async ({ page }) => {
-  const writes = await mockItemWrites(page);
-  const sent: Buffer[] = [];
-  const response: RecognizeResponse = {
-    items: [detectedItem('Desk lamp', [0, 0, 250, 250])],
-    usage: USAGE,
-    privacyUsage: PRIVACY_USAGE,
-  };
-  await page.route('**/api/recognize', (route) => {
-    sent.push(route.request().postDataBuffer() ?? Buffer.alloc(0));
-    return route.fulfill({ json: response });
-  });
-  await page.goto('/capture');
-  await uploadPhoto(page, page.getByRole('button', { name: 'Open camera' }), LARGE_PHOTO);
-  await expect(page.getByRole('heading', { name: 'Desk lamp' })).toBeVisible();
-  await page.getByRole('button', { name: 'Keep 1 thing' }).click();
-  await expect(page).toHaveURL('/');
-
-  expect(jpegSize(sent[0])).toEqual({ width: 1024, height: 1024 });
-  // A quarter of the checked photo's side with the crop's padding: from the photo as taken, the
-  // same box would be 700 px, finer than anything the check saw.
-  const photo = writes.find(({ path }) => path.endsWith('/photo'));
-  expect(jpegSize(Buffer.from(photo?.multipart ?? '', 'latin1'))).toEqual({
-    width: 358,
-    height: 358,
-  });
 });
 
 test('cancels the review without saving anything', async ({ page }) => {

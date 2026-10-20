@@ -5,7 +5,7 @@ import { useAllItems, useDuplicateCheck, useSaveItemWithPhoto } from '../../item
 import { userMessage } from '../../api/errors';
 import { analyzeImage } from './recognitionApi';
 import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT } from '../../utils/capturePhoto';
-import { resizeImage } from '../../utils/imageUtils';
+import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
 import { isAboutPhoto } from '../../utils/photoPrivacy';
 import AppHeader from '../../components/app/AppHeader';
 import PendingItemRow from './preview/PendingItemRow';
@@ -44,6 +44,9 @@ const CapturePreview: React.FC = () => {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [photoPreview, setPhotoPreview] = useState<string | null>(
     locationState?.photoPreview || null,
+  );
+  const [sourcePhoto, setSourcePhoto] = useState<string | null>(
+    locationState?.sourcePhoto || locationState?.photoPreview || null,
   );
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
   const [totalCostCents, setTotalCostCents] = useState<number | null>(null);
@@ -98,21 +101,23 @@ const CapturePreview: React.FC = () => {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: performAnalysis is an inline function guarded by hasStartedAnalysis ref
   useEffect(() => {
-    if (photoPreview && !hasStartedAnalysis.current) {
+    if (photoPreview && sourcePhoto && !hasStartedAnalysis.current) {
       hasStartedAnalysis.current = true;
-      void performAnalysis(photoPreview);
+      void performAnalysis(photoPreview, sourcePhoto);
     }
-  }, [photoPreview]);
+  }, [photoPreview, sourcePhoto]);
 
   const handleManualCapture = async () => {
     try {
       const file = await capturePhoto();
       if (file) {
-        const resizedForRecognition = await resizeImage(file);
+        const originalPhoto = await fileToDataUrl(file);
+        const resizedForRecognition = await resizeImage(originalPhoto);
         hasStartedAnalysis.current = false;
         setAnalysisError(null);
         setPendingItems([]);
         setPhotoPreview(resizedForRecognition);
+        setSourcePhoto(originalPhoto);
       }
     } catch (error) {
       console.error('Manual capture error:', error);
@@ -120,7 +125,7 @@ const CapturePreview: React.FC = () => {
     }
   };
 
-  const performAnalysis = async (analysisPhoto: string) => {
+  const performAnalysis = async (analysisPhoto: string, originalPhoto: string) => {
     try {
       setIsAnalyzing(true);
       setAnalysisError(null);
@@ -131,7 +136,7 @@ const CapturePreview: React.FC = () => {
       setTotalCostCents(result.totalCents);
       setPrivacyCostCents(result.privacyCents);
       setPendingItems(
-        await buildPendingItems(result.items, analysisPhoto, existingItemsRef.current),
+        await buildPendingItems(result.items, originalPhoto, existingItemsRef.current),
       );
     } catch (error) {
       console.error('Analysis error:', error);
@@ -231,7 +236,10 @@ const CapturePreview: React.FC = () => {
                     variant="outline"
                     size="sm"
                     data-test-id="capture-retry-analysis-button"
-                    onClick={() => void performAnalysis(photoPreview)}
+                    onClick={() => {
+                      if (!sourcePhoto) return;
+                      void performAnalysis(photoPreview, sourcePhoto);
+                    }}
                   >
                     Try again
                   </Button>

@@ -109,6 +109,17 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 - **To resolve:** the author runs, in `backend/`, `uv run python -m evals.privacy.run --runs 3 --max-cost-usd 0.25`, to see how often an answer fails, then with `--model` on one or two models with a fixed price and image input, and keeps the model whose run has no missed rejection, the fewest false rejections and a known cost per check. The outcome goes into ADR-0026 and [architecture.md](architecture.md#privacy-eval), a switch of the model into a commit of its own, and this entry goes.
 - **Not covered:** `PUT /api/items/{id}/photo` and the API used without the app store what they are sent, and the server strips no EXIF, by the author's decision ([architecture.md](architecture.md#photo-privacy-check-2)).
 
+### The crops finer than the privacy check saw
+
+- **Blocks:** nothing.
+- **Decision for now:** the capture and Before you buy cut each item's photo from the photo as taken, while the privacy check sees the scene resized to 1,024 px, and the crops are not checked again ([ADR-0026](adr/0026-photo-privacy-check.md)).
+- **Why it is debt:** a phone takes its photo at up to 4,000 px, so a small item's crop can hold four times the detail that the check saw. A pharmacy label or a parcel's address too small to read in the checked scene can be legible in the item's stored photo, or in the crop that a Before you buy session stores.
+- **To resolve:** a way that keeps the detail and closes the gap, measured with the privacy eval on scenes with small print, such as:
+  - the check on the scene at a larger size, such as 2,048 px, for more image tokens per check
+  - one more check after the recognition, on the crops laid out as one image
+  - a check only of the crops that come out much finer than the checked scene, the small items'
+- **Not chosen:** cutting the crops from the checked photo closes the gap, and leaves a small item's photo only the pixels it had in the 1,024 px scene. The author keeps the detail.
+
 ### The function-match threshold not calibrated
 
 - **Blocks:** nothing. The matches are leads, which the assessment judges and the session's page shows with their similarity.

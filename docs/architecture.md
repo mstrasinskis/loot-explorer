@@ -508,7 +508,7 @@ sequenceDiagram
     A->>A: validate and normalize, drop invalid items
     A->>D: usage record, kind recognition
     A-->>B: items, usage, privacy usage
-    B->>B: crop each item by its box from the photo it sent, at the scale the check saw
+    B->>B: crop each item from the photo by its box
     B->>A: POST /api/items/duplicates, the pending items
     A->>O: embed all pending items in one request
     A->>D: cosine similarity against item_embeddings
@@ -670,7 +670,7 @@ sequenceDiagram
     A-)L: the turn's trace, only with LANGSMITH_API_KEY, never in the cloud
 ```
 
-1. The page sends the thing to `POST /api/before-you-buy/sessions`, with the crop of its box from the photo that the check and the recognition saw, or the chat sends it with no photo.
+1. The page sends the thing to `POST /api/before-you-buy/sessions`, with the crop of its box from the photo as taken, resized, or the chat sends it with no photo.
 2. The backend checks the header and the token, and needs the Before you buy model, which the app built at startup: without a key, it answers 503 `not_configured` before any work. It makes the crop's thumbnail, refusing a photo that is no image or too large, embeds the thing as the duplicate check embeds an unsaved item, and keeps the IDs of the account's ten items nearest to it, without a threshold.
 3. It builds a session that is not in the database yet, reads those items with their notes and the notes about the person, and commits. The trace learns the items' handles, so that the turn may cite them. The prompt holds the rules, the thing, the items, each by its handle with its use, its age, its price and its cost per use, the notes about the person and the date.
 4. The agent runs, on the person's opening line, "I'm thinking of buying this.". Each model call returns tool calls or the turn, and each tool opens a session of its own and commits before it returns, as the assistant's do.
@@ -1077,7 +1077,7 @@ flowchart TD
     check -. "usage record, kind privacy,<br/>a billed failure's too" .-> usage[("usage_records")]
 ```
 
-- **Where it runs:** `POST /api/recognize` and `POST /api/before-you-buy/recognize` run it on the whole scene before the recognition, and `POST /api/photos/check` runs it alone, for the photo editor that the item dialog and the capture review's rows open. A new photo, taken or chosen, becomes the editor's draft only once the check has accepted it, so that Save sends an accepted photo, or the old one rotated. A rotation adds nothing to a photo, and is not checked again. The crops that the capture saves and that Before you buy sends are cut from the very photo that the check accepted, the 1,024 px one, so that no crop shows anything at a finer scale than the check saw; the photo as taken goes no further than its resizing, and the history entry holds only the resized photo.
+- **Where it runs:** `POST /api/recognize` and `POST /api/before-you-buy/recognize` run it on the whole scene before the recognition, and `POST /api/photos/check` runs it alone, for the photo editor that the item dialog and the capture review's rows open. A new photo, taken or chosen, becomes the editor's draft only once the check has accepted it, so that Save sends an accepted photo, or the old one rotated. A rotation adds nothing to a photo, and is not checked again. The crops that the capture saves and that Before you buy sends come from a scene that the check accepted.
 - **What it turns away,** by seven categories, each in the prompt with what counts and what does not:
 
   | Category | What counts |
@@ -1607,7 +1607,7 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - **A provisional model at a variable price:** `typesafe/jev-router` routes each request to a model that OpenRouter picks, with a variable price, so a check's cost is known only from each answer's usage: $0.00008 to $0.00025 in the eval's round ([Privacy eval](#privacy-eval)). Which provider sees the photo, and how long it keeps it, the app neither knows nor controls, and both can change from one request to the next ([ADR-0026](adr/0026-photo-privacy-check.md)).
 - **One small run:** the privacy eval has run one round of eight checks, one of whose answers did not fit the schema, and its photos are drawings, not photos. Nothing has measured the decisions on a real face, a reflection, a screen, handwriting or a script other than Latin.
 - **False rejections:** the prompt rejects when it cannot tell, so a clean photo can be turned away: a brand or a book's author that reads as a person's name, a face on a poster or a package taken for a real one, a product's QR code taken for a personal one, a photo of a closed passport or a blank card. The person retakes the photo closer, or from another side.
-- **Misses:** a model judges, it reads no text the way OCR does. Text at the edge of legibility, a face in a small reflection, a partly hidden label or a code whose content the model cannot decode can pass, all the more in a crowded scene, which the check sees once at 1,024 px. The crops are not checked again: they are cut from the checked photo at its scale, and a call per crop would cost a call per item. The price is detail: a small item's crop has the pixels the item had in the 1,024 px photo, no more.
+- **Misses:** a model judges, it reads no text the way OCR does. Text at the edge of legibility, a face in a small reflection, a partly hidden label or a code whose content the model cannot decode can pass, all the more in a crowded scene, which the check sees once at 1,024 px. The crops are not checked again: they come from the checked scene, and a call per crop would cost a call per item. They are cut from the photo as taken, though, up to four times finer on a phone, so print too small to read in the checked scene can be legible in a small item's stored photo ([backlog.md](backlog.md#the-crops-finer-than-the-privacy-check-saw)).
 - **The app's paths only:** the check runs in the recognitions and in the photo editor. `PUT /api/items/{id}/photo` stores what it is sent, and so does the API for any client of its own with the account's token; the app sends it only photos that the check accepted. The server strips no EXIF either: the browser's re-encoding does. Both are left out by the author's decision, since a client that bypasses the app bypasses the rules with it.
 - **A rejected photo reaches one model:** the check must see the photo, so a photo with personal data goes to OpenRouter and the routed provider once, and to no other model.
 - **One more call before each recognition:** the check runs first and alone, so a recognition takes a call longer, and the frontend waits up to 135 seconds.
