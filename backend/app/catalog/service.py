@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.catalog.functions import replace_functions
 from app.catalog.notes import replace_notes
+from app.catalog.photo_deletions import queue_photo_deletion
 from app.catalog.photos import PhotoStore, make_thumbnail
 from app.catalog.schemas import ItemInput
 from app.models import Account, Item
@@ -104,12 +105,11 @@ async def save_item(
     return saved, existing_number is None, text
 
 
-async def delete_item(
-    session: AsyncSession, photos: PhotoStore, account_id: uuid.UUID, item_id: uuid.UUID
-) -> None:
-    """Delete an item with its photo, and empty the storedIn of the items it held.
+async def delete_item(session: AsyncSession, account_id: uuid.UUID, item_id: uuid.UUID) -> None:
+    """Delete an item, queue its photo, and empty the storedIn of the items it held.
 
-    A missing item is no error. The photo goes after the commit, so a failed delete keeps it.
+    A missing item is no error. The photo goes with the queue (app/catalog/photo_deletions.py),
+    so a failure of the store leaves it queued, not lost.
     """
     await session.execute(
         update(Item)
@@ -121,9 +121,9 @@ async def delete_item(
         .where(Item.account_id == account_id, Item.id == item_id)
         .returning(Item.photo_file)
     )
-    await session.commit()
     if photo_file is not None:
-        await photos.delete(account_id, photo_file)
+        queue_photo_deletion(session, account_id, photo_file)
+    await session.commit()
 
 
 async def save_photo(
@@ -136,8 +136,9 @@ async def save_photo(
 ) -> Item | None:
     """Replace an item's photo and thumbnail, or return None when the item is missing.
 
-    The new photo is stored before the row names it, and the old one goes after the commit,
-    so a row never names a missing photo. A failed commit deletes the new photo instead.
+    The new photo is stored before the row names it, and the old one is queued in the same
+    commit (app/catalog/photo_deletions.py), so a row never names a missing photo. A failed
+    commit deletes the new photo instead.
     """
     # The lock keeps a concurrent upload or delete from orphaning a photo.
     item = await session.get(Item, (account_id, item_id), with_for_update=True)
@@ -147,13 +148,13 @@ async def save_photo(
     old_file = item.photo_file
     new_file = await photos.write(account_id, data, mime_type)
     item.thumbnail, item.photo_file, item.photo_type = thumbnail, new_file, mime_type
+    if old_file is not None:
+        queue_photo_deletion(session, account_id, old_file)
     try:
         await session.commit()
     except Exception:
         await photos.delete(account_id, new_file)
         raise
-    if old_file is not None:
-        await photos.delete(account_id, old_file)
     return item
 
 

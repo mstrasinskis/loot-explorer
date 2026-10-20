@@ -54,6 +54,8 @@ def make_settings(tmp_path: Path) -> Callable[..., Settings]:
             "openrouter_api_key": TEST_API_KEY,
             "postgres_password": TEST_POSTGRES_PASSWORD,
             "photo_dir": tmp_path / "photos",
+            # A job would reach the database of DATABASE_URL, not the test's.
+            "periodic_jobs": False,
             **overrides,
         }
         return Settings(_env_file=None, **values)

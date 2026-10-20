@@ -10,8 +10,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts.tokens import hash_token, is_well_formed, new_token
-from app.catalog.photos import PhotoStore
-from app.db import Base
+from app.catalog.photo_deletions import queue_photo_deletion
 from app.models import Account
 
 
@@ -44,24 +43,10 @@ async def find_account(session: AsyncSession, token: str) -> Account | None:
     return await session.scalar(select(Account).where(Account.token_hash == hash_token(token)))
 
 
-async def delete_account(session: AsyncSession, photos: PhotoStore, account_id: uuid.UUID) -> None:
-    """Delete an account in three steps, so that a failure leaves an account that can be deleted
-    again rather than photos that nothing points to:
-
-    1. every row of the account but its own, in one commit. Nothing of the account can be read
-       after it, the photos included, since the API serves a photo only through its item.
-    2. its photos, the whole folder, which the store finds without the rows.
-    3. the account's row, and its token stops working.
-
-    A failure of the store leaves a working token on an empty catalog, and the next deletion
-    removes the photos that are left. A photo that another tab stores between the last two steps
-    stays behind.
-    """
-    # Children first, though the foreign keys would cascade from their parents anyway
-    for table in reversed(Base.metadata.sorted_tables):
-        if table is not Account.__table__ and "account_id" in table.c:
-            await session.execute(delete(table).where(table.c.account_id == account_id))
-    await session.commit()
-    await photos.delete_account(account_id)
+async def delete_account(session: AsyncSession, account_id: uuid.UUID) -> None:
+    """Delete the account, with every row of it through the cascades, and queue its photos, in one
+    commit. The token stops working at once, and the photos go with the queue
+    (app/catalog/photo_deletions.py), so a failure of the store leaves them queued, not lost."""
+    queue_photo_deletion(session, account_id, None)
     await session.execute(delete(Account).where(Account.id == account_id))
     await session.commit()

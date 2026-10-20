@@ -45,8 +45,7 @@ export interface paths {
          * Delete Account
          * @description Delete the account with its items, photos, embedding entries and usage records.
          *
-         *     The token stops working at once. There is no way back. A deletion that fails partway leaves
-         *     the account with an empty catalog and a working token, and a second request finishes it.
+         *     The token stops working at once. There is no way back.
          */
         delete: operations["delete_account"];
         options?: never;

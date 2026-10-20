@@ -123,7 +123,7 @@ flowchart TB
     chunks ~~~ crop
 ```
 
-Nine tables hold the app's data. A tenth, `alembic_version`, is Alembic's own, and holds the migration that the database is at. All ten have row-level security with no policy.
+Twelve tables hold the app's data. A thirteenth, `alembic_version`, is Alembic's own, and holds the migration that the database is at. All thirteen have row-level security with no policy.
 
 | Table | What it holds | Written by | Read by |
 |-------|---------------|------------|---------|
@@ -137,8 +137,9 @@ Nine tables hold the app's data. A tenth, `alembic_version`, is Alembic's own, a
 | `decluttering_sessions` | One row per session: the item it is on, the target as the start found it, the item's replacements with their matches and the assessment, as the API returns them, its status, `open` or `closed`, its outcome once closed, `keep`, `skip` or none, and its messages, each the person's text, the agent's turn and what the turn billed, as the API returns them. Its foreign key to `items` includes the account, so a session never points into another account, and the item's deletion takes its sessions. | `POST /api/decluttering/sessions`, which creates it with its opening turn, `…/messages`, which appends an exchange, and `…/close`, which keeps the first outcome. An account's deletion and the item's delete it. | `GET /api/decluttering/sessions` and `…/{id}`, which the decluttering page and the session page show, the next turn, which replays the last ten exchanges, and the next start, which targets no item a session is open on, kept until its edit, or skipped within thirty days |
 | `trials` | One row per trial: the item the person lives without, when it started, its last day, the substitutes in the person's words, and, once it has ended, the outcome, `keep` or `part`, and the end time. An item has at most one active trial, which a partial unique index enforces. | The `start_trial` tool of a decluttering session, which the trial names in `session_id`. `POST /api/decluttering/trials/{id}/extend` moves the last day, `…/end` ends it, and `…/needed` writes a note on the item instead. An item's deletion takes its trials, and a session's deletion leaves its trials without a session. | `GET /api/decluttering/trials`, the active ones, which the home page shows, and the next start, which takes an item in a trial as neither a candidate nor a replacement, and an item whose trial ended as settled until its edit |
 | `before_you_buy_sessions` | One row per session: the thing as the recognition or the chat described it, the 256 px JPEG thumbnail of its crop when it came from a photo, the IDs of the account's items nearest to it, its status, `open` or `closed`, its outcome once closed, `skip` or `buy`, and its messages, each the person's text, the agent's turn and what its request billed, as the API returns them | `POST /api/before-you-buy/sessions`, which creates it with its opening turn, `…/messages`, which appends an exchange, and `…/close`, which keeps the first outcome. Only an account's deletion deletes it. | `GET /api/before-you-buy/sessions/{id}`, which the session page shows, and the next turn, which replays the last ten exchanges and reads the nearest items as the catalog holds them then |
+| `photo_deletions` | The queue of the photos to delete from the store: one row per photo that no row names any more, with its account's ID and its name, or with no name for the whole folder of a deleted account. It has no foreign key, since it outlives its account ([ADR-0027](adr/0027-periodic-jobs.md)) | The deletion of an item, the replacement of its photo and the deletion of an account, each in its own transaction | The request's background task, for its account, and the periodic job, for every account, which delete each photo from the store, then its row |
 
-`items`, `notes`, `item_embeddings`, `usage_records`, `decluttering_sessions`, `trials` and `before_you_buy_sessions` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all seven, and the backend then deletes its photos ([Account deletion](#account-deletion)).
+`items`, `notes`, `item_embeddings`, `usage_records`, `decluttering_sessions`, `trials` and `before_you_buy_sessions` hold the account's ID, every query on them filters by it, and their foreign keys cascade: deleting an account deletes its rows in all seven, and queues its photos ([Account deletion](#account-deletion)).
 
 ```mermaid
 erDiagram
@@ -222,6 +223,11 @@ erDiagram
         double cost_cents
         text error_code "set when the billed request failed"
     }
+    photo_deletions {
+        bigint id PK
+        uuid account_id "no FK, it outlives the account"
+        text photo_file "null for the account's whole folder"
+    }
     decluttering_sessions {
         uuid id PK
         uuid account_id "FK to accounts, cascade"
@@ -272,7 +278,7 @@ flowchart TB
         accounts["accounts/<br/>tokens, sign-up password, deletion"]
         privacy["privacy/<br/>the privacy check of a photo,<br/>POST /api/photos/check"]
         recognition["recognition/<br/>prompt, JSON schema, validation"]
-        catalog["catalog/<br/>items, notes, validation, PhotoStore"]
+        catalog["catalog/<br/>items, notes, validation, PhotoStore,<br/>the queue of photo deletions"]
         profile["profile/<br/>the notes about the person"]
         search["search/<br/>embedding template and index,<br/>catalog search, duplicates,<br/>replacements, backfill"]
         knowledge["knowledge/<br/>chunking, PGVectorStore,<br/>ingest, search"]
@@ -287,8 +293,11 @@ flowchart TB
     subgraph infra["Infrastructure"]
         llm["llm/<br/>chat model, embeddings client,<br/>LangSmith tracing"]
         db["db.py + models.py<br/>SQLAlchemy async, Alembic migrations"]
+        periodic["periodic.py<br/>the periodic jobs"]
     end
     main --> deps --> features
+    main -- "the lifespan runs the jobs" --> periodic
+    periodic -- "the photo deletions" --> catalog
     profile -- "the notes module" --> catalog
     catalog -- "background task after a save" --> search
     assistant --> search
@@ -324,7 +333,7 @@ flowchart TB
 | `accounts/` | the token accounts: creation, with the sign-up password when one is set, the token check, and the deletion of an account with everything it owns |
 | `privacy/` | the privacy check of a photo: one call to the privacy model with a strict JSON schema, a decision and the categories of personal data found, never a transcription, which both recognitions run first and `POST /api/photos/check` runs for the photo editor ([Photo privacy check](#photo-privacy-check)) |
 | `recognition/` | the two recognition prompts, the capture's and that of Before you buy, the strict JSON schema the model must fill, the call, and the validation that repairs or drops what comes back |
-| `catalog/` | the item API, the item rules, the thumbnails and `PhotoStore` with its two stores |
+| `catalog/` | the item API, the item rules, the thumbnails, `PhotoStore` with its two stores, and the queue of the photos to delete ([Photo deletions](#photo-deletions)) |
 | `search/` | the text an item is embedded from, the embedding entries and their freshness, the vectors of the functions, the catalog search, the duplicate check, the replacements of an item, the other items with a function near one of its own, and the backfill command |
 | `knowledge/` | the knowledge base: chunking, with the kind of each chunk, advice or help, the `PGVectorStore` over `knowledge_chunks`, the ingest command and the hybrid search, within one kind |
 | `assistant/` | the LangChain agent: its seven tools, six that read, among them `search_help` over the help with the app, with the Open-Meteo client of `get_weather`, and `update_item`, which writes, its system prompt, the call limits, the grounding check and `POST /api/assistant/messages`, and what the other two agents share with it: the trace, the tool runner and the usage middleware, and for Before you buy three of the tools and the grounding helpers |
@@ -335,6 +344,7 @@ flowchart TB
 | `mcp/` | the MCP server at `/mcp`, outside the contract: the ASGI app that checks the token and the account's switch before the SDK's app, the five tools that only read, over the assistant's readers of the catalog and the replacements of `search/`, and their typed results ([MCP server](#mcp-server)) |
 | `transcription/` | the dictation of the chats, `POST /api/transcribe`: the checks of a recording, by its size and its first bytes, and the call that transcribes it, with nothing stored |
 | `llm/` | what every OpenRouter call shares, the chat model, our own embeddings client and the LangSmith tracing |
+| `periodic.py` | the periodic jobs, which the lifespan runs at startup and at each interval while the app runs ([Periodic jobs](#periodic-jobs)) |
 | `evals/` | the recognition eval, the search eval, the privacy eval, the assistant checks and the decluttering checks, with their committed results |
 
 `frontend/src/` is a set of features over one data layer. Every request goes through `api/client.ts`, `apiRequest()` for JSON, `apiRequestBlob()` for a photo and `apiRequestEvents()` for the assistant's stream of server-sent events, and the catalog only through the query hooks in `item/itemQueries.ts`. The API types are generated from `backend/openapi.json`, the API contract. [frontend/AGENTS.md](../frontend/AGENTS.md) has the details.
@@ -715,12 +725,34 @@ sequenceDiagram
 ### Account deletion
 
 1. Settings asks for a confirmation that names the item count, then sends `DELETE /api/accounts/me`.
-2. The backend deletes every row of the account but its own, children first, in one transaction: its items with their notes, functions and embedding entries, the notes about the person, its usage records, its decluttering sessions and trials, its Before you buy sessions and its exchanges with the assistant. After the commit nothing of the account can be read, the photos included, since the API serves a photo only through its item.
-3. The backend deletes the account's photos, the whole folder, which the store finds without the rows. The directory store removes the account's directory. The Supabase store lists the account's folder in the bucket and deletes what it finds, page by page.
-4. The backend deletes the account's row and commits.
-5. The app clears the token and its cache, as signing out does, and shows the start screen. The next request with the old token gets 401, because every request looks the token's hash up: there is no grace period and no way back.
+2. In one transaction, the backend deletes the account's row, and the foreign keys delete the rest: its items with their notes, functions and embedding entries, the notes about the person, its usage records, its decluttering sessions and trials, its Before you buy sessions and its exchanges with the assistant. The same transaction queues the account's photo folder ([Photo deletions](#photo-deletions)).
+3. The response is 204, and its background task deletes the folder from the store, then the folder's row of the queue. The directory store removes the account's directory. The Supabase store lists the account's folder in the bucket and deletes what it finds, page by page.
+4. The app clears the token and its cache, as signing out does, and shows the start screen. The next request with the old token gets 401, because every request looks the token's hash up: there is no grace period and no way back.
 
-A failure of the photo store in step 3 ends the request with a 500, whose error names no path, and leaves an empty catalog whose token still works. Settings says "The catalog could not be deleted. Please try again." and keeps the token, and the next deletion removes the photos that are left, then the account. A photo that another tab stores between steps 3 and 4 stays behind, for the operator.
+A failure of the store leaves the folder queued, and the periodic job deletes it at its next run that reaches the store, while the person sees the deletion done. A request of another tab cannot store a photo of the deleted account: the upload locks its item's row, which the deletion waits for, and after the commit the item is gone.
+
+### Photo deletions
+
+The photos that no row names any more go through a queue, `photo_deletions` ([ADR-0027](adr/0027-periodic-jobs.md)):
+
+- **Queued** in the transaction that lets go of them: the deletion of an item queues its photo, the replacement of a photo the old one, and the deletion of an account its whole folder. A row never names a missing photo, and the commit cannot lose a photo to delete.
+- **Deleted** by `delete_queued_photos()`, from the store first and from the queue after, so a failure leaves the row for the next run. The request runs it for its account, in a background task after its response, and the periodic job runs it for every account. No transaction stays open while the store answers.
+- **Logged** only on a failure, by the count and the types of the errors, because a message can hold the path, and the path the account ID.
+- **Left behind:** a replacement whose commit fails deletes its new photo directly. When that deletion fails too, the photo has neither a row nor a queue entry.
+
+### Periodic jobs
+
+`app/periodic.py` runs the work that the backend does on its own ([ADR-0027](adr/0027-periodic-jobs.md)):
+
+- **A job** is a name, an interval and a function without arguments, which the lifespan builds over the app's state.
+- **Its runs:** each job has an asyncio task of its own, which runs it at startup and then at each interval, and which the lifespan cancels when the app stops.
+- **A failed run** is logged by its type alone, as `periodic job {"job": …, "error": …}`, and the job runs again at its next interval.
+- **`PERIODIC_JOBS=false`** turns the jobs off, as the tests do. They then run a job themselves.
+- **What a job must allow:** another run after a failure halfway, and a request that does the same work beside it. With several instances, each runs every job.
+
+| Job | Interval | What it does |
+|-----|----------|--------------|
+| `photo deletions` | 5 minutes | deletes the queued photos of every account ([Photo deletions](#photo-deletions)) |
 
 ### Commands
 
@@ -1194,6 +1226,7 @@ So Render could run several instances behind its load balancer, by an instance c
 4. **Spending.** More instances serve more users, who spend the same key. The app bounds an account's pace, 20 requests that call a model a minute, but each instance counts its own, so that limit would move to the database or a shared store. Nothing bounds a day's spending: the daily limit is designed and waits in the [backlog](backlog.md#a-daily-limit-per-account), and the key's credit limit is the only cap.
 5. **Supabase's Free plan** pauses a project after a week without database activity and takes no backups. The Pro plan removes both limits, and a larger compute raises the connection cap.
 6. **Memory.** If the service's metrics near 512 MB, `plan: 1c-2g` in `render.yaml` moves it.
+7. **The periodic jobs** run in every instance. The photo deletions allow it, since deleting a deleted photo is no error, but a job that must run once would need a lock in the database ([Periodic jobs](#periodic-jobs)).
 
 ```mermaid
 flowchart TB
@@ -1646,7 +1679,7 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - **No recovery:** a lost token is a lost catalog. The server stores only the token's SHA-256 hash, so not even the operator can read one back ([ADR-0006](adr/0006-token-accounts.md)). A recovery would need a new ADR.
 - **The backup is the operator's:** `pg_dump` plus a copy of `PHOTO_DIR`, taken with the backend stopped, as the [backend README](../backend/README.md) describes. In the cloud, the dump goes through Supabase's session pooler, and the bucket's photos have no backup yet ([deployment.md](deployment.md#backups)). A dump holds every account, and restoring it brings each back, an account deleted after the dump included, with a token that works again. Deleting from backups is the operator's business, and part of D3 ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).
 - **No grace period:** the confirmation in Settings is the only safeguard against deleting the wrong catalog.
-- **Photos after a failure:** a failed removal of an account's photos leaves an empty catalog whose token works, so that a second deletion finishes it ([Account deletion](#account-deletion)). A failed removal of an item's photo, when the item is deleted or its photo replaced, leaves the file without a row, for the operator.
+- **Photos after a failure:** a photo that the store fails to delete stays queued until a run of the periodic job reaches the store, at most five minutes later while the server runs, and at the next start after a stop ([Photo deletions](#photo-deletions)). Nothing tells the person or the operator how long it waits, apart from the warning in the log. A replacement whose commit fails and whose new photo cannot be deleted either leaves that photo without a row or a queue entry.
 
 ### The cloud
 

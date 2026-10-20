@@ -181,7 +181,7 @@ test('keeps the token after a failed deletion, so that a second try deletes the 
   const token = makeToken();
   await storeAccountToken(page, token);
   await mockAccount(page, token);
-  // The first deletion fails as one whose photos could not be removed does, after the rows.
+  // The first deletion fails as one does while the database is down, and changes nothing.
   let deletions = 0;
   await page.route('**/api/accounts/me', (route) => {
     if (route.request().method() !== 'DELETE') return route.fallback();

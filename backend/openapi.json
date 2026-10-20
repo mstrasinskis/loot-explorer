@@ -3364,7 +3364,7 @@
     },
     "/api/accounts/me": {
       "delete": {
-        "description": "Delete the account with its items, photos, embedding entries and usage records.\n\nThe token stops working at once. There is no way back. A deletion that fails partway leaves\nthe account with an empty catalog and a working token, and a second request finishes it.",
+        "description": "Delete the account with its items, photos, embedding entries and usage records.\n\nThe token stops working at once. There is no way back.",
         "operationId": "delete_account",
         "parameters": [
           {

@@ -329,12 +329,11 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### The open findings of the security review
 
-- **Why:** the review of 2026-10-20 fixed what it confirmed within its scope, and left nine findings open, O-1 to O-9 in [security-review.md](security-review.md#open-findings). O-1, a day's spending, is the gate [Abuse and spending limits](#abuse-and-spending-limits). O-2, the crops finer than the privacy check saw, is the entry [of its own](#the-crops-finer-than-the-privacy-check-saw), and O-9, the demo credentials in the README and the history, the author accepted. The others block nothing.
+- **Why:** the review of 2026-10-20 fixed what it confirmed within its scope, and left the findings O-1 to O-9 in [security-review.md](security-review.md#open-findings), of which eight stay open: SR-11 closes O-5. O-1, a day's spending, is the gate [Abuse and spending limits](#abuse-and-spending-limits). O-2, the crops finer than the privacy check saw, is the entry [of its own](#the-crops-finer-than-the-privacy-check-saw), and O-9, the demo credentials in the README and the history, the author accepted. The others block nothing.
 - **Where to start**, by finding:
   - **O-4:**
     - drop the JPEG comment from the thumbnail in `_make_thumbnail()` of `backend/app/catalog/photos.py`
     - re-encode a photo that `PUT /api/items/{id}/photo` stores, so that a direct client's metadata goes too
-  - **O-5:** a command for the operator that lists the photo files that no item names, the deleted or replaced photos of items whose removal failed, and deletes them.
   - **O-6:**
     - log the number of the dropped handles instead of the handles
     - log the kind of an MCP tool's error instead of its text
