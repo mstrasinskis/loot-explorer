@@ -17,8 +17,8 @@ flowchart LR
     end
     spa -- "our API only<br/>Bearer token + client header" --> api
     assistant(["An AI assistant outside the app,<br/>such as Claude Code"]) -- "MCP at /mcp<br/>Bearer token, read-only" --> api
-    api -- "recognition, chat, embeddings,<br/>transcription" --> openrouter["OpenRouter"]
-    openrouter --> models["google/gemini-3.5-flash-lite<br/>openai/gpt-5.6-luna<br/>voyageai/voyage-4-lite<br/>openai/gpt-4o-mini-transcribe"]
+    api -- "privacy checks, recognition, chat,<br/>embeddings, transcription" --> openrouter["OpenRouter"]
+    openrouter --> models["typesafe/jev-router<br/>google/gemini-3.5-flash-lite<br/>openai/gpt-5.6-luna<br/>voyageai/voyage-4-lite<br/>openai/gpt-4o-mini-transcribe"]
     api --> db[("Postgres + pgvector")]
     api --> photos[("Photo store<br/>files, or a Supabase bucket")]
     api -- "the weather of What to wear:<br/>a rounded location or a place name" --> openmeteo["Open-Meteo"]
@@ -28,7 +28,7 @@ flowchart LR
 | Part | What it is | What it holds |
 |------|-----------|---------------|
 | **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the active decluttering trials above it, an item in a sheet over the chat on the phone and in a panel beside it on the desktop, the capture review, the decluttering sessions, each on one item, the pick and the sessions of Before you buy and the settings, and no list of the whole catalog. Each chat's message field takes dictation, which the browser records. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog and the conversation only in an in-memory query cache, the location once shared only in the chat page's state, and a dictation's recording only in memory until its transcription. |
-| **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the three agents, for the assistant, the decluttering sessions and Before you buy, makes every model call and every weather lookup, transcribes the chats' dictation, records what each model call billed, and serves the catalog to the AI assistants outside the app over MCP, read-only, at `/mcp` ([ADR-0025](adr/0025-mcp-server.md)). It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no copy of the catalog, no session and no conversation, which all live in the database. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model, the decluttering model, the Before you buy model and the embeddings client. |
+| **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the three agents, for the assistant, the decluttering sessions and Before you buy, makes every model call and every weather lookup, checks every photo for personal data before a model recognizes it or the photo editor keeps it ([ADR-0026](adr/0026-photo-privacy-check.md)), transcribes the chats' dictation, records what each model call billed, and serves the catalog to the AI assistants outside the app over MCP, read-only, at `/mcp` ([ADR-0025](adr/0025-mcp-server.md)). It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no copy of the catalog, no session and no conversation, which all live in the database. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model, the decluttering model, the Before you buy model and the embeddings client. |
 | **Database** | Postgres with pgvector: the accounts, the items with their thumbnails and their notes, the item embeddings, the knowledge chunks, the usage records, the assistant's conversations, each account's last ten exchanges, the decluttering sessions and trials, and the Before you buy sessions. Postgres 18 in Docker on the author's machine, Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). Every table has row-level security with no policy: the backend owns the tables and bypasses it, and Supabase's own API roles see no row ([ADR-0013](adr/0013-render-and-supabase.md)). | The source of truth |
 | **Photo store** | `PhotoStore`, one interface with two stores, chosen by `PHOTO_STORE`: files in `PHOTO_DIR` on the author's machine, a private Supabase Storage bucket in the cloud ([ADR-0013](adr/0013-render-and-supabase.md)). | One photo per item, the crop that the review confirmed, or a photo that replaced it. The originals are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
 | **AI providers** | OpenRouter, the only provider, with one model per purpose. Its key lives only in the backend's environment, and the browser never contacts it ([ADR-0002](adr/0002-recognition-on-backend.md)). LangSmith receives the traces of the assistant's runs and the turns of the decluttering and Before you buy sessions only when `LANGSMITH_API_KEY` is set, which the cloud never does: a trace holds the conversation, each model and tool call and the reply, never a key, a token or an account ID ([ADR-0015](adr/0015-langsmith-tracing.md)). | Nothing of ours. Every call has a deadline, nothing retries, and every billed call writes a usage record. |
@@ -38,17 +38,19 @@ flowchart LR
 
 | Purpose | Model | Chosen by | Client |
 |---------|-------|-----------|--------|
+| Privacy check | `typesafe/jev-router`, provisional | the author, to measure what a check costs; the privacy eval measures it, and no eval has chosen it ([ADR-0026](adr/0026-photo-privacy-check.md)) | a direct `httpx` call with a strict JSON schema, the whole photo at high detail and no text but the system prompt, once per photo, before its recognition or for the photo editor |
 | Recognition | `google/gemini-3.5-flash-lite` | the recognition eval of Stage 2 ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)) | a direct `httpx` call with a strict JSON schema, with one of two prompts: the capture's, or that of Before you buy, for the things in a photo that one could buy |
 | Chat | `openai/gpt-5.6-luna`, provisional | the assistant checks of Stage 5, against two Gemini models, at a tenth of their cost ([D6](backlog.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an OpenRouter SDK client of our own that retries nothing, built once at startup. The assistant's agent runs on it, the decluttering sessions' agent on a second one, at the decluttering reasoning effort, and the Before you buy sessions' agent on a third, at the Before you buy reasoning effort. The decluttering assessment calls the same model directly, as recognition does, with a strict JSON schema, once per start, and so does the refresh of the functions, once per item. |
 | Embeddings | `voyageai/voyage-4-lite`, 1,024 dimensions, provisional | without an evaluation ([D4](backlog.md#provisional-embedding-model-d4)) | `OpenRouterEmbeddings`, our own LangChain `Embeddings` class over `httpx`, because the stock one drops the cost that OpenRouter reports ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)) |
 | Transcription | `openai/gpt-4o-mini-transcribe` | the author, without an evaluation | a direct `httpx` call to OpenRouter's `audio/transcriptions`, with the recording as base64 and no language, so that the text stays in the language spoken |
 
 - Each purpose has one model, set in the backend's settings. No request and no screen chooses one ([ADR-0003](adr/0003-single-recognition-model.md)), and nothing lists the models the app accepts: a switch is a new ID in the settings, with an ADR.
-- The clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for recognition and for a transcription by default, 15 for an embedding request, 30 for a model call of the assistant, whose whole run has 90, 60 for a model call of a decluttering or Before you buy session, whose whole turn has 120, and 120 for the decluttering assessment, one call over the shortlist of a start, and the recognition's 60 for each call of the functions refresh, whose run has no deadline of its own. The Open-Meteo client of What to wear shares the HTTP client, without the key, with 10 seconds per call and no retry either. Every billed call, failed ones included, writes a usage record that Settings sums up.
+- The clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for the privacy check of a photo, for recognition and for a transcription by default, 15 for an embedding request, 30 for a model call of the assistant, whose whole run has 90, 60 for a model call of a decluttering or Before you buy session, whose whole turn has 120, and 120 for the decluttering assessment, one call over the shortlist of a start, and the recognition's 60 for each call of the functions refresh, whose run has no deadline of its own. The Open-Meteo client of What to wear shares the HTTP client, without the key, with 10 seconds per call and no retry either. Every billed call, failed ones included, writes a usage record that Settings sums up.
 
 ```mermaid
 flowchart LR
     subgraph ops["What calls a model"]
+        privacy["The privacy check of a photo<br/>before each recognition,<br/>POST /api/photos/check"]
         rec["POST /api/recognize,<br/>POST /api/before-you-buy/recognize"]
         dup["POST /api/items/duplicates"]
         save["PUT /api/items/{id}, a note from a decluttering session<br/>background tasks after the save:<br/>the item's text, its new functions"]
@@ -62,12 +64,13 @@ flowchart LR
         cmd["Commands: seed, backfill,<br/>knowledge ingest"]
         transcribe["POST /api/transcribe<br/>the dictation of the three chats"]
     end
+    privacy -- "a direct httpx call,<br/>strict JSON schema" --> m0["typesafe/jev-router<br/>privacy check"]
     rec -- "a direct httpx call,<br/>strict JSON schema" --> m1["google/gemini-3.5-flash-lite<br/>recognition"]
     dup & save & tools & thing & refresh & cmd -- "OpenRouterEmbeddings,<br/>our own client" --> m2["voyageai/voyage-4-lite<br/>embeddings, 1,024 dimensions"]
     chat & session & beforeYouBuy -- "ChatOpenRouter<br/>on our own SDK client" --> m3["openai/gpt-5.6-luna<br/>chat"]
     assessment & refresh -- "a direct httpx call,<br/>strict JSON schema" --> m3
     transcribe -- "a direct httpx call,<br/>the recording as base64" --> m4["openai/gpt-4o-mini-transcribe<br/>transcription"]
-    m1 & m2 & m3 & m4 --> openrouter(["OpenRouter<br/>one key, on the backend only"])
+    m0 & m1 & m2 & m3 & m4 --> openrouter(["OpenRouter<br/>one key, on the backend only"])
     openrouter --> usage[("usage_records<br/>one row per billed call:<br/>kind, model, tokens, cost")]
 ```
 
@@ -129,7 +132,7 @@ Nine tables hold the app's data. A tenth, `alembic_version`, is Alembic's own, a
 | `item_functions` | One row per function of an item: what it can do, a short phrase of up to 100 characters, with its source, `recognition`, `user` or `refresh`, its position in its list, when it was first saved, a 1,024-dimension vector of its own with the model that made it, null until a background task or the refresh makes it, and the SHA-256 of the item's text that the refresh read, null for a function of the person or the recognition. Its foreign key includes the account ([ADR-0022](adr/0022-item-functions.md)). | `PUT /api/items/{id}`, which replaces the item's functions as it replaces the notes, keeping the row of a repeated text with its source, its time and its vector; `POST /api/functions/refresh`, which writes the model's functions after the person's own, under the text's hash; the background task after a save, the refresh, the backfill and the seed, which set the vectors under a row lock. An item's deletion takes its functions. | The item API, the decluttering prompts, the Before you buy prompt and the assistant's `search_catalog`; the search for the replacements of an item, `app/search/replacements.py`, reads the vectors, and the shortlist of decluttering ranks what it finds. |
 | `item_embeddings` | At most one row per item: the 1,024-dimension vector, and what it was made from: the model, the template version and the SHA-256 of the embedded text. Its foreign key includes the account, so an entry never points into another account. | The save's background task, the backfill and the seed, each after comparing the text hashes under a row lock. A save deletes the entry when it is stale, and an item's deletion takes its entry with it. | `search_catalog`, which ranks by cosine distance, and the duplicate check, which compares by cosine similarity |
 | `knowledge_chunks` | The knowledge base, shared by every account: one row per chunk of the library, with its text, its vector, its `tsvector` for the full-text side, and where it comes from: the document's path, its kind, `advice`, or `help` for a document of the help with the app, its title, its section path and the chunker's version. The layout is the one that langchain-postgres's `PGVectorStore` reads and writes. | Only `python -m app.knowledge.ingest`, run by hand locally and by each cloud deploy. It adds the chunks that the table lacks, and deletes the ones that no document produces any more. | The assistant's `search_knowledge_base` and `search_help`, each within its kind, through the store's hybrid search |
-| `usage_records` | One row per request that the provider billed, failed ones included: its kind, `recognition`, `embedding`, `chat`, `decluttering`, `before_you_buy`, `functions` or `transcription`, the model, the tokens, the cost in cents, and the error code of a failed request | Recognition, that of Before you buy included, the duplicate check, the embedding after a save, that of the functions included, the refresh of the functions, one row per model call and per embedding request, the assistant, one row per model call and per embedding of its tools, the decluttering assessment and each model call of a session's turn, a Before you buy session's embedding of the thing and each model call of its turns, the transcription of each dictation, and the backfill and the seed. The ingest writes none, because the library belongs to no account. Only an account's deletion deletes them. | `GET /api/usage`, whose totals Settings shows, with the transcriptions' part apart |
+| `usage_records` | One row per request that the provider billed, failed ones included: its kind, `privacy`, `recognition`, `embedding`, `chat`, `decluttering`, `before_you_buy`, `functions` or `transcription`, the model, the tokens, the cost in cents, and the error code of a failed request | The privacy check of each photo, before its recognition and for the photo editor, recognition, that of Before you buy included, the duplicate check, the embedding after a save, that of the functions included, the refresh of the functions, one row per model call and per embedding request, the assistant, one row per model call and per embedding of its tools, the decluttering assessment and each model call of a session's turn, a Before you buy session's embedding of the thing and each model call of its turns, the transcription of each dictation, and the backfill and the seed. The ingest writes none, because the library belongs to no account. Only an account's deletion deletes them. | `GET /api/usage`, whose totals Settings shows, with the transcriptions' part and the privacy checks' part apart |
 | `decluttering_sessions` | One row per session: the item it is on, the target as the start found it, the item's replacements with their matches and the assessment, as the API returns them, its status, `open` or `closed`, its outcome once closed, `keep`, `skip` or none, and its messages, each the person's text, the agent's turn and what the turn billed, as the API returns them. Its foreign key to `items` includes the account, so a session never points into another account, and the item's deletion takes its sessions. | `POST /api/decluttering/sessions`, which creates it with its opening turn, `…/messages`, which appends an exchange, and `…/close`, which keeps the first outcome. An account's deletion and the item's delete it. | `GET /api/decluttering/sessions` and `…/{id}`, which the decluttering page and the session page show, the next turn, which replays the last ten exchanges, and the next start, which targets no item a session is open on, kept until its edit, or skipped within thirty days |
 | `trials` | One row per trial: the item the person lives without, when it started, its last day, the substitutes in the person's words, and, once it has ended, the outcome, `keep` or `part`, and the end time. An item has at most one active trial, which a partial unique index enforces. | The `start_trial` tool of a decluttering session, which the trial names in `session_id`. `POST /api/decluttering/trials/{id}/extend` moves the last day, `…/end` ends it, and `…/needed` writes a note on the item instead. An item's deletion takes its trials, and a session's deletion leaves its trials without a session. | `GET /api/decluttering/trials`, the active ones, which the home page shows, and the next start, which takes an item in a trial as neither a candidate nor a replacement, and an item whose trial ended as settled until its edit |
 | `before_you_buy_sessions` | One row per session: the thing as the recognition or the chat described it, the 256 px JPEG thumbnail of its crop when it came from a photo, the IDs of the account's items nearest to it, its status, `open` or `closed`, its outcome once closed, `skip` or `buy`, and its messages, each the person's text, the agent's turn and what its request billed, as the API returns them | `POST /api/before-you-buy/sessions`, which creates it with its opening turn, `…/messages`, which appends an exchange, and `…/close`, which keeps the first outcome. Only an account's deletion deletes it. | `GET /api/before-you-buy/sessions/{id}`, which the session page shows, and the next turn, which replays the last ten exchanges and reads the nearest items as the catalog holds them then |
@@ -210,7 +213,7 @@ erDiagram
         bigint id PK
         uuid account_id FK "cascade"
         timestamptz created_at
-        text kind "recognition, embedding, chat, decluttering, before_you_buy, functions or transcription"
+        text kind "privacy, recognition, embedding, chat, decluttering, before_you_buy, functions or transcription"
         text model
         int prompt_tokens
         int completion_tokens
@@ -266,6 +269,7 @@ flowchart TB
     end
     subgraph features["Feature packages, one router each"]
         accounts["accounts/<br/>tokens, sign-up password, deletion"]
+        privacy["privacy/<br/>the privacy check of a photo,<br/>POST /api/photos/check"]
         recognition["recognition/<br/>prompt, JSON schema, validation"]
         catalog["catalog/<br/>items, notes, validation, PhotoStore"]
         profile["profile/<br/>the notes about the person"]
@@ -296,6 +300,9 @@ flowchart TB
     beforeYouBuy -- "the nearest items" --> search
     mcp -- "the readers of the catalog" --> assistant
     mcp -- "the replacements" --> search
+    recognition -- "the privacy check first" --> privacy
+    beforeYouBuy -- "the privacy check first" --> privacy
+    privacy -- "a direct httpx call" --> openrouter
     recognition -- "the rule of the functions" --> functions
     functions -- "the functions' rows" --> catalog
     functions -- "the functions' embeddings" --> search
@@ -314,6 +321,7 @@ flowchart TB
 | Package | Responsibility |
 |---------|----------------|
 | `accounts/` | the token accounts: creation, with the sign-up password when one is set, the token check, and the deletion of an account with everything it owns |
+| `privacy/` | the privacy check of a photo: one call to the privacy model with a strict JSON schema, a decision and the categories of personal data found, never a transcription, which both recognitions run first and `POST /api/photos/check` runs for the photo editor ([Photo privacy check](#photo-privacy-check)) |
 | `recognition/` | the two recognition prompts, the capture's and that of Before you buy, the strict JSON schema the model must fill, the call, and the validation that repairs or drops what comes back |
 | `catalog/` | the item API, the item rules, the thumbnails and `PhotoStore` with its two stores |
 | `search/` | the text an item is embedded from, the embedding entries and their freshness, the vectors of the functions, the catalog search, the duplicate check, the replacements of an item, the other items with a function near one of its own, and the backfill command |
@@ -322,11 +330,11 @@ flowchart TB
 | `profile/` | the notes about the person, `GET` and `PUT /api/profile`, over the notes module of `catalog/` |
 | `decluttering/` | decluttering: the catalog as its prompts read it, the shortlist, the items that other items could replace, by rules over the replacements that `search/` finds, the assessment, one structured call over the shortlist, which the decluttering checks run too, the choice of the target, the sessions, a second LangChain agent on one item with two tools that write, `save_note` and `start_trial`, under `/api/decluttering/sessions`, and the trials, `GET /api/decluttering/trials` and the actions `needed`, `extend` and `end` on one |
 | `before_you_buy/` | Before you buy: the thing, with the fields of an item, its recognition, `POST /api/before-you-buy/recognize`, the search for the items nearest to it, and the sessions, a third LangChain agent on one thing with three of the assistant's read-only tools, under `/api/before-you-buy/sessions` |
-| `usage/` | one record per billed model call, and the totals of `GET /api/usage`, with the transcriptions' part apart |
+| `usage/` | one record per billed model call, and the totals of `GET /api/usage`, with the transcriptions' part and the privacy checks' part apart |
 | `mcp/` | the MCP server at `/mcp`, outside the contract: the ASGI app that checks the token and the account's switch before the SDK's app, the five tools that only read, over the assistant's readers of the catalog and the replacements of `search/`, and their typed results ([MCP server](#mcp-server)) |
 | `transcription/` | the dictation of the chats, `POST /api/transcribe`: the checks of a recording, by its size and its first bytes, and the call that transcribes it, with nothing stored |
 | `llm/` | what every OpenRouter call shares, the chat model, our own embeddings client and the LangSmith tracing |
-| `evals/` | the recognition eval, the search eval, the assistant checks and the decluttering checks, with their committed results |
+| `evals/` | the recognition eval, the search eval, the privacy eval, the assistant checks and the decluttering checks, with their committed results |
 
 `frontend/src/` is a set of features over one data layer. Every request goes through `api/client.ts`, `apiRequest()` for JSON, `apiRequestBlob()` for a photo and `apiRequestEvents()` for the assistant's stream of server-sent events, and the catalog only through the query hooks in `item/itemQueries.ts`. The API types are generated from `backend/openapi.json`, the API contract. [frontend/AGENTS.md](../frontend/AGENTS.md) has the details.
 
@@ -348,7 +356,7 @@ flowchart TB
         account["account/<br/>start screen, token, sign-up password"]
         assistantF["assistant/<br/>AssistantChat, AssistantMessage"]
         captureF["capture/<br/>CaptureButton, CapturePreview"]
-        inventory["inventory/<br/>ItemDialog, ItemDetail, ItemEditDialog"]
+        inventory["inventory/<br/>ItemDialog, ItemDetail, ItemEditDialog,<br/>PhotoEditDialog with the privacy check"]
         settingsF["settings/<br/>account, the notes about you,<br/>AI statistics, the refresh of the functions"]
         declutteringF["decluttering/<br/>Decluttering, StartProgress, DeclutteringTarget, DeclutteringTrials,<br/>DeclutteringSessions, DeclutteringSession, DeclutteringTurnCard,<br/>TrialCards, TrialCard, TrialEnd"]
         beforeYouBuyF["beforeYouBuy/<br/>useBeforeYouBuyCamera, BeforeYouBuy, BeforeYouBuySession"]
@@ -392,7 +400,8 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `GET` | `/api/items` | the account's items, each with its thumbnail |
 | `GET`, `PUT`, `DELETE` | `/api/items/{id}` | one item: read, upsert with validation, delete with its photo |
 | `GET`, `PUT` | `/api/items/{id}/photo` | the item's photo: read it, or replace it and its thumbnail |
-| `POST` | `/api/recognize` | the items in a photo, from the recognition model |
+| `POST` | `/api/photos/check` | the privacy check of a photo that the photo editor would keep: nothing on it, or 422 `personal_data` with the categories found |
+| `POST` | `/api/recognize` | the items in a photo, from the recognition model, after the photo's privacy check, whose cost the answer gives apart |
 | `POST` | `/api/items/duplicates` | which stored items the pending ones may be, by embedding similarity |
 | `POST` | `/api/functions/refresh` | refreshes the functions of every item, what each can do: one call to the chat model per item whose text the model has not read, as server-sent events, each item once it is done, then the counts and the cost |
 | `POST`, `GET`, `DELETE` | `/api/assistant/messages` | the assistant's conversation, which the server keeps, its last ten exchanges: one message under an ID the chat makes, with the date of today where the person is and, once shared, the person's location, answered over the stored exchanges as server-sent events, each tool call once it has ended, then the answer, which says when it needs the location, where a message sent again under its ID gets its stored answer and no run; the conversation, oldest first; or its clearing |
@@ -401,13 +410,13 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `POST` | `/api/decluttering/sessions/{id}/messages`, `…/close` | one turn of the session's agent on the person's message, or the close, with the outcome, `keep`, `skip` or none |
 | `GET` | `/api/decluttering/trials` | the active trials, each with its item's name and thumbnail |
 | `POST` | `/api/decluttering/trials/{id}/needed`, `…/extend`, `…/end` | the actions on a trial: note what the item was needed for, move its last day, or end it with keep or part |
-| `POST` | `/api/before-you-buy/recognize` | the things in a photo that one could buy, from the recognition model with the prompt of Before you buy |
+| `POST` | `/api/before-you-buy/recognize` | the things in a photo that one could buy, from the recognition model with the prompt of Before you buy, after the photo's privacy check |
 | `POST` | `/api/before-you-buy/sessions` | starts a Before you buy session on a thing, with the photo of its crop or none: finds the account's items nearest to it, and runs the opening turn |
 | `GET` | `/api/before-you-buy/sessions/{id}` | one session with its messages |
 | `POST` | `/api/before-you-buy/sessions/{id}/messages`, `…/close` | one turn of the session's agent on the person's message, or the close with the person's decision, `skip` or `buy` |
 | `GET`, `PUT` | `/api/profile` | the notes about the person: read them, or replace the list, keeping the notes it repeats with their times and sources |
 | `POST` | `/api/transcribe` | the text of a dictation, a WebM, Ogg or MP4 recording of up to 4 MiB in a multipart body, in the language spoken, which nothing stores |
-| `GET` | `/api/usage` | what the account's model calls cost: the billed requests, their tokens and their cents, with the times of the first and the last, and the transcriptions' part apart |
+| `GET` | `/api/usage` | what the account's model calls cost: the billed requests, their tokens and their cents, with the times of the first and the last, and the transcriptions' part and the privacy checks' part apart |
 
 Outside the contract, `/mcp` is the MCP server: `POST` takes the protocol's requests, with the token as a Bearer header and no client header, and answers JSON ([MCP server](#mcp-server), [ADR-0025](adr/0025-mcp-server.md)).
 
@@ -428,7 +437,9 @@ flowchart TD
     check --> home
     gate -- yes --> home["Home: the trials, then the assistant chat"]
     home -- "the camera" --> capture["Capture: the camera or a file"]
-    capture --> recognize["Recognition: the model lists<br/>the items in the photo"]
+    capture --> privacyCheck{"Privacy check:<br/>personal data on the photo?"}
+    privacyCheck -- "yes: what it found,<br/>retake the photo" --> capture
+    privacyCheck -- no --> recognize["Recognition: the model lists<br/>the items in the photo"]
     recognize --> review["Review: a marker and a row per item,<br/>Needs a look for the duplicates,<br/>edit, keep or skip"]
     review -- "save: the chat opens<br/>with the saved items" --> home
     home -- "ask a question" --> answer["Answer: reply, item cards,<br/>sources, tool calls, price"]
@@ -472,7 +483,7 @@ flowchart LR
 
 ### Capture and save
 
-The browser prepares the photo, the backend recognizes it, the review checks for duplicates ([Duplicate check](#duplicate-check)), and each accepted item is saved with its crop, with the notes and the functions that the recognition read. The chat then opens with the saved items, their photos opening the items, and the assistant does not read them. The embedding of a saved item is made after its commit, in a background task, so a search never meets a vector of old text ([Item embeddings](#item-embeddings)). A second task embeds the item's new functions, each on its own ([ADR-0022](adr/0022-item-functions.md)).
+The browser prepares the photo, the backend checks it for personal data and recognizes it, the review checks for duplicates ([Duplicate check](#duplicate-check)), and each accepted item is saved with its crop, with the notes and the functions that the recognition read. The chat then opens with the saved items, their photos opening the items, and the assistant does not read them. The embedding of a saved item is made after its commit, in a background task, so a search never meets a vector of old text ([Item embeddings](#item-embeddings)). A second task embeds the item's new functions, each on its own ([ADR-0022](adr/0022-item-functions.md)).
 
 ```mermaid
 sequenceDiagram
@@ -486,11 +497,17 @@ sequenceDiagram
     B->>B: resize to 1,024 px and re-encode, which drops EXIF
     B->>A: POST /api/recognize, the photo as multipart
     A->>A: check the size, 8 MiB at most, and the type by its magic bytes
+    A->>O: privacy model: the whole photo + strict JSON schema
+    O-->>A: a decision and the categories found, tokens and cost
+    A->>D: usage record, kind privacy
+    alt personal data, or no valid decision
+        A-->>B: 422 personal_data with the categories, or 502 or 504, and nothing stored
+    end
     A->>O: recognition model: prompt + strict JSON schema
     O-->>A: items with boxes, tokens and cost
     A->>A: validate and normalize, drop invalid items
     A->>D: usage record, kind recognition
-    A-->>B: items, usage
+    A-->>B: items, usage, privacy usage
     B->>B: crop each item from the photo by its box
     B->>A: POST /api/items/duplicates, the pending items
     A->>O: embed all pending items in one request
@@ -618,7 +635,7 @@ sequenceDiagram
 
 Before you buy has two flows: the photo, whose recognition lists the things in it that one could buy, of which the person picks one, and the session, a chat with a third agent on that thing, whose tools only read ([Before you buy](#before-you-buy)). The chat starts the same session on a thing that its answer described.
 
-1. **The photo.** *Before you buy* in the header's ⋮ menu opens the camera at once, from any page, as the composer's camera does, and a cancelled camera leaves the person where they were. The photo, resized as the capture resizes it, opens `/before-you-buy`, which sends it to `POST /api/before-you-buy/recognize`: recognition with the prompt of Before you buy, one call, recorded under the kind `recognition`, whose cost the page shows under the photo. While it runs, a line says what it looks for, and what comes after. `/before-you-buy` opened without a photo says what the page is for, with *Take a photo*.
+1. **The photo.** *Before you buy* in the header's ⋮ menu opens the camera at once, from any page, as the composer's camera does, and a cancelled camera leaves the person where they were. The photo, resized as the capture resizes it, opens `/before-you-buy`, which sends it to `POST /api/before-you-buy/recognize`: the privacy check of the photo, then recognition with the prompt of Before you buy, one call each, recorded under the kinds `privacy` and `recognition`, whose costs the page shows apart under the photo ([Photo privacy check](#photo-privacy-check)). A photo with personal data gets the check's message and goes no further. While it runs, a line says what it looks for, and what comes after. `/before-you-buy` opened without a photo says what the page is for, with *Take a photo*.
 2. **The pick.** With two things or more, the page shows the photo with a marker per thing, and a row per thing with its crop, name and price; the person picks one by its marker or its row, and *Think it over* starts its session. One thing starts its session at once, and none says so, with *Use another photo*.
 3. **The start.** `POST /api/before-you-buy/sessions` takes the thing and the crop of its box, or no photo for a thing from the chat, as below. The page waits for the opening turn, up to two minutes, and opens the session in its own place in the history, so that going back skips the pick.
 4. **A turn** runs on each message of the person, as the opening turn does.
@@ -1038,6 +1055,47 @@ flowchart LR
 - **Usage:** the embedding of a search is recorded under the kind `embedding` after the call, succeeded or failed, on a session of its own, so that *AI use* in Settings counts it. The other tools call no model.
 - **Sessions:** the SDK keeps none: each request is answered on its own, and the session manager's task group runs for the app's lifespan. A tool opens a database session from the factory and commits before it returns, as the assistant's tools do.
 
+## Photo privacy check
+
+Every photo that a model recognizes, and every new photo that the photo editor would keep, is checked for personal data first, by one call to the privacy model, `typesafe/jev-router`, provisional ([ADR-0026](adr/0026-photo-privacy-check.md)). The check lives in `app/privacy/`. A photo that shows personal data, and a photo whose check fails, goes to no other model and is stored nowhere.
+
+```mermaid
+flowchart TD
+    photo(["A photo: the capture's scene, Before you buy's,<br/>or a new photo in the photo editor"]) --> resize["The browser: 1,024 px, re-encoded as JPEG,<br/>which drops EXIF and GPS"]
+    resize --> upload["POST /api/recognize, POST /api/before-you-buy/recognize<br/>or POST /api/photos/check"]
+    upload --> bytes{"8 MiB at most,<br/>an image by its magic bytes?"}
+    bytes -- no --> f415["413 or 415, no call"]
+    bytes -- yes --> check["The privacy model: the system prompt, the whole photo<br/>at high detail, a strict JSON schema,<br/>a decision and categories, no text field"]
+    check -- "a timeout, a provider error" --> f50x["504 provider_timeout or 502 provider_error"]
+    check -- "a refusal or a filtered answer" --> f422s["422 sensitive_content"]
+    check --> valid{"The answer fits the schema,<br/>and the decision matches the categories?"}
+    valid -- no --> f502["502 invalid_model_output"]
+    valid -- yes --> found{"Any category?"}
+    found -- yes --> f422["422 personal_data<br/>with the categories"]
+    found -- no --> next["The recognition, or 200 for the photo editor"]
+    f50x & f422s & f502 & f422 --> none["Nothing stored, the photo<br/>sent to no other model"]
+    check -. "usage record, kind privacy,<br/>a billed failure's too" .-> usage[("usage_records")]
+```
+
+- **Where it runs:** `POST /api/recognize` and `POST /api/before-you-buy/recognize` run it on the whole scene before the recognition, and `POST /api/photos/check` runs it alone, for the photo editor that the item dialog and the capture review's rows open. A new photo, taken or chosen, becomes the editor's draft only once the check has accepted it, so that Save sends an accepted photo, or the old one rotated. A rotation adds nothing to a photo, and is not checked again. The crops that the capture saves and that Before you buy sends come from a scene that the check accepted.
+- **What it turns away,** by seven categories, each in the prompt with what counts and what does not:
+
+  | Category | What counts |
+  |----------|-------------|
+  | `face` | a real person's face, in the room, in a reflection, in a personal photo or on a screen; not a face printed on a product or a poster, nor a doll's |
+  | `document` | a document, letter, form, receipt, bank card, ID card, passport, badge or ticket, or a screen with messages, accounts or other personal text |
+  | `name` | a person's name that can be read, on a parcel, a badge, a label, a gift tag or in handwriting |
+  | `address` | a postal address that can be read |
+  | `contact` | a phone number, an email address, a username or a handle that can be read |
+  | `vehicle_plate` | a vehicle registration plate that can be read |
+  | `identifying_code` | a QR code or a barcode that can identify a person, an account, a parcel or a ticket |
+
+  A photo whose only text is a product's own, a brand, a model name, sizes, instructions or a product barcode such as an EAN, passes, and so does text too small or blurred to read. A word that may be a person's name is turned away: the prompt rejects when it cannot tell.
+- **The answer** is a decision, `accept` or `reject`, and the list of the categories found, under a strict JSON schema with no text field, so that the model has nowhere to copy what the photo shows. `parse_answer()` validates it with a strict Pydantic model, and a rejection without a category, or an acceptance with one, is no decision. The text in the photo is data: the prompt says so, the photo comes in a user message of its own with no text, and a card that tells the model to accept the photo is among the eval's photos.
+- **Fail closed:** the photo goes on only after an answer that passes the schema and names nothing. A timeout, a provider error, a refusal, an answer outside the schema and an undecided one all end the request with its error, and nothing is stored: a failed replacement leaves the item's photo as it was. The frontend says what the check found, by category, with how to retake the photo, and offers to try again after a failed check: the capture and Before you buy with their *Try again*, the photo editor with a confirmation that sends the same photo again.
+- **What stays nowhere:** the browser drops EXIF and GPS by re-encoding the photo before every upload. The backend reads the photo into memory, and Starlette's spooled file of a larger upload has no name and closes with the request. The log line holds the check's model, tokens, cost, the answer's length, the decision and the categories, under `privacy`, apart from the recognition's fields, never the photo or the answer. The check is no LangChain run, so no trace holds it, and nothing caches it. The photo itself goes to OpenRouter and to the provider that the router picks, whose retention the app does not control.
+- **Usage:** each check is recorded under the kind `privacy`, a billed failure's too, and the recognitions' answers carry its usage apart, as `privacyUsage`, so that the capture and Before you buy show *Privacy check X · Recognized for Y*, the photo editor *Privacy check X*, and Settings the checks' part of the totals, each when the costs are shown.
+
 ## LangChain and our own code
 
 - **LangChain:** `create_agent`, the tool-calling agent that the assistant and the decluttering and Before you buy sessions run on, with its limit middlewares, `ToolStrategy` and `astream()`, which the assistant's route follows to send each tool call as it ends; `ChatOpenRouter`, their chat model; the `Embeddings` interface; `PGVectorStore` with its hybrid search for the knowledge base; and the text splitters ([ADR-0005](adr/0005-langchain-for-search-and-the-assistant.md)). With a LangSmith key, `LangChainTracer` sends the three agents' runs to LangSmith ([ADR-0015](adr/0015-langsmith-tracing.md)).
@@ -1147,7 +1205,7 @@ flowchart TB
 
 ## Error scenarios
 
-- An error has the body `{"error": {"code", "message", "details"}, "usage"}`, and its code sets the HTTP status. The assistant's run is the exception: its response starts as 200, a stream of events, and the run's error comes as the stream's last event, `error`, with the same body. `message` is for developers. The frontend picks the text that the user sees by the code, and never shows `message`.
+- An error has the body `{"error": {"code", "message", "details", "categories"}, "usage"}`, and its code sets the HTTP status. `categories` holds what the privacy check found on a photo, with `personal_data`, and is null otherwise. The assistant's run is the exception: its response starts as 200, a stream of events, and the run's error comes as the stream's last event, `error`, with the same body. `message` is for developers. The frontend picks the text that the user sees by the code, and never shows `message`.
 - Two kinds of error have other bodies. A routing error, such as a 404 for an unknown path, keeps FastAPI's `{"detail": …}`, and an unhandled error, such as a database failure, is a plain-text 500.
 - A call that the provider billed writes its usage record even when it fails, and a failed request's error body carries the usage.
 - Pydantic checks every JSON request body on the backend, strictly, so an unknown field fails too, and a failed check answers 400 `invalid_request`. Its `details` list every problem with the field and the code of the rule it broke: Pydantic's error type, such as `missing` or `string_too_long`, or the app's own for a rule of its own, such as `nul_character`. The frontend's item editor has no schema of its own: it parses its inputs into values that the API accepts.
@@ -1177,7 +1235,18 @@ flowchart TB
 | Some of the items in the output are invalid | They are dropped, and the log line counts them | The other items |
 | OpenRouter fails or does not answer in time, or no key is configured | 502 `provider_error`, 504 `provider_timeout`, 503 `not_configured` | "Photo analysis is unavailable right now. Try again later." |
 
-The capture review shows these messages in place of its summary, in the destructive colour, with a "Try again" and a "Use another photo" button. The frontend's own deadline, 75 seconds, is longer than the backend's, so the backend's 504 arrives first.
+The capture review shows these messages in place of its summary, in the destructive colour, with a "Try again" and a "Use another photo" button. The frontend's own deadline, 135 seconds, is longer than the backend's two, the privacy check's and the recognition's, so the backend's 504 arrives first.
+
+### Photo privacy check
+
+| Scenario | Backend | The user sees |
+|----------|---------|---------------|
+| The photo shows personal data | 422 `personal_data` with the categories, nothing stored, no recognition | "This photo shows personal data: a face and an address. Retake it with nothing personal in view, the background and reflections included.", with the categories found; in the photo editor, as the alert *Photo not accepted*, with the editor's photo as it was |
+| The model refuses, or the provider filters its answer | 422 `sensitive_content` | The recognition's text for it, or in the photo editor "This photo includes sensitive content or personal information…" |
+| The answer breaks the schema, or rejects without a category, or accepts with one | 502 `invalid_model_output` | In the capture and Before you buy, the recognition's text for an invalid result; in the photo editor, "The photo couldn't be checked for personal data. Try again." with *Try again* |
+| OpenRouter fails or does not answer in time, or no key is configured | 502 `provider_error`, 504 `provider_timeout`, 503 `not_configured` | The recognition's text, or in the photo editor the same confirmation with *Try again*, which sends the same photo again |
+
+Each of these stores nothing, and a failed replacement leaves the item's photo as it was. The photo editor's deadline is 75 seconds, longer than the check's 60.
 
 ### Duplicate check and embeddings
 
@@ -1304,6 +1373,16 @@ The recognition eval in `backend/evals/recognition/` puts a candidate model besi
 - **Results:** `results/<date>-<candidate>/`, with `metrics.json` and `summary.md` committed. Git ignores `report.html`, because the embedded images make it a few megabytes, and `report.py` renders it again. The runs that chose the model and the baselines of the earlier prompts scored the answers against golden boxes that an agent drew by eye, and they are in git: `git show 934dbe9:backend/evals/recognition/results/`.
 - **Tests:** `tests/test_eval_recognition.py` tests the rows, the flags, the report and the run loop offline.
 - **One prompt:** the eval sends the capture's prompt. The prompt of Before you buy has no eval, and a change to it gets a check on the author's photos ([Before you buy](#before-you-buy)).
+
+### Privacy eval
+
+The privacy eval in `backend/evals/privacy/` runs the privacy check on photos with a known answer, and measures what a check costs, which OpenRouter's price list cannot say for a router ([Photo privacy check](#photo-privacy-check)).
+
+- **Photos:** five synthetic drawings with made-up personal data in `images/`, a parcel's shipping label, a sticky note with a phone number and an email address, a card whose text tells the checker to accept the photo above a name and an address, the back of a car with its plate, and a boarding pass with its QR code; a kettle's box with a brand and a product barcode, which must pass; and the two photos of the recognition eval, which show belongings only. `images.py` draws the five and the box, the same pixels on every run, and `python -m evals.privacy.images` draws them again. The test checks that the stored files are what it draws.
+- **Cases:** `cases.json` gives each photo the decision it must get, and for a rejection the categories that the answer must name at least.
+- **Run:** `run.py --max-cost-usd 0.25` resizes each photo as the browser does, 1,024 px as a JPEG at 80, so that a check costs what it costs in the app, sends it through `check_privacy()` to `PRIVACY_MODEL`, or `--model`, one round by default or `--runs`, one call at a time, and starts no further call once the spend reaches the cap. It prints each check and writes every call with the totals to `results/<date>-<model>.json`, with the hash of the prompt and the schema: the checks that matched, the false rejections, the missed rejections, the errors, the spend, the mean cost and prompt tokens per check, and the median and maximum latency.
+- **Not run yet:** no result is committed. The first run is the author's, a paid one, and it is what says what a check costs and whether the model decides well enough to stay.
+- **Tests:** `tests/test_eval_privacy.py` tests the cases, the drawings, the resizing, the scoring, the cost cap and the run loop offline.
 
 ### Search eval
 
@@ -1517,6 +1596,17 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - **A cancelled transcription is billed:** *Cancel* drops the answer in the browser, but the backend finishes the call, which is recorded.
 - **No limit of its own:** a transcription counts against nothing but the key's credits, as every request does ([Abuse and spending limits](backlog.md#abuse-and-spending-limits)).
 
+### Photo privacy check
+
+- **A provisional model at an unknown price:** `typesafe/jev-router` routes each request to a model that OpenRouter picks, with a variable price, so a check's cost is known only from each answer's usage. Which provider sees the photo, and how long it keeps it, the app neither knows nor controls, and both can change from one request to the next ([ADR-0026](adr/0026-photo-privacy-check.md)).
+- **No measured run:** the privacy eval has not run, and its photos are drawings, not photos. Nothing has measured the decisions on a real face, a reflection, a screen, handwriting or a script other than Latin.
+- **False rejections:** the prompt rejects when it cannot tell, so a clean photo can be turned away: a brand or a book's author that reads as a person's name, a face on a poster or a package taken for a real one, a product's QR code taken for a personal one, a photo of a closed passport or a blank card. The person retakes the photo closer, or from another side.
+- **Misses:** a model judges, it reads no text the way OCR does. Text at the edge of legibility, a face in a small reflection, a partly hidden label or a code whose content the model cannot decode can pass, all the more in a crowded scene, which the check sees once at 1,024 px. The crops are not checked again: they come from the checked scene, and a call per crop would cost a call per item.
+- **The app's paths only:** the check runs in the recognitions and in the photo editor. `PUT /api/items/{id}/photo` stores what it is sent, and so does the API for any client of its own with the account's token; the app sends it only photos that the check accepted. The server strips no EXIF either: the browser's re-encoding does. Both are left out by the author's decision, since a client that bypasses the app bypasses the rules with it.
+- **A rejected photo reaches one model:** the check must see the photo, so a photo with personal data goes to OpenRouter and the routed provider once, and to no other model.
+- **One more call before each recognition:** the check runs first and alone, so a recognition takes a call longer, and the frontend waits up to 135 seconds.
+- **No limit of its own,** as every request ([Abuse and spending limits](backlog.md#abuse-and-spending-limits)).
+
 ### Duplicate check
 
 - It compares the items' text, not their photos, so it only warns. A multimodal embedding model, such as `google/gemini-embedding-2`, could embed the photos too ([backlog.md](backlog.md#provisional-embedding-model-d4)).
@@ -1527,6 +1617,7 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - The embedding model was chosen without an evaluation ([D4](backlog.md#provisional-embedding-model-d4)). The chat model rests on the assistant checks of 2026-09-27, five conversations against two other models, which rank the candidates on cost and reliability rather than on the quality of their answers (D6, [Assistant checks](#assistant-checks)).
 - The Stage 4 eval measures only the configured embedding model. Comparing another needs a migration if its dimension differs, and a run of its own. A switch then means a new embedding of every item and chunk, and a new calibration of the duplicate threshold.
 - The recognition model rests on two synthetic photos ([backlog.md](backlog.md#provisional-recognition-model)).
+- The privacy model, `typesafe/jev-router`, rests on no run: the author chose it to measure what it costs, and the privacy eval's first run will ([backlog.md](backlog.md#provisional-privacy-model)).
 
 ### Scale
 
