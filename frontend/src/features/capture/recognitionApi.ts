@@ -59,11 +59,13 @@ export const analyzeImage = async (base64Image: string): Promise<RecognitionResp
       signal: AbortSignal.timeout(RECOGNIZE_TIMEOUT_MS),
     });
   } catch (error) {
+    // The cause tells the review whether the same photo may be sent again.
     throw new Error(
       userMessage(error, UNAVAILABLE_MESSAGE, {
         ...ERROR_MESSAGES,
         personal_data: personalDataMessage(error),
       }),
+      { cause: error },
     );
   }
 

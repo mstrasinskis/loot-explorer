@@ -123,7 +123,14 @@ test('shows the recognized items as rows', async ({ page }) => {
   expect(multipart).toContain('Content-Type: image/jpeg');
 });
 
-const FAILURES: { title: string; response: Parameters<Route['fulfill']>[0]; message: string }[] = [
+// `retry`: whether *Try again* is offered, which an answer about the photo itself never gets, so
+// that a turned-away photo is retaken rather than sent until a check lets it through.
+const FAILURES: {
+  title: string;
+  response: Parameters<Route['fulfill']>[0];
+  message: string;
+  retry: boolean;
+}[] = [
   {
     title: 'personal_data, which the privacy check found',
     response: {
@@ -133,26 +140,31 @@ const FAILURES: { title: string; response: Parameters<Route['fulfill']>[0]; mess
     message:
       'This photo shows personal data: a document, card or screen and a vehicle plate. Retake ' +
       'it with nothing personal in view, the background and reflections included.',
+    retry: false,
   },
   {
     title: 'low_confidence',
     response: { status: 422, json: errorResponse('low_confidence') },
     message: 'This photo is too unclear to analyze safely. Retake it with the items fully visible.',
+    retry: true,
   },
   {
     title: 'not_configured',
     response: { status: 503, json: errorResponse('not_configured') },
     message: UNAVAILABLE_MESSAGE,
+    retry: true,
   },
   {
     title: 'a billed invalid_model_output',
     response: { status: 502, json: errorResponse('invalid_model_output', USAGE) },
     message: 'Photo analysis returned an invalid result. Try again with a clearer photo.',
+    retry: true,
   },
   {
     title: 'the empty 500 that the dev proxy sends while the backend is down',
     response: { status: 500, contentType: 'text/plain', body: '' },
     message: UNAVAILABLE_MESSAGE,
+    retry: true,
   },
 ];
 
@@ -163,6 +175,9 @@ for (const failure of FAILURES) {
     await analyzeDemoPhoto(page);
 
     await expect(page.getByTestId('capture-analysis-error')).toContainText(failure.message);
+    await expect(page.getByTestId('capture-retry-analysis-button')).toHaveCount(
+      failure.retry ? 1 : 0,
+    );
   });
 }
 

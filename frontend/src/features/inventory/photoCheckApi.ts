@@ -1,8 +1,8 @@
 import { apiRequest } from '../../api/client';
-import { ApiRequestError, type ErrorCode, userMessage } from '../../api/errors';
+import { type ErrorCode, userMessage } from '../../api/errors';
 import type { components } from '../../api/schema.gen';
 import { dataUrlToBlob } from '../../utils/imageUtils';
-import { personalDataMessage } from '../../utils/photoPrivacy';
+import { isAboutPhoto, personalDataMessage } from '../../utils/photoPrivacy';
 
 type PhotoCheckResponse = components['schemas']['PhotoCheckResponse'];
 
@@ -19,14 +19,6 @@ const ERROR_MESSAGES: Partial<Record<ErrorCode, string>> = {
   sensitive_content:
     'This photo includes sensitive content or personal information. Use a photo that only shows the thing.',
 };
-
-// The answers about the photo itself, after which only another photo helps.
-const PHOTO_ERROR_CODES: ReadonlySet<ErrorCode> = new Set([
-  'personal_data',
-  'sensitive_content',
-  'unsupported_image',
-  'image_too_large',
-]);
 
 /** A photo that the editor may not keep: turned away by the check, or not checked at all. */
 export class PhotoCheckError extends Error {
@@ -63,12 +55,10 @@ export const checkPhoto = async (photo: string): Promise<{ costCents: number }> 
     });
     return { costCents: usage?.costCents ?? 0 };
   } catch (error) {
-    const aboutPhoto =
-      error instanceof ApiRequestError && error.code !== null && PHOTO_ERROR_CODES.has(error.code);
     const message = userMessage(error, UNAVAILABLE_MESSAGE, {
       ...ERROR_MESSAGES,
       personal_data: personalDataMessage(error),
     });
-    throw new PhotoCheckError(message, !aboutPhoto);
+    throw new PhotoCheckError(message, !isAboutPhoto(error));
   }
 };
