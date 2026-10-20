@@ -33,7 +33,6 @@ from app.llm.embeddings import OpenRouterEmbeddings
 from app.models import Item, ItemEmbedding
 from app.search.index import store_entries
 from app.search.template import render, text_hash
-from evals.search.ground_truth import CASES_DIR, load_catalog_cases
 from tests.assistant import (
     EMBEDDING_USAGE_RECORD,
     SEED_HANDLES,
@@ -57,17 +56,37 @@ BY_NAME = {item["name"]: item["id"] for item in SEED_ITEMS}
 # Each seed item's ID by the handle that the tools name it by
 BY_HANDLE = {item_handle: item_id for item_id, item_handle in SEED_HANDLES.items()}
 
-# The listing cases of the search eval that list_catalog's filters express. The other two,
-# "trousers" and "jackets", name kinds of clothing, which only the search knows.
-FILTERS: dict[str, dict[str, Any]] = {
-    "blue-clothing": {"categories": ["clothing"], "colors": ["blue"]},
-    "toolbox-contents": {"container": SEED_HANDLES[BY_NAME["Toolbox"]]},
-    "storage-box-contents": {"container": SEED_HANDLES[BY_NAME["Blue storage box"]]},
-    "shoes": {"categories": ["footwear"]},
-    "cables": {"categories": ["cable"]},
-    "black-electronics": {"categories": ["electronics"], "colors": ["black"]},
+
+def seed_ids(*numbers: int) -> frozenset[str]:
+    return frozenset(f"5eed0000-0000-4000-8000-{number:012d}" for number in numbers)
+
+
+# Listings that list_catalog's filters express: the filters, the seed items that it must list, and
+# those that it may
+LISTINGS: dict[str, tuple[dict[str, Any], frozenset[str], frozenset[str]]] = {
+    "blue-clothing": (
+        {"categories": ["clothing"], "colors": ["blue"]},
+        seed_ids(9, 15, 16),
+        seed_ids(11),
+    ),
+    "toolbox-contents": (
+        {"container": SEED_HANDLES[BY_NAME["Toolbox"]]},
+        seed_ids(54, 55),
+        seed_ids(),
+    ),
+    "storage-box-contents": (
+        {"container": SEED_HANDLES[BY_NAME["Blue storage box"]]},
+        seed_ids(24, 25, 26, 42),
+        seed_ids(),
+    ),
+    "shoes": ({"categories": ["footwear"]}, seed_ids(19, 20, 21), seed_ids()),
+    "cables": ({"categories": ["cable"]}, seed_ids(32, 33, 35), seed_ids(34, 64, 65)),
+    "black-electronics": (
+        {"categories": ["electronics"], "colors": ["black"]},
+        seed_ids(28, 30, 31),
+        seed_ids(61),
+    ),
 }
-LISTING_CASES = {case.id: case for case in load_catalog_cases(CASES_DIR / "catalog.json")}
 
 
 @pytest.fixture
@@ -229,16 +248,14 @@ async def test_a_billed_failure_is_noted_for_the_usage_records(
     assert context.trace.billed == [Billed("embedding", EMBEDDING_USAGE_RECORD, "provider_error")]
 
 
-@pytest.mark.parametrize("case_id", sorted(FILTERS))
-async def test_list_catalog_selects_the_evals_listing_cases(
-    context: ToolContext, case_id: str
-) -> None:
-    case = LISTING_CASES[case_id]
+@pytest.mark.parametrize("name", sorted(LISTINGS))
+async def test_list_catalog_selects_the_seeds_listings(context: ToolContext, name: str) -> None:
+    filters, expected, acceptable = LISTINGS[name]
 
-    result = await call(context, "list_catalog", **FILTERS[case_id])
+    result = await call(context, "list_catalog", **filters)
 
     listed = set(seed_ids_of(result))
-    assert case.expected <= listed <= case.expected | case.acceptable
+    assert expected <= listed <= expected | acceptable
     assert (result["totalCount"], result["hasMore"]) == (len(listed), False)
     names = [item["name"] for item in result["items"]]
     assert names == sorted(names, key=str.casefold)

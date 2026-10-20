@@ -16,7 +16,7 @@ MAX_CANDIDATES = 3
 # The cosine similarity from which the check reports a stored item. The search eval calibrated it
 # for EMBEDDING_MODEL on template version 1, and versions 2 and 3 kept it (docs/backlog.md). A
 # test compares the version below with TEMPLATE_VERSION, so the next template change fails it until
-# the eval calibrates the threshold again.
+# the threshold is calibrated again.
 DUPLICATE_THRESHOLD = 0.85
 THRESHOLD_TEMPLATE_VERSION = 3
 

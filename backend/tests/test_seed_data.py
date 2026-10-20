@@ -1,8 +1,7 @@
-"""The seed catalog in seed/: its IDs, values, references and photos, the notes about the
-person, and the answer key of the decluttering checks."""
+"""The seed catalog in seed/: its IDs, values, references and photos, and the notes about the
+person."""
 
 import json
-import re
 from pathlib import Path
 from typing import Any
 
@@ -18,10 +17,6 @@ SEED_DIR = Path(__file__).parent.parent / "seed"
 ITEMS: list[dict[str, Any]] = json.loads((SEED_DIR / "items.json").read_text(encoding="utf-8"))
 ITEMS_BY_ID = {item["id"]: item for item in ITEMS}
 PROFILE: dict[str, Any] = json.loads((SEED_DIR / "profile.json").read_text(encoding="utf-8"))
-ANSWER_KEY: dict[str, Any] = json.loads(
-    (SEED_DIR.parent / "evals" / "decluttering" / "answer_key.json").read_text(encoding="utf-8")
-)
-README = (SEED_DIR / "README.md").read_text(encoding="utf-8")
 
 
 def test_ids_run_in_order_from_the_first() -> None:
@@ -91,42 +86,3 @@ def test_the_notes_about_the_person_are_a_valid_input_in_the_persons_words() -> 
         if note.related_item_id is not None:
             assert str(note.related_item_id) in ITEMS_BY_ID
             assert "this" in note.text, f"{note.text}: a link note names its item"
-
-
-def entry_items(entry: dict[str, Any]) -> list[str]:
-    """The items of an entry of the answer key: a planted target with its replacements, or a
-    trap's items."""
-    if "target" in entry:
-        return [entry["target"], *entry["replacements"]]
-    return list(entry["item_ids"])
-
-
-def test_the_answer_key_names_seed_items_once_each() -> None:
-    entries = ANSWER_KEY["planted"] + ANSWER_KEY["traps"]
-    item_ids = [item_id for entry in entries for item_id in entry_items(entry)]
-
-    assert (len(ANSWER_KEY["planted"]), len(ANSWER_KEY["traps"])) == (4, 3)
-    assert len({entry["id"] for entry in entries}) == len(entries)
-    assert set(item_ids) <= set(ITEMS_BY_ID)
-    assert len(set(item_ids)) == len(item_ids)
-    assert all(entry["replacements"] for entry in ANSWER_KEY["planted"])
-    assert all(trap["item_ids"] for trap in ANSWER_KEY["traps"])
-
-
-@pytest.mark.parametrize(
-    "entry",
-    ANSWER_KEY["planted"] + ANSWER_KEY["traps"],
-    ids=[entry["id"] for entry in ANSWER_KEY["planted"] + ANSWER_KEY["traps"]],
-)
-def test_the_readme_holds_the_answer_key(entry: dict[str, Any]) -> None:
-    """The README's answer key, written before the first model run, is the standard that the
-    key file follows: each entry is a row of its table, with its items by their last two digits,
-    a planted target's replacements included."""
-    section = README.split("\n## The answer key\n", 1)[1].split("\n## ", 1)[0]
-    rows = [line for line in section.splitlines() if line.startswith(f"| {entry['title']} |")]
-
-    assert len(rows) == 1, f"{entry['id']}: one row in the README"
-    for item_id in entry_items(entry):
-        assert re.search(rf"\b{item_id[-2:]}\b", rows[0]), (
-            f"{entry['id']}: {item_id[-2:]} in the row"
-        )

@@ -37,11 +37,11 @@ This file replaces the earlier draft `IMPLEMENTATION_PLAN.md`, which was split i
 
 After Stage 1, Stages 2 and 3a can run in parallel. Stage 4 needs only 3a, because search is developed against seed data.
 
-Stages 1 to 7 were done by 2026-09-28, and Stage 8 on 2026-10-11, from the [proposal](excess-review-proposal.md); no stage is planned after it, and the decluttering gate, the checks on the seed catalog, waits for the author's runs ([backlog.md](backlog.md#the-decluttering-gate)). The course deliverable, due 2026-10-01, needed Stages 1, 3a, 4 and 5, and Stage 2 ran in parallel with 3a. Stage 3b was done without the daily limit, which waits in the [backlog](backlog.md#a-daily-limit-per-account). Going live on Render and Supabase is the author's step, after the gates in [backlog.md](backlog.md#gates), and [deployment.md](deployment.md) is the runbook.
+Stages 1 to 7 were done by 2026-09-28, and Stage 8 on 2026-10-11, from the [proposal](excess-review-proposal.md); no stage is planned after it, and the decluttering gate, a pass of the smoke checks, waits for the author's run ([backlog.md](backlog.md#the-decluttering-gate)). The course deliverable, due 2026-10-01, needed Stages 1, 3a, 4 and 5, and Stage 2 ran in parallel with 3a. Stage 3b was done without the daily limit, which waits in the [backlog](backlog.md#a-daily-limit-per-account). Going live on Render and Supabase is the author's step, after the gates in [backlog.md](backlog.md#gates), and [deployment.md](deployment.md) is the runbook.
 
 ## Open decisions
 
-The [product direction brief](product-direction.md), drafted on 2026-10-10, set the core journey: discovering functional overlap between belongings and trying life without selected items. The [proposal](excess-review-proposal.md) answered its nine open decisions, Stage 8 built the journey, and the brief's stopping rule waits for the author's runs.
+The [product direction brief](product-direction.md), drafted on 2026-10-10, set the core journey: discovering functional overlap between belongings and trying life without selected items. The [proposal](excess-review-proposal.md) answered its nine open decisions, and Stage 8 built the journey, whose gate is a pass of the smoke checks.
 
 | ID | Question | Decide before | Recommendation |
 |----|----------|---------------|----------------|
@@ -76,7 +76,7 @@ The numbers are sequential, and a withdrawn ADR leaves a gap.
 - [ADR-0014](adr/0014-signup-password.md): a shared sign-up password, `SIGNUP_PASSWORD`, closes the sign-up; Render generates it for the cloud
 - [ADR-0015](adr/0015-langsmith-tracing.md): LangSmith traces the assistant's runs and the turns of the decluttering and Before you buy sessions when `LANGSMITH_API_KEY` is set, on the author's machine; the cloud traces nothing until the privacy decision (D3)
 - [ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md): notes with a source replace the description, the tags, the material, the weight and the dimensions of an item, and hold the facts about the person and the links between items
-- [ADR-0017](adr/0017-decluttering-with-write-tools.md): decluttering is a package of its own, with a second agent whose two tools write a note and a trial, authorized by the rules, the shape and the visibility; the decluttering checks are its gate
+- [ADR-0017](adr/0017-decluttering-with-write-tools.md): decluttering is a package of its own, with a second agent whose two tools write a note and a trial, authorized by the rules, the shape and the visibility; the smoke checks are its gate
 - [ADR-0018](adr/0018-open-meteo-weather.md): Open-Meteo is the weather provider of What to wear, called from the backend with the person's rounded location or a place name, free for non-commercial use, credited in the chat
 - [ADR-0019](adr/0019-item-handles.md): the models name an item by its handle, the account's number of the item with a check letter, such as `23K`, never by its UUID
 - [ADR-0020](adr/0020-heather-and-mist.md): Heather and Mist is the app's style: semantic tokens in a light and a dark theme, Tailwind's default scales with type in even sizes and four radii, Onest self-hosted, Lucide only, WCAG 2.1 AA; the guide's checks keep the code to it

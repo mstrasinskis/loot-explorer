@@ -51,7 +51,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
   - The choice was not measured.
   - It is not the most common default either. That default is `openai/text-embedding-3-small`, which costs the same, has 1536 dimensions and is older.
 - **To resolve:**
-  - Run the Stage 4 eval with `voyageai/voyage-4-lite`, with `openai/text-embedding-3-small` as the common baseline and optionally with one stronger model.
+  - Restore the search eval from git, `git show 09f6256:backend/evals/search/` ([architecture.md](architecture.md#evals-in-git)), and run it with `voyageai/voyage-4-lite`, with `openai/text-embedding-3-small` as the common baseline and optionally with one stronger model.
   - Compare search recall and MRR per query class, knowledge-base recall, and the duplicate check's precision and recall.
   - Record the choice in an ADR.
 - **Cost of a switch:**
@@ -63,18 +63,18 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 ### Provisional chat model (D6)
 
 - **Blocks:** nothing.
-- **Decision:** `openai/gpt-5.6-luna` through OpenRouter, chosen by the author on 2026-09-25 as the first version, and confirmed on 2026-09-27 by the [assistant checks](architecture.md#assistant-checks).
+- **Decision:** `openai/gpt-5.6-luna` through OpenRouter, chosen by the author on 2026-09-25 as the first version, and confirmed on 2026-09-27 by the assistant checks, which are in git ([architecture.md](architecture.md#evals-in-git)).
   - OpenRouter listed it at $0.20 per million input tokens and $1.20 per million output tokens. It was released in July 2026.
   - Its reasoning can be switched off. The effort ranges from `none` to `max`, and the default is `medium`.
   - OpenRouter serves it from OpenAI, Azure and Amazon Bedrock. Bedrock serves it without structured output.
   - In the checks, it passed all five conversations, for $0.0026 a run and 5.3 seconds per answer at the median. `google/gemini-3.7-flash` passed them too, at ten times the cost and the same latency, and `google/gemini-3.8-flash` lost cases to `HTTP 504` from OpenRouter in two runs out of three.
 - **Why it is still debt:**
-  - The checks are eighteen conversations, judged by rules. They tell a broken agent from a working one and rank the candidates on cost and reliability, but not on the quality of the answers.
+  - The assistant checks, conversations judged by rules, ranked the candidates on cost and reliability, not on the quality of the answers, and the smoke checks only tell a broken agent from a working one.
   - On OpenRouter's τ²-bench airline, which tests tool calling on the endpoints that serve OpenRouter's traffic, it scored 70.7% at $0.009 per task on 2026-09-25, against 80.6% at $0.077 per task for `google/gemini-3.7-flash`. The checks did not show that difference; a harder question might.
-- **To resolve:** an eval with more conversations, follow-ups included, and a judge of the answers, as the Stage 4 eval measures the search. Nothing plans it.
+- **To resolve:** an eval with more conversations, follow-ups included, and a judge of the answers, as the search eval measured the search. Nothing plans it.
 - **Cost of a switch:**
   - a new `CHAT_MODEL` value
-  - the Stage 5 checks run again
+  - a run of the smoke checks on it
   - a new `REASONING_EFFORT` in `app/llm/chat.py`, when the model lacks `none`. The Gemini Flash models above have `low` as their lowest.
 
 ### Provisional recognition model
@@ -113,26 +113,26 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 - **Blocks:** nothing. The matches are leads, which the assessment judges and the session's page shows with their similarity.
 - **Why it is open:** `FUNCTION_MATCH_THRESHOLD`, the cosine similarity from which a function of another item counts as a match of one of an item's ([ADR-0023](adr/0023-decluttering-by-item.md)), is 0.8 by a guess for the embedding model, and no run has measured it: too low, and the shortlist fills with alike wording of different capabilities; too high, and two wordings of one capability are not found.
-- **To resolve:** the author runs, in `backend/`, `uv run python -m evals.decluttering.recommend --today 2026-07-15`, reads in its `recommendation.md` the nearest functions of every pair of the answer key's items and of the nearest pairs outside the key, picks the threshold that keeps the planted replacements and loses the rest, trying another with `--threshold`, and sets the default in `backend/app/config.py`, recorded in [architecture.md](architecture.md#the-target-replacements-shortlist-assessment). Then this entry goes.
+- **To resolve:** a run over the seed that writes the nearest functions of every pair of the planted items, which the answer key in `backend/seed/README.md` lists, and of the nearest pairs outside them, as the recommendation of the decluttering checks did (`git show 09f6256:backend/evals/decluttering/recommend.py`). The author picks the threshold that keeps the planted replacements and loses the rest, and sets the default in `backend/app/config.py`, recorded in [architecture.md](architecture.md#the-target-replacements-shortlist-assessment). Then this entry goes.
 
 ### Duplicate threshold not calibrated for template version 3
 
 - **Blocks:** nothing. The duplicate check only warns.
 - **Why it is open:** on 2026-09-27 the long description was merged into the description. That changed the recognition prompt and made version 2 of the embedding template. The duplicate threshold of 0.85 was calibrated for version 1 ([Duplicate check](architecture.md#duplicate-check)) and was carried over. The captures and the results of both evals were made with the old prompt. Later that day, the prompt's wording was fixed too: the low-confidence rule said "not enough unreliable", and the first category was indented deeper than the others. The same runs cover both changes. On 2026-09-28 the prompt changed once more: the size, with its minimum weights, and the volume estimate went, and the model gives only the dimensions in centimeters. The embedding template holds neither, but the capture round sees the new prompt, so the same runs cover that change too. On 2026-10-10 the prompt changed once more: the model names one to three colors instead of one, and the template, still version 2, puts them on one line. The same runs cover that change too. On 2026-10-11 notes replaced the description, the tags, the material, the weight and the dimensions ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)): the prompt asks for three to six notes in their place, and the template, now version 3, renders the name, the category, the colors, then one line per note. The captures from before the notes read as items with one note, their description. The same runs cover that change too. On 2026-10-19 the prompt began to ask for the functions of each item ([ADR-0022](adr/0022-item-functions.md)), which the template does not hold, so the same runs cover that change too.
-- **To resolve:** the author runs, in `backend/`, `uv run python -m evals.search.capture` and `uv run python -m evals.search.run` with the new prompt, calibrates the threshold again and records it in [architecture.md](architecture.md#duplicate-check). Then this entry goes.
+- **To resolve:** the author restores the search eval from git, `git show 09f6256:backend/evals/search/` ([architecture.md](architecture.md#evals-in-git)), runs its capture round and the eval with the current prompt, calibrates the threshold again and records it in [architecture.md](architecture.md#duplicate-check). Then this entry goes.
 
 ### The decluttering gate
 
-- **Blocks:** nothing in the code. The journey is built ([ADR-0017](adr/0017-decluttering-with-write-tools.md), [ADR-0023](adr/0023-decluttering-by-item.md)), and the author's judgment of it waits.
-- **Why it is open:** the brief set a stopping rule for the assisted reviews on the synthetic collection ([product-direction.md](product-direction.md#stopping-rule)), which the decluttering checks read for a recommendation by item ([architecture.md](architecture.md#decluttering-checks)). The runs spend credits and are the author's, so the steps were built without waiting for them, and no run is recorded. The prompts in `backend/app/decluttering/prompts.py` and the threshold rest on no measured run.
-- **To resolve:** in `backend/`, `uv run python -m evals.decluttering.recommend --today 2026-07-15`, then `uv run python -m evals.decluttering.chat` on the target, and `chat N` on another item of the shortlist, up to five sessions, answering as the owner from `backend/seed/profile.json` and the answer key in `backend/seed/README.md`. Judge the stopping rule with the run's `summary.md` and the transcripts, fill in the capture points of each session, commit the results folder and record the outcome in [architecture.md](architecture.md#decluttering-checks). If the rule says revise, the prompts change, each in a commit of its own, or the threshold, and the checks run again; if it says stop, ADR-0023 records why and the journey is rethought. Then this entry goes.
-- **Not covered:** a start over a part of the catalog, or on one item, as the chat starts one. `evals.decluttering.recommend` looks among the whole seed, and the API tests check the named items. A scoped check against the answer key's bags would be a flag of that command, if the gate's runs call for it.
+- **Blocks:** nothing in the code. The journey is built ([ADR-0017](adr/0017-decluttering-with-write-tools.md), [ADR-0023](adr/0023-decluttering-by-item.md)), and no run against a real model is recorded.
+- **Why it is open:** the runs spend credits and are the author's, so the steps were built without waiting for them. The prompts in `backend/app/decluttering/prompts.py` and the threshold rest on no run, and the scripted turns of the tests check the plumbing.
+- **To resolve:** in `backend/`, `uv run python -m evals.smoke.run --max-cost-usd 0.30`, whose decluttering check passes: a run over the seed opens a session on a target, and the session answers a turn ([architecture.md](architecture.md#smoke-checks)). A prompt that needs a change gets a commit of its own, and the smoke checks run again. Then this entry goes.
+- **Not covered:** the quality of the target and of the sessions. The brief's stopping rule over the seed's planted targets and traps ([product-direction.md](product-direction.md#stopping-rule)) has no check, and the decluttering checks that read it, with their answer key, are in git ([architecture.md](architecture.md#evals-in-git)). Neither does a start over a part of the catalog, or on one item, as the chat starts one: the smoke check starts over the whole seed, and the API tests check the named items.
 
 ### The prompts of Before you buy not checked against a real model
 
 - **Blocks:** nothing in the code. Before you buy is built ([ADR-0021](adr/0021-before-you-buy.md)), and its tests run scripted turns.
 - **Why it is open:** the recognition prompt of Before you buy, `build_before_you_buy_prompt()` in `backend/app/recognition/prompt.py`, the session rules in `backend/app/before_you_buy/prompt.py` and the assistant's offer of a session were written without a run against a real model, because the runs spend credits and are the author's. Nothing has measured whether the prompt leaves a shop's fittings out and reads the prices from the tags, whether the opening names only the alike items among the ten nearest, or whether the agent stops at a good reason.
-- **To resolve:** the author's runs. The recognition of Before you buy in the app on a few photos of products, on a shelf, on a screen and in a hand, some with a price tag; in `backend/`, `uv run python -m evals.assistant.run --max-cost-usd 0.10`, whose purchase case checks the offer; and a few sessions in the app on the seed catalog: a thing that duplicates an item, one that nothing is like, and one argued with a good reason. A prompt that needs a change gets a commit of its own, and the outcome goes into [architecture.md](architecture.md#before-you-buy). Then this entry goes.
+- **To resolve:** the author's runs. The recognition of Before you buy in the app on a few photos of products, on a shelf, on a screen and in a hand, some with a price tag; in `backend/`, `uv run python -m evals.smoke.run --max-cost-usd 0.30`, whose checks of the offer, the recognition and a session run each once; and a few sessions in the app on the seed catalog: a thing that duplicates an item, one that nothing is like, and one argued with a good reason. A prompt that needs a change gets a commit of its own, and the outcome goes into [architecture.md](architecture.md#before-you-buy). Then this entry goes.
 
 ## Design
 
@@ -231,8 +231,8 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### An LLM judge over the decluttering journey
 
-- **Why:** the decluttering tests run on scripted model turns, and the decluttering checks are judged by the author. Nothing measures the sessions' quality: whether the target and its replacements are plausible, whether a question changed the decision, whether a trap survived. The brief says that a review on a real collection decides whether the reduction decision is trustworthy, and the privacy gate governs it ([D3](#privacy-and-legal-terms-d3)).
-- **Where to start:** the assistant eval's shape, `backend/evals/assistant/`, over recorded sessions: cases with the seed's planted targets and traps, a judge model over the turns, and the same results folders. The real-collection review waits for D3.
+- **Why:** the decluttering tests run on scripted model turns, and the smoke checks see only that a session answers. Nothing measures the sessions' quality: whether the target and its replacements are plausible, whether a question changed the decision, whether a trap survived. The brief says that a review on a real collection decides whether the reduction decision is trustworthy, and the privacy gate governs it ([D3](#privacy-and-legal-terms-d3)).
+- **Where to start:** the shape of the assistant checks in git, `git show 09f6256:backend/evals/assistant/`, over recorded sessions: cases with the seed's planted targets and traps, a judge model over the turns, and the same results folders. The real-collection review waits for D3.
 
 ### What you let go this year
 
@@ -303,7 +303,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### The functions in the embedding template
 
 - **Why:** the item's embedding is made from its name, category, colors and notes, template version 3, and not from its functions, which have vectors of their own. In the template, the functions would give `search_catalog` and the duplicate check the capabilities too: "something to boil water" would find the kettle.
-- **Where to start:** version 4 of the template in `backend/app/search/template.py`, one line per function after the notes, the backfill over the catalog, and the search eval and the duplicate threshold run again ([architecture.md](architecture.md#item-embeddings)).
+- **Where to start:** version 4 of the template in `backend/app/search/template.py`, one line per function after the notes, the backfill over the catalog, and the duplicate threshold calibrated again ([its entry](#duplicate-threshold-not-calibrated-for-template-version-3), [architecture.md](architecture.md#item-embeddings)).
 
 ## Operations
 
@@ -345,7 +345,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
   - **O-8:**
     - on the author's machine: a Host check in the backend, `allowedHosts` of Vite limited to the local names, and `SIGNUP_PASSWORD` set
     - in the cloud: `Cache-Control: no-store` on the API's JSON, HSTS, and no `/docs`
-- **O-3** needs no code first: it needs the paid assistant checks, which hold the injection case, to run on every change of a prompt or a model.
+- **O-3** needs a paid check with an injection case on every change of a prompt or a model. The assistant checks held one, an item whose notes carry an instruction (`git show 09f6256:backend/evals/assistant/cases.json`); the smoke checks have none.
 
 ## Repository hygiene
 

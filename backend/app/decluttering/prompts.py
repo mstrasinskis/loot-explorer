@@ -1,7 +1,7 @@
 """The prompts of decluttering: the assessment's, with the schema of its answer, over the
 shortlist of items that other items could replace, and the session's, built around one target,
-whose tools app/decluttering/tools.py describes. A change to either is its own commit, and the
-decluttering checks in evals/decluttering/ are how it is judged."""
+whose tools app/decluttering/tools.py describes. A change to either is its own commit, with a
+run of the smoke checks in evals/smoke/."""
 
 import uuid
 from collections.abc import Mapping, Sequence

@@ -1,7 +1,7 @@
 """The agent of a decluttering session: LangChain's tool-calling agent on the chat model at
 the decluttering reasoning effort, with the session's write tools and the call limits, which
-answers with a structured turn. A turn runs on the catalog as the caller read it: the sessions
-read it from the database, and evals/decluttering/chat.py keeps the synthetic collection in memory."""
+answers with a structured turn. A turn runs on the catalog as the caller read it from the
+database."""
 
 import asyncio
 import json

@@ -10,7 +10,7 @@ ADR-0007 made `PGVectorStore` from `langchain-postgres` the vector store for the
 
 - `PGVectorStore` searches a table of its own shape, and fuses the vector search with a single full-text column. The items and their embeddings live in the catalog's tables, and the assistant's `list_catalog` tool filters on the items' columns.
 - Copying the items' columns into the embeddings table would mean writing that table on every save, even when the embedded text stays the same.
-- A `VectorStore` searches by a string or a vector, and a subclass must implement methods that nothing would call, such as `from_texts()`. The assistant's tools and the search eval call the catalog search, and none of them needs the `VectorStore` interface.
+- A `VectorStore` searches by a string or a vector, and a subclass must implement methods that nothing would call, such as `from_texts()`. The assistant's tools call the catalog search, and none of them needs the `VectorStore` interface.
 
 The embeddings also need a client. `langchain-openrouter` 0.2.9 has only a chat model. `OpenAIEmbeddings` from `langchain-openai` can call OpenRouter's embeddings endpoint, but it drops the usage and cost that OpenRouter reports, and the usage records need both. It would also add `langchain-openai` and the `openai` SDK.
 

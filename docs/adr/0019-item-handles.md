@@ -5,7 +5,7 @@
 ## Context
 
 - The assistant's tools return the items they found, and the reply cites the ones it names in `item_ids`, which the grounding check keeps only when a tool returned them in the request ([architecture.md](../architecture.md#grounding-check)). A decluttering session's turn names its candidates and their substitutes the same way, and its two write tools take the item to write to ([architecture.md](../architecture.md#session)). The models read and wrote the items' UUIDs.
-- A UUID is 36 characters with no redundancy, and a chat model copies it imperfectly. Both runs of the assistant checks of 2026-10-11 lost the planted item of the injection case to a miscopied UUID, one wrong digit in the first run and two in the second ([architecture.md](../architecture.md#assistant-checks)): the reply named the item, the check found no item with the ID and dropped the citation. A write tool refuses such an ID, and the session's check drops such a candidate. The long outputs are the exposed ones: a reply that cites five items copies 180 characters of IDs.
+- A UUID is 36 characters with no redundancy, and a chat model copies it imperfectly. Both runs of the assistant checks of 2026-10-11 lost the planted item of the injection case to a miscopied UUID, one wrong digit in the first run and two in the second (`git show 09f6256:backend/evals/assistant/results/`): the reply named the item, the check found no item with the ID and dropped the citation. A write tool refuses such an ID, and the session's check drops such a candidate. The long outputs are the exposed ones: a reply that cites five items copies 180 characters of IDs.
 - The alternatives:
   - **Numbers per request,** 1 to N in the order the tools returned the items: short, but an item's number changes between tools and turns, and a stale number names another item.
   - **Persistent numbers,** one per item in the account, in the order of creation: short and stable, but a miscopy of one digit names another item of the account, and nothing tells.
@@ -24,8 +24,7 @@
 ## Consequences
 
 - **Shorter outputs and fewer lost citations:** a handle is two to five characters for a catalog of thousands, against 36, and a model copies a short code more reliably than a UUID.
-- **A miscopy is caught, not misrouted:** one changed digit or one swap fails the letter, and the check drops the text. A miscopy that passes the letter, two digits changed at once, or a handle remembered from another turn, names another item of the account. The assistant's check keeps it only when a tool returned that item in the request, and the session's only when the catalog holds it. The assistant checks' judge counts a cited handle in the reply text as a leaked ID.
+- **A miscopy is caught, not misrouted:** one changed digit or one swap fails the letter, and the check drops the text. A miscopy that passes the letter, two digits changed at once, or a handle remembered from another turn, names another item of the account. The assistant's check keeps it only when a tool returned that item in the request, and the session's only when the catalog holds it.
 - **The numbers have gaps:** a deletion and a lost race leave one, and the counter never goes back, so a handle names one item for the account's life.
 - **A schema migration with a fill:** the existing rows get their numbers inside the migration, by creation time, because the column is required. The catalogs stay instead of being recreated.
-- **The seed's order is part of its contract:** the evals' handles come from the items' positions in `items.json`, as the seed command numbers them.
-- **The eval cases did not change:** they name items by seed ID, and the judge maps a case's item argument to its handle through the trace.
+- **The seed's order is part of its contract:** the handles by which the tests name the seed's items come from the items' positions in `items.json`, as the seed command numbers them.
