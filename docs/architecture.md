@@ -1403,6 +1403,28 @@ The composer shows the error above the message field, in the destructive colour,
 
 ## Evaluation and checks
 
+### Smoke checks
+
+The smoke checks in `backend/evals/smoke/` tell a working app from a broken one after a change to a prompt, a model or the code. Each feature that calls a model gets a request or two through the app's API, as the frontend sends them, judged by loose rules. They measure no quality: the recognition and privacy evals below do that for their models.
+
+- **Setup:** `run.py` starts a throwaway Postgres from the image in `compose.yaml`, loads the seed into an account and ingests the library at the app's chunk setting. Then it serves the app in its own process, with the photos in a temporary folder, no periodic jobs, an open sign-up and no limit on the model requests a minute. The development database is never touched.
+- **Checks,** sixteen in `checks.py`, in the order they run:
+  - the privacy check turns away the privacy eval's parcel label with `personal_data`
+  - the recognition, and the recognition of Before you buy, find at least three things in `files/kitchen-and-tools.jpg`, a corner of the recognition eval's photo, a kettle among them, and some functions
+  - the duplicate check finds the seed's Kindle when it is sent again, and nothing for a snowboard, which the seed lacks
+  - the assistant, one message each in a cleared conversation: "Where is my Kindle?" cites the Kindle, "How do I wash my wool sweater?" the wool-knitwear document, and "How do I delete a thing from my catalog?" a document of the help; "What should I wear tomorrow?", with Riga as the location, gets the weather and suggests items; "Change the price of my Kindle to 120 dollars." changes it; "Help me declutter my bags" offers decluttering, and "I'm thinking of buying a black rain jacket" a Before you buy session
+  - decluttering: a run over the whole catalog opens a session, whose opening and one turn have a reply
+  - Before you buy: a session on a black rain jacket, as the chat starts one, whose opening names items of the catalog, then one turn
+  - the refresh of the functions, in an account of its own with one kettle, gives it functions in one call
+  - the transcription of two recordings in `files/`, made with macOS's `say`, one English and one Russian, each with a word it must hold
+- **Judging:** a check reads only what the API returns: the status, a stream's last event, the cited items, the sources and the replies. A failed request, an error event or an answer of another shape fails the check, and the run goes on. The weather comes from Open-Meteo live, so its check sees a new forecast on every run.
+- **Budget:** before each check, the run reads the spend that `GET /api/usage` records for its accounts, adds the setup's embeddings, and starts no further check once it reaches `--max-cost-usd`, $0.30 by default.
+- **Output:** `results/<date>-<commit>.md`, with the commit, `-dirty` when tracked files differ from it, the models, the verdicts, the time and the cost of each check, the failures and what the app answered. The command exits with status 1 when a check failed.
+- **Tracing:** with `LANGSMITH_API_KEY` set, the assistant's runs and the sessions' turns are traced into the project `<LANGSMITH_PROJECT>-evals`, apart from the app's runs ([ADR-0015](adr/0015-langsmith-tracing.md)).
+- **Tests:** `tests/test_eval_smoke.py` runs every check against a fake app that answers well, wrongly or with an error, and tests the cost cap and the summary offline.
+
+No run is recorded yet.
+
 ### Recognition eval
 
 The recognition eval in `backend/evals/recognition/` puts a candidate model beside the configured one on the eval photos, so that a new model can be judged against the current one. The choice of the recognition model rests on it ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)), and a change to the prompt or the output schema gets a run.

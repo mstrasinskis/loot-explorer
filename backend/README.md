@@ -244,6 +244,20 @@ With `LANGSMITH_API_KEY` set, each run of the assistant goes to [LangSmith](http
 - The app reads only the three settings. Do not export LangSmith's own variables, such as `LANGSMITH_TRACING`, with which LangChain would trace every run on its own, through a client of its own.
 - The cloud traces nothing: `render.yaml` sets no LangSmith variable ([backlog.md](../docs/backlog.md#privacy-and-legal-terms-d3)).
 
+## Smoke checks
+
+The smoke checks ([architecture.md](../docs/architecture.md#smoke-checks)) send each feature that calls a model a request or two through the app's API, on the seed catalog, and judge the answers by loose rules: whether the app still works after a change to a prompt, a model or the code. They use the key in `.env` and spend credits, and the weather check calls Open-Meteo.
+
+```bash
+uv run python -m evals.smoke.run --max-cost-usd 0.30
+```
+
+- Like the tests, a run starts a throwaway Postgres from the image in `compose.yaml`, so it needs Docker, and never touches the development database. It loads the seed into an account, which embeds its items, ingests the library, and serves the app in its own process.
+- The sixteen checks are in `evals/smoke/checks.py`, with the photo and the recordings they send in `evals/smoke/files/`. The console shows each check's verdict, time and cost as it ends.
+- Before each check, the run reads the spend of its accounts from `GET /api/usage`, and starts no further check once the spend, the setup's embeddings included, reaches `--max-cost-usd`, $0.30 by default.
+- The summary goes to `evals/smoke/results/<date>-<commit>.md`, never over an earlier one: the verdicts, the failures and what the app answered. The command exits with status 1 when a check failed.
+- With `LANGSMITH_API_KEY` in `.env`, the assistant's runs and the sessions' turns are traced into the project `<LANGSMITH_PROJECT>-evals` ([Tracing](#tracing)).
+
 ## Recognition eval
 
 The recognition eval puts a candidate model beside the configured one, `RECOGNITION_MODEL`, on the two photos in `evals/recognition/images/`. It uses the key in `.env` and spends credits.
