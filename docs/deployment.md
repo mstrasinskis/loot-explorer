@@ -96,13 +96,14 @@ The Blueprint gives both services public URLs on `onrender.com`. Only a request 
    | `SUPABASE_URL` | `loot-explorer-api` | `https://<project ref>.supabase.co` |
    | `SUPABASE_SECRET_KEY` | `loot-explorer-api` | The secret key named `render` |
    | `CORS_ALLOWED_ORIGINS` | `loot-explorer-api` | The site's origin: `https://loot-explorer.onrender.com` |
+   | `MCP_ALLOWED_HOSTS` | `loot-explorer-api` | The backend's own host: `loot-explorer-api.onrender.com` |
    | `VITE_API_BASE_URL` | `loot-explorer` | The backend's URL: `https://loot-explorer-api.onrender.com` |
 
-   Each of the last two is the other service's URL, without a trailing slash. A Blueprint cannot pass one service's URL to another, so they are typed by hand. `VITE_API_BASE_URL` is bundled into the public site, which is fine for a URL and never for a secret.
+   `CORS_ALLOWED_ORIGINS` and `VITE_API_BASE_URL` are each the other service's URL, without a trailing slash, and `MCP_ALLOWED_HOSTS` the backend's own host, without a scheme. A Blueprint cannot pass one service's URL to another, nor a service its own, so they are typed by hand. `VITE_API_BASE_URL` is bundled into the public site, which is fine for a URL and never for a secret.
 3. **Apply.** Render creates both services and deploys them.
    - `loot-explorer-api` builds the image, runs the pre-deploy command, and starts. It takes traffic once `/api/health` answers. The first ingestion embeds the library for under $0.001.
    - `loot-explorer` runs `npm ci --include=dev && npm run build` in `frontend/` on Node 24, and publishes `frontend/dist`. Every path that is not a file serves `index.html`. Every response carries the headers of `render.yaml`, the Content Security Policy among them.
-4. **The URLs.** Each service's page shows its URL. If a name was taken, Render adds a suffix to it. Then correct the two values: `CORS_ALLOWED_ORIGINS` on `loot-explorer-api` and `VITE_API_BASE_URL` on `loot-explorer`, under each service's Environment. Deploy both again. The site must be rebuilt, because the URL is bundled into it.
+4. **The URLs.** Each service's page shows its URL. If a name was taken, Render adds a suffix to it. Then correct the three values: `CORS_ALLOWED_ORIGINS` and `MCP_ALLOWED_HOSTS` on `loot-explorer-api` and `VITE_API_BASE_URL` on `loot-explorer`, under each service's Environment. Deploy both again. The site must be rebuilt, because the URL is bundled into it.
    - The backend's URL is in `render.yaml` too, in the `connect-src` of the site's Content Security Policy. Correct it there as well, and push it to `main` before the site's new deploy: the push syncs the Blueprint, which gives the site the new header. The [policy check](#checks) shows whether it did. Until then, the browser blocks every request to the backend, the start screen says it can't reach the Minifull server, and the browser's console names `connect-src`.
 5. **A failed deploy.** The deploy's log says why. The previous version keeps running, and on the first deploy there is none. The likely causes:
    - `Embedding failed, so the ingestion stopped: OPENROUTER_API_KEY is not set.` The key is missing on `loot-explorer-api`.
@@ -151,24 +152,31 @@ After the first deploy, in this order. Together they spend about three cents of 
    ```
 
    While the Data API is off, the answer is `503` with `PGRST002`.
-4. **The site's policy.**
+4. **The MCP server.** Without a token, it answers `401`, which shows that the host is accepted; under another host it would answer `421`:
+
+   ```bash
+   curl -i -X POST https://loot-explorer-api.onrender.com/mcp
+   ```
+
+   With a catalog whose switch *Let AI assistants read this catalog over MCP* is on, the [backend README](../backend/README.md#mcp-server) sets Claude Code up on `https://loot-explorer-api.onrender.com/mcp`.
+5. **The site's policy.**
 
    ```bash
    curl -sI https://loot-explorer.onrender.com/ | grep -i content-security-policy
    ```
 
    It prints the policy of `render.yaml`, whose `connect-src` names the backend's URL.
-5. **The site.** Open `https://loot-explorer.onrender.com` and choose **Create a new catalog**. The start screen asks for the sign-up password: enter the one from the Environment of `loot-explorer-api`. The app shows the new token once. From here on, the browser's console shows no Content Security Policy violation. It does show one failed request, the `403` of the first try, which carried no password: that refusal is what makes the start screen ask for one.
-6. **A photo.** Press **+** and pick `backend/evals/recognition/images/demo-clothing-01.jpg` from the repository. The recognition takes about half a minute and costs about 2.6 cents. Save two items. In Supabase, under Storage, the bucket `loot` now holds one folder, named by the account's ID, with one object per saved item. Ask the assistant **"What is in my catalog?"** and open an item from its card: its photo comes from the bucket, through the backend. Then list the bucket with the publishable key of check 3, which must see nothing:
+6. **The site.** Open `https://loot-explorer.onrender.com` and choose **Create a new catalog**. The start screen asks for the sign-up password: enter the one from the Environment of `loot-explorer-api`. The app shows the new token once. From here on, the browser's console shows no Content Security Policy violation. It does show one failed request, the `403` of the first try, which carried no password: that refusal is what makes the start screen ask for one.
+7. **A photo.** Press **+** and pick `backend/evals/recognition/images/demo-clothing-01.jpg` from the repository. The recognition takes about half a minute and costs about 2.6 cents. Save two items. In Supabase, under Storage, the bucket `loot` now holds one folder, named by the account's ID, with one object per saved item. Ask the assistant **"What is in my catalog?"** and open an item from its card: its photo comes from the bucket, through the backend. Then list the bucket with the publishable key of check 3, which must see nothing:
 
    ```bash
    curl -sS -X POST 'https://<project ref>.supabase.co/storage/v1/object/list/loot' -H 'apikey: <publishable key>' -H 'Content-Type: application/json' -d '{"prefix":""}'
    ```
 
    It prints `[]`, although the bucket holds the photos.
-7. **The knowledge base.** Ask the assistant **"How do I wash my wool sweater?"** The answer has a **Source** line from the library, which shows that the ingestion ran.
-8. **Deletion.** In Settings, delete the catalog. The start screen comes back, and the folder is gone from the bucket.
-9. **The logs.** Open the Logs of `loot-explorer-api`. Each request has one JSON line, with no token, no account ID, no photo and no sign-up password ([backend README](../backend/README.md#logs)). Render's own health checks fill the log with `GET /api/health` lines, so search it: `invalid_signup_password` finds the refusals of steps 2 and 5, and `loot_` finds nothing.
+8. **The knowledge base.** Ask the assistant **"How do I wash my wool sweater?"** The answer has a **Source** line from the library, which shows that the ingestion ran.
+9. **Deletion.** In Settings, delete the catalog. The start screen comes back, and the folder is gone from the bucket.
+10. **The logs.** Open the Logs of `loot-explorer-api`. Each request has one JSON line, with no token, no account ID, no photo and no sign-up password ([backend README](../backend/README.md#logs)). Render's own health checks fill the log with `GET /api/health` lines, so search it: `invalid_signup_password` finds the refusals of steps 2 and 6, and `loot_` finds nothing.
 
 ## A seed catalog in the cloud
 
@@ -184,7 +192,7 @@ It creates an account, uploads the 8 seed photos to the bucket, embeds the items
 
 - **Deploys are manual,** because `autoDeployTrigger` is `off` for both services. After a push to `main`, choose **Manual Deploy**, then **Deploy latest commit**, in the page of each service that the push changed: `loot-explorer-api` for `backend/`, and `loot-explorer` for `frontend/`. When both changed, deploy `loot-explorer-api` first, because the new site may call what only the new backend has.
   - A push that changes `render.yaml` syncs the Blueprint, which can deploy the services whose settings changed, at that commit. So push such a change when `main` is ready to go live, and look at the services' Events before deploying them again.
-- **Settings:** each service's Environment holds its variables. A change needs a deploy, and a change to `VITE_API_BASE_URL` a rebuild of the site and the same origin in the policy's `connect-src` in `render.yaml`. The cloud sets no `LANGSMITH_*` variable, so it traces nothing ([ADR-0015](adr/0015-langsmith-tracing.md)).
+- **Settings:** each service's Environment holds its variables. A change needs a deploy, and a change to `VITE_API_BASE_URL` a rebuild of the site and the same origin in the policy's `connect-src` in `render.yaml`. The MCP server answers only the host in `MCP_ALLOWED_HOSTS`: a request to `/mcp` under another name gets `421`. The cloud sets no `LANGSMITH_*` variable, so it traces nothing ([ADR-0015](adr/0015-langsmith-tracing.md)).
 - **Logs:** each service's Logs. The backend's lines are the JSON lines that the [backend README](../backend/README.md#logs) describes, with the request ID of the `X-Request-ID` header.
 - **Memory:** in the local check, the container ran in about 115 MB at rest, before any model call. If the service's metrics near 512 MB, set `plan: 1c-2g` in `render.yaml` and push.
 - **Rotating a secret.** Deploy `loot-explorer-api` after each change.
@@ -192,7 +200,7 @@ It creates an account, uploads the 8 seed photos to the bucket, embeds the items
   - **Supabase secret key:** create a new secret key, set `SUPABASE_SECRET_KEY`, deploy, then delete the old key under Settings, API Keys.
   - **Database password:** reset it in Supabase's database settings, set `POSTGRES_PASSWORD`, and deploy. Until the deploy, new connections fail.
   - **Sign-up password:** set a new `SIGNUP_PASSWORD`, such as one from `openssl rand -base64 24`, and deploy. From then on, only the new one creates accounts. Every account made with the old one keeps working, because the password opens only sign-up.
-  - **An account token** cannot be rotated. The answer to a leaked token is to delete the catalog in Settings and start a new one ([ADR-0006](adr/0006-token-accounts.md)).
+  - **An account token** cannot be rotated. The answer to a leaked token is to delete the catalog in Settings and start a new one ([ADR-0006](adr/0006-token-accounts.md)). A token that an AI assistant held over MCP is shut out by unticking *Let AI assistants read this catalog over MCP* in Settings, with no new catalog ([ADR-0025](adr/0025-mcp-server.md)).
 - **The Free plan pauses a project** after a week without database activity. The health check never queries the database, so Render's checks do not keep the project awake. While it is paused, every request that needs the database fails, until the author restores the project in Supabase's dashboard. The Pro plan never pauses.
 - **The pooler bounds the connections** to about 15 on the smallest compute. The backend's pool opens at most 15, and a deploy's pre-deploy command a few more for a moment. A second backend instance would need a larger compute.
 

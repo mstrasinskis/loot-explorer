@@ -12,7 +12,7 @@ Minifull is a personal inventory. You photograph your belongings, the app recogn
 - **The assistant:** the chat answers where a thing is, what you own in a color or a category, what your catalog is worth, what you never use, how to care for something, what to wear for the weather, and how to use the app.
 - **Decluttering:** *Declutter* in the menu finds a thing that your other things could replace, talks it over with you, and usually ends in a trial of living without it.
 - **Before you buy:** *Before you buy* in the menu takes a photo of something you are thinking of buying, and talks the purchase over against what you already own.
-- **Settings:** your token, the notes about you, the statistics of the AI requests and the refresh of the functions.
+- **Settings:** your token, the switch that lets AI assistants read the catalog over MCP, the notes about you, the statistics of the AI requests and the refresh of the functions.
 
 ## What the assistant can and cannot do
 

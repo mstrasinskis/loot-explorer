@@ -157,6 +157,11 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
   - an item's age in what `search_catalog` and `list_catalog` return, now that the prompt holds the date of today when the app sends it, or a tool for one item's details. Their results already hold the price, the upkeep and the usage frequency.
 - **Where to start:** after Stage 5. A new tool's account comes from the request, and one that writes follows `update_item`: only an item that a tool returned in the request, only what the user asked for, and the old value in the answer.
 
+### A key of its own for the MCP server
+
+- **Why:** an AI assistant that reads the catalog over MCP holds the account's token in its settings, the one credential of the account, which cannot be rotated ([ADR-0025](adr/0025-mcp-server.md)). The switch in Settings shuts the assistants out, but until then a leaked settings file is the whole catalog, and the token opens the deletion too.
+- **Where to start:** a second credential per account, made and shown in Settings beside the switch and revoked there, which opens `/mcp` alone and never the API: a token of its own prefix, with its hash in a table of its own, which the check of `/mcp` looks up as the API looks the account's token up. OAuth stays out until a client needs it.
+
 ### A summary of a long conversation
 
 - **Why:** the server keeps the conversation's last ten exchanges, text only, and older ones drop out ([ADR-0024](adr/0024-assistant-conversation-on-the-server.md)). A summary of the older exchanges could stand before them instead, so that a long talk keeps its start.
