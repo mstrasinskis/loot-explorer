@@ -1,6 +1,10 @@
 import type { components } from './schema.gen';
 
 export type ErrorCode = components['schemas']['ErrorDetail']['code'];
+/** A kind of personal data that the privacy check of a photo finds. */
+export type PrivacyCategory = NonNullable<
+  components['schemas']['ErrorDetail']['categories']
+>[number];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 
 const SERVER_UNREACHABLE_MESSAGE =
@@ -19,6 +23,7 @@ const ERROR_CODES: Record<ErrorCode, true> = {
   unsupported_audio: true,
   audio_too_large: true,
   sensitive_content: true,
+  personal_data: true,
   low_confidence: true,
   unsupported_content: true,
   invalid_model_output: true,
@@ -44,6 +49,8 @@ export class ApiRequestError extends Error {
   readonly code: ErrorCode | null;
   /** The API's message, for developers. Never show it to the user. */
   readonly apiMessage: string | null;
+  /** What the privacy check found on a photo, with `personal_data`. Empty otherwise. */
+  readonly categories: PrivacyCategory[];
   readonly requestId: string | null;
 
   constructor(path: string, response: Response, body: unknown) {
@@ -53,6 +60,7 @@ export class ApiRequestError extends Error {
     this.status = response.status;
     this.code = error?.error.code ?? null;
     this.apiMessage = error?.error.message ?? null;
+    this.categories = error?.error.categories ?? [];
     this.requestId = response.headers.get('X-Request-ID');
   }
 }

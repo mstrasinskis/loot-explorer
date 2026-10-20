@@ -29,4 +29,10 @@ class DetectedItem(ApiModel):
 
 class RecognizeResponse(ApiModel):
     items: list[DetectedItem]
-    usage: Usage | None = Field(description="Null when the provider reported no usage")
+    usage: Usage | None = Field(
+        description="What the recognition billed. Null when the provider reported no usage"
+    )
+    privacy_usage: Usage | None = Field(
+        description="What the privacy check of the photo billed, which runs before the "
+        "recognition. Null when the provider reported no usage"
+    )

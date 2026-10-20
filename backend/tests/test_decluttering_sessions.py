@@ -616,6 +616,7 @@ async def test_a_chosen_item_that_is_not_the_account_s_fails_the_run(
                         "message": "2 of the items are not in the catalog",
                     }
                 ],
+                "categories": None,
             },
             "usage": None,
         },
@@ -710,7 +711,12 @@ async def test_a_failed_assessment_ends_the_start_with_its_code_and_records_the_
     assert events_of(response)[2:] == [
         {
             "type": "error",
-            "error": {"code": "invalid_model_output", "message": message, "details": None},
+            "error": {
+                "code": "invalid_model_output",
+                "message": message,
+                "details": None,
+                "categories": None,
+            },
             "usage": ASSESSMENT_BILLED,
         }
     ]

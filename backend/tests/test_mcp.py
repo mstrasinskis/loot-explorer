@@ -429,7 +429,7 @@ async def test_a_request_without_a_valid_token_gets_401(
     assert response.status_code == 401
     assert response.headers["WWW-Authenticate"] == "Bearer"
     assert response.json() == {
-        "error": {"code": "unauthorized", "message": message, "details": None},
+        "error": {"code": "unauthorized", "message": message, "details": None, "categories": None},
         "usage": None,
     }
 
@@ -446,6 +446,7 @@ async def test_the_account_switch_gates_the_server(
         "code": "forbidden",
         "message": "MCP access is off for this catalog. Turn it on in Settings.",
         "details": None,
+        "categories": None,
     }
     await assert_refused(app, token)
 
@@ -491,6 +492,7 @@ async def test_a_request_with_an_origin_header_is_refused_before_the_token_check
             "code": "forbidden",
             "message": "The MCP server answers no page: a request with an Origin header is refused.",
             "details": None,
+            "categories": None,
         }
 
 

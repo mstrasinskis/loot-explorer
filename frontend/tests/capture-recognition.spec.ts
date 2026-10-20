@@ -28,6 +28,13 @@ const USAGE = {
   totalTokens: 2270,
   costCents: 0.0321,
 };
+const PRIVACY_USAGE = {
+  model: 'typesafe/jev-router',
+  promptTokens: 1300,
+  completionTokens: 40,
+  totalTokens: 1340,
+  costCents: 0.009,
+};
 
 const detectedItem = (name: string, box: DetectedItem['box_2d']): DetectedItem => ({
   box_2d: box,
@@ -39,8 +46,12 @@ const detectedItem = (name: string, box: DetectedItem['box_2d']): DetectedItem =
   purchasePrice: 20,
 });
 
-const errorResponse = (code: ErrorCode, usage: ErrorResponse['usage'] = null): ErrorResponse => ({
-  error: { code, message: 'Developer text that the UI never shows.' },
+const errorResponse = (
+  code: ErrorCode,
+  usage: ErrorResponse['usage'] = null,
+  categories: ErrorResponse['error']['categories'] = null,
+): ErrorResponse => ({
+  error: { code, message: 'Developer text that the UI never shows.', categories },
   usage,
 });
 
@@ -88,6 +99,7 @@ test('shows the recognized items as rows', async ({ page }) => {
       detectedItem('Stapler', [550, 500, 900, 900]),
     ],
     usage: USAGE,
+    privacyUsage: PRIVACY_USAGE,
   };
   await page.route('**/api/recognize', (route) => route.fulfill({ json: response }));
   const sentRequest = page.waitForRequest('**/api/recognize');
@@ -96,7 +108,9 @@ test('shows the recognized items as rows', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: 'Desk lamp' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Stapler' })).toBeVisible();
-  await expect(page.getByTestId('capture-total-cost')).toContainText('0.0321');
+  await expect(page.getByTestId('capture-total-cost')).toHaveText(
+    'Privacy check 0.009 ¢ · Recognized for 0.0321 ¢',
+  );
 
   const request = await sentRequest;
   expect(request.method()).toBe('POST');
@@ -108,6 +122,16 @@ test('shows the recognized items as rows', async ({ page }) => {
 });
 
 const FAILURES: { title: string; response: Parameters<Route['fulfill']>[0]; message: string }[] = [
+  {
+    title: 'personal_data, which the privacy check found',
+    response: {
+      status: 422,
+      json: errorResponse('personal_data', PRIVACY_USAGE, ['document', 'vehicle_plate']),
+    },
+    message:
+      'This photo shows personal data: a document, card or screen and a vehicle plate. Retake ' +
+      'it with nothing personal in view, the background and reflections included.',
+  },
   {
     title: 'low_confidence',
     response: { status: 422, json: errorResponse('low_confidence') },
@@ -150,15 +174,18 @@ test('says when the server cannot be reached', async ({ page }) => {
   );
 });
 
-test('shows the usage that the server recorded, with the dictation apart', async ({ page }) => {
+test('shows the usage that the server recorded, with dictation and privacy checks apart', async ({
+  page,
+}) => {
   const account: AccountResponse = { createdAt: Date.now(), itemCount: 0, mcpEnabled: false };
   const usage: UsageResponse = {
-    requestCount: 2,
-    totalTokens: 4540,
-    totalCents: 0.0642,
+    requestCount: 4,
+    totalTokens: 9080,
+    totalCents: 0.1284,
     firstRequestAt: new Date(2026, 8, 1, 12).getTime(),
     lastRequestAt: new Date(2026, 8, 24, 12).getTime(),
     transcription: { requestCount: 1, totalTokens: 82, totalCents: 0.0148 },
+    privacy: { requestCount: 2, totalTokens: 2680, totalCents: 0.018 },
   };
   const profile: Profile = { notes: [] };
   await page.route('**/api/accounts/me', (route) => route.fulfill({ json: account }));
@@ -169,10 +196,10 @@ test('shows the usage that the server recorded, with the dictation apart', async
   await page.goto('/settings');
 
   await expect(page.getByTestId('settings-ai-date-range')).toHaveText(
-    'Sep 1 – 24, 2026 · 2 requests',
+    'Sep 1 – 24, 2026 · 4 requests',
   );
-  await expect(page.getByTestId('settings-ai-total-tokens')).toHaveText('4.54K');
-  await expect(page.getByTestId('settings-ai-total-cost')).toHaveText('0.0642 ¢');
+  await expect(page.getByTestId('settings-ai-total-tokens')).toHaveText('9.08K');
+  await expect(page.getByTestId('settings-ai-total-cost')).toHaveText('0.1284 ¢');
   await expect(page.getByTestId('settings-ai-average-tokens')).toHaveText('2.27K');
   await expect(page.getByTestId('settings-ai-average-cost')).toHaveText('0.0321 ¢');
   await expect(page.getByTestId('settings-ai-dictation-summary')).toHaveText(
@@ -180,6 +207,11 @@ test('shows the usage that the server recorded, with the dictation apart', async
   );
   await expect(page.getByTestId('settings-ai-dictation-tokens')).toHaveText('82');
   await expect(page.getByTestId('settings-ai-dictation-cost')).toHaveText('0.0148 ¢');
+  await expect(page.getByTestId('settings-ai-privacy-summary')).toHaveText(
+    'Privacy checks · 2 requests',
+  );
+  await expect(page.getByTestId('settings-ai-privacy-tokens')).toHaveText('2.68K');
+  await expect(page.getByTestId('settings-ai-privacy-cost')).toHaveText('0.018 ¢');
   expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${TOKEN}`);
 });
 
@@ -196,6 +228,7 @@ test('warns about items that the catalog may already hold', async ({ page }) => 
       detectedItem('Stapler', [550, 500, 900, 900]),
     ],
     usage: USAGE,
+    privacyUsage: PRIVACY_USAGE,
   };
   await page.route('**/api/recognize', (route) => route.fulfill({ json: response }));
 
@@ -235,6 +268,7 @@ test('offers a retry when the duplicate check fails, and still adds the items', 
   const response: RecognizeResponse = {
     items: [detectedItem('Desk lamp', [100, 100, 500, 400])],
     usage: USAGE,
+    privacyUsage: PRIVACY_USAGE,
   };
   await page.route('**/api/recognize', (route) => route.fulfill({ json: response }));
 
@@ -282,6 +316,7 @@ const reviewLampAndStapler = async (page: Page): Promise<void> => {
       detectedItem('Stapler', [550, 500, 900, 900]),
     ],
     usage: USAGE,
+    privacyUsage: PRIVACY_USAGE,
   };
   await page.route('**/api/recognize', (route) => route.fulfill({ json: response }));
   await analyzeDemoPhoto(page);

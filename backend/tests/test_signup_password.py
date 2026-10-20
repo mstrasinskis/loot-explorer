@@ -60,7 +60,12 @@ async def test_sign_up_without_the_password_is_refused(
 
     assert response.status_code == 403
     assert response.json() == {
-        "error": {"code": "invalid_signup_password", "message": message, "details": None},
+        "error": {
+            "code": "invalid_signup_password",
+            "message": message,
+            "details": None,
+            "categories": None,
+        },
         "usage": None,
     }
     assert await account_count(db_connection) == 0

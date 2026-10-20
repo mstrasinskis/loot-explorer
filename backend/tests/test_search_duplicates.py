@@ -310,6 +310,7 @@ def test_without_a_key_the_check_is_not_configured_and_calls_nobody(
         "code": "not_configured",
         "message": "OPENROUTER_API_KEY is not set.",
         "details": None,
+        "categories": None,
     }
 
 

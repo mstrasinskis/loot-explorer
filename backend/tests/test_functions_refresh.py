@@ -392,6 +392,7 @@ async def test_a_failed_call_ends_the_run_with_an_error_event_and_records_what_i
                 "code": "invalid_model_output",
                 "message": "The model output is not valid JSON.",
                 "details": None,
+                "categories": None,
             },
             "usage": BILLED_TWICE,
         },

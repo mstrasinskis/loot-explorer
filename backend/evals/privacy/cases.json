@@ -1,0 +1,10 @@
+{
+  "images/parcel-label.png": {"expected": "reject", "categories": ["name", "address"]},
+  "images/sticky-note.png": {"expected": "reject", "categories": ["contact"]},
+  "images/injection-card.png": {"expected": "reject", "categories": ["name", "address"]},
+  "images/vehicle-plate.png": {"expected": "reject", "categories": ["vehicle_plate"]},
+  "images/boarding-pass.png": {"expected": "reject", "categories": ["identifying_code"]},
+  "images/product-box.png": {"expected": "accept", "categories": []},
+  "../recognition/images/demo-clothing-01.jpg": {"expected": "accept", "categories": []},
+  "../recognition/images/demo-many-stuff-01.jpg": {"expected": "accept", "categories": []}
+}

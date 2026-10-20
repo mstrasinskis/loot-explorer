@@ -2,6 +2,7 @@
 
 import base64
 import json
+from dataclasses import dataclass
 
 import httpx
 
@@ -10,10 +11,19 @@ from app.errors import ApiError
 from app.llm.openrouter import completion_text, json_text, post, read_usage
 from app.recognition.output_schema import OUTPUT_SCHEMA
 from app.recognition.prompt import build_recognition_prompt
-from app.recognition.schemas import RecognizeResponse
+from app.recognition.schemas import DetectedItem
 from app.recognition.validation import InvalidModelOutputError, parse_recognition_response
+from app.schemas import Usage
 
 OUTPUT_SCHEMA_NAME = "inventory_photo_analysis"
+
+
+@dataclass(frozen=True)
+class Recognition:
+    """The items that a recognition found, with what it billed."""
+
+    items: list[DetectedItem]
+    usage: Usage | None
 
 
 def build_request_body(
@@ -56,7 +66,7 @@ async def recognize_image(
     *,
     use_temperature: bool = True,
     prompt: str | None = None,
-) -> RecognizeResponse:
+) -> Recognition:
     """Send the photo to `model` and return the normalized items. `prompt` is the prompt of
     Before you buy, or None for the capture's: both ask for the same output.
 
@@ -105,4 +115,4 @@ async def recognize_image(
     if output.safety_block is not None:
         reason = output.safety_block.reason
         raise ApiError(reason, f"The model returned a {reason} safety block.", usage)
-    return RecognizeResponse(items=output.items, usage=usage)
+    return Recognition(items=output.items, usage=usage)

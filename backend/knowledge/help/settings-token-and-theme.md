@@ -23,7 +23,7 @@ Under the token stand the day the catalog was created and how many things it hol
 
 ## AI use
 
-The statistics of every AI request of this catalog, the searches of the AI assistants over MCP among them: the days, the number of requests, what they cost in all, the tokens, and the averages per request. Under them, *Dictation* gives the part that the transcriptions of the microphone took, its requests, cost and tokens, or says *No dictation yet.* *Show what each AI request cost* shows or hides the cost under the chat's answers, the sessions' turns, the photo recognitions and the refresh of the functions. It is on by default, and it is a setting of this browser.
+The statistics of every AI request of this catalog, the searches of the AI assistants over MCP among them: the days, the number of requests, what they cost in all, the tokens, and the averages per request. Under them, *Dictation* gives the part that the transcriptions of the microphone took, its requests, cost and tokens, or says *No dictation yet.*, and *Privacy checks* the part that the checks of photos for personal data took, or says *No privacy checks of photos yet.* *Show what each AI request cost* shows or hides the cost under the chat's answers, the sessions' turns, the photo recognitions, the privacy checks of photos and the refresh of the functions. It is on by default, and it is a setting of this browser.
 
 ## Functions
 

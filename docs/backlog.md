@@ -17,7 +17,7 @@ Each entry says what it blocks. Going live on Render and Supabase, which Stage 7
   - what is stored, and for how long, the logs included. uvicorn's access log records client IPs next to the request paths, and from Stage 3a the paths hold item IDs. The assistant's conversation is stored too, the account's last ten exchanges with the names of the items the answers cite, until the person clears it or newer exchanges push them out ([ADR-0024](adr/0024-assistant-conversation-on-the-server.md)).
   - how deletion works in backups. Since Stage 3b, `DELETE /api/accounts/me` deletes an account with everything it owns, but a dump taken before still holds it ([architecture.md](architecture.md#accounts-and-backups)).
   - who operates the service, and where the data and its backups live. From Stage 7, Render runs the app and Supabase holds the database and the photos, both in Frankfurt ([ADR-0013](adr/0013-render-and-supabase.md)).
-  - which third parties receive data: OpenRouter and the model providers behind it, from Stage 7 Render and Supabase, and from What to wear Open-Meteo, which gets the person's rounded location or a place name with the server's IP address ([ADR-0018](adr/0018-open-meteo-weather.md)). LangSmith joins them only if the cloud ever sets `LANGSMITH_API_KEY`: a trace holds the conversation and the catalog's names, so the cloud traces nothing until this entry names it ([ADR-0015](adr/0015-langsmith-tracing.md)). The dictation sends recordings of the person's voice to OpenRouter and the provider behind its model, and the server keeps none.
+  - which third parties receive data: OpenRouter and the model providers behind it, from Stage 7 Render and Supabase, and from What to wear Open-Meteo, which gets the person's rounded location or a place name with the server's IP address ([ADR-0018](adr/0018-open-meteo-weather.md)). LangSmith joins them only if the cloud ever sets `LANGSMITH_API_KEY`: a trace holds the conversation and the catalog's names, so the cloud traces nothing until this entry names it ([ADR-0015](adr/0015-langsmith-tracing.md)). The dictation sends recordings of the person's voice to OpenRouter and the provider behind its model, and the server keeps none. The privacy check sends every photo, one with personal data included, to OpenRouter and to the provider that `typesafe/jev-router` picks for the request ([ADR-0026](adr/0026-photo-privacy-check.md)).
 - **Until then:** demos use synthetic data only.
 
 ### Abuse and spending limits
@@ -85,6 +85,17 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
   - The eval has only two synthetic photos, so its outcome may not hold for other photos.
   - The top two models were close: a box score of 0.953 for the baseline against 0.944 for `google/gemini-3.8-flash`, by the golden boxes of the time. Both models have changed since.
 - **To resolve:** when a model looks promising, run `evals.recognition.run` with it against the configured model and decide on its report ([architecture.md](architecture.md#recognition-eval)). A switch gets a new ADR, and the new default its own commit.
+
+### Provisional privacy model
+
+- **Blocks:** nothing. Every photo is checked, and a check that fails stores nothing.
+- **Decision for now:** `typesafe/jev-router`, chosen by the author on 2026-10-20 to measure what a privacy check costs, without an evaluation ([ADR-0026](adr/0026-photo-privacy-check.md)).
+- **Why it is debt:**
+  - It is a router: OpenRouter picks the model behind each request, with a variable price, so neither the cost of a check nor the quality of its decisions is known before a run, and both can change from one request to the next.
+  - Which provider sees the photo, and how long it keeps it, the app does not know.
+  - The eval's photos are drawings with made-up data. No run has seen a real face, a reflection, a screen, handwriting or a script other than Latin.
+- **To resolve:** the author runs, in `backend/`, `uv run python -m evals.privacy.run --max-cost-usd 0.25`, then with `--model` on one or two models with a fixed price and image input, and keeps the model whose run has no missed rejection, the fewest false rejections and a known cost per check. The outcome goes into ADR-0026 and [architecture.md](architecture.md#privacy-eval), a switch of the model into a commit of its own, and this entry goes.
+- **Not covered:** `PUT /api/items/{id}/photo` and the API used without the app store what they are sent, and the server strips no EXIF, by the author's decision ([architecture.md](architecture.md#photo-privacy-check-2)).
 
 ### The function-match threshold not calibrated
 

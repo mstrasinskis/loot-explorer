@@ -11,19 +11,22 @@ type CapturePhotoOverlayProps = {
   similarItemIds: ReadonlySet<string>;
   /** The recognition's price, or none while it runs, after it failed, or with the costs hidden. */
   totalCostCents: number | null;
+  /** The privacy check's price, shown before the recognition's. */
+  privacyCostCents: number | null;
   onScrollToItem: (id: string) => void;
 };
 
 /**
  * The photo with a marker on each recognized item, which scrolls to its row: a dot on a kept item,
- * a ring on a skipped one, and a larger dot on one that may be stored already. The recognition's
- * price is under it.
+ * a ring on a skipped one, and a larger dot on one that may be stored already. The price of the
+ * privacy check and of the recognition are under it, each its own figure.
  */
 const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
   photoPreview,
   pendingItems,
   similarItemIds,
   totalCostCents,
+  privacyCostCents,
   onScrollToItem,
 }) => (
   <div className="flex w-fit max-w-full flex-col gap-2">
@@ -61,6 +64,7 @@ const CapturePhotoOverlay: React.FC<CapturePhotoOverlayProps> = ({
     </div>
     {totalCostCents !== null && (
       <p data-test-id="capture-total-cost" className="text-right text-sm text-muted-foreground">
+        {privacyCostCents !== null && `Privacy check ${formatAiCost(privacyCostCents)} · `}
         Recognized for {formatAiCost(totalCostCents)}
       </p>
     )}

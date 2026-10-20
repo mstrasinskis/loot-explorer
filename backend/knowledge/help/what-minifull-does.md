@@ -7,7 +7,7 @@ Minifull is a personal inventory. You photograph your belongings, the app recogn
 
 ## The app at a glance
 
-- **Adding things:** the camera button at the left of the chat's message field, *Add from a photo* on a wide screen, takes a photo. The app recognizes the things on it, and you review and keep them.
+- **Adding things:** the camera button at the left of the chat's message field, *Add from a photo* on a wide screen, takes a photo. The app checks it for personal data, recognizes the things on it, and you review and keep them.
 - **Your things:** each thing has a card with its photo, its fields, its notes and its functions, with *Edit* and a bin to delete it. Ask the chat to find, list or open a thing: there is no page that lists the whole catalog.
 - **The assistant:** the chat answers where a thing is, what you own in a color or a category, what your catalog is worth, what you never use, how to care for something, what to wear for the weather, and how to use the app.
 - **Decluttering:** *Declutter* in the menu finds a thing that your other things could replace, talks it over with you, and usually ends in a trial of living without it.
