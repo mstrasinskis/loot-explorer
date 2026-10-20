@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type Request, type Route, test } from '@playwright/test';
 import type { components } from '../src/api/schema.gen';
 import { mockEmptyConversation } from './utils/assistant-utils';
 import { makeToken, storeAccountToken } from './utils/account-utils';
@@ -11,14 +11,46 @@ type ApiItem = components['schemas']['Item'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 type ItemInput = components['schemas']['ItemInput'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
+type PhotoCheckResponse = components['schemas']['PhotoCheckResponse'];
 
 const DEMO_PHOTO = path.join(import.meta.dirname, 'assets', 'demo-small-stuff-01.jpg');
 const TOKEN = makeToken();
+
+const PHOTO_ACCEPTED: PhotoCheckResponse = {
+  usage: {
+    model: 'typesafe/jev-router',
+    promptTokens: 1300,
+    completionTokens: 40,
+    totalTokens: 1340,
+    costCents: 0.009,
+  },
+};
 
 const errorResponse = (code: 'not_found' | 'provider_error'): ErrorResponse => ({
   error: { code, message: 'Developer text that the UI never shows.' },
   usage: null,
 });
+
+/** The bytes of the photo in a check's multipart body, whose boundary differs per request. */
+const sentPhoto = (request: Request | undefined): string => {
+  const body = request?.postDataBuffer()?.toString('latin1') ?? '';
+  return body.slice(body.indexOf('\r\n\r\n') + 4, body.lastIndexOf('\r\n--'));
+};
+
+/** Answer the privacy checks of the photos in turn with `answers`, and keep their requests. */
+const mockPhotoCheck = async (
+  page: Page,
+  answers: Parameters<Route['fulfill']>[0][],
+): Promise<Request[]> => {
+  const requests: Request[] = [];
+  await page.route('**/api/photos/check', (route) => {
+    const answer = answers[requests.length];
+    requests.push(route.request());
+    if (answer === undefined) throw new Error('The test mocked fewer checks than the app sent');
+    return route.fulfill(answer);
+  });
+  return requests;
+};
 
 type ItemRequest = { method: string; path: string; json: unknown };
 
@@ -207,6 +239,7 @@ test('deletes the item only after the confirmation, and closes the dialog', asyn
 test('adds a rotated photo to an item that has none', async ({ page }) => {
   const lamp = makeApiItem('Desk lamp');
   const writes = await mockStoredItem(page, lamp);
+  const checks = await mockPhotoCheck(page, [{ json: PHOTO_ACCEPTED }]);
   await page.goto(`/item/${lamp.id}`);
   await expect(page.getByTestId('item-detail-name')).toHaveText('Desk lamp');
 
@@ -218,6 +251,7 @@ test('adds a rotated photo to an item that has none', async ({ page }) => {
     draft.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight]);
   // The demo photo is wider than it is high.
   await expect.poll(draftSize).toEqual([310, 297]);
+  await expect(page.getByTestId('photo-modal-check-cost')).toHaveText('Privacy check 0.009 ¢');
   await page.getByTestId('photo-modal-rotate-right-button').click();
   await expect.poll(draftSize).toEqual([297, 310]);
   await page.getByTestId('photo-modal-save-button').click();
@@ -229,4 +263,74 @@ test('adds a rotated photo to an item that has none', async ({ page }) => {
     `PUT /api/items/${lamp.id}/photo`,
     `PUT /api/items/${lamp.id}`,
   ]);
+  // The new photo was checked once, before the rotation, which adds nothing to it.
+  expect(checks).toHaveLength(1);
+  const multipart = checks[0]?.postDataBuffer()?.toString('latin1') ?? '';
+  expect(multipart).toContain('name="image"');
+  expect(multipart).toContain('Content-Type: image/jpeg');
+});
+
+test('keeps no photo that the privacy check turns away', async ({ page }) => {
+  const lamp = makeApiItem('Desk lamp');
+  const writes = await mockStoredItem(page, lamp);
+  const rejection: ErrorResponse = {
+    error: {
+      code: 'personal_data',
+      message: 'Developer text that the UI never shows.',
+      categories: ['face', 'address'],
+    },
+    usage: PHOTO_ACCEPTED.usage,
+  };
+  await mockPhotoCheck(page, [{ status: 422, json: rejection }]);
+  await page.goto(`/item/${lamp.id}`);
+  await expect(page.getByTestId('item-detail-name')).toHaveText('Desk lamp');
+
+  await page.getByTestId('item-detail-photo-button').click();
+  await uploadPhoto(page, page.getByTestId('photo-modal-capture-button'), DEMO_PHOTO);
+
+  await expect(page.getByTestId('app-dialog-title')).toHaveText('Photo not accepted');
+  await expect(page.getByTestId('app-dialog-message')).toHaveText(
+    'This photo shows personal data: a face and an address. Retake it with nothing personal in ' +
+      'view, the background and reflections included.',
+  );
+  await page.getByTestId('app-dialog-confirm-button').click();
+  const editor = page.getByRole('dialog', { name: 'Desk lamp photo' });
+  await expect(editor.getByText('No photo yet')).toBeVisible();
+  await expect(page.getByTestId('photo-modal-save-button')).toBeDisabled();
+  expect(writes).toEqual([]);
+});
+
+test('checks the same photo again after a failed check', async ({ page }) => {
+  const lamp = makeApiItem('Desk lamp');
+  await mockStoredItem(page, lamp);
+  const timeout: ErrorResponse = {
+    error: { code: 'provider_timeout', message: 'Developer text that the UI never shows.' },
+    usage: null,
+  };
+  const checks = await mockPhotoCheck(page, [
+    { status: 504, json: timeout },
+    { json: PHOTO_ACCEPTED },
+  ]);
+  await page.goto(`/item/${lamp.id}`);
+  await expect(page.getByTestId('item-detail-name')).toHaveText('Desk lamp');
+
+  await page.getByTestId('item-detail-photo-button').click();
+  await uploadPhoto(page, page.getByTestId('photo-modal-capture-button'), DEMO_PHOTO);
+
+  await expect(page.getByTestId('app-dialog-title')).toHaveText('Photo not checked');
+  await expect(page.getByTestId('app-dialog-message')).toHaveText(
+    "The photo couldn't be checked for personal data. Try again.",
+  );
+  // Until the check passes, the editor keeps the photo it had. The alert hides the editor from
+  // the accessibility tree, so the text is found on the page.
+  await expect(page.getByText('No photo yet')).toBeVisible();
+  await page.getByTestId('app-dialog-confirm-button').click();
+
+  await expect(page.getByTestId('photo-modal-save-button')).toBeEnabled();
+  await expect(
+    page.getByRole('dialog', { name: 'Desk lamp photo' }).getByRole('img'),
+  ).toBeVisible();
+  expect(checks).toHaveLength(2);
+  expect(sentPhoto(checks[1])).toBe(sentPhoto(checks[0]));
+  expect(sentPhoto(checks[0]).length).toBeGreaterThan(1000);
 });
