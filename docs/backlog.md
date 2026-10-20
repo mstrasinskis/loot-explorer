@@ -89,12 +89,13 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 ### Provisional privacy model
 
 - **Blocks:** nothing. Every photo is checked, and a check that fails stores nothing.
-- **Decision for now:** `typesafe/jev-router`, chosen by the author on 2026-10-20 to measure what a privacy check costs, without an evaluation ([ADR-0026](adr/0026-photo-privacy-check.md)).
+- **Decision for now:** `typesafe/jev-router`, chosen by the author on 2026-10-20 to measure what a privacy check costs, and compared with no other model ([ADR-0026](adr/0026-photo-privacy-check.md)).
 - **Why it is debt:**
-  - It is a router: OpenRouter picks the model behind each request, with a variable price, so neither the cost of a check nor the quality of its decisions is known before a run, and both can change from one request to the next.
+  - It is a router: OpenRouter picks the model behind each request, with a variable price, so the cost of a check and the quality of its decisions can change from one request to the next. The eval's one round of 2026-10-20 went to at least two models, by their token counts, at $0.00008 to $0.00025 a check.
+  - In that round it matched 7 of 8 checks: it turned away the five photos with personal data, each for the expected categories, and passed the two recognition photos, but its answer on the kettle's box did not fit the schema, so the app would have said that the photo was not checked. One round cannot say how often that happens.
   - Which provider sees the photo, and how long it keeps it, the app does not know.
   - The eval's photos are drawings with made-up data. No run has seen a real face, a reflection, a screen, handwriting or a script other than Latin.
-- **To resolve:** the author runs, in `backend/`, `uv run python -m evals.privacy.run --max-cost-usd 0.25`, then with `--model` on one or two models with a fixed price and image input, and keeps the model whose run has no missed rejection, the fewest false rejections and a known cost per check. The outcome goes into ADR-0026 and [architecture.md](architecture.md#privacy-eval), a switch of the model into a commit of its own, and this entry goes.
+- **To resolve:** the author runs, in `backend/`, `uv run python -m evals.privacy.run --runs 3 --max-cost-usd 0.25`, to see how often an answer fails, then with `--model` on one or two models with a fixed price and image input, and keeps the model whose run has no missed rejection, the fewest false rejections and a known cost per check. The outcome goes into ADR-0026 and [architecture.md](architecture.md#privacy-eval), a switch of the model into a commit of its own, and this entry goes.
 - **Not covered:** `PUT /api/items/{id}/photo` and the API used without the app store what they are sent, and the server strips no EXIF, by the author's decision ([architecture.md](architecture.md#photo-privacy-check-2)).
 
 ### The function-match threshold not calibrated

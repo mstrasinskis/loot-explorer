@@ -39,7 +39,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `CHAT_MODEL` | `openai/gpt-5.6-luna` | OpenRouter model ID of the chat model, which the assistant runs on at the reasoning effort `none` of `app/llm/chat.py`. |
 | `EMBEDDING_MODEL` | `voyageai/voyage-4-lite` | OpenRouter model ID for the embeddings of search. Its vectors must have the 1,024 dimensions of the `vector` columns. |
 | `TRANSCRIPTION_MODEL` | `openai/gpt-4o-mini-transcribe` | OpenRouter model ID for the transcription of the chats' dictation, which OpenRouter's `audio/transcriptions` serves. It must read WebM, Ogg and MP4 audio, the formats that browsers record. |
-| `PRIVACY_MODEL` | `typesafe/jev-router` | OpenRouter model ID for the privacy check of photos, provisional until the privacy eval runs. It must take an image and a strict JSON schema. |
+| `PRIVACY_MODEL` | `typesafe/jev-router` | OpenRouter model ID for the privacy check of photos, provisional until the privacy eval compares it with another model. It must take an image and a strict JSON schema. |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | |
 | `OPENROUTER_TIMEOUT_SECONDS` | `60` | |
 | `FUNCTION_MATCH_THRESHOLD` | `0.8` | The cosine similarity from which a function of another item counts as a match of one of an item's, in the replacements that decluttering proposes. Provisional until a run over the seed calibrates it. |
@@ -279,8 +279,9 @@ uv run python -m evals.privacy.run --max-cost-usd 0.25
 - Each photo is resized as the browser resizes it, to 1,024 pixels as a JPEG at 80, and sent through the app's own check to `PRIVACY_MODEL`, or `--model`. `--runs` sets the rounds, 1 by default.
 - The calls run one at a time, and no further call starts once the spend reaches `--max-cost-usd`.
 - The console shows each check's decision, the categories found, the latency and the cost, never the model's answer. The results go to `evals/privacy/results/<date>-<model>.json`, with every call and the totals: the checks that matched, the false and missed rejections, the errors, the spend, the mean cost and prompt tokens per check, and the latencies. A rejection matches only when it names the expected categories. The eval never overwrites a results file.
+- The first run, of 2026-10-20 on `typesafe/jev-router`, is committed in `evals/privacy/results/`: 7 of 8 checks matched, for $0.0014 in all.
 
-[architecture.md](../docs/architecture.md#privacy-eval) describes it.
+[architecture.md](../docs/architecture.md#privacy-eval) describes it and reads the run.
 
 ## Search eval
 
