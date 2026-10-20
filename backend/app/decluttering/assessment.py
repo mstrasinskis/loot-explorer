@@ -42,6 +42,8 @@ OUTPUT_SCHEMA_NAME = "replacement_assessment"
 # The whole call. The input is a few items with their replacements, and the model answers with
 # reasoning.
 ASSESSMENT_TIMEOUT_SECONDS = 120
+# Up to five assessments, each with its why, its functions and its doubt, and the reasoning
+ASSESSMENT_MAX_TOKENS = 16384
 
 _WHITESPACE = re.compile(r"\s+")
 
@@ -162,6 +164,7 @@ def build_request_body(model: str, reasoning_effort: str, content: str) -> dict[
             {"role": "user", "content": content},
         ],
         "reasoning": {"effort": reasoning_effort},
+        "max_tokens": ASSESSMENT_MAX_TOKENS,
         # OpenRouter then skips any provider that would ignore the structured output.
         "provider": {"require_parameters": True},
         "response_format": {

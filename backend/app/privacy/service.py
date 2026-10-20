@@ -23,6 +23,8 @@ from app.schemas import Usage
 
 # The answer is two fields, so a little reasoning is enough, and it keeps the check cheap.
 PRIVACY_REASONING_EFFORT = "low"
+# The privacy eval's answers took 30 to 700 tokens, the reasoning included.
+PRIVACY_MAX_TOKENS = 4096
 
 
 class _Answer(BaseModel):
@@ -64,6 +66,7 @@ def build_request_body(model: str, data_url: str) -> dict[str, object]:
         ],
         "temperature": 0,
         "reasoning": {"effort": PRIVACY_REASONING_EFFORT},
+        "max_tokens": PRIVACY_MAX_TOKENS,
         # OpenRouter then skips any provider that would ignore the structured output.
         "provider": {"require_parameters": True},
         "response_format": {

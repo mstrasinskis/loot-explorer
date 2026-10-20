@@ -46,6 +46,7 @@ flowchart LR
 
 - Each purpose has one model, set in the backend's settings. No request and no screen chooses one ([ADR-0003](adr/0003-single-recognition-model.md)), and nothing lists the models the app accepts: a switch is a new ID in the settings, with an ADR.
 - The clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for the privacy check of a photo, for recognition and for a transcription by default, 15 for an embedding request, 30 for a model call of the assistant, whose whole run has 90, 60 for a model call of a decluttering or Before you buy session, whose whole turn has 120, and 120 for the decluttering assessment, one call over the shortlist of a start, and the recognition's 60 for each call of the functions refresh, whose run has no deadline of its own. The Open-Meteo client of What to wear shares the HTTP client, without the key, with 10 seconds per call and no retry either. Every billed call, failed ones included, writes a usage record that Settings sums up.
+- Each chat completion caps the tokens that its answer may write, its reasoning included, with `max_tokens`, so that the output of one call has a price ceiling: 32,768 for a recognition, room for some 160 items at about 200 tokens each, 4,096 for the privacy check and for the functions of an item, 16,384 for the decluttering assessment, and 8,192 for each model call of the three agents. The provider cuts an answer off at its cap. A direct call then fails with 502 `invalid_model_output`, with what it billed, and an agent's cut-off turn is no tool call, so its run ends as one without a reply. The cap bounds no input: the catalog in a session's prompt grows with the catalog. A transcription's text is bounded by its minute of audio, and an embedding writes no text.
 
 ```mermaid
 flowchart LR
@@ -836,6 +837,7 @@ The assistant is a LangChain tool-calling agent, `create_agent()`, built for eac
   | Model calls per request | 6 | `ModelCallLimitMiddleware` ends the run, and the stream ends with the error `call_limit_exceeded` |
   | Tool calls per request | 10 | `ToolCallLimitMiddleware` ends the run, and the stream ends the same way |
   | One model call | 30 seconds | the error `provider_timeout` |
+  | One model call's answer | 8,192 tokens, its reasoning included | the provider cuts it off, a cut-off reply is no tool call, and the stream ends with the error `invalid_model_output` |
   | The whole run | 90 seconds | the error `provider_timeout`, from one deadline that `asyncio.timeout_at()` applies to each wait for the run's next update |
   | The message | at most 4,000 characters, not blank, under a UUID | 400 `invalid_request`, before the stream starts |
   | The history | the last ten exchanges, 20 messages, text only | the older exchanges are deleted as new ones are stored |
@@ -957,6 +959,7 @@ A session is a chat with a second LangChain agent, `create_agent()` in `app/decl
   | Model calls per turn | 4 | the run ends, and the request fails with 502 `call_limit_exceeded` |
   | Tool calls per turn | 6 | the same |
   | One model call | 60 seconds | 504 `provider_timeout` |
+  | One model call's answer | 8,192 tokens, its reasoning included | a cut-off turn is no tool call, and the request fails with 502 `invalid_model_output` |
   | The whole turn | 120 seconds | 504 `provider_timeout` |
   | A message | 4,000 characters, not blank | 400 `invalid_request` |
   | Exchanges replayed | the last 10 | the older ones are left out |
@@ -1008,6 +1011,7 @@ A session is a chat with a third LangChain agent, `create_agent()` in `app/befor
   | Model calls per turn | 5 | the run ends, and the request fails with 502 `call_limit_exceeded` |
   | Tool calls per turn | 8 | the same |
   | One model call | 60 seconds | 504 `provider_timeout` |
+  | One model call's answer | 8,192 tokens, its reasoning included | a cut-off turn is no tool call, and the request fails with 502 `invalid_model_output` |
   | The whole turn | 120 seconds | 504 `provider_timeout` |
   | A message | 4,000 characters, not blank | 400 `invalid_request` |
   | Exchanges replayed | the last 10 | the older ones are left out |
@@ -1236,7 +1240,7 @@ flowchart TB
 | The photo is too large, or not a JPEG, PNG, WebP or GIF | 413 `image_too_large`, 415 `unsupported_image` | "This photo is too large to analyze safely…" or "Use a JPEG, PNG, WebP, or GIF photo…" |
 | The model refuses, the provider filters the output, or the model reports sensitive content | 422 `sensitive_content` | "This photo includes sensitive content or personal information…" |
 | The model reports that the photo is too unclear | 422 `low_confidence` | "This photo is too unclear to analyze safely…" |
-| The output is not valid JSON or breaks the schema, or the model reports content that the app does not support | 502 `invalid_model_output`, 422 `unsupported_content` | "Photo analysis returned an invalid result. Try again with a clearer photo." |
+| The output is not valid JSON, breaks the schema or is cut off at 32,768 tokens, or the model reports content that the app does not support | 502 `invalid_model_output`, 422 `unsupported_content` | "Photo analysis returned an invalid result. Try again with a clearer photo." |
 | Some of the items in the output are invalid | They are dropped, and the log line counts them | The other items |
 | OpenRouter fails or does not answer in time, or no key is configured | 502 `provider_error`, 504 `provider_timeout`, 503 `not_configured` | "Photo analysis is unavailable right now. Try again later." |
 
@@ -1248,7 +1252,7 @@ The capture review shows these messages in place of its summary, in the destruct
 |----------|---------|---------------|
 | The photo shows personal data | 422 `personal_data` with the categories, nothing stored, no recognition | "This photo shows personal data: a face and an address. Retake it with nothing personal in view, the background and reflections included.", with the categories found, and *Use another photo* but no *Try again*, so that the same photo is not sent until a check lets it through; in the photo editor, as the alert *Photo not accepted*, with the editor's photo as it was |
 | The model refuses, or the provider filters its answer | 422 `sensitive_content` | The recognition's text for it, or in the photo editor "This photo includes sensitive content or personal information…" |
-| The answer breaks the schema, rejects without a category, accepts with one or gives a field twice | 502 `invalid_model_output` | In the capture and Before you buy, the recognition's text for an invalid result; in the photo editor, "The photo couldn't be checked for personal data. Try again." with *Try again* |
+| The answer breaks the schema, is cut off at 4,096 tokens, rejects without a category, accepts with one or gives a field twice | 502 `invalid_model_output` | In the capture and Before you buy, the recognition's text for an invalid result; in the photo editor, "The photo couldn't be checked for personal data. Try again." with *Try again* |
 | OpenRouter fails or does not answer in time, or no key is configured | 502 `provider_error`, 504 `provider_timeout`, 503 `not_configured` | The recognition's text, or in the photo editor the same confirmation with *Try again*, which sends the same photo again |
 
 Each of these stores nothing, and a failed replacement leaves the item's photo as it was. The photo editor's deadline is 75 seconds, longer than the check's 60.
@@ -1285,7 +1289,7 @@ Each error appears in the chat, with a retry button, in place of the steps that 
 | No item has a replacement: no functions with a vector, every item in a trial or settled, or no function near another item's | a `nothing` event, `no_replacements`, with no model call | "Nothing stands out: among the things not kept, skipped or in a trial, none has another that could replace it." |
 | The assessment is confident or tentative about no item of the shortlist, or names none of them | a `nothing` event, `no_recommendation`, with the call's usage | "Nothing stands out: each thing that has a replacement still does something for you that the replacement does not.", with the cost |
 | The chat's start names an item that is not the account's, or an item twice | an `error` event, `invalid_request` with `unknown_item`, with no model call; 400 before the stream for the repeated item | "Some of these things are no longer in the catalog." under the chat's button. The app never names an item twice: the offer's items are the answer's. |
-| The assessment's answer is empty, not valid JSON, or breaks the schema | an `error` event, `invalid_model_output` | "The session could not be worked out. Try again." |
+| The assessment's answer is empty, not valid JSON, breaks the schema or is cut off at 16,384 tokens | an `error` event, `invalid_model_output` | "The session could not be worked out. Try again." |
 | The model refuses, or the provider filters the output | an `error` event, `sensitive_content` | The same |
 | The opening turn reaches its limits, 4 model calls or 6 tool calls, or gives no turn | an `error` event, `call_limit_exceeded` or `invalid_model_output`, and the session's row is deleted | The same |
 | The assessment or the opening turn takes more than 120 seconds | an `error` event, `provider_timeout` | "The start took too long. Try again." |
@@ -1326,7 +1330,7 @@ The Before you buy page shows a recognition's error in place of its heading, wit
 | The catalog is empty | 200, the `done` event at once, with no call | "Nothing to refresh: the catalog is empty." |
 | An item's text has not changed since the model read it | 200, the item's event with `current` and no call; its functions without a vector are embedded | The item in the progress, and in the result line among the current ones |
 | An item is edited during its call | 200, the item's event with `changed`; the item keeps its functions, and the call's usage is recorded | The item in the result line among the ones edited meanwhile, which the next run reads |
-| The answer is not valid JSON or breaks the schema, or the model refuses | The `error` event with `invalid_model_output` or `sensitive_content`, which ends the run; the items before it keep their new functions | "The refresh stopped at a thing the model could not read. Run it again to go on from there." |
+| The answer is not valid JSON, breaks the schema or is cut off at 4,096 tokens, or the model refuses | The `error` event with `invalid_model_output` or `sensitive_content`, which ends the run; the items before it keep their new functions | "The refresh stopped at a thing the model could not read. Run it again to go on from there." |
 | A call takes more than 60 seconds | The `error` event with `provider_timeout` | "The model took too long to answer. Run the refresh again to go on from where it stopped." |
 | OpenRouter fails during the run | The `error` event with `provider_error` | "The functions could not be refreshed right now. Try again later." |
 | No key is configured | 503 `not_configured`, before the stream | The same |

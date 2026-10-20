@@ -63,6 +63,7 @@ async def test_request_asks_for_strict_output_at_the_lowest_effort(
     body = json.loads(request.content)
     assert body["model"] == CHAT_MODEL
     assert body["reasoning"] == {"effort": "none"}
+    assert body["max_tokens"] == 8192
     assert body["provider"] == {"require_parameters": True}
     assert body["stream"] is False
     # luna does not accept a temperature.

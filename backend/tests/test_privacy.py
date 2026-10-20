@@ -181,6 +181,7 @@ def test_the_check_sends_the_whole_photo_with_its_instructions_apart(client: Tes
         ],
         "temperature": 0,
         "reasoning": {"effort": "low"},
+        "max_tokens": 4096,
         "provider": {"require_parameters": True},
         "response_format": {
             "type": "json_schema",

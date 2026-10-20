@@ -204,6 +204,7 @@ async def test_a_run_asks_the_model_for_each_item_writes_its_functions_and_embed
     sent = json.loads(route.calls[0].request.content)
     assert sent["model"] == CHAT_MODEL
     assert sent["reasoning"] == {"effort": EXTRACTION_REASONING_EFFORT}
+    assert sent["max_tokens"] == 4096
     assert sent["provider"] == {"require_parameters": True}
     assert sent["response_format"]["json_schema"]["name"] == OUTPUT_SCHEMA_NAME
     assert sent["response_format"]["json_schema"]["strict"] is True

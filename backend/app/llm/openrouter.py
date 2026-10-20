@@ -113,8 +113,9 @@ def read_usage(payload: dict[str, Any], model: str) -> Usage | None:
 
 def completion_text(payload: dict[str, Any], usage: Usage | None) -> str:
     """The text of the message of a chat completion. Raises ApiError, with `usage`:
-    `provider_error` for a response without a choice or a message, and `sensitive_content` when
-    the model refused the request or the provider filtered its output."""
+    `provider_error` for a response without a choice or a message, `sensitive_content` when the
+    model refused the request or the provider filtered its output, and `invalid_model_output`
+    when the answer reached the call's `max_tokens`, which cuts it off."""
     choices = payload.get("choices")
     choice = choices[0] if isinstance(choices, list) and choices else None
     if not isinstance(choice, dict):
@@ -126,6 +127,8 @@ def completion_text(payload: dict[str, Any], usage: Usage | None) -> str:
         raise ApiError("sensitive_content", "The model refused the request.", usage)
     if choice.get("finish_reason") == "content_filter":
         raise ApiError("sensitive_content", "The provider filtered the model output.", usage)
+    if choice.get("finish_reason") == "length":
+        raise ApiError("invalid_model_output", "The model output reached its token limit.", usage)
     return _message_text(message.get("content"))
 
 

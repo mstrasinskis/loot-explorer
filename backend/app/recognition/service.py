@@ -16,6 +16,9 @@ from app.recognition.validation import InvalidModelOutputError, parse_recognitio
 from app.schemas import Usage
 
 OUTPUT_SCHEMA_NAME = "inventory_photo_analysis"
+# The tokens that a recognition may write. An item takes about 200, so a crowded photo of some
+# 160 items still fits, and the bound is on what one call costs.
+RECOGNITION_MAX_TOKENS = 32768
 
 
 @dataclass(frozen=True)
@@ -45,6 +48,7 @@ def build_request_body(
                 ],
             }
         ],
+        "max_tokens": RECOGNITION_MAX_TOKENS,
         "provider": {"require_parameters": True},
         "response_format": {
             "type": "json_schema",
