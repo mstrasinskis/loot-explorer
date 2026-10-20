@@ -25,13 +25,14 @@ type Thing = DetectedThing & { photo: string };
  */
 type Found = { things: Thing[]; costCents: number; privacyCents: number };
 
-const findThings = async (photoPreview: string, sourcePhoto: string): Promise<Found> => {
+// The crops come from the photo that the privacy check saw, never at a finer scale.
+const findThings = async (photoPreview: string): Promise<Found> => {
   const { things, usage, privacyUsage } = await recognizeThings(photoPreview);
   return {
     things: await Promise.all(
       things.map(async (thing) => ({
         ...thing,
-        photo: await resizeImage(await cropImage(sourcePhoto, thing.box_2d)),
+        photo: await resizeImage(await cropImage(photoPreview, thing.box_2d)),
       })),
     ),
     costCents: usage?.costCents ?? 0,
@@ -67,7 +68,7 @@ const BeforeYouBuy: React.FC = () => {
   const recognition = useQuery({
     // A photo is recognized once per history entry, a billed call, and going back reads the cache.
     queryKey: ['before-you-buy', 'recognition', location.key],
-    queryFn: photo === null ? skipToken : () => findThings(photo.photoPreview, photo.sourcePhoto),
+    queryFn: photo === null ? skipToken : () => findThings(photo.photoPreview),
     retry: false,
     staleTime: Infinity,
   });

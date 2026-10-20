@@ -2,17 +2,18 @@ import { useMatch, useNavigate } from 'react-router-dom';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { routes } from '../../routes';
 import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT } from '../../utils/capturePhoto';
-import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
+import { resizeImage } from '../../utils/imageUtils';
 
-/** What the page of Before you buy gets in `location.state`: the photo, resized and as taken. */
-type BeforeYouBuyLocationState = { photoPreview: string; sourcePhoto: string };
+/**
+ * What the page of Before you buy gets in `location.state`: the photo, resized, which the privacy
+ * check sees and the crops are cut from. The photo as taken goes no further.
+ */
+type BeforeYouBuyLocationState = { photoPreview: string };
 
 /** The photo in `location.state`, or none when the page was opened by its URL. */
 export const readBeforeYouBuyPhoto = (state: unknown): BeforeYouBuyLocationState | null => {
-  const { photoPreview, sourcePhoto } = (state as Partial<BeforeYouBuyLocationState> | null) ?? {};
-  return typeof photoPreview === 'string' && typeof sourcePhoto === 'string'
-    ? { photoPreview, sourcePhoto }
-    : null;
+  const { photoPreview } = (state as Partial<BeforeYouBuyLocationState> | null) ?? {};
+  return typeof photoPreview === 'string' ? { photoPreview } : null;
 };
 
 /**
@@ -31,9 +32,8 @@ export const useBeforeYouBuyCamera = () => {
       const file = await capturePhoto();
       if (!file) return;
 
-      const sourcePhoto = await fileToDataUrl(file);
-      const photoPreview = await resizeImage(sourcePhoto);
-      const state: BeforeYouBuyLocationState = { photoPreview, sourcePhoto };
+      const photoPreview = await resizeImage(file);
+      const state: BeforeYouBuyLocationState = { photoPreview };
       navigate(routes.beforeYouBuy, { state, replace: onPage });
     } catch (error) {
       console.error('Before you buy capture error:', error);

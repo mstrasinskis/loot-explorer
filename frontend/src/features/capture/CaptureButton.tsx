@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/button';
 import { useAppDialog } from '../../hooks/useAppDialog';
 import { routes } from '../../routes';
 import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT } from '../../utils/capturePhoto';
-import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
+import { resizeImage } from '../../utils/imageUtils';
 import type { CaptureLocationState } from './preview/types';
 
 /**
@@ -22,9 +22,9 @@ const CaptureButton: React.FC = () => {
       const file = await capturePhoto();
       if (!file) return;
 
-      const sourcePhoto = await fileToDataUrl(file);
-      const photoPreview = await resizeImage(sourcePhoto);
-      const state: CaptureLocationState = { photoPreview, sourcePhoto };
+      // Only the resized photo goes on, which the privacy check sees and the crops are cut from.
+      const photoPreview = await resizeImage(file);
+      const state: CaptureLocationState = { photoPreview };
       navigate(routes.capture, { state });
     } catch (err) {
       console.error('Capture start error:', err);
