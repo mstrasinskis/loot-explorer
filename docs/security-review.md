@@ -1,6 +1,6 @@
 # Security review
 
-The review of the whole app after the photo privacy check, run on 2026-10-20 on branch `security-review`, from `613feb9` to `32cff54`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified.
+The review of the whole app after the photo privacy check, run on 2026-10-20 on branch `security-review`, from `613feb9` to `c70cc8b`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified.
 
 ## Scope and method
 
@@ -62,11 +62,11 @@ flowchart LR
 
 | Boundary | What crosses it | What guards it |
 |----------|-----------------|----------------|
-| Client to API | requests with a Bearer token | `BodyLimit` before anything reads the body; the client header; the token, stored as its SHA-256; `StrictApiModel` bodies; uploads checked by their magic bytes; CORS with explicit origins and no credentials |
+| Client to API | requests with a Bearer token | `BodyLimit` before anything reads the body; the client header; the token, stored as its SHA-256; 20 requests that call a model a minute per account; `StrictApiModel` bodies; uploads checked by their magic bytes; CORS with explicit origins and no credentials |
 | MCP client to `/mcp` | JSON-RPC with the account's token | a request with an `Origin` header refused; the token; the account's switch; five read-only tools |
 | API to Postgres | every query | an `account_id` filter on every query, and composite foreign keys `(account_id, id)`, so that a row cannot point into another account; RLS with no policy against Supabase's Data API |
 | API to the photo store | photos under the account's folder | names made by the server; a private bucket whose key only the backend holds |
-| API to the models | photos, recordings, prompts | the privacy check before any other model sees a photo; only the server's key |
+| API to the models | photos, recordings, prompts | the privacy check before any other model sees a photo; a recording of a minute at most, counted from its audio; a cap on the tokens of every answer; only the server's key |
 | Models to the app | answers, tool calls | strict JSON schemas; parsers that repair or drop; handles grounded in what the tools returned; tool arguments validated by the server, never by the prompt; call limits |
 | Catalog text to the models | names, notes, functions, the text on photos | the prompts mark it as data; what injected text can make the tools do is bounded by the row above |
 | API to Open-Meteo | a place name, or a location rounded to two decimals | the place's length, since this review; nothing stores or logs either |
@@ -75,7 +75,7 @@ flowchart LR
 
 ## Findings fixed in this review
 
-Each fix is its own commit, with a regression test that fails without it.
+Each fix has its own commits, with regression tests that fail without it.
 
 ### SR-1 · Medium · The decluttering session wrote before the person spoke
 
@@ -108,19 +108,20 @@ Each fix is its own commit, with a regression test that fails without it.
 - **Fix:** `5ae3151`. The ASGI middleware `BodyLimit` refuses a body over the largest upload plus 64 KiB with 413 `request_too_large`. It refuses by the declared length, or once that much has arrived, before any route or the MCP app reads the body.
 - **Test:** `backend/tests/test_body_limit.py`, with four cases: a body declared too large, one at the limit, a chunked multipart body, and `/mcp`
 
-### SR-4 · Medium · The item photos were cut at a finer scale than the check saw
+### SR-4 · Medium · Nothing bounded an account's pace, a recording's length or an answer's tokens
 
-- **Where:** `frontend/src/features/capture/` and `frontend/src/features/beforeYouBuy/`
-- **Scenario:**
-  1. The privacy check sees the photo resized to 1,024 px.
-  2. The capture and Before you buy cut each item's crop from the photo as taken, up to 4,000 px on a phone.
-  3. A pharmacy label, too small to read in the checked photo, could be legible in a small item's crop.
-  4. That crop is stored, or sent to a session, and no check sees it.
-- **Consequence:**
-  - personal data past the guard, in the stored photos
-  - the photo as taken, with its EXIF and GPS, kept in the browser's history entry
-- **Fix:** `b82f8aa`. Both flows crop from the resized photo that the check saw, and the photo as taken goes no further than its resizing. The price is detail: a small item's photo has the pixels it had in the 1,024 px photo.
-- **Test:** the spec `cuts the item photo from the photo that the privacy check saw`. A 2,000 px photo gives a 358 px crop for a quarter of its side, where the photo as taken gave 700.
+- **Where:** every route that calls a model; `backend/app/transcription/service.py`; the request bodies of the model calls
+- **Scenario:** a client with an account's token, a script or a token that leaked, sends requests that call a model in a loop. A recording was bounded by its 4 MiB, not by its length, so at a low bitrate it held over an hour of audio, which the provider bills by the length. No call capped its answer.
+- **Consequence:** the cloud key's credits spent at the client's pace, a few tenths of a dollar for each such recording.
+- **Fix:**
+  - `ea0d1c6`: a dictation is a minute. The browser stops at 60 seconds. The backend counts the length from the audio that a decoder plays, never from a header, and refuses more than 65 seconds with 413 `audio_too_large` before any call, and a recording it cannot count with 415 `unsupported_audio`. The size bound is 2 MiB, room for a minute at 256 kbps.
+  - `baac583`: an account may send 20 requests that call a model in a sliding minute, `MODEL_REQUESTS_PER_MINUTE`, across the eleven routes that call one. Beyond that, 429 `rate_limited` with `Retry-After`, before any model, and the app says to wait a moment.
+  - `c70cc8b`: every chat completion sends `max_tokens`, its reasoning included: 32,768 for a recognition, 4,096 for the privacy check and for an item's functions, 16,384 for the decluttering assessment, and 8,192 for each model call of the agents. A direct call's answer cut off at its cap is 502 `invalid_model_output`, with what it billed.
+- **Tests:**
+  - `test_recording_longer_than_the_limit_is_rejected_before_the_call`, whose cases include an hour at a low bitrate and a header that states a shorter length, and `backend/tests/test_audio_duration.py`, over real recordings of Chromium, Apple's encoder and ffmpeg
+  - `test_every_route_that_calls_a_model_shares_the_accounts_minute` and `test_a_request_over_the_limit_gets_429_and_reaches_no_model`
+  - the cap in each request body, and `test_the_answer_is_bounded_and_one_cut_at_the_bound_is_invalid_and_billed`
+- **Not closed:** a day's spending, O-1.
 
 ### SR-5 · Low · A privacy answer that gave a field twice passed as its last value
 
@@ -136,7 +137,7 @@ Each fix is its own commit, with a regression test that fails without it.
 - **Scenario:** after 422 `personal_data`, *Try again* sent the same photo to the check again. The model's answer is not fully deterministic, so pressing it repeatedly could get a photo with a face on it through, and the photo editor already prevented this.
 - **Fix:** `272a5d2`. `isAboutPhoto()` in `frontend/src/utils/photoPrivacy.ts` tells an answer about the photo from a failure. After an answer about the photo, the three flows offer only another photo.
 - **Test:** the capture spec checks the button for each failure, and none for `personal_data`
-- **Not closed:** a direct client can still send the same photo again. The check is a guard of the app's paths, not a rate limit.
+- **Not closed:** a direct client can still send the same photo again, within the 20 requests a minute of SR-4. The check is a guard of the app's paths.
 
 ### SR-7 · Low · The weather tool sent a place of any length to Open-Meteo
 
@@ -165,29 +166,30 @@ Each fix is its own commit, with a regression test that fails without it.
 
 ## Open findings
 
-These were found and confirmed, by code reading or by a check, and are not fixed here. Each one is either accepted by an earlier decision or left as open work in [backlog.md](backlog.md#the-open-findings-of-the-security-review).
+These were found and confirmed, by code reading or by a check, and are not fixed here. Each one is either accepted by the author or left as open work in [backlog.md](backlog.md#the-open-findings-of-the-security-review).
 
-### O-1 · Medium · No limit on requests or spending
+### O-1 · Medium · No limit on a day's spending
 
-- **Where:** every route that calls a model; `backend/app/transcription/service.py`
+- **Where:** `backend/app/request_limit.py`, and the routes outside it
 - **Facts:**
-  - Nothing bounds the number of requests per account, or the spending.
-  - No model call sets `max_tokens`.
-  - A recording is bounded by its 4 MiB, not by its duration. At a low bitrate that is over an hour of audio, a few tenths of a dollar per request.
-- **Mitigation now:** the cloud's sign-up password and the credit limit of the cloud's own key. The gate [Abuse and spending limits](backlog.md#abuse-and-spending-limits) already blocks an open sign-up.
-- **Evidence:** code reading
+  - The limit of SR-4 bounds an account's pace, not its spending: 20 requests a minute are 28,800 a day.
+  - The cap on an answer bounds a call's output, not its input, which grows with the catalog in a session's prompt.
+  - The saves of the items and the needs of the trials, whose background tasks embed, and the MCP server, whose searches embed, count against no limit.
+  - The count lives in the process. A restart forgets it, and a second instance would keep a count of its own.
+- **Mitigation now:** the cloud's sign-up password, which goes only to people the author trusts with the credits, and the credit limit of the cloud's own key. The gate [Abuse and spending limits](backlog.md#abuse-and-spending-limits) blocks an open sign-up, and [A daily limit per account](backlog.md#a-daily-limit-per-account) holds the design of a daily count.
+- **Evidence:** code reading, and the tests of SR-4
 
-### O-2 · Medium · An account token in the git history, and the sign-up password in the README
+### O-2 · Medium · Accepted · The item photos are cut finer than the check saw
 
-- **Where:**
-  - commit `f188cc22`, README.md, which added a token, masked as `loot_36a3…`. Commit `79f9608e` removed it, but both are on `origin`.
-  - `README.md:23`, the cloud's sign-up password
-- **Consequence:** anyone who can read the repository can read that account's catalog in the cloud, if the account still exists, and can create accounts that spend the cloud key's credits. Both are the author's decision for a private repository and its reviewers.
-- **Before the repository is shared further or made public,** the gate [The demo credentials in the repository](backlog.md#the-demo-credentials-in-the-repository):
-  1. delete that account in the cloud, or empty it
-  2. change the sign-up password
-  3. remove the password from the README
-- **Evidence:** the history scan below found one distinct account token and no other secret.
+- **Where:** `frontend/src/features/capture/` and `frontend/src/features/beforeYouBuy/`
+- **Scenario:**
+  1. The privacy check sees the photo resized to 1,024 px.
+  2. The capture and Before you buy cut each item's crop from the photo as taken, up to 4,000 px on a phone.
+  3. A pharmacy label, too small to read in the checked photo, could be legible in a small item's crop.
+  4. That crop is stored, or sent to a session, and no check sees it.
+- **Consequence:** personal data past the guard, in the stored item photos and in a Before you buy session's thumbnail.
+- **Why it is accepted:** the author's decision, so that a small item's photo keeps the detail of the photo as taken. A fix that cut the crops from the checked photo, `b82f8aa`, was reverted by `bdad48d`. [ADR-0026](adr/0026-photo-privacy-check.md) states the gap, and the backlog's [The crops finer than the privacy check saw](backlog.md#the-crops-finer-than-the-privacy-check-saw) lists the ways that could close it and keep the detail.
+- **Evidence:** code reading, and the spec of the reverted fix: for a quarter of a 2,000 px photo's side, the crop from the checked photo had 358 px, and the crop from the photo as taken has 700.
 
 ### O-3 · Low · Prompt injection still steers what the agents say and write
 
@@ -211,7 +213,7 @@ These were found and confirmed, by code reading or by a check, and are not fixed
 - **Facts:**
   - `PUT /api/items/{id}/photo` stores what it is sent, and the Before you buy session stores its crop's thumbnail unchecked. Both follow [ADR-0026](adr/0026-photo-privacy-check.md): the app's paths check, and a direct client is the account holder.
   - The server strips no metadata. Pillow drops EXIF from a thumbnail, but keeps a JPEG comment, which a check here confirmed. The app's canvas drops both before upload. A direct client's stored photo keeps all of it.
-  - The checked 1,024 px photo stays in the browser's history entry. Going back to the page runs the check and the recognition again, which costs a call each.
+  - The photo as taken, with its EXIF and GPS, and the checked 1,024 px photo stay in the browser's history entry. Going back to the page runs the check and the recognition again, which costs a call each.
 - **Evidence:** code reading, and a Pillow check of a thumbnail
 
 ### O-5 · Low · Photos left behind by a failed deletion
@@ -259,6 +261,15 @@ These were found and confirmed, by code reading or by a check, and are not fixed
   - The MCP server shares the account's token, [an entry of its own](backlog.md#a-key-of-its-own-for-the-mcp-server).
 - **Evidence:** code reading of `render.yaml`, `vite.config.ts` and `main.py`
 
+### O-9 · Low · Accepted · The demo credentials in the repository
+
+- **Where:**
+  - commit `f188cc22`, README.md, which added a token, masked as `loot_36a3…`. Commit `79f9608e` removed it, and both are on `origin`.
+  - `README.md:23`, the cloud's sign-up password
+- **Why it is accepted:** the author's decision. The repository is private, and the README gives its reviewers the password on purpose, so that they can try the cloud, as the token once did.
+- **What they open:** to whoever reads the repository, accounts that spend the cloud key's credits, within the limit of SR-4, and the demo account's catalog while that account exists.
+- **Evidence:** the history scan below found one distinct account token and no other secret.
+
 ## Verified properties
 
 What the checks of this review, or existing tests that it ran, show to hold on this code.
@@ -271,7 +282,10 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | A token is stored only as its hash, travels only in the Authorization header, and is redacted from the logs | `test_new_account_gets_a_token_that_the_database_holds_only_as_a_hash` and the `RedactTokens` tests |
 | A validation error carries no input value | `FieldError` in `backend/app/errors.py` has the field, the rule and a message, and no input; `test_database_url_with_a_password_is_rejected_without_echoing_it`, `test_signup_password_is_checked_without_echoing_it` |
 | The privacy check fails closed for every failure: a timeout, a provider error, a refusal, an answer outside the schema, an undecided or contradictory answer; a turned-away photo reaches no other model and replaces no stored photo | `backend/tests/test_privacy.py`, 61 tests, among them `test_a_turned_away_replacement_leaves_the_stored_photo` |
-| The app's photos reach the server re-encoded by a canvas, without EXIF, at the scale that the check sees | `resizeImage()` and the crop spec of SR-4 |
+| The app's photos reach the server re-encoded by a canvas, without EXIF | code reading of `resizeImage()` and `cropImage()` in `frontend/src/utils/imageUtils.ts`; the browsers' part is an assumption below |
+| An account's requests that call a model are bounded to 20 a minute, on every route that calls one, and a refused request reaches no model | `backend/tests/test_request_limit.py`, which also checks that the contract documents 429 on those routes alone |
+| A recording longer than 65 seconds, by the audio that it holds, reaches no model, whatever its header states | `test_recording_longer_than_the_limit_is_rejected_before_the_call`, `backend/tests/test_audio_duration.py` |
+| Every chat completion caps its answer's tokens | the request-body tests of the recognition, the privacy check, the functions, the assessment and the chat model |
 | The tools validate their arguments on the server: unknown, miscopied and foreign handles, bad values, days outside 1 to 365, full note lists, a second trial, a write in the opening turn | `test_update_item_refuses_a_bad_value_and_writes_nothing`, `test_update_item_needs_a_handle_that_a_tool_returned_this_turn`, `test_a_refused_tool_call_writes_nothing_and_tells_the_model_why` (11 cases), `test_a_bad_handle_is_refused_with_the_same_error` |
 | A cited handle that no tool returned is dropped from an answer | `test_invented_and_miscopied_ids_are_dropped`, `test_the_item_to_open_stands_only_when_a_tool_returned_it_and_is_cited` |
 | The MCP tools only read, and a request with an Origin header is refused before the token | `test_a_client_connects_and_lists_the_read_only_tools`, `test_a_request_with_an_origin_header_is_refused_before_the_token_check` |
@@ -280,7 +294,7 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | CORS lists its origins and allows no credentials, and the token never travels in a cookie | `CORSMiddleware` in `backend/app/main.py`, without `allow_credentials`; `test_preflight_from_allowed_origin_succeeds`, `test_preflight_from_other_origin_is_rejected` |
 | The sign-up password is compared in constant time | `signup_password_matches()`, `hmac.compare_digest` |
 | The frontend renders no HTML from data | no `dangerouslySetInnerHTML` or `innerHTML` in `frontend/src` |
-| No secret is in the tree at `32cff54` | the secret scan of `AGENTS.md` over `HEAD` prints nothing |
+| No secret is in the tree at `c70cc8b` | the secret scan of `AGENTS.md` over `HEAD` prints nothing |
 
 ## Unverified assumptions
 
@@ -306,13 +320,13 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | `uv run pytest` in `backend/`, before the fixes | 1,234 passed |
 | `uv run ruff check`, `uv run ruff format --check` | clean |
 | `npx tsc -b`, `npm run lint`, `npm run build` in `frontend/` | clean, apart from the build's warning about a chunk's size |
-| Playwright specs in `frontend/tests/`, after the fixes | 61 passed |
+| Playwright specs in `frontend/tests/`, after the fixes | 60 passed. In the run before, the account deletion spec failed once, on a click that timed out, and passed alone and in the next full run. |
 | The built bundle, `frontend/dist/`, for the secret patterns, OpenRouter's host and the server's variable names | nothing |
 | `uv audit` in `backend/` | no known vulnerability in 93 packages |
 | `npm audit` in `frontend/` | none in the production dependencies; 10 in the development ones, 1 critical, 8 high and 1 moderate, all through the shadcn CLI and the build tools, none in the bundle, and left as they are |
-| The secret scan over `HEAD`, and the same patterns over the whole history | nothing in `HEAD`; in the history, one account token (O-2) and no other secret |
-| Each fix's test without its fix | fails, for SR-1 to SR-8; of SR-3's four tests, the body at the limit passes without the fix too, as the control it is |
-| After the fixes, `uv run pytest` | 1,246 passed |
+| The secret scan over `HEAD`, and the same patterns over the whole history | nothing in `HEAD`; in the history, one account token (O-9) and no other secret |
+| Each fix's test without its fix | fails, for SR-1 to SR-8. The controls pass without their fix too: SR-3's body at the limit, and SR-4's unit tests of the count, since the check on the routes was the part removed. |
+| After the fixes, `uv run pytest` | 1,296 passed |
 
 ## Demo: the protections in action
 

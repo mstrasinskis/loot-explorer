@@ -36,17 +36,6 @@ Each entry says what it blocks. Going live on Render and Supabase, which Stage 7
   - 429 for each exceeded limit, as `rate_limited` answers the pace's
 - **Until then:** on the author's machine, the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)). In the cloud, the sign-up password closes sign-up, the credit limit of the cloud's own OpenRouter key caps the spending, and the password goes only to people the author trusts with the credits ([deployment.md](deployment.md#the-sign-up-password)).
 
-### The demo credentials in the repository
-
-- **Blocks:** sharing the repository with anyone beyond its reviewers, or making it public.
-- **Why:** the README holds the cloud's sign-up password, by the author's choice for the reviewers of a private repository. A commit of 2026-09-30 added the token of a demo account in the cloud, and a later commit removed it, but the history on `origin` keeps it ([security-review.md](security-review.md#o-2--medium--an-account-token-in-the-git-history-and-the-sign-up-password-in-the-readme)). Anyone who reads the repository can create accounts that spend the cloud key's credits, and can read that account's catalog while it exists.
-- **To resolve:**
-  1. Delete that account in the cloud, from its Settings or with `DELETE /api/accounts/me`.
-  2. Change the sign-up password in Render ([deployment.md](deployment.md#the-sign-up-password)).
-  3. Remove the password from the README.
-
-  The history need not be rewritten once the token opens nothing.
-
 ## Provisional decisions
 
 Each entry was decided for now and blocks nothing. It says how to settle the decision, with an eval or a check. The outcome then goes into an ADR or into [architecture.md](architecture.md), and the entry goes.
@@ -340,7 +329,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### The open findings of the security review
 
-- **Why:** the review of 2026-10-20 fixed what it confirmed within its scope, and left eight findings open, O-1 to O-8 in [security-review.md](security-review.md#open-findings). O-1 is the gate [Abuse and spending limits](#abuse-and-spending-limits), and O-2 the gate [The demo credentials in the repository](#the-demo-credentials-in-the-repository). The others block nothing.
+- **Why:** the review of 2026-10-20 fixed what it confirmed within its scope, and left nine findings open, O-1 to O-9 in [security-review.md](security-review.md#open-findings). O-1, a day's spending, is the gate [Abuse and spending limits](#abuse-and-spending-limits). O-2, the crops finer than the privacy check saw, is the entry [of its own](#the-crops-finer-than-the-privacy-check-saw), and O-9, the demo credentials in the README and the history, the author accepted. The others block nothing.
 - **Where to start**, by finding:
   - **O-4:**
     - drop the JPEG comment from the thumbnail in `_make_thumbnail()` of `backend/app/catalog/photos.py`
