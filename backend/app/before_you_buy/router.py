@@ -3,6 +3,7 @@ the sessions, in which the agent talks the purchase of one of them over with the
 
 import uuid
 from datetime import UTC, datetime
+from functools import partial
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Request
@@ -48,6 +49,7 @@ from app.errors import ApiError, FieldError, error_responses, invalid_request
 from app.knowledge.store import KnowledgeStoreDep
 from app.llm.embeddings import EmbeddingsDep
 from app.llm.tracing import Tracing, TracingDep
+from app.privacy.service import check_photo
 from app.recognition.prompt import build_before_you_buy_prompt
 from app.recognition.schemas import RecognizeResponse
 from app.recognition.service import recognize_image
@@ -78,6 +80,7 @@ TURN_ERRORS = (
         "forbidden",
         "unsupported_image",
         "image_too_large",
+        "personal_data",
         "sensitive_content",
         "low_confidence",
         "unsupported_content",
@@ -99,13 +102,18 @@ async def recognize_before_you_buy(
     screen. The answer has the shape of `POST /api/recognize`'s, from the same model with a
     prompt of its own, and each price is the one on a tag or the screen when the photo shows it.
 
-    Each request that the provider billed, failed ones included, counts in `GET /api/usage`.
+    The photo gets the privacy check of `POST /api/recognize` first, with its errors. Each
+    request that the provider billed, the check's and the recognition's, failed ones included,
+    counts in `GET /api/usage`, the check's in its `privacy` part too.
     """
     log: dict[str, object] = request.state.log_fields
     log["model"] = settings.recognition_model
     data, mime_type = await read_image(image, settings.max_upload_bytes, log)
+    privacy_usage = await check_photo(
+        http_client, settings, data, mime_type, log, partial(record_usage, "privacy")
+    )
     try:
-        response = await recognize_image(
+        recognition = await recognize_image(
             http_client,
             settings,
             settings.recognition_model,
@@ -118,9 +126,11 @@ async def recognize_before_you_buy(
         if error.usage is not None:
             await record_usage("recognition", error.usage, error.code)
         raise
-    if response.usage is not None:
-        await record_usage("recognition", response.usage, None)
-    return response
+    if recognition.usage is not None:
+        await record_usage("recognition", recognition.usage, None)
+    return RecognizeResponse(
+        items=recognition.items, usage=recognition.usage, privacy_usage=privacy_usage
+    )
 
 
 async def _thumbnail(photo: str) -> bytes:

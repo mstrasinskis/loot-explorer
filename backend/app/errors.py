@@ -4,6 +4,7 @@ from typing import Any, Literal
 
 from pydantic import Field
 
+from app.privacy.schemas import PrivacyCategory
 from app.schemas import ApiModel, Usage
 
 ErrorCode = Literal[
@@ -17,6 +18,7 @@ ErrorCode = Literal[
     "unsupported_audio",
     "audio_too_large",
     "sensitive_content",
+    "personal_data",
     "low_confidence",
     "unsupported_content",
     "invalid_model_output",
@@ -37,6 +39,7 @@ ERROR_STATUS: dict[ErrorCode, int] = {
     "unsupported_audio": 415,
     "audio_too_large": 413,
     "sensitive_content": 422,
+    "personal_data": 422,
     "low_confidence": 422,
     "unsupported_content": 422,
     "invalid_model_output": 502,
@@ -69,6 +72,11 @@ class ErrorDetail(ApiModel):
         default=None,
         description="The problems of a failed validation, with `invalid_request`. Null otherwise.",
     )
+    categories: list[PrivacyCategory] | None = Field(
+        default=None,
+        description="The kinds of personal data that the privacy check found on the photo, with "
+        "`personal_data`. Null otherwise.",
+    )
 
 
 class ErrorResponse(ApiModel):
@@ -77,8 +85,8 @@ class ErrorResponse(ApiModel):
 
 
 class ApiError(Exception):
-    """A failed request. `usage` is set when the provider billed the request, and `details`
-    for a failed validation."""
+    """A failed request. `usage` is set when the provider billed the request, `details` for a
+    failed validation, and `categories` for a photo that shows personal data."""
 
     def __init__(
         self,
@@ -86,12 +94,14 @@ class ApiError(Exception):
         message: str,
         usage: Usage | None = None,
         details: list[FieldError] | None = None,
+        categories: list[PrivacyCategory] | None = None,
     ) -> None:
         super().__init__(message)
         self.code: ErrorCode = code
         self.message = message
         self.usage = usage
         self.details = details
+        self.categories = categories
 
 
 def invalid_request(problems: list[FieldError]) -> ApiError:

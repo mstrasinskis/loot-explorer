@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     chat_model: str = "openai/gpt-5.6-luna"
     embedding_model: str = "voyageai/voyage-4-lite"
     transcription_model: str = "openai/gpt-4o-mini-transcribe"
+    # The privacy check of the photos, before a recognition and before the photo editor stores
+    # one (docs/adr/0026-photo-privacy-check.md). Provisional: OpenRouter prices this router per
+    # call, by the model that it routes to, so only the usage of its calls shows what it costs.
+    privacy_model: str = "typesafe/jev-router"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     openrouter_timeout_seconds: float = Field(default=60, gt=0)
     # The cosine similarity from which a function of another item counts as a match of one of an

@@ -35,6 +35,8 @@ from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import build_tracing
 from app.mcp.server import MCP_PATH, McpApp
+from app.privacy.router import router as privacy_router
+from app.privacy.schemas import PrivacyCategory
 from app.profile.router import router as profile_router
 from app.recognition.router import router as recognition_router
 from app.responses import AsciiJSONResponse
@@ -64,10 +66,12 @@ def error_response(
     message: str,
     usage: Usage | None = None,
     details: list[FieldError] | None = None,
+    categories: list[PrivacyCategory] | None = None,
 ) -> Response:
     request.state.log_fields["error_code"] = code
     body = ErrorResponse(
-        error=ErrorDetail(code=code, message=message, details=details), usage=usage
+        error=ErrorDetail(code=code, message=message, details=details, categories=categories),
+        usage=usage,
     )
     status = ERROR_STATUS[code]
     # A 401 must name the scheme that authenticates (RFC 9110).
@@ -77,7 +81,7 @@ def error_response(
 
 async def handle_api_error(request: Request, exc: Exception) -> Response:
     assert isinstance(exc, ApiError)
-    return error_response(request, exc.code, exc.message, exc.usage, exc.details)
+    return error_response(request, exc.code, exc.message, exc.usage, exc.details, exc.categories)
 
 
 async def handle_validation_error(request: Request, exc: Exception) -> Response:
@@ -268,6 +272,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(assistant_router)
     app.include_router(catalog_router)
     app.include_router(profile_router)
+    app.include_router(privacy_router)
     app.include_router(recognition_router)
     app.include_router(transcription_router)
     app.include_router(decluttering_router)

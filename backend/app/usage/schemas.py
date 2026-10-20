@@ -21,3 +21,6 @@ class UsageResponse(UsageTotals):
     transcription: UsageTotals = Field(
         description="The part of the totals that the transcriptions of recorded messages billed"
     )
+    privacy: UsageTotals = Field(
+        description="The part of the totals that the privacy checks of photos billed"
+    )

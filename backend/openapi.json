@@ -922,6 +922,21 @@
         "title": "BeforeYouBuyTurnResult",
         "type": "object"
       },
+      "Body_check_photo_privacy": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "description": "The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "Body_check_photo_privacy",
+        "type": "object"
+      },
       "Body_recognize": {
         "properties": {
           "image": {
@@ -1778,6 +1793,30 @@
       },
       "ErrorDetail": {
         "properties": {
+          "categories": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "face",
+                    "document",
+                    "name",
+                    "address",
+                    "contact",
+                    "vehicle_plate",
+                    "identifying_code"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kinds of personal data that the privacy check found on the photo, with `personal_data`. Null otherwise.",
+            "title": "Categories"
+          },
           "code": {
             "enum": [
               "invalid_request",
@@ -1790,6 +1829,7 @@
               "unsupported_audio",
               "audio_too_large",
               "sensitive_content",
+              "personal_data",
               "low_confidence",
               "unsupported_content",
               "invalid_model_output",
@@ -2546,6 +2586,27 @@
         "title": "NoteInput",
         "type": "object"
       },
+      "PhotoCheckResponse": {
+        "description": "The check found no personal data on the photo.",
+        "properties": {
+          "usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the provider reported no usage"
+          }
+        },
+        "required": [
+          "usage"
+        ],
+        "title": "PhotoCheckResponse",
+        "type": "object"
+      },
       "Profile": {
         "description": "The notes about the person, as saved.",
         "properties": {
@@ -2592,6 +2653,17 @@
             "title": "Items",
             "type": "array"
           },
+          "privacyUsage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Usage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the privacy check of the photo billed, which runs before the recognition. Null when the provider reported no usage"
+          },
           "usage": {
             "anyOf": [
               {
@@ -2601,12 +2673,13 @@
                 "type": "null"
               }
             ],
-            "description": "Null when the provider reported no usage"
+            "description": "What the recognition billed. Null when the provider reported no usage"
           }
         },
         "required": [
           "items",
-          "usage"
+          "usage",
+          "privacyUsage"
         ],
         "title": "RecognizeResponse",
         "type": "object"
@@ -3136,6 +3209,10 @@
             "description": "Unix milliseconds, or null while there are no requests",
             "title": "Lastrequestat"
           },
+          "privacy": {
+            "$ref": "#/components/schemas/UsageTotals",
+            "description": "The part of the totals that the privacy checks of photos billed"
+          },
           "requestCount": {
             "description": "The requests that the provider billed",
             "title": "Requestcount",
@@ -3161,7 +3238,8 @@
           "totalCents",
           "firstRequestAt",
           "lastRequestAt",
-          "transcription"
+          "transcription",
+          "privacy"
         ],
         "title": "UsageResponse",
         "type": "object"
@@ -3737,7 +3815,7 @@
     },
     "/api/before-you-buy/recognize": {
       "post": {
-        "description": "Recognize the things in a photo that one could buy: on a shelf, in a shop window or on a\nscreen. The answer has the shape of `POST /api/recognize`'s, from the same model with a\nprompt of its own, and each price is the one on a tag or the screen when the photo shows it.\n\nEach request that the provider billed, failed ones included, counts in `GET /api/usage`.",
+        "description": "Recognize the things in a photo that one could buy: on a shelf, in a shop window or on a\nscreen. The answer has the shape of `POST /api/recognize`'s, from the same model with a\nprompt of its own, and each price is the one on a tag or the screen when the photo shows it.\n\nThe photo gets the privacy check of `POST /api/recognize` first, with its errors. Each\nrequest that the provider billed, the check's and the recognition's, failed ones included,\ncounts in `GET /api/usage`, the check's in its `privacy` part too.",
         "operationId": "recognize_before_you_buy",
         "parameters": [
           {
@@ -3838,7 +3916,7 @@
                 }
               }
             },
-            "description": "sensitive_content, low_confidence, unsupported_content"
+            "description": "personal_data, sensitive_content, low_confidence, unsupported_content"
           },
           "502": {
             "content": {
@@ -6054,6 +6132,150 @@
         "summary": "Save Photo"
       }
     },
+    "/api/photos/check": {
+      "post": {
+        "description": "Check a photo for personal data, as the photo editor does before it stores a new photo.\nThe recognitions check their photos themselves. Nothing stores the photo.\n\nA photo that shows some gets 422 `personal_data`, with the categories found in the error's\n`categories`, and an answer that does not decide gets 502 `invalid_model_output`. Each\nrequest that the provider billed, failed ones included, counts in `GET /api/usage` and in\nits `privacy` part.",
+        "operationId": "check_photo_privacy",
+        "parameters": [
+          {
+            "description": "Must be `loot-explorer`. Requests without it get 403.",
+            "in": "header",
+            "name": "x-requested-with",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Must be `loot-explorer`. Requests without it get 403.",
+              "title": "X-Requested-With"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_check_photo_privacy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoCheckResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "forbidden"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "image_too_large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "unsupported_image"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "personal_data, sensitive_content"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "invalid_model_output, provider_error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "not_configured"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "provider_timeout"
+          }
+        },
+        "security": [
+          {
+            "AccountToken": []
+          }
+        ],
+        "summary": "Check Photo Privacy"
+      }
+    },
     "/api/profile": {
       "get": {
         "description": "The notes about the person, in their order.",
@@ -6202,7 +6424,7 @@
     },
     "/api/recognize": {
       "post": {
-        "description": "Recognize the belongings in a photo.\n\nEach request that the provider billed, failed ones included, counts in `GET /api/usage`.",
+        "description": "Recognize the belongings in a photo, after its privacy check.\n\nA photo that shows personal data gets 422 `personal_data`, with the categories found in the\nerror's `categories`, and goes to no other model. Each request that the provider billed,\nthe check's and the recognition's, failed ones included, counts in `GET /api/usage`, the\ncheck's in its `privacy` part too.",
         "operationId": "recognize",
         "parameters": [
           {
@@ -6303,7 +6525,7 @@
                 }
               }
             },
-            "description": "sensitive_content, low_confidence, unsupported_content"
+            "description": "personal_data, sensitive_content, low_confidence, unsupported_content"
           },
           "502": {
             "content": {

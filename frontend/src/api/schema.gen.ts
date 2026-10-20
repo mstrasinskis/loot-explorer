@@ -139,7 +139,9 @@ export interface paths {
          *     screen. The answer has the shape of `POST /api/recognize`'s, from the same model with a
          *     prompt of its own, and each price is the one on a tag or the screen when the photo shows it.
          *
-         *     Each request that the provider billed, failed ones included, counts in `GET /api/usage`.
+         *     The photo gets the privacy check of `POST /api/recognize` first, with its errors. Each
+         *     request that the provider billed, the check's and the recognition's, failed ones included,
+         *     counts in `GET /api/usage`, the check's in its `privacy` part too.
          */
         post: operations["recognize_before_you_buy"];
         delete?: never;
@@ -614,6 +616,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/photos/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Photo Privacy
+         * @description Check a photo for personal data, as the photo editor does before it stores a new photo.
+         *     The recognitions check their photos themselves. Nothing stores the photo.
+         *
+         *     A photo that shows some gets 422 `personal_data`, with the categories found in the error's
+         *     `categories`, and an answer that does not decide gets 502 `invalid_model_output`. Each
+         *     request that the provider billed, failed ones included, counts in `GET /api/usage` and in
+         *     its `privacy` part.
+         */
+        post: operations["check_photo_privacy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profile": {
         parameters: {
             query?: never;
@@ -650,9 +678,12 @@ export interface paths {
         put?: never;
         /**
          * Recognize
-         * @description Recognize the belongings in a photo.
+         * @description Recognize the belongings in a photo, after its privacy check.
          *
-         *     Each request that the provider billed, failed ones included, counts in `GET /api/usage`.
+         *     A photo that shows personal data gets 422 `personal_data`, with the categories found in the
+         *     error's `categories`, and goes to no other model. Each request that the provider billed,
+         *     the check's and the recognition's, failed ones included, counts in `GET /api/usage`, the
+         *     check's in its `privacy` part too.
          */
         post: operations["recognize"];
         delete?: never;
@@ -1134,6 +1165,14 @@ export interface components {
             /** @description The sum over the turn's model calls and its tools' embeddings, under the chat model's name. Null when the provider billed nothing. */
             usage: components["schemas"]["Usage"] | null;
         };
+        /** Body_check_photo_privacy */
+        Body_check_photo_privacy: {
+            /**
+             * Image
+             * @description The photo as JPEG, PNG, WebP or GIF. The declared type is ignored.
+             */
+            image: string;
+        };
         /** Body_recognize */
         Body_recognize: {
             /**
@@ -1553,10 +1592,15 @@ export interface components {
         /** ErrorDetail */
         ErrorDetail: {
             /**
+             * Categories
+             * @description The kinds of personal data that the privacy check found on the photo, with `personal_data`. Null otherwise.
+             */
+            categories?: ("face" | "document" | "name" | "address" | "contact" | "vehicle_plate" | "identifying_code")[] | null;
+            /**
              * Code
              * @enum {string}
              */
-            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "not_found" | "unsupported_image" | "image_too_large" | "unsupported_audio" | "audio_too_large" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "call_limit_exceeded" | "provider_error" | "provider_timeout" | "not_configured";
+            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "not_found" | "unsupported_image" | "image_too_large" | "unsupported_audio" | "audio_too_large" | "sensitive_content" | "personal_data" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "call_limit_exceeded" | "provider_error" | "provider_timeout" | "not_configured";
             /**
              * Details
              * @description The problems of a failed validation, with `invalid_request`. Null otherwise.
@@ -1941,6 +1985,14 @@ export interface components {
             text: string;
         };
         /**
+         * PhotoCheckResponse
+         * @description The check found no personal data on the photo.
+         */
+        PhotoCheckResponse: {
+            /** @description Null when the provider reported no usage */
+            usage: components["schemas"]["Usage"] | null;
+        };
+        /**
          * Profile
          * @description The notes about the person, as saved.
          */
@@ -1963,7 +2015,9 @@ export interface components {
         RecognizeResponse: {
             /** Items */
             items: components["schemas"]["DetectedItem"][];
-            /** @description Null when the provider reported no usage */
+            /** @description What the privacy check of the photo billed, which runs before the recognition. Null when the provider reported no usage */
+            privacyUsage: components["schemas"]["Usage"] | null;
+            /** @description What the recognition billed. Null when the provider reported no usage */
             usage: components["schemas"]["Usage"] | null;
         };
         /**
@@ -2252,6 +2306,8 @@ export interface components {
              * @description Unix milliseconds, or null while there are no requests
              */
             lastRequestAt: number | null;
+            /** @description The part of the totals that the privacy checks of photos billed */
+            privacy: components["schemas"]["UsageTotals"];
             /**
              * Requestcount
              * @description The requests that the provider billed
@@ -2683,7 +2739,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description sensitive_content, low_confidence, unsupported_content */
+            /** @description personal_data, sensitive_content, low_confidence, unsupported_content */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -4098,6 +4154,114 @@ export interface operations {
             };
         };
     };
+    check_photo_privacy: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_check_photo_privacy"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotoCheckResponse"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description image_too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unsupported_image */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description personal_data, sensitive_content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description invalid_model_output, provider_error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     read_profile: {
         parameters: {
             query?: never;
@@ -4263,7 +4427,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description sensitive_content, low_confidence, unsupported_content */
+            /** @description personal_data, sensitive_content, low_confidence, unsupported_content */
             422: {
                 headers: {
                     [name: string]: unknown;

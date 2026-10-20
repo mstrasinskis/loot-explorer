@@ -1,5 +1,5 @@
-"""Usage records: what POST /api/recognize and POST /api/transcribe record, and the totals of
-GET /api/usage."""
+"""Usage records: what POST /api/recognize, its privacy check and POST /api/transcribe record,
+and the totals of GET /api/usage."""
 
 import json
 import logging
@@ -21,18 +21,21 @@ from tests.helpers import (
     ITEM_OUTPUT,
     OPENROUTER_URL,
     PNG_BYTES,
+    PRIVACY_MODEL,
     RECOGNITION_MODEL,
     TRANSCRIPTION_MODEL,
     TRANSCRIPTIONS_URL,
     WEBM_BYTES,
     completion,
     model_output,
+    privacy_check,
     transcription,
 )
 
 pytestmark = pytest.mark.anyio
 
 NO_TRANSCRIPTIONS = {"requestCount": 0, "totalTokens": 0, "totalCents": 0}
+NO_PRIVACY_CHECKS = {"requestCount": 0, "totalTokens": 0, "totalCents": 0}
 NO_USAGE = {
     "requestCount": 0,
     "totalTokens": 0,
@@ -40,7 +43,9 @@ NO_USAGE = {
     "firstRequestAt": None,
     "lastRequestAt": None,
     "transcription": NO_TRANSCRIPTIONS,
+    "privacy": NO_PRIVACY_CHECKS,
 }
+MODEL_OF_KIND = {"transcription": TRANSCRIPTION_MODEL, "privacy": PRIVACY_MODEL}
 
 
 async def post_photo(api: httpx.AsyncClient, token: str) -> httpx.Response:
@@ -52,8 +57,10 @@ async def post_photo(api: httpx.AsyncClient, token: str) -> httpx.Response:
 async def recognize(
     api: httpx.AsyncClient, token: str, body: dict[str, Any], status: int = 200
 ) -> httpx.Response:
-    """Send a photo to POST /api/recognize, and let OpenRouter answer with `body`."""
+    """Send a photo to POST /api/recognize, whose privacy check accepts it, and let OpenRouter
+    answer the recognition with `body`."""
     with respx.mock:
+        privacy_check()
         respx.post(OPENROUTER_URL).mock(return_value=httpx.Response(status, json=body))
         return await post_photo(api, token)
 
@@ -92,7 +99,7 @@ def usage_row(
         "account_id": account_id,
         "created_at": created_at,
         "kind": kind,
-        "model": TRANSCRIPTION_MODEL if kind == "transcription" else RECOGNITION_MODEL,
+        "model": MODEL_OF_KIND.get(kind, RECOGNITION_MODEL),
         "prompt_tokens": total_tokens,
         "completion_tokens": 0,
         "total_tokens": total_tokens,
@@ -128,9 +135,19 @@ async def test_recognition_records_what_the_provider_billed(
     after = datetime.now(UTC)
 
     assert response.status_code == 200
-    [record] = await usage_records(db_connection)
-    created_at = record.pop("created_at")
-    assert before <= created_at <= after
+    check, record = await usage_records(db_connection)
+    checked_at, created_at = check.pop("created_at"), record.pop("created_at")
+    assert before <= checked_at <= created_at <= after
+    assert check == {
+        "account_id": await account_id_of(db_connection, token),
+        "kind": "privacy",
+        "model": PRIVACY_MODEL,
+        "prompt_tokens": 1300,
+        "completion_tokens": 40,
+        "total_tokens": 1340,
+        "cost_cents": 0.009,
+        "error_code": None,
+    }
     assert record == {
         "account_id": await account_id_of(db_connection, token),
         "kind": "recognition",
@@ -142,12 +159,13 @@ async def test_recognition_records_what_the_provider_billed(
         "error_code": None,
     }
     assert await read_usage(api, token) == {
-        "requestCount": 1,
-        "totalTokens": 2270,
-        "totalCents": 0.0321,
-        "firstRequestAt": unix_ms(created_at),
+        "requestCount": 2,
+        "totalTokens": 3610,
+        "totalCents": 0.0411,
+        "firstRequestAt": unix_ms(checked_at),
         "lastRequestAt": unix_ms(created_at),
         "transcription": NO_TRANSCRIPTIONS,
+        "privacy": {"requestCount": 1, "totalTokens": 1340, "totalCents": 0.009},
     }
     assert await read_usage(api, other) == NO_USAGE
 
@@ -162,10 +180,11 @@ async def test_billed_failure_is_recorded_with_its_error_code(
 
     assert response.status_code == 502
     assert response.json()["error"]["code"] == "invalid_model_output"
-    [record] = await usage_records(db_connection)
-    assert record["error_code"] == "invalid_model_output"
+    check, record = await usage_records(db_connection)
+    assert (check["kind"], check["error_code"]) == ("privacy", None)
+    assert (record["kind"], record["error_code"]) == ("recognition", "invalid_model_output")
     assert record["total_tokens"] == 2270
-    assert (await read_usage(api, token))["requestCount"] == 1
+    assert (await read_usage(api, token))["requestCount"] == 2
 
 
 @pytest.mark.parametrize(
@@ -191,9 +210,10 @@ async def test_request_without_usage_is_not_recorded(
 
     assert response.status_code == status
     assert response.json()["usage"] is None
-    assert await usage_records(db_connection) == []
+    # Only the privacy check's
+    assert [record["kind"] for record in await usage_records(db_connection)] == ["privacy"]
     assert "usage_record_error" not in recognize_log_fields(caplog)
-    assert await read_usage(api, token) == NO_USAGE
+    assert (await read_usage(api, token))["requestCount"] == 1
 
 
 async def test_usage_sums_the_accounts_records(
@@ -228,6 +248,7 @@ async def test_usage_sums_the_accounts_records(
         "firstRequestAt": unix_ms(first),
         "lastRequestAt": unix_ms(last),
         "transcription": NO_TRANSCRIPTIONS,
+        "privacy": NO_PRIVACY_CHECKS,
     }
 
 
@@ -291,6 +312,35 @@ async def test_usage_sums_the_transcriptions_apart_too(
     assert usage["transcription"] == {"requestCount": 2, "totalTokens": 120, "totalCents": 0.03}
 
 
+async def test_usage_sums_the_privacy_checks_apart_too(
+    api: httpx.AsyncClient, db_connection: AsyncConnection
+) -> None:
+    token = await create_account(api)
+    account_id = await account_id_of(db_connection, token)
+    await db_connection.execute(
+        insert(UsageRecord.__table__),
+        [
+            usage_row(account_id, datetime(2026, 9, 1, tzinfo=UTC), 2000, 0.2),
+            usage_row(account_id, datetime(2026, 9, 1, tzinfo=UTC), 1300, 0.01, kind="privacy"),
+            usage_row(
+                account_id,
+                datetime(2026, 9, 2, tzinfo=UTC),
+                1200,
+                0.02,
+                "personal_data",
+                kind="privacy",
+            ),
+            usage_row(account_id, datetime(2026, 9, 3, tzinfo=UTC), 80, 0.01, kind="transcription"),
+        ],
+    )
+
+    usage = await read_usage(api, token)
+
+    assert (usage["requestCount"], usage["totalTokens"], usage["totalCents"]) == (4, 4580, 0.24)
+    assert usage["privacy"] == {"requestCount": 2, "totalTokens": 2500, "totalCents": 0.03}
+    assert usage["transcription"] == {"requestCount": 1, "totalTokens": 80, "totalCents": 0.01}
+
+
 async def test_record_that_cannot_be_written_does_not_fail_the_recognition(
     api: httpx.AsyncClient, db_connection: AsyncConnection, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -303,6 +353,7 @@ async def test_record_that_cannot_be_written_does_not_fail_the_recognition(
         return httpx.Response(200, json=completion(model_output(ITEM_OUTPUT)))
 
     with caplog.at_level(logging.INFO), respx.mock:
+        privacy_check()
         respx.post(OPENROUTER_URL).mock(side_effect=delete_the_account)
         response = await post_photo(api, token)
 

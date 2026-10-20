@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import ApiError, ErrorCode
@@ -22,6 +22,7 @@ UsageKind = Literal[
     "before_you_buy",
     "functions",
     "transcription",
+    "privacy",
 ]
 
 
@@ -67,19 +68,25 @@ async def with_usage[T](
     return result
 
 
+def _totals_of(kind: UsageKind) -> tuple[ColumnElement[int], ...]:
+    """The count, tokens and cents of the records of `kind`, as columns of the summary."""
+    of_kind = UsageRecord.kind == kind
+    return (
+        func.count().filter(of_kind),
+        func.coalesce(func.sum(UsageRecord.total_tokens).filter(of_kind), 0),
+        func.coalesce(func.sum(UsageRecord.cost_cents).filter(of_kind), 0.0),
+    )
+
+
+def _usage_totals(count: int, tokens: int, cents: float) -> UsageTotals:
+    # Each record has six decimals, and adding floats puts noise below them.
+    return UsageTotals(request_count=count, total_tokens=tokens, total_cents=round(cents, 6))
+
+
 async def summarize_usage(session: AsyncSession, account_id: uuid.UUID) -> UsageResponse:
-    """The totals of all the account's records, with those of the transcriptions apart."""
-    transcription = UsageRecord.kind == "transcription"
-    (
-        count,
-        tokens,
-        cents,
-        first,
-        last,
-        transcription_count,
-        transcription_tokens,
-        transcription_cents,
-    ) = (
+    """The totals of all the account's records, with those of the transcriptions and of the
+    privacy checks apart."""
+    row = (
         await session.execute(
             select(
                 func.count(),
@@ -87,22 +94,18 @@ async def summarize_usage(session: AsyncSession, account_id: uuid.UUID) -> Usage
                 func.coalesce(func.sum(UsageRecord.cost_cents), 0.0),
                 func.min(UsageRecord.created_at),
                 func.max(UsageRecord.created_at),
-                func.count().filter(transcription),
-                func.coalesce(func.sum(UsageRecord.total_tokens).filter(transcription), 0),
-                func.coalesce(func.sum(UsageRecord.cost_cents).filter(transcription), 0.0),
+                *_totals_of("transcription"),
+                *_totals_of("privacy"),
             ).where(UsageRecord.account_id == account_id)
         )
     ).one()
+    count, tokens, cents, first, last = row[:5]
     return UsageResponse(
         request_count=count,
         total_tokens=tokens,
-        # Each record has six decimals, and adding floats puts noise below them.
         total_cents=round(cents, 6),
         first_request_at=None if first is None else unix_ms(first),
         last_request_at=None if last is None else unix_ms(last),
-        transcription=UsageTotals(
-            request_count=transcription_count,
-            total_tokens=transcription_tokens,
-            total_cents=round(transcription_cents, 6),
-        ),
+        transcription=_usage_totals(*row[5:8]),
+        privacy=_usage_totals(*row[8:11]),
     )

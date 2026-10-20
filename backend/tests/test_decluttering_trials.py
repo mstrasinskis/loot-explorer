@@ -27,7 +27,12 @@ pytestmark = pytest.mark.anyio
 
 PATH = "/api/decluttering/trials"
 NOT_FOUND = {
-    "error": {"code": "not_found", "message": "No active trial has this ID.", "details": None},
+    "error": {
+        "code": "not_found",
+        "message": "No active trial has this ID.",
+        "details": None,
+        "categories": None,
+    },
     "usage": None,
 }
 # Each action with a valid body

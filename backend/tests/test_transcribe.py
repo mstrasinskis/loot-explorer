@@ -45,7 +45,10 @@ def sent_body(route: respx.Route) -> dict[str, Any]:
 
 
 def error(code: str, message: str, usage: dict[str, Any] | None = None) -> dict[str, Any]:
-    return {"error": {"code": code, "message": message, "details": None}, "usage": usage}
+    return {
+        "error": {"code": code, "message": message, "details": None, "categories": None},
+        "usage": usage,
+    }
 
 
 def test_recording_returns_its_text_trimmed_and_the_usage(client: TestClient) -> None:

@@ -50,7 +50,15 @@ from app.models import (
 )
 from tests.assistant import plain_answer
 from tests.conftest import bearer, create_account, joined_session
-from tests.helpers import ITEM_OUTPUT, OPENROUTER_URL, PNG_BYTES, completion, model_output
+from tests.helpers import (
+    ITEM_OUTPUT,
+    OPENROUTER_URL,
+    PNG_BYTES,
+    completion,
+    model_output,
+    privacy_answer,
+    privacy_check,
+)
 from tests.items import ITEM, new_id, note, put_item
 
 pytestmark = pytest.mark.anyio
@@ -80,7 +88,10 @@ def now_ms() -> int:
 
 
 def error(code: str, message: str) -> dict[str, object]:
-    return {"error": {"code": code, "message": message, "details": None}, "usage": None}
+    return {
+        "error": {"code": code, "message": message, "details": None, "categories": None},
+        "usage": None,
+    }
 
 
 def api_operations(app: FastAPI) -> set[tuple[str, str]]:
@@ -101,6 +112,7 @@ async def send_without_client_header(
 
 
 def answer_with_an_item() -> respx.Route:
+    privacy_check()
     body = completion(model_output(ITEM_OUTPUT))
     return respx.post(OPENROUTER_URL).mock(return_value=httpx.Response(200, json=body))
 
@@ -320,16 +332,23 @@ async def test_no_transaction_is_open_while_a_route_waits_for_a_model(
     # open transaction of the app.
     open_during_call: list[bool] = []
 
-    def answer(request: httpx.Request) -> httpx.Response:
-        open_during_call.append(db_connection.in_nested_transaction())
-        return httpx.Response(200, json=completion(model_output(ITEM_OUTPUT)))
+    def answer_with(body: dict[str, object]) -> Callable[[httpx.Request], httpx.Response]:
+        def answer(request: httpx.Request) -> httpx.Response:
+            open_during_call.append(db_connection.in_nested_transaction())
+            return httpx.Response(200, json=body)
+
+        return answer
 
     with respx.mock:
-        respx.post(OPENROUTER_URL).mock(side_effect=answer)
+        privacy_check().mock(side_effect=answer_with(privacy_answer()))
+        respx.post(OPENROUTER_URL).mock(
+            side_effect=answer_with(completion(model_output(ITEM_OUTPUT)))
+        )
         response = await recognize(api, token)
 
     assert response.status_code == 200
-    assert open_during_call == [False]
+    # The privacy check, then the recognition
+    assert open_during_call == [False, False]
 
 
 @pytest.mark.parametrize("case", REJECTED_AUTHORIZATION)
