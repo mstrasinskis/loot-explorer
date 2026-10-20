@@ -19,11 +19,14 @@ import { readBeforeYouBuyPhoto, useBeforeYouBuyCamera } from './useBeforeYouBuyC
 /** A thing on the photo, with its crop of the photo. */
 type Thing = DetectedThing & { photo: string };
 
-/** The things on the photo, and what their recognition cost, as the capture's review counts it. */
-type Found = { things: Thing[]; costCents: number };
+/**
+ * The things on the photo, what their recognition cost and what the privacy check of the photo
+ * cost, as the capture's review counts them.
+ */
+type Found = { things: Thing[]; costCents: number; privacyCents: number };
 
 const findThings = async (photoPreview: string, sourcePhoto: string): Promise<Found> => {
-  const { things, usage } = await recognizeThings(photoPreview);
+  const { things, usage, privacyUsage } = await recognizeThings(photoPreview);
   return {
     things: await Promise.all(
       things.map(async (thing) => ({
@@ -32,6 +35,7 @@ const findThings = async (photoPreview: string, sourcePhoto: string): Promise<Fo
       })),
     ),
     costCents: usage?.costCents ?? 0,
+    privacyCents: privacyUsage?.costCents ?? 0,
   };
 };
 
@@ -254,7 +258,8 @@ const BeforeYouBuy: React.FC = () => {
                 data-test-id="before-you-buy-recognition-cost"
                 className="text-right text-sm text-muted-foreground"
               >
-                Recognized for {formatAiCost(recognition.data.costCents)}
+                Privacy check {formatAiCost(recognition.data.privacyCents)} · Recognized for{' '}
+                {formatAiCost(recognition.data.costCents)}
               </p>
             )}
           </div>

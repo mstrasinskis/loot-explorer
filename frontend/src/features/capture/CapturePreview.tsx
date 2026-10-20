@@ -49,6 +49,7 @@ const CapturePreview: React.FC = () => {
   );
   const [pendingItems, setPendingItems] = useState<PendingItem[]>([]);
   const [totalCostCents, setTotalCostCents] = useState<number | null>(null);
+  const [privacyCostCents, setPrivacyCostCents] = useState<number | null>(null);
   const showAiCosts = useUserStore((state) => state.showAiCosts);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [isScrollTopVisible, setIsScrollTopVisible] = useState(false);
@@ -126,9 +127,11 @@ const CapturePreview: React.FC = () => {
       setIsAnalyzing(true);
       setAnalysisError(null);
       setTotalCostCents(null);
+      setPrivacyCostCents(null);
 
       const result = await analyzeImage(analysisPhoto);
       setTotalCostCents(result.totalCents);
+      setPrivacyCostCents(result.privacyCents);
       setPendingItems(
         await buildPendingItems(result.items, originalPhoto, existingItemsRef.current),
       );
@@ -136,6 +139,7 @@ const CapturePreview: React.FC = () => {
       console.error('Analysis error:', error);
       setPendingItems([]);
       setTotalCostCents(null);
+      setPrivacyCostCents(null);
       setAnalysisError(error instanceof Error ? error.message : 'Failed to analyze photo.');
     } finally {
       setIsAnalyzing(false);
@@ -271,6 +275,7 @@ const CapturePreview: React.FC = () => {
             pendingItems={pendingItems}
             similarItemIds={new Set(flaggedItems.map(({ item }) => item.id))}
             totalCostCents={showAiCosts ? totalCostCents : null}
+            privacyCostCents={showAiCosts ? privacyCostCents : null}
             onScrollToItem={(id) => {
               document
                 .getElementById(`capture-card-${id}`)
