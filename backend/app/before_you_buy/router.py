@@ -53,6 +53,7 @@ from app.privacy.service import check_photo
 from app.recognition.prompt import build_before_you_buy_prompt
 from app.recognition.schemas import RecognizeResponse
 from app.recognition.service import recognize_image
+from app.request_limit import within_request_limit
 from app.responses import AsciiJSONResponse
 from app.schemas import Usage
 from app.uploads import ImageUpload, detect_image_type, read_image
@@ -78,6 +79,7 @@ TURN_ERRORS = (
         "invalid_request",
         "unauthorized",
         "forbidden",
+        "rate_limited",
         "unsupported_image",
         "image_too_large",
         "personal_data",
@@ -89,7 +91,11 @@ TURN_ERRORS = (
         "provider_timeout",
         "not_configured",
     ),
-    dependencies=[Depends(require_client_header), Depends(current_account)],
+    dependencies=[
+        Depends(require_client_header),
+        Depends(current_account),
+        Depends(within_request_limit),
+    ],
 )
 async def recognize_before_you_buy(
     request: Request,
@@ -219,11 +225,12 @@ def _log_turn(log: dict[str, object], trace: Trace) -> None:
         "invalid_request",
         "unauthorized",
         "forbidden",
+        "rate_limited",
         "unsupported_image",
         "image_too_large",
         *TURN_ERRORS,
     ),
-    dependencies=[Depends(require_client_header)],
+    dependencies=[Depends(require_client_header), Depends(within_request_limit)],
 )
 async def start_before_you_buy_session(
     body: BeforeYouBuySessionStart,
@@ -301,9 +308,9 @@ async def read_before_you_buy_session(
     "/api/before-you-buy/sessions/{session_id}/messages",
     response_class=AsciiJSONResponse,
     responses=error_responses(
-        "invalid_request", "unauthorized", "forbidden", "not_found", *TURN_ERRORS
+        "invalid_request", "unauthorized", "forbidden", "rate_limited", "not_found", *TURN_ERRORS
     ),
-    dependencies=[Depends(require_client_header)],
+    dependencies=[Depends(require_client_header), Depends(within_request_limit)],
 )
 async def send_before_you_buy_message(
     session_id: SessionId,

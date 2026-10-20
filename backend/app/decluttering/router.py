@@ -80,6 +80,7 @@ from app.errors import (
 )
 from app.llm.embeddings import EmbeddingsDep, OpenRouterEmbeddings
 from app.llm.tracing import Tracing, TracingDep
+from app.request_limit import within_request_limit
 from app.responses import AsciiJSONResponse, ascii_event
 from app.schemas import Usage, unix_ms
 from app.search.index import delete_stale_entry, embed_item
@@ -220,8 +221,10 @@ def _log_turn(log: dict[str, object], trace: Trace) -> None:
 @router.post(
     "/api/decluttering/sessions",
     response_class=EventSourceResponse,
-    responses=error_responses("invalid_request", "unauthorized", "forbidden", "not_configured"),
-    dependencies=[Depends(require_client_header)],
+    responses=error_responses(
+        "invalid_request", "unauthorized", "forbidden", "rate_limited", "not_configured"
+    ),
+    dependencies=[Depends(require_client_header), Depends(within_request_limit)],
 )
 async def start_decluttering_session(
     request: Request,
@@ -328,7 +331,6 @@ async def start_decluttering_session(
         log["verdict"] = target.assessment.verdict
         yield ascii_event(DeclutteringStepEvent(type="step", step="opening"))
         stored = await create_session(session, account.id, target, now)
-        # The row is there before the turn, so that a trial the turn starts can name it.
         await session.commit()
         run.stored = stored
         await _turn(
@@ -399,9 +401,9 @@ async def read_decluttering_session(
     "/api/decluttering/sessions/{session_id}/messages",
     response_class=AsciiJSONResponse,
     responses=error_responses(
-        "invalid_request", "unauthorized", "forbidden", "not_found", *TURN_ERRORS
+        "invalid_request", "unauthorized", "forbidden", "rate_limited", "not_found", *TURN_ERRORS
     ),
-    dependencies=[Depends(require_client_header)],
+    dependencies=[Depends(require_client_header), Depends(within_request_limit)],
 )
 async def send_decluttering_message(
     session_id: SessionId,

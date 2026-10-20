@@ -33,20 +33,16 @@ from app.accounts.tokens import (
     redact_tokens,
 )
 from app.assistant.history import append_message
+from app.before_you_buy.sessions import new_session
+from app.before_you_buy.thing import BeforeYouBuyThing
 from app.config import Settings
+from app.db import Base
 from app.decluttering.schemas import Assessment, Target
 from app.decluttering.sessions import create_session
 from app.decluttering.trials import start_trial
 from app.main import create_app
 from app.models import (
     Account,
-    AssistantMessage,
-    DeclutteringSession,
-    Item,
-    ItemEmbedding,
-    Note,
-    Trial,
-    UsageRecord,
 )
 from tests.assistant import plain_answer
 from tests.conftest import bearer, create_account, joined_session
@@ -59,9 +55,18 @@ from tests.helpers import (
     privacy_answer,
     privacy_check,
 )
-from tests.items import ITEM, new_id, note, put_item
+from tests.items import ITEM, function, new_id, note, put_item
 
 pytestmark = pytest.mark.anyio
+
+THING = BeforeYouBuyThing(
+    name="Black rain jacket",
+    notes=["A light waterproof jacket."],
+    functions=["keeps rain off"],
+    category="clothing",
+    colors=["black"],
+    purchase_price=89,
+)
 
 HEALTH = ("GET", "/api/health")
 # The routes of FastAPI's own docs, outside the contract
@@ -133,11 +138,13 @@ async def account_id_of(db_connection: AsyncConnection, token: str) -> uuid.UUID
 
 
 async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, token: str) -> None:
-    """Give the account an item with its note and its embedding entry, a photo, a note about the
-    person, a usage record, a decluttering session on the item, a trial and an exchange of the
+    """Give the account a row in every table that holds an account's rows: an item with its note,
+    its function and its embedding entry, a photo, a note about the person, a usage record, a
+    decluttering session on the item, a trial, a Before you buy session and an exchange of the
     assistant chat."""
     item_id = new_id()
-    assert (await put_item(api, token, item_id, ITEM)).status_code == 201
+    with_function = ITEM | {"functions": [function("boils water", "user")]}
+    assert (await put_item(api, token, item_id, with_function)).status_code == 201
     profile = {"notes": [note("I cycle to work", "user")]}
     assert (await api.put("/api/profile", json=profile, headers=bearer(token))).status_code == 200
     photo = io.BytesIO()
@@ -161,6 +168,7 @@ async def fill_account(api: httpx.AsyncClient, db_connection: AsyncConnection, t
         target = Target(item_id=uuid.UUID(item_id), replacements=[], assessment=assessment)
         stored = await create_session(session, account_id, target, now)
         await start_trial(session, account_id, uuid.UUID(item_id), 7, "", now, stored.id)
+        session.add(new_session(account_id, THING, None, [uuid.UUID(item_id)], now))
         await append_message(
             session, account_id, uuid.uuid4(), "What do I own?", plain_answer("One thing."), now
         )
@@ -258,17 +266,12 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
 
     assert response.status_code == 204
     assert response.content == b""
-    for column in (
-        Account.id,
-        Item.account_id,
-        Note.account_id,
-        ItemEmbedding.account_id,
-        UsageRecord.account_id,
-        DeclutteringSession.account_id,
-        Trial.account_id,
-        AssistantMessage.account_id,
-    ):
-        assert set(await db_connection.scalars(select(column))) == {other_id}
+    # Every table with an account's rows, so that a table added later cannot be left out
+    columns = [Account.id] + [
+        table.c.account_id for table in Base.metadata.sorted_tables if "account_id" in table.c
+    ]
+    for column in columns:
+        assert set(await db_connection.scalars(select(column))) == {other_id}, column
     assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
     assert not (tmp_path / "photos" / str(account_id)).exists()
     # The token stops working at once.

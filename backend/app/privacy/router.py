@@ -12,6 +12,7 @@ from app.dependencies import (
 from app.errors import error_responses
 from app.privacy.schemas import PhotoCheckResponse
 from app.privacy.service import check_photo
+from app.request_limit import within_request_limit
 from app.responses import AsciiJSONResponse
 from app.uploads import ImageUpload, read_image
 
@@ -25,6 +26,7 @@ router = APIRouter()
         "invalid_request",
         "unauthorized",
         "forbidden",
+        "rate_limited",
         "unsupported_image",
         "image_too_large",
         "personal_data",
@@ -34,7 +36,11 @@ router = APIRouter()
         "provider_timeout",
         "not_configured",
     ),
-    dependencies=[Depends(require_client_header), Depends(current_account)],
+    dependencies=[
+        Depends(require_client_header),
+        Depends(current_account),
+        Depends(within_request_limit),
+    ],
 )
 async def check_photo_privacy(
     request: Request,

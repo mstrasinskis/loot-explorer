@@ -110,7 +110,7 @@ Every model call goes through the backend, with the key in `backend/.env`, and e
 |------|-------|-----:|
 | The knowledge base | 2 embedding requests | under $0.001 |
 | The seed catalog | 1 embedding request | about $0.0002 |
-| The privacy check of a photo, before each recognition and for the photo editor | 1 model call | unknown until the privacy eval runs: the model is a router with a variable price |
+| The privacy check of a photo, before each recognition and for the photo editor | 1 model call | $0.00008 to $0.00025 in the privacy eval of 2026-10-20: the model is a router with a variable price |
 | A recognition of the demo photo | 1 model call | $0.026 |
 | The duplicate check of the recognized items | 1 embedding request | under $0.001 |
 | Saving the recognized items | 1 embedding request per item | under $0.001 |

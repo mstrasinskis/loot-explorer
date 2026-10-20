@@ -213,8 +213,8 @@ test('puts the dictated text after the draft, for the person to edit and send', 
   await input.fill('Can I wear');
 
   await page.getByTestId('dictation-start').click();
-  await expect(page.getByTestId('dictation-status')).toContainText('0:00 of 2:00');
-  await expect(page.getByTestId('dictation-status')).toContainText('0:01 of 2:00');
+  await expect(page.getByTestId('dictation-status')).toContainText('0:00 of 1:00');
+  await expect(page.getByTestId('dictation-status')).toContainText('0:01 of 1:00');
   await page.getByTestId('dictation-stop').click();
 
   await expect(input).toHaveValue('Can I wear wool socks with these boots?');
@@ -259,7 +259,7 @@ test('cancelling a recording sends nothing and turns the microphone off', async 
   await input.fill('Riga.');
 
   await page.getByTestId('dictation-start').click();
-  await expect(page.getByTestId('dictation-status')).toContainText('0:01 of 2:00');
+  await expect(page.getByTestId('dictation-status')).toContainText('0:01 of 1:00');
   await page.getByTestId('dictation-cancel').click();
   await expect(page.getByTestId('dictation-status')).toHaveCount(0);
   await expect.poll(() => microphone(page)).toEqual({ streams: 1, live: 0 });
@@ -381,17 +381,17 @@ for (const { status, code, message } of [
   });
 }
 
-test('stops at two minutes and transcribes what it recorded', async ({ page }) => {
+test('stops at a minute and transcribes what it recorded', async ({ page }) => {
   await page.clock.install();
   const requests = await mockTranscription(page, [transcribed('A long thought.')]);
   await page.goto('/');
 
   await page.getByTestId('dictation-start').click();
-  await expect(page.getByTestId('dictation-status')).toContainText('0:00 of 2:00');
+  await expect(page.getByTestId('dictation-status')).toContainText('0:00 of 1:00');
   // The recorder records in real time, whatever the page's clock says.
   await page.waitForTimeout(500);
-  await page.clock.runFor(119_000);
-  await expect(page.getByTestId('dictation-status')).toContainText('1:59 of 2:00');
+  await page.clock.runFor(59_000);
+  await expect(page.getByTestId('dictation-status')).toContainText('0:59 of 1:00');
   await page.clock.runFor(1_000);
 
   await expect(page.getByTestId('assistant-input')).toHaveValue('A long thought.');

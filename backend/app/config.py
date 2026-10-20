@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     # default is provisional until a run over the seed calibrates it (docs/backlog.md).
     function_match_threshold: float = Field(default=0.8, ge=0, le=1)
     max_upload_bytes: int = Field(default=8 * 1024 * 1024, gt=0)
+    # The requests that call a model that an account may send in a minute, beyond which they get
+    # 429 rate_limited (app/request_limit.py): a person's use stays well under, and a script that
+    # holds a token spends at that pace at most.
+    model_requests_per_minute: int = Field(default=20, gt=0)
     cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
     # The password comes from POSTGRES_PASSWORD, which Compose reads too. So the URL holds no
     # secret and may appear in docs and errors.

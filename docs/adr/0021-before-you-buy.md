@@ -32,7 +32,7 @@
 
 - **A third agent, on a third chat model instance.** A switch of `CHAT_MODEL` changes all three. Before you buy shares the assistant's tools, trace, tool runner, usage middleware and grounding helpers, so a change there touches three agents.
 - **A second prompt on the recognition model, with no eval of its own.** The recognition eval measures the capture's prompt on photos of belongings, and the new prompt rests on the author's check with photos of products. A change to the shared output schema or validation touches both prompts.
-- **More spending:** a recognition call per photo, an embedding per session and up to five model calls per turn. Nothing limits the runs per account, and the daily limit, when it is built, must cover the Before you buy routes ([backlog.md](../backlog.md#a-daily-limit-per-account)).
+- **More spending:** a recognition call per photo, an embedding per session and up to five model calls per turn. Only the pace of the runs is limited, as every request that calls a model, 20 an account a minute, and the daily limit, when it is built, must cover the Before you buy routes ([backlog.md](../backlog.md#a-daily-limit-per-account)).
 - **The nearest items may be unrelated.** Without a threshold, a small catalog or an unusual thing gives ten items of which few or none are alike. The rules ask the agent to name only the alike ones, so the opening rests on its judgment.
 - **The outcomes wait for a reader:** `skip` and `buy` are recorded per session, and nothing reads them yet.
 - **The checks against a real model are the author's:** the new recognition prompt on real photos, the assistant check of the purchase offer and real session turns. The tests run scripted turns, as the other agents' do, and no end-to-end test exists.

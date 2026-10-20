@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { transcribe } from './transcriptionApi';
 
-/** The longest recording. At the limit the recording stops and goes to transcription. */
-export const MAX_RECORDING_SECONDS = 120;
+/**
+ * The longest recording, which the backend refuses past by a few seconds. At the limit the
+ * recording stops and goes to transcription.
+ */
+export const MAX_RECORDING_SECONDS = 60;
 // A shorter recording is a slip of the finger, not worth a billed call.
 const MIN_RECORDING_MS = 1_000;
 // The formats that the backend reads, by preference: Chrome, Edge and Firefox record WebM, older
 // Firefox Ogg, and Safari MP4.
 const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'];
-// Plenty for speech, and two minutes stay under 1 MB.
+// Plenty for speech, and a minute stays under 500 KB.
 const AUDIO_BITS_PER_SECOND = 64_000;
 
 const UNSUPPORTED_MESSAGE = "This browser can't record audio here. Type your message instead.";

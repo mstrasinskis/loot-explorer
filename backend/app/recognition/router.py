@@ -13,6 +13,7 @@ from app.errors import ApiError, error_responses
 from app.privacy.service import check_photo
 from app.recognition.schemas import RecognizeResponse
 from app.recognition.service import recognize_image
+from app.request_limit import within_request_limit
 from app.responses import AsciiJSONResponse
 from app.uploads import ImageUpload, read_image
 
@@ -26,6 +27,7 @@ router = APIRouter()
         "invalid_request",
         "unauthorized",
         "forbidden",
+        "rate_limited",
         "unsupported_image",
         "image_too_large",
         "personal_data",
@@ -37,7 +39,11 @@ router = APIRouter()
         "provider_timeout",
         "not_configured",
     ),
-    dependencies=[Depends(require_client_header), Depends(current_account)],
+    dependencies=[
+        Depends(require_client_header),
+        Depends(current_account),
+        Depends(within_request_limit),
+    ],
 )
 async def recognize(
     request: Request,

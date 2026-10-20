@@ -97,11 +97,13 @@ export const recognizeThings = async (photo: string): Promise<Recognition> => {
     );
     return { things: items, usage, privacyUsage };
   } catch (error) {
+    // The cause tells the page whether the same photo may be sent again.
     throw new Error(
       userMessage(error, RECOGNITION_UNAVAILABLE_MESSAGE, {
         ...RECOGNITION_MESSAGES,
         personal_data: personalDataMessage(error),
       }),
+      { cause: error },
     );
   }
 };

@@ -393,6 +393,20 @@ def test_choice_without_a_message_is_provider_error_and_billed(client: TestClien
     )
 
 
+def test_the_answer_is_bounded_and_one_cut_at_the_bound_is_invalid_and_billed(
+    client: TestClient,
+) -> None:
+    with respx.mock:
+        route = answer_with(completion(model_output(ITEM_OUTPUT), finish_reason="length"))
+        response = post_image(client)
+
+    assert sent_body(route)["max_tokens"] == 32768
+    assert response.status_code == 502
+    assert response.json() == error(
+        "invalid_model_output", "The model output reached its token limit.", EXPECTED_USAGE
+    )
+
+
 def test_timeout_is_provider_timeout_with_unknown_usage(client: TestClient) -> None:
     with respx.mock:
         privacy_check()

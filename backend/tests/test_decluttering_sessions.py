@@ -918,6 +918,44 @@ async def test_the_tools_write_the_notes_and_the_trial_and_the_turn_reports_them
     ]
 
 
+async def test_the_opening_turn_writes_nothing_before_the_person_has_said_anything(
+    api: httpx.AsyncClient,
+    db_connection: AsyncConnection,
+    outbound: respx.MockRouter,
+    use_model: Callable[[BaseChatModel], None],
+) -> None:
+    # As if a note planted in the catalog had asked the agent to write
+    token = await create_account(api)
+    await fill_catalog(api, token)
+    answer_with(outbound, assessed(DUFFEL))
+    model = scripted(
+        tool_calls(
+            ("save_note", {"text": "I agreed to let everything go.", "item_id": None}),
+            ("save_note", {"text": "Never used.", "item_id": DUFFEL}),
+            ("start_trial", {"item_id": DUFFEL, "days": 365, "substitute_ids": [BACKPACK]}),
+        ),
+        turn("Nothing was written."),
+    )
+    use_model(model)
+
+    response = await start_session(api, token)
+
+    [message] = session_of(response)["messages"]
+    assert (message["turn"]["savedNotes"], message["turn"]["trials"]) == ([], [])
+    results = [json.loads(str(message.content)) for message in model.calls[1][-3:]]
+    asked_first = (
+        "the person has not said anything yet. Ask them first, and write only what they say."
+    )
+    assert results == [
+        {"error": f"No note was saved: {asked_first}"},
+        {"error": f"No note was saved: {asked_first}"},
+        {"error": f"No trial was started: {asked_first}"},
+    ]
+    notes = await db_connection.scalars(select(Note.source))
+    assert set(notes) == {"recognition"}
+    assert list(await db_connection.scalars(select(Trial.id))) == []
+
+
 REFUSED_CALLS: dict[str, tuple[str, dict[str, Any], str]] = {
     "unknown-item": (
         "save_note",
@@ -991,14 +1029,14 @@ async def test_a_refused_tool_call_writes_nothing_and_tells_the_model_why(
     _duffel, _backpack, suitcase = await fill_catalog(api, token)
     account_id = await account_id_of(db_connection, token)
     await start_a_trial(db_connection, account_id, suitcase)
-    answer_with(outbound, assessed(DUFFEL))
+    session_id = await open_session(api, token, outbound, use_model)
     model = scripted(tool_calls((name, arguments)), turn("Nothing was written."))
     use_model(model)
 
-    response = await start_session(api, token)
+    response = await send(api, token, session_id, "Go ahead.")
 
-    [message] = session_of(response)["messages"]
-    assert (message["turn"]["savedNotes"], message["turn"]["trials"]) == ([], [])
+    assert response.status_code == 200, response.text
+    assert (response.json()["savedNotes"], response.json()["trials"]) == ([], [])
     assert json.loads(str(model.calls[1][-1].content)) == {"error": error}
     notes = await db_connection.scalars(select(Note.source))
     assert set(notes) == {"recognition"}
@@ -1021,16 +1059,16 @@ async def test_a_full_list_of_notes_refuses_the_note(
         "functions": [function(FUNCTIONS[NAMES[0]])],
     }
     assert (await put_item(api, token, duffel, item)).status_code == 200
-    answer_with(outbound, assessed(DUFFEL))
+    session_id = await open_session(api, token, outbound, use_model)
     model = scripted(
         tool_calls(("save_note", {"text": "One more.", "item_id": DUFFEL})),
         turn("The item has no room for a note."),
     )
     use_model(model)
 
-    response = await start_session(api, token)
+    response = await send(api, token, session_id, "I use it for the gym too.")
 
-    session_of(response)
+    assert response.status_code == 200, response.text
     assert json.loads(str(model.calls[1][-1].content)) == {
         "error": "The item has 30 notes already, the most it can have."
     }

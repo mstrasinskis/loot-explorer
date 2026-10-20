@@ -27,13 +27,13 @@ Each entry says what it blocks. Going live on Render and Supabase, which Stage 7
   - Everyone with an account can send photos to recognition, and the server's OpenRouter key pays for each one. They can also store items and photos.
   - A decluttering start is one assessment call over at most five items and an opening turn, and nothing limits the starts; a session's turn is up to four model calls, each with the catalog ([ADR-0017](adr/0017-decluttering-with-write-tools.md), [ADR-0023](adr/0023-decluttering-by-item.md)).
   - Before you buy adds a recognition call per photo, an embedding per session and up to five model calls per turn ([ADR-0021](adr/0021-before-you-buy.md)).
-  - The app bounds neither the number of requests nor the spending. The checks on the model output run only after a call is billed.
+  - The app bounds the pace, not the spending: an account may send 20 requests that call a model a minute, `MODEL_REQUESTS_PER_MINUTE`, so a script that keeps to it sends 28,800 a day. Each model call caps the tokens of its answer, so a call's output has a price ceiling, but not its input, which grows with the catalog in a session's prompt. The saves' embeddings and the MCP server's searches count against nothing. The checks on the model output run only after a call is billed.
   - The sign-up password is shared. It cannot be revoked per person, and nothing limits the guesses at it.
-- **To resolve:** nothing plans these limits. Stage 7 prepared a deployment without them on 2026-09-28. The daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in [A daily limit per account](#a-daily-limit-per-account) below, and the key's small prepaid balance is the hard cap on spending. A sign-up for anyone needs at least:
+- **To resolve:** nothing plans the limits beyond the pace. Stage 7 prepared a deployment without them on 2026-09-28. The daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in [A daily limit per account](#a-daily-limit-per-account) below, and the key's small prepaid balance is the hard cap on spending. A sign-up for anyone needs at least:
   - sign-up per IP address, and an invite code per person instead of the shared password
-  - items and photo storage per account. The upload size is already capped.
+  - items and photo storage per account. The size of a request body is already capped, before the token check, and so is the upload's.
   - a daily spending budget for the server's OpenRouter key
-  - 429 for each exceeded limit
+  - 429 for each exceeded limit, as `rate_limited` answers the pace's
 - **Until then:** on the author's machine, the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)). In the cloud, the sign-up password closes sign-up, the credit limit of the cloud's own OpenRouter key caps the spending, and the password goes only to people the author trusts with the credits ([deployment.md](deployment.md#the-sign-up-password)).
 
 ## Provisional decisions
@@ -89,13 +89,25 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 ### Provisional privacy model
 
 - **Blocks:** nothing. Every photo is checked, and a check that fails stores nothing.
-- **Decision for now:** `typesafe/jev-router`, chosen by the author on 2026-10-20 to measure what a privacy check costs, without an evaluation ([ADR-0026](adr/0026-photo-privacy-check.md)).
+- **Decision for now:** `typesafe/jev-router`, chosen by the author on 2026-10-20 to measure what a privacy check costs, and compared with no other model ([ADR-0026](adr/0026-photo-privacy-check.md)).
 - **Why it is debt:**
-  - It is a router: OpenRouter picks the model behind each request, with a variable price, so neither the cost of a check nor the quality of its decisions is known before a run, and both can change from one request to the next.
+  - It is a router: OpenRouter picks the model behind each request, with a variable price, so the cost of a check and the quality of its decisions can change from one request to the next. The eval's one round of 2026-10-20 went to at least two models, by their token counts, at $0.00008 to $0.00025 a check.
+  - In that round it matched 7 of 8 checks: it turned away the five photos with personal data, each for the expected categories, and passed the two recognition photos, but its answer on the kettle's box did not fit the schema, so the app would have said that the photo was not checked. One round cannot say how often that happens.
   - Which provider sees the photo, and how long it keeps it, the app does not know.
   - The eval's photos are drawings with made-up data. No run has seen a real face, a reflection, a screen, handwriting or a script other than Latin.
-- **To resolve:** the author runs, in `backend/`, `uv run python -m evals.privacy.run --max-cost-usd 0.25`, then with `--model` on one or two models with a fixed price and image input, and keeps the model whose run has no missed rejection, the fewest false rejections and a known cost per check. The outcome goes into ADR-0026 and [architecture.md](architecture.md#privacy-eval), a switch of the model into a commit of its own, and this entry goes.
+- **To resolve:** the author runs, in `backend/`, `uv run python -m evals.privacy.run --runs 3 --max-cost-usd 0.25`, to see how often an answer fails, then with `--model` on one or two models with a fixed price and image input, and keeps the model whose run has no missed rejection, the fewest false rejections and a known cost per check. The outcome goes into ADR-0026 and [architecture.md](architecture.md#privacy-eval), a switch of the model into a commit of its own, and this entry goes.
 - **Not covered:** `PUT /api/items/{id}/photo` and the API used without the app store what they are sent, and the server strips no EXIF, by the author's decision ([architecture.md](architecture.md#photo-privacy-check-2)).
+
+### The crops finer than the privacy check saw
+
+- **Blocks:** nothing.
+- **Decision for now:** the capture and Before you buy cut each item's photo from the photo as taken, while the privacy check sees the scene resized to 1,024 px, and the crops are not checked again ([ADR-0026](adr/0026-photo-privacy-check.md)).
+- **Why it is debt:** a phone takes its photo at up to 4,000 px, so a small item's crop can hold four times the detail that the check saw. A pharmacy label or a parcel's address too small to read in the checked scene can be legible in the item's stored photo, or in the crop that a Before you buy session stores.
+- **To resolve:** a way that keeps the detail and closes the gap, measured with the privacy eval on scenes with small print, such as:
+  - the check on the scene at a larger size, such as 2,048 px, for more image tokens per check
+  - one more check after the recognition, on the crops laid out as one image
+  - a check only of the crops that come out much finer than the checked scene, the small items'
+- **Not chosen:** cutting the crops from the checked photo closes the gap, and leaves a small item's photo only the pixels it had in the 1,024 px scene. The author keeps the detail.
 
 ### The function-match threshold not calibrated
 
@@ -189,7 +201,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Why:** Stage 3b proposed a bound on the requests that call a model, per account and day, as the course's optional rate-limiting task. On 2026-09-28 the author decided to run without a limit for now, and the limit left the stage. The key's small prepaid balance stays the hard cap on spending ([Abuse and spending limits](#abuse-and-spending-limits)).
 - **Decluttering added two kinds of runs** that the design below must cover: the start, `POST /api/decluttering/sessions`, one assessment call over at most five items and the opening turn, and the session turns, `…/{id}/messages`, each up to four model calls. The proposal put no limit on them until the validation says what the journey is worth ([excess-review-proposal.md](excess-review-proposal.md#cost)).
 - **Before you buy added two more** ([ADR-0021](adr/0021-before-you-buy.md)): its recognition, `POST /api/before-you-buy/recognize`, and its session turns, `POST /api/before-you-buy/sessions`, which embeds the thing before the opening turn, and `…/{id}/messages`, each up to five model calls.
-- **The design, as decided while detailing 3b:** count the account's `usage_records` of the UTC day, which are the billed calls that Settings already shows, so an assistant question counts each of its model calls, a decluttering turn each of its own, and every saved item its embedding. The number is a setting. A dependency after `require_client_header` counts and commits, and refuses `POST /api/recognize`, `POST /api/items/duplicates`, `POST /api/assistant/messages`, `POST /api/decluttering/sessions`, `POST /api/decluttering/sessions/{id}/messages`, `POST /api/before-you-buy/recognize`, `POST /api/before-you-buy/sessions` and `POST /api/before-you-buy/sessions/{id}/messages` with 429 and a code of its own before any model call. A save at the limit keeps the item and skips its embedding in `embed_item`, with a log line, for the backfill. The seed and the backfill stay unlimited. The frontend adds the code to its maps in `src/api/errors.ts`, `src/features/capture/recognitionApi.ts`, `src/features/assistant/assistantApi.ts`, `src/features/decluttering/declutteringApi.ts`, `src/features/decluttering/sessionsApi.ts` and `src/features/beforeYouBuy/beforeYouBuyApi.ts`, and an explicit branch for the duplicate check, whose error has no map.
+- **The design, as decided while detailing 3b:** count the account's `usage_records` of the UTC day, which are the billed calls that Settings already shows, so an assistant question counts each of its model calls, a decluttering turn each of its own, and every saved item its embedding. The number is a setting. A dependency after `require_client_header` counts and commits, and refuses `POST /api/recognize`, `POST /api/photos/check`, `POST /api/transcribe`, `POST /api/items/duplicates`, `POST /api/functions/refresh`, `POST /api/assistant/messages`, `POST /api/decluttering/sessions`, `POST /api/decluttering/sessions/{id}/messages`, `POST /api/before-you-buy/recognize`, `POST /api/before-you-buy/sessions` and `POST /api/before-you-buy/sessions/{id}/messages`, and the MCP server's tools that embed a query, with 429 and a code of its own before any model call; the per-minute limit's dependency, `within_request_limit()` in `backend/app/request_limit.py`, already sits on those eleven routes. A save at the limit keeps the item and skips its embedding in `embed_item`, with a log line, for the backfill. The seed and the backfill stay unlimited. The frontend adds the code to `ERROR_CODES` in `src/api/errors.ts`, and its text to `userMessage()` there, which every feature shares, as it shares that of `rate_limited`.
 - **Where to start:** `backend/app/dependencies.py` for the dependency, `backend/app/usage/service.py` for the count, `backend/app/search/index.py` for the save. The DB-less tests override the dependency in `without_accounts()` of `backend/tests/conftest.py`.
 
 ### Names for the form fields
@@ -314,6 +326,27 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 - **Why:** Render requests `GET /api/health`, the `healthCheckPath` of `render.yaml`, every five seconds, and each request writes two lines: the JSON line of `log_request` in `backend/app/main.py`, and uvicorn's access line. On 2026-09-30 the tail of the cloud's log held nothing else, so the runbook's check 9 has to search the log ([deployment.md](deployment.md#checks)).
 - **Where to start:** skip both lines of a health check that answered 200, and keep those of one that failed, the case that Render's checks exist for: in `log_request`, and with a filter on uvicorn's access logger, to which `_configure_logging` in the same file already adds the token filter. The backend README's [Logs](../backend/README.md#logs) section then names the exception.
+
+### The open findings of the security review
+
+- **Why:** the review of 2026-10-20 fixed what it confirmed within its scope, and left nine findings open, O-1 to O-9 in [security-review.md](security-review.md#open-findings). O-1, a day's spending, is the gate [Abuse and spending limits](#abuse-and-spending-limits). O-2, the crops finer than the privacy check saw, is the entry [of its own](#the-crops-finer-than-the-privacy-check-saw), and O-9, the demo credentials in the README and the history, the author accepted. The others block nothing.
+- **Where to start**, by finding:
+  - **O-4:**
+    - drop the JPEG comment from the thumbnail in `_make_thumbnail()` of `backend/app/catalog/photos.py`
+    - re-encode a photo that `PUT /api/items/{id}/photo` stores, so that a direct client's metadata goes too
+  - **O-5:** a command for the operator that lists the photo folders whose account no longer exists, and deletes them.
+  - **O-6:**
+    - log the number of the dropped handles instead of the handles
+    - log the kind of an MCP tool's error instead of its text
+    - keep the DETAIL of a database error out of the log
+  - **O-7:**
+    - lock the session's row for a turn, or compare a version before its write
+    - store a session's turn through `storable_json()` of `backend/app/assistant/history.py`
+    - check the notes limit under the item's row lock
+  - **O-8:**
+    - on the author's machine: a Host check in the backend, `allowedHosts` of Vite limited to the local names, and `SIGNUP_PASSWORD` set
+    - in the cloud: `Cache-Control: no-store` on the API's JSON, HSTS, and no `/docs`
+- **O-3** needs no code first: it needs the paid assistant checks, which hold the injection case, to run on every change of a prompt or a model.
 
 ## Repository hygiene
 

@@ -48,6 +48,7 @@ from app.knowledge.store import KnowledgeStoreDep
 from app.llm.chat import ChatModelDep
 from app.llm.embeddings import EmbeddingsDep
 from app.llm.tracing import TracingDep
+from app.request_limit import within_request_limit
 from app.responses import ascii_event
 
 router = APIRouter()
@@ -80,8 +81,10 @@ AssistantRunDep = Annotated[AssistantRun, Depends(assistant_run)]
 @router.post(
     "/api/assistant/messages",
     response_class=EventSourceResponse,
-    responses=error_responses("invalid_request", "unauthorized", "forbidden", "not_configured"),
-    dependencies=[Depends(require_client_header)],
+    responses=error_responses(
+        "invalid_request", "unauthorized", "forbidden", "rate_limited", "not_configured"
+    ),
+    dependencies=[Depends(require_client_header), Depends(within_request_limit)],
 )
 async def send_message(
     body: AssistantRequest,

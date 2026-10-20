@@ -1,4 +1,4 @@
-import { ApiRequestError, type PrivacyCategory } from '../api/errors';
+import { ApiRequestError, type ErrorCode, type PrivacyCategory } from '../api/errors';
 
 // Keyed by the generated union, so a category that the backend adds fails `tsc` until it has its
 // words here.
@@ -16,6 +16,22 @@ const RETAKE_HINT =
   'Retake it with nothing personal in view, the background and reflections included.';
 
 const listFormat = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
+
+// The answers about the photo itself, after which only another photo helps.
+const PHOTO_ERROR_CODES: ReadonlySet<ErrorCode> = new Set([
+  'personal_data',
+  'sensitive_content',
+  'unsupported_image',
+  'image_too_large',
+]);
+
+/**
+ * Whether a request failed for the photo itself, so that sending the same photo again cannot help.
+ * A photo that the privacy check turned away is retaken, never sent again until a check lets it
+ * through.
+ */
+export const isAboutPhoto = (error: unknown): boolean =>
+  error instanceof ApiRequestError && error.code !== null && PHOTO_ERROR_CODES.has(error.code);
 
 /**
  * The text of a photo that the privacy check turned away, `personal_data`: what it found, by

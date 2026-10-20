@@ -20,6 +20,8 @@ from app.schemas import Usage
 OUTPUT_SCHEMA_NAME = "item_functions"
 # Low, as the decluttering's: the record is short, and the answer a few phrases.
 EXTRACTION_REASONING_EFFORT = "low"
+# A few phrases, and the reasoning before them
+EXTRACTION_MAX_TOKENS = 4096
 
 EXTRACTION_PROMPT = f"""You name the functions of one belonging of a person: what it can do, as any thing of its kind can.
 
@@ -73,6 +75,7 @@ def build_request_body(model: str, text: str) -> dict[str, object]:
             {"role": "user", "content": text},
         ],
         "reasoning": {"effort": EXTRACTION_REASONING_EFFORT},
+        "max_tokens": EXTRACTION_MAX_TOKENS,
         # OpenRouter then skips any provider that would ignore the structured output.
         "provider": {"require_parameters": True},
         "response_format": {

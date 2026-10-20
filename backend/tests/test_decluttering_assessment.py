@@ -424,6 +424,7 @@ async def test_the_call_sends_the_items_with_the_schema_and_maps_the_answer(
             {"role": "user", "content": ASSESSMENT_INPUT},
         ],
         "reasoning": {"effort": "low"},
+        "max_tokens": 16384,
         "provider": {"require_parameters": True},
         "response_format": {
             "type": "json_schema",
@@ -487,8 +488,13 @@ async def test_fences_around_the_answer_are_removed(
             "The model output is invalid: assessments: Input should be a valid list",
         ),
         (completion(""), "invalid_model_output", "The model returned no output."),
+        (
+            completion(OUTPUT, finish_reason="length"),
+            "invalid_model_output",
+            "The model output reached its token limit.",
+        ),
     ],
-    ids=["refusal", "not-json", "wrong-shape", "empty"],
+    ids=["refusal", "not-json", "wrong-shape", "empty", "cut-off"],
 )
 async def test_a_bad_answer_fails_with_its_code_and_the_usage(
     make_settings: Callable[..., Settings], body: dict[str, Any], code: str, message: str

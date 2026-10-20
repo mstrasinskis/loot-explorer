@@ -14,7 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import async_sessionmaker
-from starlette.datastructures import MutableHeaders
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -39,6 +39,7 @@ from app.privacy.router import router as privacy_router
 from app.privacy.schemas import PrivacyCategory
 from app.profile.router import router as profile_router
 from app.recognition.router import router as recognition_router
+from app.request_limit import RequestLimit
 from app.responses import AsciiJSONResponse
 from app.schemas import Usage
 from app.search.router import router as search_router
@@ -46,6 +47,8 @@ from app.transcription.router import router as transcription_router
 from app.usage.router import router as usage_router
 
 REQUEST_ID_HEADER = "X-Request-ID"
+# What a body may hold beside the largest upload: the multipart framing and the other fields
+BODY_SLACK_BYTES = 64 * 1024
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -67,6 +70,7 @@ def error_response(
     usage: Usage | None = None,
     details: list[FieldError] | None = None,
     categories: list[PrivacyCategory] | None = None,
+    retry_after_seconds: int | None = None,
 ) -> Response:
     request.state.log_fields["error_code"] = code
     body = ErrorResponse(
@@ -74,14 +78,26 @@ def error_response(
         usage=usage,
     )
     status = ERROR_STATUS[code]
+    headers: dict[str, str] = {}
     # A 401 must name the scheme that authenticates (RFC 9110).
-    headers = {"WWW-Authenticate": "Bearer"} if status == 401 else None
+    if status == 401:
+        headers["WWW-Authenticate"] = "Bearer"
+    if retry_after_seconds is not None:
+        headers["Retry-After"] = str(retry_after_seconds)
     return AsciiJSONResponse(body.model_dump(mode="json"), status_code=status, headers=headers)
 
 
 async def handle_api_error(request: Request, exc: Exception) -> Response:
     assert isinstance(exc, ApiError)
-    return error_response(request, exc.code, exc.message, exc.usage, exc.details, exc.categories)
+    return error_response(
+        request,
+        exc.code,
+        exc.message,
+        exc.usage,
+        exc.details,
+        exc.categories,
+        exc.retry_after_seconds,
+    )
 
 
 async def handle_validation_error(request: Request, exc: Exception) -> Response:
@@ -106,7 +122,53 @@ async def handle_http_exception(request: Request, exc: Exception) -> Response:
     # Routing errors, such as 404 and 405, keep the default body.
     if exc.status_code == 400:
         return error_response(request, "invalid_request", str(exc.detail))
+    if isinstance(exc, BodyTooLarge):
+        return error_response(request, "request_too_large", str(exc.detail))
     return await http_exception_handler(request, exc)
+
+
+class BodyTooLarge(StarletteHTTPException):
+    """A body that grew past the limit while a route read it. An HTTPException, because FastAPI
+    turns any other error of its body reading into a 400."""
+
+    def __init__(self, max_bytes: int) -> None:
+        super().__init__(413, f"The request body is larger than {max_bytes} bytes.")
+
+
+class BodyLimit:
+    """Refuses a request body larger than `max_bytes`: at once by its Content-Length, and by the
+    bytes received for a body sent without one. FastAPI reads and parses the whole body before
+    a route's dependencies run, the client header's and the token's checks among them, so
+    without this a caller with no token could make the server hold a body of any size in
+    memory, or spool a multipart one to disk."""
+
+    def __init__(self, app: ASGIApp, max_bytes: int) -> None:
+        self.app = app
+        self.max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        declared = Headers(scope=scope).get("content-length", "")
+        if declared.isdigit() and int(declared) > self.max_bytes:
+            response = error_response(
+                Request(scope), "request_too_large", BodyTooLarge(self.max_bytes).detail
+            )
+            await response(scope, receive, send)
+            return
+        received = 0
+
+        async def receive_within_limit() -> Message:
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > self.max_bytes:
+                    raise BodyTooLarge(self.max_bytes)
+            return message
+
+        await self.app(scope, receive_within_limit, send)
 
 
 class RequestLog:
@@ -247,6 +309,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
+    app.state.request_limit = RequestLimit(settings.model_requests_per_minute)
     generate_openapi = app.openapi
 
     def openapi() -> dict[str, Any]:
@@ -259,6 +322,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_exception_handler(ApiError, handle_api_error)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(StarletteHTTPException, handle_http_exception)
+    # Inside RequestLog, which logs its refusals, and outside the routes, which read the body
+    app.add_middleware(BodyLimit, max_bytes=settings.max_upload_bytes + BODY_SLACK_BYTES)
     app.add_middleware(RequestLog)
     app.add_middleware(
         CORSMiddleware,

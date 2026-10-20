@@ -11,6 +11,7 @@ import { useUserStore } from '../../store';
 import { formatAiCost } from '../../utils/aiUtils';
 import { things as countThings } from '../../utils/formatUtils';
 import { cropImage, resizeImage } from '../../utils/imageUtils';
+import { isAboutPhoto } from '../../utils/photoPrivacy';
 import CaptureFootBar from '../capture/preview/CaptureFootBar';
 import { getDetectionCenterStyle } from '../capture/preview/capturePreviewUtils';
 import { type DetectedThing, recognizeThings, useStartSession } from './beforeYouBuyApi';
@@ -165,15 +166,18 @@ const BeforeYouBuy: React.FC = () => {
               className="flex flex-col items-start gap-3"
             >
               <p className="text-destructive">{recognition.error.message}</p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-test-id="before-you-buy-recognition-retry-button"
-                onClick={() => void recognition.refetch()}
-              >
-                Try again
-              </Button>
+              {/* After an answer about the photo itself, only another photo helps. */}
+              {!isAboutPhoto(recognition.error.cause) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-test-id="before-you-buy-recognition-retry-button"
+                  onClick={() => void recognition.refetch()}
+                >
+                  Try again
+                </Button>
+              )}
             </div>
           ) : things === undefined ? null : things.length === 0 ? (
             <h2 className="font-heading text-xl font-medium">

@@ -204,6 +204,7 @@ async def test_a_run_asks_the_model_for_each_item_writes_its_functions_and_embed
     sent = json.loads(route.calls[0].request.content)
     assert sent["model"] == CHAT_MODEL
     assert sent["reasoning"] == {"effort": EXTRACTION_REASONING_EFFORT}
+    assert sent["max_tokens"] == 4096
     assert sent["provider"] == {"require_parameters": True}
     assert sent["response_format"]["json_schema"]["name"] == OUTPUT_SCHEMA_NAME
     assert sent["response_format"]["json_schema"]["strict"] is True
@@ -450,3 +451,16 @@ def test_without_a_key_the_refresh_is_not_configured_and_calls_nobody(
 
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "not_configured"
+
+
+def test_without_a_key_a_request_without_a_token_is_still_unauthorized(
+    make_settings: Callable[..., Settings],
+) -> None:
+    # The token check comes first, so a stranger cannot tell whether the server has a key.
+    app = create_app(make_settings(openrouter_api_key=None))
+
+    with TestClient(app) as client, respx.mock:
+        response = client.post(PATH, headers=CLIENT_HEADERS)
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "unauthorized"

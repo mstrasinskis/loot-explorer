@@ -17,12 +17,14 @@ ErrorCode = Literal[
     "image_too_large",
     "unsupported_audio",
     "audio_too_large",
+    "request_too_large",
     "sensitive_content",
     "personal_data",
     "low_confidence",
     "unsupported_content",
     "invalid_model_output",
     "call_limit_exceeded",
+    "rate_limited",
     "provider_error",
     "provider_timeout",
     "not_configured",
@@ -38,12 +40,14 @@ ERROR_STATUS: dict[ErrorCode, int] = {
     "image_too_large": 413,
     "unsupported_audio": 415,
     "audio_too_large": 413,
+    "request_too_large": 413,
     "sensitive_content": 422,
     "personal_data": 422,
     "low_confidence": 422,
     "unsupported_content": 422,
     "invalid_model_output": 502,
     "call_limit_exceeded": 502,
+    "rate_limited": 429,
     "provider_error": 502,
     "provider_timeout": 504,
     "not_configured": 503,
@@ -86,7 +90,8 @@ class ErrorResponse(ApiModel):
 
 class ApiError(Exception):
     """A failed request. `usage` is set when the provider billed the request, `details` for a
-    failed validation, and `categories` for a photo that shows personal data."""
+    failed validation, `categories` for a photo that shows personal data, and
+    `retry_after_seconds`, the Retry-After header, for a request over the limit."""
 
     def __init__(
         self,
@@ -95,6 +100,7 @@ class ApiError(Exception):
         usage: Usage | None = None,
         details: list[FieldError] | None = None,
         categories: list[PrivacyCategory] | None = None,
+        retry_after_seconds: int | None = None,
     ) -> None:
         super().__init__(message)
         self.code: ErrorCode = code
@@ -102,6 +108,7 @@ class ApiError(Exception):
         self.usage = usage
         self.details = details
         self.categories = categories
+        self.retry_after_seconds = retry_after_seconds
 
 
 def invalid_request(problems: list[FieldError]) -> ApiError:

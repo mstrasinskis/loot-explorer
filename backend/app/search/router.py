@@ -6,6 +6,7 @@ from app.db import SessionDep
 from app.dependencies import CurrentAccount, UsageRecorder, require_client_header
 from app.errors import error_responses
 from app.llm.embeddings import EmbeddingsDep
+from app.request_limit import within_request_limit
 from app.search.duplicates import find_duplicates
 from app.search.schemas import Duplicates, DuplicatesRequest, DuplicatesResponse
 from app.usage.service import with_usage
@@ -19,11 +20,12 @@ router = APIRouter()
         "invalid_request",
         "unauthorized",
         "forbidden",
+        "rate_limited",
         "provider_error",
         "provider_timeout",
         "not_configured",
     ),
-    dependencies=[Depends(require_client_header)],
+    dependencies=[Depends(require_client_header), Depends(within_request_limit)],
 )
 async def check_duplicates(
     body: DuplicatesRequest,

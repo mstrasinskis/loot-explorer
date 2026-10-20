@@ -6,6 +6,7 @@ import { userMessage } from '../../api/errors';
 import { analyzeImage } from './recognitionApi';
 import { capturePhoto, PHOTO_CAPTURE_FAILED_ALERT } from '../../utils/capturePhoto';
 import { fileToDataUrl, resizeImage } from '../../utils/imageUtils';
+import { isAboutPhoto } from '../../utils/photoPrivacy';
 import AppHeader from '../../components/app/AppHeader';
 import PendingItemRow from './preview/PendingItemRow';
 import CapturePhotoOverlay from './preview/CapturePhotoOverlay';
@@ -52,6 +53,8 @@ const CapturePreview: React.FC = () => {
   const [privacyCostCents, setPrivacyCostCents] = useState<number | null>(null);
   const showAiCosts = useUserStore((state) => state.showAiCosts);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+  // False after an answer about the photo itself, such as personal data on it
+  const [canRetryAnalysis, setCanRetryAnalysis] = useState(true);
   const [isScrollTopVisible, setIsScrollTopVisible] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const hasStartedAnalysis = React.useRef(false);
@@ -141,6 +144,7 @@ const CapturePreview: React.FC = () => {
       setTotalCostCents(null);
       setPrivacyCostCents(null);
       setAnalysisError(error instanceof Error ? error.message : 'Failed to analyze photo.');
+      setCanRetryAnalysis(!(error instanceof Error && isAboutPhoto(error.cause)));
     } finally {
       setIsAnalyzing(false);
     }
@@ -226,18 +230,20 @@ const CapturePreview: React.FC = () => {
             >
               <p className="text-destructive">{analysisError}</p>
               <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  data-test-id="capture-retry-analysis-button"
-                  onClick={() => {
-                    if (!sourcePhoto) return;
-                    void performAnalysis(photoPreview, sourcePhoto);
-                  }}
-                >
-                  Try again
-                </Button>
+                {canRetryAnalysis && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-test-id="capture-retry-analysis-button"
+                    onClick={() => {
+                      if (!sourcePhoto) return;
+                      void performAnalysis(photoPreview, sourcePhoto);
+                    }}
+                  >
+                    Try again
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="outline"

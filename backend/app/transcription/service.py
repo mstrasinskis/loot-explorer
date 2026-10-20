@@ -9,17 +9,21 @@ from fastapi import File, UploadFile
 from app.config import Settings
 from app.errors import ApiError
 from app.llm.openrouter import post, read_usage
+from app.transcription.duration import audio_seconds
 from app.transcription.schemas import TranscriptionResponse
 
-# The frontend stops a recording after two minutes, which takes under 2 MB at the bitrates that
-# browsers record speech at. The limit leaves room for a browser that records at 256 kbps.
-MAX_AUDIO_BYTES = 4 * 1024 * 1024
+# The frontend stops a recording after a minute, which it asks the browser to record at 64 kbps,
+# under 500 KB. The limit leaves room for a browser that records at 256 kbps.
+MAX_AUDIO_BYTES = 2 * 1024 * 1024
+# The minute and the moment that the frontend's stop takes to land. The provider bills by the
+# length, which the size does not bound: a low bitrate fits an hour in the bytes of a minute.
+MAX_AUDIO_SECONDS = 65
 
 AudioUpload = Annotated[
     UploadFile,
     File(
-        description="The recording as WebM, Ogg or MP4 audio, the formats that browsers record. "
-        "The declared type is ignored."
+        description="The recording as Opus in WebM or Ogg, or AAC in MP4, the formats that "
+        f"browsers record, of up to {MAX_AUDIO_SECONDS} seconds. The declared type is ignored."
     ),
 ]
 
@@ -36,8 +40,8 @@ def detect_audio_format(data: bytes) -> str | None:
 
 
 async def read_audio(upload: UploadFile, log: dict[str, object]) -> tuple[bytes, str]:
-    """The uploaded recording and its format. The declared type is ignored. The size and the
-    format go into the request log."""
+    """The uploaded recording and its format. The declared type is ignored, and the length is
+    counted from the audio itself. The size, the format and the length go into the request log."""
     # Reading one byte past the limit tells a file at the limit from a larger one.
     data = await upload.read(MAX_AUDIO_BYTES + 1)
     log["audio_bytes"] = len(data)
@@ -49,6 +53,17 @@ async def read_audio(upload: UploadFile, log: dict[str, object]) -> tuple[bytes,
     if audio_format is None:
         raise ApiError("unsupported_audio", "The recording is not WebM, Ogg or MP4 audio.")
     log["audio_format"] = audio_format
+    seconds = audio_seconds(data, audio_format)
+    if seconds is None:
+        raise ApiError(
+            "unsupported_audio",
+            "The recording is not Opus in WebM or Ogg, or AAC in MP4, in one track.",
+        )
+    log["audio_seconds"] = round(seconds, 1)
+    if seconds > MAX_AUDIO_SECONDS:
+        raise ApiError(
+            "audio_too_large", f"The recording is longer than {MAX_AUDIO_SECONDS} seconds."
+        )
     return data, audio_format
 
 

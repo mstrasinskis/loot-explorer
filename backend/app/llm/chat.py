@@ -22,6 +22,9 @@ _NO_RETRIES = RetryConfig("none", BackoffStrategy(0, 0, 0, 0), retry_connection_
 # The lowest reasoning effort of CHAT_MODEL. A switch to a model without `none`, such as a Gemini
 # Flash model, whose lowest is `low`, changes this too.
 REASONING_EFFORT = "none"
+# The tokens that one model call may write, its reasoning included. A turn's tool calls or its
+# reply take a few hundred, so the bound is on what a call costs, not on what it says.
+MAX_OUTPUT_TOKENS = 8192
 # Each phase of a model call, as in httpx. The run's deadline in app/assistant/agent.py bounds the
 # whole request.
 MODEL_CALL_TIMEOUT_SECONDS = 30
@@ -58,6 +61,7 @@ def build_chat_model(
         api_key=key,
         model=settings.chat_model,
         reasoning={"effort": reasoning_effort},
+        max_tokens=MAX_OUTPUT_TOKENS,
         # OpenRouter then skips any provider that would ignore a parameter, such as the
         # structured output.
         openrouter_provider={"require_parameters": True},

@@ -62,14 +62,17 @@ class DeclutteringWriter(Protocol):
 class DeclutteringToolContext:
     """What a turn's tools are bound to: the catalog as the turn's prompt read it, with the
     item of each number, the items in a trial, which a trial started this turn joins, the
-    writer, and the trace. The tools append what they wrote, one at a time: the agent runs the
-    calls of one model turn at once, and the lock puts them in their order, so that two notes
-    on an item get their own positions."""
+    writer, the trace, and whether the person has said anything yet: the opening turn runs on
+    a line the app wrote, so nothing in it can be a fact the person stated or their agreement
+    to a trial, and the tools write nothing then. The tools append what they wrote, one at a
+    time: the agent runs the calls of one model turn at once, and the lock puts them in their
+    order, so that two notes on an item get their own positions."""
 
     items: Mapping[uuid.UUID, CatalogItem]
     in_trial: set[uuid.UUID]
     writer: DeclutteringWriter
     trace: Trace
+    person_spoke: bool
     saved_notes: list[SavedNote] = field(default_factory=list)
     trials: list[StartedTrial] = field(default_factory=list)
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -114,6 +117,15 @@ def build_tools(context: DeclutteringToolContext) -> list[BaseTool]:
     return [save_note, start_trial]
 
 
+def _require_person(context: DeclutteringToolContext, written: str) -> None:
+    """A ToolError in the opening turn, before the person has said anything."""
+    if not context.person_spoke:
+        raise ToolError(
+            f"No {written}: the person has not said anything yet. Ask them first, and write "
+            "only what they say."
+        )
+
+
 def _item_of(context: DeclutteringToolContext, text: str, name: str) -> CatalogItem:
     """The item that the handle `text` names, or a ToolError: a text that is no handle, or whose
     check letter does not fit its digits, as a miscopied one, and a handle of no item."""
@@ -136,6 +148,7 @@ async def _save_note(
 async def _save_note_now(
     context: DeclutteringToolContext, text: str, item_id: str | None, related_item_id: str | None
 ) -> tuple[dict[str, Any], str]:
+    _require_person(context, "note was saved")
     item = None if item_id is None else _item_of(context, item_id, "item_id")
     related = (
         None if related_item_id is None else _item_of(context, related_item_id, "related_item_id")
@@ -178,6 +191,7 @@ async def _start_trial(
 async def _start_trial_now(
     context: DeclutteringToolContext, item_id: str, days: int, substitute_ids: list[str]
 ) -> tuple[dict[str, Any], str]:
+    _require_person(context, "trial was started")
     item = _item_of(context, item_id, "item_id")
     if not 1 <= days <= MAX_TRIAL_DAYS:
         raise ToolError(f"A trial runs 1 to {MAX_TRIAL_DAYS} days.")
