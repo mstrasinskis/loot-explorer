@@ -79,7 +79,7 @@ from app.schemas import Usage
 from app.search.index import EmbedCounts, embed_account
 from evals.assistant.weather import WeatherRecordings, load_recordings
 from evals.recognition.run import results_folder
-from evals.search.database import migrate, throwaway_database
+from evals.smoke.database import migrate, throwaway_database
 
 EVAL_DIR = Path(__file__).resolve().parent
 

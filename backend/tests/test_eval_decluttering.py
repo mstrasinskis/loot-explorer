@@ -51,7 +51,7 @@ from evals.decluttering.results import (
     latest_results,
     session_file_name,
 )
-from evals.search import database
+from evals.smoke import database
 from tests.assistant import scripted, tool_calls
 from tests.conftest import TEST_API_KEY, joined_session
 from tests.helpers import (

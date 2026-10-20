@@ -1,7 +1,7 @@
-"""The search eval's database: a throwaway Postgres from the image in compose.yaml, migrated from
-empty. The eval never touches the development database.
+"""The evals' database: a throwaway Postgres from the image in compose.yaml, migrated from empty.
+An eval never touches the development database.
 
-The eval imports nothing from tests/, so this repeats what tests/conftest.py does for the tests.
+The evals import nothing from tests/, so this repeats what tests/conftest.py does for the tests.
 """
 
 import re

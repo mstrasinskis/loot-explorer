@@ -28,7 +28,7 @@ from app.knowledge.chunking import CHUNK_SETTING, LIBRARY_DIR, chunk_library
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.uploads import detect_image_type
 from evals.recognition import run as recognition_eval
-from evals.search import capture, database
+from evals.search import capture
 from evals.search import run as eval_run
 from evals.search.capture import Capture, CapturedItem
 from evals.search.ground_truth import (
@@ -58,6 +58,7 @@ from evals.search.scoring import (
     summarize_catalog,
     summarize_knowledge,
 )
+from evals.smoke import database
 from tests.conftest import TEST_API_KEY, create_account, joined_session
 from tests.helpers import (
     EMBEDDING_USAGE,

@@ -37,7 +37,7 @@ from app.llm.tracing import Tracing
 from evals.assistant import run as checks
 from evals.assistant.run import Case, Inputs, Meter, Results, judge, load_cases, load_inputs
 from evals.assistant.weather import write_recordings
-from evals.search import database
+from evals.smoke import database
 from tests.assistant import (
     CHAT_USAGE,
     SEED_HANDLES,

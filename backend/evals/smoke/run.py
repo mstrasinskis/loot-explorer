@@ -39,8 +39,8 @@ from app.knowledge.ingest import IngestCounts, ingest
 from app.llm.embeddings import InputType, OpenRouterEmbeddings
 from app.main import create_app
 from app.schemas import Usage
-from evals.search.database import migrate, throwaway_database
 from evals.smoke.checks import CHECKS, Check, Failed, Outcome, Smoke
+from evals.smoke.database import migrate, throwaway_database
 
 EVAL_DIR = Path(__file__).resolve().parent
 

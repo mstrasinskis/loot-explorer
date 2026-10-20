@@ -57,7 +57,6 @@ from app.search.duplicates import MAX_CANDIDATES, find_candidates
 from app.search.template import TEMPLATE_VERSION, render
 from evals.recognition.run import results_folder
 from evals.search.capture import EVAL_DIR, Capture, CapturedItem, load_captures
-from evals.search.database import migrate, throwaway_database
 from evals.search.ground_truth import (
     QUERY_CLASSES,
     CatalogCase,
@@ -82,6 +81,7 @@ from evals.search.scoring import (
     summarize_catalog,
     summarize_knowledge,
 )
+from evals.smoke.database import migrate, throwaway_database
 
 # The two settings that the eval compares. The second is CHUNK_SETTING for now.
 CHUNK_SETTINGS = (ChunkSetting(size=500, overlap=50), ChunkSetting(size=1500, overlap=150))

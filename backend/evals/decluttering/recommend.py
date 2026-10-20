@@ -81,7 +81,7 @@ from evals.decluttering.collection import (
 )
 from evals.decluttering.results import describe_comparison, key_labels, write_summary
 from evals.recognition.run import results_folder
-from evals.search.database import migrate, throwaway_database
+from evals.smoke.database import migrate, throwaway_database
 
 EVAL_DIR = Path(__file__).resolve().parent
 # The nearest pairs of items outside the answer key that the results list, for the threshold
