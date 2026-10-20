@@ -7,6 +7,7 @@ names no personal data. Nothing logs the photo, the answer or what it found, onl
 """
 
 import base64
+import json
 from collections.abc import Awaitable, Callable
 from typing import Literal
 
@@ -32,8 +33,18 @@ class _Answer(BaseModel):
 
 
 class UndecidedAnswerError(ValueError):
-    """An answer that passes the schema but does not decide: a rejection without a category, or
-    an acceptance with one."""
+    """An answer that passes the schema but does not decide: a rejection without a category, an
+    acceptance with one, or one that gives a field twice."""
+
+
+def _refuse_repeats(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    # The parser keeps a repeated field's last value, so a rejection followed by an acceptance
+    # would pass as the acceptance.
+    keys = [key for key, _ in pairs]
+    for key in keys:
+        if keys.count(key) > 1:
+            raise UndecidedAnswerError(f"an answer that gives {key} twice")
+    return dict(pairs)
 
 
 def build_request_body(model: str, data_url: str) -> dict[str, object]:
@@ -65,8 +76,9 @@ def build_request_body(model: str, data_url: str) -> dict[str, object]:
 def parse_answer(text: str) -> list[PrivacyCategory]:
     """The categories of personal data in the model's answer, without repeats, and none for an
     accepted photo. Raises ValidationError for an answer that is not the schema's, and
-    UndecidedAnswerError for one that does not decide."""
+    UndecidedAnswerError for one that does not decide or gives a field twice."""
     answer = _Answer.model_validate_json(text)
+    json.loads(text, object_pairs_hook=_refuse_repeats)
     categories = list(dict.fromkeys(answer.categories))
     if (answer.decision == "reject") != bool(categories):
         raise UndecidedAnswerError(

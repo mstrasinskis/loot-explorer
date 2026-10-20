@@ -91,6 +91,11 @@ INVALID_ANSWERS: dict[str, tuple[object, str]] = {
         {"categories": ["face"], "decision": "accept"},
         "The privacy check did not decide: a decision to accept with 1 categories.",
     ),
+    # Which the parser alone would read as its last fields, an acceptance
+    "a rejection, then an acceptance": (
+        '{"categories": ["document"], "decision": "reject", "categories": [], "decision": "accept"}',
+        "The privacy check did not decide: an answer that gives categories twice.",
+    ),
 }
 
 
