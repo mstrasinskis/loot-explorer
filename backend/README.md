@@ -257,6 +257,7 @@ uv run python -m evals.smoke.run --max-cost-usd 0.30
 - Before each check, the run reads the spend of its accounts from `GET /api/usage`, and starts no further check once the spend, the setup's embeddings included, reaches `--max-cost-usd`, $0.30 by default.
 - The summary goes to `evals/smoke/results/<date>-<commit>.md`, never over an earlier one: the verdicts, the failures and what the app answered. The command exits with status 1 when a check failed.
 - With `LANGSMITH_API_KEY` in `.env`, the assistant's runs and the sessions' turns are traced into the project `<LANGSMITH_PROJECT>-evals` ([Tracing](#tracing)).
+- The first run, of 2026-10-20, is committed in `evals/smoke/results/`: 16 of 16 passed, for $0.0365 in all.
 
 ## Recognition eval
 

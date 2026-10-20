@@ -1423,7 +1423,7 @@ The smoke checks in `backend/evals/smoke/` tell a working app from a broken one 
 - **Tracing:** with `LANGSMITH_API_KEY` set, the assistant's runs and the sessions' turns are traced into the project `<LANGSMITH_PROJECT>-evals`, apart from the app's runs ([ADR-0015](adr/0015-langsmith-tracing.md)).
 - **Tests:** `tests/test_eval_smoke.py` runs every check against a fake app that answers well, wrongly or with an error, and tests the cost cap and the summary offline.
 
-No run is recorded yet.
+The first run, of 2026-10-20 on commit 7819088, passed 16 of 16 for $0.0365, the setup's $0.0008 included, in `results/2026-10-20-7819088.md`. The decluttering check took 20 s, and every other under 10 s.
 
 ### Recognition eval
 

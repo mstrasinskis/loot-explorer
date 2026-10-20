@@ -21,7 +21,7 @@ from app.config import BACKEND_DIR
 
 FILES_DIR = Path(__file__).resolve().parent / "files"
 # A corner of the recognition eval's photo: a toaster, a kettle, a pan, a drill, a toolbox and a
-# skateboard
+# skateboard whole, and the edges of a ball, a keyboard and a fan
 KITCHEN_AND_TOOLS = FILES_DIR / "kitchen-and-tools.jpg"
 # The privacy eval's drawing of a parcel's label, with a made-up name and address
 PARCEL_LABEL = BACKEND_DIR / "evals" / "privacy" / "images" / "parcel-label.png"

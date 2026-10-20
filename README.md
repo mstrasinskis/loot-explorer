@@ -183,7 +183,7 @@ npm run test:e2e
 | `uv run python -m app.knowledge.ingest` | Embeds the chunks of `knowledge/` that the table lacks | under $0.001 for the whole library | the database |
 | `uv run python -m app.seed` | A new account with the seed catalog, embedded; prints its token | about $0.0002 | the database |
 | `uv run python -m app.search.backfill` | Embeds the items without a current embedding and the functions without one, `--all` every item | per item | the database |
-| `uv run python -m evals.smoke.run --max-cost-usd 0.30` | The smoke checks: sixteen checks through the app's API on the seed, a request or two per feature that calls a model, each judged by loose rules, to tell a working app from a broken one | not yet run | Docker |
+| `uv run python -m evals.smoke.run --max-cost-usd 0.30` | The smoke checks: sixteen checks through the app's API on the seed, a request or two per feature that calls a model, each judged by loose rules, to tell a working app from a broken one | $0.0365 on 2026-10-20 | Docker |
 | `uv run python -m evals.privacy.run --max-cost-usd 0.25` | The privacy check on five drawings with made-up personal data, a product's box and the two recognition photos: the decisions that matched, the false and missed rejections, and the cost per check; `--model` tries another model | $0.0014 for its eight checks on 2026-10-20, $0.00008 to $0.00025 a check | |
 | `uv run python -m evals.recognition.run <model> --max-cost-usd 1` | Compares a candidate recognition model with the configured one on the two eval photos, and writes an HTML report to check by eye | about $0.08 for the configured model's two rounds, plus the candidate's | |
 
