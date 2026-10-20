@@ -291,16 +291,33 @@ async def test_deleting_an_account_without_photos_is_no_error(api: httpx.AsyncCl
     assert (await api.get("/api/accounts/me", headers=bearer(token))).status_code == 401
 
 
-async def test_a_failed_directory_removal_keeps_the_files_and_no_path_in_the_error(
+async def account_rows(db_connection: AsyncConnection, account_id: uuid.UUID) -> dict[str, int]:
+    """How many rows each table with an account's rows holds of `account_id`, its own row apart."""
+    counts = {}
+    for table in Base.metadata.sorted_tables:
+        if "account_id" in table.c:
+            rows = await db_connection.scalars(
+                select(table.c.account_id).where(table.c.account_id == account_id)
+            )
+            counts[table.name] = len(rows.all())
+    return counts
+
+
+async def test_a_failed_photo_removal_leaves_an_empty_account_that_a_second_deletion_deletes(
     api: httpx.AsyncClient,
     db_connection: AsyncConnection,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    token = await create_account(api)
+    token, other_token = await create_account(api), await create_account(api)
     await fill_account(api, db_connection, token)
-    files = photo_files(tmp_path)
+    await fill_account(api, db_connection, other_token)
+    account_id = await account_id_of(db_connection, token)
+    other_id = await account_id_of(db_connection, other_token)
+    files = [path for path in photo_files(tmp_path) if path.parent.name == str(account_id)]
     assert len(files) == 1
+    others = await account_rows(db_connection, other_id)
+    assert 0 not in others.values()
 
     def fail(path: str | os.PathLike[str], *args: object, **kwargs: object) -> None:
         raise OSError(errno.EACCES, os.strerror(errno.EACCES), str(path))
@@ -312,9 +329,23 @@ async def test_a_failed_directory_removal_keeps_the_files_and_no_path_in_the_err
 
     # The message names no path, because the path holds the account ID.
     assert str(raised.value) == f"[Errno {errno.EACCES}] {os.strerror(errno.EACCES)}"
-    # The row went before the files, so the token is dead and the files wait for the operator.
-    assert photo_files(tmp_path) == files
+    # The rows went before the files, and the account's own row waits for them.
+    assert set((await account_rows(db_connection, account_id)).values()) == {0}
+    assert await account_rows(db_connection, other_id) == others
+    assert [path for path in photo_files(tmp_path) if path.parent == files[0].parent] == files
+    response = await api.get("/api/accounts/me", headers=bearer(token))
+    assert response.status_code == 200
+    assert response.json()["itemCount"] == 0
+
+    # So the person can delete the catalog again, and the photos go then.
+    response = await api.delete("/api/accounts/me", headers=bearer(token))
+
+    assert response.status_code == 204
+    assert not (tmp_path / "photos" / str(account_id)).exists()
+    assert await db_connection.scalar(select(Account.id).where(Account.id == account_id)) is None
     assert (await api.get("/api/accounts/me", headers=bearer(token))).status_code == 401
+    assert await account_rows(db_connection, other_id) == others
+    assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
 
 
 async def test_recognize_accepts_an_account_token(api: httpx.AsyncClient) -> None:

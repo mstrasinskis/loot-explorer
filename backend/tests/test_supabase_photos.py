@@ -343,7 +343,14 @@ async def test_an_account_deletion_that_deletes_nothing_fails_instead_of_looping
 
     assert str(raised.value) == "Supabase Storage still lists the photos that it deleted."
     assert sent(storage) == [("POST", LIST_URL), ("DELETE", BUCKET_URL), ("POST", LIST_URL)]
-    # The row went before the photos, so the token is dead and the photos wait for the operator.
+    # The account's row waits for its photos, so the token still works and a second try finishes.
+    me = await api.get("/api/accounts/me", headers=bearer(token))
+    assert me.status_code == 200
+    assert me.json()["itemCount"] == 0
+
+    storage.deletes = True
+    assert (await api.delete("/api/accounts/me", headers=bearer(token))).status_code == 204
+    assert storage.paths() == []
     assert (await api.get("/api/accounts/me", headers=bearer(token))).status_code == 401
 
 

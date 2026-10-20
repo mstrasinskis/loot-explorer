@@ -715,9 +715,12 @@ sequenceDiagram
 ### Account deletion
 
 1. Settings asks for a confirmation that names the item count, then sends `DELETE /api/accounts/me`.
-2. The backend deletes the account's row. The foreign keys delete its items with their notes, their embedding entries, its usage records, its decluttering sessions and trials, and its Before you buy sessions with it, and the transaction commits.
-3. After the commit, the backend deletes the account's photos, as it deletes an item's photo after the item's commit. The directory store removes the account's directory. The Supabase store lists the account's folder in the bucket and deletes what it finds, page by page. A failed deletion leaves orphaned photos and an error without the path, never an account whose token still works.
-4. The app clears the token and its cache, as signing out does, and shows the start screen. The next request with the old token gets 401, because every request looks the token's hash up: there is no grace period and no way back.
+2. The backend deletes every row of the account but its own, children first, in one transaction: its items with their notes, functions and embedding entries, the notes about the person, its usage records, its decluttering sessions and trials, its Before you buy sessions and its exchanges with the assistant. After the commit nothing of the account can be read, the photos included, since the API serves a photo only through its item.
+3. The backend deletes the account's photos, the whole folder, which the store finds without the rows. The directory store removes the account's directory. The Supabase store lists the account's folder in the bucket and deletes what it finds, page by page.
+4. The backend deletes the account's row and commits.
+5. The app clears the token and its cache, as signing out does, and shows the start screen. The next request with the old token gets 401, because every request looks the token's hash up: there is no grace period and no way back.
+
+A failure of the photo store in step 3 ends the request with a 500, whose error names no path, and leaves an empty catalog whose token still works. Settings says "The catalog could not be deleted. Please try again." and keeps the token, and the next deletion removes the photos that are left, then the account. A photo that another tab stores between steps 3 and 4 stays behind, for the operator.
 
 ### Commands
 
@@ -1642,7 +1645,8 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - **The token is the whole account:** anyone who has it can read and delete the catalog. It sits in `localStorage`, where any script in the page could read it. The Render site therefore sends a strict Content Security Policy from `render.yaml`: only the site's own scripts run, and the page connects only to its own origin and the backend's. Styles may be inline, because Radix injects `<style>` elements, and images may be data URLs, as the thumbnails and photos are. There is no token rotation: the answer to a leaked token is to delete the account, which Settings offers since Stage 3b, and start a new one ([ADR-0006](adr/0006-token-accounts.md)). A token that an AI assistant holds over MCP is shut out by the switch in Settings alone ([MCP server](#mcp-server-1)).
 - **No recovery:** a lost token is a lost catalog. The server stores only the token's SHA-256 hash, so not even the operator can read one back ([ADR-0006](adr/0006-token-accounts.md)). A recovery would need a new ADR.
 - **The backup is the operator's:** `pg_dump` plus a copy of `PHOTO_DIR`, taken with the backend stopped, as the [backend README](../backend/README.md) describes. In the cloud, the dump goes through Supabase's session pooler, and the bucket's photos have no backup yet ([deployment.md](deployment.md#backups)). A dump holds every account, and restoring it brings each back, an account deleted after the dump included, with a token that works again. Deleting from backups is the operator's business, and part of D3 ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).
-- **No grace period:** the confirmation in Settings is the only safeguard against deleting the wrong catalog. A failed deletion after the commit leaves the photos orphaned, as files or as objects in the bucket, for the operator.
+- **No grace period:** the confirmation in Settings is the only safeguard against deleting the wrong catalog.
+- **Photos after a failure:** a failed removal of an account's photos leaves an empty catalog whose token works, so that a second deletion finishes it ([Account deletion](#account-deletion)). A failed removal of an item's photo, when the item is deleted or its photo replaced, leaves the file without a row, for the operator.
 
 ### The cloud
 

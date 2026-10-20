@@ -334,7 +334,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
   - **O-4:**
     - drop the JPEG comment from the thumbnail in `_make_thumbnail()` of `backend/app/catalog/photos.py`
     - re-encode a photo that `PUT /api/items/{id}/photo` stores, so that a direct client's metadata goes too
-  - **O-5:** a command for the operator that lists the photo folders whose account no longer exists, and deletes them.
+  - **O-5:** a command for the operator that lists the photo files that no item names, the deleted or replaced photos of items whose removal failed, and deletes them.
   - **O-6:**
     - log the number of the dropped handles instead of the handles
     - log the kind of an MCP tool's error instead of its text
