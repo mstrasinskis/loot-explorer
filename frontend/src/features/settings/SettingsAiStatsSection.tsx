@@ -4,7 +4,7 @@ import { CheckboxField } from '../../components/fields/CheckboxField';
 import { useUserStore } from '../../store';
 import { formatAiCost } from '../../utils/aiUtils';
 import { formatTokenCount } from '../../utils/formatUtils';
-import { type UsageResponse, useUsage } from './usageApi';
+import { type UsageResponse, type UsageTotals, useUsage } from './usageApi';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
@@ -29,13 +29,57 @@ const StatsGrid: React.FC<{ stats: Stat[] }> = ({ stats }) => (
   </dl>
 );
 
+type UsagePartProps = {
+  /** The part's name, such as "Dictation" */
+  name: string;
+  totals: UsageTotals;
+  /** The line while the part has no request */
+  emptyText: string;
+  /** The test IDs' middle, such as `dictation` for `settings-ai-dictation-cost` */
+  testId: string;
+};
+
+/** A part of the totals, such as what dictation took, with its count, cost and tokens. */
+const UsagePart: React.FC<UsagePartProps> = ({ name, totals, emptyText, testId }) =>
+  totals.requestCount === 0 ? (
+    <p
+      data-test-id={`settings-ai-${testId}-summary`}
+      className="mt-3 text-sm text-muted-foreground"
+    >
+      {emptyText}
+    </p>
+  ) : (
+    <>
+      <h3
+        data-test-id={`settings-ai-${testId}-summary`}
+        className="mt-3 text-sm font-normal text-muted-foreground"
+      >
+        {name} · {requests(totals.requestCount)}
+      </h3>
+      <StatsGrid
+        stats={[
+          {
+            label: 'Spent',
+            value: formatAiCost(totals.totalCents),
+            testId: `settings-ai-${testId}-cost`,
+          },
+          {
+            label: 'Tokens',
+            value: formatTokenCount(totals.totalTokens),
+            testId: `settings-ai-${testId}-tokens`,
+          },
+        ]}
+      />
+    </>
+  );
+
 type UsageStatsProps = {
   usage: UsageResponse;
 };
 
 /**
  * The days of the account's billed requests and their count, then their totals and averages, and
- * the part of them that dictation took.
+ * the parts of them that dictation and the privacy checks of photos took.
  */
 const UsageStats: React.FC<UsageStatsProps> = ({ usage }) => {
   if (usage.requestCount === 0) {
@@ -46,7 +90,7 @@ const UsageStats: React.FC<UsageStatsProps> = ({ usage }) => {
     );
   }
 
-  const { requestCount, totalCents, totalTokens, transcription } = usage;
+  const { requestCount, totalCents, totalTokens, transcription, privacy } = usage;
   const stats = [
     { label: 'Spent', value: formatAiCost(totalCents), testId: 'settings-ai-total-cost' },
     { label: 'Tokens', value: formatTokenCount(totalTokens), testId: 'settings-ai-total-tokens' },
@@ -69,37 +113,18 @@ const UsageStats: React.FC<UsageStatsProps> = ({ usage }) => {
         {requests(requestCount)}
       </p>
       <StatsGrid stats={stats} />
-      {transcription.requestCount === 0 ? (
-        <p
-          data-test-id="settings-ai-dictation-summary"
-          className="mt-3 text-sm text-muted-foreground"
-        >
-          No dictation yet.
-        </p>
-      ) : (
-        <>
-          <h3
-            data-test-id="settings-ai-dictation-summary"
-            className="mt-3 text-sm font-normal text-muted-foreground"
-          >
-            Dictation · {requests(transcription.requestCount)}
-          </h3>
-          <StatsGrid
-            stats={[
-              {
-                label: 'Spent',
-                value: formatAiCost(transcription.totalCents),
-                testId: 'settings-ai-dictation-cost',
-              },
-              {
-                label: 'Tokens',
-                value: formatTokenCount(transcription.totalTokens),
-                testId: 'settings-ai-dictation-tokens',
-              },
-            ]}
-          />
-        </>
-      )}
+      <UsagePart
+        name="Dictation"
+        totals={transcription}
+        emptyText="No dictation yet."
+        testId="dictation"
+      />
+      <UsagePart
+        name="Privacy checks"
+        totals={privacy}
+        emptyText="No privacy checks of photos yet."
+        testId="privacy"
+      />
     </>
   );
 };
@@ -135,7 +160,7 @@ const SettingsAiStatsSection: React.FC = () => {
       </div>
       <CheckboxField
         label="Show what each AI request cost"
-        description="Under the chat's answers, the sessions' turns, the photo recognitions and the refresh of the functions."
+        description="Under the chat's answers, the sessions' turns, the photo recognitions, the privacy checks of photos and the refresh of the functions."
         value={showAiCosts}
         onChange={setShowAiCosts}
         testId="settings-show-ai-costs-checkbox"

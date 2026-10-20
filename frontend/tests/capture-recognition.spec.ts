@@ -174,15 +174,18 @@ test('says when the server cannot be reached', async ({ page }) => {
   );
 });
 
-test('shows the usage that the server recorded, with the dictation apart', async ({ page }) => {
+test('shows the usage that the server recorded, with dictation and privacy checks apart', async ({
+  page,
+}) => {
   const account: AccountResponse = { createdAt: Date.now(), itemCount: 0, mcpEnabled: false };
   const usage: UsageResponse = {
-    requestCount: 2,
-    totalTokens: 4540,
-    totalCents: 0.0642,
+    requestCount: 4,
+    totalTokens: 9080,
+    totalCents: 0.1284,
     firstRequestAt: new Date(2026, 8, 1, 12).getTime(),
     lastRequestAt: new Date(2026, 8, 24, 12).getTime(),
     transcription: { requestCount: 1, totalTokens: 82, totalCents: 0.0148 },
+    privacy: { requestCount: 2, totalTokens: 2680, totalCents: 0.018 },
   };
   const profile: Profile = { notes: [] };
   await page.route('**/api/accounts/me', (route) => route.fulfill({ json: account }));
@@ -193,10 +196,10 @@ test('shows the usage that the server recorded, with the dictation apart', async
   await page.goto('/settings');
 
   await expect(page.getByTestId('settings-ai-date-range')).toHaveText(
-    'Sep 1 – 24, 2026 · 2 requests',
+    'Sep 1 – 24, 2026 · 4 requests',
   );
-  await expect(page.getByTestId('settings-ai-total-tokens')).toHaveText('4.54K');
-  await expect(page.getByTestId('settings-ai-total-cost')).toHaveText('0.0642 ¢');
+  await expect(page.getByTestId('settings-ai-total-tokens')).toHaveText('9.08K');
+  await expect(page.getByTestId('settings-ai-total-cost')).toHaveText('0.1284 ¢');
   await expect(page.getByTestId('settings-ai-average-tokens')).toHaveText('2.27K');
   await expect(page.getByTestId('settings-ai-average-cost')).toHaveText('0.0321 ¢');
   await expect(page.getByTestId('settings-ai-dictation-summary')).toHaveText(
@@ -204,6 +207,11 @@ test('shows the usage that the server recorded, with the dictation apart', async
   );
   await expect(page.getByTestId('settings-ai-dictation-tokens')).toHaveText('82');
   await expect(page.getByTestId('settings-ai-dictation-cost')).toHaveText('0.0148 ¢');
+  await expect(page.getByTestId('settings-ai-privacy-summary')).toHaveText(
+    'Privacy checks · 2 requests',
+  );
+  await expect(page.getByTestId('settings-ai-privacy-tokens')).toHaveText('2.68K');
+  await expect(page.getByTestId('settings-ai-privacy-cost')).toHaveText('0.018 ¢');
   expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${TOKEN}`);
 });
 

@@ -31,6 +31,7 @@ const mockAccount = async (page: Page, token: string): Promise<void> => {
     firstRequestAt: null,
     lastRequestAt: null,
     transcription: { requestCount: 0, totalTokens: 0, totalCents: 0 },
+    privacy: { requestCount: 0, totalTokens: 0, totalCents: 0 },
   };
   const profile: Profile = {
     notes: [
