@@ -473,6 +473,24 @@ async def test_a_host_outside_the_allowed_ones_is_refused_after_the_token_check(
         assert (await call(client, "summarize_catalog"))["itemCount"] == 0
 
 
+async def test_a_request_with_an_origin_header_is_refused(
+    mcp_api: httpx.AsyncClient,
+) -> None:
+    """A browser's page sends an Origin header, and no page calls the server: the SDK's transport
+    security refuses any Origin, because the server allows none."""
+    token = await switched_on(mcp_api)
+
+    response = await mcp_api.post(
+        MCP_PATH,
+        json=INITIALIZE,
+        headers=PROTOCOL_HEADERS
+        | bearer(token)
+        | {"Host": HOST, "Origin": "http://localhost:5173"},
+    )
+
+    assert (response.status_code, response.text) == (403, "Invalid Origin header")
+
+
 async def test_the_tools_read_only_the_accounts_own_items(
     mcp_api: httpx.AsyncClient, app: FastAPI
 ) -> None:
