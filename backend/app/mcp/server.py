@@ -13,6 +13,7 @@ upstream in it, and what a call billed, the embedding of a search, is recorded a
 as the assistant's route records its run.
 """
 
+import logging
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
@@ -188,7 +189,15 @@ async def _authenticate(request: Request) -> uuid.UUID:
 def build_server() -> MCPServer:
     """The server with its five tools, named after their functions. Their descriptions are what
     the model reads."""
+    # The SDK's constructor gives the root logger a handler at INFO when it has none, as under
+    # uvicorn, and that handler has no token filter and would print every library's lines,
+    # httpx's outgoing URLs among them: the weather's coordinates and place names, and the
+    # photo store's paths with the account's ID. The root logger is put back as it was.
+    root = logging.getLogger()
+    handlers, level = list(root.handlers), root.level
     mcp = MCPServer(name="minifull", title="Minifull", instructions=INSTRUCTIONS)
+    root.handlers[:] = handlers
+    root.setLevel(level)
 
     @mcp.tool(
         title="Search the catalog",

@@ -1,9 +1,10 @@
 """The MCP server at /mcp on the test database: the handshake and the tool list, each tool over
 the SDK's client, the token, the account's switch and the Origin header, the account's items
-only, the bad handles, the page cap, the usage records, and the errors, with nothing from
-upstream in them."""
+only, the bad handles, the page cap, the usage records, the errors, with nothing from
+upstream in them, and the root logger, which the SDK leaves as it was."""
 
 import json
+import logging
 import re
 import uuid
 from collections.abc import AsyncIterator
@@ -611,3 +612,19 @@ async def test_a_failure_names_what_failed_and_nothing_from_upstream(
 async def test_the_tool_names_are_the_documented_ones() -> None:
     """The docs and the help name the tools, so a rename has to reach them."""
     assert [tool.name for tool in await build_server().list_tools()] == TOOLS
+
+
+def test_building_the_server_leaves_the_root_logger_as_it_was() -> None:
+    """Under uvicorn the root logger has no handler, and the SDK's constructor would give it one
+    at INFO, without the token filter, through which httpx logs every outgoing URL."""
+    root = logging.getLogger()
+    handlers, level = list(root.handlers), root.level
+    root.handlers.clear()
+    root.setLevel(logging.WARNING)
+    try:
+        build_server()
+
+        assert (root.handlers, root.level) == ([], logging.WARNING)
+    finally:
+        root.handlers[:] = handlers
+        root.setLevel(level)
