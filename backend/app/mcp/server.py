@@ -1,14 +1,16 @@
 """The MCP server: the catalog for the AI assistants outside the app, read-only, over Streamable
 HTTP at `/mcp` (ADR-0025).
 
-`McpApp` is the ASGI app that `create_app()` serves at the path: it checks the account's token
-and its switch before the SDK sees the request, and puts what the tools need on the request's
+`McpApp` is the ASGI app that `create_app()` serves at the path: it refuses a request with an
+Origin header, a browser's, because no page calls the server, checks the account's token and
+its switch before the SDK sees the request, and puts what the tools need on the request's
 state, so that no tool reads a token. The SDK answers each request on its own, with no session
-to keep, as JSON, and refuses a Host that `MCP_ALLOWED_HOSTS` does not name, against DNS
-rebinding. The five tools only read, name every item by its handle (ADR-0019), and share the
-assistant's readers of the catalog. A tool's failure reaches the model as the SDK's error
-result, with nothing from upstream in it, and what a call billed, the embedding of a search, is
-recorded after the call, as the assistant's route records its run.
+to keep, as JSON, and checks nothing about the request itself: its transport security is off,
+because it would check the Host header too, which the cloud's proxy routes by. The five tools
+only read, name every item by its handle (ADR-0019), and share the assistant's readers of the
+catalog. A tool's failure reaches the model as the SDK's error result, with nothing from
+upstream in it, and what a call billed, the embedding of a search, is recorded after the call,
+as the assistant's route records its run.
 """
 
 import uuid
@@ -43,7 +45,6 @@ from app.assistant.tools import (
 )
 from app.catalog.fields import Category, Color
 from app.catalog.handles import handle, parse_handle
-from app.config import Settings
 from app.db import SessionFactory, get_sessionmaker
 from app.dependencies import get_app_settings, usage_recorder_for
 from app.errors import ApiError, ErrorCode
@@ -117,16 +118,18 @@ class ToolCall:
 
 
 class McpApp:
-    """The ASGI app at MCP_PATH: the account check, then the SDK's app."""
+    """The ASGI app at MCP_PATH: the Origin check and the account check, then the SDK's app."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self) -> None:
         self._server = build_server()
         self._app: ASGIApp = self._server.streamable_http_app(
             streamable_http_path=MCP_PATH,
             json_response=True,
             stateless_http=True,
-            # A request with an Origin header, a browser's, is refused: no page calls the server.
-            transport_security=TransportSecuritySettings(allowed_hosts=settings.mcp_allowed_hosts),
+            # Off: its Host check would want the API's host typed into the cloud's environment,
+            # and without settings the SDK answers only a localhost Host. The Origin check, the
+            # one the protocol asks for, is `__call__`'s.
+            transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
         )
 
     def run(self) -> AbstractAsyncContextManager[None]:
@@ -135,6 +138,7 @@ class McpApp:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         request = Request(scope)
+        _check_origin(request)
         account_id = await _authenticate(request)
         request.state.mcp = McpContext(
             account_id=account_id,
@@ -144,6 +148,20 @@ class McpApp:
             log_fields=request.state.log_fields,
         )
         await self._app(scope, receive, send)
+
+
+def _check_origin(request: Request) -> None:
+    """Refuse a request with an Origin header, which a browser sends with a page's request: no
+    page calls the server, so a page that reaches it through a rebound name gets nothing, with
+    or without a token, as the protocol asks against DNS rebinding.
+
+    Raises ApiError: 403.
+    """
+    if "Origin" in request.headers:
+        raise ApiError(
+            "forbidden",
+            "The MCP server answers no page: a request with an Origin header is refused.",
+        )
 
 
 async def _authenticate(request: Request) -> uuid.UUID:

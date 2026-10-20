@@ -192,7 +192,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if settings is None:
         settings = get_settings()
     _configure_logging()
-    mcp_app = McpApp(settings)
+    mcp_app = McpApp()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:

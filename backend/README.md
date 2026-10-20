@@ -44,7 +44,6 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `FUNCTION_MATCH_THRESHOLD` | `0.8` | The cosine similarity from which a function of another item counts as a match of one of an item's, in the replacements that decluttering proposes. Provisional until a run over the seed calibrates it. |
 | `MAX_UPLOAD_BYTES` | `8388608` | Largest accepted photo, 8 MiB |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated browser origins allowed to call the API |
-| `MCP_ALLOWED_HOSTS` | `127.0.0.1:*,localhost:*` | Comma-separated `Host` headers that the MCP server at `/mcp` accepts, each a host with its port or `:*`, against DNS rebinding. On Render, the backend's own host ([MCP server](#mcp-server)). |
 | `DATABASE_URL` | `postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer` | Without a password. The app rejects a URL that holds one. |
 | `POSTGRES_PASSWORD` | none | The database password, which Compose reads too. The app does not start without it. |
 | `PHOTO_DIR` | `data/photos` | Folder for item photos, relative to `backend/`. `data/` is gitignored. |
@@ -143,7 +142,7 @@ uv run python -m app.openapi_export
 
 The AI assistants outside the app, such as Claude Code, read the catalog over the [Model Context Protocol](https://modelcontextprotocol.io/) at `/mcp`, with the account's token as their key ([ADR-0025](../docs/adr/0025-mcp-server.md), [architecture.md](../docs/architecture.md#mcp-server)). The server runs inside the app, so the `uvicorn` command above starts it too, at `http://127.0.0.1:8000/mcp`; in the cloud it is the backend's URL with `/mcp`, and Settings shows the address. It is the MCP Python SDK's server over Streamable HTTP, stateless, answering JSON: `POST /mcp` takes the protocol's requests, `initialize`, `tools/list` and `tools/call`, and no session is kept between them.
 
-**The key.** The account's token, in an `Authorization: Bearer` header, as the API takes it, and no client header. The request gets 401 `unauthorized` without a known token, and 403 `forbidden` while the account's switch is off: *Let AI assistants read this catalog over MCP* under *Account* in Settings, or `PATCH /api/accounts/me`. The token never travels in the address or in a tool's arguments, and no log line holds it. The server also checks the `Host` header against `MCP_ALLOWED_HOSTS`, 421 for another, and refuses a request with an `Origin` header, a browser's. There is no OAuth: a client that needs it cannot connect.
+**The key.** The account's token, in an `Authorization: Bearer` header, as the API takes it, and no client header. The request gets 401 `unauthorized` without a known token, and 403 `forbidden` while the account's switch is off: *Let AI assistants read this catalog over MCP* under *Account* in Settings, or `PATCH /api/accounts/me`. The token never travels in the address or in a tool's arguments, and no log line holds it. The server also refuses a request with an `Origin` header, a browser's, 403 `forbidden`, because no page calls it. There is no OAuth: a client that needs it cannot connect.
 
 **Claude Code.** With the token in a variable, so that it stays out of the shell history:
 

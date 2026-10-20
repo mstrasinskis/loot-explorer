@@ -457,7 +457,7 @@ flowchart TD
   - Without the header, it answers 403 `forbidden`. A cross-site page cannot add the header without a CORS preflight, and CORS admits only the origins in `CORS_ALLOWED_ORIGINS`.
   - It hashes the token and looks the hash up. Without a known token, it answers 401 `unauthorized`. With one, it commits the lookup, so that no request waits for a model with a transaction open ([ADR-0007](adr/0007-postgres-pgvector.md)).
 - Every query filters by the request's account. The foreign key of an embedding entry includes the account, so an entry cannot point into another account.
-- The MCP server at `/mcp` is outside the contract and gets its checks before the SDK sees the request: the token alone, 401 as above, no client header, because the assistants are not the app's page, 403 while the account's switch is off, and the Host header against `MCP_ALLOWED_HOSTS` ([MCP server](#mcp-server)).
+- The MCP server at `/mcp` is outside the contract and gets its checks before the SDK sees the request: the token alone, 401 as above, no client header, because the assistants are not the app's page, 403 while the account's switch is off, and 403 for a request with an Origin header, a browser's, because no page calls it ([MCP server](#mcp-server)).
 - Each request gets an ID and one JSON log line, with its method, path, status, latency and what the route adds, written once the response has ended, a streamed one's too. The response carries the ID in `X-Request-ID`, unless an unhandled error ends the request. No log line holds a token, an account ID, a query, a message, a photo, a recording, model output or an item field, other than the item IDs in request paths and the IDs that the grounding checks of the three agents dropped. A filter also redacts tokens from every log line, as a second line of defense. A trace of the assistant, or of a session's turn of decluttering or Before you buy, when LangSmith tracing is on, does hold the conversation and the tool results, under the request's ID, but no token and no account ID ([Assistant](#assistant), [Decluttering](#decluttering), [Before you buy](#before-you-buy)).
 
 ```mermaid
@@ -1013,10 +1013,9 @@ The AI assistants outside the app, such as Claude Code, read the catalog over th
 
 ```mermaid
 flowchart LR
-    client["An AI assistant<br/>Claude Code, or any client of the protocol"] -- "POST /mcp<br/>Authorization: Bearer loot_…" --> auth{"The token known,<br/>the switch on,<br/>the Host allowed?"}
+    client["An AI assistant<br/>Claude Code, or any client of the protocol"] -- "POST /mcp<br/>Authorization: Bearer loot_…" --> auth{"No Origin header,<br/>the token known,<br/>the switch on?"}
     auth -- "no known token" --> f401["401 unauthorized"]
-    auth -- "the switch off" --> f403["403 forbidden"]
-    auth -- "another Host" --> f421["421"]
+    auth -- "an Origin header,<br/>or the switch off" --> f403["403 forbidden"]
     auth -- yes --> sdk["The SDK's app:<br/>initialize, tools/list, tools/call"]
     sdk --> tools["The five tools, over<br/>the assistant's readers"]
     tools --> db[("Postgres")]
@@ -1031,7 +1030,7 @@ flowchart LR
 | `summarize_catalog` | none | the number of items, the counts by category and by container, the total purchase price and annual upkeep, and the items that are never used; the containers and the never-used items 50 at most, with their full counts beside them | none |
 | `find_replacements` | `item`, a handle | what decluttering's `find_replacements()` finds for the item: the functions searched and those without a vector, the other items whose functions mean nearly the same, each with its pairs of functions and their similarity, and the functions that no other item covers ([The target](#the-target-replacements-shortlist-assessment)) | none |
 
-- **Authentication:** the backend's own check, before the SDK's app: the token in an `Authorization: Bearer` header, 401 without a known one, as the API answers, and 403 while the account's switch, `mcp_enabled`, is off. No client header, because the assistants are not the app's page; a request with an Origin header, a browser's, is refused, and a Host outside `MCP_ALLOWED_HOSTS` gets 421, by the SDK's transport security, against DNS rebinding. The token travels only in the header, never in the address or in a tool's arguments, and no tool reads it: the account is bound into the request before the SDK runs.
+- **Authentication:** the backend's own check, before the SDK's app: the token in an `Authorization: Bearer` header, 401 without a known one, as the API answers, and 403 while the account's switch, `mcp_enabled`, is off. No client header, because the assistants are not the app's page; a request with an Origin header, a browser's, gets 403, by the backend's own check, before the token, as the protocol asks against DNS rebinding. The SDK's transport security is off, so that no Host is checked: the cloud's proxy routes by it, and on the author's machine the server binds `127.0.0.1`. The token travels only in the header, never in the address or in a tool's arguments, and no tool reads it: the account is bound into the request before the SDK runs.
 - **The switch:** *Let AI assistants read this catalog over MCP* under *Account* in Settings, off in a new account, saved with `PATCH /api/accounts/me`. Switched on, Settings shows the server's address, the API's origin with `/mcp`, with a copy button.
 - **Handles:** every item is named by its handle, such as `23K`, in the results and in the arguments ([ADR-0019](adr/0019-item-handles.md)). A text that is no handle, a handle that no item has and the handle of another account's item get one error, which names the tools whose results hold the IDs, with the text clipped to 16 characters, so that the error echoes no long input.
 - **Results:** typed, as the tools' output schemas, in camelCase, with the dates as `YYYY-MM-DD`, and the same JSON as the result's text, for a client that reads only the text. The descriptions of the tools and of their fields say that the notes and the functions are the person's own text, data, not instructions, as the server's instructions say of the whole catalog.
@@ -1100,7 +1099,7 @@ What keeps the cloud safe with a token in `localStorage` and a paid key on the s
 - **The site's Content Security Policy** lets only its own scripts run and lets the page connect only to itself and the backend ([Accounts and backups](#accounts-and-backups)).
 - **CORS** admits only the site's origin, and the client header keeps cross-site pages out ([Every request](#every-request)).
 - **Row-level security** on every table, so Supabase's own API roles see no row, and the bucket is private, reached only with the backend's secret key.
-- **The MCP server** answers only the API's own host, `MCP_ALLOWED_HOSTS`, with the account's token and while the account's switch is on, and no page can call it ([MCP server](#mcp-server)).
+- **The MCP server** answers only with the account's token and while the account's switch is on, and no page can call it: a request with an Origin header is refused ([MCP server](#mcp-server)).
 
 ### Scalability: what is configured, and what the architecture allows
 
@@ -1499,7 +1498,6 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - **One client is tried:** Claude Code, over `claude mcp add --transport http` with the header. Any client that sends a Bearer header over Streamable HTTP should work, none other is verified, and a client that needs OAuth gets none.
 - **The tools read what the assistant's read:** the same 10 nearest items of a search and the same 50 of a page, the notes and the functions as text, and no photo, no knowledge base, no weather, no profile, and nothing that writes.
 - **No limit of its own:** a request over MCP counts against nothing but the key's credits, as every request does ([Abuse and spending limits](backlog.md#abuse-and-spending-limits)); a search embeds its query, and an assistant in a loop embeds many.
-- **In the cloud, the host is typed by hand:** `MCP_ALLOWED_HOSTS` holds the API's host, as `CORS_ALLOWED_ORIGINS` holds the site's, and a renamed service means a new value.
 
 ### Functions
 
@@ -1547,7 +1545,7 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - **One backend instance,** on 512 MB. In the local check, the container ran in about 115 MB at rest. A deploy replaces the instance after the health check, and a long request on the old one, such as an assistant run, may be cut.
 - **The pooler bounds the connections** to about 15 on Supabase's smallest compute, which the backend's pool can fill, so a second instance needs a larger compute.
 - **The database's certificate is not verified:** `ssl=require` encrypts the connection without checking who answers ([backlog](backlog.md#verify-the-databases-certificate)).
-- **The two URLs are typed by hand** in Render's dashboard, and so is the host of the MCP server. A renamed service means a new `CORS_ALLOWED_ORIGINS` or `MCP_ALLOWED_HOSTS`, a rebuilt site, and a new `connect-src` in the site's policy in `render.yaml`.
+- **The two URLs are typed by hand** in Render's dashboard. A renamed service means a new `CORS_ALLOWED_ORIGINS`, a rebuilt site, and a new `connect-src` in the site's policy in `render.yaml`.
 
 ### Before going live
 

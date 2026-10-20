@@ -116,7 +116,6 @@ The two must not be confused, so here they are apart. [Scalability](docs/archite
 | `PHOTO_STORE`, `PHOTO_DIR` | `directory`, `data/photos` | `supabase` with `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `SUPABASE_STORAGE_BUCKET` in the cloud |
 | `RECOGNITION_MODEL`, `CHAT_MODEL`, `EMBEDDING_MODEL`, `TRANSCRIPTION_MODEL` | `google/gemini-3.5-flash-lite`, `openai/gpt-5.6-luna`, `voyageai/voyage-4-lite`, `openai/gpt-4o-mini-transcribe` | OpenRouter model IDs. Nothing lists the accepted models: a wrong ID fails on the first request to it |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | The browser origins allowed to call the API |
-| `MCP_ALLOWED_HOSTS` | `127.0.0.1:*,localhost:*` | The hosts that the MCP server at `/mcp` answers. On Render, the backend's own host. |
 | `SIGNUP_PASSWORD` | none | Optional. Set, `POST /api/accounts` needs it in the body. |
 | `LANGSMITH_API_KEY` | none | Optional. Set, the runs of the assistant and of the decluttering and Before you buy sessions are traced to LangSmith, in the EU region by default. |
 | `VITE_API_BASE_URL` | empty | The frontend's only variable, in `frontend/.env`. Empty, the dev server proxies `/api` to the backend. On Render it is the backend's URL. |
