@@ -661,6 +661,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transcribe
+         * @description Transcribe a recorded message, which the chats put in their message field for the person
+         *     to edit and send. Nothing stores the recording or the text.
+         *
+         *     Each request that the provider billed, failed ones included, counts in `GET /api/usage` and
+         *     in its `transcription` part.
+         */
+        post: operations["transcribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/usage": {
         parameters: {
             query?: never;
@@ -1134,6 +1158,14 @@ export interface components {
              */
             image: string;
         };
+        /** Body_transcribe */
+        Body_transcribe: {
+            /**
+             * Audio
+             * @description The recording as WebM, Ogg or MP4 audio, the formats that browsers record. The declared type is ignored.
+             */
+            audio: string;
+        };
         /** CitedItem */
         CitedItem: {
             /**
@@ -1524,7 +1556,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "not_found" | "unsupported_image" | "image_too_large" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "call_limit_exceeded" | "provider_error" | "provider_timeout" | "not_configured";
+            code: "invalid_request" | "unauthorized" | "forbidden" | "invalid_signup_password" | "not_found" | "unsupported_image" | "image_too_large" | "unsupported_audio" | "audio_too_large" | "sensitive_content" | "low_confidence" | "unsupported_content" | "invalid_model_output" | "call_limit_exceeded" | "provider_error" | "provider_timeout" | "not_configured";
             /**
              * Details
              * @description The problems of a failed validation, with `invalid_request`. Null otherwise.
@@ -2065,6 +2097,16 @@ export interface components {
              */
             summary: string;
         };
+        /** TranscriptionResponse */
+        TranscriptionResponse: {
+            /**
+             * Text
+             * @description What the recording says, in the language it was spoken in, trimmed. Empty when the model heard no speech.
+             */
+            text: string;
+            /** @description Null when the provider reported no usage */
+            usage: components["schemas"]["Usage"] | null;
+        };
         /**
          * Trial
          * @description A trial that is running: the person lives without the item until a day, with the
@@ -2210,6 +2252,23 @@ export interface components {
              * @description Unix milliseconds, or null while there are no requests
              */
             lastRequestAt: number | null;
+            /**
+             * Requestcount
+             * @description The requests that the provider billed
+             */
+            requestCount: number;
+            /**
+             * Totalcents
+             * @description US cents, rounded to six decimals
+             */
+            totalCents: number;
+            /** Totaltokens */
+            totalTokens: number;
+            /** @description The part of the totals that the transcriptions of recorded messages billed */
+            transcription: components["schemas"]["UsageTotals"];
+        };
+        /** UsageTotals */
+        UsageTotals: {
             /**
              * Requestcount
              * @description The requests that the provider billed
@@ -4214,6 +4273,105 @@ export interface operations {
                 };
             };
             /** @description invalid_model_output, provider_error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description not_configured */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_timeout */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    transcribe: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_transcribe"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptionResponse"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description audio_too_large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description unsupported_audio */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description provider_error */
             502: {
                 headers: {
                     [name: string]: unknown;

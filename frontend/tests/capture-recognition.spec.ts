@@ -150,7 +150,7 @@ test('says when the server cannot be reached', async ({ page }) => {
   );
 });
 
-test('shows the usage that the server recorded', async ({ page }) => {
+test('shows the usage that the server recorded, with the dictation apart', async ({ page }) => {
   const account: AccountResponse = { createdAt: Date.now(), itemCount: 0, mcpEnabled: false };
   const usage: UsageResponse = {
     requestCount: 2,
@@ -158,6 +158,7 @@ test('shows the usage that the server recorded', async ({ page }) => {
     totalCents: 0.0642,
     firstRequestAt: new Date(2026, 8, 1, 12).getTime(),
     lastRequestAt: new Date(2026, 8, 24, 12).getTime(),
+    transcription: { requestCount: 1, totalTokens: 82, totalCents: 0.0148 },
   };
   const profile: Profile = { notes: [] };
   await page.route('**/api/accounts/me', (route) => route.fulfill({ json: account }));
@@ -174,6 +175,11 @@ test('shows the usage that the server recorded', async ({ page }) => {
   await expect(page.getByTestId('settings-ai-total-cost')).toHaveText('0.0642 ¢');
   await expect(page.getByTestId('settings-ai-average-tokens')).toHaveText('2.27K');
   await expect(page.getByTestId('settings-ai-average-cost')).toHaveText('0.0321 ¢');
+  await expect(page.getByTestId('settings-ai-dictation-summary')).toHaveText(
+    'Dictation · 1 request',
+  );
+  await expect(page.getByTestId('settings-ai-dictation-tokens')).toHaveText('82');
+  await expect(page.getByTestId('settings-ai-dictation-cost')).toHaveText('0.0148 ¢');
   expect(await (await sentRequest).headerValue('authorization')).toBe(`Bearer ${TOKEN}`);
 });
 

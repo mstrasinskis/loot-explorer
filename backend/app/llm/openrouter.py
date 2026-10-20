@@ -7,7 +7,7 @@ import re
 from typing import Any
 
 import httpx
-from pydantic import BaseModel, ValidationError
+from pydantic import AliasChoices, BaseModel, Field, ValidationError
 
 from app.config import Settings
 from app.errors import ApiError
@@ -21,10 +21,15 @@ _FENCES = re.compile(r"```json|```")
 
 
 class _RawUsage(BaseModel):
-    """The `usage` of an OpenRouter response."""
+    """The `usage` of an OpenRouter response. A transcription names its tokens `input_tokens`
+    and `output_tokens`."""
 
-    prompt_tokens: int = 0
-    completion_tokens: int = 0
+    prompt_tokens: int = Field(
+        default=0, validation_alias=AliasChoices("prompt_tokens", "input_tokens")
+    )
+    completion_tokens: int = Field(
+        default=0, validation_alias=AliasChoices("completion_tokens", "output_tokens")
+    )
     total_tokens: int = 0
     cost: float | None = None
 

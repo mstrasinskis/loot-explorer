@@ -40,6 +40,7 @@ from app.recognition.router import router as recognition_router
 from app.responses import AsciiJSONResponse
 from app.schemas import Usage
 from app.search.router import router as search_router
+from app.transcription.router import router as transcription_router
 from app.usage.router import router as usage_router
 
 REQUEST_ID_HEADER = "X-Request-ID"
@@ -268,6 +269,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(catalog_router)
     app.include_router(profile_router)
     app.include_router(recognition_router)
+    app.include_router(transcription_router)
     app.include_router(decluttering_router)
     app.include_router(functions_router)
     app.include_router(search_router)

@@ -15,6 +15,6 @@ Tell the assistant: "I'm thinking of buying an electric kettle." It names what y
 
 ## The session
 
-The session's page shows the thing and the talk. The first turn names the things you own like it, as photos that open their cards, and asks what the new thing would do that those do not. Answer in the field. Advice it uses comes with a *Source* line. *I don't need it* and *Still wanna buy* close the session with your decision, and the page says what you decided; *Back to chat* returns to the chat.
+The session's page shows the thing and the talk. The first turn names the things you own like it, as photos that open their cards, and asks what the new thing would do that those do not. Answer in the field, by typing or with the microphone, *Dictate*. Advice it uses comes with a *Source* line. *I don't need it* and *Still wanna buy* close the session with your decision, and the page says what you decided; *Back to chat* returns to the chat.
 
 Leaving the page keeps the session open, and the browser's back button returns to it. The app has no list of these sessions.

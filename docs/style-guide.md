@@ -252,7 +252,7 @@ Four radii, Tailwind's own. shadcn's `--radius` and the steps computed from it g
   | The header's menu | `EllipsisVertical` |
   | Declutter, Settings in the menu | `BrushCleaning`, `SlidersVertical` |
   | The current page in the menu | `Check` |
-  | The composer: a photo, send | `Camera`, `ArrowUp` |
+  | The composer: a photo, dictate, stop recording, send | `Camera`, `Mic`, `Square` filled, `ArrowUp` |
   | Back, the item's paging, a row that opens something | `ChevronLeft`, `ChevronLeft` and `ChevronRight`, `ChevronRight` |
   | Close | `X` |
   | Edit, delete | `Pencil`, `Trash2` |
@@ -277,7 +277,7 @@ Buttons are pills: `rounded-full text-base font-medium`, with a `size-5` icon be
   - **Heather:** `bg-heather text-heather-foreground`, the one main action of a screen: *Keep 23 things*, *Let it go*, *Live without it*.
   - **Primary:** `bg-primary text-primary-foreground`, a chosen state, such as the pressed answer of *Same one, skip it* or *Keep both*, and the main action where heather is taken on the screen, such as the composer's send button.
   - **Outline:** `border border-input bg-background`, a secondary action on the page: *Sign out*.
-  - **On a muted surface:** `bg-background` with no border, the secondary action inside a card, a panel or a menu, and the composer's camera button.
+  - **On a muted surface:** `bg-background` with no border, the secondary action inside a card, a panel or a menu, and the composer's camera and microphone buttons.
   - **Ghost:** no fill, `hover:bg-accent`, the quiet action: *Cancel*, *Bring it back*.
   - **Icon:** `size-11`, ghost or `bg-secondary`, which is `bg-background` on a muted surface.
   - **Destructive:** the action that leads to a deletion is outlined with `text-destructive`, such as *Delete catalog*; the confirmation's own button is filled, `bg-destructive text-destructive-foreground`.
@@ -288,6 +288,8 @@ Buttons are pills: `rounded-full text-base font-medium`, with a `size-5` icon be
 ### The composer
 
 `rounded-full bg-muted p-1.5`, at the foot of the chat: the camera button, `size-11 rounded-full bg-background`, the text in Body with its placeholder in `text-muted-foreground`, and the send button, `size-11 rounded-full bg-heather`. On the desktop the camera button is a pill with its label, *Add from a photo*. Where a screen has a heather button of its own, such as an open item, the send button is `bg-primary`. The text is a textarea that grows with its content, `field-sizing-content`, to `max-h-40`, then scrolls; with one line the composer is `rounded-full`, from the second `rounded-3xl`, and its buttons stay at its foot, `items-end`.
+
+The microphone, `size-11 rounded-full bg-background`, stands between the text and the send button, and turns into *Stop recording*, `bg-primary` with a filled `Square`, while it records. Above the pill, a line in Small, `text-muted-foreground`, says *Recording · 0:12 of 2:00* after a pulsing `Mic`, or *Transcribing…*, pulsing, with *Cancel* at its right, a ghost button in `sm`; a failed dictation's text stands there instead, in `text-destructive`, until the next dictation or keystroke. The renders predate the microphone.
 
 ### The foot bar
 

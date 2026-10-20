@@ -12,10 +12,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.errors import ApiError, ErrorCode
 from app.models import UsageRecord
 from app.schemas import Usage, unix_ms
-from app.usage.schemas import UsageResponse
+from app.usage.schemas import UsageResponse, UsageTotals
 
 UsageKind = Literal[
-    "recognition", "embedding", "chat", "decluttering", "before_you_buy", "functions"
+    "recognition",
+    "embedding",
+    "chat",
+    "decluttering",
+    "before_you_buy",
+    "functions",
+    "transcription",
 ]
 
 
@@ -62,8 +68,18 @@ async def with_usage[T](
 
 
 async def summarize_usage(session: AsyncSession, account_id: uuid.UUID) -> UsageResponse:
-    """The totals of all the account's records."""
-    count, tokens, cents, first, last = (
+    """The totals of all the account's records, with those of the transcriptions apart."""
+    transcription = UsageRecord.kind == "transcription"
+    (
+        count,
+        tokens,
+        cents,
+        first,
+        last,
+        transcription_count,
+        transcription_tokens,
+        transcription_cents,
+    ) = (
         await session.execute(
             select(
                 func.count(),
@@ -71,6 +87,9 @@ async def summarize_usage(session: AsyncSession, account_id: uuid.UUID) -> Usage
                 func.coalesce(func.sum(UsageRecord.cost_cents), 0.0),
                 func.min(UsageRecord.created_at),
                 func.max(UsageRecord.created_at),
+                func.count().filter(transcription),
+                func.coalesce(func.sum(UsageRecord.total_tokens).filter(transcription), 0),
+                func.coalesce(func.sum(UsageRecord.cost_cents).filter(transcription), 0.0),
             ).where(UsageRecord.account_id == account_id)
         )
     ).one()
@@ -81,4 +100,9 @@ async def summarize_usage(session: AsyncSession, account_id: uuid.UUID) -> Usage
         total_cents=round(cents, 6),
         first_request_at=None if first is None else unix_ms(first),
         last_request_at=None if last is None else unix_ms(last),
+        transcription=UsageTotals(
+            request_count=transcription_count,
+            total_tokens=transcription_tokens,
+            total_cents=round(transcription_cents, 6),
+        ),
     )

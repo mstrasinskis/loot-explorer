@@ -1,6 +1,6 @@
 ---
 title: Asking the assistant
-tags: [help, assistant, chat, questions, sources, weather, location, conversation]
+tags: [help, assistant, chat, questions, sources, weather, location, conversation, dictation, microphone, voice]
 ---
 
 The chat is the home page. The assistant answers from your catalog, from a library of advice on belongings, from the weather forecast and from this help, and it says where each answer comes from.
@@ -8,6 +8,10 @@ The chat is the home page. The assistant answers from your catalog, from a libra
 ## Sending a message
 
 Type in the field *Ask about your things…* at the foot of the page and press the arrow, or Enter. Shift+Enter breaks a line. While the assistant works, the line "Thinking… this can take up to a minute and a half" shows, with each lookup listed above it as it ends. When a message fails to send, *Try again* sends it again.
+
+## Dictating a message
+
+The microphone beside the arrow, *Dictate*, records what you say, up to two minutes; the browser asks for the microphone the first time. While it records, the line above the field counts the time, such as *Recording · 0:12 of 2:00*. Press the square, *Stop recording*, when you are done, or *Cancel* to drop the recording. After *Transcribing…*, the text joins what is already in the field, in the language you spoke, and nothing is sent: edit it, then send it as any message. The recording is not kept. When the browser blocks the microphone or cannot record, the line says so, and typing works as before. The message field of a decluttering session and of a Before you buy session has the same microphone.
 
 ## Questions it answers
 

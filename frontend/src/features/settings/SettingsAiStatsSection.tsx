@@ -8,11 +8,35 @@ import { type UsageResponse, useUsage } from './usageApi';
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
+const requests = (count: number): string => `${count} ${count === 1 ? 'request' : 'requests'}`;
+
+type Stat = {
+  label: string;
+  value: string;
+  testId: string;
+};
+
+const StatsGrid: React.FC<{ stats: Stat[] }> = ({ stats }) => (
+  <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
+    {stats.map(({ label, value, testId }) => (
+      <div key={label}>
+        <dt className="text-sm text-muted-foreground">{label}</dt>
+        <dd data-test-id={testId} className="font-heading text-xl font-medium tabular-nums">
+          {value}
+        </dd>
+      </div>
+    ))}
+  </dl>
+);
+
 type UsageStatsProps = {
   usage: UsageResponse;
 };
 
-/** The days of the account's billed requests and their count, then their totals and averages. */
+/**
+ * The days of the account's billed requests and their count, then their totals and averages, and
+ * the part of them that dictation took.
+ */
 const UsageStats: React.FC<UsageStatsProps> = ({ usage }) => {
   if (usage.requestCount === 0) {
     return (
@@ -22,7 +46,7 @@ const UsageStats: React.FC<UsageStatsProps> = ({ usage }) => {
     );
   }
 
-  const { requestCount, totalCents, totalTokens } = usage;
+  const { requestCount, totalCents, totalTokens, transcription } = usage;
   const stats = [
     { label: 'Spent', value: formatAiCost(totalCents), testId: 'settings-ai-total-cost' },
     { label: 'Tokens', value: formatTokenCount(totalTokens), testId: 'settings-ai-total-tokens' },
@@ -42,18 +66,40 @@ const UsageStats: React.FC<UsageStatsProps> = ({ usage }) => {
     <>
       <p data-test-id="settings-ai-date-range" className="text-sm text-muted-foreground">
         {dateFormat.formatRange(usage.firstRequestAt ?? 0, usage.lastRequestAt ?? 0)} ·{' '}
-        {requestCount} {requestCount === 1 ? 'request' : 'requests'}
+        {requests(requestCount)}
       </p>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-        {stats.map(({ label, value, testId }) => (
-          <div key={label}>
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd data-test-id={testId} className="font-heading text-xl font-medium tabular-nums">
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <StatsGrid stats={stats} />
+      {transcription.requestCount === 0 ? (
+        <p
+          data-test-id="settings-ai-dictation-summary"
+          className="mt-3 text-sm text-muted-foreground"
+        >
+          No dictation yet.
+        </p>
+      ) : (
+        <>
+          <h3
+            data-test-id="settings-ai-dictation-summary"
+            className="mt-3 text-sm font-normal text-muted-foreground"
+          >
+            Dictation · {requests(transcription.requestCount)}
+          </h3>
+          <StatsGrid
+            stats={[
+              {
+                label: 'Spent',
+                value: formatAiCost(transcription.totalCents),
+                testId: 'settings-ai-dictation-cost',
+              },
+              {
+                label: 'Tokens',
+                value: formatTokenCount(transcription.totalTokens),
+                testId: 'settings-ai-dictation-tokens',
+              },
+            ]}
+          />
+        </>
+      )}
     </>
   );
 };

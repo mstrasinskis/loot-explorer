@@ -17,8 +17,8 @@ flowchart LR
     end
     spa -- "our API only<br/>Bearer token + client header" --> api
     assistant(["An AI assistant outside the app,<br/>such as Claude Code"]) -- "MCP at /mcp<br/>Bearer token, read-only" --> api
-    api -- "recognition, chat, embeddings" --> openrouter["OpenRouter"]
-    openrouter --> models["google/gemini-3.5-flash-lite<br/>openai/gpt-5.6-luna<br/>voyageai/voyage-4-lite"]
+    api -- "recognition, chat, embeddings,<br/>transcription" --> openrouter["OpenRouter"]
+    openrouter --> models["google/gemini-3.5-flash-lite<br/>openai/gpt-5.6-luna<br/>voyageai/voyage-4-lite<br/>openai/gpt-4o-mini-transcribe"]
     api --> db[("Postgres + pgvector")]
     api --> photos[("Photo store<br/>files, or a Supabase bucket")]
     api -- "the weather of What to wear:<br/>a rounded location or a place name" --> openmeteo["Open-Meteo"]
@@ -27,8 +27,8 @@ flowchart LR
 
 | Part | What it is | What it holds |
 |------|-----------|---------------|
-| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the active decluttering trials above it, an item in a sheet over the chat on the phone and in a panel beside it on the desktop, the capture review, the decluttering sessions, each on one item, the pick and the sessions of Before you buy and the settings, and no list of the whole catalog. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog and the conversation only in an in-memory query cache, and the location once shared only in the chat page's state. |
-| **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the three agents, for the assistant, the decluttering sessions and Before you buy, makes every model call and every weather lookup, records what each model call billed, and serves the catalog to the AI assistants outside the app over MCP, read-only, at `/mcp` ([ADR-0025](adr/0025-mcp-server.md)). It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no copy of the catalog, no session and no conversation, which all live in the database. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model, the decluttering model, the Before you buy model and the embeddings client. |
+| **Frontend** | A React SPA in `frontend/`, built to static files. It shows the assistant chat as its home page, with the active decluttering trials above it, an item in a sheet over the chat on the phone and in a panel beside it on the desktop, the capture review, the decluttering sessions, each on one item, the pick and the sessions of Before you buy and the settings, and no list of the whole catalog. Each chat's message field takes dictation, which the browser records. It calls our API with a Bearer token and a client header, and nothing else: no database, no provider SDK. In the cloud, a Render Static Site serves the build, with a strict Content Security Policy. | The token and the settings in `localStorage`. The catalog and the conversation only in an in-memory query cache, the location once shared only in the chat page's state, and a dictation's recording only in memory until its transcription. |
+| **Backend** | A FastAPI app in `backend/`. It authenticates each request, stores the catalog and its photos, runs the three agents, for the assistant, the decluttering sessions and Before you buy, makes every model call and every weather lookup, transcribes the chats' dictation, records what each model call billed, and serves the catalog to the AI assistants outside the app over MCP, read-only, at `/mcp` ([ADR-0025](adr/0025-mcp-server.md)). It binds to `127.0.0.1` on the author's machine; in the cloud, its image runs as a Render Web Service in Frankfurt, behind Render's proxy ([ADR-0013](adr/0013-render-and-supabase.md)). | Nothing between requests: no copy of the catalog, no session and no conversation, which all live in the database. A process holds only clients: the database pool, the HTTP client, the photo store, the chat model, the decluttering model, the Before you buy model and the embeddings client. |
 | **Database** | Postgres with pgvector: the accounts, the items with their thumbnails and their notes, the item embeddings, the knowledge chunks, the usage records, the assistant's conversations, each account's last ten exchanges, the decluttering sessions and trials, and the Before you buy sessions. Postgres 18 in Docker on the author's machine, Supabase's Postgres in the cloud, through its session pooler over TLS. Only the backend connects to it ([ADR-0007](adr/0007-postgres-pgvector.md)). Every table has row-level security with no policy: the backend owns the tables and bypasses it, and Supabase's own API roles see no row ([ADR-0013](adr/0013-render-and-supabase.md)). | The source of truth |
 | **Photo store** | `PhotoStore`, one interface with two stores, chosen by `PHOTO_STORE`: files in `PHOTO_DIR` on the author's machine, a private Supabase Storage bucket in the cloud ([ADR-0013](adr/0013-render-and-supabase.md)). | One photo per item, the crop that the review confirmed, or a photo that replaced it. The originals are not kept ([ADR-0008](adr/0008-server-catalog.md)). |
 | **AI providers** | OpenRouter, the only provider, with one model per purpose. Its key lives only in the backend's environment, and the browser never contacts it ([ADR-0002](adr/0002-recognition-on-backend.md)). LangSmith receives the traces of the assistant's runs and the turns of the decluttering and Before you buy sessions only when `LANGSMITH_API_KEY` is set, which the cloud never does: a trace holds the conversation, each model and tool call and the reply, never a key, a token or an account ID ([ADR-0015](adr/0015-langsmith-tracing.md)). | Nothing of ours. Every call has a deadline, nothing retries, and every billed call writes a usage record. |
@@ -41,9 +41,10 @@ flowchart LR
 | Recognition | `google/gemini-3.5-flash-lite` | the recognition eval of Stage 2 ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)) | a direct `httpx` call with a strict JSON schema, with one of two prompts: the capture's, or that of Before you buy, for the things in a photo that one could buy |
 | Chat | `openai/gpt-5.6-luna`, provisional | the assistant checks of Stage 5, against two Gemini models, at a tenth of their cost ([D6](backlog.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an OpenRouter SDK client of our own that retries nothing, built once at startup. The assistant's agent runs on it, the decluttering sessions' agent on a second one, at the decluttering reasoning effort, and the Before you buy sessions' agent on a third, at the Before you buy reasoning effort. The decluttering assessment calls the same model directly, as recognition does, with a strict JSON schema, once per start, and so does the refresh of the functions, once per item. |
 | Embeddings | `voyageai/voyage-4-lite`, 1,024 dimensions, provisional | without an evaluation ([D4](backlog.md#provisional-embedding-model-d4)) | `OpenRouterEmbeddings`, our own LangChain `Embeddings` class over `httpx`, because the stock one drops the cost that OpenRouter reports ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)) |
+| Transcription | `openai/gpt-4o-mini-transcribe` | the author, without an evaluation | a direct `httpx` call to OpenRouter's `audio/transcriptions`, with the recording as base64 and no language, so that the text stays in the language spoken |
 
 - Each purpose has one model, set in the backend's settings. No request and no screen chooses one ([ADR-0003](adr/0003-single-recognition-model.md)), and nothing lists the models the app accepts: a switch is a new ID in the settings, with an ADR.
-- The three clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for recognition by default, 15 for an embedding request, 30 for a model call of the assistant, whose whole run has 90, 60 for a model call of a decluttering or Before you buy session, whose whole turn has 120, and 120 for the decluttering assessment, one call over the shortlist of a start, and the recognition's 60 for each call of the functions refresh, whose run has no deadline of its own. The Open-Meteo client of What to wear shares the HTTP client, without the key, with 10 seconds per call and no retry either. Every billed call, failed ones included, writes a usage record that Settings sums up.
+- The clients share the app's `httpx.AsyncClient` and the key. None of them retries, and each call has a deadline for the whole call: 60 seconds for recognition and for a transcription by default, 15 for an embedding request, 30 for a model call of the assistant, whose whole run has 90, 60 for a model call of a decluttering or Before you buy session, whose whole turn has 120, and 120 for the decluttering assessment, one call over the shortlist of a start, and the recognition's 60 for each call of the functions refresh, whose run has no deadline of its own. The Open-Meteo client of What to wear shares the HTTP client, without the key, with 10 seconds per call and no retry either. Every billed call, failed ones included, writes a usage record that Settings sums up.
 
 ```mermaid
 flowchart LR
@@ -59,12 +60,14 @@ flowchart LR
         session["The decluttering session's agent<br/>up to 4 model calls per turn"]
         beforeYouBuy["The Before you buy session's agent<br/>up to 5 model calls per turn"]
         cmd["Commands: seed, backfill,<br/>knowledge ingest"]
+        transcribe["POST /api/transcribe<br/>the dictation of the three chats"]
     end
     rec -- "a direct httpx call,<br/>strict JSON schema" --> m1["google/gemini-3.5-flash-lite<br/>recognition"]
     dup & save & tools & thing & refresh & cmd -- "OpenRouterEmbeddings,<br/>our own client" --> m2["voyageai/voyage-4-lite<br/>embeddings, 1,024 dimensions"]
     chat & session & beforeYouBuy -- "ChatOpenRouter<br/>on our own SDK client" --> m3["openai/gpt-5.6-luna<br/>chat"]
     assessment & refresh -- "a direct httpx call,<br/>strict JSON schema" --> m3
-    m1 & m2 & m3 --> openrouter(["OpenRouter<br/>one key, on the backend only"])
+    transcribe -- "a direct httpx call,<br/>the recording as base64" --> m4["openai/gpt-4o-mini-transcribe<br/>transcription"]
+    m1 & m2 & m3 & m4 --> openrouter(["OpenRouter<br/>one key, on the backend only"])
     openrouter --> usage[("usage_records<br/>one row per billed call:<br/>kind, model, tokens, cost")]
 ```
 
@@ -126,7 +129,7 @@ Nine tables hold the app's data. A tenth, `alembic_version`, is Alembic's own, a
 | `item_functions` | One row per function of an item: what it can do, a short phrase of up to 100 characters, with its source, `recognition`, `user` or `refresh`, its position in its list, when it was first saved, a 1,024-dimension vector of its own with the model that made it, null until a background task or the refresh makes it, and the SHA-256 of the item's text that the refresh read, null for a function of the person or the recognition. Its foreign key includes the account ([ADR-0022](adr/0022-item-functions.md)). | `PUT /api/items/{id}`, which replaces the item's functions as it replaces the notes, keeping the row of a repeated text with its source, its time and its vector; `POST /api/functions/refresh`, which writes the model's functions after the person's own, under the text's hash; the background task after a save, the refresh, the backfill and the seed, which set the vectors under a row lock. An item's deletion takes its functions. | The item API, the decluttering prompts, the Before you buy prompt and the assistant's `search_catalog`; the search for the replacements of an item, `app/search/replacements.py`, reads the vectors, and the shortlist of decluttering ranks what it finds. |
 | `item_embeddings` | At most one row per item: the 1,024-dimension vector, and what it was made from: the model, the template version and the SHA-256 of the embedded text. Its foreign key includes the account, so an entry never points into another account. | The save's background task, the backfill and the seed, each after comparing the text hashes under a row lock. A save deletes the entry when it is stale, and an item's deletion takes its entry with it. | `search_catalog`, which ranks by cosine distance, and the duplicate check, which compares by cosine similarity |
 | `knowledge_chunks` | The knowledge base, shared by every account: one row per chunk of the library, with its text, its vector, its `tsvector` for the full-text side, and where it comes from: the document's path, its kind, `advice`, or `help` for a document of the help with the app, its title, its section path and the chunker's version. The layout is the one that langchain-postgres's `PGVectorStore` reads and writes. | Only `python -m app.knowledge.ingest`, run by hand locally and by each cloud deploy. It adds the chunks that the table lacks, and deletes the ones that no document produces any more. | The assistant's `search_knowledge_base` and `search_help`, each within its kind, through the store's hybrid search |
-| `usage_records` | One row per request that the provider billed, failed ones included: its kind, `recognition`, `embedding`, `chat`, `decluttering`, `before_you_buy` or `functions`, the model, the tokens, the cost in cents, and the error code of a failed request | Recognition, that of Before you buy included, the duplicate check, the embedding after a save, that of the functions included, the refresh of the functions, one row per model call and per embedding request, the assistant, one row per model call and per embedding of its tools, the decluttering assessment and each model call of a session's turn, a Before you buy session's embedding of the thing and each model call of its turns, and the backfill and the seed. The ingest writes none, because the library belongs to no account. Only an account's deletion deletes them. | `GET /api/usage`, whose totals Settings shows |
+| `usage_records` | One row per request that the provider billed, failed ones included: its kind, `recognition`, `embedding`, `chat`, `decluttering`, `before_you_buy`, `functions` or `transcription`, the model, the tokens, the cost in cents, and the error code of a failed request | Recognition, that of Before you buy included, the duplicate check, the embedding after a save, that of the functions included, the refresh of the functions, one row per model call and per embedding request, the assistant, one row per model call and per embedding of its tools, the decluttering assessment and each model call of a session's turn, a Before you buy session's embedding of the thing and each model call of its turns, the transcription of each dictation, and the backfill and the seed. The ingest writes none, because the library belongs to no account. Only an account's deletion deletes them. | `GET /api/usage`, whose totals Settings shows, with the transcriptions' part apart |
 | `decluttering_sessions` | One row per session: the item it is on, the target as the start found it, the item's replacements with their matches and the assessment, as the API returns them, its status, `open` or `closed`, its outcome once closed, `keep`, `skip` or none, and its messages, each the person's text, the agent's turn and what the turn billed, as the API returns them. Its foreign key to `items` includes the account, so a session never points into another account, and the item's deletion takes its sessions. | `POST /api/decluttering/sessions`, which creates it with its opening turn, `…/messages`, which appends an exchange, and `…/close`, which keeps the first outcome. An account's deletion and the item's delete it. | `GET /api/decluttering/sessions` and `…/{id}`, which the decluttering page and the session page show, the next turn, which replays the last ten exchanges, and the next start, which targets no item a session is open on, kept until its edit, or skipped within thirty days |
 | `trials` | One row per trial: the item the person lives without, when it started, its last day, the substitutes in the person's words, and, once it has ended, the outcome, `keep` or `part`, and the end time. An item has at most one active trial, which a partial unique index enforces. | The `start_trial` tool of a decluttering session, which the trial names in `session_id`. `POST /api/decluttering/trials/{id}/extend` moves the last day, `…/end` ends it, and `…/needed` writes a note on the item instead. An item's deletion takes its trials, and a session's deletion leaves its trials without a session. | `GET /api/decluttering/trials`, the active ones, which the home page shows, and the next start, which takes an item in a trial as neither a candidate nor a replacement, and an item whose trial ended as settled until its edit |
 | `before_you_buy_sessions` | One row per session: the thing as the recognition or the chat described it, the 256 px JPEG thumbnail of its crop when it came from a photo, the IDs of the account's items nearest to it, its status, `open` or `closed`, its outcome once closed, `skip` or `buy`, and its messages, each the person's text, the agent's turn and what its request billed, as the API returns them | `POST /api/before-you-buy/sessions`, which creates it with its opening turn, `…/messages`, which appends an exchange, and `…/close`, which keeps the first outcome. Only an account's deletion deletes it. | `GET /api/before-you-buy/sessions/{id}`, which the session page shows, and the next turn, which replays the last ten exchanges and reads the nearest items as the catalog holds them then |
@@ -207,7 +210,7 @@ erDiagram
         bigint id PK
         uuid account_id FK "cascade"
         timestamptz created_at
-        text kind "recognition, embedding, chat, decluttering or before_you_buy"
+        text kind "recognition, embedding, chat, decluttering, before_you_buy, functions or transcription"
         text model
         int prompt_tokens
         int completion_tokens
@@ -274,6 +277,7 @@ flowchart TB
         functions["functions/<br/>the rule of the functions in the prompts,<br/>the extraction, the refresh"]
         usage["usage/<br/>records and totals"]
         mcp["mcp/<br/>the MCP server: the token check,<br/>five read-only tools"]
+        transcription["transcription/<br/>the checks of a recording,<br/>its transcription"]
     end
     subgraph infra["Infrastructure"]
         llm["llm/<br/>chat model, embeddings client,<br/>LangSmith tracing"]
@@ -297,6 +301,7 @@ flowchart TB
     functions -- "the functions' embeddings" --> search
     recognition -- "a direct httpx call" --> openrouter(["OpenRouter"])
     functions -- "a direct httpx call" --> openrouter
+    transcription -- "a direct httpx call" --> openrouter
     search --> llm
     knowledge --> llm
     assistant --> llm
@@ -317,8 +322,9 @@ flowchart TB
 | `profile/` | the notes about the person, `GET` and `PUT /api/profile`, over the notes module of `catalog/` |
 | `decluttering/` | decluttering: the catalog as its prompts read it, the shortlist, the items that other items could replace, by rules over the replacements that `search/` finds, the assessment, one structured call over the shortlist, which the decluttering checks run too, the choice of the target, the sessions, a second LangChain agent on one item with two tools that write, `save_note` and `start_trial`, under `/api/decluttering/sessions`, and the trials, `GET /api/decluttering/trials` and the actions `needed`, `extend` and `end` on one |
 | `before_you_buy/` | Before you buy: the thing, with the fields of an item, its recognition, `POST /api/before-you-buy/recognize`, the search for the items nearest to it, and the sessions, a third LangChain agent on one thing with three of the assistant's read-only tools, under `/api/before-you-buy/sessions` |
-| `usage/` | one record per billed model call, and the totals of `GET /api/usage` |
+| `usage/` | one record per billed model call, and the totals of `GET /api/usage`, with the transcriptions' part apart |
 | `mcp/` | the MCP server at `/mcp`, outside the contract: the ASGI app that checks the token and the account's switch before the SDK's app, the five tools that only read, over the assistant's readers of the catalog and the replacements of `search/`, and their typed results ([MCP server](#mcp-server)) |
+| `transcription/` | the dictation of the chats, `POST /api/transcribe`: the checks of a recording, by its size and its first bytes, and the call that transcribes it, with nothing stored |
 | `llm/` | what every OpenRouter call shares, the chat model, our own embeddings client and the LangSmith tracing |
 | `evals/` | the recognition eval, the search eval, the assistant checks and the decluttering checks, with their committed results |
 
@@ -346,6 +352,7 @@ flowchart TB
         settingsF["settings/<br/>account, the notes about you,<br/>AI statistics, the refresh of the functions"]
         declutteringF["decluttering/<br/>Decluttering, StartProgress, DeclutteringTarget, DeclutteringTrials,<br/>DeclutteringSessions, DeclutteringSession, DeclutteringTurnCard,<br/>TrialCards, TrialCard, TrialEnd"]
         beforeYouBuyF["beforeYouBuy/<br/>useBeforeYouBuyCamera, BeforeYouBuy, BeforeYouBuySession"]
+        dictation["dictation/<br/>useDictation, DictationControls,<br/>in the Composer of the three chats"]
     end
     subgraph data["Data layer"]
         queries["item/itemQueries.ts<br/>TanStack Query hooks, in-memory cache"]
@@ -363,8 +370,9 @@ flowchart TB
     settings --> settingsF
     decluttering & session --> declutteringF
     beforeYouBuy & beforeYouBuySession --> beforeYouBuyF
+    assistantF & declutteringF & beforeYouBuyF --> dictation
     assistantF & captureF & inventory & settingsF & declutteringF & beforeYouBuyF --> queries --> store --> client
-    account --> client
+    account & dictation --> client
     client --> zustand
     client -.-> types
     client --> backend(["Backend API"])
@@ -398,7 +406,8 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `GET` | `/api/before-you-buy/sessions/{id}` | one session with its messages |
 | `POST` | `/api/before-you-buy/sessions/{id}/messages`, `…/close` | one turn of the session's agent on the person's message, or the close with the person's decision, `skip` or `buy` |
 | `GET`, `PUT` | `/api/profile` | the notes about the person: read them, or replace the list, keeping the notes it repeats with their times and sources |
-| `GET` | `/api/usage` | what the account's model calls cost: the billed requests, their tokens and their cents, with the times of the first and the last |
+| `POST` | `/api/transcribe` | the text of a dictation, a WebM, Ogg or MP4 recording of up to 4 MiB in a multipart body, in the language spoken, which nothing stores |
+| `GET` | `/api/usage` | what the account's model calls cost: the billed requests, their tokens and their cents, with the times of the first and the last, and the transcriptions' part apart |
 
 Outside the contract, `/mcp` is the MCP server: `POST` takes the protocol's requests, with the token as a Bearer header and no client header, and answers JSON ([MCP server](#mcp-server), [ADR-0025](adr/0025-mcp-server.md)).
 
@@ -449,7 +458,7 @@ flowchart TD
   - It hashes the token and looks the hash up. Without a known token, it answers 401 `unauthorized`. With one, it commits the lookup, so that no request waits for a model with a transaction open ([ADR-0007](adr/0007-postgres-pgvector.md)).
 - Every query filters by the request's account. The foreign key of an embedding entry includes the account, so an entry cannot point into another account.
 - The MCP server at `/mcp` is outside the contract and gets its checks before the SDK sees the request: the token alone, 401 as above, no client header, because the assistants are not the app's page, 403 while the account's switch is off, and the Host header against `MCP_ALLOWED_HOSTS` ([MCP server](#mcp-server)).
-- Each request gets an ID and one JSON log line, with its method, path, status, latency and what the route adds, written once the response has ended, a streamed one's too. The response carries the ID in `X-Request-ID`, unless an unhandled error ends the request. No log line holds a token, an account ID, a query, a message, a photo, model output or an item field, other than the item IDs in request paths and the IDs that the grounding checks of the three agents dropped. A filter also redacts tokens from every log line, as a second line of defense. A trace of the assistant, or of a session's turn of decluttering or Before you buy, when LangSmith tracing is on, does hold the conversation and the tool results, under the request's ID, but no token and no account ID ([Assistant](#assistant), [Decluttering](#decluttering), [Before you buy](#before-you-buy)).
+- Each request gets an ID and one JSON log line, with its method, path, status, latency and what the route adds, written once the response has ended, a streamed one's too. The response carries the ID in `X-Request-ID`, unless an unhandled error ends the request. No log line holds a token, an account ID, a query, a message, a photo, a recording, model output or an item field, other than the item IDs in request paths and the IDs that the grounding checks of the three agents dropped. A filter also redacts tokens from every log line, as a second line of defense. A trace of the assistant, or of a session's turn of decluttering or Before you buy, when LangSmith tracing is on, does hold the conversation and the tool results, under the request's ID, but no token and no account ID ([Assistant](#assistant), [Decluttering](#decluttering), [Before you buy](#before-you-buy)).
 
 ```mermaid
 flowchart LR
@@ -650,6 +659,37 @@ sequenceDiagram
 4. The agent runs, on the person's opening line, "I'm thinking of buying this.". Each model call returns tool calls or the turn, and each tool opens a session of its own and commits before it returns, as the assistant's do.
 5. After the run, the grounding check keeps the handles that the agent was shown and the chunks that its searches returned. The session is stored with its opening turn and the summed usage, one usage record is written per billed call, the embedding as `embedding` and the model calls as `before_you_buy`, and the response is the session with the summed usage. A failed opening stores nothing, and its billed calls are recorded too.
 6. A message, `POST /api/before-you-buy/sessions/{id}/messages`, runs the same turn on the person's text, after the last ten exchanges as text, with the items near the thing read anew, and appends the exchange with the request's summed usage. A closed session refuses it with 400 `session_closed`, and a failed turn leaves the session as it was.
+
+### Dictation
+
+The three chats share `Composer`, the pill at the foot of a chat, whose microphone records in the browser. The recording goes to the backend whole, once the person stops, and its text joins the message field for the person to edit and send. Nothing sends it on its own, and nothing stores the recording or its text.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant A as Backend
+    participant O as OpenRouter
+    participant D as Postgres
+
+    B->>B: getUserMedia, with the person's permission, and MediaRecorder: WebM, Ogg or MP4 at 64 kbps
+    Note over B: Recording · m:ss of 2:00, with Stop recording and Cancel
+    B->>B: stop the microphone's tracks, the recording a Blob in memory
+    B->>A: POST /api/transcribe, the recording as multipart
+    A->>D: the token's lookup, which commits
+    A->>A: read at most 4 MiB, the format by the first bytes
+    A->>O: audio/transcriptions: the model, the recording as base64, no language
+    O-->>A: the text, tokens and cost
+    A->>D: usage record, kind transcription
+    A-->>B: the text, usage
+    B->>B: the text after the draft as it is now, cut to the field's limit
+    Note over B: the person edits the message and sends it, or not
+```
+
+1. *Dictate*, the microphone in the message field, asks the browser for the microphone, and the browser asks the person the first time. The recording runs until *Stop recording*, or for two minutes, when it stops on its own. A recording shorter than a second is dropped without a call. Stopping, cancelling, a failure and leaving the chat stop the microphone's tracks, which turns the browser's indicator off.
+2. The browser sends the recording to `POST /api/transcribe` as the field `audio` of a multipart body. The backend checks the header and the token, whose lookup commits, so that no transaction is open during the call. It reads at most 4 MiB, and one byte more tells a larger file, and takes the format from the first bytes, WebM, Ogg or MP4, whatever the declared type or the file's name.
+3. The backend sends the recording to OpenRouter's `audio/transcriptions` as base64, with the model and no language, so that the model detects the language and the text stays in the language spoken, a mix of languages too. It records the usage under the kind `transcription`, a billed failure's too, and returns the text, trimmed, with the usage. The log line holds the recording's size and format, the tokens, the cost and the text's length, never the recording or the text, and the upload's temporary file closes with the request, a failed one's too.
+4. The composer puts the text after the draft as it is when the answer arrives, with what the person typed meanwhile, and cuts it to the field's limit, as a paste is cut. A new dictation waits until the transcription is done, and *Cancel* aborts the request, whose late answer then changes nothing.
 
 ### Account deletion
 
@@ -1222,6 +1262,23 @@ The Before you buy page shows a recognition's error in place of its heading, wit
 
 Settings shows the run's progress under the button, then its result line, and a failed run as an alert; the functions reach the item pages once the item queries are read again, which the run triggers.
 
+### Dictation
+
+| Scenario | Backend | The user sees |
+|----------|---------|---------------|
+| The browser has no microphone API or no `MediaRecorder`, as on a page served over plain HTTP from a host other than localhost, or records none of the three formats | — | "This browser can't record audio here. Type your message instead." |
+| The person or the browser's settings deny the microphone | — | "Microphone access is blocked. Allow it in your browser's site settings to dictate." |
+| There is no microphone | — | "No microphone was found. Connect one and try again." |
+| The microphone cannot start, such as when another app holds it | — | "The microphone couldn't start. Close other apps that use it and try again." |
+| The recording fails, or ends without data | — | "The recording stopped unexpectedly. Try again." |
+| The recording is shorter than a second | No call | "The recording was too short. Speak a little longer and try again." |
+| The model hears no speech | 200, with an empty text | "No speech was recognized. Try again closer to the microphone." |
+| The recording is larger than 4 MiB, or is not WebM, Ogg or MP4 by its first bytes | 413 `audio_too_large`, 415 `unsupported_audio`, before any call | "The recording is too large. Record a shorter message." or "Dictation can't read the audio that this browser records. Type your message instead." |
+| The recording is empty | 400 `invalid_request` | "Dictation is unavailable right now. Try again later." The app sends no empty recording. |
+| OpenRouter fails, answers without a text, does not answer in time, or no key is configured | 502 `provider_error`, 504 `provider_timeout`, 503 `not_configured` | "Dictation is unavailable right now. Try again later." |
+
+The composer shows the error above the message field, in the destructive colour, until the next dictation or a keystroke, and the draft stays as it was. The frontend's own deadline, 75 seconds, is longer than the backend's, so the backend's 504 arrives first. A call that the provider billed is recorded even when the request fails.
+
 ### Commands
 
 | Scenario | What happens |
@@ -1452,6 +1509,16 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - **The recognition's functions rest on no run:** the prompt asks for them, and the recognition eval has not run on it ([Results](#results)).
 - **English only,** as the notes: the rule asks for phrases in English, whatever the person's language.
 
+### Dictation
+
+- **Checked in Chromium only:** the specs run Chromium with its fake microphone, which plays a tone, and mock the transcription. Safari, which records MP4, Firefox and the phones' browsers were not checked by hand, and no real recording, in Russian, in English or in a mix of both, has gone to the model: those checks are the author's, and paid.
+- **Sent whole, up to two minutes:** the recording goes to the backend once it stops, so its text arrives a few seconds after the stop, and a longer thought takes two recordings. Nothing streams.
+- **Noise may become words:** a transcription model can write words for noise or silence. They wait in the draft, where the person sees them before sending.
+- **No vocabulary:** the call sends no prompt, so the names of the person's things may come out misspelled.
+- **A secure context:** the browser records only over HTTPS or on localhost, so a phone on the author's LAN over plain HTTP gets "This browser can't record audio here."
+- **A cancelled transcription is billed:** *Cancel* drops the answer in the browser, but the backend finishes the call, which is recorded.
+- **No limit of its own:** a transcription counts against nothing but the key's credits, as every request does ([Abuse and spending limits](backlog.md#abuse-and-spending-limits)).
+
 ### Duplicate check
 
 - It compares the items' text, not their photos, so it only warns. A multimodal embedding model, such as `google/gemini-embedding-2`, could embed the photos too ([backlog.md](backlog.md#provisional-embedding-model-d4)).
@@ -1487,4 +1554,4 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 [deployment.md](deployment.md#going-live) starts with these gates.
 
 - **Abuse and spending limits:** everyone with an account can spend the server's OpenRouter credits: an assistant request is up to six model calls, a decluttering start is one assessment call and an opening turn, a Before you buy turn is up to five model calls, and nothing limits the runs. On the author's machine the backend binds to `127.0.0.1`. In the cloud, only those who know the sign-up password can create an account, and the credit limit of the cloud's own key is the only cap on spending ([ADR-0014](adr/0014-signup-password.md)). The password is shared: it cannot be revoked per person, and nothing limits the guesses at it. No stage plans the limits of a public service, so they block a sign-up open to people the author does not know ([backlog.md](backlog.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
-- **Privacy terms (D3):** the server stores catalogs and photos, and the data is pseudonymous, not anonymous, and Open-Meteo receives the person's rounded location or a place name with the server's IP address, which it keeps for 90 days ([ADR-0018](adr/0018-open-meteo-weather.md)). Until the terms are settled, demos use synthetic data only ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).
+- **Privacy terms (D3):** the server stores catalogs and photos, and the data is pseudonymous, not anonymous. Open-Meteo receives the person's rounded location or a place name with the server's IP address, which it keeps for 90 days ([ADR-0018](adr/0018-open-meteo-weather.md)), and the recordings of the dictation reach OpenRouter and the provider behind its model, though the server keeps none. Until the terms are settled, demos use synthetic data only ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).
