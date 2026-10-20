@@ -435,6 +435,18 @@ async def test_a_request_without_a_valid_token_gets_401(
     }
 
 
+@pytest.mark.parametrize("method", ["GET", "DELETE"])
+async def test_the_other_methods_of_the_transport_need_the_token_too(
+    mcp_api: httpx.AsyncClient, method: str
+) -> None:
+    # GET opens a stream and DELETE ends a session in a stateful server: neither may pass
+    # before the token check.
+    response = await mcp_api.request(method, MCP_PATH, headers=PROTOCOL_HEADERS)
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "unauthorized"
+
+
 async def test_the_account_switch_gates_the_server(
     mcp_api: httpx.AsyncClient, app: FastAPI
 ) -> None:
