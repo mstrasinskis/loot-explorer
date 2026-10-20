@@ -450,3 +450,16 @@ def test_without_a_key_the_refresh_is_not_configured_and_calls_nobody(
 
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "not_configured"
+
+
+def test_without_a_key_a_request_without_a_token_is_still_unauthorized(
+    make_settings: Callable[..., Settings],
+) -> None:
+    # The token check comes first, so a stranger cannot tell whether the server has a key.
+    app = create_app(make_settings(openrouter_api_key=None))
+
+    with TestClient(app) as client, respx.mock:
+        response = client.post(PATH, headers=CLIENT_HEADERS)
+
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "unauthorized"

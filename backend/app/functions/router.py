@@ -14,6 +14,7 @@ from app.dependencies import (
     HttpClientDep,
     SettingsDep,
     UsageRecorder,
+    current_account,
     require_client_header,
 )
 from app.errors import ApiError, ErrorCode, ErrorDetail, error_responses
@@ -50,7 +51,8 @@ def _billed_in_all(usages: Sequence[Usage], model: str) -> Usage | None:
 
 def require_key(settings: SettingsDep) -> None:
     """The 503 of a missing key, before the stream starts: once the route's generator runs, the
-    response is 200."""
+    response is 200. It runs after the token check, so that a client without a token learns
+    nothing of the server's configuration."""
     api_key(settings)
 
 
@@ -58,7 +60,7 @@ def require_key(settings: SettingsDep) -> None:
     "/api/functions/refresh",
     response_class=EventSourceResponse,
     responses=error_responses("unauthorized", "forbidden", "not_configured"),
-    dependencies=[Depends(require_client_header), Depends(require_key)],
+    dependencies=[Depends(require_client_header), Depends(current_account), Depends(require_key)],
 )
 async def refresh_item_functions(
     request: Request,
