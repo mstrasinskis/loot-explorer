@@ -882,6 +882,15 @@ async def test_bad_arguments_are_error_results_before_any_request(
     assert result == {"error": message}
 
 
+async def test_a_place_longer_than_an_address_never_reaches_open_meteo(
+    weather_context: ToolContext,
+) -> None:
+    # With no route mocked, a request to Open-Meteo would fail the test
+    result = await call(weather_context, "get_weather", days=["2026-10-12"], place="x" * 101)
+
+    assert result == {"error": "A place is a city or an address, of up to 100 characters."}
+
+
 async def test_several_days_get_a_window_each_and_a_day_beyond_the_forecast_an_error_in_place(
     weather_context: ToolContext, outbound: respx.MockRouter
 ) -> None:

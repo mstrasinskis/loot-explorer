@@ -52,6 +52,9 @@ from app.usage.service import UsageKind, with_usage
 KNOWLEDGE_RESULTS = 5
 # list_catalog returns at most this many items, and says when more follow.
 MAX_LISTED = 50
+# A place goes to Open-Meteo as it is. A city or an address is shorter, and the bound keeps an
+# instruction in the catalog's text from sending the catalog there.
+MAX_PLACE_LENGTH = 100
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 # The usage frequencies as update_item takes them, the labels of the results, in lower case
 _DAYS_BY_FREQUENCY = {label.lower(): days for days, label in USAGE_FREQUENCIES.items()}
@@ -663,6 +666,8 @@ async def _weather(
         raise ToolError(
             f"Unknown part: {part[:40]!r}. The parts are: {', '.join(PARTS)}, or none for the day."
         )
+    if place and len(place.strip()) > MAX_PLACE_LENGTH:
+        raise ToolError(f"A place is a city or an address, of up to {MAX_PLACE_LENGTH} characters.")
     if place and place.strip():
         found = await context.weather.geocode(place.strip())
         name, location = found.name, found.location
