@@ -467,6 +467,7 @@ flowchart TD
 - The backend checks the client header first, then the token. The health check needs neither, and `POST /api/accounts` needs no token ([ADR-0006](adr/0006-token-accounts.md)). With `SIGNUP_PASSWORD` set, as in the cloud, `POST /api/accounts` needs the sign-up password in its body instead, which the backend compares in constant time ([ADR-0014](adr/0014-signup-password.md)).
   - Without the header, it answers 403 `forbidden`. A cross-site page cannot add the header without a CORS preflight, and CORS admits only the origins in `CORS_ALLOWED_ORIGINS`.
   - It hashes the token and looks the hash up. Without a known token, it answers 401 `unauthorized`. With one, it commits the lookup, so that no request waits for a model with a transaction open ([ADR-0007](adr/0007-postgres-pgvector.md)).
+- A request that calls a model counts against its account's limit, `MODEL_REQUESTS_PER_MINUTE`, 20 by default, in a sliding minute. Beyond it, the request gets 429 `rate_limited` before it reaches a model, with `Retry-After`, the seconds until the oldest request of the minute leaves it, and a refused request does not count. The limited routes are the two recognitions, the privacy check, the transcription, the duplicate check, the refresh of the functions, the assistant's messages, and the starts and turns of the decluttering and Before you buy sessions, eleven in all. The saves of the items and the needs of the trials, whose background tasks embed, and the MCP server, whose searches embed, count against nothing. The count lives in the process, the image's one, and a restart forgets it. It bounds the pace of an account, not a day's spending.
 - Every query filters by the request's account. The foreign key of an embedding entry includes the account, so an entry cannot point into another account.
 - The MCP server at `/mcp` is outside the contract and gets its checks before the SDK sees the request: the token alone, 401 as above, no client header, because the assistants are not the app's page, 403 while the account's switch is off, and 403 for a request with an Origin header, a browser's, because no page calls it ([MCP server](#mcp-server)).
 - Each request gets an ID and one JSON log line, with its method, path, status, latency and what the route adds, written once the response has ended, a streamed one's too. The response carries the ID in `X-Request-ID`, unless an unhandled error ends the request. No log line holds a token, an account ID, a query, a message, a photo, a recording, model output or an item field, other than the item IDs in request paths and the IDs that the grounding checks of the three agents dropped. A filter also redacts tokens from every log line, as a second line of defense. The root logger keeps no handler, so the libraries' own lines, such as httpx's line per outgoing request with its URL, are not printed: the MCP SDK's constructor would add one at INFO, and `build_server()` puts the root logger back as it was. A trace of the assistant, or of a session's turn of decluttering or Before you buy, when LangSmith tracing is on, does hold the conversation and the tool results, under the request's ID, but no token and no account ID ([Assistant](#assistant), [Decluttering](#decluttering), [Before you buy](#before-you-buy)).
@@ -478,7 +479,9 @@ flowchart LR
     hdr -- yes --> tok{"Authorization:<br/>Bearer loot_… known?"}
     tok -- "missing or unknown" --> f401["401 unauthorized"]
     tok -- "its SHA-256 is in accounts" --> commit["The lookup commits, so no transaction<br/>is open while a model thinks"]
-    commit --> route["The route: every query<br/>filtered by the account"]
+    commit --> limit{"A route that calls a model:<br/>20 already in the minute?"}
+    limit -- yes --> f429["429 rate_limited<br/>with Retry-After"]
+    limit -- "no, or another route" --> route["The route: every query<br/>filtered by the account"]
 ```
 
 ### Capture and save
@@ -1172,7 +1175,7 @@ The two must not be confused, so here they are apart.
 
 **What the architecture allows**, and nothing configures yet: the backend can scale horizontally, because no request depends on the instance that served the one before.
 
-- **Nothing per user lives in a process.** The token is looked up on every request, the conversation is read from the database with every message, the agent is built per request, the catalog is in Postgres and the photos are in the bucket. Any instance can serve any request, so instances need no sticky sessions and share no memory.
+- **Nothing per user lives in a process but the limit's count.** The token is looked up on every request, the conversation is read from the database with every message, the agent is built per request, the catalog is in Postgres and the photos are in the bucket. Any instance can serve any request, so instances need no sticky sessions and share no memory. The requests of an account's minute are counted in the process, which is exact for one instance.
 - **The shared parts are already external.** The bucket is one store for every instance, where the directory store of local development would not be. The knowledge base is one table for every account, read-only at request time. The migrations and the ingestion run once per deploy, in the pre-deploy command, not once per instance.
 - **The provider is stateless too.** OpenRouter takes each call on its own, with a deadline and no retry, and the usage records, not a process, remember what was billed.
 
@@ -1181,7 +1184,7 @@ So Render could run several instances behind its load balancer, by an instance c
 1. **Database connections.** Each instance opens up to 15, and the pooler allows about 15 in all on the smallest compute. A second instance needs a larger Supabase compute, or a smaller pool per instance.
 2. **The embedding after a save** runs as a background task in the instance that took the save. An instance replaced in the middle of one leaves the item without an embedding until `python -m app.search.backfill` runs, which nothing schedules yet. With many instances, a queue or a scheduled backfill would take its place.
 3. **The vector search is an exact scan** per account, with no approximate index. That takes milliseconds for a few hundred items, which is the size of a personal catalog. A catalog of many thousands would need an HNSW index with pgvector's iterative scans, because the account filter applies after the index scan ([ADR-0007](adr/0007-postgres-pgvector.md)). The knowledge table, shared and small, is not the bottleneck.
-4. **Spending.** More instances serve more users, who spend the same key. The app has no limit per account: the daily limit is designed and waits in the [backlog](backlog.md#a-daily-limit-per-account), and the key's credit limit is the only cap.
+4. **Spending.** More instances serve more users, who spend the same key. The app bounds an account's pace, 20 requests that call a model a minute, but each instance counts its own, so that limit would move to the database or a shared store. Nothing bounds a day's spending: the daily limit is designed and waits in the [backlog](backlog.md#a-daily-limit-per-account), and the key's credit limit is the only cap.
 5. **Supabase's Free plan** pauses a project after a week without database activity and takes no backups. The Pro plan removes both limits, and a larger compute raises the connection cap.
 6. **Memory.** If the service's metrics near 512 MB, `plan: 1c-2g` in `render.yaml` moves it.
 
@@ -1220,6 +1223,7 @@ flowchart TB
 | A typed token is unknown | 401 `unauthorized` | "The server doesn't know this token. Check that you entered all of it." |
 | A request lacks the client header, such as a cross-site form | 403 `forbidden` | Nothing: the app always sends it |
 | A request body is larger than the largest upload, 8 MiB, with 64 KiB of slack, by its Content-Length or, without one, once that much has arrived | 413 `request_too_large`, before the client header, the token or the body is read | Nothing: the app sends no body that large |
+| An account sends more than 20 requests that call a model in a minute | 429 `rate_limited` with `Retry-After`, before any model | "Too many AI requests in a minute. Wait a moment and try again.", in place of the feature's own text for a failure |
 | A new catalog, on a server with a sign-up password | 403 `invalid_signup_password` to the first try, which sends none | The start screen asks for the sign-up password |
 | A wrong sign-up password | 403 `invalid_signup_password` | "This isn't the server's sign-up password. Check it and try again." |
 | A load fails | its status | A line such as "Couldn't load the items.", with a *Try again* button, after the retries |
@@ -1582,7 +1586,7 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - **The token is the assistant's key:** an assistant's settings hold the account's token, which cannot be rotated, so a leaked settings file is a leaked catalog, until the switch in Settings is turned off, which shuts the assistants out and keeps the app open ([ADR-0025](adr/0025-mcp-server.md)). A key of its own for the assistants waits in the backlog ([backlog.md](backlog.md#a-key-of-its-own-for-the-mcp-server)).
 - **One client is tried:** Claude Code, over `claude mcp add --transport http` with the header. Any client that sends a Bearer header over Streamable HTTP should work, none other is verified, and a client that needs OAuth gets none.
 - **The tools read what the assistant's read:** the same 10 nearest items of a search and the same 50 of a page, the notes and the functions as text, and no photo, no knowledge base, no weather, no profile, and nothing that writes.
-- **No limit of its own:** a request over MCP counts against nothing but the key's credits, as every request does ([Abuse and spending limits](backlog.md#abuse-and-spending-limits)); a search embeds its query, and an assistant in a loop embeds many.
+- **Outside the limit:** a request over MCP counts against nothing but the key's credits, not even the account's requests a minute, which bound the app's routes ([Abuse and spending limits](backlog.md#abuse-and-spending-limits)); a search embeds its query, and an assistant in a loop embeds many.
 
 ### Functions
 
@@ -1600,7 +1604,7 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - **No vocabulary:** the call sends no prompt, so the names of the person's things may come out misspelled.
 - **A secure context:** the browser records only over HTTPS or on localhost, so a phone on the author's LAN over plain HTTP gets "This browser can't record audio here."
 - **A cancelled transcription is billed:** *Cancel* drops the answer in the browser, but the backend finishes the call, which is recorded.
-- **No limit of its own:** a transcription counts against nothing but the key's credits, as every request does ([Abuse and spending limits](backlog.md#abuse-and-spending-limits)).
+- **No daily limit:** a transcription counts against the account's 20 requests that call a model a minute, as the other such routes do, and nothing bounds a day's ([Abuse and spending limits](backlog.md#abuse-and-spending-limits)).
 
 ### Photo privacy check
 
@@ -1611,7 +1615,7 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 - **The app's paths only:** the check runs in the recognitions and in the photo editor. `PUT /api/items/{id}/photo` stores what it is sent, and so does the API for any client of its own with the account's token; the app sends it only photos that the check accepted. The server strips no EXIF either: the browser's re-encoding does. Both are left out by the author's decision, since a client that bypasses the app bypasses the rules with it.
 - **A rejected photo reaches one model:** the check must see the photo, so a photo with personal data goes to OpenRouter and the routed provider once, and to no other model.
 - **One more call before each recognition:** the check runs first and alone, so a recognition takes a call longer, and the frontend waits up to 135 seconds.
-- **No limit of its own,** as every request ([Abuse and spending limits](backlog.md#abuse-and-spending-limits)).
+- **No daily limit:** a check counts against the account's 20 requests that call a model a minute, as the recognitions do, and nothing bounds a day's ([Abuse and spending limits](backlog.md#abuse-and-spending-limits)).
 
 ### Duplicate check
 
@@ -1648,5 +1652,5 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 
 [deployment.md](deployment.md#going-live) starts with these gates.
 
-- **Abuse and spending limits:** everyone with an account can spend the server's OpenRouter credits: an assistant request is up to six model calls, a decluttering start is one assessment call and an opening turn, a Before you buy turn is up to five model calls, and nothing limits the runs. On the author's machine the backend binds to `127.0.0.1`. In the cloud, only those who know the sign-up password can create an account, and the credit limit of the cloud's own key is the only cap on spending ([ADR-0014](adr/0014-signup-password.md)). The password is shared: it cannot be revoked per person, and nothing limits the guesses at it. No stage plans the limits of a public service, so they block a sign-up open to people the author does not know ([backlog.md](backlog.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
+- **Abuse and spending limits:** everyone with an account can spend the server's OpenRouter credits: an assistant request is up to six model calls, a decluttering start is one assessment call and an opening turn, a Before you buy turn is up to five model calls, and an account may send 20 requests that call a model a minute, which bounds the pace, not a day's spending. On the author's machine the backend binds to `127.0.0.1`. In the cloud, only those who know the sign-up password can create an account, and the credit limit of the cloud's own key is the only cap on spending ([ADR-0014](adr/0014-signup-password.md)). The password is shared: it cannot be revoked per person, and nothing limits the guesses at it. No stage plans the limits of a public service, so they block a sign-up open to people the author does not know ([backlog.md](backlog.md#abuse-and-spending-limits)). A daily count of the requests that call a model, per account, left Stage 3b on 2026-09-28 and waits in the [backlog](backlog.md#a-daily-limit-per-account).
 - **Privacy terms (D3):** the server stores catalogs and photos, and the data is pseudonymous, not anonymous. Open-Meteo receives the person's rounded location or a place name with the server's IP address, which it keeps for 90 days ([ADR-0018](adr/0018-open-meteo-weather.md)), and the recordings of the dictation reach OpenRouter and the provider behind its model, though the server keeps none. Until the terms are settled, demos use synthetic data only ([backlog.md](backlog.md#privacy-and-legal-terms-d3)).

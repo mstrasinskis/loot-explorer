@@ -1835,6 +1835,7 @@
               "unsupported_content",
               "invalid_model_output",
               "call_limit_exceeded",
+              "rate_limited",
               "provider_error",
               "provider_timeout",
               "not_configured"
@@ -3795,6 +3796,16 @@
             },
             "description": "forbidden"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
+          },
           "503": {
             "content": {
               "application/json": {
@@ -3918,6 +3929,16 @@
               }
             },
             "description": "personal_data, sensitive_content, low_confidence, unsupported_content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
           },
           "502": {
             "content": {
@@ -4052,6 +4073,16 @@
               }
             },
             "description": "unsupported_image"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
           },
           "502": {
             "content": {
@@ -4374,6 +4405,16 @@
             },
             "description": "not_found"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
+          },
           "502": {
             "content": {
               "application/json": {
@@ -4601,6 +4642,16 @@
               }
             },
             "description": "forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
           },
           "503": {
             "content": {
@@ -4909,6 +4960,16 @@
               }
             },
             "description": "not_found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
           },
           "502": {
             "content": {
@@ -5420,6 +5481,16 @@
             },
             "description": "forbidden"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
+          },
           "503": {
             "content": {
               "application/json": {
@@ -5595,6 +5666,16 @@
               }
             },
             "description": "forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
           },
           "502": {
             "content": {
@@ -6238,6 +6319,16 @@
             },
             "description": "personal_data, sensitive_content"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
+          },
           "502": {
             "content": {
               "application/json": {
@@ -6528,6 +6619,16 @@
             },
             "description": "personal_data, sensitive_content, low_confidence, unsupported_content"
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
+          },
           "502": {
             "content": {
               "application/json": {
@@ -6661,6 +6762,16 @@
               }
             },
             "description": "unsupported_audio"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "rate_limited"
           },
           "502": {
             "content": {

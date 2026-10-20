@@ -8,6 +8,7 @@ from app.dependencies import (
     require_client_header,
 )
 from app.errors import ApiError, error_responses
+from app.request_limit import within_request_limit
 from app.responses import AsciiJSONResponse
 from app.transcription.schemas import TranscriptionResponse
 from app.transcription.service import AudioUpload, read_audio, transcribe_audio
@@ -22,13 +23,18 @@ router = APIRouter()
         "invalid_request",
         "unauthorized",
         "forbidden",
+        "rate_limited",
         "unsupported_audio",
         "audio_too_large",
         "provider_error",
         "provider_timeout",
         "not_configured",
     ),
-    dependencies=[Depends(require_client_header), Depends(current_account)],
+    dependencies=[
+        Depends(require_client_header),
+        Depends(current_account),
+        Depends(within_request_limit),
+    ],
 )
 async def transcribe(
     request: Request,

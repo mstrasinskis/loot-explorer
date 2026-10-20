@@ -39,6 +39,7 @@ from app.privacy.router import router as privacy_router
 from app.privacy.schemas import PrivacyCategory
 from app.profile.router import router as profile_router
 from app.recognition.router import router as recognition_router
+from app.request_limit import RequestLimit
 from app.responses import AsciiJSONResponse
 from app.schemas import Usage
 from app.search.router import router as search_router
@@ -69,6 +70,7 @@ def error_response(
     usage: Usage | None = None,
     details: list[FieldError] | None = None,
     categories: list[PrivacyCategory] | None = None,
+    retry_after_seconds: int | None = None,
 ) -> Response:
     request.state.log_fields["error_code"] = code
     body = ErrorResponse(
@@ -76,14 +78,26 @@ def error_response(
         usage=usage,
     )
     status = ERROR_STATUS[code]
+    headers: dict[str, str] = {}
     # A 401 must name the scheme that authenticates (RFC 9110).
-    headers = {"WWW-Authenticate": "Bearer"} if status == 401 else None
+    if status == 401:
+        headers["WWW-Authenticate"] = "Bearer"
+    if retry_after_seconds is not None:
+        headers["Retry-After"] = str(retry_after_seconds)
     return AsciiJSONResponse(body.model_dump(mode="json"), status_code=status, headers=headers)
 
 
 async def handle_api_error(request: Request, exc: Exception) -> Response:
     assert isinstance(exc, ApiError)
-    return error_response(request, exc.code, exc.message, exc.usage, exc.details, exc.categories)
+    return error_response(
+        request,
+        exc.code,
+        exc.message,
+        exc.usage,
+        exc.details,
+        exc.categories,
+        exc.retry_after_seconds,
+    )
 
 
 async def handle_validation_error(request: Request, exc: Exception) -> Response:
@@ -295,6 +309,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
+    app.state.request_limit = RequestLimit(settings.model_requests_per_minute)
     generate_openapi = app.openapi
 
     def openapi() -> dict[str, Any]:

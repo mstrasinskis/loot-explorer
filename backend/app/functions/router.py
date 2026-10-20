@@ -27,6 +27,7 @@ from app.functions.schemas import (
 )
 from app.llm.embeddings import EmbeddingsDep
 from app.llm.openrouter import api_key
+from app.request_limit import within_request_limit
 from app.responses import ascii_event
 from app.schemas import Usage
 from app.usage.service import UsageKind
@@ -59,8 +60,13 @@ def require_key(settings: SettingsDep) -> None:
 @router.post(
     "/api/functions/refresh",
     response_class=EventSourceResponse,
-    responses=error_responses("unauthorized", "forbidden", "not_configured"),
-    dependencies=[Depends(require_client_header), Depends(current_account), Depends(require_key)],
+    responses=error_responses("unauthorized", "forbidden", "rate_limited", "not_configured"),
+    dependencies=[
+        Depends(require_client_header),
+        Depends(current_account),
+        Depends(require_key),
+        Depends(within_request_limit),
+    ],
 )
 async def refresh_item_functions(
     request: Request,
