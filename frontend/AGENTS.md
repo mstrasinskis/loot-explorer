@@ -22,7 +22,7 @@ npx --yes knip      # unused files, exports and dependencies, which Biome does n
 
 Use `npx tsc -b` for type checks. `npx tsc --noEmit` checks nothing here, because `tsconfig.json` is a solution file with `"files": []`.
 
-The dev server proxies `/api` to the backend at `http://127.0.0.1:8000`. `npm run dev-host` exposes that proxy, and with it the backend's OpenRouter credits, to the local network. Use it only on a trusted network.
+The dev server proxies `/api` and `/mcp` to the backend at `http://127.0.0.1:8000`. `npm run dev-host` exposes that proxy, and with it the backend's OpenRouter credits, to the local network. Use it only on a trusted network.
 
 `VITE_API_BASE_URL` in `.env` points the app at a backend on another origin instead. See `.env.example`.
 

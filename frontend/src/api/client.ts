@@ -4,6 +4,9 @@ import { ApiRequestError, ServerUnreachableError } from './errors';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
 
+/** The origin of the API: `VITE_API_BASE_URL`, or the page's own, which the dev server proxies. */
+export const apiOrigin = (): string => API_BASE_URL || window.location.origin;
+
 // Every failed request gets its one console line here, with the request ID when there is one, so
 // that the features only word it for the user.
 const logged = (error: ApiRequestError | ServerUnreachableError) => {
@@ -16,7 +19,7 @@ const logged = (error: ApiRequestError | ServerUnreachableError) => {
 };
 
 type ApiRequestOptions = {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: FormData;
   /** Sent as the JSON body instead of `body`. */
   json?: unknown;

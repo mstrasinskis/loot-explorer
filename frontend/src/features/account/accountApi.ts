@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { apiRequest } from '../../api/client';
+import { apiOrigin, apiRequest } from '../../api/client';
 import type { components } from '../../api/schema.gen';
 
 export type AccountResponse = components['schemas']['AccountResponse'];
 export type CreateAccountResponse = components['schemas']['CreateAccountResponse'];
 type CreateAccountRequest = components['schemas']['CreateAccountRequest'];
+type UpdateAccountRequest = components['schemas']['UpdateAccountRequest'];
 
 // The backend's format, from app/accounts/tokens.py.
 const TOKEN_PATTERN = /^loot_[0-9a-f]{32}$/;
@@ -30,6 +31,13 @@ export const readAccount = (token?: string): Promise<AccountResponse> =>
   apiRequest<AccountResponse>('/api/accounts/me', { token });
 
 export const useAccount = () => useQuery({ queryKey: ['account'], queryFn: () => readAccount() });
+
+/** Switch the MCP server for the account of the stored token. */
+export const updateAccount = (body: UpdateAccountRequest): Promise<AccountResponse> =>
+  apiRequest<AccountResponse>('/api/accounts/me', { method: 'PATCH', json: body });
+
+/** The address of the MCP server, over which AI assistants read the catalog with the token. */
+export const mcpServerUrl = (): string => `${apiOrigin()}/mcp`;
 
 /** Delete the account of the stored token, with everything it owns. The token dies with it. */
 export const deleteAccount = (): Promise<void> =>
