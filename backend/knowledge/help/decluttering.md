@@ -13,7 +13,7 @@ From the chat, "Help me declutter my bags" or "Could I let go of my stovetop ket
 
 ## The session
 
-The session's page shows the thing with its verdict, *Could go* or *Could go, with a doubt*, why, the functions that the replacements cover and those that are not covered, the doubt, and the replacements with the pairs of functions that lie near. Beside it, the talk: the assistant says what the replacements cover and what living without the thing would cost, and asks one question at a time. Answer in the field *Answer or ask about it…*. What you state is saved as a note on the thing or about you, and the talk shows it.
+The session's page shows the thing with its verdict, *Could go* or *Could go, with a doubt*, why, the functions that the replacements cover and those that are not covered, the doubt, and the replacements with the pairs of functions that lie near. Beside it, the talk: the assistant says what the replacements cover and what living without the thing would cost, and asks one question at a time. Answer in the field *Answer or ask about it…*, by typing or with the microphone, *Dictate*. What you state is saved as a note on the thing or about you, and the talk shows it.
 
 ## Deciding
 

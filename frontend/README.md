@@ -1,6 +1,6 @@
 # Minifull frontend
 
-The React app for Minifull: photo capture, review of recognized items, the item catalog, the assistant chat and settings. It is a Vite single-page app built with React, TypeScript, Tailwind CSS and shadcn/ui.
+The React app for Minifull: photo capture, review of recognized items, the item catalog, the assistant chat with dictation, and settings. It is a Vite single-page app built with React, TypeScript, Tailwind CSS and shadcn/ui.
 
 ## Setup
 
@@ -22,7 +22,7 @@ On Render, the Blueprint `render.yaml` at the repository root builds the app wit
 | Script | Purpose |
 |--------|---------|
 | `npm run dev` | Vite dev server |
-| `npm run dev-host` | The same, exposed on the local network, for testing the camera on a phone. It exposes the `/api` proxy too, so use it only on a trusted network. |
+| `npm run dev-host` | The same, exposed on the local network, for testing the camera on a phone. It exposes the `/api` proxy too, so use it only on a trusted network. A browser records only in a secure context, so dictation does not work over it. |
 | `npm run build` | Type check with `tsc -b`, then a production build into `dist/` |
 | `npm run lint` | Biome lint and format check |
 | `npm run format` | Apply Biome formatting |
@@ -37,6 +37,7 @@ On Render, the Blueprint `render.yaml` at the repository root builds the app wit
 - Settings can delete the catalog. The backend removes the account with its items, photos and statistics, and the token stops working at once.
 - Recognition goes through the Minifull backend. The app posts the photo to `/api/recognize` and never contacts OpenRouter itself.
 - The backend records every billed recognition request, including a failed one. Settings shows the totals.
+- Dictation records in the browser and posts the recording to `/api/transcribe`, which returns its text for the message field. Settings shows what the transcriptions cost apart.
 
 ### Storage locations
 
