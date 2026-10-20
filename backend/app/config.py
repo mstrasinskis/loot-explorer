@@ -47,9 +47,6 @@ class Settings(BaseSettings):
     function_match_threshold: float = Field(default=0.8, ge=0, le=1)
     max_upload_bytes: int = Field(default=8 * 1024 * 1024, gt=0)
     cors_allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
-    # The Host headers that the MCP server accepts, against DNS rebinding: each a host with its
-    # port, or with `:*` for any port. The cloud sets the API's own host.
-    mcp_allowed_hosts: Annotated[list[str], NoDecode] = ["127.0.0.1:*", "localhost:*"]
     # The password comes from POSTGRES_PASSWORD, which Compose reads too. So the URL holds no
     # secret and may appear in docs and errors.
     database_url: str = "postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer"
@@ -110,7 +107,7 @@ class Settings(BaseSettings):
             raise ValueError("must be UTF-8 text") from None
         return value
 
-    @field_validator("cors_allowed_origins", "mcp_allowed_hosts", mode="before")
+    @field_validator("cors_allowed_origins", mode="before")
     @classmethod
     def split_comma_list(cls, value: object) -> object:
         if isinstance(value, str):

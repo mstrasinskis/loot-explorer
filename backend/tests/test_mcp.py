@@ -1,6 +1,7 @@
 """The MCP server at /mcp on the test database: the handshake and the tool list, each tool over
-the SDK's client, the token and the account's switch, the account's items only, the bad handles,
-the page cap, the usage records, and the errors, with nothing from upstream in them."""
+the SDK's client, the token, the account's switch and the Origin header, the account's items
+only, the bad handles, the page cap, the usage records, and the errors, with nothing from
+upstream in them."""
 
 import json
 import re
@@ -35,7 +36,7 @@ from tests.test_usage import NO_USAGE, account_id_of, read_usage
 
 pytestmark = pytest.mark.anyio
 
-# The host that the default MCP_ALLOWED_HOSTS accepts, and the URL the SDK's client connects to
+# The URL the SDK's client connects to
 HOST = "127.0.0.1:8000"
 URL = f"http://{HOST}{MCP_PATH}"
 TOOLS = ["search_items", "list_items", "get_item", "summarize_catalog", "find_replacements"]
@@ -73,19 +74,17 @@ async def switched_on(api: httpx.AsyncClient) -> str:
 
 
 @asynccontextmanager
-async def connect(
-    app: FastAPI, token: str, *, host: str = HOST, mode: str = "auto"
-) -> AsyncIterator[Client]:
+async def connect(app: FastAPI, token: str, *, mode: str = "auto") -> AsyncIterator[Client]:
     """The SDK's client on the app, over ASGI, with the token as its Bearer and no client
     header, as an MCP client connects."""
     async with (
         httpx2.AsyncClient(
             transport=httpx2.ASGITransport(app=app),
-            base_url=f"http://{host}",
+            base_url=f"http://{HOST}",
             headers=bearer(token),
         ) as http,
         Client(
-            streamable_http_client(f"http://{host}{MCP_PATH}", http_client=http),
+            streamable_http_client(URL, http_client=http),
             mode=mode,  # type: ignore[arg-type]
         ) as client,
     ):
@@ -458,37 +457,41 @@ async def test_the_account_switch_gates_the_server(
     await assert_refused(app, token)
 
 
-async def test_a_host_outside_the_allowed_ones_is_refused_after_the_token_check(
-    mcp_api: httpx.AsyncClient, app: FastAPI
-) -> None:
+async def test_the_server_answers_under_any_host(mcp_api: httpx.AsyncClient) -> None:
+    """The SDK's check of the Host header is off: nothing names the server its host, which the
+    cloud's proxy routes by."""
     token = await switched_on(mcp_api)
 
-    # `mcp_api` sends Host: test, which the default MCP_ALLOWED_HOSTS does not name.
+    # `mcp_api` sends Host: test, which the SDK's own allowlist, localhost, would refuse.
     response = await mcp_api.post(
         MCP_PATH, json=INITIALIZE, headers=PROTOCOL_HEADERS | bearer(token)
     )
 
-    assert (response.status_code, response.text) == (421, "Invalid Host header")
-    async with connect(app, token, host="localhost:8000") as client:
-        assert (await call(client, "summarize_catalog"))["itemCount"] == 0
+    assert response.status_code == 200, response.text
+    assert response.json()["result"]["serverInfo"]["name"] == "minifull"
 
 
-async def test_a_request_with_an_origin_header_is_refused(
+async def test_a_request_with_an_origin_header_is_refused_before_the_token_check(
     mcp_api: httpx.AsyncClient,
 ) -> None:
-    """A browser's page sends an Origin header, and no page calls the server: the SDK's transport
-    security refuses any Origin, because the server allows none."""
+    """A browser sends an Origin header with a page's request, and no page calls the server: the
+    backend refuses any Origin, before the SDK and before the token, as the protocol asks
+    against DNS rebinding."""
     token = await switched_on(mcp_api)
+    origin = {"Origin": "http://localhost:5173"}
 
-    response = await mcp_api.post(
-        MCP_PATH,
-        json=INITIALIZE,
-        headers=PROTOCOL_HEADERS
-        | bearer(token)
-        | {"Host": HOST, "Origin": "http://localhost:5173"},
+    with_token = await mcp_api.post(
+        MCP_PATH, json=INITIALIZE, headers=PROTOCOL_HEADERS | bearer(token) | origin
     )
+    without_token = await mcp_api.post(MCP_PATH, json=INITIALIZE, headers=PROTOCOL_HEADERS | origin)
 
-    assert (response.status_code, response.text) == (403, "Invalid Origin header")
+    for response in (with_token, without_token):
+        assert response.status_code == 403, response.text
+        assert response.json()["error"] == {
+            "code": "forbidden",
+            "message": "The MCP server answers no page: a request with an Origin header is refused.",
+            "details": None,
+        }
 
 
 async def test_the_tools_read_only_the_accounts_own_items(
