@@ -13,6 +13,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 import httpx
@@ -21,7 +22,7 @@ import respx
 import uvicorn.config
 from fastapi import FastAPI
 from PIL import Image
-from sqlalchemy import event, select
+from sqlalchemy import Table, event, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 from starlette.routing import Route
 
@@ -35,6 +36,7 @@ from app.accounts.tokens import (
 from app.assistant.history import append_message
 from app.before_you_buy.sessions import new_session
 from app.before_you_buy.thing import BeforeYouBuyThing
+from app.catalog.photo_deletions import delete_queued_photos
 from app.config import Settings
 from app.db import Base
 from app.decluttering.schemas import Assessment, Target
@@ -43,6 +45,7 @@ from app.decluttering.trials import start_trial
 from app.main import create_app
 from app.models import (
     Account,
+    PhotoDeletion,
 )
 from tests.assistant import plain_answer
 from tests.conftest import bearer, create_account, joined_session
@@ -267,13 +270,13 @@ async def test_deleting_the_account_removes_its_records_and_files_and_rejects_it
     assert response.status_code == 204
     assert response.content == b""
     # Every table with an account's rows, so that a table added later cannot be left out
-    columns = [Account.id] + [
-        table.c.account_id for table in Base.metadata.sorted_tables if "account_id" in table.c
-    ]
+    columns = [Account.id] + [table.c.account_id for table in account_tables()]
     for column in columns:
         assert set(await db_connection.scalars(select(column))) == {other_id}, column
+    # The request's background task deleted the photos that it queued.
     assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
     assert not (tmp_path / "photos" / str(account_id)).exists()
+    assert (await db_connection.scalars(select(PhotoDeletion))).all() == []
     # The token stops working at once.
     response = await api.get("/api/accounts/me", headers=bearer(token))
     assert response.status_code == 401
@@ -291,30 +294,72 @@ async def test_deleting_an_account_without_photos_is_no_error(api: httpx.AsyncCl
     assert (await api.get("/api/accounts/me", headers=bearer(token))).status_code == 401
 
 
-async def test_a_failed_directory_removal_keeps_the_files_and_no_path_in_the_error(
+def account_tables() -> list[Table]:
+    """The tables that hold an account's rows, but the queue of photo deletions, whose rows outlive
+    their account until its photos are gone."""
+    return [
+        table
+        for table in Base.metadata.sorted_tables
+        if "account_id" in table.c and table is not PhotoDeletion.__table__
+    ]
+
+
+async def account_rows(db_connection: AsyncConnection, account_id: uuid.UUID) -> dict[str, int]:
+    """How many rows each table with an account's rows holds of `account_id`."""
+    counts = {}
+    for table in account_tables():
+        rows = await db_connection.scalars(
+            select(table.c.account_id).where(table.c.account_id == account_id)
+        )
+        counts[table.name] = len(rows.all())
+    return counts
+
+
+async def test_a_failed_photo_removal_leaves_the_photos_queued_for_the_next_run(
     api: httpx.AsyncClient,
+    app: FastAPI,
     db_connection: AsyncConnection,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    token = await create_account(api)
+    token, other_token = await create_account(api), await create_account(api)
     await fill_account(api, db_connection, token)
-    files = photo_files(tmp_path)
+    await fill_account(api, db_connection, other_token)
+    account_id = await account_id_of(db_connection, token)
+    other_id = await account_id_of(db_connection, other_token)
+    files = [path for path in photo_files(tmp_path) if path.parent.name == str(account_id)]
     assert len(files) == 1
+    others = await account_rows(db_connection, other_id)
+    assert 0 not in others.values()
 
     def fail(path: str | os.PathLike[str], *args: object, **kwargs: object) -> None:
         raise OSError(errno.EACCES, os.strerror(errno.EACCES), str(path))
 
     monkeypatch.setattr(shutil, "rmtree", fail)
-    with pytest.raises(OSError) as raised:
-        await api.delete("/api/accounts/me", headers=bearer(token))
+    with caplog.at_level(logging.WARNING, logger="app.catalog.photo_deletions"):
+        response = await api.delete("/api/accounts/me", headers=bearer(token))
     monkeypatch.undo()
 
-    # The message names no path, because the path holds the account ID.
-    assert str(raised.value) == f"[Errno {errno.EACCES}] {os.strerror(errno.EACCES)}"
-    # The row went before the files, so the token is dead and the files wait for the operator.
-    assert photo_files(tmp_path) == files
+    # The deletion stands, and its photos wait in the queue.
+    assert response.status_code == 204
     assert (await api.get("/api/accounts/me", headers=bearer(token))).status_code == 401
+    assert await db_connection.scalar(select(Account.id).where(Account.id == account_id)) is None
+    assert set((await account_rows(db_connection, account_id)).values()) == {0}
+    assert [path for path in photo_files(tmp_path) if path.parent == files[0].parent] == files
+    rows = await db_connection.execute(select(PhotoDeletion.account_id, PhotoDeletion.photo_file))
+    assert rows.all() == [(account_id, None)]
+    # The log names the error's type, and neither the path nor the account ID.
+    assert '"errors": ["PermissionError"]' in caplog.text
+    assert str(account_id) not in caplog.text
+
+    # The periodic job's next run
+    await delete_queued_photos(partial(joined_session, db_connection), app.state.photos)
+
+    assert not (tmp_path / "photos" / str(account_id)).exists()
+    assert (await db_connection.scalars(select(PhotoDeletion))).all() == []
+    assert await account_rows(db_connection, other_id) == others
+    assert [path.parent.name for path in photo_files(tmp_path)] == [str(other_id)]
 
 
 async def test_recognize_accepts_an_account_token(api: httpx.AsyncClient) -> None:

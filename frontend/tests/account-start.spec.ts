@@ -175,6 +175,44 @@ test('deletes the catalog and comes back to the start screen', async ({ page }) 
   expect(stored).not.toContain(token);
 });
 
+test('keeps the token after a failed deletion, so that a second try deletes the catalog', async ({
+  page,
+}) => {
+  const token = makeToken();
+  await storeAccountToken(page, token);
+  await mockAccount(page, token);
+  // The first deletion fails as one does while the database is down, and changes nothing.
+  let deletions = 0;
+  await page.route('**/api/accounts/me', (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback();
+    deletions += 1;
+    return deletions === 1
+      ? route.fulfill({ status: 500, contentType: 'text/plain', body: 'Internal Server Error' })
+      : route.fulfill({ status: 204 });
+  });
+  const deleteCatalog = async () => {
+    await page.getByTestId('settings-delete-account-button').click();
+    await page.getByTestId('app-dialog-confirm-button').click();
+  };
+
+  await page.goto('/settings');
+  await deleteCatalog();
+
+  await expect(page.getByTestId('app-dialog-title')).toHaveText('Delete failed');
+  await expect(page.getByTestId('app-dialog-message')).toHaveText(
+    'The catalog could not be deleted. Please try again.',
+  );
+  await page.getByTestId('app-dialog-confirm-button').click();
+  const stored = () => page.evaluate(() => localStorage.getItem('user-storage') ?? '');
+  expect(await stored()).toContain(token);
+
+  await deleteCatalog();
+
+  await expect(page.getByTestId('account-create-button')).toBeVisible();
+  expect(deletions).toBe(2);
+  expect(await stored()).not.toContain(token);
+});
+
 test('switches the MCP server on from Settings and shows its address', async ({ page }) => {
   const token = makeToken();
   await storeAccountToken(page, token);

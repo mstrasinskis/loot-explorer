@@ -5,6 +5,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from functools import partial
 from typing import Any, Literal
 
 import httpx
@@ -23,6 +24,7 @@ from app.accounts.tokens import REDACT_TOKENS
 from app.assistant.router import router as assistant_router
 from app.before_you_buy.agent import build_before_you_buy_model
 from app.before_you_buy.router import router as before_you_buy_router
+from app.catalog import photo_deletions
 from app.catalog.photos import build_photo_store
 from app.catalog.router import router as catalog_router
 from app.config import Settings, get_settings
@@ -35,6 +37,7 @@ from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import build_tracing
 from app.mcp.server import MCP_PATH, McpApp
+from app.periodic import PeriodicJob, running
 from app.privacy.router import router as privacy_router
 from app.privacy.schemas import PrivacyCategory
 from app.profile.router import router as profile_router
@@ -292,8 +295,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     app.state.chat_model = None
                     app.state.decluttering_model = None
                     app.state.before_you_buy_model = None
+                jobs = [
+                    PeriodicJob(
+                        "photo deletions",
+                        photo_deletions.INTERVAL_SECONDS,
+                        partial(
+                            photo_deletions.delete_queued_photos,
+                            app.state.sessionmaker,
+                            app.state.photos,
+                        ),
+                    )
+                ]
                 # The task group in which the MCP server answers its requests
-                async with mcp_app.run():
+                async with (
+                    running(jobs if settings.periodic_jobs else []),
+                    mcp_app.run(),
+                ):
                     yield
         finally:
             await engine.dispose()

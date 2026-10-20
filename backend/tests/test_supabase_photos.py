@@ -3,24 +3,28 @@ Storage REST API in respx: what the store sends, what it makes of the answers, a
 failures."""
 
 import json
+import logging
 import re
 import uuid
 from collections.abc import Callable, Iterator
+from functools import partial
 from pathlib import Path
 
 import httpx
 import pytest
 import respx
+from fastapi import FastAPI
 from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from app.catalog import photos
+from app.catalog.photo_deletions import delete_queued_photos
 from app.catalog.photos import PhotoStoreError
 from app.config import Settings
 from app.main import create_app
-from app.models import Account
-from tests.conftest import bearer, create_account
+from app.models import Account, PhotoDeletion
+from tests.conftest import bearer, create_account, joined_session
 from tests.items import get_item
 from tests.photos import create_item, encode, get_photo, jpeg, put_photo
 
@@ -330,7 +334,11 @@ async def test_a_missing_object_fails_without_the_path_in_the_error(
 
 
 async def test_an_account_deletion_that_deletes_nothing_fails_instead_of_looping(
-    api: httpx.AsyncClient, storage: FakeStorage
+    api: httpx.AsyncClient,
+    app: FastAPI,
+    db_connection: AsyncConnection,
+    storage: FakeStorage,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     token = await create_account(api)
     item_id, _ = await create_item(api, token)
@@ -338,13 +346,23 @@ async def test_an_account_deletion_that_deletes_nothing_fails_instead_of_looping
     storage.deletes = False
     storage.requests.clear()
 
-    with pytest.raises(PhotoStoreError) as raised:
-        await api.delete("/api/accounts/me", headers=bearer(token))
+    with caplog.at_level(logging.WARNING, logger="app.catalog.photo_deletions"):
+        response = await api.delete("/api/accounts/me", headers=bearer(token))
 
-    assert str(raised.value) == "Supabase Storage still lists the photos that it deleted."
+    # The background task stopped after the second listing, and left the folder queued.
+    assert response.status_code == 204
     assert sent(storage) == [("POST", LIST_URL), ("DELETE", BUCKET_URL), ("POST", LIST_URL)]
-    # The row went before the photos, so the token is dead and the photos wait for the operator.
+    assert '"errors": ["PhotoStoreError"]' in caplog.text
     assert (await api.get("/api/accounts/me", headers=bearer(token))).status_code == 401
+    assert len(storage.paths()) == 1
+    assert len((await db_connection.scalars(select(PhotoDeletion))).all()) == 1
+
+    # The periodic job's next run, once Storage deletes again
+    storage.deletes = True
+    await delete_queued_photos(partial(joined_session, db_connection), app.state.photos)
+
+    assert storage.paths() == []
+    assert (await db_connection.scalars(select(PhotoDeletion))).all() == []
 
 
 @pytest.mark.parametrize("missing", ["supabase_url", "supabase_secret_key"])

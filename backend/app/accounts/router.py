@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.accounts import service
@@ -8,9 +8,10 @@ from app.accounts.schemas import (
     CreateAccountResponse,
     UpdateAccountRequest,
 )
+from app.catalog.photo_deletions import delete_queued_photos
 from app.catalog.photos import PhotoStoreDep
 from app.catalog.service import count_items
-from app.db import SessionDep
+from app.db import SessionDep, SessionmakerDep
 from app.dependencies import CurrentAccount, SettingsDep, require_client_header
 from app.errors import ApiError, error_responses
 from app.models import Account
@@ -86,10 +87,15 @@ async def _account_response(account: Account, session: AsyncSession) -> AccountR
     dependencies=[Depends(require_client_header)],
 )
 async def delete_account(
-    account: CurrentAccount, session: SessionDep, photos: PhotoStoreDep
+    account: CurrentAccount,
+    session: SessionDep,
+    photos: PhotoStoreDep,
+    background_tasks: BackgroundTasks,
+    open_session: SessionmakerDep,
 ) -> None:
     """Delete the account with its items, photos, embedding entries and usage records.
 
     The token stops working at once. There is no way back.
     """
-    await service.delete_account(session, photos, account.id)
+    await service.delete_account(session, account.id)
+    background_tasks.add_task(delete_queued_photos, open_session, photos, account.id)

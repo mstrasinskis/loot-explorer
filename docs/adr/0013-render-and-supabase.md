@@ -1,6 +1,6 @@
 # ADR-0013: Render and Supabase for the cloud deployment
 
-**Status:** Accepted · 2026-09-28 · Updated 2026-10-03
+**Status:** Accepted · 2026-09-28 · Updated 2026-10-20
 
 This ADR adds two external services, as the [roadmap](../roadmap.md) requires for each one: the managed Postgres that [ADR-0007](0007-postgres-pgvector.md) allows, and an object store for the photos of [ADR-0008](0008-server-catalog.md). The browser rule of ADR-0007 stands.
 
@@ -40,7 +40,7 @@ Two facts about the providers shaped the decision:
 - **Costs:** Render's smallest paid instance, and Supabase's Free plan to begin with. On the Free plan, Supabase pauses a project after a week without database activity, and the app then fails until the author restores it in the dashboard; the Pro plan does not pause, and adds daily backups. The Free plan has no automatic backups: a backup is `pg_dump` through the pooler plus a download of the bucket, which nothing automates yet ([backlog](../backlog.md#backups-of-the-clouds-photos)).
 - **Secrets move to the providers' dashboards.** Render holds the OpenRouter key, the database password and the Supabase secret key. The repository's secret scan also finds a Supabase secret key.
 - **Supabase's key on the backend bypasses the bucket's policies.** That is the intent: authorization stays in the backend ([ADR-0006](0006-token-accounts.md)), and the bucket is private.
-- **Deleting an account lists the bucket.** The directory store removes a directory; the Supabase store lists the account's prefix and deletes what it finds, page by page. A failed deletion after the commit leaves orphaned objects, as it left orphaned files.
+- **Deleting an account lists the bucket.** The directory store removes a directory; the Supabase store lists the account's prefix and deletes what it finds, page by page. The photos go through the queue of photo deletions, after the commit that deletes the account, so a failed listing or deletion leaves the folder queued for the next run of the periodic job ([ADR-0027](0027-periodic-jobs.md)).
 - **Two Postgres versions.** Supabase runs Postgres 17 and the container Postgres 18. The migrations are plain SQL that both run. The tests run on 18, and the suite passed once on 17 too, where the image also migrated a database over TLS.
 - **The pooler bounds the connections.** In session mode each client connection holds a server connection, and the smallest compute allows about 15 of them. The engine's default pool opens at most 15, and the pre-deploy command a few more for a moment.
 - **Render's proxy** ends a response after 100 minutes and serves the site from its CDN. The assistant's 90-second runs and the recognition's 60-second deadline fit easily.
