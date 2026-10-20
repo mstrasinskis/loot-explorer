@@ -23,6 +23,7 @@ from fastapi import FastAPI
 from PIL import Image
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncConnection
+from starlette.routing import Route
 
 from app.accounts.tokens import (
     REDACTED_TOKEN,
@@ -55,6 +56,8 @@ from tests.items import ITEM, new_id, note, put_item
 pytestmark = pytest.mark.anyio
 
 HEALTH = ("GET", "/api/health")
+# The routes of FastAPI's own docs, outside the contract
+FASTAPI_DOCS = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
 PUBLIC_ROUTES = {HEALTH, ("POST", "/api/accounts")}
 MISSING_TOKEN = "Send the account token in an Authorization: Bearer header."
 INVALID_TOKEN = "The account token is not valid."
@@ -360,6 +363,18 @@ def test_contract_shows_which_routes_need_a_token(make_settings: Callable[..., S
         else:
             assert operation["security"] == [{"AccountToken": []}], f"{method} {path}"
             assert "401" in operation["responses"], f"{method} {path}"
+
+
+def test_every_route_is_in_the_contract_or_the_mcp_server(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """A route outside the contract would skip the checks of this module. The MCP server is the
+    one such route, with checks of its own in tests/test_mcp.py."""
+    app = create_app(make_settings())
+    documented = {path for _method, path in api_operations(app)}
+    paths = {route.path for route in app.routes if isinstance(route, Route)}
+
+    assert paths - documented - FASTAPI_DOCS == {"/mcp"}
 
 
 async def test_every_route_but_health_checks_the_client_header_before_the_token(
