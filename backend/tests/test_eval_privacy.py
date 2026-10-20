@@ -79,7 +79,7 @@ def test_the_eval_scores_each_check_and_writes_the_totals(
     assert code == 0
     assert route.call_count == len(cases)
     results = read_results(eval_dir)
-    assert results["model"] == "typesafe/jev-router"
+    assert results["model"] == "google/gemini-3.5-flash-lite"
     assert (results["checks"], results["matched"]) == (len(cases), accepted)
     assert (results["false_rejections"], results["missed_rejections"]) == (0, len(cases) - accepted)
     assert results["mean_cost_usd_per_check"] == pytest.approx(PRIVACY_USAGE["cost"])

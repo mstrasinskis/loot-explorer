@@ -104,13 +104,13 @@ About a quarter of an hour. Each step names what to expect.
 
 ## What spends credits
 
-Every model call goes through the backend, with the key in `backend/.env`, and each billed call is recorded for the account, so Settings shows the total. The costs of the journey of 2026-09-27, and those of the privacy check, decluttering and Before you buy as the privacy eval and the smoke run of 2026-10-20 measured them, the smoke run on the seed catalog and a small photo of seven things:
+Every model call goes through the backend, with the key in `backend/.env`, and each billed call is recorded for the account, so Settings shows the total. The costs of the journey of 2026-09-27, and those of decluttering and Before you buy as the smoke run of 2026-10-20 measured them, the smoke run on the seed catalog and a small photo of seven things:
 
 | Step | Calls | Cost |
 |------|-------|-----:|
 | The knowledge base | 2 embedding requests | under $0.001 |
 | The seed catalog | 1 embedding request | about $0.0002 |
-| The privacy check of a photo, before each recognition and for the photo editor | 1 model call | $0.00008 to $0.00025 in the privacy eval, $0.0034 to $0.0069 in the smoke run: the model is a router with a variable price |
+| The privacy check of a photo, before each recognition and for the photo editor | 1 model call | not measured on `google/gemini-3.5-flash-lite` yet; about $0.001 to $0.002 by its price |
 | A recognition of the demo photo | 1 model call | $0.026 |
 | The duplicate check of the recognized items | 1 embedding request | under $0.001 |
 | Saving the recognized items | 1 embedding request per item | under $0.001 |

@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.models import EMBEDDING_DIMENSION
+from app.privacy.prompt import OUTPUT_SCHEMA_NAME as PRIVACY_SCHEMA_NAME
 from tests.recordings import webm
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -22,7 +23,7 @@ RECOGNITION_MODEL = "google/gemini-3.5-flash-lite"
 CHAT_MODEL = "openai/gpt-5.6-luna"
 EMBEDDING_MODEL = "voyageai/voyage-4-lite"
 TRANSCRIPTION_MODEL = "openai/gpt-4o-mini-transcribe"
-PRIVACY_MODEL = "typesafe/jev-router"
+PRIVACY_MODEL = "google/gemini-3.5-flash-lite"
 
 # Only the magic bytes matter. The backend never decodes the image.
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + bytes(24)
@@ -160,11 +161,16 @@ def privacy_answer(*categories: str, decision: str | None = None) -> dict[str, A
     return completion({"categories": list(categories), "decision": decision}, usage=PRIVACY_USAGE)
 
 
+def privacy_route() -> respx.Route:
+    """The route of the privacy check's requests alone, told apart by their schema's name,
+    because the recognition calls the same model. A route of the chat completions mocked after
+    it answers the recognition."""
+    return respx.post(OPENROUTER_URL, json__response_format__json_schema__name=PRIVACY_SCHEMA_NAME)
+
+
 def privacy_check(*categories: str, decision: str | None = None) -> respx.Route:
-    """Mock the privacy check with `privacy_answer()`. The route matches the requests to
-    PRIVACY_MODEL only, so a route of the chat completions mocked after it answers the
-    recognition."""
-    return respx.post(OPENROUTER_URL, json__model=PRIVACY_MODEL).mock(
+    """Mock the privacy check with `privacy_answer()` on `privacy_route()`."""
+    return privacy_route().mock(
         return_value=httpx.Response(200, json=privacy_answer(*categories, decision=decision))
     )
 
