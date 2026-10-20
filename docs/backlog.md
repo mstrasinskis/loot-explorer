@@ -36,6 +36,17 @@ Each entry says what it blocks. Going live on Render and Supabase, which Stage 7
   - 429 for each exceeded limit
 - **Until then:** on the author's machine, the backend binds to `127.0.0.1` ([backend/AGENTS.md](../backend/AGENTS.md)). In the cloud, the sign-up password closes sign-up, the credit limit of the cloud's own OpenRouter key caps the spending, and the password goes only to people the author trusts with the credits ([deployment.md](deployment.md#the-sign-up-password)).
 
+### The demo credentials in the repository
+
+- **Blocks:** sharing the repository with anyone beyond its reviewers, or making it public.
+- **Why:** the README holds the cloud's sign-up password, by the author's choice for the reviewers of a private repository. A commit of 2026-09-30 added the token of a demo account in the cloud, and a later commit removed it, but the history on `origin` keeps it ([security-review.md](security-review.md#o-2--medium--an-account-token-in-the-git-history-and-the-sign-up-password-in-the-readme)). Anyone who reads the repository can create accounts that spend the cloud key's credits, and can read that account's catalog while it exists.
+- **To resolve:**
+  1. Delete that account in the cloud, from its Settings or with `DELETE /api/accounts/me`.
+  2. Change the sign-up password in Render ([deployment.md](deployment.md#the-sign-up-password)).
+  3. Remove the password from the README.
+
+  The history need not be rewritten once the token opens nothing.
+
 ## Provisional decisions
 
 Each entry was decided for now and blocks nothing. It says how to settle the decision, with an eval or a check. The outcome then goes into an ADR or into [architecture.md](architecture.md), and the entry goes.
@@ -190,7 +201,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 - **Why:** Stage 3b proposed a bound on the requests that call a model, per account and day, as the course's optional rate-limiting task. On 2026-09-28 the author decided to run without a limit for now, and the limit left the stage. The key's small prepaid balance stays the hard cap on spending ([Abuse and spending limits](#abuse-and-spending-limits)).
 - **Decluttering added two kinds of runs** that the design below must cover: the start, `POST /api/decluttering/sessions`, one assessment call over at most five items and the opening turn, and the session turns, `…/{id}/messages`, each up to four model calls. The proposal put no limit on them until the validation says what the journey is worth ([excess-review-proposal.md](excess-review-proposal.md#cost)).
 - **Before you buy added two more** ([ADR-0021](adr/0021-before-you-buy.md)): its recognition, `POST /api/before-you-buy/recognize`, and its session turns, `POST /api/before-you-buy/sessions`, which embeds the thing before the opening turn, and `…/{id}/messages`, each up to five model calls.
-- **The design, as decided while detailing 3b:** count the account's `usage_records` of the UTC day, which are the billed calls that Settings already shows, so an assistant question counts each of its model calls, a decluttering turn each of its own, and every saved item its embedding. The number is a setting. A dependency after `require_client_header` counts and commits, and refuses `POST /api/recognize`, `POST /api/items/duplicates`, `POST /api/assistant/messages`, `POST /api/decluttering/sessions`, `POST /api/decluttering/sessions/{id}/messages`, `POST /api/before-you-buy/recognize`, `POST /api/before-you-buy/sessions` and `POST /api/before-you-buy/sessions/{id}/messages` with 429 and a code of its own before any model call. A save at the limit keeps the item and skips its embedding in `embed_item`, with a log line, for the backfill. The seed and the backfill stay unlimited. The frontend adds the code to its maps in `src/api/errors.ts`, `src/features/capture/recognitionApi.ts`, `src/features/assistant/assistantApi.ts`, `src/features/decluttering/declutteringApi.ts`, `src/features/decluttering/sessionsApi.ts` and `src/features/beforeYouBuy/beforeYouBuyApi.ts`, and an explicit branch for the duplicate check, whose error has no map.
+- **The design, as decided while detailing 3b:** count the account's `usage_records` of the UTC day, which are the billed calls that Settings already shows, so an assistant question counts each of its model calls, a decluttering turn each of its own, and every saved item its embedding. The number is a setting. A dependency after `require_client_header` counts and commits, and refuses `POST /api/recognize`, `POST /api/photos/check`, `POST /api/transcribe`, `POST /api/items/duplicates`, `POST /api/functions/refresh`, `POST /api/assistant/messages`, `POST /api/decluttering/sessions`, `POST /api/decluttering/sessions/{id}/messages`, `POST /api/before-you-buy/recognize`, `POST /api/before-you-buy/sessions` and `POST /api/before-you-buy/sessions/{id}/messages`, and the MCP server's tools that embed a query, with 429 and a code of its own before any model call. A save at the limit keeps the item and skips its embedding in `embed_item`, with a log line, for the backfill. The seed and the backfill stay unlimited. The frontend adds the code to its maps in `src/api/errors.ts`, `src/features/capture/recognitionApi.ts`, `src/features/assistant/assistantApi.ts`, `src/features/decluttering/declutteringApi.ts`, `src/features/decluttering/sessionsApi.ts` and `src/features/beforeYouBuy/beforeYouBuyApi.ts`, and an explicit branch for the duplicate check, whose error has no map.
 - **Where to start:** `backend/app/dependencies.py` for the dependency, `backend/app/usage/service.py` for the count, `backend/app/search/index.py` for the save. The DB-less tests override the dependency in `without_accounts()` of `backend/tests/conftest.py`.
 
 ### Names for the form fields
@@ -315,6 +326,27 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 - **Why:** Render requests `GET /api/health`, the `healthCheckPath` of `render.yaml`, every five seconds, and each request writes two lines: the JSON line of `log_request` in `backend/app/main.py`, and uvicorn's access line. On 2026-09-30 the tail of the cloud's log held nothing else, so the runbook's check 9 has to search the log ([deployment.md](deployment.md#checks)).
 - **Where to start:** skip both lines of a health check that answered 200, and keep those of one that failed, the case that Render's checks exist for: in `log_request`, and with a filter on uvicorn's access logger, to which `_configure_logging` in the same file already adds the token filter. The backend README's [Logs](../backend/README.md#logs) section then names the exception.
+
+### The open findings of the security review
+
+- **Why:** the review of 2026-10-20 fixed what it confirmed within its scope, and left eight findings open, O-1 to O-8 in [security-review.md](security-review.md#open-findings). O-1 is the gate [Abuse and spending limits](#abuse-and-spending-limits), and O-2 the gate [The demo credentials in the repository](#the-demo-credentials-in-the-repository). The others block nothing.
+- **Where to start**, by finding:
+  - **O-4:**
+    - drop the JPEG comment from the thumbnail in `_make_thumbnail()` of `backend/app/catalog/photos.py`
+    - re-encode a photo that `PUT /api/items/{id}/photo` stores, so that a direct client's metadata goes too
+  - **O-5:** a command for the operator that lists the photo folders whose account no longer exists, and deletes them.
+  - **O-6:**
+    - log the number of the dropped handles instead of the handles
+    - log the kind of an MCP tool's error instead of its text
+    - keep the DETAIL of a database error out of the log
+  - **O-7:**
+    - lock the session's row for a turn, or compare a version before its write
+    - store a session's turn through `storable_json()` of `backend/app/assistant/history.py`
+    - check the notes limit under the item's row lock
+  - **O-8:**
+    - on the author's machine: a Host check in the backend, `allowedHosts` of Vite limited to the local names, and `SIGNUP_PASSWORD` set
+    - in the cloud: `Cache-Control: no-store` on the API's JSON, HSTS, and no `/docs`
+- **O-3** needs no code first: it needs the paid assistant checks, which hold the injection case, to run on every change of a prompt or a model.
 
 ## Repository hygiene
 

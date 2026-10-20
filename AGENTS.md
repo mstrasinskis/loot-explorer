@@ -22,12 +22,13 @@ Minifull is a personal inventory. The user photographs their belongings, AI reco
 | [docs/deployment.md](docs/deployment.md) | The runbook of the cloud deployment: Supabase, Render, the checks, operations, backups and going live |
 | [docs/product-direction.md](docs/product-direction.md) | The product brief of decluttering: the journey, the knowledge it needs, the validation and the stopping rule |
 | [docs/excess-review-proposal.md](docs/excess-review-proposal.md) | The implementation proposal of decluttering, with the decisions taken while building it |
+| [docs/security-review.md](docs/security-review.md) | The security review of the whole app: the trust boundaries, the findings fixed and open, the properties verified, the assumptions not verified, and a demo of the protections |
 
 ## Layout
 
 - `frontend/`: the React app. [frontend/AGENTS.md](frontend/AGENTS.md) has its commands, code map and rules.
 - `backend/`: the FastAPI app. [backend/AGENTS.md](backend/AGENTS.md) has its commands, code map and rules.
-- `docs/`: the roadmap, the architecture overview, the deployment runbook, the ADRs, the backlog, the product brief and the proposal of decluttering, and the style guide with the renders of its screens in `docs/style-guide/`.
+- `docs/`: the roadmap, the architecture overview, the deployment runbook, the ADRs, the backlog, the product brief and the proposal of decluttering, the security review, and the style guide with the renders of its screens in `docs/style-guide/`.
 - `demo-stuff/`: AI-generated photos for trying recognition in a demonstration, each a scene of many belongings, next to the prompt that generated it. The recognition eval has two photos of its own, in `backend/evals/recognition/images/`.
 - `scripts/loc.py`: counts the lines of the repository's code by package and language, with the tests, the generated files and JSON apart. It needs only Python 3 and git: `python3 scripts/loc.py`.
 - `render.yaml`: the Render Blueprint of the cloud deployment, the backend's Docker web service and the frontend's static site ([ADR-0013](docs/adr/0013-render-and-supabase.md)). `backend/Dockerfile` is the backend's image.

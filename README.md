@@ -57,7 +57,7 @@ The system is five parts with one direction of dependency: the browser talks onl
 - **The photo store** holds one photo per item, the crop that the review confirmed: files in `PHOTO_DIR` on the author's machine, a private Supabase Storage bucket in the cloud, behind one interface.
 - **The AI provider** is OpenRouter, the only one, with one model per purpose: `google/gemini-3.5-flash-lite` recognizes, `openai/gpt-5.6-luna` chats, `voyageai/voyage-4-lite` embeds, `openai/gpt-4o-mini-transcribe` transcribes the dictation, and `typesafe/jev-router`, a router, checks every photo for personal data first. LangSmith receives the traces of the three agents only when a key is set, which the cloud never does.
 
-[docs/architecture.md](docs/architecture.md) is the full account, with the diagrams: the components and their modules, the API, the request flows, the search and RAG pipeline, the assistant and its tools, the cloud deployment, the error scenarios, the evaluation results and the known limits.
+[docs/architecture.md](docs/architecture.md) is the full account, with the diagrams: the components and their modules, the API, the request flows, the search and RAG pipeline, the assistant and its tools, the cloud deployment, the error scenarios, the evaluation results and the known limits. [docs/security-review.md](docs/security-review.md) is the security review of the whole app: the trust boundaries, what it fixed, what stays open, and what it could not verify.
 
 ## Engineering focus
 
