@@ -11,7 +11,7 @@ Type in the field *Ask about your things…* at the foot of the page and press t
 
 ## Dictating a message
 
-The microphone beside the arrow, *Dictate*, records what you say, up to two minutes; the browser asks for the microphone the first time. While it records, the line above the field counts the time, such as *Recording · 0:12 of 2:00*. Press the square, *Stop recording*, when you are done, or *Cancel* to drop the recording. After *Transcribing…*, the text joins what is already in the field, in the language you spoke, and nothing is sent: edit it, then send it as any message. The recording is not kept. When the browser blocks the microphone or cannot record, the line says so, and typing works as before. The message field of a decluttering session and of a Before you buy session has the same microphone.
+The microphone beside the arrow, *Dictate*, records what you say, up to a minute; the browser asks for the microphone the first time. While it records, the line above the field counts the time, such as *Recording · 0:12 of 1:00*. Press the square, *Stop recording*, when you are done, or *Cancel* to drop the recording. After *Transcribing…*, the text joins what is already in the field, in the language you spoke, and nothing is sent: edit it, then send it as any message. The recording is not kept. When the browser blocks the microphone or cannot record, the line says so, and typing works as before. The message field of a decluttering session and of a Before you buy session has the same microphone.
 
 ## Questions it answers
 

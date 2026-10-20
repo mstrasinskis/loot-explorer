@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.models import EMBEDDING_DIMENSION
+from tests.recordings import webm
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 EMBEDDINGS_URL = "https://openrouter.ai/api/v1/embeddings"
@@ -26,8 +27,8 @@ PRIVACY_MODEL = "typesafe/jev-router"
 # Only the magic bytes matter. The backend never decodes the image.
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + bytes(24)
 JPEG_BYTES = b"\xff\xd8\xff\xe0" + bytes(24)
-# The same holds for a recording, here the EBML header that starts a WebM file.
-WEBM_BYTES = b"\x1a\x45\xdf\xa3" + bytes(24)
+# A recording is counted, so it is a WebM recording of a second, built byte by byte.
+WEBM_BYTES = webm()
 
 USAGE = {"prompt_tokens": 1850, "completion_tokens": 420, "total_tokens": 2270, "cost": 0.000321}
 EMBEDDING_USAGE = {"prompt_tokens": 12, "total_tokens": 12, "cost": 0.00000024}

@@ -415,7 +415,7 @@ The contract is [backend/openapi.json](../backend/openapi.json), and the fronten
 | `GET` | `/api/before-you-buy/sessions/{id}` | one session with its messages |
 | `POST` | `/api/before-you-buy/sessions/{id}/messages`, `…/close` | one turn of the session's agent on the person's message, or the close with the person's decision, `skip` or `buy` |
 | `GET`, `PUT` | `/api/profile` | the notes about the person: read them, or replace the list, keeping the notes it repeats with their times and sources |
-| `POST` | `/api/transcribe` | the text of a dictation, a WebM, Ogg or MP4 recording of up to 4 MiB in a multipart body, in the language spoken, which nothing stores |
+| `POST` | `/api/transcribe` | the text of a dictation, a WebM, Ogg or MP4 recording of up to 2 MiB and a minute in a multipart body, in the language spoken, which nothing stores |
 | `GET` | `/api/usage` | what the account's model calls cost: the billed requests, their tokens and their cents, with the times of the first and the last, and the transcriptions' part and the privacy checks' part apart |
 
 Outside the contract, `/mcp` is the MCP server: `POST` takes the protocol's requests, with the token as a Bearer header and no client header, and answers JSON ([MCP server](#mcp-server), [ADR-0025](adr/0025-mcp-server.md)).
@@ -690,11 +690,11 @@ sequenceDiagram
     participant D as Postgres
 
     B->>B: getUserMedia, with the person's permission, and MediaRecorder: WebM, Ogg or MP4 at 64 kbps
-    Note over B: Recording · m:ss of 2:00, with Stop recording and Cancel
+    Note over B: Recording · m:ss of 1:00, with Stop recording and Cancel
     B->>B: stop the microphone's tracks, the recording a Blob in memory
     B->>A: POST /api/transcribe, the recording as multipart
     A->>D: the token's lookup, which commits
-    A->>A: read at most 4 MiB, the format by the first bytes
+    A->>A: read at most 2 MiB, the format by the first bytes, the length from the packets
     A->>O: audio/transcriptions: the model, the recording as base64, no language
     O-->>A: the text, tokens and cost
     A->>D: usage record, kind transcription
@@ -703,9 +703,9 @@ sequenceDiagram
     Note over B: the person edits the message and sends it, or not
 ```
 
-1. *Dictate*, the microphone in the message field, asks the browser for the microphone, and the browser asks the person the first time. The recording runs until *Stop recording*, or for two minutes, when it stops on its own. A recording shorter than a second is dropped without a call. Stopping, cancelling, a failure and leaving the chat stop the microphone's tracks, which turns the browser's indicator off.
-2. The browser sends the recording to `POST /api/transcribe` as the field `audio` of a multipart body. The backend checks the header and the token, whose lookup commits, so that no transaction is open during the call. It reads at most 4 MiB, and one byte more tells a larger file, and takes the format from the first bytes, WebM, Ogg or MP4, whatever the declared type or the file's name.
-3. The backend sends the recording to OpenRouter's `audio/transcriptions` as base64, with the model and no language, so that the model detects the language and the text stays in the language spoken, a mix of languages too. It records the usage under the kind `transcription`, a billed failure's too, and returns the text, trimmed, with the usage. The log line holds the recording's size and format, the tokens, the cost and the text's length, never the recording or the text, and the upload's temporary file closes with the request, a failed one's too.
+1. *Dictate*, the microphone in the message field, asks the browser for the microphone, and the browser asks the person the first time. The recording runs until *Stop recording*, or for a minute, when it stops on its own. A recording shorter than a second is dropped without a call. Stopping, cancelling, a failure and leaving the chat stop the microphone's tracks, which turns the browser's indicator off.
+2. The browser sends the recording to `POST /api/transcribe` as the field `audio` of a multipart body. The backend checks the header and the token, whose lookup commits, so that no transaction is open during the call. It reads at most 2 MiB, and one byte more tells a larger file, and takes the format from the first bytes, WebM, Ogg or MP4, whatever the declared type or the file's name. It counts the length from the audio itself, which the provider bills, and refuses more than 65 seconds, the minute and the moment that the stop takes: Opus in WebM and Ogg by each packet's first bytes, AAC in MP4 by the sample counts, never a header's stated length, which can say anything, and a size that a low bitrate would fill with an hour. Another codec, more than one track, or audio that it cannot count is refused too.
+3. The backend sends the recording to OpenRouter's `audio/transcriptions` as base64, with the model and no language, so that the model detects the language and the text stays in the language spoken, a mix of languages too. It records the usage under the kind `transcription`, a billed failure's too, and returns the text, trimmed, with the usage. The log line holds the recording's size, format and length, the tokens, the cost and the text's length, never the recording or the text, and the upload's temporary file closes with the request, a failed one's too.
 4. The composer puts the text after the draft as it is when the answer arrives, with what the person typed meanwhile, and cuts it to the field's limit, as a paste is cut. A new dictation waits until the transcription is done, and *Cancel* aborts the request, whose late answer then changes nothing.
 
 ### Account deletion
@@ -1342,7 +1342,7 @@ Settings shows the run's progress under the button, then its result line, and a 
 | The recording fails, or ends without data | — | "The recording stopped unexpectedly. Try again." |
 | The recording is shorter than a second | No call | "The recording was too short. Speak a little longer and try again." |
 | The model hears no speech | 200, with an empty text | "No speech was recognized. Try again closer to the microphone." |
-| The recording is larger than 4 MiB, or is not WebM, Ogg or MP4 by its first bytes | 413 `audio_too_large`, 415 `unsupported_audio`, before any call | "The recording is too large. Record a shorter message." or "Dictation can't read the audio that this browser records. Type your message instead." |
+| The recording is larger than 2 MiB or longer than 65 seconds, or is not Opus in WebM or Ogg, or AAC in MP4 | 413 `audio_too_large`, 415 `unsupported_audio`, before any call | "The recording is too large. Record a shorter message." or "Dictation can't read the audio that this browser records. Type your message instead." |
 | The recording is empty | 400 `invalid_request` | "Dictation is unavailable right now. Try again later." The app sends no empty recording. |
 | OpenRouter fails, answers without a text, does not answer in time, or no key is configured | 502 `provider_error`, 504 `provider_timeout`, 503 `not_configured` | "Dictation is unavailable right now. Try again later." |
 
@@ -1595,7 +1595,7 @@ On 2026-10-11 the prompt changed with the notes ([ADR-0016](adr/0016-notes-repla
 ### Dictation
 
 - **Checked in Chromium only:** the specs run Chromium with its fake microphone, which plays a tone, and mock the transcription. Safari, which records MP4, Firefox and the phones' browsers were not checked by hand, and no real recording, in Russian, in English or in a mix of both, has gone to the model: those checks are the author's, and paid.
-- **Sent whole, up to two minutes:** the recording goes to the backend once it stops, so its text arrives a few seconds after the stop, and a longer thought takes two recordings. Nothing streams.
+- **Sent whole, up to a minute:** the recording goes to the backend once it stops, so its text arrives a few seconds after the stop, and a longer thought takes two recordings. Nothing streams.
 - **Noise may become words:** a transcription model can write words for noise or silence. They wait in the draft, where the person sees them before sending.
 - **No vocabulary:** the call sends no prompt, so the names of the person's things may come out misspelled.
 - **A secure context:** the browser records only over HTTPS or on localhost, so a phone on the author's LAN over plain HTTP gets "This browser can't record audio here."

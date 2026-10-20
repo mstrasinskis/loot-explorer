@@ -15,7 +15,7 @@ from starlette.datastructures import UploadFile
 
 from app.config import Settings
 from app.main import create_app
-from app.transcription.service import MAX_AUDIO_BYTES
+from app.transcription.service import MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS
 from tests.conftest import TEST_API_KEY, without_accounts
 from tests.helpers import (
     CLIENT_HEADERS,
@@ -26,6 +26,7 @@ from tests.helpers import (
     post_audio,
     transcription,
 )
+from tests.recordings import mp4, ogg, webm
 
 EXPECTED_USAGE = {
     "model": TRANSCRIPTION_MODEL,
@@ -72,8 +73,8 @@ def test_recording_returns_its_text_trimmed_and_the_usage(client: TestClient) ->
     ("content", "audio_format"),
     [
         (WEBM_BYTES, "webm"),
-        (b"OggS\x00\x02" + bytes(22), "ogg"),
-        (b"\x00\x00\x00\x1cftypiso5" + bytes(16), "m4a"),
+        (ogg(), "ogg"),
+        (mp4(), "m4a"),
     ],
     ids=["webm", "ogg", "mp4"],
 )
@@ -154,6 +155,58 @@ def test_request_without_the_client_header_is_forbidden(client: TestClient) -> N
     assert response.json() == error("forbidden", "Send the X-Requested-With: loot-explorer header.")
 
 
+@pytest.mark.parametrize(
+    "content",
+    [webm(codecs=(b"A_VORBIS",)), ogg(head=b"\x01vorbis" + bytes(22)), mp4(tracks=2)],
+    ids=["vorbis_in_webm", "vorbis_in_ogg", "two_tracks_in_mp4"],
+)
+def test_recording_whose_audio_cannot_be_counted_is_rejected_before_the_call(
+    client: TestClient, content: bytes
+) -> None:
+    with respx.mock:
+        response = post_audio(client, content)
+
+    assert response.status_code == 415
+    assert response.json() == error(
+        "unsupported_audio",
+        "The recording is not Opus in WebM or Ogg, or AAC in MP4, in one track.",
+    )
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        webm(MAX_AUDIO_SECONDS + 1),
+        ogg(MAX_AUDIO_SECONDS + 1),
+        mp4(MAX_AUDIO_SECONDS + 1, fragments=4),
+        # The header's length is not what the provider bills.
+        webm(MAX_AUDIO_SECONDS + 1, stated_seconds=30),
+        # At a bitrate this low, an hour takes the bytes of a minute at 64 kbps.
+        webm(3600, packet=bytes([31 << 3 | 3, 6]), packet_seconds=0.12),
+    ],
+    ids=["webm", "ogg", "fragmented_mp4", "shorter_stated_length", "an_hour_at_a_low_bitrate"],
+)
+def test_recording_longer_than_the_limit_is_rejected_before_the_call(
+    client: TestClient, content: bytes
+) -> None:
+    assert len(content) < MAX_AUDIO_BYTES
+    with respx.mock:
+        response = post_audio(client, content)
+
+    assert response.status_code == 413
+    assert response.json() == error(
+        "audio_too_large", f"The recording is longer than {MAX_AUDIO_SECONDS} seconds."
+    )
+
+
+def test_recording_of_the_longest_length_is_accepted(client: TestClient) -> None:
+    with respx.mock:
+        answer_with(transcription("Hello"))
+        response = post_audio(client, webm(MAX_AUDIO_SECONDS))
+
+    assert response.status_code == 200
+
+
 def test_recording_over_the_limit_is_rejected(client: TestClient) -> None:
     content = WEBM_BYTES + bytes(MAX_AUDIO_BYTES + 1 - len(WEBM_BYTES))
     with respx.mock:
@@ -166,7 +219,8 @@ def test_recording_over_the_limit_is_rejected(client: TestClient) -> None:
 
 
 def test_recording_at_the_limit_is_accepted(client: TestClient) -> None:
-    content = WEBM_BYTES + bytes(MAX_AUDIO_BYTES - len(WEBM_BYTES))
+    content = webm(size=MAX_AUDIO_BYTES)
+    assert len(content) == MAX_AUDIO_BYTES
     with respx.mock:
         route = answer_with(transcription("Hello"))
         response = post_audio(client, content)
@@ -271,6 +325,7 @@ def test_request_log_has_the_usage_and_neither_the_recording_nor_the_text(
         "model": TRANSCRIPTION_MODEL,
         "audio_bytes": len(WEBM_BYTES),
         "audio_format": "webm",
+        "audio_seconds": 1.0,
         "upstream_status": 200,
         "prompt_tokens": 70,
         "completion_tokens": 12,

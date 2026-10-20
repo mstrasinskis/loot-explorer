@@ -1201,7 +1201,7 @@ export interface components {
         Body_transcribe: {
             /**
              * Audio
-             * @description The recording as WebM, Ogg or MP4 audio, the formats that browsers record. The declared type is ignored.
+             * @description The recording as Opus in WebM or Ogg, or AAC in MP4, the formats that browsers record, of up to 65 seconds. The declared type is ignored.
              */
             audio: string;
         };
