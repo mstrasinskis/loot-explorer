@@ -1,6 +1,6 @@
 # Security review
 
-The review of the whole app after the photo privacy check, run on 2026-10-20 on branch `security-review`, from `613feb9` to `c70cc8b`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified.
+The review of the whole app after the photo privacy check, run on 2026-10-20 on branches `security-review` and `account-deletion-order`, from `613feb9` to `02359d5`. It covers the code and the behavior that the checks below exercised, on the author's machine, with synthetic data. It does not show that the app is secure: it lists what was checked, what was found and fixed, and what stays open or unverified.
 
 ## Scope and method
 
@@ -164,6 +164,19 @@ Each fix has its own commits, with regression tests that fail without it.
 - **Where:** `backend/tests/test_accounts.py`. The test of `DELETE /api/accounts/me` listed its tables, and the list missed `item_functions` and `before_you_buy_sessions`. The cascades were there.
 - **Fix:** `4af8789`. The test takes every table with an `account_id` from the metadata, so a table added later without its cascade fails it.
 
+### SR-11 · Low · A failed photo removal kept a deleted account's photos, with no way to retry
+
+- **Where:** `backend/app/accounts/service.py`, `delete_account()`. It committed the deletion of the account's row, with every row of the account in its cascade, and removed the photos after.
+- **Scenario:** the store fails to list or delete the account's folder: a full disk or a permission on the author's machine, Supabase down in the cloud. The client got a 500, the token no longer worked, and the photos stayed in the store, with no row that named them and no way for the person to try again.
+- **Fix:** `02359d5`.
+  - The deletion runs in three steps: every row of the account but its own, in one commit, then its photo folder, which both stores find without the rows, then the account's row.
+  - A failure of the store now leaves a working token on an empty catalog. Settings says that the deletion failed, and *Delete catalog* pressed again removes the photos left and the account.
+  - Nothing of the account can be read in between, since the API serves a photo only through its item.
+- **Tests:** `test_a_failed_photo_removal_leaves_an_empty_account_that_a_second_deletion_deletes`, on Postgres and the directory store; `test_an_account_deletion_that_deletes_nothing_fails_instead_of_looping`, on the Supabase store's fake; and the Playwright spec `keeps the token after a failed deletion, so that a second try deletes the catalog`, whose API is mocked.
+- **Not closed:**
+  - A photo that another tab stores between the last two steps stays behind.
+  - The photos of a deleted item and a replaced photo are O-5.
+
 ## Open findings
 
 These were found and confirmed, by code reading or by a check, and are not fixed here. Each one is either accepted by the author or left as open work in [backlog.md](backlog.md#the-open-findings-of-the-security-review).
@@ -216,14 +229,14 @@ These were found and confirmed, by code reading or by a check, and are not fixed
   - The photo as taken, with its EXIF and GPS, and the checked 1,024 px photo stay in the browser's history entry. Going back to the page runs the check and the recognition again, which costs a call each.
 - **Evidence:** code reading, and a Pillow check of a thumbnail
 
-### O-5 · Low · Photos left behind by a failed deletion
+### O-5 · Low · Photos left behind by a failed item deletion or photo replacement
 
-- **Where:** `backend/app/accounts/service.py`, `delete_account()`, and `backend/app/catalog/service.py`, `delete_item()` and `save_photo()`
+- **Where:** `backend/app/catalog/service.py`, `delete_item()` and `save_photo()`
 - **Facts:**
-  - The photos go after the commit, by design, so that a failure never leaves a token working.
-  - A failure of the store then leaves the photos of a deleted account, or a replaced photo, and nothing lists them for the operator.
-  - The client gets a 500 although the account is gone.
-- **Evidence:** code reading. The existing test `test_a_failed_directory_removal_keeps_the_files_and_no_path_in_the_error` shows the behavior.
+  - The old photo goes after the commit, by design, so that a row never names a missing photo.
+  - A failure of the store then leaves the photo of a deleted item, or the replaced photo, and nothing lists it for the operator. The client gets a 500 although the item is gone or its photo replaced, and a second try has no row left to find the file by.
+  - The API serves neither file, since it serves a photo only through its item. The account's deletion removes both with its folder (SR-11).
+- **Evidence:** code reading
 
 ### O-6 · Low · Model and client text in the logs and at third parties
 
@@ -278,7 +291,7 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 |----------|----------|
 | An account's items, photos, notes, functions, sessions, trials and exchanges are reached only with its token; another account's, a deleted and a missing object get the same 404 | `test_accounts_cannot_reach_each_others_items`, `test_another_account_gets_the_404_of_a_missing_item`, `test_another_account_sees_none_of_the_sessions`, `test_the_tools_read_only_the_accounts_own_items`; composite foreign keys and their schema tests (`test_a_note_cannot_point_into_another_account` and its siblings) |
 | Every route but sign-up and the health check needs a valid token; `/mcp` needs it on every method | `backend/tests/test_accounts.py`, which collects the routes from the app; `test_a_request_without_a_valid_token_gets_401`, `test_the_other_methods_of_the_transport_need_the_token_too` |
-| Deleting an account removes its rows from every table | `test_deleting_the_account_removes_its_records_and_files_and_rejects_its_token`, over every table with an `account_id` |
+| Deleting an account removes its rows from every table and its photos, and one whose photos could not be removed can be deleted again, while the other accounts keep theirs | `test_deleting_the_account_removes_its_records_and_files_and_rejects_its_token`, over every table with an `account_id`; `test_a_failed_photo_removal_leaves_an_empty_account_that_a_second_deletion_deletes` |
 | A token is stored only as its hash, travels only in the Authorization header, and is redacted from the logs | `test_new_account_gets_a_token_that_the_database_holds_only_as_a_hash` and the `RedactTokens` tests |
 | A validation error carries no input value | `FieldError` in `backend/app/errors.py` has the field, the rule and a message, and no input; `test_database_url_with_a_password_is_rejected_without_echoing_it`, `test_signup_password_is_checked_without_echoing_it` |
 | The privacy check fails closed for every failure: a timeout, a provider error, a refusal, an answer outside the schema, an undecided or contradictory answer; a turned-away photo reaches no other model and replaces no stored photo | `backend/tests/test_privacy.py`, 61 tests, among them `test_a_turned_away_replacement_leaves_the_stored_photo` |
@@ -294,7 +307,7 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | CORS lists its origins and allows no credentials, and the token never travels in a cookie | `CORSMiddleware` in `backend/app/main.py`, without `allow_credentials`; `test_preflight_from_allowed_origin_succeeds`, `test_preflight_from_other_origin_is_rejected` |
 | The sign-up password is compared in constant time | `signup_password_matches()`, `hmac.compare_digest` |
 | The frontend renders no HTML from data | no `dangerouslySetInnerHTML` or `innerHTML` in `frontend/src` |
-| No secret is in the tree at `c70cc8b` | the secret scan of `AGENTS.md` over `HEAD` prints nothing |
+| No secret is in the tree at `02359d5` | the secret scan of `AGENTS.md` over `HEAD` prints nothing |
 
 ## Unverified assumptions
 
@@ -320,12 +333,12 @@ What the checks of this review, or existing tests that it ran, show to hold on t
 | `uv run pytest` in `backend/`, before the fixes | 1,234 passed |
 | `uv run ruff check`, `uv run ruff format --check` | clean |
 | `npx tsc -b`, `npm run lint`, `npm run build` in `frontend/` | clean, apart from the build's warning about a chunk's size |
-| Playwright specs in `frontend/tests/`, after the fixes | 60 passed. In the run before, the account deletion spec failed once, on a click that timed out, and passed alone and in the next full run. |
+| Playwright specs in `frontend/tests/`, after the fixes | 61 passed. In an earlier run, the account deletion spec failed once, on a click that timed out, and passed alone and in the next full run. |
 | The built bundle, `frontend/dist/`, for the secret patterns, OpenRouter's host and the server's variable names | nothing |
 | `uv audit` in `backend/` | no known vulnerability in 93 packages |
 | `npm audit` in `frontend/` | none in the production dependencies; 10 in the development ones, 1 critical, 8 high and 1 moderate, all through the shadcn CLI and the build tools, none in the bundle, and left as they are |
 | The secret scan over `HEAD`, and the same patterns over the whole history | nothing in `HEAD`; in the history, one account token (O-9) and no other secret |
-| Each fix's test without its fix | fails, for SR-1 to SR-8. The controls pass without their fix too: SR-3's body at the limit, and SR-4's unit tests of the count, since the check on the routes was the part removed. |
+| Each fix's test without its fix | fails, for SR-1 to SR-8 and SR-11. The controls pass without their fix too: SR-3's body at the limit, SR-4's unit tests of the count, since the check on the routes was the part removed, and SR-11's Playwright spec, since the app already kept the token after a failed deletion. |
 | After the fixes, `uv run pytest` | 1,296 passed |
 
 ## Demo: the protections in action
