@@ -34,6 +34,7 @@ from app.functions.router import router as functions_router
 from app.llm.chat import build_chat_model
 from app.llm.embeddings import OpenRouterEmbeddings
 from app.llm.tracing import build_tracing
+from app.mcp.server import MCP_PATH, McpApp
 from app.profile.router import router as profile_router
 from app.recognition.router import router as recognition_router
 from app.responses import AsciiJSONResponse
@@ -190,6 +191,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if settings is None:
         settings = get_settings()
     _configure_logging()
+    mcp_app = McpApp(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -223,7 +225,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     app.state.chat_model = None
                     app.state.decluttering_model = None
                     app.state.before_you_buy_model = None
-                yield
+                # The task group in which the MCP server answers its requests
+                async with mcp_app.run():
+                    yield
         finally:
             await engine.dispose()
             if tracing is not None:
@@ -254,7 +258,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_allowed_origins,
-        allow_methods=["GET", "POST", "PUT", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "X-Requested-With"],
         expose_headers=[REQUEST_ID_HEADER],
     )
@@ -269,4 +273,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(search_router)
     app.include_router(usage_router)
     app.include_router(before_you_buy_router)
+    # The MCP server, outside the API contract: its own checks, no client header (ADR-0025)
+    app.add_route(MCP_PATH, mcp_app, methods=["GET", "POST", "DELETE"])
     return app

@@ -594,8 +594,8 @@ async def run_cases(
                     sessionmaker,
                     account_id,
                     tool_embeddings,
-                    store,
                     Trace(),
+                    store,
                     WeatherClient(weather_http, clock=lambda: weather.now),
                     location=case.location,
                 )

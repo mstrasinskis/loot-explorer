@@ -26,6 +26,7 @@ def test_defaults() -> None:
     assert settings.openrouter_timeout_seconds == 60
     assert settings.max_upload_bytes == 8_388_608
     assert settings.cors_allowed_origins == ["http://localhost:5173"]
+    assert settings.mcp_allowed_hosts == ["127.0.0.1:*", "localhost:*"]
     assert (
         settings.database_url == "postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer"
     )
@@ -47,6 +48,14 @@ def test_cors_origins_are_comma_separated(monkeypatch: pytest.MonkeyPatch) -> No
     settings = Settings(_env_file=None)
 
     assert settings.cors_allowed_origins == ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+
+def test_mcp_hosts_are_comma_separated(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MCP_ALLOWED_HOSTS", "loot-explorer-api.onrender.com, 127.0.0.1:*,")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.mcp_allowed_hosts == ["loot-explorer-api.onrender.com", "127.0.0.1:*"]
 
 
 def test_env_file_values_are_read_and_empty_values_fall_back(tmp_path: Path) -> None:

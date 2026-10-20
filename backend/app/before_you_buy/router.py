@@ -257,7 +257,7 @@ async def start_before_you_buy_session(
     log["similar_count"] = len(similar_ids)
     stored = new_session(account.id, thing, thumbnail, similar_ids, datetime.now(UTC))
     context = ToolContext(
-        open_session, account.id, embeddings, store, trace, WeatherClient(http_client)
+        open_session, account.id, embeddings, trace, store, WeatherClient(http_client)
     )
     _turn_result, usage = await _turn(
         request,
@@ -325,7 +325,7 @@ async def send_before_you_buy_message(
         )
         raise invalid_request([problem])
     context = ToolContext(
-        open_session, account.id, embeddings, store, Trace(), WeatherClient(http_client)
+        open_session, account.id, embeddings, Trace(), store, WeatherClient(http_client)
     )
     turn, usage = await _turn(
         request,

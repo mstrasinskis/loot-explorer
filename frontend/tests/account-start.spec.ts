@@ -9,6 +9,7 @@ type CreateAccountResponse = components['schemas']['CreateAccountResponse'];
 type ErrorResponse = components['schemas']['ErrorResponse'];
 type ItemListResponse = components['schemas']['ItemListResponse'];
 type Profile = components['schemas']['Profile'];
+type UpdateAccountRequest = components['schemas']['UpdateAccountRequest'];
 type UsageResponse = components['schemas']['UsageResponse'];
 
 const CREATED_AT = Date.UTC(2026, 8, 24, 12);
@@ -22,7 +23,7 @@ const UNAUTHORIZED: ErrorResponse = {
  * and 401 for any other token. The profile holds one note.
  */
 const mockAccount = async (page: Page, token: string): Promise<void> => {
-  const account: AccountResponse = { createdAt: CREATED_AT, itemCount: 3 };
+  const account: AccountResponse = { createdAt: CREATED_AT, itemCount: 3, mcpEnabled: false };
   const usage: UsageResponse = {
     requestCount: 0,
     totalTokens: 0,
@@ -170,6 +171,46 @@ test('deletes the catalog and comes back to the start screen', async ({ page }) 
   // Read in place: a reload would store the token again.
   const stored = await page.evaluate(() => localStorage.getItem('user-storage') ?? '');
   expect(stored).not.toContain(token);
+});
+
+test('switches the MCP server on from Settings and shows its address', async ({ page }) => {
+  const token = makeToken();
+  await storeAccountToken(page, token);
+  await mockAccount(page, token);
+  // Registered after mockAccount, so Playwright tries it first, and it passes the reads on. The
+  // answer is the account with the switch as the request set it.
+  await page.route('**/api/accounts/me', (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+    const body = route.request().postDataJSON() as UpdateAccountRequest;
+    const updated: AccountResponse = { createdAt: CREATED_AT, itemCount: 3, ...body };
+    return route.fulfill({ json: updated });
+  });
+  const sentRequest = page.waitForRequest(
+    (request) => request.method() === 'PATCH' && request.url().endsWith('/api/accounts/me'),
+  );
+
+  await page.goto('/settings');
+  const checkbox = page.getByTestId('settings-mcp-checkbox');
+  const address = page.getByTestId('settings-mcp-address-input');
+  await expect(checkbox).not.toBeChecked();
+  await expect(address).toBeHidden();
+  await checkbox.click();
+
+  const request = await sentRequest;
+  expect(request.postDataJSON()).toEqual({ mcpEnabled: true });
+  expect(await request.headerValue('authorization')).toBe(`Bearer ${token}`);
+  await expect(checkbox).toBeChecked();
+  // The dev server's own origin: the proxy passes /mcp to the backend.
+  await expect(address).toHaveValue(`${new URL(page.url()).origin}/mcp`);
+  await page.getByTestId('settings-mcp-address-copy-button').click();
+  await expect(page.getByTestId('settings-mcp-address-copy-status')).toHaveText(
+    /Copied\.|Selected\./,
+  );
+
+  await checkbox.click();
+
+  await expect(checkbox).not.toBeChecked();
+  await expect(address).toBeHidden();
 });
 
 test('saves the notes about the person from Settings', async ({ page }) => {

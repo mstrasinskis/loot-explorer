@@ -50,7 +50,14 @@ export interface paths {
         delete: operations["delete_account"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Account
+         * @description Switch the MCP server for the account.
+         *
+         *     On, the server at `/mcp` serves the catalog to the AI assistants that send the account's
+         *     token. Off, the default, it answers them 403 `forbidden`.
+         */
+        patch: operations["update_account"];
         trace?: never;
     };
     "/api/assistant/messages": {
@@ -687,6 +694,11 @@ export interface components {
             createdAt: number;
             /** Itemcount */
             itemCount: number;
+            /**
+             * Mcpenabled
+             * @description Whether the MCP server serves the account's catalog. Off for a new account.
+             */
+            mcpEnabled: boolean;
         };
         /**
          * Assessment
@@ -2156,6 +2168,14 @@ export interface components {
              */
             notes: string[];
         };
+        /** UpdateAccountRequest */
+        UpdateAccountRequest: {
+            /**
+             * Mcpenabled
+             * @description Whether the MCP server serves the account's catalog to the AI assistants that send its token.
+             */
+            mcpEnabled: boolean;
+        };
         /**
          * Usage
          * @description What the provider billed for the request.
@@ -2316,6 +2336,60 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_account: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Must be `loot-explorer`. Requests without it get 403. */
+                "x-requested-with"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountResponse"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description unauthorized */
             401: {

@@ -1,6 +1,6 @@
 # Minifull backend
 
-The FastAPI app for Minifull. Every call to an AI provider goes through it. Stage 1 moved photo recognition here from the browser ([ADR-0002](../docs/adr/0002-recognition-on-backend.md)). It serves a health check, token accounts, the item catalog with its photos, `POST /api/recognize`, the duplicate check, the assistant chat, the decluttering sessions and trials, the recognition and sessions of Before you buy, and the usage statistics.
+The FastAPI app for Minifull. Every call to an AI provider goes through it. Stage 1 moved photo recognition here from the browser ([ADR-0002](../docs/adr/0002-recognition-on-backend.md)). It serves a health check, token accounts, the item catalog with its photos, `POST /api/recognize`, the duplicate check, the assistant chat, the decluttering sessions and trials, the recognition and sessions of Before you buy, the usage statistics, and the [MCP server](#mcp-server) at `/mcp`, over which AI assistants outside the app read the catalog.
 
 ## Setup
 
@@ -43,6 +43,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `FUNCTION_MATCH_THRESHOLD` | `0.8` | The cosine similarity from which a function of another item counts as a match of one of an item's, in the replacements that decluttering proposes. Provisional until a run over the seed calibrates it. |
 | `MAX_UPLOAD_BYTES` | `8388608` | Largest accepted photo, 8 MiB |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` | Comma-separated browser origins allowed to call the API |
+| `MCP_ALLOWED_HOSTS` | `127.0.0.1:*,localhost:*` | Comma-separated `Host` headers that the MCP server at `/mcp` accepts, each a host with its port or `:*`, against DNS rebinding. On Render, the backend's own host ([MCP server](#mcp-server)). |
 | `DATABASE_URL` | `postgresql+asyncpg://loot_explorer@127.0.0.1:5432/loot_explorer` | Without a password. The app rejects a URL that holds one. |
 | `POSTGRES_PASSWORD` | none | The database password, which Compose reads too. The app does not start without it. |
 | `PHOTO_DIR` | `data/photos` | Folder for item photos, relative to `backend/`. `data/` is gitignored. |
@@ -92,7 +93,8 @@ docker rm -f minifull-check-api minifull-check-db && docker network rm minifull-
 - `GET /api/health` returns `{"status": "ok"}`.
 - `POST /api/accounts` creates an account and returns 201 with `{"token": "loot_…", "createdAt": …}`. The token is the account's only credential, and no other response holds it. The server stores only its hash, so a lost token cannot be recovered, and neither can its catalog. Times are Unix milliseconds.
   - With `SIGNUP_PASSWORD` set, the request's body must carry it, as `{"signupPassword": "…"}`. Without it, or with another, the answer is 403 `invalid_signup_password`, and nothing is created. Without the setting, the body can be left out, and a password in it is ignored.
-- `GET /api/accounts/me` returns the account's `createdAt` and `itemCount`.
+- `GET /api/accounts/me` returns the account's `createdAt`, `itemCount` and `mcpEnabled`, whether the MCP server serves it.
+- `PATCH /api/accounts/me` takes `{"mcpEnabled": true}` or `false`, switches the MCP server for the account, and returns the account as `GET` does.
 - `DELETE /api/accounts/me` returns 204. It deletes the account with its items, their notes, photos, embedding entries, usage records, decluttering sessions and trials and Before you buy sessions, and the token stops working at once: the next request gets 401 `unauthorized`.
 - `GET /api/items` returns `{"items": [...]}`, the account's items ordered by ID. An item's `thumbnail` is a JPEG data URL, or `null` without a photo.
 - `GET /api/items/{id}` returns one item. A missing item gets 404 `not_found`, and so does another account's item.
@@ -134,6 +136,46 @@ After changing the API, rewrite the contract and commit it. A test fails while t
 ```bash
 uv run python -m app.openapi_export
 ```
+
+## MCP server
+
+The AI assistants outside the app, such as Claude Code, read the catalog over the [Model Context Protocol](https://modelcontextprotocol.io/) at `/mcp`, with the account's token as their key ([ADR-0025](../docs/adr/0025-mcp-server.md), [architecture.md](../docs/architecture.md#mcp-server)). The server runs inside the app, so the `uvicorn` command above starts it too, at `http://127.0.0.1:8000/mcp`; in the cloud it is the backend's URL with `/mcp`, and Settings shows the address. It is the MCP Python SDK's server over Streamable HTTP, stateless, answering JSON: `POST /mcp` takes the protocol's requests, `initialize`, `tools/list` and `tools/call`, and no session is kept between them.
+
+**The key.** The account's token, in an `Authorization: Bearer` header, as the API takes it, and no client header. The request gets 401 `unauthorized` without a known token, and 403 `forbidden` while the account's switch is off: *Let AI assistants read this catalog over MCP* under *Account* in Settings, or `PATCH /api/accounts/me`. The token never travels in the address or in a tool's arguments, and no log line holds it. The server also checks the `Host` header against `MCP_ALLOWED_HOSTS`, 421 for another, and refuses a request with an `Origin` header, a browser's. There is no OAuth: a client that needs it cannot connect.
+
+**Claude Code.** With the token in a variable, so that it stays out of the shell history:
+
+```bash
+claude mcp add --transport http minifull http://127.0.0.1:8000/mcp --header "Authorization: Bearer $MINIFULL_TOKEN"
+```
+
+`claude mcp list` then shows `minifull` connected, and `claude mcp remove minifull` takes it out again. A project's `.mcp.json` can hold the same, with the token expanded from the environment, never written into the file:
+
+```json
+{
+  "mcpServers": {
+    "minifull": {
+      "type": "http",
+      "url": "http://127.0.0.1:8000/mcp",
+      "headers": { "Authorization": "Bearer ${MINIFULL_TOKEN}" }
+    }
+  }
+}
+```
+
+Any other client that speaks Streamable HTTP and sends a header of its own should connect the same way. None other is tried, and these docs claim none.
+
+**The tools.** Five, which only read, every item named by its ID, its number with a check letter such as `23K`, which the tools return and take:
+
+| Tool | Takes | Returns |
+|------|-------|---------|
+| `search_items` | `query`, up to 1,000 characters | the 10 items nearest to the query by meaning, each with its fields, its notes, its functions and its container |
+| `list_items` | `categories`, `colors`, `container`, an ID, each optional, and `offset` | the items that match every filter, by name, 50 a page, with `totalCount`, `hasMore` and `nextOffset` |
+| `get_item` | `item`, an ID | the item in full: the fields, the purchase date, the container, the notes and the functions with their sources, the active trial and the last edit, the dates as days |
+| `summarize_catalog` | nothing | the counts by category and by container, the totals and the never-used items, the lists 50 at most beside their full counts |
+| `find_replacements` | `item`, an ID | the other items whose functions mean nearly the same as the item's, with each pair's similarity, and the functions that no other item covers |
+
+The results are JSON under the tools' output schemas, the same in the result's text. An ID that no item of the account has gets an error that says so; a value outside a filter's list is refused by the schema; and a failed embedding request or a database error gives its kind and nothing from upstream. The notes and the functions are the person's own text, and the descriptions say so: data, not instructions. A search embeds its query, which `GET /api/usage` and *AI use* in Settings count, as they count the assistant's searches; the other tools call no model.
 
 ## Database
 

@@ -23,6 +23,7 @@ from fastapi import FastAPI
 from PIL import Image
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncConnection
+from starlette.routing import Route
 
 from app.accounts.tokens import (
     REDACTED_TOKEN,
@@ -55,6 +56,8 @@ from tests.items import ITEM, new_id, note, put_item
 pytestmark = pytest.mark.anyio
 
 HEALTH = ("GET", "/api/health")
+# The routes of FastAPI's own docs, outside the contract
+FASTAPI_DOCS = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
 PUBLIC_ROUTES = {HEALTH, ("POST", "/api/accounts")}
 MISSING_TOKEN = "Send the account token in an Authorization: Bearer header."
 INVALID_TOKEN = "The account token is not valid."
@@ -189,7 +192,44 @@ async def test_me_returns_the_account_that_the_token_belongs_to(api: httpx.Async
     response = await api.get("/api/accounts/me", headers=bearer(created["token"]))
 
     assert response.status_code == 200
-    assert response.json() == {"createdAt": created["createdAt"], "itemCount": 0}
+    assert response.json() == {
+        "createdAt": created["createdAt"],
+        "itemCount": 0,
+        "mcpEnabled": False,
+    }
+
+
+async def test_the_mcp_server_is_switched_on_per_account(api: httpx.AsyncClient) -> None:
+    token, other = await create_account(api), await create_account(api)
+
+    response = await api.patch("/api/accounts/me", json={"mcpEnabled": True}, headers=bearer(token))
+
+    assert response.status_code == 200
+    assert response.json()["mcpEnabled"] is True
+    assert (await api.get("/api/accounts/me", headers=bearer(token))).json()["mcpEnabled"] is True
+    assert (await api.get("/api/accounts/me", headers=bearer(other))).json()["mcpEnabled"] is False
+
+    response = await api.patch(
+        "/api/accounts/me", json={"mcpEnabled": False}, headers=bearer(token)
+    )
+
+    assert response.status_code == 200
+    assert response.json()["mcpEnabled"] is False
+
+
+@pytest.mark.parametrize(
+    "body", [{}, {"mcpEnabled": "yes"}, {"mcpEnabled": 1}, {"mcpEnabled": True, "itemCount": 1}]
+)
+async def test_an_invalid_account_update_is_rejected(
+    api: httpx.AsyncClient, body: dict[str, object]
+) -> None:
+    token = await create_account(api)
+
+    response = await api.patch("/api/accounts/me", json=body, headers=bearer(token))
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_request"
+    assert (await api.get("/api/accounts/me", headers=bearer(token))).json()["mcpEnabled"] is False
 
 
 async def test_deleting_the_account_removes_its_records_and_files_and_rejects_its_token(
@@ -323,6 +363,18 @@ def test_contract_shows_which_routes_need_a_token(make_settings: Callable[..., S
         else:
             assert operation["security"] == [{"AccountToken": []}], f"{method} {path}"
             assert "401" in operation["responses"], f"{method} {path}"
+
+
+def test_every_route_is_in_the_contract_or_the_mcp_server(
+    make_settings: Callable[..., Settings],
+) -> None:
+    """A route outside the contract would skip the checks of this module. The MCP server is the
+    one such route, with checks of its own in tests/test_mcp.py."""
+    app = create_app(make_settings())
+    documented = {path for _method, path in api_operations(app)}
+    paths = {route.path for route in app.routes if isinstance(route, Route)}
+
+    assert paths - documented - FASTAPI_DOCS == {"/mcp"}
 
 
 async def test_every_route_but_health_checks_the_client_header_before_the_token(

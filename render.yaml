@@ -49,6 +49,9 @@ services:
       # The static site's origin, such as https://loot-explorer.onrender.com
       - key: CORS_ALLOWED_ORIGINS
         sync: false
+      # The API's own host, such as loot-explorer-api.onrender.com, which the MCP server accepts
+      - key: MCP_ALLOWED_HOSTS
+        sync: false
       # The password that creating an account asks for (docs/adr/0014-signup-password.md). Render
       # generates it once, so sign-up is never open, and the dashboard shows it.
       - key: SIGNUP_PASSWORD

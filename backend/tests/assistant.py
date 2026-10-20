@@ -81,8 +81,8 @@ def make_context(
         partial(joined_session, db_connection),
         account_id,
         embeddings,
-        store,  # type: ignore[arg-type]  # only the knowledge-base search needs it
         Trace(),
+        store,  # type: ignore[arg-type]  # only the knowledge-base search needs it
         weather or WeatherClient(httpx.AsyncClient()),
         location=location,
     )
