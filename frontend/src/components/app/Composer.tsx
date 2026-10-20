@@ -1,6 +1,8 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp } from 'lucide-react';
+import { DictationButton, DictationStatus } from '../../features/dictation/DictationControls';
+import { appendDictated, useDictation } from '../../features/dictation/useDictation';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 
@@ -9,7 +11,7 @@ type ComposerProps = {
   onChange: (value: string) => void;
   /** Sends the text. Enter sends it too, and Shift+Enter breaks the line. */
   onSend: () => void;
-  /** Disables the text and the send button, while a message is on its way. */
+  /** Disables the text, the send button and a new dictation, while a message is on its way. */
   disabled: boolean;
   /** The text's accessible name. */
   label: string;
@@ -24,7 +26,10 @@ type ComposerProps = {
   className?: string;
 };
 
-/** The pill at the foot of a chat: the text, which grows with its lines, and the send button. */
+/**
+ * The pill at the foot of a chat: the text, which grows with its lines, the microphone, whose
+ * dictation joins the text for the person to edit and send, and the send button.
+ */
 const Composer: React.FC<ComposerProps> = ({
   value,
   onChange,
@@ -41,6 +46,14 @@ const Composer: React.FC<ComposerProps> = ({
 }) => {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [multiline, setMultiline] = useState(false);
+  // The text as it is when a transcription arrives, with what the person typed meanwhile
+  const valueRef = useRef(value);
+  useEffect(() => {
+    valueRef.current = value;
+  });
+  const dictation = useDictation((text) =>
+    onChange(appendDictated(valueRef.current, text, maxLength)),
+  );
 
   useEffect(() => {
     const input = inputRef.current;
@@ -66,6 +79,7 @@ const Composer: React.FC<ComposerProps> = ({
 
   return (
     <form onSubmit={handleSubmit} className={className}>
+      <DictationStatus dictation={dictation} />
       {/* The text has no outline of its own: the composer draws it around the whole pill. */}
       <div
         className={cn(
@@ -78,7 +92,10 @@ const Composer: React.FC<ComposerProps> = ({
           ref={inputRef}
           data-test-id={inputTestId}
           value={value}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => {
+            dictation.dismissError();
+            onChange(event.target.value);
+          }}
           onKeyDown={handleKeyDown}
           maxLength={maxLength}
           disabled={disabled}
@@ -87,6 +104,7 @@ const Composer: React.FC<ComposerProps> = ({
           rows={1}
           className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base outline-none placeholder:text-muted-foreground disabled:opacity-50"
         />
+        <DictationButton dictation={dictation} disabled={disabled} />
         <Button
           type="submit"
           variant={sendVariant}
