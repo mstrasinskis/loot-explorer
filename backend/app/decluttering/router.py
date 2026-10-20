@@ -328,7 +328,6 @@ async def start_decluttering_session(
         log["verdict"] = target.assessment.verdict
         yield ascii_event(DeclutteringStepEvent(type="step", step="opening"))
         stored = await create_session(session, account.id, target, now)
-        # The row is there before the turn, so that a trial the turn starts can name it.
         await session.commit()
         run.stored = stored
         await _turn(

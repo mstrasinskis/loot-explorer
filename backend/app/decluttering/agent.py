@@ -109,7 +109,8 @@ async def run_turn(
 ) -> schemas.DeclutteringTurn:
     """One turn of the agent on `target`, with the catalog as it is now, on the conversation
     `history`, whose last message is the person's. The tools write through `writer` as they
-    run, checking the items they name against the catalog and the trials, and the middleware
+    run, checking the items they name against the catalog and the trials, and refuse to write
+    in the opening turn, whose history is the opening line alone, and the middleware
     notes what each model call billed in `trace`, under the kind `decluttering`.
 
     `tracer` gets the turn's callbacks: its root run, named `decluttering`, with `run_id` as its ID,
@@ -127,6 +128,8 @@ async def run_turn(
         {trial.item_id for trial in catalog.trials},
         writer,
         trace,
+        # The opening turn's history is the opening line alone, which the app wrote.
+        person_spoke=len(history) > 1,
     )
     turn = await _run_agent(
         model, settings, prompt, history, build_tools(context), trace, tracer=tracer, run_id=run_id
