@@ -1,6 +1,6 @@
 # ADR-0026: Every photo is checked for personal data by a model of its own, before anything else sees it
 
-**Status:** Accepted · 2026-10-20
+**Status:** Accepted · 2026-10-20 · Updated 2026-10-21
 
 ## Context
 
@@ -21,7 +21,7 @@
 - **Fail closed:** the photo goes on only after an answer that passes the schema and names no category. A rejection is 422 `personal_data`, with the categories in the error body's new field, `categories`. A timeout, a provider error, a refusal, an answer outside the schema or one that does not decide ends the request with its own error, and nothing is stored.
 - **What stays nowhere:** the log line holds the decision and the categories under `privacy`, never the photo or the answer; the check is no LangChain run, so no trace holds it; nothing caches it; the backend reads the photo into memory. The browser's re-encoding is the EXIF strip.
 - **Its cost apart:** each check is recorded under the usage kind `privacy`, a billed failure's too. The recognitions' answers carry it as `privacyUsage`, beside the recognition's `usage`, and `GET /api/usage` returns the checks' part of the totals apart, as it does the transcriptions'. The capture, Before you buy, the photo editor and Settings show it as a number of its own, when the costs are shown.
-- **The model is provisional:** the author chose `google/gemini-3.5-flash-lite` for its fixed price, after `typesafe/jev-router`, a router whose price varied from $0.00008 to $0.0069 a check. The privacy eval, `evals.privacy.run`, measures the decisions and the cost on synthetic photos: its one round ran on the router and matched 7 of 8 checks ([architecture.md](../architecture.md#privacy-eval)), and its run on flash-lite waits in the [backlog](../backlog.md#provisional-privacy-model). `PRIVACY_MODEL` takes any OpenRouter ID, as the other model settings do ([ADR-0003](0003-single-recognition-model.md)).
+- **The model is provisional:** the author chose `google/gemini-3.5-flash-lite` for its fixed price, after `typesafe/jev-router`, a router whose price varied from $0.00008 to $0.0069 a check. The privacy eval, `evals.privacy.run`, measures the decisions and the cost on synthetic photos: its three rounds on flash-lite matched 24 of 24 checks at $0.00053 a check, where the router's one round matched 7 of 8 ([architecture.md](../architecture.md#privacy-eval)). What keeps it provisional is in the [backlog](../backlog.md#provisional-privacy-model). `PRIVACY_MODEL` takes any OpenRouter ID, as the other model settings do ([ADR-0003](0003-single-recognition-model.md)).
 
 ## Consequences
 
