@@ -38,7 +38,7 @@ flowchart LR
 
 | Purpose | Model | Chosen by | Client |
 |---------|-------|-----------|--------|
-| Privacy check | `google/gemini-3.5-flash-lite`, provisional | the author, for its fixed price, the recognition's model, after a router whose price varied; the privacy eval, 24 of 24 checks at $0.00053 a check ([ADR-0026](adr/0026-photo-privacy-check.md)) | a direct `httpx` call with a strict JSON schema, the whole photo at high detail and no text but the system prompt, once per photo, before its recognition or for the photo editor |
+| Privacy check | `google/gemini-3.5-flash-lite` | the author, for its fixed price, the recognition's model, after a router whose price varied, and kept on the privacy eval, 24 of 24 checks at $0.00053 a check ([ADR-0026](adr/0026-photo-privacy-check.md)) | a direct `httpx` call with a strict JSON schema, the whole photo at high detail and no text but the system prompt, once per photo, before its recognition or for the photo editor |
 | Recognition | `google/gemini-3.5-flash-lite` | the recognition eval of Stage 2 ([ADR-0011](adr/0011-gemini-flash-lite-recognition.md)) | a direct `httpx` call with a strict JSON schema, with one of two prompts: the capture's, or that of Before you buy, for the things in a photo that one could buy |
 | Chat | `openai/gpt-5.6-luna`, provisional | the assistant checks of Stage 5, against two Gemini models, at a tenth of their cost ([D6](backlog.md#provisional-chat-model-d6)) | LangChain's `ChatOpenRouter`, on an OpenRouter SDK client of our own that retries nothing, built once at startup. The assistant's agent runs on it, the decluttering sessions' agent on a second one, at the decluttering reasoning effort, and the Before you buy sessions' agent on a third, at the Before you buy reasoning effort. The decluttering assessment calls the same model directly, as recognition does, with a strict JSON schema, once per start, and so does the refresh of the functions, once per item. |
 | Embeddings | `voyageai/voyage-4-lite`, 1,024 dimensions, provisional | without an evaluation ([D4](backlog.md#provisional-embedding-model-d4)) | `OpenRouterEmbeddings`, our own LangChain `Embeddings` class over `httpx`, because the stock one drops the cost that OpenRouter reports ([ADR-0012](adr/0012-own-catalog-search-and-embeddings.md)) |
@@ -1098,7 +1098,7 @@ flowchart LR
 
 ## Photo privacy check
 
-Every photo that a model recognizes, and every new photo that the photo editor would keep, is checked for personal data first, by one call to the privacy model, `google/gemini-3.5-flash-lite`, provisional ([ADR-0026](adr/0026-photo-privacy-check.md)). The check lives in `app/privacy/`. A photo that shows personal data, and a photo whose check fails, goes to no other model and is stored nowhere.
+Every photo that a model recognizes, and every new photo that the photo editor would keep, is checked for personal data first, by one call to the privacy model, `google/gemini-3.5-flash-lite` ([ADR-0026](adr/0026-photo-privacy-check.md)). The check lives in `app/privacy/`. A photo that shows personal data, and a photo whose check fails, goes to no other model and is stored nowhere.
 
 ```mermaid
 flowchart TD
@@ -1555,7 +1555,7 @@ The search eval, the assistant checks and the decluttering checks measured more 
 
 ### Photo privacy check
 
-- **A provisional model:** `google/gemini-3.5-flash-lite`, at a fixed price, $0.30 per million tokens in and $2.50 out, $0.00053 a check, rests on three rounds of the privacy eval, which matched 24 of 24 checks on eight synthetic photos ([Privacy eval](#privacy-eval)). The photo reaches Google through OpenRouter, and how long the provider keeps it the app does not control ([ADR-0026](adr/0026-photo-privacy-check.md)).
+- **The model:** `google/gemini-3.5-flash-lite`, at a fixed price, $0.30 per million tokens in and $2.50 out, $0.00053 a check, rests on three rounds of the privacy eval, which matched 24 of 24 checks on eight synthetic photos ([Privacy eval](#privacy-eval)). The photo reaches Google through OpenRouter, and how long the provider keeps it the app does not control ([ADR-0026](adr/0026-photo-privacy-check.md)).
 - **Synthetic photos only:** the privacy eval's eight photos are drawings and generated scenes, not photos of a home. Nothing has measured the decisions on a real face, a reflection, a screen, handwriting or a script other than Latin.
 - **False rejections:** the prompt rejects when it cannot tell, so a clean photo can be turned away: a brand or a book's author that reads as a person's name, a face on a poster or a package taken for a real one, a product's QR code taken for a personal one, a photo of a closed passport or a blank card. The person retakes the photo closer, or from another side.
 - **Misses:** a model judges, it reads no text the way OCR does. Text at the edge of legibility, a face in a small reflection, a partly hidden label or a code whose content the model cannot decode can pass, all the more in a crowded scene, which the check sees once at 1,024 px. The crops are not checked again: they come from the checked scene, and a call per crop would cost a call per item. They are cut from the photo as taken, though, up to four times finer on a phone, so print too small to read in the checked scene can be legible in a small item's stored photo ([backlog.md](backlog.md#the-crops-finer-than-the-privacy-check-saw)).
@@ -1574,7 +1574,7 @@ The search eval, the assistant checks and the decluttering checks measured more 
 - The embedding model was chosen without an evaluation ([D4](backlog.md#provisional-embedding-model-d4)). The chat model rests on the assistant checks of 2026-09-27, five conversations against two other models, which rank the candidates on cost and reliability rather than on the quality of their answers (D6, [Evals in git](#evals-in-git)).
 - The search eval measured only the configured embedding model. Comparing another needs a migration if its dimension differs, and a run of its own. A switch then means a new embedding of every item and chunk, and a new calibration of the duplicate threshold.
 - The recognition model rests on two synthetic photos ([backlog.md](backlog.md#provisional-recognition-model)).
-- The privacy model, `google/gemini-3.5-flash-lite`, rests on three rounds of the privacy eval on eight synthetic photos, 24 of 24 checks matched, against 7 of 8 for the router before it ([backlog.md](backlog.md#provisional-privacy-model)).
+- The privacy model, `google/gemini-3.5-flash-lite`, rests on three rounds of the privacy eval on eight synthetic photos, 24 of 24 checks matched, against 7 of 8 for the router before it ([Photo privacy check](#photo-privacy-check-2)).
 
 ### Scale
 

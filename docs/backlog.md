@@ -86,15 +86,6 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
   - The top two models were close: a box score of 0.953 for the baseline against 0.944 for `google/gemini-3.8-flash`, by the golden boxes of the time. Both models have changed since.
 - **To resolve:** when a model looks promising, run `evals.recognition.run` with it against the configured model and decide on its report ([architecture.md](architecture.md#recognition-eval)). A switch gets a new ADR, and the new default its own commit.
 
-### Provisional privacy model
-
-- **Blocks:** nothing. Every photo is checked, and a check that fails stores nothing.
-- **Decision for now:** `google/gemini-3.5-flash-lite`, the recognition's model, at a fixed price of $0.30 per million tokens in and $2.50 out, chosen by the author on 2026-10-20 over `typesafe/jev-router`, a router whose price varied from one check to the next, and compared with no other model ([ADR-0026](adr/0026-photo-privacy-check.md)).
-- **Why it is debt:**
-  - Its eval's photos are synthetic: five drawings with made-up data, a product's box and two generated scenes. On them its three rounds of 2026-10-21 matched 24 of 24 checks, the same answers in each round, with no missed and no false rejection, at $0.00053 a check, where the router's one round of 2026-10-20 matched 7 of 8 ([architecture.md](architecture.md#privacy-eval)). No run has seen a real face, a reflection, a screen, handwriting or a script other than Latin.
-- **To resolve:** the author keeps the model on that run, with the synthetic photos left as a known limit in [architecture.md](architecture.md#photo-privacy-check-2), or first adds photos that show such cases to the eval and runs `uv run python -m evals.privacy.run --runs 3 --max-cost-usd 0.25` again, in `backend/`. The outcome goes into ADR-0026, and this entry goes.
-- **Not covered:** `PUT /api/items/{id}/photo` and the API used without the app store what they are sent, and the server strips no EXIF, by the author's decision ([architecture.md](architecture.md#photo-privacy-check-2)).
-
 ### The crops finer than the privacy check saw
 
 - **Blocks:** nothing.

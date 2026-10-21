@@ -39,7 +39,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `CHAT_MODEL` | `openai/gpt-5.6-luna` | OpenRouter model ID of the chat model, which the assistant runs on at the reasoning effort `none` of `app/llm/chat.py`. |
 | `EMBEDDING_MODEL` | `voyageai/voyage-4-lite` | OpenRouter model ID for the embeddings of search. Its vectors must have the 1,024 dimensions of the `vector` columns. |
 | `TRANSCRIPTION_MODEL` | `openai/gpt-4o-mini-transcribe` | OpenRouter model ID for the transcription of the chats' dictation, which OpenRouter's `audio/transcriptions` serves. It must read WebM, Ogg and MP4 audio, the formats that browsers record. |
-| `PRIVACY_MODEL` | `google/gemini-3.5-flash-lite` | OpenRouter model ID for the privacy check of photos, provisional ([backlog](../docs/backlog.md#provisional-privacy-model)). It must take an image and a strict JSON schema. |
+| `PRIVACY_MODEL` | `google/gemini-3.5-flash-lite` | OpenRouter model ID for the privacy check of photos ([ADR-0026](../docs/adr/0026-photo-privacy-check.md)). It must take an image and a strict JSON schema. |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | |
 | `OPENROUTER_TIMEOUT_SECONDS` | `60` | |
 | `FUNCTION_MATCH_THRESHOLD` | `0.8` | The cosine similarity from which a function of another item counts as a match of one of an item's, in the replacements that decluttering proposes. Provisional until a run over the seed calibrates it. |
