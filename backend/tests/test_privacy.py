@@ -40,6 +40,7 @@ from tests.helpers import (
     model_output,
     post_image,
     privacy_check,
+    privacy_route,
 )
 from tests.items import ITEM, new_id, put_item
 
@@ -119,7 +120,7 @@ def recognition() -> respx.Route:
 
 
 def answer_check_with(content: object) -> respx.Route:
-    return respx.post(OPENROUTER_URL, json__model=PRIVACY_MODEL).mock(
+    return privacy_route().mock(
         return_value=httpx.Response(200, json=completion(content, usage=PRIVACY_USAGE))
     )
 
@@ -216,13 +217,16 @@ def test_an_accepted_photo_goes_on_to_the_recognition(client: TestClient, path: 
         check, recognized = privacy_check(), recognition()
         response = post_image(client, path=path)
         # The check first
-        models = [json.loads(call.request.content)["model"] for call in respx.calls]
+        schemas = [
+            json.loads(call.request.content)["response_format"]["json_schema"]["name"]
+            for call in respx.calls
+        ]
 
     assert response.status_code == 200
     assert len(response.json()["items"]) == 1
     assert response.json()["privacyUsage"] == EXPECTED_USAGE
     assert (check.call_count, recognized.call_count) == (1, 1)
-    assert models == [PRIVACY_MODEL, "google/gemini-3.5-flash-lite"]
+    assert schemas == ["photo_privacy_check", "inventory_photo_analysis"]
 
 
 def test_the_check_endpoint_accepts_a_photo_without_personal_data(client: TestClient) -> None:
@@ -305,7 +309,7 @@ def test_a_failed_check_turns_the_photo_away(
     client: TestClient, path: str, failure: object, status: int, code: str, message: str
 ) -> None:
     with respx.mock:
-        route = respx.post(OPENROUTER_URL, json__model=PRIVACY_MODEL)
+        route = privacy_route()
         if isinstance(failure, httpx.Response):
             route.mock(return_value=failure)
         else:
@@ -320,7 +324,7 @@ def test_a_failed_check_turns_the_photo_away(
 
 def test_a_refusal_turns_the_photo_away_as_sensitive(client: TestClient) -> None:
     with respx.mock:
-        respx.post(OPENROUTER_URL, json__model=PRIVACY_MODEL).mock(
+        privacy_route().mock(
             return_value=httpx.Response(
                 200, json=completion(None, usage=PRIVACY_USAGE, refusal="I can't help with that.")
             )

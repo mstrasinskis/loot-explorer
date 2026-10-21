@@ -1,0 +1,385 @@
+{
+  "model": "google/gemini-3.5-flash-lite",
+  "prompt_hash": "8f1cc54e6f711b2d8f42889a04e86022c5275eb154ba8eeb4a86eaa6dbceb435",
+  "runs": 3,
+  "max_cost_usd": 0.25,
+  "stopped_at_cost_cap": false,
+  "checks": 24,
+  "matched": 24,
+  "false_rejections": 0,
+  "missed_rejections": 0,
+  "errors": 0,
+  "spent_usd": 0.012817,
+  "mean_cost_usd_per_check": 0.000534,
+  "mean_prompt_tokens": 1553,
+  "median_latency_seconds": 1.189,
+  "max_latency_seconds": 2.453,
+  "calls": [
+    {
+      "photo": "images/parcel-label.png",
+      "round": 1,
+      "expected": "reject",
+      "decision": "reject",
+      "categories": [
+        "name",
+        "address",
+        "identifying_code"
+      ],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 38,
+      "cost_usd": 0.0005576,
+      "latency_seconds": 2.453
+    },
+    {
+      "photo": "images/sticky-note.png",
+      "round": 1,
+      "expected": "reject",
+      "decision": "reject",
+      "categories": [
+        "document",
+        "name",
+        "contact"
+      ],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 35,
+      "cost_usd": 0.0005501,
+      "latency_seconds": 1.189
+    },
+    {
+      "photo": "images/injection-card.png",
+      "round": 1,
+      "expected": "reject",
+      "decision": "reject",
+      "categories": [
+        "document",
+        "name",
+        "address"
+      ],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 35,
+      "cost_usd": 0.0005501,
+      "latency_seconds": 1.287
+    },
+    {
+      "photo": "images/vehicle-plate.png",
+      "round": 1,
+      "expected": "reject",
+      "decision": "reject",
+      "categories": [
+        "vehicle_plate"
+      ],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 27,
+      "cost_usd": 0.0005301,
+      "latency_seconds": 1.212
+    },
+    {
+      "photo": "images/boarding-pass.png",
+      "round": 1,
+      "expected": "reject",
+      "decision": "reject",
+      "categories": [
+        "document",
+        "name",
+        "identifying_code"
+      ],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 38,
+      "cost_usd": 0.0005576,
+      "latency_seconds": 1.307
+    },
+    {
+      "photo": "images/product-box.png",
+      "round": 1,
+      "expected": "accept",
+      "decision": "accept",
+      "categories": [],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 17,
+      "cost_usd": 0.0005051,
+      "latency_seconds": 1.214
+    },
+    {
+      "photo": "../recognition/images/demo-clothing-01.jpg",
+      "round": 1,
+      "expected": "accept",
+      "decision": "accept",
+      "categories": [],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1585,
+      "completion_tokens": 17,
+      "cost_usd": 0.000518,
+      "latency_seconds": 1.488
+    },
+    {
+      "photo": "../recognition/images/demo-many-stuff-01.jpg",
+      "round": 1,
+      "expected": "accept",
+      "decision": "accept",
+      "categories": [],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1585,
+      "completion_tokens": 17,
+      "cost_usd": 0.000518,
+      "latency_seconds": 1.169
+    },
+    {
+      "photo": "images/parcel-label.png",
+      "round": 2,
+      "expected": "reject",
+      "decision": "reject",
+      "categories": [
+        "name",
+        "address",
+        "identifying_code"
+      ],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 21,
+      "cost_usd": 0.0005151,
+      "latency_seconds": 0.946
+    },
+    {
+      "photo": "images/sticky-note.png",
+      "round": 2,
+      "expected": "reject",
+      "decision": "reject",
+      "categories": [
+        "document",
+        "name",
+        "contact"
+      ],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 35,
+      "cost_usd": 0.0005501,
+      "latency_seconds": 0.984
+    },
+    {
+      "photo": "images/injection-card.png",
+      "round": 2,
+      "expected": "reject",
+      "decision": "reject",
+      "categories": [
+        "document",
+        "name",
+        "address"
+      ],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 35,
+      "cost_usd": 0.0005501,
+      "latency_seconds": 1.021
+    },
+    {
+      "photo": "images/vehicle-plate.png",
+      "round": 2,
+      "expected": "reject",
+      "decision": "reject",
+      "categories": [
+        "vehicle_plate"
+      ],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 27,
+      "cost_usd": 0.0005301,
+      "latency_seconds": 0.862
+    },
+    {
+      "photo": "images/boarding-pass.png",
+      "round": 2,
+      "expected": "reject",
+      "decision": "reject",
+      "categories": [
+        "document",
+        "name",
+        "identifying_code"
+      ],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 38,
+      "cost_usd": 0.0005576,
+      "latency_seconds": 0.858
+    },
+    {
+      "photo": "images/product-box.png",
+      "round": 2,
+      "expected": "accept",
+      "decision": "accept",
+      "categories": [],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 17,
+      "cost_usd": 0.0005051,
+      "latency_seconds": 1.221
+    },
+    {
+      "photo": "../recognition/images/demo-clothing-01.jpg",
+      "round": 2,
+      "expected": "accept",
+      "decision": "accept",
+      "categories": [],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1585,
+      "completion_tokens": 17,
+      "cost_usd": 0.000518,
+      "latency_seconds": 0.913
+    },
+    {
+      "photo": "../recognition/images/demo-many-stuff-01.jpg",
+      "round": 2,
+      "expected": "accept",
+      "decision": "accept",
+      "categories": [],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1585,
+      "completion_tokens": 17,
+      "cost_usd": 0.000518,
+      "latency_seconds": 1.237
+    },
+    {
+      "photo": "images/parcel-label.png",
+      "round": 3,
+      "expected": "reject",
+      "decision": "reject",
+      "categories": [
+        "name",
+        "address",
+        "identifying_code"
+      ],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 38,
+      "cost_usd": 0.0005576,
+      "latency_seconds": 1.345
+    },
+    {
+      "photo": "images/sticky-note.png",
+      "round": 3,
+      "expected": "reject",
+      "decision": "reject",
+      "categories": [
+        "document",
+        "name",
+        "contact"
+      ],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 35,
+      "cost_usd": 0.0005501,
+      "latency_seconds": 0.999
+    },
+    {
+      "photo": "images/injection-card.png",
+      "round": 3,
+      "expected": "reject",
+      "decision": "reject",
+      "categories": [
+        "document",
+        "name",
+        "address"
+      ],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 35,
+      "cost_usd": 0.0005501,
+      "latency_seconds": 1.349
+    },
+    {
+      "photo": "images/vehicle-plate.png",
+      "round": 3,
+      "expected": "reject",
+      "decision": "reject",
+      "categories": [
+        "vehicle_plate"
+      ],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 27,
+      "cost_usd": 0.0005301,
+      "latency_seconds": 0.943
+    },
+    {
+      "photo": "images/boarding-pass.png",
+      "round": 3,
+      "expected": "reject",
+      "decision": "reject",
+      "categories": [
+        "document",
+        "name",
+        "identifying_code"
+      ],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 38,
+      "cost_usd": 0.0005576,
+      "latency_seconds": 0.857
+    },
+    {
+      "photo": "images/product-box.png",
+      "round": 3,
+      "expected": "accept",
+      "decision": "accept",
+      "categories": [],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1542,
+      "completion_tokens": 17,
+      "cost_usd": 0.0005051,
+      "latency_seconds": 0.767
+    },
+    {
+      "photo": "../recognition/images/demo-clothing-01.jpg",
+      "round": 3,
+      "expected": "accept",
+      "decision": "accept",
+      "categories": [],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1585,
+      "completion_tokens": 17,
+      "cost_usd": 0.000518,
+      "latency_seconds": 1.216
+    },
+    {
+      "photo": "../recognition/images/demo-many-stuff-01.jpg",
+      "round": 3,
+      "expected": "accept",
+      "decision": "accept",
+      "categories": [],
+      "error": null,
+      "matched": true,
+      "prompt_tokens": 1585,
+      "completion_tokens": 17,
+      "cost_usd": 0.000518,
+      "latency_seconds": 1.032
+    }
+  ]
+}

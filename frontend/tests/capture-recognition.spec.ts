@@ -29,7 +29,7 @@ const USAGE = {
   costCents: 0.0321,
 };
 const PRIVACY_USAGE = {
-  model: 'typesafe/jev-router',
+  model: 'google/gemini-3.5-flash-lite',
   promptTokens: 1300,
   completionTokens: 40,
   totalTokens: 1340,

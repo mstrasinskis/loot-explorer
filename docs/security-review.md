@@ -226,7 +226,7 @@ These were found and confirmed, by code reading or by a check, and are not fixed
   - Every write is shown in the chat as a step.
   - No tool deletes.
   - The MCP server only reads.
-- **Evidence:** code reading. The assistant checks have one injection case, judged in the author's paid runs, and this review ran none.
+- **Evidence:** code reading, and this review called no model. No check runs an injection case: the assistant checks' one is in git, `git show 09f6256:backend/evals/assistant/cases.json`.
 
 ### O-4 · Low · Photos and the privacy check: what remains
 

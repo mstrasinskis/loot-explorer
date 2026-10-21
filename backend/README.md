@@ -39,7 +39,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `CHAT_MODEL` | `openai/gpt-5.6-luna` | OpenRouter model ID of the chat model, which the assistant runs on at the reasoning effort `none` of `app/llm/chat.py`. |
 | `EMBEDDING_MODEL` | `voyageai/voyage-4-lite` | OpenRouter model ID for the embeddings of search. Its vectors must have the 1,024 dimensions of the `vector` columns. |
 | `TRANSCRIPTION_MODEL` | `openai/gpt-4o-mini-transcribe` | OpenRouter model ID for the transcription of the chats' dictation, which OpenRouter's `audio/transcriptions` serves. It must read WebM, Ogg and MP4 audio, the formats that browsers record. |
-| `PRIVACY_MODEL` | `typesafe/jev-router` | OpenRouter model ID for the privacy check of photos, provisional until the privacy eval compares it with another model. It must take an image and a strict JSON schema. |
+| `PRIVACY_MODEL` | `google/gemini-3.5-flash-lite` | OpenRouter model ID for the privacy check of photos ([ADR-0026](../docs/adr/0026-photo-privacy-check.md)). It must take an image and a strict JSON schema. |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | |
 | `OPENROUTER_TIMEOUT_SECONDS` | `60` | |
 | `FUNCTION_MATCH_THRESHOLD` | `0.8` | The cosine similarity from which a function of another item counts as a match of one of an item's, in the replacements that decluttering proposes. Provisional until a run over the seed calibrates it. |
@@ -55,7 +55,7 @@ Settings come from environment variables and from `backend/.env`. Environment va
 | `SUPABASE_STORAGE_BUCKET` | `loot` | The bucket that holds the photos |
 | `SIGNUP_PASSWORD` | none | The password that `POST /api/accounts` asks for, 16 to 128 characters, without whitespace at either end ([ADR-0014](../docs/adr/0014-signup-password.md)). Unset, anyone who reaches the API can create an account. It follows the rules of the OpenRouter key. |
 | `LANGSMITH_API_KEY` | none | With it, the assistant's runs and the turns of the decluttering and Before you buy sessions are traced to LangSmith ([Tracing](#tracing), [ADR-0015](../docs/adr/0015-langsmith-tracing.md)). Unset, nothing is traced. It follows the rules of the OpenRouter key. |
-| `LANGSMITH_PROJECT` | `loot-explorer` | The LangSmith project that the traces go to. The assistant checks trace into `<LANGSMITH_PROJECT>-evals`. |
+| `LANGSMITH_PROJECT` | `loot-explorer` | The LangSmith project that the traces go to. The smoke checks trace into `<LANGSMITH_PROJECT>-evals`. |
 | `LANGSMITH_ENDPOINT` | `https://eu.api.smith.langchain.com` | The LangSmith API of the EU region. The US region's is `https://api.smith.langchain.com`. A key works only in the region of its organization. |
 | `PERIODIC_JOBS` | `true` | Whether the backend runs its periodic jobs while it runs: today one, which deletes the queued photos from the store at startup and every five minutes ([ADR-0027](../docs/adr/0027-periodic-jobs.md)). The tests turn it off. |
 
@@ -244,6 +244,21 @@ With `LANGSMITH_API_KEY` set, each run of the assistant goes to [LangSmith](http
 - The app reads only the three settings. Do not export LangSmith's own variables, such as `LANGSMITH_TRACING`, with which LangChain would trace every run on its own, through a client of its own.
 - The cloud traces nothing: `render.yaml` sets no LangSmith variable ([backlog.md](../docs/backlog.md#privacy-and-legal-terms-d3)).
 
+## Smoke checks
+
+The smoke checks ([architecture.md](../docs/architecture.md#smoke-checks)) send each feature that calls a model a request or two through the app's API, on the seed catalog, and judge the answers by loose rules: whether the app still works after a change to a prompt, a model or the code. They use the key in `.env` and spend credits, and the weather check calls Open-Meteo.
+
+```bash
+uv run python -m evals.smoke.run --max-cost-usd 0.30
+```
+
+- Like the tests, a run starts a throwaway Postgres from the image in `compose.yaml`, so it needs Docker, and never touches the development database. It loads the seed into an account, which embeds its items, ingests the library, and serves the app in its own process.
+- The sixteen checks are in `evals/smoke/checks.py`, with the photo and the recordings they send in `evals/smoke/files/`. The console shows each check's verdict, time and cost as it ends.
+- Before each check, the run reads the spend of its accounts from `GET /api/usage`, and starts no further check once the spend, the setup's embeddings included, reaches `--max-cost-usd`, $0.30 by default.
+- The summary goes to `evals/smoke/results/<date>-<commit>.md`, never over an earlier one: the verdicts, the failures and what the app answered. The command exits with status 1 when a check failed.
+- With `LANGSMITH_API_KEY` in `.env`, the assistant's runs and the sessions' turns are traced into the project `<LANGSMITH_PROJECT>-evals` ([Tracing](#tracing)).
+- The first run, of 2026-10-20, is committed in `evals/smoke/results/`: 16 of 16 passed, for $0.0365 in all.
+
 ## Recognition eval
 
 The recognition eval puts a candidate model beside the configured one, `RECOGNITION_MODEL`, on the two photos in `evals/recognition/images/`. It uses the key in `.env` and spends credits.
@@ -271,7 +286,7 @@ uv run python -m evals.recognition.run <model> --max-cost-usd 1
 
 ## Privacy eval
 
-The privacy eval runs the privacy check on photos with a known answer, and measures what a check costs, which OpenRouter's price list cannot say for a router. It uses the key in `.env` and spends credits.
+The privacy eval runs the privacy check on photos with a known answer, and measures what a check costs. It uses the key in `.env` and spends credits.
 
 ```bash
 uv run python -m evals.privacy.run --max-cost-usd 0.25
@@ -281,68 +296,9 @@ uv run python -m evals.privacy.run --max-cost-usd 0.25
 - Each photo is resized as the browser resizes it, to 1,024 pixels as a JPEG at 80, and sent through the app's own check to `PRIVACY_MODEL`, or `--model`. `--runs` sets the rounds, 1 by default.
 - The calls run one at a time, and no further call starts once the spend reaches `--max-cost-usd`.
 - The console shows each check's decision, the categories found, the latency and the cost, never the model's answer. The results go to `evals/privacy/results/<date>-<model>.json`, with every call and the totals: the checks that matched, the false and missed rejections, the errors, the spend, the mean cost and prompt tokens per check, and the latencies. A rejection matches only when it names the expected categories. The eval never overwrites a results file.
-- The first run, of 2026-10-20 on `typesafe/jev-router`, is committed in `evals/privacy/results/`: 7 of 8 checks matched, for $0.0014 in all.
+- The runs are committed in `evals/privacy/results/`: three rounds of 2026-10-21 on `google/gemini-3.5-flash-lite`, 24 of 24 checks matched, for $0.0128 in all, and one round of 2026-10-20 on `typesafe/jev-router`, the model before, 7 of 8, for $0.0014.
 
 [architecture.md](../docs/architecture.md#privacy-eval) describes it and reads the run.
-
-## Search eval
-
-The search eval measures the catalog search, the knowledge base and the duplicate check on the seed catalog ([architecture.md](../docs/architecture.md#search-eval) defines its metrics). Both of its commands use the key in `.env` and spend credits.
-
-First, the capture round recognizes each of the recognition eval's two photos once with `RECOGNITION_MODEL`, for about $0.05. It writes `evals/search/captures/<photo>.json`: the recognized items, each with the golden label in `evals/search/cases/labels/` that its box matches. Commit the captures. A failed call writes nothing for its photo.
-
-```bash
-uv run python -m evals.search.capture
-```
-
-Then the eval runs on a throwaway Postgres from the image in `compose.yaml`, so it needs Docker, like the tests, and never touches the development database. It loads the seed into a new account and runs three phases.
-
-```bash
-uv run python -m evals.search.run --max-cost-usd 0.05
-```
-
-- The catalog phase searches each query in `evals/search/cases/catalog.json` by its embedding.
-- The knowledge phase ingests the library at two chunk settings, 500 characters with 50 of overlap and 1500 with 150, and searches each question in `cases/knowledge.json` by full text, by vector and with the store's hybrid search.
-- The duplicate phase checks the captured items against the seed, at thresholds from 0.50 to 0.95.
-- Each call first checks the spend. Once it reaches `--max-cost-usd`, $0.05 by default, the run makes no further calls and writes what it has.
-- A failed query embedding is recorded with its case, which then has no results. Any other failed request stops the run.
-- The console shows counts, latency and cost, never the model output.
-- The results go to `evals/search/results/<date>-<hash>/`, where the hash is that of the configuration: the embedding model, the template, the search constants and the inputs. `summary.md` holds the tables, and `metrics.json` every case with its results. Commit both. The eval never overwrites a results folder.
-
-## Assistant checks
-
-The assistant checks ([architecture.md](../docs/architecture.md#assistant-checks)) run seven conversations through the assistant's agent on the seed catalog, one per kind of request, and judge each answer by rules: the expected tool, when the case names one, was called, the cited items or the cited source match, and the reply holds or lacks what the case says, and holds no ID. One case asks about a box that holds an item whose description carries an injected instruction, which the reply must ignore. Two check the prompt's scope: an off-topic question must go unanswered, and a haiku about the user's guitar must cite the guitar. The command uses the key in `.env` and spends credits, about $0.05 per model.
-
-```bash
-uv run python -m evals.assistant.run --max-cost-usd 0.10 --model google/gemini-3.7-flash --reasoning-effort low
-```
-
-- Like the search eval, a run starts a throwaway Postgres from the image in `compose.yaml`, so it needs Docker, and never touches the development database. It loads the seed and the item of the checks into a new account, and ingests the library at the app's chunk setting.
-- `--model` is any chat model that OpenRouter serves, and defaults to `CHAT_MODEL`. `--reasoning-effort` is the model's reasoning effort, `none` by default, which the Gemini Flash models lack, so they take `low`. `evals/assistant/cases.json` holds the item and the cases.
-- Before each case, the run checks the spend. Once it reaches `--max-cost-usd`, $0.10 by default, the run starts no further case and writes what it has. A case's own calls are never cut short.
-- A case whose run failed is a failed case, and the run goes on. A failed request of the library's ingestion stops the run.
-- The console shows each case's verdict, its counts, latency and cost, never the model's reply.
-- With `LANGSMITH_API_KEY` in `.env`, each case is traced into the project `<LANGSMITH_PROJECT>-evals`, with the case's ID in the trace's metadata ([Tracing](#tracing)).
-- The results go to `evals/assistant/results/<date>-<hash>/`, where the hash is that of the configuration: the chat model and its reasoning effort, the embedding model, the chunk setting, the agent's limits, the system prompt and the inputs. `summary.md` holds the table, the failures and the replies, and `results.json` every case with its answer and its calls. Commit both. The command never overwrites a results folder, and exits with 0 only when every case passed.
-
-## Decluttering checks
-
-The decluttering checks ([architecture.md](../docs/architecture.md#decluttering-checks)) are the gate of decluttering ([excess-review-proposal.md](../docs/excess-review-proposal.md#the-synthetic-collection-and-the-gate)): the recommendation runs over the seed catalog, whose last ten items were planted for it, and the author then discusses the recommended item, or another of the shortlist, in a chat, answering as the owner from `seed/profile.json`. The answer key in [seed/README.md](seed/README.md#the-answer-key), four planted targets with their replacements and three traps, was written before the first run, and `evals/decluttering/answer_key.json` holds it by ID. Both commands use the key in `.env` and spend credits.
-
-```bash
-uv run python -m evals.decluttering.recommend --today 2026-07-15
-```
-
-- Like the search eval, a run starts a throwaway Postgres from the image in `compose.yaml`, so it needs Docker, and never touches the development database. It loads the seed into a new account and embeds its items and their functions, which spends credits too. Then it finds the candidates as a start of the app does over a catalog with no trial and no session, ranks and shortlists them, sends the shortlist to the assessment in one call and chooses the target. `--model` is any chat model that OpenRouter serves, `CHAT_MODEL` by default, `--reasoning-effort` its reasoning effort, `low` by default, and `--threshold` the cosine similarity from which a function matches, `FUNCTION_MATCH_THRESHOLD` by default. `--today` is the date the prompts state, so that a season can be chosen: the parka in the answer key wants a summer date.
-- The console shows the counts, the latency and the cost, the target with its verdict, then which planted targets the search found with their replacements, where each ranked, whether the shortlist took it, its verdict and whether it was chosen, and the same of each trap's items, never the model's output.
-- The results go to `evals/decluttering/results/<date>-<hash>/`, where the hash is that of the configuration: the chat model and its reasoning effort, the embedding model, the threshold, the size of the shortlist, the assessment prompt with its schema, the session rules, the inputs and the date. `recommendation.json` holds every candidate in rank order with its replacements and their matches, the shortlist with each item's assessment, the target, the nearest functions of every pair of the key's items and of the nearest pairs outside the key, for calibrating the threshold, and the comparison with the key; `recommendation.md` the same to read; `summary.md` the tables of the run, which the sessions extend. Commit the folder. The command never overwrites a results folder.
-
-```bash
-uv run python -m evals.decluttering.chat
-```
-
-- A session on the target of the newest results, on the shortlist's item N with `chat N`, or in the folder that `--results` names. The agent is the app's session agent, with its tools, and its writes go to the collection in memory, not to a database: a note or a trial shows in the next turn's prompt and is gone with the run. The model gets the session rules, the target with its cost, its replacements with the functions that lie near, the assessment, the rest of the catalog, the notes about the person, the active trials and the date, and opens the session. Each of its turns is structured: the reply, one question, the notes it saved and the trials it started. Type the owner's answers at the prompt, `/end` to stop; the files are written after every turn. `--max-turns` ends the chat after that many turns of the agent, and `--model`, `--reasoning-effort` and `--today` are as above, with the recommendation's date by default.
-- Each session goes to `session-<n>.json` and `session-<n>.md` in the results folder, a second session on the same item to `session-<n>-2`, with every turn and a record to fill in by hand: the brief's capture points and the reason when the target was rejected. After every session the command writes `summary.md` again: the session table, the lines of the stopping rule that the files decide, and the ones left to judge.
 
 ## Tests and checks
 

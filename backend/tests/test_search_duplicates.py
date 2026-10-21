@@ -422,5 +422,5 @@ async def test_a_record_that_cannot_be_written_keeps_the_result(
 
 
 def test_the_threshold_is_for_the_current_template() -> None:
-    # A template change makes the threshold stale, so the eval must calibrate it again.
+    # A template change makes the threshold stale, so it must be calibrated again (docs/backlog.md).
     assert duplicates.THRESHOLD_TEMPLATE_VERSION == TEMPLATE_VERSION

@@ -17,7 +17,7 @@ Each entry says what it blocks. Going live on Render and Supabase, which Stage 7
   - what is stored, and for how long, the logs included. uvicorn's access log records client IPs next to the request paths, and from Stage 3a the paths hold item IDs. The assistant's conversation is stored too, the account's last ten exchanges with the names of the items the answers cite, until the person clears it or newer exchanges push them out ([ADR-0024](adr/0024-assistant-conversation-on-the-server.md)).
   - how deletion works in backups. Since Stage 3b, `DELETE /api/accounts/me` deletes an account with everything it owns, but a dump taken before still holds it ([architecture.md](architecture.md#accounts-and-backups)).
   - who operates the service, and where the data and its backups live. From Stage 7, Render runs the app and Supabase holds the database and the photos, both in Frankfurt ([ADR-0013](adr/0013-render-and-supabase.md)).
-  - which third parties receive data: OpenRouter and the model providers behind it, from Stage 7 Render and Supabase, and from What to wear Open-Meteo, which gets the person's rounded location or a place name with the server's IP address ([ADR-0018](adr/0018-open-meteo-weather.md)). LangSmith joins them only if the cloud ever sets `LANGSMITH_API_KEY`: a trace holds the conversation and the catalog's names, so the cloud traces nothing until this entry names it ([ADR-0015](adr/0015-langsmith-tracing.md)). The dictation sends recordings of the person's voice to OpenRouter and the provider behind its model, and the server keeps none. The privacy check sends every photo, one with personal data included, to OpenRouter and to the provider that `typesafe/jev-router` picks for the request ([ADR-0026](adr/0026-photo-privacy-check.md)).
+  - which third parties receive data: OpenRouter and the model providers behind it, from Stage 7 Render and Supabase, and from What to wear Open-Meteo, which gets the person's rounded location or a place name with the server's IP address ([ADR-0018](adr/0018-open-meteo-weather.md)). LangSmith joins them only if the cloud ever sets `LANGSMITH_API_KEY`: a trace holds the conversation and the catalog's names, so the cloud traces nothing until this entry names it ([ADR-0015](adr/0015-langsmith-tracing.md)). The dictation sends recordings of the person's voice to OpenRouter and the provider behind its model, and the server keeps none. The privacy check sends every photo, one with personal data included, to OpenRouter and to Google, the provider of `google/gemini-3.5-flash-lite`, as the recognitions do ([ADR-0026](adr/0026-photo-privacy-check.md)).
 - **Until then:** demos use synthetic data only.
 
 ### Abuse and spending limits
@@ -51,7 +51,7 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
   - The choice was not measured.
   - It is not the most common default either. That default is `openai/text-embedding-3-small`, which costs the same, has 1536 dimensions and is older.
 - **To resolve:**
-  - Run the Stage 4 eval with `voyageai/voyage-4-lite`, with `openai/text-embedding-3-small` as the common baseline and optionally with one stronger model.
+  - Restore the search eval from git, `git show 09f6256:backend/evals/search/` ([architecture.md](architecture.md#evals-in-git)), and run it with `voyageai/voyage-4-lite`, with `openai/text-embedding-3-small` as the common baseline and optionally with one stronger model.
   - Compare search recall and MRR per query class, knowledge-base recall, and the duplicate check's precision and recall.
   - Record the choice in an ADR.
 - **Cost of a switch:**
@@ -63,18 +63,18 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 ### Provisional chat model (D6)
 
 - **Blocks:** nothing.
-- **Decision:** `openai/gpt-5.6-luna` through OpenRouter, chosen by the author on 2026-09-25 as the first version, and confirmed on 2026-09-27 by the [assistant checks](architecture.md#assistant-checks).
+- **Decision:** `openai/gpt-5.6-luna` through OpenRouter, chosen by the author on 2026-09-25 as the first version, and confirmed on 2026-09-27 by the assistant checks, which are in git ([architecture.md](architecture.md#evals-in-git)).
   - OpenRouter listed it at $0.20 per million input tokens and $1.20 per million output tokens. It was released in July 2026.
   - Its reasoning can be switched off. The effort ranges from `none` to `max`, and the default is `medium`.
   - OpenRouter serves it from OpenAI, Azure and Amazon Bedrock. Bedrock serves it without structured output.
   - In the checks, it passed all five conversations, for $0.0026 a run and 5.3 seconds per answer at the median. `google/gemini-3.7-flash` passed them too, at ten times the cost and the same latency, and `google/gemini-3.8-flash` lost cases to `HTTP 504` from OpenRouter in two runs out of three.
 - **Why it is still debt:**
-  - The checks are eighteen conversations, judged by rules. They tell a broken agent from a working one and rank the candidates on cost and reliability, but not on the quality of the answers.
+  - The assistant checks, conversations judged by rules, ranked the candidates on cost and reliability, not on the quality of the answers, and the smoke checks only tell a broken agent from a working one.
   - On OpenRouter's τ²-bench airline, which tests tool calling on the endpoints that serve OpenRouter's traffic, it scored 70.7% at $0.009 per task on 2026-09-25, against 80.6% at $0.077 per task for `google/gemini-3.7-flash`. The checks did not show that difference; a harder question might.
-- **To resolve:** an eval with more conversations, follow-ups included, and a judge of the answers, as the Stage 4 eval measures the search. Nothing plans it.
+- **To resolve:** an eval with more conversations, follow-ups included, and a judge of the answers, as the search eval measured the search. Nothing plans it.
 - **Cost of a switch:**
   - a new `CHAT_MODEL` value
-  - the Stage 5 checks run again
+  - a run of the smoke checks on it
   - a new `REASONING_EFFORT` in `app/llm/chat.py`, when the model lacks `none`. The Gemini Flash models above have `low` as their lowest.
 
 ### Provisional recognition model
@@ -85,18 +85,6 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
   - The eval has only two synthetic photos, so its outcome may not hold for other photos.
   - The top two models were close: a box score of 0.953 for the baseline against 0.944 for `google/gemini-3.8-flash`, by the golden boxes of the time. Both models have changed since.
 - **To resolve:** when a model looks promising, run `evals.recognition.run` with it against the configured model and decide on its report ([architecture.md](architecture.md#recognition-eval)). A switch gets a new ADR, and the new default its own commit.
-
-### Provisional privacy model
-
-- **Blocks:** nothing. Every photo is checked, and a check that fails stores nothing.
-- **Decision for now:** `typesafe/jev-router`, chosen by the author on 2026-10-20 to measure what a privacy check costs, and compared with no other model ([ADR-0026](adr/0026-photo-privacy-check.md)).
-- **Why it is debt:**
-  - It is a router: OpenRouter picks the model behind each request, with a variable price, so the cost of a check and the quality of its decisions can change from one request to the next. The eval's one round of 2026-10-20 went to at least two models, by their token counts, at $0.00008 to $0.00025 a check.
-  - In that round it matched 7 of 8 checks: it turned away the five photos with personal data, each for the expected categories, and passed the two recognition photos, but its answer on the kettle's box did not fit the schema, so the app would have said that the photo was not checked. One round cannot say how often that happens.
-  - Which provider sees the photo, and how long it keeps it, the app does not know.
-  - The eval's photos are drawings with made-up data. No run has seen a real face, a reflection, a screen, handwriting or a script other than Latin.
-- **To resolve:** the author runs, in `backend/`, `uv run python -m evals.privacy.run --runs 3 --max-cost-usd 0.25`, to see how often an answer fails, then with `--model` on one or two models with a fixed price and image input, and keeps the model whose run has no missed rejection, the fewest false rejections and a known cost per check. The outcome goes into ADR-0026 and [architecture.md](architecture.md#privacy-eval), a switch of the model into a commit of its own, and this entry goes.
-- **Not covered:** `PUT /api/items/{id}/photo` and the API used without the app store what they are sent, and the server strips no EXIF, by the author's decision ([architecture.md](architecture.md#photo-privacy-check-2)).
 
 ### The crops finer than the privacy check saw
 
@@ -113,26 +101,19 @@ Each entry was decided for now and blocks nothing. It says how to settle the dec
 
 - **Blocks:** nothing. The matches are leads, which the assessment judges and the session's page shows with their similarity.
 - **Why it is open:** `FUNCTION_MATCH_THRESHOLD`, the cosine similarity from which a function of another item counts as a match of one of an item's ([ADR-0023](adr/0023-decluttering-by-item.md)), is 0.8 by a guess for the embedding model, and no run has measured it: too low, and the shortlist fills with alike wording of different capabilities; too high, and two wordings of one capability are not found.
-- **To resolve:** the author runs, in `backend/`, `uv run python -m evals.decluttering.recommend --today 2026-07-15`, reads in its `recommendation.md` the nearest functions of every pair of the answer key's items and of the nearest pairs outside the key, picks the threshold that keeps the planted replacements and loses the rest, trying another with `--threshold`, and sets the default in `backend/app/config.py`, recorded in [architecture.md](architecture.md#the-target-replacements-shortlist-assessment). Then this entry goes.
+- **To resolve:** a run over the seed that writes the nearest functions of every pair of the planted items, which the answer key in `backend/seed/README.md` lists, and of the nearest pairs outside them, as the recommendation of the decluttering checks did (`git show 09f6256:backend/evals/decluttering/recommend.py`). The author picks the threshold that keeps the planted replacements and loses the rest, and sets the default in `backend/app/config.py`, recorded in [architecture.md](architecture.md#the-target-replacements-shortlist-assessment). Then this entry goes.
 
 ### Duplicate threshold not calibrated for template version 3
 
 - **Blocks:** nothing. The duplicate check only warns.
 - **Why it is open:** on 2026-09-27 the long description was merged into the description. That changed the recognition prompt and made version 2 of the embedding template. The duplicate threshold of 0.85 was calibrated for version 1 ([Duplicate check](architecture.md#duplicate-check)) and was carried over. The captures and the results of both evals were made with the old prompt. Later that day, the prompt's wording was fixed too: the low-confidence rule said "not enough unreliable", and the first category was indented deeper than the others. The same runs cover both changes. On 2026-09-28 the prompt changed once more: the size, with its minimum weights, and the volume estimate went, and the model gives only the dimensions in centimeters. The embedding template holds neither, but the capture round sees the new prompt, so the same runs cover that change too. On 2026-10-10 the prompt changed once more: the model names one to three colors instead of one, and the template, still version 2, puts them on one line. The same runs cover that change too. On 2026-10-11 notes replaced the description, the tags, the material, the weight and the dimensions ([ADR-0016](adr/0016-notes-replace-the-descriptive-fields.md)): the prompt asks for three to six notes in their place, and the template, now version 3, renders the name, the category, the colors, then one line per note. The captures from before the notes read as items with one note, their description. The same runs cover that change too. On 2026-10-19 the prompt began to ask for the functions of each item ([ADR-0022](adr/0022-item-functions.md)), which the template does not hold, so the same runs cover that change too.
-- **To resolve:** the author runs, in `backend/`, `uv run python -m evals.search.capture` and `uv run python -m evals.search.run` with the new prompt, calibrates the threshold again and records it in [architecture.md](architecture.md#duplicate-check). Then this entry goes.
-
-### The decluttering gate
-
-- **Blocks:** nothing in the code. The journey is built ([ADR-0017](adr/0017-decluttering-with-write-tools.md), [ADR-0023](adr/0023-decluttering-by-item.md)), and the author's judgment of it waits.
-- **Why it is open:** the brief set a stopping rule for the assisted reviews on the synthetic collection ([product-direction.md](product-direction.md#stopping-rule)), which the decluttering checks read for a recommendation by item ([architecture.md](architecture.md#decluttering-checks)). The runs spend credits and are the author's, so the steps were built without waiting for them, and no run is recorded. The prompts in `backend/app/decluttering/prompts.py` and the threshold rest on no measured run.
-- **To resolve:** in `backend/`, `uv run python -m evals.decluttering.recommend --today 2026-07-15`, then `uv run python -m evals.decluttering.chat` on the target, and `chat N` on another item of the shortlist, up to five sessions, answering as the owner from `backend/seed/profile.json` and the answer key in `backend/seed/README.md`. Judge the stopping rule with the run's `summary.md` and the transcripts, fill in the capture points of each session, commit the results folder and record the outcome in [architecture.md](architecture.md#decluttering-checks). If the rule says revise, the prompts change, each in a commit of its own, or the threshold, and the checks run again; if it says stop, ADR-0023 records why and the journey is rethought. Then this entry goes.
-- **Not covered:** a start over a part of the catalog, or on one item, as the chat starts one. `evals.decluttering.recommend` looks among the whole seed, and the API tests check the named items. A scoped check against the answer key's bags would be a flag of that command, if the gate's runs call for it.
+- **To resolve:** the author restores the search eval from git, `git show 09f6256:backend/evals/search/` ([architecture.md](architecture.md#evals-in-git)), runs its capture round and the eval with the current prompt, calibrates the threshold again and records it in [architecture.md](architecture.md#duplicate-check). Then this entry goes.
 
 ### The prompts of Before you buy not checked against a real model
 
 - **Blocks:** nothing in the code. Before you buy is built ([ADR-0021](adr/0021-before-you-buy.md)), and its tests run scripted turns.
 - **Why it is open:** the recognition prompt of Before you buy, `build_before_you_buy_prompt()` in `backend/app/recognition/prompt.py`, the session rules in `backend/app/before_you_buy/prompt.py` and the assistant's offer of a session were written without a run against a real model, because the runs spend credits and are the author's. Nothing has measured whether the prompt leaves a shop's fittings out and reads the prices from the tags, whether the opening names only the alike items among the ten nearest, or whether the agent stops at a good reason.
-- **To resolve:** the author's runs. The recognition of Before you buy in the app on a few photos of products, on a shelf, on a screen and in a hand, some with a price tag; in `backend/`, `uv run python -m evals.assistant.run --max-cost-usd 0.10`, whose purchase case checks the offer; and a few sessions in the app on the seed catalog: a thing that duplicates an item, one that nothing is like, and one argued with a good reason. A prompt that needs a change gets a commit of its own, and the outcome goes into [architecture.md](architecture.md#before-you-buy). Then this entry goes.
+- **To resolve:** the author's runs. The recognition of Before you buy in the app on a few photos of products, on a shelf, on a screen and in a hand, some with a price tag; in `backend/`, `uv run python -m evals.smoke.run --max-cost-usd 0.30`, whose checks of the offer, the recognition and a session run each once; and a few sessions in the app on the seed catalog: a thing that duplicates an item, one that nothing is like, and one argued with a good reason. A prompt that needs a change gets a commit of its own, and the outcome goes into [architecture.md](architecture.md#before-you-buy). Then this entry goes.
 
 ## Design
 
@@ -231,8 +212,8 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 
 ### An LLM judge over the decluttering journey
 
-- **Why:** the decluttering tests run on scripted model turns, and the decluttering checks are judged by the author. Nothing measures the sessions' quality: whether the target and its replacements are plausible, whether a question changed the decision, whether a trap survived. The brief says that a review on a real collection decides whether the reduction decision is trustworthy, and the privacy gate governs it ([D3](#privacy-and-legal-terms-d3)).
-- **Where to start:** the assistant eval's shape, `backend/evals/assistant/`, over recorded sessions: cases with the seed's planted targets and traps, a judge model over the turns, and the same results folders. The real-collection review waits for D3.
+- **Why:** the decluttering tests run on scripted model turns, and the smoke checks see only that a start over the whole seed finds a target and that its session answers; a start over a part of the catalog, or on one item, as the chat starts one, has only the API tests. Nothing measures the sessions' quality: whether the target and its replacements are plausible, whether a question changed the decision, whether a trap survived. The brief's stopping rule over the seed's planted targets and traps ([product-direction.md](product-direction.md#stopping-rule)) has no check, and the decluttering checks that read it, with their answer key, are in git ([architecture.md](architecture.md#evals-in-git)). The brief says that a review on a real collection decides whether the reduction decision is trustworthy, and the privacy gate governs it ([D3](#privacy-and-legal-terms-d3)).
+- **Where to start:** the shape of the assistant checks in git, `git show 09f6256:backend/evals/assistant/`, over recorded sessions: cases with the seed's planted targets and traps, a judge model over the turns, and the same results folders. The real-collection review waits for D3.
 
 ### What you let go this year
 
@@ -298,12 +279,12 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
 ### Three steps of strictness
 
 - **Why:** the replacements are found from `FUNCTION_MATCH_THRESHOLD` ([ADR-0023](adr/0023-decluttering-by-item.md)), one number for every account, which the author calibrates on the seed. A person whose catalog turns up too much, or too little, has no way to say so, and a number in Settings would be no way to say it either.
-- **Where to start:** three steps, strict, usual and loose, kept in the browser beside the theme and sent in the body of `POST /api/decluttering/sessions`, as the chat sends the location, each a threshold around the calibrated one; the server stores nothing, and the checks run at the default. The first measured runs say what the steps should be, so this waits for the gate ([The decluttering gate](#the-decluttering-gate)).
+- **Where to start:** three steps, strict, usual and loose, kept in the browser beside the theme and sent in the body of `POST /api/decluttering/sessions`, as the chat sends the location, each a threshold around the calibrated one; the server stores nothing, and the checks run at the default. The calibration says what the steps should be, so this waits for it ([The function-match threshold not calibrated](#the-function-match-threshold-not-calibrated)).
 
 ### The functions in the embedding template
 
 - **Why:** the item's embedding is made from its name, category, colors and notes, template version 3, and not from its functions, which have vectors of their own. In the template, the functions would give `search_catalog` and the duplicate check the capabilities too: "something to boil water" would find the kettle.
-- **Where to start:** version 4 of the template in `backend/app/search/template.py`, one line per function after the notes, the backfill over the catalog, and the search eval and the duplicate threshold run again ([architecture.md](architecture.md#item-embeddings)).
+- **Where to start:** version 4 of the template in `backend/app/search/template.py`, one line per function after the notes, the backfill over the catalog, and the duplicate threshold calibrated again ([its entry](#duplicate-threshold-not-calibrated-for-template-version-3), [architecture.md](architecture.md#item-embeddings)).
 
 ## Operations
 
@@ -345,7 +326,7 @@ The design canvas, the author's private claude.ai artifact, draws the main scree
   - **O-8:**
     - on the author's machine: a Host check in the backend, `allowedHosts` of Vite limited to the local names, and `SIGNUP_PASSWORD` set
     - in the cloud: `Cache-Control: no-store` on the API's JSON, HSTS, and no `/docs`
-- **O-3** needs no code first: it needs the paid assistant checks, which hold the injection case, to run on every change of a prompt or a model.
+- **O-3** needs a paid check with an injection case on every change of a prompt or a model. The assistant checks held one, an item whose notes carry an instruction (`git show 09f6256:backend/evals/assistant/cases.json`); the smoke checks have none.
 
 ## Repository hygiene
 

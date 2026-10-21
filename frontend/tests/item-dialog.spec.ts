@@ -18,7 +18,7 @@ const TOKEN = makeToken();
 
 const PHOTO_ACCEPTED: PhotoCheckResponse = {
   usage: {
-    model: 'typesafe/jev-router',
+    model: 'google/gemini-3.5-flash-lite',
     promptTokens: 1300,
     completionTokens: 40,
     totalTokens: 1340,
