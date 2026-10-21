@@ -1,6 +1,79 @@
 # Tests and evals
 
-How Minifull is checked: the smoke checks, which tell a working app from a broken one, and the evals, which measure the models. [architecture.md](architecture.md) describes what they check.
+Minifull is checked in three layers. The tests, free and offline, run on every change. The smoke checks send each feature that calls a model a request or two through the app's API, on the real models, to tell a working app from a broken one. Two evals measure the recognition model and the privacy model. [architecture.md](architecture.md) describes what the checks exercise, and the [security review](security-review.md#verified-properties) maps each security property to the tests that show it.
+
+## The layers
+
+| Layer | What runs | What it shows | Cost |
+|-------|-----------|---------------|------|
+| Backend tests | 1,194 tests in `backend/tests/`, with pytest, one file per feature, on a throwaway Postgres in Docker, every outbound request mocked and the models played by scripts | the API and its errors, the isolation of the accounts, the rules of the tools and the agents' plumbing on scripted turns, the parsers of model output, the migrations against the models, the seed | free |
+| Frontend checks | the type check, the lint, the build, and 61 Playwright tests in 6 specs in `frontend/tests/`, in Chromium, with the API mocked | the screens and their flows: the start screen and Settings, the chat, the capture review, the item dialog, dictation and the theme | free |
+| [Smoke checks](#smoke-checks) | 16 checks through the app's API on the real models, over the seed catalog, judged by loose rules | that each feature that calls a model still works after a change to a prompt, a model or the code, and nothing about quality | about $0.04 a run |
+| [Recognition eval](#recognition-eval) | a candidate model beside the configured one on two synthetic photos, two rounds each, with an HTML report | whether a candidate is worse than the configured model, judged by eye | about $0.08, plus the candidate's |
+| [Privacy eval](#privacy-eval) | the privacy check on eight synthetic photos with a known answer | the decisions that match, the false and the missed rejections, and the cost of a check | $0.013 for three rounds |
+
+Each finding that the security review fixed has a regression test that fails without its fix ([security-review.md](security-review.md#findings-fixed-in-this-review)).
+
+## What covers what
+
+The backend's test files are in `backend/tests/`, named `test_<area>.py`, and the Playwright specs in `frontend/tests/`, named `<flow>.spec.ts`. The numbers are the tests that pytest collects, each case of a parametrized test counted. *In git* means that an eval measured the area and is in git with its results ([Evals in git](#evals-in-git)).
+
+| Area | Backend tests | Playwright | Smoke checks | Eval |
+|------|---------------|------------|--------------|------|
+| Accounts, the token and the guards of every request | 79: `accounts`, `signup_password`, `app`, `body_limit`, `request_limit`, `config` | `account-start` | | |
+| The catalog: items, photos, notes, handles, the notes about the person, photo deletions | 147: `items`, `photos`, `catalog_*`, `profile`, `photo_deletions`, `periodic`, `supabase_photos` | `item-dialog`, `account-start` | | |
+| The privacy check of photos | 61: `privacy` | `capture-recognition`, `item-dialog` | 1 | privacy |
+| Recognition | 93: `recognize`, `recognition_validation` | `capture-recognition` | 2 | recognition |
+| The catalog search, the embeddings and the duplicate check | 110: `search_*`, `embeddings` | `capture-recognition` | 1 | in git |
+| The knowledge base (RAG) | 36: `knowledge_*` | | 2, of the assistant's | in git |
+| The assistant | 161: `assistant_*`, `chat_model` | `assistant-chat` | 7 | in git |
+| Decluttering | 109: `decluttering_*` | | 1 | in git |
+| Before you buy | 36: `before_you_buy_*` | | 1 | |
+| The refresh of the functions | 11: `functions_refresh` | | 1 | |
+| Dictation | 65: `transcribe`, `audio_duration` | `dictation` | 2 | |
+| The MCP server | 31: `mcp` | | | |
+| Usage records and tracing | 18: `usage`, `tracing` | `capture-recognition` | | |
+| The database, the API contract and the seed | 149: `db`, `openapi`, `seed`, `seed_data` | | | |
+| The evals' own code | 88: `eval_*` | | | |
+| The theme | | `theme` | | |
+
+## What nothing checks
+
+- **The quality of the agents' answers.** The smoke checks judge by loose rules, and the evals that measured the search, the assistant and decluttering are in git ([Evals in git](#evals-in-git)).
+- **The current recognition prompt,** with its notes and its functions: the recognition eval has not run on it.
+- **Decluttering and Before you buy in the browser.** No spec opens their pages, apart from the dictation in their composers.
+- **Other browsers, phones and real recordings.** The specs run Chromium, with a fake microphone that plays a tone.
+- **Prompt injection against a real model.** The tests check the server's bounds, with scripted turns, not what a model does with planted text ([security-review.md](security-review.md#open-findings)).
+- **The cloud as deployed, and load.** Nothing runs against Render or Supabase but the runbook's checks ([deployment.md](deployment.md#checks)), and nothing loads the service.
+
+## Running them
+
+**Free and offline.** The backend's tests start a throwaway Postgres in Docker, mock every outbound request, and never read `.env`. In `backend/`:
+
+```bash
+uv run pytest
+uv run ruff check
+uv run ruff format --check
+```
+
+In `frontend/`, the type check, the lint, the build and the Playwright specs, which start the dev server themselves and mock the API, so they need no backend and no key. Playwright's browser is installed once with `npx playwright install chromium`.
+
+```bash
+npx tsc -b
+npm run lint
+npm run build
+npm run test:e2e
+```
+
+**These call OpenRouter and spend credits.** Each reads the key in `backend/.env`. The evals and the smoke checks cap their spend with `--max-cost-usd` and never overwrite a results file or folder. The evals print no model output, and the smoke checks write the app's answers into their summary. Their committed results under `backend/evals/*/results/` are the author's runs; a reviewer with a key of their own can rerun any of them. In `backend/`:
+
+| Command | What it does | Cost | Needs |
+|---------|-------------|------|-------|
+| `uv run python -m evals.smoke.run --max-cost-usd 0.30` | The smoke checks: sixteen checks through the app's API on the seed, a request or two per feature that calls a model, each judged by loose rules | $0.0365 on 2026-10-20 | Docker |
+| `uv run python -m evals.privacy.run --max-cost-usd 0.25` | The privacy check on five drawings with made-up personal data, a product's box and the two recognition photos: the decisions that matched, the false and missed rejections, and the cost per check; `--model` tries another model | $0.0128 for three rounds of its eight checks on 2026-10-21, $0.00053 a check | |
+| `uv run python -m evals.recognition.run <model> --max-cost-usd 1` | Compares a candidate recognition model with the configured one on the two eval photos, and writes an HTML report to check by eye | about $0.08 for the configured model's two rounds, plus the candidate's | |
+
+[backend/README.md](../backend/README.md#smoke-checks) describes each command's options and output.
 
 ## Smoke checks
 
