@@ -1,6 +1,6 @@
 # Architecture
 
-This document describes how Minifull works, with the diagrams: its components and their modules, the API, how a request flows between them, the search and RAG pipeline, the assistant and its tools, the cloud deployment, the error scenarios and the known limits. The root [README.md](../README.md) is the short account, for a reviewer. [testing.md](testing.md) describes the smoke checks and the evals. [demo.md](demo.md) shows the system from the outside, step by step, and [deployment.md](deployment.md) runs it in the cloud.
+This document describes how Minifull works, with the diagrams: its components and their modules, the API, how a request flows between them, the search and RAG pipeline, the three agents, the assistant and its tools, the cloud deployment, the error scenarios and the known limits. The root [README.md](../README.md) is the short account, for a reviewer. [testing.md](testing.md) describes the smoke checks and the evals. [demo.md](demo.md) shows the system from the outside, step by step, and [deployment.md](deployment.md) runs it in the cloud.
 
 The [ADRs](adr/) record why the system is built this way. [frontend/AGENTS.md](../frontend/AGENTS.md) and [backend/AGENTS.md](../backend/AGENTS.md) map the code file by file.
 
@@ -857,6 +857,51 @@ flowchart TB
 - The store's full-text side uses `plainto_tsquery()`, so a chunk matches only if it contains every word of the question, apart from stop words.
   - In the search eval, it matched 10 of the 22 questions, while the vector side alone ranked an expected section first for all 22. The hybrid search therefore scores the same as the vector side.
   - It stays for hybrid search, one of the course's hard optional tasks.
+
+## The three agents
+
+The app runs three LangChain agents, each a `create_agent()` built per request on the same chat model: the [assistant](#assistant), the [decluttering session](#decluttering) and the [Before you buy session](#before-you-buy). No agent calls another. The assistant only offers a session, by a field of its answer, and the person's click starts it. The [MCP server](#mcp-server) is no agent: it lends the assistant's readers of the catalog to the AI assistants outside the app.
+
+```mermaid
+flowchart LR
+    person(["The person"]) --> chat["The chat"]
+    person --> dpage["The decluttering page"]
+    person --> bpage["Before you buy:<br/>a photo and the pick"]
+    chat -- "a message" --> assistant["The assistant<br/>six tools that read,<br/>update_item that writes"]
+    assistant -- "an answer that may offer<br/>decluttering or a purchase" --> chat
+    chat -- "Declutter these N things" --> start["A decluttering start:<br/>replacements by the functions' vectors,<br/>a shortlist, one assessment call"]
+    dpage -- "Find something to let go" --> start
+    start --> dsession["The decluttering session<br/>save_note, start_trial"]
+    chat -- "Think it over" --> bsession["The Before you buy session<br/>three of the assistant's tools,<br/>all read-only"]
+    bpage -- "Think it over" --> bsession
+    outside(["An AI assistant<br/>outside the app"]) -- "MCP, read-only" --> mcp["The MCP server<br/>five tools"]
+    assistant & bsession & mcp --> readers["The readers of the catalog<br/>and the knowledge base"]
+    readers --> db[("Postgres")]
+    assistant -- "update_item" --> db
+    dsession -- "the catalog in its prompt,<br/>notes and trials" --> db
+    assistant & dsession & bsession -. "ChatOpenRouter" .-> luna(["openai/gpt-5.6-luna<br/>through OpenRouter"])
+```
+
+| | Assistant | Decluttering session | Before you buy session |
+|---|---|---|---|
+| Package | `app/assistant/` | `app/decluttering/` | `app/before_you_buy/` |
+| Works on | each message of the chat | the target that a start found: one item, its replacements and the assessment | a thing that the person may buy, and the ten items nearest to it |
+| Started by | the chat's message field | *Find something to let go* on the decluttering page, or *Declutter these N things* under an answer | *Think it over* after the pick of a photo, or under an answer |
+| Tools | `search_catalog`, `list_catalog`, `search_knowledge_base`, `search_help`, `summarize_catalog`, `get_weather`, `update_item` | `save_note`, `start_trial` | `search_catalog`, `list_catalog`, `search_knowledge_base` |
+| Writes | the fields of an item that a tool returned in the request, on the person's request | a note that the person stated, and a trial that the person agreed to, never in the opening turn | nothing |
+| Replies with | `AssistantReply`, a tool call | `Turn`, a tool call | `Turn`, a tool call |
+| Calls per run | 6 model calls, 10 tool calls | 4 model calls, 6 tool calls | 5 model calls, 8 tool calls |
+| Memory | `assistant_messages`, the account's last ten exchanges | the session's row, whose last ten exchanges each turn replays | the session's row, whose last ten exchanges each turn replays |
+| Usage records | `chat`, and `embedding` for the searches | `decluttering`, the assessment's call included | `before_you_buy`, and `embedding` for the thing and the searches |
+
+What the three share:
+
+- **One chat model,** through three `ChatOpenRouter` clients built at startup, each with its reasoning effort and its deadline per call, on an SDK client of our own that retries nothing ([Models](#models)).
+- **A structured turn:** each reply is a tool call of a fixed shape, so no agent answers in free text, and a run that ends without one fails.
+- **The account from the request:** the account, and for the assistant the person's location, are bound into the tools, never an argument, so no model can name another account.
+- **Handles for the items,** such as `23K`. The assistant and Before you buy keep only the cited handles that the request showed, and decluttering's tools accept only the catalog that its prompt showed ([ADR-0019](adr/0019-item-handles.md)).
+- **Data, not instructions:** each prompt marks the items' fields and notes, the knowledge base's text and the tool results as data, and the server's validation bounds what planted text can make a tool do ([Security](#security)).
+- **Usage and tracing:** a middleware notes what each model call billed, the route writes one usage record per call, a failed request's too, and with `LANGSMITH_API_KEY` each run is traced under the request's ID ([ADR-0015](adr/0015-langsmith-tracing.md)).
 
 ## Assistant
 
